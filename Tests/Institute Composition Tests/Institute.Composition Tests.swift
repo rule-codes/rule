@@ -106,7 +106,8 @@ extension `Institute.Composition Tests`.Test.Unit {
                 "\"Lens Macro\": (\"Lens Macro (testable)\", \"Lens_Macro=Lens_Macro__testable_\", \"Lens_Macro__testable__main\")"
             )
         )
-        #expect(addition.contains("let name = \"optics \" + target.name"))
+        #expect(addition.contains("let renamed: Swift.Set<Swift.String> = [\"Shared Tests\"]"))
+        #expect(addition.contains("renamed.contains(target.name) ? \"optics \" + target.name : target.name"))
         #expect(addition.contains("traits: dependency.traits"))
         #expect(addition.contains("// Everything above this line is the manifest of /checkouts/optics."))
     }
@@ -118,6 +119,15 @@ extension `Institute.Composition Tests`.Test.`Edge Case` {
             `Institute.Composition Tests`.prisms(), `Institute.Composition Tests`.optics(),
         ])
         #expect(composition.members.map(\.name) == ["optics", "prisms"])
+        #expect(composition.renamed(in: composition.members[0]) == ["Shared Tests"])
+        #expect(composition.renamed(in: composition.members[1]) == ["Shared Tests"])
+    }
+
+    @Test func `a test target keeps its name when no other member has it`() throws {
+        let optics = `Institute.Composition Tests`.optics()
+        let composition = try Institute.Composition([optics])
+        #expect(composition.renamed(in: optics).isEmpty)
+        #expect(composition.addition(to: optics).contains("let renamed: Swift.Set<Swift.String> = []"))
     }
 
     @Test func `two members with a library target of one name are refused, and both are named`() {

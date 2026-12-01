@@ -159,14 +159,24 @@ extension Institute.Composition {
     ///
     /// The manifest above it is the checkout's own, so its settings, traits, macros, resources and conditions are
     /// what the member states. The addition changes four things. A dependency on another member is by path. A
-    /// test target is a library target named after the member, so that two members may have a test target of one
-    /// name and so that the root package can depend on it. A macro target that a test imports has a twin: a
+    /// test target is a library target, so that the root package can depend on it; it keeps its name, because a test
+    /// may name its own module, unless another member has a target of that name. A macro target that a test imports has a twin: a
     /// library target over the same files, which the test's sources reach under the macro's module name. And two
     /// products are added: the member's sources and its tests.
+    /// The test targets of a member whose name another member's target has too, in the order of their names.
+    public func renamed(in member: Member) -> [Target.Name] {
+        var others: Swift.Set<Target.Name> = []
+        for other in members where other.name != member.name {
+            others.formUnion(other.manifest.targets.map(\.name))
+        }
+        return member.tests.map(\.name).filter(others.contains).sorted { "\($0)" < "\($1)" }
+    }
+
     public func addition(to member: Member) -> Swift.String {
         let traits = member.manifest.toolsVersion >= .init(major: 6, minor: 1)
         let names = members.map { Self.literal("\($0.name)") }.joined(separator: ", ")
         let omitted = member.omitted.map { Self.literal("\($0.name)") }.joined(separator: ", ")
+        let renamed = renamed(in: member).map { Self.literal("\($0)") }.joined(separator: ", ")
         var twins = ""
         for twin in member.twins {
             let name = Member.twin(of: twin.name)
@@ -183,6 +193,8 @@ extension Institute.Composition {
             do {
                 let members: Swift.Set<Swift.String> = [\(names)]
                 let omitted: Swift.Set<Swift.String> = [\(omitted)]
+                // The test targets whose name another member has too: each takes this member's name before its own.
+                let renamed: Swift.Set<Swift.String> = [\(renamed)]
                 // A macro target that a test imports: its twin's name, the alias and the twin's entry point.
                 let twins: [Swift.String: (name: Swift.String, alias: Swift.String, entry: Swift.String)] = [
             \(twins.isEmpty ? "        :\n" : twins)    ]
@@ -208,7 +220,7 @@ extension Institute.Composition {
                 package.targets = package.targets.compactMap { target in
                     guard target.type == .test else { return target }
                     guard !omitted.contains(target.name) else { return nil }
-                    let name = \(Self.literal("\(member.name) ")) + target.name
+                    let name = renamed.contains(target.name) ? \(Self.literal("\(member.name) ")) + target.name : target.name
                     tests.append(name)
                     var dependencies = target.dependencies
                     var settings = target.swiftSettings ?? []
