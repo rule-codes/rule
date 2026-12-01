@@ -185,7 +185,10 @@ extension Institute.Application.Compose {
     }
 
     /// The checkout an argument names: the directory it is, or the clone of the repository of that name.
-    private static func checkout(of repository: Swift.String, under directory: File.Directory) throws(Institute.Error)
+    private static func checkout(
+        of repository: Swift.String,
+        under directory: File.Directory
+    ) throws(Institute.Error)
         -> File.Directory
     {
         let stated = try path(repository)
