@@ -1,0 +1,182 @@
+import Async_Fanout
+public import Command
+public import Command_Schema
+import Console
+import Either
+import File_System
+import Git_Foundation
+import Institute_Composition
+public import Institute_Model
+import Kernel
+import Package_Manager
+import Process
+import Thread_Pool
+
+extension Institute.Application {
+    /// `rule codes compose` — one package over a list of repositories, so that one `swift build` builds all of
+    /// them and one `swift test` runs all of their tests.
+    ///
+    /// A repository is a checkout on disk or a name in rule-codes, which is cloned into the composition's
+    /// `checkouts` when it is not there yet. `Institute.Composition` says what is written and why.
+    public struct Compose: Sendable, Command_Schema::Command.`Protocol` {
+        public var repositories: [Swift.String]
+        public var into: Swift.String
+
+        public init(repositories: [Swift.String] = [], into: Swift.String = "composition") {
+            self.repositories = repositories
+            self.into = into
+        }
+    }
+}
+
+extension Institute.Application.Compose {
+    public static var configuration: Command_Schema::Command.Configuration {
+        .init(
+            name: "compose",
+            abstract: "Write one package that builds and tests a list of repositories.",
+            discussion: """
+                Each argument is a directory that holds a Package.swift, or the name of a repository in \
+                rule-codes, which is cloned into <directory>/checkouts unless it is there already. The package \
+                is written into --into (default: composition). In that directory, swift build builds every \
+                target of every repository, and swift test runs every test: each repository's tests are one \
+                test target, named "<repository> (package)", so a failing run names its repository, and a \
+                compiler's message carries the path of the checkout. A dependency on a repository of the list \
+                is taken from its checkout; any other dependency is fetched from the address its manifest \
+                states. Run it again after a manifest changed or a top-level file was added; a change to a \
+                source file needs no new run. The exit status is 0 when the package is written, 2 when it \
+                could not be.
+                """
+        )
+    }
+
+    public static var schema: Command_Schema::Command.Schema.Definition<Self> {
+        .init {
+            Command_Schema::Command.Option(
+                \.into,
+                name: .long(.literal("into")),
+                placeholder: "directory",
+                help: .init(abstract: "The directory to write the package into (default: composition).")
+            )
+            Command_Schema::Command.Positional<Self, Swift.String>.Many(
+                \.repositories,
+                name: "repositories",
+                placeholder: "repository",
+                arity: .atLeast(1),
+                help: .init(abstract: "A checkout's directory, or the name of a repository in rule-codes.")
+            )
+        }
+    }
+
+    public mutating func run() async throws(Institute.Error) {
+        do throws(Institute.Error) {
+            try await compose()
+        } catch {
+            Console.Output.error("rule codes compose: \(error)\n")
+            Process.Exit.normal(2)
+        }
+    }
+
+    private func compose() async throws(Institute.Error) {
+        let into = into
+        let repositories = repositories
+        let (directory, checkouts) = try await Self.blocking { () throws(Institute.Error) in
+            let directory = try Self.directory(into)
+            var checkouts: [File.Directory] = []
+            for repository in repositories {
+                checkouts.append(try Self.checkout(of: repository, under: directory))
+            }
+            return (directory, checkouts)
+        }
+        let read: [Swift.Result<Institute.Composition.Member, Institute.Error>] = await Async.Fanout().mapAsync(checkouts) {
+            checkout in
+            do throws(Institute.Error) {
+                return .success(
+                    try await Self.blocking { () throws(Institute.Error) in try Institute.Composition.Member(checkout: checkout) }
+                )
+            } catch {
+                return .failure(error)
+            }
+        }
+        var members: [Institute.Composition.Member] = []
+        for result in read {
+            switch result {
+            case .success(let member): members.append(member)
+            case .failure(let error): throw error
+            }
+        }
+        let composition = try Institute.Composition(members)
+        try await Self.blocking { () throws(Institute.Error) in try composition.write(into: directory) }
+        for member in composition.members {
+            for target in member.omitted {
+                print("left out: the test target \"\(target.name)\" of \(member.name) depends on an executable target")
+            }
+        }
+        let tested = composition.members.filter { !$0.tests.isEmpty }.count
+        print("\(directory.path): \(composition.members.count) packages, \(tested) with tests")
+        print("  cd \(directory.path) && swift build && swift test")
+    }
+
+    /// Runs work that blocks its thread (a tool that is waited for, a file written) on a thread of the shared
+    /// pool, so that no thread of the async runtime waits.
+    private static func blocking<Value: Sendable>(
+        _ work: @escaping @Sendable () throws(Institute.Error) -> Value
+    ) async throws(Institute.Error) -> Value {
+        do throws(Either<Kernel.Thread.Pool.Error, Institute.Error>) {
+            return try await Kernel.Thread.Pool.shared.run(work)
+        } catch {
+            switch error {
+            case .left(let error): throw .process("the thread pool did not run the work: \(error)")
+            case .right(let error): throw error
+            }
+        }
+    }
+
+    /// The composition's directory as an absolute path; it is made when it is not there.
+    private static func directory(_ text: Swift.String) throws(Institute.Error) -> File.Directory {
+        let stated = try path(text)
+        do throws(File.System.Create.Directory.Error) {
+            try File.Directory(stated).create.recursive()
+        } catch {
+            throw .filesystem("cannot create \(text): \(error)")
+        }
+        do throws(File.System.Canonical.Error) {
+            return File.Directory(try File.System.Canonical.resolve(stated))
+        } catch {
+            throw .filesystem("cannot resolve \(text): \(error)")
+        }
+    }
+
+    /// The checkout an argument names: the directory it is, or the clone of the repository of that name.
+    private static func checkout(of repository: Swift.String, under directory: File.Directory) throws(Institute.Error)
+        -> File.Directory
+    {
+        let stated = try path(repository)
+        if File(stated).stat.isDirectory {
+            do throws(File.System.Canonical.Error) {
+                return File.Directory(try File.System.Canonical.resolve(stated))
+            } catch {
+                throw .filesystem("cannot resolve \(repository): \(error)")
+            }
+        }
+        guard !repository.contains("/"), !repository.hasPrefix(".") else {
+            throw .configuration("\(repository) is neither a directory nor the name of a repository")
+        }
+        let clone = try path("\(directory.path)/checkouts/\(repository)")
+        if File(clone).stat.isDirectory { return File.Directory(clone) }
+        let address = "https://github.com/\(Institute.Organization.`rule-codes`.rawValue)/\(repository)"
+        do throws(Git.Client.Error) {
+            try Git.Client().clone(address, depth: 1, to: clone)
+        } catch {
+            throw .repository("cannot clone \(address): \(error)")
+        }
+        return File.Directory(clone)
+    }
+
+    private static func path(_ text: Swift.String) throws(Institute.Error) -> File.Path {
+        do throws(File.Path.Error) {
+            return try File.Path(text)
+        } catch {
+            throw .filesystem("\(text) is not a path: \(error)")
+        }
+    }
+}

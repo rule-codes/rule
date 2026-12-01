@@ -430,6 +430,23 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Institute Composition",
+            dependencies: [
+                .target(name: "Institute Model"),
+                .product(name: "File System", package: "file-system"),
+                .product(name: "Package Manager", package: "package-manager"),
+            ]
+        ),
+        .testTarget(
+            name: "Institute Composition Tests",
+            dependencies: [
+                .target(name: "Institute Composition"),
+                .target(name: "Institute Model"),
+                .product(name: "File System", package: "file-system"),
+                .product(name: "Package Manager", package: "package-manager"),
+            ]
+        ),
+        .target(
             name: "Institute Version",
             dependencies: [
                 .target(name: "Institute GitHub"),
@@ -472,6 +489,7 @@ let package = Package(
                 .target(name: "Institute CI Contract"),
                 .target(name: "Institute CI Model"),
                 .target(name: "Institute CI Validation"),
+                .target(name: "Institute Composition"),
                 .target(name: "Institute GitHub"),
                 .target(name: "Institute Installation"),
                 .target(name: "Institute Model"),
@@ -484,6 +502,7 @@ let package = Package(
                 .target(name: "Institute Version"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Report"),
+                .product(name: "Async Fanout", package: "async-fanout"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Calendar Gregorian", package: "calendar-gregorian"),
                 .product(name: "Command", package: "arguments"),
