@@ -2,7 +2,7 @@ import Institute_GitHub
 public import Institute_Model
 
 extension Institute.Planner.Consumer {
-    /// The live default branch of swift-institute/.github, read through `gh`.
+    /// The live default branch of rule-codes/.github, read through `gh`.
     public static var github: Self {
         .init { path throws(Institute.Planner.Error) in
             do throws(Institute.GitHub.Release.Error) {

@@ -1,7 +1,7 @@
 public import Institute_Model
 
 extension Institute.Planner.Consumer {
-    /// The live default branch of swift-institute/.github, read from its
+    /// The live default branch of rule-codes/.github, read from its
     /// public raw-content host. It needs no credential, so it reads the same
     /// on a developer machine and on a hosted runner, like the `institute-ci`
     /// action does.
