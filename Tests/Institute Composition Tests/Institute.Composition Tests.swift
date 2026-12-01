@@ -154,6 +154,17 @@ extension `Institute.Composition Tests`.Test.`Edge Case` {
         #expect(manifest.contains(".package(path: \"packages/optics\"),"))
     }
 
+    @Test func `a member that is not tested keeps its sources and has no tests`() throws {
+        var optics = `Institute.Composition Tests`.optics()
+        optics.tested = false
+        #expect(optics.tests.isEmpty)
+        #expect(optics.twins.isEmpty)
+        #expect(optics.omitted.map(\.name) == ["Lens Tests", "Shared Tests", "Tool Tests"])
+        let manifest = try Institute.Composition([optics]).manifest(name: "fleet")
+        #expect(!manifest.contains(".testTarget("))
+        #expect(manifest.contains(".product(name: \"optics (sources)\", package: \"optics\")"))
+    }
+
     @Test func `a member with no tests has no test target in the root package`() throws {
         let manifest = try Institute.Composition([`Institute.Composition Tests`.prisms(tests: false)]).manifest(name: "fleet")
         #expect(!manifest.contains(".testTarget("))

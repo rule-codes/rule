@@ -22,12 +22,15 @@ extension Institute.Application {
         public var repositories: [Swift.String]
         public var into: Swift.String
         public var defaultTraits: Swift.Bool
+        public var untested: [Swift.String]
 
         public init(
             repositories: [Swift.String] = [],
             into: Swift.String = "composition",
-            defaultTraits: Swift.Bool = false
+            defaultTraits: Swift.Bool = false,
+            untested: [Swift.String] = []
         ) {
+            self.untested = untested
             self.repositories = repositories
             self.into = into
             self.defaultTraits = defaultTraits
@@ -50,7 +53,9 @@ extension Institute.Application.Compose {
                 is taken from its checkout; any other dependency is fetched from the address its manifest \
                 states. Every trait a repository declares is on, because a test of a target behind a trait needs \
                 it; one graph has one set of traits for each package, so --default-traits turns on the default \
-                traits only when a trait of one repository breaks another. Run it again after a manifest changed or a top-level file was added; a change to a \
+                traits only when a trait of one repository breaks another. One test target that does not compile \
+                stops every test, so --without-tests <repository> keeps a repository and leaves its tests out. \
+                Run it again after a manifest changed or a top-level file was added; a change to a \
                 source file needs no new run. The exit status is 0 when the package is written, 2 when it \
                 could not be.
                 """
@@ -69,6 +74,12 @@ extension Institute.Application.Compose {
                 \.defaultTraits,
                 name: .long(.literal("default-traits")),
                 help: .init(abstract: "Turn on each repository's default traits only, not every trait it declares.")
+            )
+            Command_Schema::Command.Option<Self, Swift.String>.Many(
+                \.untested,
+                name: .long(.literal("without-tests")),
+                placeholder: "repository",
+                help: .init(abstract: "Keep this repository in the package and leave its tests out. Repeat it.")
             )
             Command_Schema::Command.Positional<Self, Swift.String>.Many(
                 \.repositories,
@@ -113,7 +124,9 @@ extension Institute.Application.Compose {
         var members: [Institute.Composition.Member] = []
         for result in read {
             switch result {
-            case .success(let member): members.append(member)
+            case .success(var member):
+                member.tested = !untested.contains("\(member.name)")
+                members.append(member)
             case .failure(let error): throw error
             }
         }
@@ -121,7 +134,8 @@ extension Institute.Application.Compose {
         try await Self.blocking { () throws(Institute.Error) in try composition.write(into: directory) }
         for member in composition.members {
             for target in member.omitted {
-                print("left out: the test target \"\(target.name)\" of \(member.name) depends on an executable target")
+                let reason = member.tested ? "it depends on an executable target" : "--without-tests names the repository"
+                print("left out: the test target \"\(target.name)\" of \(member.name): \(reason)")
             }
         }
         let tested = composition.members.filter { !$0.tests.isEmpty }.count

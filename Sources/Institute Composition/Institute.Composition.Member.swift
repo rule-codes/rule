@@ -11,6 +11,9 @@ extension Institute.Composition {
         /// The names of the files and directories directly in the checkout.
         public var entries: [Swift.String]
         public var manifest: Package.Manifest.Evaluation
+        /// Whether the member's tests are part of the composition. One test target that does not compile stops
+        /// every test of the composition, so a member's tests can be left out while the member stays.
+        public var tested: Swift.Bool = true
 
         public init(
             name: Package.Name,
@@ -69,11 +72,14 @@ extension Institute.Composition.Member {
         manifest.targets.contains { $0.kind == .regular }
     }
 
-    /// The test targets that the composition cannot carry over: each depends on an executable target, which a test
-    /// target may import and a library target may not.
+    /// The test targets that the composition does not carry over: all of them when the member is not tested, and
+    /// otherwise each that depends on an executable target, which a test target may import and a library target
+    /// may not.
     public var omitted: [Package.Manifest.Target] {
         let executables = Swift.Set(manifest.targets.filter { $0.kind == .executable }.map(\.name))
-        return manifest.targets.filter { $0.kind == .test && !executables.isDisjoint(with: Self.local(of: $0)) }
+        return manifest.targets.filter {
+            $0.kind == .test && (!tested || !executables.isDisjoint(with: Self.local(of: $0)))
+        }
     }
 
     /// The test targets that the composition carries over as library targets.
