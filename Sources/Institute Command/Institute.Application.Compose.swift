@@ -21,14 +21,14 @@ extension Institute.Application {
     public struct Compose: Sendable, Command_Schema::Command.`Protocol` {
         public var repositories: [Swift.String]
         public var into: Swift.String
-        public var defaultTraits: Swift.Bool
+        public var defaults: Swift.Bool
         public var untested: [Swift.String]
         public var untraited: [Swift.String]
 
         public init(
             repositories: [Swift.String] = [],
             into: Swift.String = "composition",
-            defaultTraits: Swift.Bool = false,
+            defaults: Swift.Bool = false,
             untested: [Swift.String] = [],
             untraited: [Swift.String] = []
         ) {
@@ -36,7 +36,7 @@ extension Institute.Application {
             self.untested = untested
             self.repositories = repositories
             self.into = into
-            self.defaultTraits = defaultTraits
+            self.defaults = defaults
         }
     }
 }
@@ -75,7 +75,7 @@ extension Institute.Application.Compose {
                 help: .init(abstract: "The directory to write the package into (default: composition).")
             )
             Command_Schema::Command.Flag(
-                \.defaultTraits,
+                \.defaults,
                 name: .long(.literal("default-traits")),
                 help: .init(abstract: "Turn on each repository's default traits only, not every trait it declares.")
             )
@@ -141,7 +141,7 @@ extension Institute.Application.Compose {
             case .failure(let error): throw error
             }
         }
-        let composition = try Institute.Composition(members, traits: defaultTraits ? .defaults : .declared)
+        let composition = try Institute.Composition(members, traits: defaults ? .defaults : .declared)
         try await Self.blocking { () throws(Institute.Error) in try composition.write(into: directory) }
         for member in composition.members {
             for target in member.omitted {

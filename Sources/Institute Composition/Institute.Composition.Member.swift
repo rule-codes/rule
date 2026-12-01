@@ -125,11 +125,8 @@ extension Institute.Composition.Member {
     /// The root package's test target for this member: what a failing test run is reported under.
     public var suite: Target.Name { .init(_unchecked: "\(name) (package)") }
 
-    /// The product of the member's package that holds its sources.
-    public var sourcesProduct: Product.Name { .init(_unchecked: "\(name) (sources)") }
-
-    /// The product of the member's package that holds its tests.
-    public var testsProduct: Product.Name { .init(_unchecked: "\(name) (tests)") }
+    /// The two products the composition adds to the member's package.
+    public var products: Institute.Composition.Products { .init(member: name) }
 
     /// The library target that is the twin of a macro target.
     public static func twin(of macro: Target.Name) -> Target.Name { .init(_unchecked: "\(macro) (testable)") }
@@ -138,16 +135,14 @@ extension Institute.Composition.Member {
     ///
     /// GAP(package): this is a property of `Target.Name` and belongs in rule-codes/package.
     public static func module(of target: Target.Name) -> Swift.String {
-        var module = ""
-        for scalar in "\(target)".unicodeScalars {
-            let letter = ("a"..."z").contains(scalar) || ("A"..."Z").contains(scalar)
-            let digit = ("0"..."9").contains(scalar)
-            if letter || scalar == "_" || (digit && !module.isEmpty) {
-                module.unicodeScalars.append(scalar)
-            } else {
-                module.append("_")
-            }
+        var module: [Swift.UInt8] = []
+        for byte in "\(target)".utf8 {
+            let letter = (Swift.UInt8(ascii: "a")...Swift.UInt8(ascii: "z")).contains(byte)
+                || (Swift.UInt8(ascii: "A")...Swift.UInt8(ascii: "Z")).contains(byte)
+            let digit = (Swift.UInt8(ascii: "0")...Swift.UInt8(ascii: "9")).contains(byte)
+            let kept = letter || byte == Swift.UInt8(ascii: "_") || (digit && !module.isEmpty)
+            module.append(kept ? byte : Swift.UInt8(ascii: "_"))
         }
-        return module
+        return Swift.String(decoding: module, as: Swift.UTF8.self)
     }
 }

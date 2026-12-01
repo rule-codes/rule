@@ -1,6 +1,6 @@
-import File_System
+public import File_System
 public import Institute_Model
-import Package_Manager
+public import Package_Manager
 
 extension Institute {
     /// One package over many checkouts, so that one `swift build` builds all of them and one `swift test` runs all
@@ -61,4 +61,336 @@ extension Institute.Composition {
 
     /// The name of the root package's target that depends on every member's sources.
     public static let sources = "Composed Sources"
+}
+
+extension Institute.Composition {
+    /// The manifest of the root package: every member by path with every trait it declares, one target over every member's sources, and one
+    /// test target for each member that has tests.
+    ///
+    /// GAP(package-manager): a manifest written from a value belongs beside `Package.Manifest.Redirection.clause`.
+    ///
+    /// - Parameter name: The root package's name. It is the name of the composition's directory, which is the
+    ///   package's identity.
+    public func manifest(name: Package.Name) -> Swift.String {
+        var text = """
+            // swift-tools-version: \(tools)
+            \(Self.mark)
+
+            import PackageDescription
+
+            let package = Package(
+                name: \(Self.literal("\(name)")),
+
+            """
+        let platforms = platforms
+        if !platforms.isEmpty {
+            text += "    platforms: [\n"
+            for platform in platforms {
+                text += "        .\(platform.platform)(\(Self.literal("\(platform.version)"))),\n"
+            }
+            text += "    ],\n"
+        }
+        text += "    dependencies: [\n"
+        for member in members {
+            let declared = member.manifest.traits.map { "\($0.name)" }.filter { $0 != "default" }.sorted()
+            let traits = self.traits == .declared && member.traited ? declared : []
+            let stated = ([".defaults"] + traits.map(Self.literal)).joined(separator: ", ")
+            text += "        .package(path: \(Self.literal("\(Self.packages)/\(member.name)"))"
+            text += traits.isEmpty ? "),\n" : ", traits: [\(stated)]),\n"
+        }
+        text += "    ],\n    targets: [\n"
+        text += "        .target(\n            name: \(Self.literal(Self.sources)),\n            dependencies: [\n"
+        for member in members where member.hasSources {
+            text += Self.product(member.products.sources, of: member)
+        }
+        text += "            ],\n            path: \(Self.literal("Sources/\(Self.sources)"))\n        ),\n"
+        for member in members where !member.tests.isEmpty {
+            text += "        .testTarget(\n            name: \(Self.literal("\(member.suite)")),\n            dependencies: [\n"
+            text += Self.product(member.products.tests, of: member)
+            text += "            ],\n            path: \(Self.literal("Tests/\(member.name)"))\n        ),\n"
+        }
+        text += "    ]\n)\n"
+        return text
+    }
+
+    /// The highest tools version of the members: the root package's own.
+    public var tools: Version.Tools {
+        members.map(\.manifest.toolsVersion).max() ?? .init(major: 6, minor: 0)
+    }
+
+    /// For each platform a member states, the highest of the versions the members state: a package cannot depend
+    /// on one that needs a later version than its own.
+    public var platforms: [SupportedPlatform] {
+        var highest: [Platform: Version.Tools] = [:]
+        for member in members {
+            for stated in member.manifest.platforms ?? [] {
+                if let known = highest[stated.platform], known >= stated.version { continue }
+                highest[stated.platform] = stated.version
+            }
+        }
+        return highest.keys.sorted { "\($0)" < "\($1)" }.compactMap { platform in
+            highest[platform].map { .init(platform: platform, version: $0) }
+        }
+    }
+
+    private static func product(_ product: Product.Name, of member: Member) -> Swift.String {
+        "                .product(name: \(literal("\(product)")), package: \(literal("\(member.name)"))),\n"
+    }
+
+    /// A text as a string literal of Swift.
+    ///
+    /// GAP(package-manager): `Package.Manifest.Redirection.clause(path:)` escapes the same way, for a path only.
+    static func literal(_ text: Swift.String) -> Swift.String {
+        var literal = "\""
+        for character in text {
+            switch character {
+            case "\\": literal += "\\\\"
+            case "\"": literal += "\\\""
+            case "\n": literal += "\\n"
+            default: literal.append(character)
+            }
+        }
+        return literal + "\""
+    }
+}
+
+extension Institute.Composition {
+    /// What the composition adds to the end of a member's manifest.
+    ///
+    /// The manifest above it is the checkout's own, so its settings, traits, macros, resources and conditions are
+    /// what the member states. The addition changes four things. A dependency on another member is by path. A
+    /// test target is a library target named after the member, so that two members may have a test target of one
+    /// name and so that the root package can depend on it. A macro target that a test imports has a twin: a
+    /// library target over the same files, which the test's sources reach under the macro's module name. And two
+    /// products are added: the member's sources and its tests.
+    public func addition(to member: Member) -> Swift.String {
+        let traits = member.manifest.toolsVersion >= .init(major: 6, minor: 1)
+        let names = members.map { Self.literal("\($0.name)") }.joined(separator: ", ")
+        let omitted = member.omitted.map { Self.literal("\($0.name)") }.joined(separator: ", ")
+        var twins = ""
+        for twin in member.twins {
+            let name = Member.twin(of: twin.name)
+            let module = Member.module(of: twin.name)
+            let twinModule = Member.module(of: name)
+            twins += "        \(Self.literal("\(twin.name)")): (\(Self.literal("\(name)")), \(Self.literal("\(module)=\(twinModule)")), "
+            twins += "\(Self.literal("\(twinModule)_main"))),\n"
+        }
+        return """
+
+
+            \(Self.mark)
+            // Everything above this line is the manifest of \(member.checkout.path).
+            do {
+                let members: Swift.Set<Swift.String> = [\(names)]
+                let omitted: Swift.Set<Swift.String> = [\(omitted)]
+                // A macro target that a test imports: its twin's name, the alias and the twin's entry point.
+                let twins: [Swift.String: (name: Swift.String, alias: Swift.String, entry: Swift.String)] = [
+            \(twins.isEmpty ? "        :\n" : twins)    ]
+                package.dependencies = package.dependencies.map { dependency in
+                    switch dependency.kind {
+                    case .sourceControl(_, let location, _):
+                        var name = Swift.String(location.split(separator: "/").last ?? "").lowercased()
+                        if name.hasSuffix(".git") { name.removeLast(4) }
+                        guard members.contains(name) else { return dependency }
+                        return .package(path: "../\\(name)"\(traits ? ", traits: dependency.traits" : ""))
+                    case .fileSystem(_, let path):
+                        let name = Swift.String(path.split(separator: "/").last ?? "").lowercased()
+                        if members.contains(name) {
+                            return .package(path: "../\\(name)"\(traits ? ", traits: dependency.traits" : ""))
+                        }
+                        guard !path.hasPrefix("/") else { return dependency }
+                        return .package(path: \(Self.literal("\(member.checkout.path)/")) + path\(traits ? ", traits: dependency.traits" : ""))
+                    default:
+                        return dependency
+                    }
+                }
+                var tests: [Swift.String] = []
+                package.targets = package.targets.compactMap { target in
+                    guard target.type == .test else { return target }
+                    guard !omitted.contains(target.name) else { return nil }
+                    let name = \(Self.literal("\(member.name) ")) + target.name
+                    tests.append(name)
+                    var dependencies = target.dependencies
+                    var settings = target.swiftSettings ?? []
+                    for dependency in target.dependencies {
+                        let local: Swift.String
+                        switch dependency {
+                        case .targetItem(let name, _): local = name
+                        case .byNameItem(let name, _): local = name
+                        default: continue
+                        }
+                        guard let twin = twins[local] else { continue }
+                        dependencies.append(.target(name: twin.name))
+                        settings.append(.unsafeFlags(["-module-alias", twin.alias]))
+                    }
+                    return .target(
+                        name: name,
+                        dependencies: dependencies,
+                        path: target.path ?? "Tests/\\(target.name)",
+                        exclude: target.exclude,
+                        sources: target.sources,
+                        resources: target.resources,
+                        publicHeadersPath: target.publicHeadersPath,
+                        packageAccess: target.packageAccess,
+                        cSettings: target.cSettings,
+                        cxxSettings: target.cxxSettings,
+                        swiftSettings: settings,
+                        linkerSettings: target.linkerSettings,
+                        plugins: target.plugins
+                    )
+                }
+                let sources = package.targets.filter { $0.type == .regular && !tests.contains($0.name) }.map(\\.name)
+                for target in package.targets where target.type == .macro {
+                    guard let twin = twins[target.name] else { continue }
+                    tests.append(twin.name)
+                    package.targets.append(
+                        .target(
+                            name: twin.name,
+                            dependencies: target.dependencies,
+                            path: \(Self.literal(Self.testable + "/")) + target.name,
+                            exclude: target.exclude,
+                            sources: target.sources,
+                            packageAccess: target.packageAccess,
+                            swiftSettings: (target.swiftSettings ?? []) + [
+                                .unsafeFlags(["-Xfrontend", "-entry-point-function-name", "-Xfrontend", twin.entry])
+                            ],
+                            linkerSettings: target.linkerSettings,
+                            plugins: target.plugins
+                        )
+                    )
+                }
+                if !sources.isEmpty {
+                    package.products.append(.library(name: \(Self.literal("\(member.products.sources)")), targets: sources))
+                }
+                if !tests.isEmpty {
+                    package.products.append(.library(name: \(Self.literal("\(member.products.tests)")), targets: tests))
+                }
+            }
+
+            """
+    }
+}
+
+extension Institute.Composition {
+    /// Writes the composition into a directory, which it makes when it is not there.
+    ///
+    /// What an earlier run wrote there is written again: the root manifest, `Sources`, `Tests` and the members'
+    /// packages. Everything else stays, so that the build directory serves the next build.
+    ///
+    /// - Throws: `.configuration` when the directory holds a `Package.swift` that this command did not write, or
+    ///   when a member has the directory's name; `.filesystem` when a file cannot be read, written or linked.
+    public func write(into directory: File.Directory) throws(Institute.Error) {
+        let root = "\(directory.path)"
+        let name = Swift.String(root.split(separator: "/").last ?? "")
+        guard !name.isEmpty else {
+            throw .configuration("\(root) has no name to give the package")
+        }
+        guard !members.contains(where: { "\($0.name)" == name.lowercased() }) else {
+            throw .configuration(
+                "the directory \(root) has the name of the member \(name.lowercased()); give the composition another name"
+            )
+        }
+        let manifest = try Self.path("\(root)/Package.swift")
+        if File(manifest).stat.isFile {
+            guard try Self.text(at: manifest).contains(Self.mark) else {
+                throw .configuration("\(manifest) was not written by this command; it is not written over")
+            }
+        }
+        try Self.make(directory.path)
+        for stale in [Self.packages, "Sources", "Tests"] {
+            let path = try Self.path("\(root)/\(stale)")
+            guard File.System.Stat.exists(at: path) else { continue }
+            do throws(File.System.Delete.Error) {
+                try File.System.Delete.delete(at: path, recursive: true)
+            } catch {
+                throw .filesystem("cannot remove \(path): \(error)")
+            }
+        }
+        for member in members {
+            let package = "\(root)/\(Self.packages)/\(member.name)"
+            try Self.make(try Self.path(package))
+            for entry in member.linked {
+                try Self.link(at: "\(package)/\(entry)", to: "\(member.checkout.path)/\(entry)")
+            }
+            let twins = member.twins
+            if !twins.isEmpty {
+                try Self.make(try Self.path("\(package)/\(Self.testable)"))
+            }
+            for twin in twins {
+                try Self.link(
+                    at: "\(package)/\(Self.testable)/\(twin.name)",
+                    to: "\(member.checkout.path)/\(twin.path?.string ?? "Sources/\(twin.name)")"
+                )
+            }
+            let addition = addition(to: member)
+            for manifest in member.manifests {
+                let own = try Self.text(at: try Self.path("\(member.checkout.path)/\(manifest)"))
+                try Self.write(own + addition, at: "\(package)/\(manifest)")
+            }
+            guard !member.tests.isEmpty else { continue }
+            try Self.make(try Self.path("\(root)/Tests/\(member.name)"))
+            try Self.write(
+                "\(Self.mark)\n// The tests of \(member.name) are in the products this target depends on.\n",
+                at: "\(root)/Tests/\(member.name)/\(member.name).swift"
+            )
+        }
+        try Self.make(try Self.path("\(root)/Sources/\(Self.sources)"))
+        try Self.write(
+            "\(Self.mark)\n// The sources are in the products this target depends on.\n",
+            at: "\(root)/Sources/\(Self.sources)/\(Self.sources).swift"
+        )
+        try Self.write(self.manifest(name: .init(_unchecked: name)), at: "\(root)/Package.swift")
+    }
+}
+
+extension Institute.Composition {
+    static func path(_ text: Swift.String) throws(Institute.Error) -> File.Path {
+        do throws(File.Path.Error) {
+            return try File.Path(text)
+        } catch {
+            throw .filesystem("\(text) is not a path: \(error)")
+        }
+    }
+
+    static func make(_ path: File.Path) throws(Institute.Error) {
+        do throws(File.System.Create.Directory.Error) {
+            try File.Directory(path).create.recursive()
+        } catch {
+            throw .filesystem("cannot create \(path): \(error)")
+        }
+    }
+
+    static func link(at link: Swift.String, to target: Swift.String) throws(Institute.Error) {
+        let from = try path(link)
+        let destination = try path(target)
+        do throws(File.System.Link.Symbolic.Error) {
+            try File.System.Link.Symbolic.create(at: from, pointingTo: destination)
+        } catch {
+            throw .filesystem("cannot link \(link) to \(target): \(error)")
+        }
+    }
+
+    static func write(_ text: Swift.String, at file: Swift.String) throws(Institute.Error) {
+        let path = try path(file)
+        do throws(File.System.Write.Atomic.Error) {
+            try File(path).write.atomic(text)
+        } catch {
+            throw .filesystem("cannot write \(file): \(error)")
+        }
+    }
+
+    static func text(at path: File.Path) throws(Institute.Error) -> Swift.String {
+        do throws(Either<File.System.Read.Full.Error, Never>) {
+            return try File(path).read.full { bytes in
+                var storage = [Byte]()
+                storage.reserveCapacity(bytes.count)
+                for index in bytes.indices {
+                    storage.append(bytes[index])
+                }
+                return Swift.String(decoding: storage, as: Swift.UTF8.self)
+            }
+        } catch {
+            throw .filesystem("cannot read \(path): \(error)")
+        }
+    }
 }
