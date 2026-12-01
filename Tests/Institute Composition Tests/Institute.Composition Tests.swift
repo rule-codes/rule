@@ -38,7 +38,10 @@ extension `Institute.Composition Tests` {
     }
 
     /// An invented package with one library and a test target whose name the other package has too.
-    static func prisms(tools: Version.Tools = .init(major: 6, minor: 4, patch: 0), tests: Swift.Bool = true)
+    static func prisms(
+        tools: Version.Tools = .init(major: 6, minor: 4, patch: 0),
+        tests: Swift.Bool = true
+    )
         -> Institute.Composition.Member
     {
         .init(

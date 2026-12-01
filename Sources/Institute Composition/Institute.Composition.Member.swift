@@ -137,7 +137,8 @@ extension Institute.Composition.Member {
     public static func module(of target: Target.Name) -> Swift.String {
         var module: [Swift.UInt8] = []
         for byte in "\(target)".utf8 {
-            let letter = (Swift.UInt8(ascii: "a")...Swift.UInt8(ascii: "z")).contains(byte)
+            let letter =
+                (Swift.UInt8(ascii: "a")...Swift.UInt8(ascii: "z")).contains(byte)
                 || (Swift.UInt8(ascii: "A")...Swift.UInt8(ascii: "Z")).contains(byte)
             let digit = (Swift.UInt8(ascii: "0")...Swift.UInt8(ascii: "9")).contains(byte)
             let kept = letter || byte == Swift.UInt8(ascii: "_") || (digit && !module.isEmpty)
