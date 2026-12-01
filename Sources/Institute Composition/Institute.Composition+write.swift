@@ -70,7 +70,7 @@ extension Institute.Composition {
             "\(Self.mark)\n// The sources are in the products this target depends on.\n",
             at: "\(root)/Sources/\(Self.sources)/\(Self.sources).swift"
         )
-        try Self.write(try self.manifest(name: .init(_unchecked: name)), at: "\(root)/Package.swift")
+        try Self.write(self.manifest(name: .init(_unchecked: name)), at: "\(root)/Package.swift")
     }
 }
 

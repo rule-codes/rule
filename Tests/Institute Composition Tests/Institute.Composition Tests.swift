@@ -31,7 +31,8 @@ extension `Institute.Composition Tests` {
                     .init(name: "Shared Tests", kind: .test, dependencies: [.target(name: "Lens"), .byName("Lens Macro")]),
                     .init(name: "Tool Tests", kind: .test, dependencies: [.target(name: "lens-tool")]),
                 ],
-                platforms: [.init(platform: .macOS, version: .init(major: 26, minor: 0))]
+                platforms: [.init(platform: .macOS, version: .init(major: 26, minor: 0))],
+                traits: [.init(name: "default"), .init(name: "Macro")]
             )
         )
     }
@@ -79,11 +80,11 @@ extension `Institute.Composition Tests`.Test.Unit {
         let composition = try Institute.Composition([
             `Institute.Composition Tests`.prisms(), `Institute.Composition Tests`.optics(),
         ])
-        let manifest = try composition.manifest(name: "fleet")
+        let manifest = composition.manifest(name: "fleet")
         #expect(manifest.hasPrefix("// swift-tools-version: 6.4.0\n\(Institute.Composition.mark)\n"))
         #expect(manifest.contains("name: \"fleet\""))
         #expect(manifest.contains(".macOS(\"27.0\")"))
-        #expect(manifest.contains(".package(path: \"packages/optics\")"))
+        #expect(manifest.contains(".package(path: \"packages/optics\", traits: [.defaults, \"Macro\"])"))
         #expect(manifest.contains(".package(path: \"packages/prisms\")"))
         #expect(manifest.contains(".product(name: \"optics (sources)\", package: \"optics\")"))
         #expect(manifest.contains("name: \"optics (package)\""))
@@ -144,7 +145,7 @@ extension `Institute.Composition Tests`.Test.`Edge Case` {
         let prisms = `Institute.Composition Tests`.prisms(tools: .init(major: 6, minor: 0))
         let composition = try Institute.Composition([prisms])
         #expect(!composition.addition(to: prisms).contains("traits: dependency.traits"))
-        #expect(try composition.manifest(name: "fleet").hasPrefix("// swift-tools-version: 6.0\n"))
+        #expect(composition.manifest(name: "fleet").hasPrefix("// swift-tools-version: 6.0\n"))
     }
 
     @Test func `a member with no tests has no test target in the root package`() throws {
@@ -179,7 +180,7 @@ extension `Institute.Composition Tests`.Test.Integration {
         let manifest = try Institute.Composition.text(at: try File.Path("\(written.path)/packages/prisms/Package.swift"))
         #expect(manifest == "// swift-tools-version: 6.4\n" + composition.addition(to: prisms))
         let rootManifest = try Institute.Composition.text(at: try File.Path("\(written.path)/Package.swift"))
-        #expect(rootManifest == (try composition.manifest(name: "fleet")))
+        #expect(rootManifest == (composition.manifest(name: "fleet")))
         #expect(File(try File.Path("\(written.path)/Tests/prisms/prisms.swift")).stat.isFile)
     }
 

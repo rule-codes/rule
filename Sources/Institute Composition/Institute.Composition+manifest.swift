@@ -3,14 +3,14 @@ public import Institute_Model
 public import Package_Manager
 
 extension Institute.Composition {
-    /// The manifest of the root package: every member by path, one target over every member's sources, and one
+    /// The manifest of the root package: every member by path with every trait it declares, one target over every member's sources, and one
     /// test target for each member that has tests.
     ///
     /// GAP(package-manager): a manifest written from a value belongs beside `Package.Manifest.Redirection.clause`.
     ///
     /// - Parameter name: The root package's name. It is the name of the composition's directory, which is the
     ///   package's identity.
-    public func manifest(name: Package.Name) throws(Institute.Error) -> Swift.String {
+    public func manifest(name: Package.Name) -> Swift.String {
         var text = """
             // swift-tools-version: \(tools)
             \(Self.mark)
@@ -31,7 +31,10 @@ extension Institute.Composition {
         }
         text += "    dependencies: [\n"
         for member in members {
-            text += "        \(Package.Manifest.Redirection.clause(path: try Self.path("\(Self.packages)/\(member.name)"))),\n"
+            let traits = member.manifest.traits.map { "\($0.name)" }.filter { $0 != "default" }.sorted()
+            let stated = ([".defaults"] + traits.map(Self.literal)).joined(separator: ", ")
+            text += "        .package(path: \(Self.literal("\(Self.packages)/\(member.name)"))"
+            text += traits.isEmpty ? "),\n" : ", traits: [\(stated)]),\n"
         }
         text += "    ],\n    targets: [\n"
         text += "        .target(\n            name: \(Self.literal(Self.sources)),\n            dependencies: [\n"
