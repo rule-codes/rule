@@ -148,6 +148,12 @@ extension `Institute.Composition Tests`.Test.`Edge Case` {
         #expect(composition.manifest(name: "fleet").hasPrefix("// swift-tools-version: 6.0\n"))
     }
 
+    @Test func `with default traits only, no trait is named`() throws {
+        let manifest = try Institute.Composition([`Institute.Composition Tests`.optics()], traits: .defaults)
+            .manifest(name: "fleet")
+        #expect(manifest.contains(".package(path: \"packages/optics\"),"))
+    }
+
     @Test func `a member with no tests has no test target in the root package`() throws {
         let manifest = try Institute.Composition([`Institute.Composition Tests`.prisms(tests: false)]).manifest(name: "fleet")
         #expect(!manifest.contains(".testTarget("))

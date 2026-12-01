@@ -21,10 +21,16 @@ extension Institute.Application {
     public struct Compose: Sendable, Command_Schema::Command.`Protocol` {
         public var repositories: [Swift.String]
         public var into: Swift.String
+        public var defaultTraits: Swift.Bool
 
-        public init(repositories: [Swift.String] = [], into: Swift.String = "composition") {
+        public init(
+            repositories: [Swift.String] = [],
+            into: Swift.String = "composition",
+            defaultTraits: Swift.Bool = false
+        ) {
             self.repositories = repositories
             self.into = into
+            self.defaultTraits = defaultTraits
         }
     }
 }
@@ -42,7 +48,9 @@ extension Institute.Application.Compose {
                 test target, named "<repository> (package)", so a failing run names its repository, and a \
                 compiler's message carries the path of the checkout. A dependency on a repository of the list \
                 is taken from its checkout; any other dependency is fetched from the address its manifest \
-                states. Run it again after a manifest changed or a top-level file was added; a change to a \
+                states. Every trait a repository declares is on, because a test of a target behind a trait needs \
+                it; one graph has one set of traits for each package, so --default-traits turns on the default \
+                traits only when a trait of one repository breaks another. Run it again after a manifest changed or a top-level file was added; a change to a \
                 source file needs no new run. The exit status is 0 when the package is written, 2 when it \
                 could not be.
                 """
@@ -56,6 +64,11 @@ extension Institute.Application.Compose {
                 name: .long(.literal("into")),
                 placeholder: "directory",
                 help: .init(abstract: "The directory to write the package into (default: composition).")
+            )
+            Command_Schema::Command.Flag(
+                \.defaultTraits,
+                name: .long(.literal("default-traits")),
+                help: .init(abstract: "Turn on each repository's default traits only, not every trait it declares.")
             )
             Command_Schema::Command.Positional<Self, Swift.String>.Many(
                 \.repositories,
@@ -104,7 +117,7 @@ extension Institute.Application.Compose {
             case .failure(let error): throw error
             }
         }
-        let composition = try Institute.Composition(members)
+        let composition = try Institute.Composition(members, traits: defaultTraits ? .defaults : .declared)
         try await Self.blocking { () throws(Institute.Error) in try composition.write(into: directory) }
         for member in composition.members {
             for target in member.omitted {

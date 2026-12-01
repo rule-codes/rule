@@ -16,10 +16,11 @@ extension Institute {
     public struct Composition: Swift.Sendable {
         /// The members, in the order of their names.
         public let members: [Member]
+        public let traits: Traits
 
         /// - Throws: `.configuration` when two members have one name, or two members declare a target of one name
         ///   that is not a test target: SwiftPM allows one module of a name in a graph.
-        public init(_ members: [Member]) throws(Institute.Error) {
+        public init(_ members: [Member], traits: Traits = .declared) throws(Institute.Error) {
             let ordered = members.sorted { "\($0.name)" < "\($1.name)" }
             var owners: [Target.Name: Package.Name] = [:]
             var conflicts: [Swift.String] = []
@@ -42,6 +43,7 @@ extension Institute {
                 throw .configuration(conflicts.joined(separator: "\n"))
             }
             self.members = ordered
+            self.traits = traits
         }
     }
 }
