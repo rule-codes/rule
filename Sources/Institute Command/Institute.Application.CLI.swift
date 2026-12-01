@@ -22,6 +22,7 @@ extension Institute.Application {
         case version(Institute.Version.Command)
         case shader(Institute.Application.Shader)
         case organizations(Institute.Application.Organizations)
+        case compose(Institute.Application.Compose)
 
         public static var configuration: Command_Schema::Command.Configuration {
             .init(
@@ -87,6 +88,12 @@ extension Institute.Application {
                         initial: { .init() },
                         map: Self.organizations
                     )
+                    Command_Schema::Command.Subcommand.Case(
+                        "compose",
+                        help: .init(abstract: "Write one package that builds and tests a list of repositories."),
+                        initial: { .init() },
+                        map: Self.compose
+                    )
                 }
             }
         }
@@ -120,6 +127,9 @@ extension Institute.Application {
             case .organizations(var command):
                 try await command.run()
                 self = .organizations(command)
+            case .compose(var command):
+                try await command.run()
+                self = .compose(command)
             }
         }
     }

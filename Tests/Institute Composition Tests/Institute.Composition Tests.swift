@@ -1,0 +1,226 @@
+import File_System
+import Institute_Model
+import Package_Manager
+import Testing
+
+@testable import Institute_Composition
+
+enum `Institute.Composition Tests` {}
+
+extension `Institute.Composition Tests` {
+    @Suite struct Test {
+        @Suite struct Unit {}
+        @Suite struct `Edge Case` {}
+        @Suite struct Integration {}
+    }
+
+    /// An invented package with a library, a macro its tests import, an executable, and three test targets.
+    static func optics() -> Institute.Composition.Member {
+        .init(
+            name: "optics",
+            checkout: File.Directory("/checkouts/optics"),
+            entries: ["Package.swift", "Package.resolved", "Sources", "Tests", ".git", ".build", "README.md"],
+            manifest: .init(
+                name: "optics",
+                toolsVersion: .init(major: 6, minor: 4, patch: 0),
+                targets: [
+                    .init(name: "Lens", kind: .regular, dependencies: [.target(name: "Lens Macro")]),
+                    .init(name: "Lens Macro", kind: .macro, path: "Macros/Lens"),
+                    .init(name: "lens-tool", kind: .executable),
+                    .init(name: "Lens Tests", kind: .test, dependencies: [.target(name: "Lens")]),
+                    .init(name: "Shared Tests", kind: .test, dependencies: [.target(name: "Lens"), .byName("Lens Macro")]),
+                    .init(name: "Tool Tests", kind: .test, dependencies: [.target(name: "lens-tool")]),
+                ],
+                platforms: [.init(platform: .macOS, version: .init(major: 26, minor: 0))],
+                traits: [.init(name: "default"), .init(name: "Macro")]
+            )
+        )
+    }
+
+    /// An invented package with one library and a test target whose name the other package has too.
+    static func prisms(tools: Version.Tools = .init(major: 6, minor: 4, patch: 0), tests: Swift.Bool = true)
+        -> Institute.Composition.Member
+    {
+        .init(
+            name: "prisms",
+            checkout: File.Directory("/checkouts/prisms"),
+            entries: ["Package.swift", "Sources", "Tests"],
+            manifest: .init(
+                name: "prisms",
+                toolsVersion: tools,
+                targets: [.init(name: "Prism", kind: .regular)]
+                    + (tests ? [.init(name: "Shared Tests", kind: .test, dependencies: [.target(name: "Prism")])] : []),
+                platforms: [.init(platform: .macOS, version: .init(major: 27, minor: 0))]
+            )
+        )
+    }
+}
+
+extension `Institute.Composition Tests`.Test.Unit {
+    @Test func `the tests kept, the test left out and the macro that needs a twin`() {
+        let member = `Institute.Composition Tests`.optics()
+        #expect(member.hasSources)
+        #expect(member.tests.map(\.name) == ["Lens Tests", "Shared Tests"])
+        #expect(member.omitted.map(\.name) == ["Tool Tests"])
+        #expect(member.twins.map(\.name) == ["Lens Macro"])
+    }
+
+    @Test func `the checkout's files are linked, but not its manifest or what SwiftPM and Git keep`() {
+        let member = `Institute.Composition Tests`.optics()
+        #expect(member.manifests == ["Package.swift"])
+        #expect(member.linked == ["README.md", "Sources", "Tests"])
+    }
+
+    @Test func `a target's module is its name with every other character as an underscore`() {
+        #expect(Institute.Composition.Member.module(of: "Lens Macro (testable)") == "Lens_Macro__testable_")
+        #expect(Institute.Composition.Member.module(of: "3D-Tests") == "_D_Tests")
+    }
+
+    @Test func `the root package names every member by path and has one test target for each`() throws {
+        let composition = try Institute.Composition([
+            `Institute.Composition Tests`.prisms(), `Institute.Composition Tests`.optics(),
+        ])
+        let manifest = composition.manifest(name: "fleet")
+        #expect(manifest.hasPrefix("// swift-tools-version: 6.4.0\n\(Institute.Composition.mark)\n"))
+        #expect(manifest.contains("name: \"fleet\""))
+        #expect(manifest.contains(".macOS(\"27.0\")"))
+        #expect(manifest.contains(".package(path: \"packages/optics\", traits: [.defaults, \"Macro\"])"))
+        #expect(manifest.contains(".package(path: \"packages/prisms\")"))
+        #expect(manifest.contains(".product(name: \"optics (sources)\", package: \"optics\")"))
+        #expect(manifest.contains("name: \"optics (package)\""))
+        #expect(manifest.contains(".product(name: \"prisms (tests)\", package: \"prisms\")"))
+        #expect(manifest.contains("path: \"Tests/prisms\""))
+    }
+
+    @Test func `the addition to a manifest names the members, the test left out and the twin`() throws {
+        let optics = `Institute.Composition Tests`.optics()
+        let composition = try Institute.Composition([optics, `Institute.Composition Tests`.prisms()])
+        let addition = composition.addition(to: optics)
+        #expect(addition.contains("let members: Swift.Set<Swift.String> = [\"optics\", \"prisms\"]"))
+        #expect(addition.contains("let omitted: Swift.Set<Swift.String> = [\"Tool Tests\"]"))
+        #expect(
+            addition.contains(
+                "\"Lens Macro\": (\"Lens Macro (testable)\", \"Lens_Macro=Lens_Macro__testable_\", \"Lens_Macro__testable__main\")"
+            )
+        )
+        #expect(addition.contains("let name = \"optics \" + target.name"))
+        #expect(addition.contains("traits: dependency.traits"))
+        #expect(addition.contains("// Everything above this line is the manifest of /checkouts/optics."))
+    }
+}
+
+extension `Institute.Composition Tests`.Test.`Edge Case` {
+    @Test func `two members may have a test target of one name`() throws {
+        let composition = try Institute.Composition([
+            `Institute.Composition Tests`.prisms(), `Institute.Composition Tests`.optics(),
+        ])
+        #expect(composition.members.map(\.name) == ["optics", "prisms"])
+    }
+
+    @Test func `two members with a library target of one name are refused, and both are named`() {
+        var prisms = `Institute.Composition Tests`.prisms()
+        prisms.manifest = .init(
+            name: "prisms",
+            toolsVersion: prisms.manifest.toolsVersion,
+            targets: [.init(name: "Lens", kind: .regular)]
+        )
+        #expect {
+            _ = try Institute.Composition([`Institute.Composition Tests`.optics(), prisms])
+        } throws: { error in
+            "\(error)" == "optics and prisms both declare the target \"Lens\""
+        }
+    }
+
+    @Test func `two checkouts of one name are refused`() {
+        var second = `Institute.Composition Tests`.optics()
+        second.checkout = File.Directory("/elsewhere/optics")
+        #expect {
+            _ = try Institute.Composition([`Institute.Composition Tests`.optics(), second])
+        } throws: { error in
+            "\(error)" == "two checkouts are named optics: /checkouts/optics and /elsewhere/optics"
+        }
+    }
+
+    @Test func `a manifest older than traits passes no traits on`() throws {
+        let prisms = `Institute.Composition Tests`.prisms(tools: .init(major: 6, minor: 0))
+        let composition = try Institute.Composition([prisms])
+        #expect(!composition.addition(to: prisms).contains("traits: dependency.traits"))
+        #expect(composition.manifest(name: "fleet").hasPrefix("// swift-tools-version: 6.0\n"))
+    }
+
+    @Test func `with default traits only, no trait is named`() throws {
+        let manifest = try Institute.Composition([`Institute.Composition Tests`.optics()], traits: .defaults)
+            .manifest(name: "fleet")
+        #expect(manifest.contains(".package(path: \"packages/optics\"),"))
+    }
+
+    @Test func `a member that is not tested keeps its sources and has no tests`() throws {
+        var optics = `Institute.Composition Tests`.optics()
+        optics.tested = false
+        #expect(optics.tests.isEmpty)
+        #expect(optics.twins.isEmpty)
+        #expect(optics.omitted.map(\.name) == ["Lens Tests", "Shared Tests", "Tool Tests"])
+        let manifest = try Institute.Composition([optics]).manifest(name: "fleet")
+        #expect(!manifest.contains(".testTarget("))
+        #expect(manifest.contains(".product(name: \"optics (sources)\", package: \"optics\")"))
+    }
+
+    @Test func `a member without traits is named with no trait`() throws {
+        var optics = `Institute.Composition Tests`.optics()
+        optics.traited = false
+        #expect(try Institute.Composition([optics]).manifest(name: "fleet").contains(".package(path: \"packages/optics\"),"))
+    }
+
+    @Test func `a member with no tests has no test target in the root package`() throws {
+        let manifest = try Institute.Composition([`Institute.Composition Tests`.prisms(tests: false)]).manifest(name: "fleet")
+        #expect(!manifest.contains(".testTarget("))
+        #expect(manifest.contains(".product(name: \"prisms (sources)\", package: \"prisms\")"))
+    }
+}
+
+extension `Institute.Composition Tests`.Test.Integration {
+    /// A directory of this test's own, with an invented checkout `prisms` in it.
+    static func root() throws -> File.Directory {
+        let anchor = try File.Path.Temporary.deterministic(prefix: "institute-composition-test", key: "", suffix: "")
+        let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "institute-composition-test-"))
+        try File.Directory(try File.Path("\(root.path)/prisms/Sources")).create.recursive()
+        try File(try File.Path("\(root.path)/prisms/Package.swift")).write.atomic("// swift-tools-version: 6.4\n")
+        return root
+    }
+
+    @Test func `a member's package links to the checkout and ends its manifest with the addition`() throws {
+        let root = try Self.root()
+        defer { try? root.delete.recursive() }
+        var prisms = `Institute.Composition Tests`.prisms()
+        prisms.checkout = File.Directory(try File.Path("\(root.path)/prisms"))
+        let composition = try Institute.Composition([prisms])
+        let written = File.Directory(try File.Path("\(root.path)/fleet"))
+        try composition.write(into: written)
+        try composition.write(into: written)
+
+        let link = try File.Path("\(written.path)/packages/prisms/Sources")
+        #expect("\(try File.System.Link.Read.Target.target(of: link))" == "\(root.path)/prisms/Sources")
+        let manifest = try Institute.Composition.text(at: try File.Path("\(written.path)/packages/prisms/Package.swift"))
+        #expect(manifest == "// swift-tools-version: 6.4\n" + composition.addition(to: prisms))
+        let rootManifest = try Institute.Composition.text(at: try File.Path("\(written.path)/Package.swift"))
+        #expect(rootManifest == (composition.manifest(name: "fleet")))
+        #expect(File(try File.Path("\(written.path)/Tests/prisms/prisms.swift")).stat.isFile)
+    }
+
+    @Test func `a package this command did not write is not written over`() throws {
+        let root = try Self.root()
+        defer { try? root.delete.recursive() }
+        var prisms = `Institute.Composition Tests`.prisms()
+        prisms.checkout = File.Directory(try File.Path("\(root.path)/prisms"))
+        let composition = try Institute.Composition([prisms])
+        let other = File.Directory(try File.Path("\(root.path)/other"))
+        try File.Directory(try File.Path("\(other.path)/Sources")).create.recursive()
+        try File(try File.Path("\(other.path)/Package.swift")).write.atomic("// swift-tools-version: 6.4\n")
+        #expect {
+            try composition.write(into: other)
+        } throws: { error in
+            "\(error)" == "\(other.path)/Package.swift was not written by this command; it is not written over"
+        }
+        #expect(File(try File.Path("\(other.path)/Sources")).stat.isDirectory)
+    }
+}
