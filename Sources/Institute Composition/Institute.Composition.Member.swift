@@ -14,6 +14,9 @@ extension Institute.Composition {
         /// Whether the member's tests are part of the composition. One test target that does not compile stops
         /// every test of the composition, so a member's tests can be left out while the member stays.
         public var tested: Swift.Bool = true
+        /// Whether the root package turns on the traits the member declares. One graph has one set of traits for
+        /// each package, so a trait of one member can break another member that uses the same package.
+        public var traited: Swift.Bool = true
 
         public init(
             name: Package.Name,
