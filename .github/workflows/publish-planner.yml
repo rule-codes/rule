@@ -1,0 +1,214 @@
+name: publish-planner
+
+# Builds the `institute` planner and the `institute-linter-runner` (the
+# swift-linter engine with the Institute rule packs) at one exact revision of
+# this repository with
+# Swift 6.4 (the version the institute-ci action installs) and
+# publishes it on the `ci-binaries` release under names that carry each
+# file's own digest, so an asset is never replaced and a revision can be
+# republished when its dependency heads move. Each run also publishes
+# LINTER-<platform>-<planner digest>, which carries the digest of the runner
+# built beside that planner: a planner finds its runner there, so a rule
+# change needs this one run. The
+# institute-ci action in rule-codes/.github downloads these by the
+# digests pinned in its `.institute-ci-planner` file instead of compiling
+# the planner in every CI run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: 'Exact 40-character lowercase hex commit of this repository to build.'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-planner-${{ inputs.revision }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build · ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: linux-x86_64
+            runner: ubuntu-24.04
+          - platform: macos-arm64
+            runner: xcode-27
+    steps:
+      - uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
+        with:
+          egress-policy: audit
+      - name: Validate revision
+        shell: bash
+        env:
+          REVISION: ${{ inputs.revision }}
+        run: |
+          set -euo pipefail
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::revision must be 40 lowercase hex characters"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Swift
+        if: runner.os != 'macOS'
+        uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
+        with:
+          swift-version: '6.4'
+      - name: Build
+        shell: bash
+        env:
+          REVISION: ${{ inputs.revision }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          [ "$(git rev-parse HEAD)" = "$REVISION" ] || { echo "::error::checked out $(git rev-parse HEAD), not $REVISION"; exit 1; }
+          git merge-base --is-ancestor "$REVISION" origin/main || { echo "::error::revision is not on main"; exit 1; }
+          swift package resolve
+          if command -v apt-get >/dev/null 2>&1; then
+            shopt -s nullglob
+            libs=$(grep -hroE '\.linkedLibrary\("[^"]+"' Package.swift .build/checkouts/*/Package.swift .build/checkouts/*/Package@swift-*.swift 2>/dev/null \
+              | sed -E 's/.*"([^"]+)".*/\1/' | sort -u || true)
+            pkgs=""
+            for lib in $libs; do
+              case "$lib" in
+                uuid) pkgs="$pkgs uuid-dev" ;;
+                uring) pkgs="$pkgs liburing-dev" ;;
+                z) pkgs="$pkgs zlib1g-dev" ;;
+                ssl|crypto) pkgs="$pkgs libssl-dev" ;;
+                curl) pkgs="$pkgs libcurl4-openssl-dev" ;;
+                sqlite3) pkgs="$pkgs libsqlite3-dev" ;;
+                xml2) pkgs="$pkgs libxml2-dev" ;;
+                c|dl|m|pthread|rt|util|resolv) ;;
+                *) echo "::warning::No apt mapping for linked library '$lib'." ;;
+              esac
+            done
+            if [ -n "${pkgs// }" ]; then
+              sudo apt-get update -qq
+              sudo apt-get install -qq -y $(printf '%s\n' $pkgs | sort -u)
+            fi
+          fi
+          swift build -c release --product institute
+          swift build -c release --product institute-linter-runner
+          sha() { (sha256sum "$1" 2>/dev/null || shasum -a 256 "$1") | cut -d' ' -f1; }
+          mkdir -p out
+          binary="$(sha .build/release/institute)"
+          graph="$(sha Package.resolved)"
+          cp .build/release/institute "out/institute-$PLATFORM-$binary"
+          runner="$(sha .build/release/institute-linter-runner)"
+          cp .build/release/institute-linter-runner "out/institute-linter-runner-$PLATFORM-$runner"
+          cp Package.resolved "out/Package.resolved-$PLATFORM-$graph"
+          swift --version > "out/TOOLCHAIN-$PLATFORM-$binary.txt" 2>&1
+          echo "$REVISION $PLATFORM $binary $graph" > "out/PIN-$PLATFORM"
+          echo "$REVISION $PLATFORM $runner" > "out/RUNNER-$PLATFORM"
+          echo "$runner" > "out/LINTER-$PLATFORM-$binary"
+      - name: Smoke-launch
+        shell: bash
+        env:
+          REVISION: ${{ inputs.revision }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          binary="$(ls out/institute-"$PLATFORM"-* | grep -v linter-runner)"
+          runner="$(ls out/institute-linter-runner-"$PLATFORM"-*)"
+          launch() { "$@"; }
+          if [ "$(uname -s)" = Darwin ] && ! "$binary" --help >/dev/null 2>&1; then
+            swift_usr="$(cd "$(dirname "$(xcrun --find swift)")/.." && pwd -P)"
+            launch() { echo "::error::the built planner does not launch"; exit 1; }
+            for candidate in "$swift_usr/lib/swift-5.0/macosx" "$swift_usr/lib/swift/macosx"; do
+              if [ -f "$candidate/libswiftCore.dylib" ]; then
+                export DYLD_LIBRARY_PATH="$candidate"
+                launch() { "$@"; }
+                break
+              fi
+            done
+          fi
+          launch "$binary" --help >/dev/null
+          launch "$runner" --inventory | grep -q '"bundle":"institute"' \
+            || { echo "::error::the built linter runner does not list the institute bundle"; exit 1; }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: planner-${{ matrix.platform }}
+          path: out
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: planner-*
+          path: out
+          merge-multiple: true
+      - name: Publish the assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ inputs.revision }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd out
+          cat PIN-* > "PIN-$REVISION-$GITHUB_RUN_ID"
+          rm PIN-linux-x86_64 PIN-macos-arm64
+          cat RUNNER-* > "RUNNER-$REVISION-$GITHUB_RUN_ID"
+          rm RUNNER-linux-x86_64 RUNNER-macos-arm64
+          git -C "$GITHUB_WORKSPACE" rev-list "$REVISION" > "ANCESTORS-$REVISION-$GITHUB_RUN_ID"
+          sha256sum institute-* Package.resolved-* TOOLCHAIN-* ANCESTORS-* RUNNER-* LINTER-* > "SHA256SUMS-$REVISION-$GITHUB_RUN_ID"
+          cat "SHA256SUMS-$REVISION-$GITHUB_RUN_ID"
+          if ! gh release view ci-binaries -R "$REPOSITORY" >/dev/null 2>&1; then
+            gh release create ci-binaries -R "$REPOSITORY" --title ci-binaries \
+              --notes "Planner binaries for the institute-ci action, named by their own digests. Assets are never replaced." \
+              --target "$REVISION"
+          fi
+          existing="$(gh release view ci-binaries -R "$REPOSITORY" --json assets --jq '.assets[].name')"
+          verify="$(mktemp -d)"
+          upload=()
+          for asset in ./*; do
+            name="${asset#./}"
+            if grep -qxF -- "$name" <<< "$existing"; then
+              gh release download ci-binaries -R "$REPOSITORY" --pattern "$name" --dir "$verify"
+              cmp --silent "$asset" "$verify/$name" \
+                || { echo "::error::published asset $name differs; assets are never replaced"; exit 1; }
+              echo "Reusing identical published asset $name."
+            else
+              upload+=("$asset")
+            fi
+          done
+          [ "${#upload[@]}" -eq 0 ] || gh release upload ci-binaries -R "$REPOSITORY" "${upload[@]}"
+          {
+            echo "### Planner $REVISION"
+            echo
+            echo "Lines for .institute-ci-planner:"
+            echo
+            echo '```'
+            cat "PIN-$REVISION-$GITHUB_RUN_ID"
+            echo '```'
+            echo
+            echo "Linter runner digests for Institute.Source.Policy:"
+            echo
+            echo '```'
+            cat "RUNNER-$REVISION-$GITHUB_RUN_ID"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

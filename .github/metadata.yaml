@@ -1,0 +1,6 @@
+# .github/metadata.yaml
+description: "The Swift Institute central CI planner and GitHub organization policy command"
+homepage: "https://rule.codes"
+readme:
+  family: E
+layer: control
