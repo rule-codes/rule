@@ -2,7 +2,7 @@ public import Byte
 public import Institute_Model
 
 extension Institute.Planner {
-    /// rule-codes/.github's default branch as the canary reads it:
+    /// swift-institute/.github's default branch as the canary reads it:
     /// the bytes of one file there. The closure is the network boundary;
     /// tests bind it to fixture files.
     public struct Consumer: Sendable {

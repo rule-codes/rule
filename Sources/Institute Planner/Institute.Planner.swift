@@ -3,8 +3,8 @@ public import Institute_Model
 
 extension Institute {
     /// The fleet CI planner's release chain: a `publish-planner` run puts
-    /// digest-named planner assets on rule-codes/rule's
-    /// `ci-binaries` release; rule-codes/.github adopts one by
+    /// digest-named planner assets on swift-institute/institute's
+    /// `ci-binaries` release; swift-institute/.github adopts one by
     /// appending its PIN lines to `.institute-ci-planner` and pinning its
     /// revision in `.institute-ci-pin`.
     ///
@@ -21,13 +21,13 @@ extension Institute {
 
 extension Institute.Planner {
     /// The repository whose `ci-binaries` release carries the planner.
-    public static let publisher: GitHub_Standard::GitHub.Repository.Slug = "rule-codes/rule"
+    public static let publisher: GitHub_Standard::GitHub.Repository.Slug = "swift-institute/institute"
 
     /// The release every planner asset is published on.
     public static let tag = "ci-binaries"
 
     /// The repository that adopts a planner and reads its pin live.
-    public static let consumer: GitHub_Standard::GitHub.Repository.Slug = "rule-codes/.github"
+    public static let consumer: GitHub_Standard::GitHub.Repository.Slug = "swift-institute/.github"
 
     /// Whether `text` is exactly `count` lowercase hexadecimal characters.
     static func isHex(_ text: some StringProtocol, count: Swift.Int) -> Swift.Bool {

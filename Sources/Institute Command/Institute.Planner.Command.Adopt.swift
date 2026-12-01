@@ -49,7 +49,7 @@ extension Institute.Planner.Command {
                 Command_Schema::Command.Option(
                     \.checkout,
                     name: .long(.literal("github-checkout")),
-                    placeholder: "rule-codes/.github"
+                    placeholder: "swift-institute/.github"
                 )
             }
         }
