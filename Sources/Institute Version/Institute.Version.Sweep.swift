@@ -1,4 +1,14 @@
-public import Institute_Model
+    /// The reports for every repository of rule-codes, by name, or only for `repositories` when any are named.
+    public func run(repositories: Swift.Set<Institute.Repository.Coordinate> = []) -> [Institute.Version.Report] {
+        let subjects: [Institute.Version.Subject]
+        do throws(Institute.Version.Error) {
+            subjects = try client.subjects()
+        } catch {
+            return [.init(repository: .init(name: "*"), head: nil, outcome: .failed(error))]
+        }
+        let selected = subjects.filter { repositories.isEmpty || repositories.contains($0.repository) }
+        return selected.sorted(by: { $0.repository.name < $1.repository.name }).map(report)
+    }public import Institute_Model
 
 extension Institute.Version {
     /// One pass over a set of repositories that tags each `main` head

@@ -4,16 +4,16 @@ public import Institute_Model
 import JSON
 
 extension Institute.Version.Client {
-    /// The live organizations, read and tagged through `gh api` with the
+    /// The live rule-codes, read and tagged through `gh api` with the
     /// ambient `GH_TOKEN`. Reads need only public access; the one write,
     /// a ref creation, needs `contents: write` on the repository.
     public static var github: Self {
         .init(
-            subjects: { organization throws(Institute.Version.Error) in
+            subjects: { () throws(Institute.Version.Error) in
                 var subjects: [Institute.Version.Subject] = []
                 var page = 1
                 while true {
-                    let path = "/orgs/\(organization.rawValue)/repos?type=all&per_page=100&page=\(page)"
+                    let path = "/orgs/\(Institute.organization)/repos?type=all&per_page=100&page=\(page)"
                     let listing = try GitHub.array(try GitHub.get(path), at: path)
                     for repository in listing {
                         guard
@@ -25,7 +25,7 @@ extension Institute.Version.Client {
                         }
                         subjects.append(
                             .init(
-                                repository: .init(organization: organization, name: name),
+                                repository: .init(name: name),
                                 archived: archived,
                                 private: isPrivate
                             )

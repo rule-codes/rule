@@ -33,7 +33,7 @@ extension Lint.Rule {
     }
 }
 
-private let manifestLayerExamples: [(layer: Institute.Organization.Layer, url: Swift::String)] = [
+private let manifestLayerExamples: [(layer: Institute.Layer, url: Swift::String)] = [
     (.atoms, "https://github.com/swift-atoms/swift-byte.git"),
     (.molecules, "https://github.com/swift-molecules/swift-buffer.git"),
     (.standards, "https://github.com/swift-ietf/swift-rfc-3986.git"),
@@ -72,8 +72,8 @@ private let manifestLayerNames: [Swift::Int: Swift::String] = [
 
 /// A layer's rank for the direction of an edge. Atoms and molecules are one layer until their two organizations
 /// merge, so an edge between them, in either direction, is an edge within one layer.
-internal func manifestLayerRank(_ layer: Institute.Organization.Layer) -> Swift::Int {
-    layer == .molecules ? Institute.Organization.Layer.atoms.rawValue : layer.rawValue
+internal func manifestLayerRank(_ layer: Institute.Layer) -> Swift::Int {
+    layer == .molecules ? Institute.Layer.atoms.rawValue : layer.rawValue
 }
 
 internal func manifestLayer(ofURL url: Swift::String) -> Swift::Int? {

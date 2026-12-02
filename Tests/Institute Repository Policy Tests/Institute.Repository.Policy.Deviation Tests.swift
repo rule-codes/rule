@@ -36,12 +36,12 @@ extension `Institute.Repository.Policy.Deviation metadata` {
                 """
         )
         #expect(deviation.layer == "molecules")
-        #expect(Institute.Organization.Layer(name: deviation.layer) == .molecules)
+        #expect(Institute.Layer(name: deviation.layer) == .molecules)
     }
 
     @Test func `an absent layer reads as empty and names no layer`() {
         let deviation = Institute.Repository.Policy.Deviation(metadata: "platforms: linux\n")
         #expect(deviation.layer == "")
-        #expect(Institute.Organization.Layer(name: deviation.layer) == nil)
+        #expect(Institute.Layer(name: deviation.layer) == nil)
     }
 }

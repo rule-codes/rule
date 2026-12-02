@@ -13,11 +13,11 @@ extension Institute.CI.Command {
     static func plan(_ rest: [Swift.String]) {
         let subjectRepository = value("--subject-repository", in: rest)
         let deviation = Institute.Repository.Policy.Deviation.read(root: value("--workspace", in: rest))
-        let stated = Institute.Organization.Layer(name: deviation.layer)
+        let stated = Institute.Layer(name: deviation.layer)
         if !deviation.layer.isEmpty, stated == nil {
             refuse(
                 "plan refused: layer in \(Institute.Repository.Policy.Deviation.path) is '\(deviation.layer)'; it must be "
-                    + Institute.Organization.Layer.allCases.map(\.name).joined(separator: ", ") + "."
+                    + Institute.Layer.allCases.map(\.name).joined(separator: ", ") + "."
             )
         }
         let lintBundle = Institute.Repository.Coordinate.bundle(

@@ -52,7 +52,7 @@ extension `Institute.Version.Command Tests`.Test.Unit {
 
     @Test
     func `every layer has a name that reads back`() {
-        for layer in Institute.Organization.Layer.allCases {
+        for layer in Institute.Layer.allCases {
             let name = Institute.Application.Organizations.name(layer)
             #expect(Institute.Application.Organizations.layer(named: name) == layer)
         }

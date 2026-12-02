@@ -135,7 +135,7 @@ extension Institute.Application.Lint {
         guard let repository = Institute.Source.Workspace.repository(remote: remote) else {
             throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
         }
-        let stated = Institute.Organization.Layer(name: Institute.Repository.Policy.Deviation.read(root: "\(root)").layer)
+        let stated = Institute.Layer(name: Institute.Repository.Policy.Deviation.read(root: "\(root)").layer)
         let bundle = try Institute.Source.Application.bundle(
             Institute.Repository.Coordinate.bundle(of: repository, layer: stated)
         )

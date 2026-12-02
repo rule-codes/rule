@@ -104,10 +104,10 @@ extension `Repository Policy BranchPin Tests` {
 
     @Test
     func `every layer reads back from its name`() {
-        for layer in Institute.Organization.Layer.allCases {
-            #expect(Institute.Organization.Layer(name: layer.name) == layer)
+        for layer in Institute.Layer.allCases {
+            #expect(Institute.Layer(name: layer.name) == layer)
         }
-        #expect(Institute.Organization.Layer(name: "primitives") == nil)
-        #expect(Institute.Organization.Layer(name: "") == nil)
+        #expect(Institute.Layer(name: "primitives") == nil)
+        #expect(Institute.Layer(name: "") == nil)
     }
 }

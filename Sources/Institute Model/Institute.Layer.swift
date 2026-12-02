@@ -1,4 +1,4 @@
-extension Institute.Organization {
+extension Institute {
     public enum Layer: Swift.Int, Swift.CaseIterable, Swift.Comparable, Swift.Sendable {
         case atoms = 1
         case molecules
@@ -12,7 +12,7 @@ extension Institute.Organization {
     }
 }
 
-extension Institute.Organization.Layer {
+extension Institute.Layer {
     /// The layer as a repository states it with `layer:` in its own `.github/metadata.yaml`, and as an organization's
     /// `.github` repository states it today.
     public var name: Swift.String {

@@ -13,7 +13,7 @@ import Process
 @main
 enum Runner {
     static func main() {
-        let stated = Institute.Organization.Layer(name: Institute.Repository.Policy.Deviation.read(root: ".").layer)
+        let stated = Institute.Layer(name: Institute.Repository.Policy.Deviation.read(root: ".").layer)
         let repository = Environment.read(Institute.Repository.Coordinate.variable)
             .flatMap { GitHub.Repository.Slug($0) }
             .flatMap { Institute.Repository.Coordinate($0, layer: stated) }

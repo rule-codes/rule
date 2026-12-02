@@ -21,13 +21,12 @@ extension Institute.Application {
         case github(Institute.GitHub.Command)
         case version(Institute.Version.Command)
         case shader(Institute.Application.Shader)
-        case organizations(Institute.Application.Organizations)
         case compose(Institute.Application.Compose)
 
         public static var configuration: Command_Schema::Command.Configuration {
             .init(
                 name: "institute",
-                abstract: "Operate the Swift Institute's central CI and its GitHub organizations."
+                abstract: "Operate the Swift Institute's central CI and its GitHub organization."
             )
         }
 
@@ -83,12 +82,6 @@ extension Institute.Application {
                         map: Self.shader
                     )
                     Command_Schema::Command.Subcommand.Case(
-                        "organizations",
-                        help: .init(abstract: "Print the Institute's organizations as one JSON array."),
-                        initial: { .init() },
-                        map: Self.organizations
-                    )
-                    Command_Schema::Command.Subcommand.Case(
                         "compose",
                         help: .init(abstract: "Write one package that builds and tests a list of repositories."),
                         initial: { .init() },
@@ -124,9 +117,6 @@ extension Institute.Application {
             case .shader(var command):
                 try await command.run()
                 self = .shader(command)
-            case .organizations(var command):
-                try await command.run()
-                self = .organizations(command)
             case .compose(var command):
                 try await command.run()
                 self = .compose(command)

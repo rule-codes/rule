@@ -68,7 +68,7 @@ let package = Package(
             branch: "main"
         ),
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
-        .package(url: "https://github.com/rule-codes/async-fanout", branch: "main"),
+        .package(url: "https://github.com/rule-codes/async", branch: "main"),
         .package(url: "https://github.com/rule-codes/calendar-gregorian", branch: "main"),
         .package(url: "https://github.com/rule-codes/diagnostic", branch: "main"),
         .package(url: "https://github.com/rule-codes/lint", branch: "main"),
@@ -184,7 +184,7 @@ let package = Package(
             name: "Institute Model",
             dependencies: [
                 .product(name: "GitHub Standard", package: "github-standard"),
-                .product(name: "Async Fanout", package: "async-fanout"),
+                .product(name: "Async Fanout", package: "async"),
                 .product(name: "Kernel", package: "kernel"),
             ]
         ),
@@ -314,7 +314,7 @@ let package = Package(
                 .target(name: "Institute Source Policy"),
                 .target(name: "Institute Source Profile"),
                 .target(name: "Institute Source Workspace"),
-                .product(name: "Async Fanout", package: "async-fanout"),
+                .product(name: "Async Fanout", package: "async"),
                 .product(name: "File System", package: "file-system"),
                 .product(name: "FIPS 180-4", package: "fips-180-4"),
                 .product(name: "Process", package: "process"),
@@ -502,7 +502,7 @@ let package = Package(
                 .target(name: "Institute Version"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Report"),
-                .product(name: "Async Fanout", package: "async-fanout"),
+                .product(name: "Async Fanout", package: "async"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Calendar Gregorian", package: "calendar-gregorian"),
                 .product(name: "Command", package: "arguments"),

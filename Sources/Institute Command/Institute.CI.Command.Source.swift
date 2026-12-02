@@ -146,7 +146,7 @@ extension Institute.CI.Command {
             guard let slug = GitHub_Standard::GitHub.Repository.Slug(self.repository) else {
                 throw .configuration("--repository must be owner/name")
             }
-            let stated = Institute.Organization.Layer(name: Institute.Repository.Policy.Deviation.read(root: root).layer)
+            let stated = Institute.Layer(name: Institute.Repository.Policy.Deviation.read(root: root).layer)
             let bundle = try Institute.Source.Application.bundle(
                 Institute.Repository.Coordinate.bundle(of: slug, layer: stated)
             )

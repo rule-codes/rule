@@ -1,14 +1,13 @@
 public import Institute_Model
 
 extension Institute.Version {
-    /// The tagging's network boundary: what the sweep reads of an
-    /// organization and its repositories, and the one write it makes.
-    /// Tests bind these closures to an in-memory organization.
+    /// The tagging's network boundary: what the sweep reads of rule-codes and its repositories, and the one write it makes.
+    /// Tests bind these closures to an in-memory rule-codes.
     ///
     /// There is deliberately no operation that moves or deletes a ref.
     public struct Client: Swift.Sendable {
         public typealias Subjects =
-            @Sendable (Institute.Organization) throws(Institute.Version.Error) -> [Subject]
+            @Sendable () throws(Institute.Version.Error) -> [Subject]
         /// The commit `main` points at, or nil when there is no `main`.
         public typealias Head =
             @Sendable (Institute.Repository.Coordinate) throws(Institute.Version.Error) -> Swift.String?
