@@ -24,14 +24,17 @@ extension Institute.Application {
         public var defaults: Swift.Bool
         public var untested: [Swift.String]
         public var untraited: [Swift.String]
+        public var unlaunched: [Swift.String]
 
         public init(
             repositories: [Swift.String] = [],
             into: Swift.String = "composition",
             defaults: Swift.Bool = false,
             untested: [Swift.String] = [],
-            untraited: [Swift.String] = []
+            untraited: [Swift.String] = [],
+            unlaunched: [Swift.String] = []
         ) {
+            self.unlaunched = unlaunched
             self.untraited = untraited
             self.untested = untested
             self.repositories = repositories
@@ -50,7 +53,7 @@ extension Institute.Application.Compose {
                 Each argument is a directory that holds a Package.swift, or the name of a repository in \
                 rule-codes, which is cloned into <directory>/checkouts unless it is there already. The package \
                 is written into --into (default: composition). In that directory, swift build builds every \
-                target of every repository, and swift test runs every test: each repository's tests are one \
+                target of every repository, its executables too, and swift test runs every test: each repository's tests are one \
                 test target, named "<repository> (package)", so a failing run names its repository, and a \
                 compiler's message carries the path of the checkout. A dependency on a repository of the list \
                 is taken from its checkout; any other dependency is fetched from the address its manifest \
@@ -58,7 +61,9 @@ extension Institute.Application.Compose {
                 it; one graph has one set of traits for each package, so when a trait of one repository breaks \
                 another, --without-traits <repository> turns on that repository's default traits only, and \
                 --default-traits does so for all. One test target that does not compile \
-                stops every test, so --without-tests <repository> keeps a repository and leaves its tests out. \
+                stops every test, so --without-tests <repository> keeps a repository and leaves its tests out. A \
+                repository's executables are built beside the test binary, where a test that starts a helper \
+                program looks for it; --without-executables <repository> leaves them out. \
                 Run it again after a manifest changed or a top-level file was added; a change to a \
                 source file needs no new run. The exit status is 0 when the package is written, 2 when it \
                 could not be.
@@ -90,6 +95,12 @@ extension Institute.Application.Compose {
                 name: .long(.literal("without-traits")),
                 placeholder: "repository",
                 help: .init(abstract: "Turn on this repository's default traits only. Repeat it.")
+            )
+            Command_Schema::Command.Option<Self, Swift.String>.Many(
+                \.unlaunched,
+                name: .long(.literal("without-executables")),
+                placeholder: "repository",
+                help: .init(abstract: "Keep this repository in the package and leave its executables out. Repeat it.")
             )
             Command_Schema::Command.Positional<Self, Swift.String>.Many(
                 \.repositories,
@@ -137,6 +148,7 @@ extension Institute.Application.Compose {
             case .success(var member):
                 member.tested = !untested.contains("\(member.name)")
                 member.traited = !untraited.contains("\(member.name)")
+                member.launched = !unlaunched.contains("\(member.name)")
                 members.append(member)
             case .failure(let error): throw error
             }
@@ -145,12 +157,12 @@ extension Institute.Application.Compose {
         try await Self.blocking { () throws(Institute.Error) in try composition.write(into: directory) }
         for member in composition.members {
             for target in member.omitted {
-                let reason = member.tested ? "it depends on an executable target" : "--without-tests names the repository"
-                print("left out: the test target \"\(target.name)\" of \(member.name): \(reason)")
+                print("left out: the test target \"\(target.name)\" of \(member.name): --without-tests names the repository")
             }
         }
         let tested = composition.members.filter { !$0.tests.isEmpty }.count
-        print("\(directory.path): \(composition.members.count) packages, \(tested) with tests")
+        let executables = composition.members.reduce(0) { $0 + $1.executables.count }
+        print("\(directory.path): \(composition.members.count) packages, \(tested) with tests, \(executables) executables")
         print("  cd \(directory.path) && swift build && swift test")
     }
 

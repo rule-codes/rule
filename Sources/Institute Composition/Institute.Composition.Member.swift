@@ -17,6 +17,9 @@ extension Institute.Composition {
         /// Whether the root package turns on the traits the member declares. One graph has one set of traits for
         /// each package, so a trait of one member can break another member that uses the same package.
         public var traited: Swift.Bool = true
+        /// Whether the composition builds the member's executables. One executable that does not compile stops the
+        /// whole build, so a member's executables can be left out while the member stays.
+        public var launched: Swift.Bool = true
 
         public init(
             name: Package.Name,
@@ -75,14 +78,26 @@ extension Institute.Composition.Member {
         manifest.targets.contains { $0.kind == .regular }
     }
 
-    /// The test targets that the composition does not carry over: all of them when the member is not tested, and
-    /// otherwise each that depends on an executable target, which a test target may import and a library target
-    /// may not.
+    /// The test targets that the composition does not carry over: all of them when the member is not tested.
     public var omitted: [Package.Manifest.Target] {
-        let executables = Swift.Set(manifest.targets.filter { $0.kind == .executable }.map(\.name))
-        return manifest.targets.filter {
-            $0.kind == .test && (!tested || !executables.isDisjoint(with: Self.local(of: $0)))
-        }
+        tested ? [] : manifest.targets.filter { $0.kind == .test }
+    }
+
+    /// The executable products the root package depends on, in the order of their names, so that a build of the
+    /// composition puts each program where a build of the member alone puts it: beside the test binary, which is
+    /// where a test that starts a helper program looks for it.
+    ///
+    /// They are the executable products the manifest declares and one for each executable target that is in none
+    /// of them, named after the target: SwiftPM adds that product to a root package only, and a member is not the
+    /// root.
+    public var executables: [Product.Name] {
+        guard launched else { return [] }
+        let declared = manifest.products.filter { $0.kind == .executable }
+        var covered: Swift.Set<Target.Name> = []
+        for product in declared { covered.formUnion(product.targets) }
+        let added = manifest.targets.filter { $0.kind == .executable && !covered.contains($0.name) }
+        let names = declared.map { "\($0.name)" } + added.map { "\($0.name)" }
+        return names.sorted().map { Product.Name(_unchecked: $0) }
     }
 
     /// The test targets that the composition carries over as library targets.
