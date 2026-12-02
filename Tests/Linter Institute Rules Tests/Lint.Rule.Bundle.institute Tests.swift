@@ -359,11 +359,7 @@ extension `Lint Rule Bundle institute Tests`.`Severity` {
 
 extension Lint.Source.Index {
     fileprivate init(control: Lint.Rule.Control) {
-        self = .collect(from: Parser.parse(source: control.source), path: control.path.underlying)
-        for (path, source) in control.files {
-            merge(.collect(from: Parser.parse(source: source), path: path))
-        }
-        self.license = control.license
+        self = control.index(tree: Parser.parse(source: control.source), parse: { Parser.parse(source: $0) })
     }
 }
 

@@ -32,7 +32,7 @@ private struct Package {
         write("// swift-tools-version: 6.4\n", MainFixtureFiles.join(root, "Package.swift"))
         for (path, text) in files { write(text, MainFixtureFiles.join(root, path)) }
         subject = try Institute.Source.Workspace.subject(
-            identity: "swift-atoms/swift-example@\(Swift.String(repeating: "a", count: 40))",
+            identity: "rule-codes/example@\(Swift.String(repeating: "a", count: 40))",
             root: root,
             paths: ["Package.swift"] + files.keys
         )
@@ -294,7 +294,7 @@ func `the rules are what the pinned swift-linter prints for the bundle, the kind
     let made = calls.withLock { $0 }
     #expect(made.map(\.arguments) == [["--catalog", "primitives"], ["--catalog", "standards", "test"]])
     #expect(made.allSatisfy { $0.executable == package.preparation.linterExecutable })
-    #expect(made.allSatisfy { $0.repository == "swift-atoms/swift-example" })
+    #expect(made.allSatisfy { $0.repository == "rule-codes/example" })
     package.remove()
 }
 

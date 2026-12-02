@@ -28,9 +28,9 @@ extension `Institute.Planner.Canary Tests`.Test {
     }
 
     static let revision = Swift.String(repeating: "1", count: 40)
-    static let repository: GitHub_Standard::GitHub.Repository.Slug = "swift-atoms/swift-addition"
+    static let repository: GitHub_Standard::GitHub.Repository.Slug = "rule-codes/addition"
 
-    /// A runner whose clones are empty directories at `revision` and whose
+    /// A runner whose clones are directories at `revision` that state the atoms layer in their metadata, and whose
     /// planners answer by binary name.
     static func runner(
         current: Swift.String,
@@ -41,6 +41,11 @@ extension `Institute.Planner.Canary Tests`.Test {
             clone: { remote, directory throws(Institute.Planner.Error) in
                 calls.append("clone \(remote) \(directory)")
                 try Institute.Planner.directory(Institute.Planner.path(directory))
+                try Institute.Planner.directory(Institute.Planner.path("\(directory)/.github"))
+                try Institute.Planner.write(
+                    [Byte](utf8: "layer: atoms\n"),
+                    to: Institute.Planner.path("\(directory)/.github/metadata.yaml")
+                )
                 return try .init(revision)
             },
             execute: { executable, arguments throws(Institute.Planner.Error) in
@@ -93,13 +98,13 @@ extension `Institute.Planner.Canary Tests`.Test.Integration {
         #expect(evidence.revision == Institute.Planner.Fixture.candidate)
         #expect(evidence.repositories.map(\.bundle) == ["primitives"])
         #expect(evidence.current?.row.hasPrefix("\(Institute.Planner.Fixture.current) macos-arm64 ") == true)
-        let subject = "\(work)/swift-atoms/swift-addition/subject"
+        let subject = "\(work)/rule-codes/addition/subject"
         #expect(
             calls.all == [
-                "clone https://github.com/swift-atoms/swift-addition.git \(subject)",
-                "run \(work)/planner/institute-current ci -- source --exit-policy strict --repository swift-atoms/swift-addition --revision \(`Institute.Planner.Canary Tests`.Test.revision) --root \(subject) --xcode-application /Applications/Xcode.app",
-                "clone file://\(work)/swift-atoms/swift-addition/current \(subject)",
-                "run \(work)/planner/institute-candidate ci -- source --exit-policy strict --repository swift-atoms/swift-addition --revision \(`Institute.Planner.Canary Tests`.Test.revision) --root \(subject) --xcode-application /Applications/Xcode.app",
+                "clone https://github.com/rule-codes/addition.git \(subject)",
+                "run \(work)/planner/institute-current ci -- source --exit-policy strict --repository rule-codes/addition --revision \(`Institute.Planner.Canary Tests`.Test.revision) --root \(subject) --xcode-application /Applications/Xcode.app",
+                "clone file://\(work)/rule-codes/addition/current \(subject)",
+                "run \(work)/planner/institute-candidate ci -- source --exit-policy strict --repository rule-codes/addition --revision \(`Institute.Planner.Canary Tests`.Test.revision) --root \(subject) --xcode-application /Applications/Xcode.app",
             ]
         )
         let installed = try Institute.Planner.read(Institute.Planner.path("\(work)/planner/institute-candidate"))

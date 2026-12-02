@@ -104,7 +104,7 @@ struct CIValidationReadmeTests {
         }
 
         @Test func `the control organization's profile is not bound`() throws {
-            #expect(try findings("# Org\n\n## CI\n\nText.\n", repository: "swift-institute/.github").isEmpty)
+            #expect(try findings("# Org\n\n## CI\n\nText.\n", repository: "rule-codes/.github").isEmpty)
         }
     }
 
