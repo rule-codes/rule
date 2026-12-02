@@ -100,7 +100,7 @@ internal func manifestTraitConsistencyFixture(condition: Swift::String) -> Swift
 ///
 /// It never asks for a condition: SwiftPM doesn't resolve a product dependency required only under a
 /// transitively enabled trait, so integration code stays behind `#if T` while its product
-/// dependencies are unconditional (swift-institute/Issues#123).
+/// dependencies are unconditional (rule-codes/toolchain-issues#1).
 ///
 /// It reads the target's imports from the package facts, so it checks the files the run
 /// walked; a module the product vends under a name other than the product's is not seen.
