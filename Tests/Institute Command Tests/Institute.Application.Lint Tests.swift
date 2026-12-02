@@ -31,14 +31,14 @@ func `lint takes no argument, and --fix and --report when given`() throws {
 }
 
 @Test
-func `institute lint is a verb of the institute command`() throws {
+func `rule codes lint is a verb of the institute command`() throws {
     let command = try Command.parse(
         Institute.Application.CLI.self,
         from: ["lint", "--fix"],
-        initial: .install(.init())
+        initial: .lint(.init())
     )
     guard case .lint(let lint) = command else {
-        Issue.record("institute lint parsed as another verb")
+        Issue.record("rule codes lint parsed as another verb")
         return
     }
     #expect(lint.fix)

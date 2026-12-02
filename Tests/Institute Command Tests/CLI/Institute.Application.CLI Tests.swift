@@ -8,7 +8,7 @@ import Testing
 private func parse(
     _ argv: [Swift.String]
 ) throws -> Institute.Application.CLI {
-    try Command.parse(Institute.Application.CLI.self, from: argv, initial: .install(.init()))
+    try Command.parse(Institute.Application.CLI.self, from: argv, initial: .lint(.init()))
 }
 
 enum `Institute.Application.CLI Tests` {}
@@ -23,31 +23,18 @@ extension `Institute.Application.CLI Tests` {
 
 extension `Institute.Application.CLI Tests`.Test.Unit {
     @Test
-    func `install selects the command bootstrap`() throws {
-        let command = try parse(["install"])
+    func `lint selects the lint`() throws {
+        let command = try parse(["lint", "--fix"])
 
-        guard case .install = command else {
-            Issue.record("expected install, got \(command)")
+        guard case .lint(let lint) = command else {
+            Issue.record("expected lint, got \(command)")
             return
         }
+        #expect(lint.fix)
     }
 }
 
 extension `Institute.Application.CLI Tests`.Test.`Edge Case` {
-    @Test
-    func `install takes no mode`() {
-        #expect(throws: Command.Error.self) {
-            _ = try parse(["install", "check"])
-        }
-    }
-
-    @Test
-    func `install rejects package arguments`() {
-        #expect(throws: Command.Error.self) {
-            _ = try parse(["install", "--package-path", "Application"])
-        }
-    }
-
     @Test
     func `a bare invocation names a subcommand instead of running one`() {
         #expect(throws: Command.Error.self) {
@@ -74,6 +61,11 @@ extension `Institute.Application.CLI Tests`.Test.`Edge Case` {
         ["architecture", "validate"],
         ["source", "measure"],
         ["lint", "run"],
+        ["install"],
+        ["planner", "canary"],
+        ["version", "tag"],
+        ["github", "token"],
+        ["repository", "census"],
     ])
     func `retired command surfaces are rejected`(arguments: [Swift.String]) {
         #expect(throws: Command.Error.self) {

@@ -6,11 +6,8 @@ import struct Swift.String
 extension Institute.CI.Validation {
     /// Rule identifier → validator.
     ///
-    /// The one registry of the reabsorbed validation surface: the
-    /// GitHub-Actions-mechanics validators that came home with the
-    /// engine contract and the Institute's own corpus-and-convention
-    /// validators. The retired shared registry was partitioned across
-    /// two packages; reabsorption reunifies it, so a rule cannot be
+    /// The one registry of the validators `package validate`, `package
+    /// readme` and the `.gitignore` verbs run, so a rule cannot be
     /// registered against one spelling and reported under another, and
     /// no rule has two owners.
     ///
@@ -21,29 +18,8 @@ extension Institute.CI.Validation {
     public enum Registry {
         // swiftlint:disable:next no_any_protocol_existential - heterogeneous registry over the Validator protocol; deliberate dynamic dispatch, the [API-ERR-006]-extension opt-out class (Wave 2b decision 3)
         public static let validators: [any Validator] = [
-            Anchor(),
-            BinaryInstallChecksum(),
-            BranchPins(),
-            CachePolicy(),
-            CompositeActionDescriptions(),
-            CompositeActionPins(),
-            ContinueOnError(),
-            ControlHost(),
-            Drift.LintValidatorsWeekly(),
-            Drift.ScheduledWorkflowAlert(),
-            EmbeddedJob(),
-            EnvironmentContext(),
             Gitignore(),
-            HardenRunner(),
-            InputDefaults(),
-            ManifestBinding(),
-            PermissionsShape(),
             Readme(),
-            SchemaCorrespondence(),
-            SkillHygiene(),
-            ThinCallers(),
-            UniversalWorkflow(),
-            VisibilityGate(),
         ]
 
         // swiftlint:disable no_any_protocol_existential - selects one member of the heterogeneous registry above; same [API-ERR-006]-extension opt-out (Wave 2b decision 3)

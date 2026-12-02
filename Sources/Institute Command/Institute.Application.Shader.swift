@@ -53,7 +53,7 @@ extension Institute.Application.Shader {
         do throws(Institute.Error) {
             code = try outcome()
         } catch {
-            Console.Output.error("institute shader: \(error)\n")
+            Console.Output.error("rule codes shader: \(error)\n")
             code = 2
         }
         Process.Exit.normal(code)

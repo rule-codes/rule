@@ -19,7 +19,7 @@ import Source_Report
 import Thread_Pool
 
 extension Institute.Application {
-    /// `institute lint` — the source lint of the package in the current
+    /// `rule codes lint` — the source lint of the package in the current
     /// directory, as `Quality · source` runs it, without being told what the
     /// package is.
     ///
@@ -102,7 +102,7 @@ extension Institute.Application.Lint {
         do throws(Institute.Error) {
             code = try await outcome()
         } catch {
-            Console.Output.error("institute lint: \(error)\n")
+            Console.Output.error("rule codes lint: \(error)\n")
             code = 2
         }
         Process.Exit.normal(code)
@@ -146,7 +146,7 @@ extension Institute.Application.Lint {
         )
         let application = Institute.Source.Application()
         var subject = try Institute.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
-        let linter = try Institute.Source.Application.Executable.publishedLinter()
+        let linter = try Institute.Source.Application.Executable.running()
         var preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
         if rules {
             let listed = try await application.rules(
@@ -156,7 +156,7 @@ extension Institute.Application.Lint {
                 preparation: preparation
             )
             print(listed, terminator: listed.hasSuffix("\n") ? "" : "\n")
-            print("institute lint: \(repository): the rules above are what Quality · source lints with; nothing was linted")
+            print("rule codes lint: \(repository): the rules above are what Quality · source lints with; nothing was linted")
             return 0
         }
         var lines: [Swift.String] = []
@@ -251,7 +251,7 @@ extension Institute.Application.Lint {
         return selected
     }
 
-    /// The lines `institute lint` prints for `report`: one per finding as
+    /// The lines `rule codes lint` prints for `report`: one per finding as
     /// `location: severity: [engine rule] message`, with paths relative to
     /// `root`, warnings and notes before errors so the errors end the list;
     /// then each rule over its limit; then the outcome.
@@ -265,7 +265,7 @@ extension Institute.Application.Lint {
         let status = Source_Report::Source.Report.Status(report, expected: report.commitment)
         if case .unmeasured = status {
             return Institute.CI.Command.Source.summary(report, exitCode: exitCode, limit: .max)
-                .map { $0.replacing("institute ci source:", with: "institute lint: \(subject):", maxReplacements: 1) }
+                .map { $0.replacing("rule codes ci source:", with: "rule codes lint: \(subject):", maxReplacements: 1) }
         }
         let prefix = root.hasSuffix("/") ? root : root + "/"
         func relative(_ path: Swift.String) -> Swift.String {
@@ -315,10 +315,10 @@ extension Institute.Application.Lint {
         let total = counts.errors + counts.warnings + counts.notes
         let outcome = exitCode == 0 ? "Quality · source would pass" : "Quality · source would fail"
         if total == 0 && overruns.isEmpty {
-            lines.append("institute lint: \(subject): clean; \(outcome) (exit \(exitCode))")
+            lines.append("rule codes lint: \(subject): clean; \(outcome) (exit \(exitCode))")
         } else {
             lines.append(
-                "institute lint: \(subject): \(counts.errors) errors, \(counts.warnings) warnings, \(counts.notes) notes, "
+                "rule codes lint: \(subject): \(counts.errors) errors, \(counts.warnings) warnings, \(counts.notes) notes, "
                     + "\(overruns.count) rules over their limit; \(outcome) (exit \(exitCode))"
             )
         }

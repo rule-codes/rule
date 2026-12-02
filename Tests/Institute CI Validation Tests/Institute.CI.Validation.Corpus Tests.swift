@@ -80,9 +80,8 @@ struct InstituteValidationCorpusTests {
         }
     }
 
-    /// One corpus run over the Institute registry. The engine's
-    /// `Harness` is hardwired to the GitHub-mechanics registry, so this
-    /// suite carries its own loop with the identical semantics: only
+    /// One corpus run over the registry, with the semantics of the
+    /// engine's `Harness`: only
     /// findings for the directory's own rule count, `fail/` scenarios
     /// expect at least one, `pass/` and `edge/` expect none.
     struct Outcome {
@@ -143,15 +142,11 @@ struct InstituteValidationCorpusTests {
 
     @Test func `the fixture corpus is where the suite expects it`() throws {
         let directories = try Self.corpus.ruleDirectories()
-        // 49 rule directories plus `schema-correspondence`, the flat
-        // scenario tree GH-REPO-063's own suite runs directly. `readme-013`
-        // retired with its rule on 2026-11-03.
-        // `ci-anchor-001` is the trust anchor's ladder (Q3,
-        // swift-institute/.github#461); `gh-ignore-003` is the
-        // deny-by-default shape rule (linter-rules#68).
+        // The .gitignore and README rules' directories, and the residue
+        // that no registered validator owns.
         #expect(
-            directories.count == 50,
-            "expected the 50-directory Institute-side corpus, found \(directories.count)"
+            directories.count == 39,
+            "expected the 39-directory corpus, found \(directories.count)"
         )
     }
 

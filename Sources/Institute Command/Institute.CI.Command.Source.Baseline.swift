@@ -17,22 +17,15 @@ extension Institute.CI.Command.Source {
 }
 
 extension Institute.CI.Command.Source.Baseline {
-    /// The lint job, as every workflow run names it.
-    static let job = "Quality · source"
-
-    /// The commit `revision` of `repository` is compared with: the newest
-    /// commit of `main` whose lint job passed, and where no run has one,
-    /// the first parent of `revision`. `nil` when that is `revision` itself
-    /// or `revision` has no parent: there is nothing to compare with.
+    /// The commit `revision` of `repository` is compared with: its first
+    /// parent. `nil` when `revision` has no parent: there is nothing to
+    /// compare with.
     static func revision(
         for revision: Swift.String,
         of repository: GitHub_Standard::GitHub.Repository.Slug
     ) throws(Institute.Error) -> Swift.String? {
         do throws(Institute.GitHub.Release.Error) {
-            var baseline = try Institute.GitHub.History.passed(job: job, repository: repository, branch: "main")
-            if baseline == nil {
-                baseline = try Institute.GitHub.History.parent(of: revision, repository: repository)
-            }
+            let baseline = try Institute.GitHub.History.parent(of: revision, repository: repository)
             return baseline == revision ? nil : baseline
         } catch {
             throw .configuration("cannot tell the ratchet's baseline commit of \(repository): \(error)")

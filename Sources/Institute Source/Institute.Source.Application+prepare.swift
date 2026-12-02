@@ -11,20 +11,14 @@ extension Institute.Source.Application {
     public enum Executable: Sendable, Equatable {
         /// The tool the source policy pins for this platform.
         case published
-        /// A published tool the policy does not pin: the linter runner,
-        /// which the planner's own publication names.
-        case asset(Institute.Source.Policy.Asset)
+        /// An executable on this machine, copied into the tools and checked
+        /// by its digest: for the linter runner, the `rule` executable.
         case local(executable: Swift.String)
-    }
 
-    /// The asset `name` of the release at `base`, whose bytes hash to
-    /// `digest`.
-    public static func release(
-        name: Swift.String,
-        digest: NIST.FIPS.`180`.`4`.Digest,
-        base: Swift.String
-    ) -> Executable {
-        .asset(.init(name: name, digest: .init(digest.hex), origin: .release(base: base)))
+        /// The name the linter runner is copied into the tools under, with
+        /// its digest after it. The `rule` executable started under a name
+        /// that begins with it runs as the linter runner.
+        public static let runner = "swift-linter"
     }
 
     /// Fetches and verifies the pinned tools and renders the policy's
@@ -88,9 +82,6 @@ extension Institute.Source.Application {
             let asset = try Self.engine("swiftlint", policy: policy).executable
             swiftLintToolFile = try await acquisition.acquire(asset, executable: true, into: tools)
             swiftLint = .init(origin: .published(asset: asset.name), digest: asset.digest)
-        case .asset(let asset):
-            swiftLintToolFile = try await acquisition.acquire(asset, executable: true, into: tools)
-            swiftLint = .init(origin: .published(asset: asset.name), digest: asset.digest)
         case .local(let executable):
             let snapshot = try acquisition.snapshot(
                 executable: executable,
@@ -104,14 +95,11 @@ extension Institute.Source.Application {
         let linter: Institute.Source.Preparation.Tool
         switch linterSelection {
         case .published:
-            throw .configuration("the source policy pins no linter runner; the planner's publication names it")
-        case .asset(let asset):
-            linterToolFile = try await acquisition.acquire(asset, executable: true, into: tools)
-            linter = .init(origin: .published(asset: asset.name), digest: asset.digest)
+            throw .configuration("the source policy pins no linter runner; the rule executable is the runner")
         case .local(let executable):
             let snapshot = try acquisition.snapshot(
                 executable: executable,
-                name: "swift-linter",
+                name: Executable.runner,
                 into: tools
             )
             linterToolFile = snapshot.file
@@ -228,7 +216,7 @@ extension Institute.Source.Application {
         return engine
     }
 
-    /// What the published linter runner needs in its environment to start.
+    /// What the linter runner needs in its environment to start.
     ///
     /// On Linux it loads the Swift runtime from the toolchain, and it is run
     /// with an environment of its own, so the runtime directory of the

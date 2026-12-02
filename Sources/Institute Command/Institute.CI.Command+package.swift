@@ -11,7 +11,7 @@ import struct Swift.String
 extension Institute.CI.Command {
     static func package(_ arguments: [Swift.String]) {
         guard let operation = arguments.first else {
-            refuse("package requires validate, readme, plan, or aggregate")
+            refuse("package requires validate or readme")
         }
         let rest = Array(arguments.dropFirst())
         switch operation {
@@ -19,11 +19,7 @@ extension Institute.CI.Command {
 
         case "readme": packageReadme(rest)
 
-        case "plan": plan(rest)
-
-        case "aggregate": aggregate(rest)
-
-        default: refuse("package requires validate, readme, plan, or aggregate")
+        default: refuse("package requires validate or readme")
         }
     }
 

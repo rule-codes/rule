@@ -5,7 +5,6 @@ import File_System
 import GitHub_Standard
 public import Institute_CI_Model
 public import Institute_Model
-import Institute_Planner
 import Institute_Repository_Policy
 import Institute_Source
 import Institute_Source_Policy
@@ -46,7 +45,7 @@ extension Institute.CI.Command {
         static let usage = """
             Measure one checked-out package:
 
-              institute ci -- source --repository <owner/name> --revision <commit>
+              rule codes ci -- source --repository <owner/name> --revision <commit>
                 --root <package-root>
                 [--xcode-application </Applications/Xcode.app>]
                 [--jobs <positive-count>] [--exit-policy <advisory|strict>]
@@ -55,8 +54,8 @@ extension Institute.CI.Command {
             absolute path. --exit-policy defaults to strict, the policy CI's
             Quality · source job runs with, so the exit code is CI's verdict.
             swift-format and SwiftLint are the ones the source policy pins for
-            this platform; the linter runner is the one published with this
-            planner. Each is checked against its digest. On macOS swift-format is copied
+            this platform, each checked against its digest; the linter runner
+            is this rule executable, built from source with the rules it bakes. On macOS swift-format is copied
             out of the pinned Xcode; --xcode-application, accepted on macOS
             only, names another application under /Applications that carries
             the same pinned Xcode. On Linux swift-format is the one of the
@@ -73,9 +72,8 @@ extension Institute.CI.Command {
               strict    0 when the report is complete with no error-severity
                         finding, no artifact or control finding, and no rule
                         with more findings than at the baseline commit; 1
-                        otherwise. The baseline is the newest commit of main
-                        whose Quality · source job passed, or the first parent
-                        where no run has one; it is read through `gh`.
+                        otherwise. The baseline is the first parent of
+                        --revision; it is read through `gh`.
               both      2 when the report is incomplete (unmeasured).
             Invalid arguments exit 64 before measurement; other failures exit 2.
             """
@@ -156,7 +154,7 @@ extension Institute.CI.Command {
                 root: root
             )
             let application = Institute.Source.Application()
-            let linter = try Institute.Source.Application.Executable.publishedLinter()
+            let linter = try Institute.Source.Application.Executable.running()
             let preparation = try await application.prepare(
                 subject: subject,
                 xcodeApplication: xcodeApplication.isEmpty ? nil : xcodeApplication,
@@ -213,17 +211,13 @@ extension Institute.CI.Command {
                 print(Source.usage)
                 terminate(0)
             }
-            Console.Output.error("institute ci source: \(error)\n")
+            Console.Output.error("rule codes ci source: \(error)\n")
             terminate(64)
         }
         do throws(Institute.Error) {
-            if let installed = try Institute.Planner.Freshness.refresh() {
-                Console.Output.error("institute: installed the pinned planner, and runs this command with it\n")
-                try Source.rerun(with: installed)
-            }
             try await command.run()
         } catch {
-            Console.Output.error("institute ci source: \(error)\n")
+            Console.Output.error("rule codes ci source: \(error)\n")
             terminate(2)
         }
     }
@@ -247,21 +241,6 @@ extension Institute.CI.Command.Source {
         return nil
     }
 
-    static func rerun(with planner: File) throws(Institute.Error) -> Never {
-        let output: Process.Output
-        do throws(Process.Error) {
-            output = try Process.Spawn.run(
-                .init(executable: "\(planner.path)", arguments: Swift.Array(CommandLine.arguments.dropFirst()))
-            )
-        } catch {
-            throw .configuration("the installed planner did not start: \(error)")
-        }
-        guard case .exited(let code) = output.status else {
-            throw .configuration("the installed planner ended with \(output.status)")
-        }
-        Process.Exit.normal(code)
-    }
-
     static func summary(
         _ report: Source_Report::Source.Report,
         exitCode: Swift::Int32,
@@ -270,13 +249,13 @@ extension Institute.CI.Command.Source {
         var lines: [Swift::String] = []
         switch Source_Report::Source.Report.Status(report, expected: report.commitment) {
         case .clean:
-            lines.append("institute ci source: clean (exit \(exitCode))")
+            lines.append("rule codes ci source: clean (exit \(exitCode))")
 
         case .findings:
-            lines.append("institute ci source: findings (exit \(exitCode))")
+            lines.append("rule codes ci source: findings (exit \(exitCode))")
 
         case .unmeasured:
-            lines.append("institute ci source: UNMEASURED, the report is incomplete (exit \(exitCode))")
+            lines.append("rule codes ci source: UNMEASURED, the report is incomplete (exit \(exitCode))")
             do throws(Source_Report::Source.Report.Complete.Error) {
                 _ = try Source_Report::Source.Report.Complete(report, expected: report.commitment)
             } catch {

@@ -4,7 +4,6 @@ import File_System
 public import Institute_CI_Model
 import Institute_CI_Validation
 public import Institute_Model
-import JSON
 import Process
 
 import struct Swift.String
@@ -14,7 +13,7 @@ extension Institute.CI.Command {
         do throws(Error) {
             try await run(arguments)
         } catch {
-            Console.Output.error("institute ci: \(error.message)")
+            Console.Output.error("rule codes ci: \(error.message)")
             terminate(2)
         }
     }
@@ -82,53 +81,23 @@ extension Institute.CI.Command {
     }
 
     static func refuse(_ message: Swift.String) -> Never {
-        Console.Output.error("institute ci: \(message)")
+        Console.Output.error("rule codes ci: \(message)")
         terminate(1)
-    }
-
-    /// Prints one JSON object with deterministically sorted keys — the
-    /// wire format every workflow step consuming these verbs parses.
-    static func emit(_ payload: [Swift.String: JSON]) {
-        print(JSON.object(payload.map { ($0.key, $0.value) }).serialize(sortKeys: true))
-    }
-
-    /// The decoded root object of a JSON document, or a refusal naming
-    /// what could not be read. One reader for both callers below, so a
-    /// malformed document reports the same way wherever it arrives.
-    static func decoded(_ text: Swift.String, _ subject: Swift.String) -> [Swift.String: JSON] {
-        let value: JSON
-        do throws(JSON.Error) {
-            value = try JSON.parse(text)
-        } catch {
-            refuse("\(subject): malformed JSON: \(error)")
-        }
-        guard let root = value.dictionary else {
-            refuse("\(subject): expected a JSON object at the root")
-        }
-        return root
     }
 
     static func run(_ verb: Verb, _ rest: [Swift.String]) async {
         switch verb {
         case .packageCommand: package(rest)
-        case .control: control(rest)
         case .source: await source(rest)
-
-        case .bootstrapIdentity, .bootstrapManifest, .bootstrapVerify:
-            bootstrap(verb, rest)
         }
     }
 
-    /// The verbs the universal reusable workflow invokes. Each maps
-    /// arguments onto an owner and prints its result; the decisions are
-    /// the owners', and the exit status is the verdict.
+    /// The verbs beside the `.gitignore` generator. Each maps arguments
+    /// onto an owner and prints its result; the decisions are the owners',
+    /// and the exit status is the verdict.
     enum Verb: Swift.String {
         case packageCommand = "package"
-        case control
         case source
-        case bootstrapManifest = "bootstrap-manifest"
-        case bootstrapVerify = "bootstrap-verify"
-        case bootstrapIdentity = "bootstrap-identity"
     }
 
     /// The bytes of the file at `path`, or `nil` when the path is

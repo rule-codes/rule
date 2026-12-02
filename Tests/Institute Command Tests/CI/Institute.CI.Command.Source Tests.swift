@@ -278,7 +278,7 @@ func `CI source exit policy keeps an incomplete real report at two under both po
 func `CI source summary names a clean report in one line`() {
     let lines = Institute.CI.Command.Source.summary(PolicyReport.report(), exitCode: 0)
 
-    #expect(lines == ["institute ci source: clean (exit 0)"])
+    #expect(lines == ["rule codes ci source: clean (exit 0)"])
 }
 
 @Test
@@ -286,7 +286,7 @@ func `CI source summary lists each finding by location, rule and message`() {
     let report = PolicyReport.report(findings: [PolicyReport.finding(.error)])
     let lines = Institute.CI.Command.Source.summary(report, exitCode: 1)
 
-    #expect(lines.first == "institute ci source: findings (exit 1)")
+    #expect(lines.first == "rule codes ci source: findings (exit 1)")
     #expect(lines.count == 2)
     #expect(lines[1] == PolicyReport.file + ":1:1: error: [swift-format AlwaysUseLowerCamelCase] fixture finding")
 }
@@ -296,7 +296,7 @@ func `CI source summary keeps an incomplete report unmeasured with its reason`()
     let report = PolicyReport.report(findings: [PolicyReport.finding(.error)], transportsControl: false)
     let lines = Institute.CI.Command.Source.summary(report, exitCode: 2)
 
-    #expect(lines.first == "institute ci source: UNMEASURED, the report is incomplete (exit 2)")
+    #expect(lines.first == "rule codes ci source: UNMEASURED, the report is incomplete (exit 2)")
     #expect(lines.contains { $0.hasPrefix("unmeasured: incomplete report: ") })
     #expect(!lines.contains { $0.contains("clean") })
 }
@@ -337,7 +337,7 @@ func `CI source help documents the one command and its exit statuses`() {
     }
     let usage = Institute.CI.Command.Source.usage
 
-    #expect(usage.contains("institute ci -- source --repository <owner/name> --revision <commit>"))
+    #expect(usage.contains("rule codes ci -- source --repository <owner/name> --revision <commit>"))
     #expect(usage.contains("--exit-policy <advisory|strict>"))
     #expect(usage.contains("2 when the report is incomplete (unmeasured)"))
     #expect(usage.contains("Invalid arguments exit 64"))
@@ -355,7 +355,7 @@ func `a clean report is one line that says CI would pass`() {
     )
     #expect(
         lines == [
-            "institute lint: swift-standards/swift-iso-639@aaaaaaaaaaaa: clean; Quality · source would pass (exit 0)"
+            "rule codes lint: swift-standards/swift-iso-639@aaaaaaaaaaaa: clean; Quality · source would pass (exit 0)"
         ]
     )
 }
@@ -381,7 +381,7 @@ func `each finding is location, severity, rule and message, with errors last`() 
             "Sources/ISO639.swift:3:1: note: [swift-format AlwaysUseLowerCamelCase] fixture finding",
             "Sources/ISO639.swift:10:1: warning: [swift-format AlwaysUseLowerCamelCase] fixture finding",
             "Sources/ISO639.swift:1:1: error: [swift-format AlwaysUseLowerCamelCase] fixture finding",
-            "institute lint: swift-standards/swift-iso-639@aaaaaaaaaaaa, working tree: 1 errors, 2 warnings, 1 notes, "
+            "rule codes lint: swift-standards/swift-iso-639@aaaaaaaaaaaa, working tree: 1 errors, 2 warnings, 1 notes, "
                 + "0 rules over their limit; Quality · source would fail (exit 1)",
         ]
     )
@@ -431,7 +431,7 @@ func `an incomplete report says so, never that CI would pass`() {
     )
     #expect(
         lines.first
-            == "institute lint: swift-standards/swift-iso-639@aaaaaaaaaaaa: UNMEASURED, the report is incomplete (exit 2)"
+            == "rule codes lint: swift-standards/swift-iso-639@aaaaaaaaaaaa: UNMEASURED, the report is incomplete (exit 2)"
     )
     #expect(lines.contains("unmeasured: swift-format: malformed-output: Package.swift:83:23: expected value"))
     #expect(!lines.contains { $0.contains("would pass") })

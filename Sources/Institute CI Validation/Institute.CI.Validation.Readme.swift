@@ -91,7 +91,6 @@ extension Institute.CI.Validation {
             "Pre-implementation", "Namespace-reservation", "Unnecessary", "Archived",
         ]
 
-        typealias Pattern = Institute.CI.Validation.SkillHygiene.Pattern
 
         /// Internal rule-ID citations — `[README-017]`,
         /// `[PLAT-ARCH-008e]` — as the retired `FORBIDDEN_RULE_ID` spelled

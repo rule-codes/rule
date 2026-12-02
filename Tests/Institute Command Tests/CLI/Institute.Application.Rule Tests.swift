@@ -6,56 +6,27 @@ import Testing
 
 /// Parses one argv through the `rule` router, exactly as its `main.swift` does.
 private func rule(_ argv: [Swift.String]) throws(Command.Error) -> Institute.Application.Rule {
-    try Command.parse(Institute.Application.Rule.self, from: argv, initial: .codes(.install(.init())))
-}
-
-/// Parses one argv through the `institute` router, the old spelling.
-private func institute(_ argv: [Swift.String]) throws(Command.Error) -> Institute.Application.CLI {
-    try Command.parse(Institute.Application.CLI.self, from: argv, initial: .install(.init()))
+    try Command.parse(Institute.Application.Rule.self, from: argv, initial: .codes(.lint(.init())))
 }
 
 @Suite
 struct `Institute.Application.Rule Tests` {
     @Test
-    func `rule codes ci forwards its arguments as institute ci does`() throws {
-        guard case .codes(.ci(let new)) = try rule(["codes", "ci", "--", "package", "plan", "--subject-repository", "rule-codes/buffer"]) else {
+    func `rule codes ci forwards its arguments`() throws {
+        guard case .codes(.ci(let command)) = try rule(["codes", "ci", "--", "package", "validate", "--repository", "rule-codes/buffer"]) else {
             Issue.record("rule codes ci parsed as another verb")
             return
         }
-        guard case .ci(let old) = try institute(["ci", "--", "package", "plan", "--subject-repository", "rule-codes/buffer"]) else {
-            Issue.record("institute ci parsed as another verb")
-            return
-        }
-        #expect(Array(new.arguments.suffix(3)) == ["plan", "--subject-repository", "rule-codes/buffer"])
-        #expect(new.arguments == old.arguments)
+        #expect(Array(command.arguments.suffix(3)) == ["validate", "--repository", "rule-codes/buffer"])
     }
 
     @Test
-    func `rule codes lint takes what institute lint takes`() throws {
-        guard case .codes(.lint(let new)) = try rule(["codes", "lint", "--fix"]) else {
+    func `rule codes lint takes its flags`() throws {
+        guard case .codes(.lint(let command)) = try rule(["codes", "lint", "--fix"]) else {
             Issue.record("rule codes lint parsed as another verb")
             return
         }
-        guard case .lint(let old) = try institute(["lint", "--fix"]) else {
-            Issue.record("institute lint parsed as another verb")
-            return
-        }
-        #expect(new.fix)
-        #expect(old.fix)
-    }
-
-    @Test
-    func `rule codes planner takes what institute planner takes`() throws {
-        guard case .codes(.planner(.canary(let new))) = try rule(["codes", "planner", "canary", "--publish-run", "123"]) else {
-            Issue.record("rule codes planner canary parsed as another verb")
-            return
-        }
-        guard case .planner(.canary(let old)) = try institute(["planner", "canary", "--publish-run", "123"]) else {
-            Issue.record("institute planner canary parsed as another verb")
-            return
-        }
-        #expect(new.publication == "123")
-        #expect(old.publication == "123")
+        #expect(command.fix)
     }
 
     @Test
