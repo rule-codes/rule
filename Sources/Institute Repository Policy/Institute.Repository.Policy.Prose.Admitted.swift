@@ -5,7 +5,7 @@ extension Institute.Repository.Policy.Prose {
 }
 
 extension Institute.Repository.Policy.Prose.Admitted {
-    public static let root: Swift.Set<Swift.String> = ["README.md", "LICENSE.md"]
+    public static let root: Swift.Set<Swift.String> = ["README.md", "LICENSE.md", "LICENSE-COMMERCIAL.md", "NOTICE.md"]
 
     public static let repositories: Swift.Set<Swift.String> = [
         "swift-institute/Issues",

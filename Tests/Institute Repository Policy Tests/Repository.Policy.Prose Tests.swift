@@ -15,6 +15,8 @@ extension `Institute.Repository.Policy.Prose Tests` {
             let tracked = [
                 "README.md",
                 "LICENSE.md",
+                "LICENSE-COMMERCIAL.md",
+                "NOTICE.md",
                 "Package.swift",
                 "NOTES.md",
                 "Sources/Core/README.md",

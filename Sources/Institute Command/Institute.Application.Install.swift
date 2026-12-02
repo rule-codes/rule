@@ -6,7 +6,7 @@ import Institute_Planner
 
 extension Institute.Application {
     /// `institute install` — install the published, digest-verified planner
-    /// that swift-institute/.github pins for this platform, and record what
+    /// that rule-codes/.github pins for this platform, and record what
     /// was installed. It never builds.
     public struct Install: Sendable, Command_Schema::Command.`Protocol` {
         public init() {}
