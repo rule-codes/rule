@@ -217,17 +217,13 @@ let package = Package(
         .target(
             name: "Institute CI Validation",
             dependencies: [
-                .target(name: "Institute CI Canon"),
                 .target(name: "Institute CI Model"),
                 .target(name: "Institute CI Workflow"),
                 .target(name: "Institute Model"),
-                .product(name: "ASCII", package: "ascii"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Environment", package: "environment"),
                 .product(name: "File System", package: "file-system"),
                 .product(name: "GitHub Standard", package: "github-standard"),
-                .product(name: "JSON", package: "json"),
-                .product(name: "Package Manager", package: "package-manager"),
                 .product(name: "Process", package: "process"),
                 .product(
                     name: "Standard Library Extensions",

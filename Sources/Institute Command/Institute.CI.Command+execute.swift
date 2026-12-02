@@ -2,7 +2,6 @@ import Byte
 import Console
 import File_System
 public import Institute_CI_Model
-import Institute_CI_Validation
 public import Institute_Model
 import Process
 
@@ -40,33 +39,6 @@ extension Institute.CI.Command {
                 throw .command(error)
             }
             print(rendered, terminator: "")
-
-        case .validate(let repository, let root, let canon, let assigned):
-            let findings: [Institute.CI.Validation.Finding]
-            do throws(Institute.CI.Validation.EnvironmentDefect) {
-                findings = try Gitignore.findings(
-                    repository: repository,
-                    root: root,
-                    canon: canon,
-                    assigned: assigned
-                )
-            } catch {
-                throw .environment(error)
-            }
-            print(Gitignore.encoded(findings: findings), terminator: "")
-
-        case .fixtures(let corpus):
-            let report: Institute.CI.Validation.Harness.Report
-            do throws(Institute.CI.Validation.EnvironmentDefect) {
-                report = try Gitignore.fixtures(corpus: corpus)
-            } catch {
-                throw .environment(error)
-            }
-            for outcome in report.outcomes { print(outcome.summary) }
-            guard report.unownedRuleDirectories.isEmpty else {
-                throw .unowned(report.unownedRuleDirectories)
-            }
-            guard report.isSatisfied else { terminate(1) }
         }
     }
 

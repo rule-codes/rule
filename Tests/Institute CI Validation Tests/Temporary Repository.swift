@@ -42,17 +42,17 @@ struct TemporaryRepository: ~Copyable {
         // Retried on Windows: a hosted runner's real-time scanner can
         // transiently hold a freshly created path under the temporary
         // root, which surfaces as `ERROR_SHARING_VIOLATION` — see
-        // `Gitignore.retryingTransientWindowsFailures`. `write` returns
+        // `Index.retryingTransientWindowsFailures`. `write` returns
         // `Void` and this fixture's callers already assume success, so
         // a still-losing retry fails the same way it always has
         // (silently) rather than gaining new behavior.
-        try? Institute.CI.Validation.Gitignore.retryingTransientWindowsFailures {
+        try? Institute.CI.Validation.Index.retryingTransientWindowsFailures {
             try FileManager.default.createDirectory(
                 atPath: (path as NSString).deletingLastPathComponent,
                 withIntermediateDirectories: true
             )
         }
-        try? Institute.CI.Validation.Gitignore.retryingTransientWindowsFailures {
+        try? Institute.CI.Validation.Index.retryingTransientWindowsFailures {
             try Data(contents.utf8).write(to: URL(fileURLWithPath: path))
         }
     }

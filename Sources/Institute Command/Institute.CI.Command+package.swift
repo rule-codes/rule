@@ -11,15 +11,13 @@ import struct Swift.String
 extension Institute.CI.Command {
     static func package(_ arguments: [Swift.String]) {
         guard let operation = arguments.first else {
-            refuse("package requires validate or readme")
+            refuse("package requires validate")
         }
         let rest = Array(arguments.dropFirst())
         switch operation {
         case "validate": packageValidate(rest)
 
-        case "readme": packageReadme(rest)
-
-        default: refuse("package requires validate or readme")
+        default: refuse("package requires validate")
         }
     }
 
@@ -86,7 +84,7 @@ extension Institute.CI.Command {
         }
 
         do throws(Institute.CI.Validation.EnvironmentDefect) {
-            let tracked = try Institute.CI.Validation.Gitignore.indexedPaths(in: root)
+            let tracked = try Institute.CI.Validation.Index.paths(in: root)
             for path in Institute.Repository.Policy.ToolState.findings(in: tracked) {
                 refused = true
                 print("\(repository)\tTOOL-STATE-001\t\(Institute.Repository.Policy.ToolState.message(path))")
@@ -101,16 +99,6 @@ extension Institute.CI.Command {
         if readmeFindings(repository: repository, root: root) { refused = true }
 
         if refused { terminate(1) }
-    }
-
-    /// `package readme`: the README rules alone, for a repository with no
-    /// package to validate, such as an organization's `.github`.
-    private static func packageReadme(_ arguments: [Swift.String]) {
-        let root = value("--root", in: arguments)
-        guard let repository = GitHub_Standard::GitHub.Repository.Slug(value("--repository", in: arguments)), !root.isEmpty else {
-            refuse("package readme requires --repository and --root")
-        }
-        if readmeFindings(repository: repository, root: root) { terminate(1) }
     }
 
     /// Prints each README finding, and says whether there were any.

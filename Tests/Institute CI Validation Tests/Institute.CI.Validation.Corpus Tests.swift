@@ -6,19 +6,9 @@ import Testing
 
 @testable import Institute_CI_Validation
 
-/// The Institute-policy half of what `.github/scripts/tests/run.sh` ran:
-/// every validator registered in
-/// `Institute.CI.Validation.Registry` runs against the
-/// real fixture corpus copied into a private temporary root, and each
-/// scenario must meet the expectation its directory declares. The copy keeps
-/// setup for Git-backed fixture subjects independent of other test suites.
-///
-/// The corpus here is the *non-owned* remainder of the retired shared
-/// corpus: the nineteen GitHub-mechanics rule directories moved to
-/// swift-foundations/swift-github-continuous-integration with their
-/// validators; everything else — the Institute-policy directories this
-/// registry owns plus the port residue with no Swift owner yet — moved
-/// here. The residue is counted and named, never silently skipped.
+/// Every validator registered in `Institute.CI.Validation.Registry` runs
+/// against the fixture corpus copied into a private temporary root, and each
+/// scenario must meet the expectation its directory declares.
 @Suite
 struct InstituteValidationCorpusTests {
     typealias Validation = Institute.CI.Validation
@@ -32,9 +22,8 @@ struct InstituteValidationCorpusTests {
 
     static var corpus: Validation.Corpus { .init(root: fixtureRoot) }
 
-    /// Copy the read-only fixture data before creating the Git indexes needed
-    /// by GH-IGNORE scenarios. This suite owns its setup instead of relying
-    /// on another suite's execution order or mutable fixture state.
+    /// Copy the read-only fixture data, so this suite owns its setup instead
+    /// of relying on another suite's execution order or mutable fixture state.
     static func withPrivateCorpus<Result>(
         _ body: (Validation.Corpus) throws -> Result
     ) throws -> Result {
@@ -43,7 +32,6 @@ struct InstituteValidationCorpusTests {
         )
         try FixtureFiles.copy(fixtureRoot, to: root)
         do {
-            try prepareGitignoreRepositories(in: root)
             let result = try body(.init(root: root))
             try FixtureFiles.remove(root)
             return result
@@ -55,33 +43,7 @@ struct InstituteValidationCorpusTests {
         }
     }
 
-    private static func prepareGitignoreRepositories(in corpus: String) throws {
-        let ruleDirectories = try FixtureFiles.subdirectories(of: corpus)
-            .filter { FixtureFiles.lastComponent(of: $0).hasPrefix("gh-ignore-") }
-        for rule in ruleDirectories {
-            for expectation in ["pass", "fail", "edge"] {
-                let root = FixtureFiles.join(rule, expectation)
-                guard FixtureFiles.exists(root) else { continue }
-                for subject in try FixtureFiles.subdirectories(of: root) {
-                    guard
-                        try Institute.CI.Validation.Gitignore.git(
-                            ["init", "-q", "."],
-                            in: subject
-                        ).status == 0
-                    else { throw FixtureFiles.setupFailure }
-                    guard
-                        try Institute.CI.Validation.Gitignore.git(
-                            ["add", "-f", "--all"],
-                            in: subject
-                        ).status == 0
-                    else { throw FixtureFiles.setupFailure }
-                }
-            }
-        }
-    }
-
-    /// One corpus run over the registry, with the semantics of the
-    /// engine's `Harness`: only
+    /// One corpus run over the registry: only
     /// findings for the directory's own rule count, `fail/` scenarios
     /// expect at least one, `pass/` and `edge/` expect none.
     struct Outcome {
@@ -142,11 +104,10 @@ struct InstituteValidationCorpusTests {
 
     @Test func `the fixture corpus is where the suite expects it`() throws {
         let directories = try Self.corpus.ruleDirectories()
-        // The .gitignore and README rules' directories, and the residue
-        // that no registered validator owns.
+        // The README rules' directories.
         #expect(
-            directories.count == 39,
-            "expected the 39-directory corpus, found \(directories.count)"
+            directories.count == 3,
+            "expected the 3-directory corpus, found \(directories.count)"
         )
     }
 
