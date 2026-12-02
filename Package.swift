@@ -69,7 +69,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/w3c-webassembly", branch: "main"),
         .package(url: "https://github.com/rule-codes/github-standard", branch: "main"),
         .package(url: "https://github.com/rule-codes/spm-standard", branch: "main"),
-        .package(url: "https://github.com/rule-codes/xcode-standard", branch: "main"),
         .package(url: "https://github.com/rule-codes/arguments", branch: "main"),
         .package(url: "https://github.com/rule-codes/console", branch: "main"),
         .package(url: "https://github.com/rule-codes/environment", branch: "main"),
@@ -298,7 +297,6 @@ let package = Package(
                 .target(name: "Source Report"),
                 .target(name: "Source Swift Format"),
                 .target(name: "Source SwiftLint"),
-                .product(name: "Xcode Workspace Standard", package: "xcode-standard"),
             ],
             path: "Tests/Institute Tests"
         ),
