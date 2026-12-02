@@ -163,8 +163,7 @@ internal final class CardinalCountVisitor: SyntaxVisitor {
         return false
     }
 
-    /// An integer literal, or a sum of them such as `1 + 2`: a total written out, with no index in it
-    /// (swift-institute/Issues#284).
+    /// An integer literal, or a sum of them such as `1 + 2`: a total written out, with no index in it.
     static func isLiteralSum(_ expr: ExprSyntax) -> Bool {
         let unwrapped = peelCountWrappers(expr)
         if unwrapped.is(IntegerLiteralExprSyntax.self) { return true }

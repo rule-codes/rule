@@ -116,7 +116,7 @@ extension `Lint.Rule Tests`.`macro expansion short name Tests`.`Edge Case` {
 }
 
 // An attribute the compiler defines cannot be qualified, so its name is no short type name; an attribute naming a
-// macro or a property wrapper is a type reference and is still checked (swift-institute/Issues#276).
+// macro or a property wrapper is a type reference and is still checked.
 extension `Lint.Rule Tests`.`macro expansion short name Tests`.`Edge Case` {
     @Test(arguments: [
         "@storageRestrictions(initializes: _value) init(initialValue) { _value = initialValue }",

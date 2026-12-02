@@ -29,7 +29,7 @@ extension Institute.CI.Command.Source.Ratchet {
     }
 
     /// `findings` by rule, leaving out notes. A rule whose findings are notes surfaces a review prompt, which
-    /// asks a person to look and says nothing is wrong, so it never counts (swift-institute/Issues#272).
+    /// asks a person to look and says nothing is wrong, so it never counts.
     static func counts(_ findings: [Source_Report::Source.Finding]) -> [Swift.String: Swift.Int] {
         var counts: [Swift.String: Swift.Int] = [:]
         for finding in findings where finding.diagnostic.severity != .note {

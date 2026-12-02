@@ -302,7 +302,7 @@ extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
 
 extension `Lint.Rule Tests` {
     /// A public `Bool` parameter a design keeps on purpose is suppressed by `disable:next` with a reason, which the
-    /// rule sanctions; before swift-institute/Issues#273 it sanctioned no directive, so the line was ignored.
+    /// rule sanctions; earlier it sanctioned no directive, so the line was ignored.
     @Suite struct `bool public parameter suppression Tests` {
         static let rule = Lint.Rule.`bool public parameter`
 
@@ -337,7 +337,7 @@ extension `Lint.Rule Tests` {
 }
 
 // The witness of `ExpressibleByBooleanLiteral` takes the type the protocol fixes, so there is no enum to use instead,
-// whichever way the parameter is spelled (swift-institute/Issues#274).
+// whichever way the parameter is spelled.
 extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
     @Test(arguments: [
         "extension Tristate: ExpressibleByBooleanLiteral { public init(booleanLiteral value: Bool) {} }",

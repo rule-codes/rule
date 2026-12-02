@@ -53,7 +53,7 @@ extension `Lint.Rule Tests`.`comment in source Tests`.Unit {
             nonisolated(unsafe) let sentinel = 0
             // WHY: Category D — compiler workaround.
             // WHEN TO REMOVE: When structural inference lands.
-            // TRACKING: swift-institute/Issues#1
+            // TRACKING: rule-codes/toolchain-issues#1
             extension Container: @unchecked Sendable {}
             struct Storage {
                 // WHY: The C API takes a raw pointer.

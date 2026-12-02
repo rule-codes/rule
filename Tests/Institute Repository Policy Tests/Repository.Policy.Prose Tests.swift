@@ -80,9 +80,9 @@ extension `Institute.Repository.Policy.Prose Tests` {
         }
 
         @Test
-        func `swift-institute Issues is exempt: its reproducer folders are the issue record`() {
+        func `toolchain-issues is exempt: its reproducer folders are the issue record`() {
             let tracked = ["README.md", "swift-issue-borrowing-actor-closure/README.md", "Tooling/NOTES.md"]
-            let findings = Institute.Repository.Policy.Prose.findings(in: tracked, repository: "swift-institute/Issues")
+            let findings = Institute.Repository.Policy.Prose.findings(in: tracked, repository: "rule-codes/toolchain-issues")
             #expect(findings.isEmpty)
         }
 

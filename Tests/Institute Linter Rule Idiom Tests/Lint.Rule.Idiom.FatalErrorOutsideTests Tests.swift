@@ -74,7 +74,7 @@ extension `Lint.Rule Tests`.`fatal error outside tests Tests`.Integration {
 }
 
 extension `Lint.Rule Tests` {
-    /// swift-institute/Issues#271: a `fatalError` that is the only statement of the body of a function returning
+    /// A `fatalError` that is the only statement of the body of a function returning
     /// `Never`, or of a computed property or subscript of type `Never`, is that body's whole meaning (the type already
     /// says the body never returns) and is not counted. Every other `fatalError` is.
     @Suite struct `fatal error outside tests Never body Tests` {

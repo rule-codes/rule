@@ -292,8 +292,7 @@ extension `Lint.Rule Tests`.`count minus one Tests`.`Edge Case` {
     }
 }
 
-// A sum of integer literals compared with a count is a total written out, not index arithmetic
-// (swift-institute/Issues#284).
+// A sum of integer literals compared with a count is a total written out, not index arithmetic.
 extension `Lint.Rule Tests`.`count minus one Tests`.`Negative` {
     @Test(arguments: [
         "#expect(parts.count == 1 + 2 + 1)",

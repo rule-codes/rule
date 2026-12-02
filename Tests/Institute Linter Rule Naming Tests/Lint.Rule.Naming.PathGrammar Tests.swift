@@ -244,7 +244,7 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
     }
 }
 
-// A file named after a standard library type keeps the library's name for it (swift-institute/Issues#281).
+// A file named after a standard library type keeps the library's name for it.
 extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
     @Test(arguments: [
         "Tests/Random Tests/Swift.RandomNumberGenerator Tests.swift",

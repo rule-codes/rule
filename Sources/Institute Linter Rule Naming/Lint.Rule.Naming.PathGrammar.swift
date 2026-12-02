@@ -102,7 +102,7 @@ internal func namingPathGrammarBasenameMessage(
 /// A file named exactly after a type it declares inherits that type's name: a compound in the
 /// declared leaf is `compound type name`'s finding, not the path's. Segments naming an outer type
 /// declared elsewhere are still checked here. The segment after `Swift.` names a standard library type, whose name is
-/// the library's own, so it reads as one word (swift-institute/Issues#281).
+/// the library's own, so it reads as one word.
 internal func namingPathGrammarFindings(
     source: Source.File,
     severity: Diagnostic.Severity,

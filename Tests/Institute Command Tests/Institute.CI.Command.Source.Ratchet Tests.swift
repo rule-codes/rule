@@ -55,7 +55,7 @@ import Testing
         )
     }
 
-    /// swift-institute/Issues#272: a note is a review prompt and never counts; warnings and errors do.
+    /// A note is a review prompt and never counts; warnings and errors do.
     @Test func `a note is not counted, a warning and an error are`() {
         let counts = Ratchet.counts([
             Self.finding("namespace adoption typealias", .note),

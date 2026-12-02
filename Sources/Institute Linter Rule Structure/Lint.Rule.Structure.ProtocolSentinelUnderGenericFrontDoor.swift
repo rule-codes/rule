@@ -45,12 +45,11 @@ private let structureProtocolSentinelUnderGenericFrontDoorMessage: Swift::String
     + "sentinel is nested under a carrier that a public GENERIC "
     + "top-level `typealias` fronts. Member-type lookup through an "
     + "unbound-generic-alias base never resolves a nested member on any "
-    + "toolchain (swift-institute/Issues#81), so the front door's "
-    + "consumer-facing spelling (`FrontDoor<T>.Protocol`) has no way to "
-    + "reach this member — ruled unsupported in "
-    + "swift-institute/.github#122 (disposition c). Hoist the protocol "
+    + "toolchain (rule-codes/toolchain-issues#60), so the front door's "
+    + "consumer-facing spelling (`FrontDoor<T>.Protocol`) cannot "
+    + "reach this member. Hoist the protocol "
     + "to a non-generic top-level name instead (the `Store`/"
-    + "`Storage<Allocation>` precedent in swift-storage), "
+    + "`Storage<Allocation>` precedent in storage), "
     + "retaining a non-generic compatibility alias if needed."
 
 internal final class StructureProtocolSentinelUnderGenericFrontDoorVisitor: SyntaxVisitor {

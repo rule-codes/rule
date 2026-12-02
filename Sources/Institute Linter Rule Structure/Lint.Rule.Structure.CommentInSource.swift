@@ -22,7 +22,7 @@ extension Lint.Rule {
                 id: "comment in source disclosure markers",
                 source: "// SAFETY: Allocated once.\n// and never freed.\n// WHY: The C API takes a pointer.\n"
                     + "// WHEN TO REMOVE: When the compiler lands it.\n// REMOVE-WHEN: Fixed upstream.\n"
-                    + "// TRACKING: swift-institute/Issues#1\nstruct Value {}",
+                    + "// TRACKING: rule-codes/toolchain-issues#1\nstruct Value {}",
                 path: "Sources/Structure Core/Value.swift",
                 expectation: .clean
             ),
