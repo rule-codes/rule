@@ -42,7 +42,7 @@ extension Institute.CI.Command {
         var refused = false
         for finding in Institute.Repository.Policy.BranchPin.findings(
             in: manifest.dependencies,
-            organizations: Swift.Set(Institute.Organization.allCases.map(\.rawValue))
+            organizations: [Institute.organization]
         ) {
             refused = true
             print(

@@ -22,7 +22,7 @@ extension `Institute.Version.Sweep Tests`.Test {
         mode: Institute.Version.Sweep.Mode = .continuous,
         dryRun: Swift.Bool = false
     ) -> [Institute.Version.Report] {
-        Institute.Version.Sweep(mode: mode, dryRun: dryRun, client: fixture.client).run([Fixture.organization])
+        Institute.Version.Sweep(mode: mode, dryRun: dryRun, client: fixture.client).run()
     }
 
     static func outcomes(_ reports: [Institute.Version.Report]) -> [Institute.Version.Outcome] {
@@ -178,7 +178,7 @@ extension `Institute.Version.Sweep Tests`.Test.`Edge Case` {
         fixture.add("swift-one", head: T.a)
         fixture.add("swift-two", head: T.a)
         let reports = Institute.Version.Sweep(mode: .continuous, dryRun: true, client: fixture.client)
-            .run([Fixture.organization], repositories: [Fixture.repository("swift-two")])
+            .run(repositories: [Fixture.repository("swift-two")])
         #expect(reports.map(\.repository.name) == ["swift-two"])
     }
 }

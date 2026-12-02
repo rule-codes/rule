@@ -8,8 +8,7 @@ import struct Swift.String
 extension Institute.CI.Validation {
     /// `[GH-REPO-074]`, `[CI-030]`, `[CI-059]`, and
     /// `INTEGRATED-DOCS-ADMISSION` — a per-package `ci.yml` is a thin
-    /// caller, pinned at `@main`, carrying the credential shape its
-    /// hosting organization requires.
+    /// caller, pinned at `@main`, carrying `secrets: inherit`.
     ///
     /// - **`[GH-REPO-074]`** — no inline `runs-on:` or `steps:` in any
     ///   job, at least one job delegating via `uses:`, and no standalone
@@ -21,12 +20,8 @@ extension Institute.CI.Validation {
     ///   org-`.github` reusables; a third-party ref
     ///   (`actions/checkout@v6`) has a different shape and is exempt
     ///   under `[CI-107]`.
-    /// - **`[CI-059]`** — a same-org caller carries `secrets: inherit`
-    ///   and nothing else; a **sub-org** caller carries the inverse,
-    ///   because its hop into the parent layer wrapper is cross-org,
-    ///   where `inherit` silently delivers no org secrets (`[CI-109]`).
-    ///   That inversion is the reason the rule needs the hosting org at
-    ///   all.
+    /// - **`[CI-059]`** — a caller carries `secrets: inherit` and nothing
+    ///   else.
     /// - **`INTEGRATED-DOCS-ADMISSION`** — TX10 deleted the temporary
     ///   `integrated-docs` input, so a caller still sending it fails at
     ///   run time on an undeclared input. A live breakage, not a style
@@ -61,24 +56,6 @@ extension Institute.CI.Validation {
 
         public init() {}
 
-        /// The thirteen per-authority sub-orgs whose `[CI-059]`
-        /// obligation inverts. Derived from `SubOrgWrappers`, which is
-        /// authoritative for the set — two spellings of the same thirteen
-        /// organizations is precisely the drift that produced the
-        /// validators manifest.
-        static var subOrganizations: Set<String> { SubOrgWrappers.subOrganizations }
-
-        /// The credential set a cross-org caller forwards. Principal-ruled
-        /// **closed** on #92: a block missing a name fires, and a block
-        /// carrying any name beyond it fires as wider than the set.
-        /// Widening this is a ruling, not an edit.
-        public static let crossOrganizationSecrets: [String] = [
-            "PRIVATE_REPO_TOKEN",
-            "SWIFT_INSTITUTE_BOT_APP_CLIENT_ID",
-            "SWIFT_INSTITUTE_BOT_APP_ID",
-            "SWIFT_INSTITUTE_BOT_APP_PRIVATE_KEY",
-        ]
-
         /// The rule identifier an exempted `[CI-059]` finding is reported
         /// under. The aggregation layer counts exact `CI-059` rows only,
         /// so an exempted finding stays visible without counting.
@@ -90,10 +67,6 @@ extension Institute.CI.Validation {
         enum FindingClass: String {
             case sameOrganizationExplicit = "same-org-explicit"
             case sameOrganizationOmitted = "same-org-omitted"
-            case crossOrganizationInherit = "cross-org-inherit"
-            case crossOrganizationMissingNames = "cross-org-missing-names"
-            case crossOrganizationExtraNames = "cross-org-extra-names"
-            case crossOrganizationOmitted = "cross-org-omitted"
         }
 
         /// The typed `[CI-059]` exemptions, keyed by repository and
@@ -160,31 +133,10 @@ extension Institute.CI.Validation {
             findings += pinFindings(in: text, repository: repository)
             findings += secretFindings(
                 in: text,
-                repository: repository,
-                organization: try hostingOrganization(of: subject)
+                repository: repository
             )
             findings += integratedDocsFindings(in: text, repository: repository)
             return findings
-        }
-
-        /// The organization whose `[CI-059]` branch applies.
-        ///
-        /// Production reads the repository coordinate's org component. A
-        /// `.fixture-sub-org-owner` marker at the subject root overrides
-        /// it: the harness reports every scenario as
-        /// `swift-institute-test/<name>`, so the sub-org branch would
-        /// otherwise be unreachable from the corpus. An empty marker
-        /// names `swift-ietf`.
-        static func hostingOrganization(
-            of subject: Subject
-        ) throws(EnvironmentDefect) -> String {
-            if let marker = try subject.text(at: ".fixture-sub-org-owner") {
-                var named = Substring(marker)
-                while let first = named.first, first.isWhitespace { named = named.dropFirst() }
-                while let last = named.last, last.isWhitespace { named = named.dropLast() }
-                return named.isEmpty ? "swift-ietf" : String(named)
-            }
-            return String(subject.repository.description.prefix { $0 != "/" })
         }
 
         static func standaloneWorkflowFindings(
@@ -301,17 +253,13 @@ extension Institute.CI.Validation {
 
         static func secretFindings(
             in text: String,
-            repository: GitHub_Standard::GitHub.Repository.Slug,
-            organization: String
+            repository: GitHub_Standard::GitHub.Repository.Slug
         ) -> [Finding] {
-            let crossOrganization = subOrganizations.contains(organization)
-            return jobs(in: text).flatMap { job -> [Finding] in
+            jobs(in: text).flatMap { job -> [Finding] in
                 guard job.lines.contains(where: { $0.intraInstituteReference != nil }) else {
                     return []
                 }
-                return crossOrganization
-                    ? crossOrganizationFindings(job, repository: repository)
-                    : sameOrganizationFindings(job, repository: repository)
+                return sameOrganizationFindings(job, repository: repository)
             }
         }
 
@@ -327,51 +275,6 @@ extension Institute.CI.Validation {
                         : Message.sameOrganizationOmitted(job: job.name)
                 )
             ]
-        }
-
-        static func crossOrganizationFindings(_ job: Job, repository: GitHub_Standard::GitHub.Repository.Slug) -> [Finding] {
-            if job.lines.contains(where: \.isSecretsInherit) {
-                return [
-                    classified(
-                        .crossOrganizationInherit,
-                        repository: repository,
-                        message: Message.crossOrganizationInherit(job: job.name)
-                    )
-                ]
-            }
-            guard job.lines.contains(where: { $0.isSecretsBlock || $0.isSecretsInlineMap }) else {
-                return [
-                    classified(
-                        .crossOrganizationOmitted,
-                        repository: repository,
-                        message: Message.crossOrganizationOmitted(job: job.name)
-                    )
-                ]
-            }
-            var findings: [Finding] = []
-            let missing = crossOrganizationSecrets.filter { name in
-                !job.lines.contains { $0.forwards(name) }
-            }
-            if !missing.isEmpty {
-                findings.append(
-                    classified(
-                        .crossOrganizationMissingNames,
-                        repository: repository,
-                        message: Message.crossOrganizationMissing(job: job.name, names: missing)
-                    )
-                )
-            }
-            let extra = job.forwardedSecretNames.filter { !crossOrganizationSecrets.contains($0) }
-            if !extra.isEmpty {
-                findings.append(
-                    classified(
-                        .crossOrganizationExtraNames,
-                        repository: repository,
-                        message: Message.crossOrganizationExtra(job: job.name, names: extra)
-                    )
-                )
-            }
-            return findings
         }
 
         /// A `[CI-059]` finding, routed through the typed-exemption gate.

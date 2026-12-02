@@ -139,18 +139,18 @@ extension `Lint.Rule Tests`.`duplicate type path Tests`.Unit {
 }
 
 extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
-    static let atoms = Institute.Repository.Coordinate(organization: .`swift-atoms`, name: "swift-owner")
+    static let atoms = Institute.Repository.Coordinate(name: "owner", layer: .atoms)
 
     @Test
     func `controls hold in each layer`() {
         let repositories: [Institute.Repository.Coordinate] = [
             Self.atoms,
-            .init(organization: .`swift-molecules`, name: "swift-buffer-ring"),
-            .init(organization: .`swift-ietf`, name: "swift-ietf-rfc-3986"),
-            .init(organization: .`swift-iso`, name: "swift-iso-9945"),
-            .init(organization: .`swift-standards`, name: "swift-github-standard"),
-            .init(organization: .`swift-compositions`, name: "swift-zebra"),
-            .init(organization: .`swift-institute`, name: "institute"),
+            .init(name: "buffer-ring", layer: .molecules),
+            .init(name: "ietf-rfc-3986", layer: .standards),
+            .init(name: "iso-9945", layer: .standards),
+            .init(name: "github-standard", layer: .standards),
+            .init(name: "zebra", layer: .compositions),
+            .init(name: "institute", layer: .control),
         ]
         for repository in repositories {
             for outcome in Lint.Rule.`claimed path owner`(in: repository).outcomes() {
@@ -162,12 +162,12 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
     @Test
     func `a package is found once when no file declares the path its name claims`() throws {
         let fixture = try Lint.Source.Fixture(files: [
-            "Package.swift": "let package = Package(name: \"swift-owners\", targets: [.target(name: \"Owners\")])",
+            "Package.swift": "let package = Package(name: \"owners\", targets: [.target(name: \"Owners\")])",
             "Sources/Owners/A.swift": "public enum Owner {}",
             "Sources/Owners/B.swift": "extension Owner {\n    public struct Value {}\n}",
         ])
         let rule = Lint.Rule.`claimed path owner`(
-            in: .init(organization: .`swift-atoms`, name: "swift-owners")
+            in: .init(name: "owners", layer: .atoms)
         )
         let first = rule.observe(fixture.parsed("Sources/Owners/A.swift"), .warning).findings
         #expect(first.count == 1)
@@ -180,33 +180,14 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
         #expect(rule.observe(fixture.parsed("Sources/Owners/B.swift"), .warning).findings.isEmpty)
     }
 
-    @Test
-    func `the claimed path is read whole from its first component`() {
-        let cases: [(Institute.Repository.Coordinate, Swift::String, Swift::Bool)] = [
-            (.init(organization: .`swift-molecules`, name: "swift-buffer-ring"), "extension Buffer {\n    public struct Ring {}\n}", true),
-            (.init(organization: .`swift-ietf`, name: "swift-ietf-rfc-3986"), "extension IETF.RFC {\n    public enum `3986` {}\n}", true),
-            (.init(organization: .`swift-iso`, name: "swift-iso-9945"), "extension ISO {\n    public enum `9945` {}\n}", true),
-            (.init(organization: .`swift-ietf`, name: "swift-rfc-3986"), "extension IETF.RFC {\n    public enum `3986` {}\n}", false),
-            (.init(organization: .`swift-standards`, name: "swift-github-standard"), "public enum GitHub {}", false),
-            (.init(organization: .`swift-compositions`, name: "swift-uri"), "extension URI {\n    public struct Parser {}\n}", false),
-            (.init(organization: .`swift-atoms`, name: "swift-processes"), "public enum Process {}", false),
-        ]
-        for (repository, source, claims) in cases {
-            let observation = Lint.Rule.`claimed path owner`(in: repository).observe(
-                Lint.Source.parsed(from: source, file: "/workspace/\(repository.name)/Sources/Owner/Owner.swift"),
-                .warning
-            )
-            #expect(observation.findings.isEmpty == claims, "\(repository.name): \(source)")
-        }
-    }
 }
 
 extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
     @Test
     func `an authority's namespace is owned only by the package named for it, and compositions are judged`() {
-        let authority = Institute.Repository.Coordinate(organization: .`swift-ietf`, name: "swift-ietf")
-        let standard = Institute.Repository.Coordinate(organization: .`swift-standards`, name: "swift-github-standard")
-        let composition = Institute.Repository.Coordinate(organization: .`swift-compositions`, name: "swift-json")
+        let authority = Institute.Repository.Coordinate(name: "ietf", layer: .standards)
+        let standard = Institute.Repository.Coordinate(name: "github-standard", layer: .standards)
+        let composition = Institute.Repository.Coordinate(name: "json", layer: .compositions)
         let file = "/workspace/repo/Sources/Owner/Owner.swift"
         #expect(
             Lint.Rule.`top level type owner`(in: authority)
@@ -230,13 +211,15 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
 
 extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
     @Test
-    func `a name without swift- claims its path in rule-codes, at the layer the repository states`() {
+    func `a name claims its path at the layer the repository states`() {
         let cases: [(Institute.Repository.Coordinate, Swift::String, Swift::Bool)] = [
-            (.init(organization: .`rule-codes`, name: "buffer-ring", layer: .molecules), "extension Buffer {\n    public struct Ring {}\n}", true),
-            (.init(organization: .`rule-codes`, name: "ietf-rfc-3986", layer: .standards), "extension IETF.RFC {\n    public enum `3986` {}\n}", true),
-            (.init(organization: .`rule-codes`, name: "iso-9945", layer: .standards), "extension ISO {\n    public enum `9945` {}\n}", true),
-            (.init(organization: .`rule-codes`, name: "github-standard", layer: .standards), "public enum GitHub {}", false),
-            (.init(organization: .`rule-codes`, name: "uri", layer: .compositions), "extension URI {\n    public struct Parser {}\n}", false),
+            (.init(name: "buffer-ring", layer: .molecules), "extension Buffer {\n    public struct Ring {}\n}", true),
+            (.init(name: "ietf-rfc-3986", layer: .standards), "extension IETF.RFC {\n    public enum `3986` {}\n}", true),
+            (.init(name: "iso-9945", layer: .standards), "extension ISO {\n    public enum `9945` {}\n}", true),
+            (.init(name: "rfc-3986", layer: .standards), "extension IETF.RFC {\n    public enum `3986` {}\n}", false),
+            (.init(name: "github-standard", layer: .standards), "public enum GitHub {}", false),
+            (.init(name: "uri", layer: .compositions), "extension URI {\n    public struct Parser {}\n}", false),
+            (.init(name: "processes", layer: .atoms), "public enum Process {}", false),
         ]
         for (repository, source, claims) in cases {
             let observation = Lint.Rule.`claimed path owner`(in: repository).observe(
@@ -252,7 +235,7 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
 
     @Test
     func `a repository in rule-codes that states no layer is not judged`() {
-        let repository = Institute.Repository.Coordinate(organization: .`rule-codes`, name: "uri")
+        let repository = Institute.Repository.Coordinate(name: "uri")
         let observation = Lint.Rule.`claimed path owner`(in: repository).observe(
             Lint.Source.parsed(from: "public enum Zebra {}", file: "/workspace/uri/Sources/URI/Zebra.swift"),
             .warning

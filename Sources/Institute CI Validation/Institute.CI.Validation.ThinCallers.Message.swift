@@ -77,43 +77,6 @@ extension Institute.CI.Validation.ThinCallers {
             """
         }
 
-        public static func crossOrganizationInherit(job: String) -> String {
-            """
-            .github/workflows/ci.yml job `\(job)` is sub-org-hosted and uses \
-            `secrets: inherit` — per the #92 ruling this hop is cross-org and \
-            inherit silently delivers no org secrets ([CI-109]). Replace with the \
-            explicit `secrets:` block forwarding \(closedSet) as \
-            `NAME: ${{ secrets.NAME }}` lines.
-            """
-        }
-
-        public static func crossOrganizationMissing(job: String, names: [String]) -> String {
-            """
-            .github/workflows/ci.yml job `\(job)` is sub-org-hosted and \
-            explicit-forwards secrets but is missing \(names.joined(separator: ", ")) — \
-            per the #92 ruling the closed credential set MUST be forwarded in full \
-            (`NAME: ${{ secrets.NAME }}` per name; [CI-109]).
-            """
-        }
-
-        public static func crossOrganizationExtra(job: String, names: [String]) -> String {
-            """
-            .github/workflows/ci.yml job `\(job)` is sub-org-hosted and forwards \
-            \(names.joined(separator: ", ")) beyond the closed set — per the #92 \
-            ruling the cross-org transport is exactly \(closedSet); widening it is \
-            a ruling, not a caller edit.
-            """
-        }
-
-        public static func crossOrganizationOmitted(job: String) -> String {
-            """
-            .github/workflows/ci.yml job `\(job)` is sub-org-hosted and invokes an \
-            intra-Institute reusable without any `secrets:` — per the #92 ruling \
-            it MUST explicit-forward \(closedSet) ([CI-109]; inherit is \
-            same-org-only and omission leaves resolve uncredentialed).
-            """
-        }
-
         /// The message deliberately still names `generate-caller.py`, the
         /// script this port deletes. Byte-identity with the retired output
         /// is the unwaived floor of the single measured comparison, and
@@ -128,10 +91,6 @@ extension Institute.CI.Validation.ThinCallers {
             rejects an undeclared input, so this caller fails at run time. \
             Regenerate it with generate-caller.py.
             """
-        }
-
-        static var closedSet: String {
-            Institute.CI.Validation.ThinCallers.crossOrganizationSecrets.joined(separator: ", ")
         }
     }
 }

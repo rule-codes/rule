@@ -12,18 +12,15 @@ extension Institute.Version.Command {
     /// Prints one line per repository and exits 1 when any repository
     /// needs a person (a refusal or a failure), else 0.
     public struct Tag: Sendable, Command_Schema::Command.`Protocol` {
-        public var organizations: [Swift.String]
         public var repositories: [Swift.String]
         public var backfill: Swift.Bool
         public var dryRun: Swift.Bool
 
         public init(
-            organizations: [Swift.String] = [],
             repositories: [Swift.String] = [],
             backfill: Swift.Bool = false,
             dryRun: Swift.Bool = false
         ) {
-            self.organizations = organizations
             self.repositories = repositories
             self.backfill = backfill
             self.dryRun = dryRun
@@ -35,7 +32,7 @@ extension Institute.Version.Command {
                 abstract: "Tag each main head that passed CI with its next development version.",
                 discussion: """
                     The line is \(Institute.Version.Line.development.tag(Institute.Version.Line.development.floor)) \
-                    and up. Without --org or --repository every Institute organization is swept. \
+                    and up. Without --repository every repository of rule-codes is swept. \
                     --backfill tags only repositories with no tag on the line yet. --dry-run writes \
                     nothing and prints the tag a real run would create. GH_TOKEN must grant \
                     contents: write for a real run.
@@ -45,12 +42,6 @@ extension Institute.Version.Command {
 
         public static var schema: Command_Schema::Command.Schema.Definition<Self> {
             .init {
-                Command_Schema::Command.Option<Self, Swift.String>.Many(
-                    \.organizations,
-                    name: .long(.literal("org")),
-                    placeholder: "organization",
-                    help: .init(abstract: "Sweep every repository of this organization (repeatable).")
-                )
                 Command_Schema::Command.Option<Self, Swift.String>.Many(
                     \.repositories,
                     name: .long(.literal("repository")),
@@ -71,15 +62,9 @@ extension Institute.Version.Command {
         }
 
         public mutating func validate() throws(Command_Schema::Command.Error) {
-            guard organizations.isEmpty || repositories.isEmpty else {
-                throw .validationFailed(reason: "pass --org or --repository, not both")
-            }
-            for organization in organizations where Institute.Organization(rawValue: organization) == nil {
-                throw .validationFailed(reason: "--org \(organization) is not an Institute organization")
-            }
             for repository in repositories where GitHub_Standard::GitHub.Repository.Slug(repository).flatMap({ Institute.Repository.Coordinate($0) }) == nil {
                 throw .validationFailed(
-                    reason: "--repository must be owner/name in an Institute organization, got \(repository)"
+                    reason: "--repository must be owner/name in rule-codes, got \(repository)"
                 )
             }
         }
@@ -88,15 +73,12 @@ extension Institute.Version.Command {
             let coordinates = Swift.Set(
                 repositories.compactMap { GitHub_Standard::GitHub.Repository.Slug($0).flatMap { Institute.Repository.Coordinate($0) } }
             )
-            let named = Swift.Set(organizations.compactMap(Institute.Organization.init(rawValue:)))
-                .union(coordinates.map(\.organization))
-            let selected = Institute.Organization.allCases.filter { named.isEmpty || named.contains($0) }
             let sweep = Institute.Version.Sweep(
                 mode: backfill ? .backfill : .continuous,
                 dryRun: dryRun,
                 client: .github
             )
-            let reports = sweep.run(selected, repositories: coordinates)
+            let reports = sweep.run(repositories: coordinates)
             for line in Self.table(reports, sweep: sweep) { print(line) }
             Process.Exit.normal(reports.contains(where: \.outcome.blocking) ? 1 : 0)
         }

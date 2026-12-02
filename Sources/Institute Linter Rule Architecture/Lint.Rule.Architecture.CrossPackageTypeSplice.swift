@@ -187,7 +187,7 @@ private func architectureSpliceOwns(
     if rootKey == "package", packageKey == "spmstandard" { return true }
 
     if repository.layer == .standards {
-        switch architectureAuthority(of: repository, words: words) ?? "" {
+        switch architectureAuthority(words: words) ?? "" {
         case "whatwg":
             if rootKey == "whatwg" { return true }
 
@@ -233,11 +233,9 @@ private func architectureSpliceOwns(
         default:
             break
         }
-        if repository.organization == .`swift-standards` || repository.organization == .`rule-codes` {
-            if let first = words.first, first == rootKey { return true }
-            if rootKey == "si", packageKey == "internationalsystemofunits" { return true }
-            if rootKey == "cpu", ["x86", "arm", "riscv"].contains(words.first ?? "") { return true }
-        }
+        if let first = words.first, first == rootKey { return true }
+        if rootKey == "si", packageKey == "internationalsystemofunits" { return true }
+        if rootKey == "cpu", ["x86", "arm", "riscv"].contains(words.first ?? "") { return true }
     }
 
     return false
@@ -401,31 +399,10 @@ internal final class ArchitectureCrossPackageTypeSpliceVisitor: SyntaxVisitor {
     }
 }
 
-/// The standards authority a repository publishes for. In an authority's own organization it is that organization's;
-/// in rule-codes, where every standards package's name starts with its authority (`ietf-rfc-3986`, `iso-32000`,
-/// `microsoft-windows-32`), it is the name's first word. `swift-standards` names none.
-internal func architectureAuthority(
-    of repository: Institute.Repository.Coordinate,
-    words: [Swift::String]
-) -> Swift::String? {
-    switch repository.organization {
-    case .`swift-whatwg`: "whatwg"
-    case .`swift-w3c`: "w3c"
-    case .`swift-iso`: "iso"
-    case .`swift-ietf`: "ietf"
-    case .`swift-iec`: "iec"
-    case .`swift-ieee`: "ieee"
-    case .`swift-ecma`: "ecma"
-    case .`swift-incits`: "incits"
-    case .`swift-bipm`: "bipm"
-    case .`swift-linux-foundation`: "linux"
-    case .`swift-microsoft`: "microsoft"
-    case .`swift-arm-ltd`: "arm"
-    case .`swift-intel`: "intel"
-    case .`swift-riscv`: "riscv"
-    case .`rule-codes`: words.first.flatMap { architectureAuthorities.contains($0) ? $0 : nil }
-    case .`swift-institute`, .`swift-atoms`, .`swift-molecules`, .`swift-standards`, .`swift-compositions`: nil
-    }
+/// The standards authority a repository publishes for: every standards package's name starts with its authority
+/// (`ietf-rfc-3986`, `iso-32000`, `microsoft-windows-32`), so it is the name's first word.
+internal func architectureAuthority(words: [Swift::String]) -> Swift::String? {
+    words.first.flatMap { architectureAuthorities.contains($0) ? $0 : nil }
 }
 
 private let architectureAuthorities: Swift::Set<Swift::String> = [

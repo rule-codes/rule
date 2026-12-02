@@ -216,7 +216,7 @@ extension Institute.Application.Compose {
         }
         let clone = try path("\(directory.path)/checkouts/\(repository)")
         if File(clone).stat.isDirectory { return File.Directory(clone) }
-        let address = "https://github.com/\(Institute.Organization.`rule-codes`.rawValue)/\(repository)"
+        let address = "https://github.com/\(Institute.organization)/\(repository)"
         do throws(Git.Client.Error) {
             try Git.Client().clone(address, depth: 1, to: clone)
         } catch {

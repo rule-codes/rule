@@ -501,7 +501,7 @@ extension Institute.CI.Validation.Readme {
         name: String,
         content: String
     ) -> [Institute.CI.Validation.Finding] {
-        guard repository.description != "\(Institute.Organization.`swift-institute`.rawValue)/.github" else {
+        guard repository.description != "\(Institute.organization)/.github" else {
             return []
         }
         typealias Finding = Institute.CI.Validation.Finding

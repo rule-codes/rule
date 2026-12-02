@@ -12,7 +12,7 @@ extension Lint.Rule {
             for outcome in Lint.Rule.`capability before noun`.outcomes() {
                 #expect(outcome.holds, "\(outcome)")
             }
-            let formatterRepo = Institute.Repository.Coordinate(organization: .`swift-atoms`, name: "swift-formatter")
+            let formatterRepo = Institute.Repository.Coordinate(name: "formatter", layer: .atoms)
             for outcome in Lint.Rule.`capability before noun`(in: formatterRepo).outcomes() {
                 #expect(outcome.holds, "\(outcome)")
             }
@@ -23,13 +23,13 @@ extension Lint.Rule {
                 #expect(outcome.holds, "\(outcome)")
             }
             let repos: [Institute.Repository.Coordinate] = [
-                .init(organization: .`swift-atoms`, name: "swift-time"),
-                .init(organization: .`swift-molecules`, name: "swift-buffer-linear"),
-                .init(organization: .`swift-compositions`, name: "swift-picture-watercolor"),
-                .init(organization: .`swift-compositions`, name: "swift-picture"),
-                .init(organization: .`swift-linux-foundation`, name: "swift-linux-standard"),
-                .init(organization: .`swift-compositions`, name: "swift-motion-reel"),
-                .init(organization: .`swift-compositions`, name: "swift-transcript-heard"),
+                .init(name: "time", layer: .atoms),
+                .init(name: "buffer-linear", layer: .molecules),
+                .init(name: "picture-watercolor", layer: .compositions),
+                .init(name: "picture", layer: .compositions),
+                .init(name: "linux-standard", layer: .standards),
+                .init(name: "motion-reel", layer: .compositions),
+                .init(name: "transcript-heard", layer: .compositions),
             ]
             for repo in repos {
                 for outcome in Lint.Rule.`cross package type splice`(in: repo).outcomes() {
@@ -50,10 +50,9 @@ extension Lint.Rule {
                 }
                 """
             let named = Institute.Repository.Coordinate(
-                organization: .`swift-compositions`,
-                name: "swift-transcript-dictation"
+                name: "transcript-dictation", layer: .compositions
             )
-            let other = Institute.Repository.Coordinate(organization: .`swift-compositions`, name: "swift-picture")
+            let other = Institute.Repository.Coordinate(name: "picture", layer: .compositions)
             let file = "/workspace/repo/Sources/Transcript Dictation/Transcript.Dictation.swift"
             let namedSource = Lint.Source.parsed(from: source, file: file)
             let otherSource = Lint.Source.parsed(from: source, file: file)
@@ -66,10 +65,10 @@ extension Lint.Rule {
                 #expect(outcome.holds, "\(outcome)")
             }
             let repos: [Institute.Repository.Coordinate] = [
-                .init(organization: .`swift-atoms`, name: "swift-package"),
-                .init(organization: .`swift-atoms`, name: "swift-file-system"),
-                .init(organization: .`swift-molecules`, name: "swift-buffer-linear"),
-                .init(organization: .`swift-compositions`, name: "swift-json"),
+                .init(name: "package", layer: .atoms),
+                .init(name: "file-system", layer: .atoms),
+                .init(name: "buffer-linear", layer: .molecules),
+                .init(name: "json", layer: .compositions),
             ]
             for repo in repos {
                 for outcome in Lint.Rule.`top level type owner`(in: repo).outcomes() {
@@ -91,13 +90,13 @@ extension Lint.Rule {
                 from: "public enum `File System` {}",
                 file: "/workspace/swift-file-system/Sources/File System/File System.swift"
             )
-            let owner = Institute.Repository.Coordinate(organization: .`swift-atoms`, name: "swift-file-system")
+            let owner = Institute.Repository.Coordinate(name: "file-system", layer: .atoms)
             #expect(Lint.Rule.`top level type owner`(in: owner).observe(spaced, .warning).findings.isEmpty)
 
             let splice = "extension Picture {\n    public enum Watercolor {}\n}"
             let file = "/workspace/repo/Sources/Picture Watercolor/Picture.Watercolor.swift"
-            let dotted = Institute.Repository.Coordinate(organization: .`swift-compositions`, name: "swift-picture.watercolor")
-            let other = Institute.Repository.Coordinate(organization: .`swift-compositions`, name: "swift-picture.gouache")
+            let dotted = Institute.Repository.Coordinate(name: "picture.watercolor", layer: .compositions)
+            let other = Institute.Repository.Coordinate(name: "picture.gouache", layer: .compositions)
             #expect(
                 Lint.Rule.`cross package type splice`(in: dotted)
                     .observe(Lint.Source.parsed(from: splice, file: file), .warning).findings.isEmpty
@@ -115,7 +114,7 @@ extension Lint.Rule {
             for outcome in Lint.Rule.`product domain nesting depth`.outcomes() {
                 #expect(outcome.holds, "\(outcome)")
             }
-            let standardRepo = Institute.Repository.Coordinate(organization: .`swift-iso`, name: "swift-iso-9945")
+            let standardRepo = Institute.Repository.Coordinate(name: "iso-9945", layer: .standards)
             for outcome in Lint.Rule.`domain nesting depth`(in: standardRepo).outcomes() {
                 #expect(outcome.holds, "\(outcome)")
             }
@@ -134,18 +133,16 @@ extension Lint.Rule {
         }
 
         @Test func `a standards package's authority is the first word of its name`() {
-            let rfc = Institute.Repository.Coordinate(organization: .`rule-codes`, name: "ietf-rfc-3986", layer: .standards)
-            let github = Institute.Repository.Coordinate(organization: .`rule-codes`, name: "github-standard", layer: .standards)
+            let rfc = Institute.Repository.Coordinate(name: "ietf-rfc-3986", layer: .standards)
+            let github = Institute.Repository.Coordinate(name: "github-standard", layer: .standards)
             #expect(Self.findings(Self.splice, in: rfc) == 0)
             #expect(Self.findings(Self.splice, in: github) == 1)
             let windows = Institute.Repository.Coordinate(
-                organization: .`rule-codes`,
                 name: "microsoft-windows-32",
                 layer: .standards
             )
             #expect(Self.findings("extension Windows {\n    public enum Zebra {}\n}", in: windows) == 0)
             let units = Institute.Repository.Coordinate(
-                organization: .`rule-codes`,
                 name: "bipm-international-system-of-units",
                 layer: .standards
             )
@@ -153,13 +150,13 @@ extension Lint.Rule {
         }
 
         @Test func `the authority counts only at the standards layer`() {
-            let unstated = Institute.Repository.Coordinate(organization: .`rule-codes`, name: "ietf-rfc-3986")
+            let unstated = Institute.Repository.Coordinate(name: "ietf-rfc-3986")
             #expect(Self.findings(Self.splice, in: unstated) == 1)
         }
 
         @Test func `a molecule owns the root its name starts with`() {
-            let ring = Institute.Repository.Coordinate(organization: .`rule-codes`, name: "buffer-ring", layer: .molecules)
-            let json = Institute.Repository.Coordinate(organization: .`rule-codes`, name: "json", layer: .compositions)
+            let ring = Institute.Repository.Coordinate(name: "buffer-ring", layer: .molecules)
+            let json = Institute.Repository.Coordinate(name: "json", layer: .compositions)
             let splice = "extension Buffer {\n    public enum Zebra {}\n}"
             #expect(Self.findings(splice, in: ring) == 0)
             #expect(Self.findings(splice, in: json) == 1)
@@ -167,10 +164,10 @@ extension Lint.Rule {
 
         @Test func `controls hold for repositories in the new form`() {
             let repos: [Institute.Repository.Coordinate] = [
-                .init(organization: .`rule-codes`, name: "time", layer: .atoms),
-                .init(organization: .`rule-codes`, name: "buffer-linear", layer: .molecules),
-                .init(organization: .`rule-codes`, name: "ietf-rfc-3986", layer: .standards),
-                .init(organization: .`rule-codes`, name: "picture-watercolor", layer: .compositions),
+                .init(name: "time", layer: .atoms),
+                .init(name: "buffer-linear", layer: .molecules),
+                .init(name: "ietf-rfc-3986", layer: .standards),
+                .init(name: "picture-watercolor", layer: .compositions),
             ]
             for repo in repos {
                 for outcome in Lint.Rule.`cross package type splice`(in: repo).outcomes() {

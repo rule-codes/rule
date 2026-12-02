@@ -9,18 +9,12 @@ import Testing
 @Suite
 struct `Repository Policy BranchPin Tests` {
     @Test
-    func `the lint bundle follows the owner's organization`() {
-        #expect(Institute.Repository.Coordinate("swift-atoms/swift-bool")?.organization.lintBundle == "primitives")
-        #expect(Institute.Repository.Coordinate("swift-molecules/swift-pool")?.organization.lintBundle == "primitives")
-        #expect(Institute.Repository.Coordinate("swift-ietf/swift-rfc-3986")?.organization.lintBundle == "standards")
-        #expect(Institute.Repository.Coordinate("swift-compositions/swift-kernel")?.organization.lintBundle == "institute")
-        #expect(Institute.Repository.Coordinate("swift-institute/institute")?.organization.lintBundle == "institute")
+    func `only a repository of rule-codes has a coordinate`() {
+        #expect(Institute.Repository.Coordinate("rule-codes/buffer")?.description == "rule-codes/buffer")
+        #expect(Institute.Repository.Coordinate("swift-atoms/swift-bool") == nil)
         #expect(Institute.Repository.Coordinate("apple/swift-syntax") == nil)
-        #expect(Institute.Organization.lintBundle(forRepository: nil) == "institute")
-        #expect(Institute.Organization.lintBundle(forRepository: "swift-ietf/swift-rfc-3986") == "standards")
-        #expect(Institute.Organization.lintBundle(forRepository: "coenttb/example") == "institute")
-        #expect(Institute.Organization.`swift-ietf`.implementsExternalSpecification == true)
-        #expect(Institute.Organization.`swift-atoms`.implementsExternalSpecification == nil)
+        #expect(Institute.Repository.Coordinate.bundle(of: nil, layer: nil) == "institute")
+        #expect(Institute.Repository.Coordinate.bundle(of: "swift-ietf/swift-rfc-3986", layer: .standards) == "institute")
     }
 
     @Test
@@ -92,14 +86,7 @@ extension `Repository Policy BranchPin Tests` {
     func `a repository in rule-codes that states no layer has none`() {
         #expect(Institute.Repository.Coordinate("rule-codes/buffer")?.layer == nil)
         #expect(Institute.Repository.Coordinate("rule-codes/buffer")?.bundle == "institute")
-        #expect(Institute.Organization.`rule-codes`.layer == nil)
-        #expect(Institute.Organization.lintBundle(forRepository: "rule-codes/ietf-rfc-3986") == "institute")
-    }
-
-    @Test
-    func `a stated layer comes before the organization's`() {
-        #expect(Institute.Repository.Coordinate("swift-atoms/swift-byte", layer: .standards)?.bundle == "standards")
-        #expect(Institute.Repository.Coordinate("swift-atoms/swift-byte", layer: nil)?.bundle == "primitives")
+        #expect(Institute.Repository.Coordinate.bundle(of: "rule-codes/ietf-rfc-3986", layer: nil) == "institute")
     }
 
     @Test

@@ -15,11 +15,11 @@ extension Lint.Rule {
                 license: .text("MIT License\n\nCopyright (c) 2025 Point-Free, Inc.\n\nPermission is hereby granted")
             ),
             .init(
-                id: "extension file naming apache with upstream notice",
+                id: "extension file naming agpl with upstream notice",
                 source: "extension Array.Dynamic { func iterate() {} }",
                 path: "Sources/Structure Core/Array.Dynamic+Iteration.swift",
                 expectation: .findings(1),
-                license: .text(manifestApacheLicenseTerms + "\n\nCopyright (c) 2019 Point-Free, Inc.\n\nPermission is hereby granted")
+                license: .text(agpl + "\n\nCopyright (c) 2019 Point-Free, Inc.\n\nPermission is hereby granted")
             ),
             .init(
                 id: "extension file naming own licensed package",

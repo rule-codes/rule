@@ -149,17 +149,6 @@ extension Institute.CI.Validation.ThinCallers {
             return Reference(coordinate: coordinate, ref: ref)
         }
 
-        /// `^\s+NAME:\s*\$\{\{\s*secrets\.NAME\s*\}\}\s*(#.*)?$` — the
-        /// exact forwarding line a cross-org caller must carry per name.
-        func forwards(_ name: String) -> Bool {
-            guard indent > 0, trimmed.hasPrefix("\(name):"),
-                let value = value(after: "\(name):")?.beforeComment.trimmed,
-                value.hasPrefix("${{"), value.hasSuffix("}}")
-            else { return false }
-            let inner = value.dropFirst(3).dropLast(2).trimmed
-            return inner == "secrets.\(name)"
-        }
-
         /// The `NAME` of a mapping entry, when the line is one.
         var mappingKey: String? {
             guard let separator = trimmed.firstIndex(of: ":") else { return nil }

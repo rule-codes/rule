@@ -18,20 +18,22 @@ extension Institute.Catalog {
 }
 
 extension Institute.Catalog.Test {
-    /// One package of each Institute layer.
-    static let repositories: [Swift::String] = [
-        "swift-atoms/swift-byte",
-        "swift-molecules/swift-lint",
-        "swift-ietf/swift-rfc-3339",
-        "swift-compositions/swift-json",
-        "swift-institute/institute",
+    /// One package of each layer, as it states its layer in its own metadata.
+    static let layers: [Swift::String: Institute.Layer] = [
+        "rule-codes/byte": .atoms,
+        "rule-codes/lint": .molecules,
+        "rule-codes/ietf-rfc-3339": .standards,
+        "rule-codes/json": .compositions,
+        "rule-codes/rule": .control,
     ]
+
+    static let repositories: [Swift::String] = layers.keys.sorted()
 
     /// The bundle `repository` is linted with, as the runner bakes it for that repository.
     static func bundle(for repository: Swift::String) -> [Lint.Rule.Configuration] {
         let slug = GitHub.Repository.Slug(repository)
-        let coordinate = slug.flatMap(Institute.Repository.Coordinate.init)
-        switch Institute.Organization.lintBundle(forRepository: slug) {
+        let coordinate = slug.flatMap { Institute.Repository.Coordinate($0, layer: layers[repository]) }
+        switch Institute.Repository.Coordinate.bundle(of: slug, layer: layers[repository]) {
         case "primitives": return Lint.Rule.Bundle.primitives.located(in: coordinate)
         case "standards": return Lint.Rule.Bundle.standards.located(in: coordinate)
         default: return Lint.Rule.Bundle.institute.located(in: coordinate)
@@ -39,9 +41,9 @@ extension Institute.Catalog.Test {
     }
 
     /// The rules that state nothing here, because no control of theirs gives a finding: two read a package on disk
-    /// and carry only a control with nothing to read, and `upward layer edge` has no layer above compositions.
+    /// and carry only a control with nothing to read.
     static let unstated: Swift::Set<Swift::String> = [
-        "conflicting dependency url", "target import edge", "upward layer edge",
+        "conflicting dependency url", "target import edge",
     ]
 
     /// The rules of swift-linter-rules that carry no control expecting a clean result, and so no example.
@@ -50,7 +52,7 @@ extension Institute.Catalog.Test {
         "unchecked sendable noncopyable",
     ]
 
-    static func entry(_ id: Swift::String, in repository: Swift::String = "swift-atoms/swift-byte") -> Institute.Catalog.Entry? {
+    static func entry(_ id: Swift::String, in repository: Swift::String = "rule-codes/byte") -> Institute.Catalog.Entry? {
         Institute.Catalog(bundle(for: repository)).entries.first { $0.id.underlying == id }
     }
 }
@@ -121,10 +123,10 @@ extension Institute.Catalog.Test.Integration {
 
     @Test
     func `a rule placed in a layer does not apply in a repository outside the layers`() {
-        #expect(Institute.Catalog.Test.entry("upward layer edge", in: "swift-institute/institute")?.applies == false)
-        #expect(Institute.Catalog.Test.entry("upward layer edge", in: "swift-atoms/swift-byte")?.applies == true)
-        let lines = Institute.Catalog(Institute.Catalog.Test.bundle(for: "swift-institute/institute")).lines()
-        let head = lines.firstIndex { $0.hasPrefix("upward layer edge (") }
+        #expect(Institute.Catalog.Test.entry("libc import in composition", in: "rule-codes/rule")?.applies == false)
+        #expect(Institute.Catalog.Test.entry("libc import in composition", in: "rule-codes/json")?.applies == true)
+        let lines = Institute.Catalog(Institute.Catalog.Test.bundle(for: "rule-codes/rule")).lines()
+        let head = lines.firstIndex { $0.hasPrefix("libc import in composition (") }
         #expect(head.map { lines[$0 + 1].hasPrefix("  not in this repository") } == true)
     }
 }
@@ -236,7 +238,7 @@ extension Institute.Catalog.Test.`Edge Case` {
         let entry = Institute.Catalog.Test.entry("target import edge")
         #expect(entry?.statement == nil)
         #expect(entry?.kinds == [.manifest])
-        let lines = Institute.Catalog(Institute.Catalog.Test.bundle(for: "swift-atoms/swift-byte")).lines()
+        let lines = Institute.Catalog(Institute.Catalog.Test.bundle(for: "rule-codes/byte")).lines()
         let head = lines.firstIndex { $0.hasPrefix("target import edge (") }
         #expect(head.map { lines[$0 + 2].hasPrefix("  rule: not stated") } == true)
     }

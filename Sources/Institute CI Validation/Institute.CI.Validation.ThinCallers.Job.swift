@@ -55,29 +55,6 @@ extension Institute.CI.Validation.ThinCallers {
 }
 
 extension Institute.CI.Validation.ThinCallers.Job {
-    /// The keys of the job's block-form `secrets:` mapping, in order.
-    ///
-    /// Indentation-tracked: the children are the contiguous run of
-    /// more-indented `NAME:` lines after a bare `secrets:` opener, and the
-    /// first line at or below the opener's indent closes the block. Blank
-    /// and comment lines inside it are skipped rather than ending it.
-    public var forwardedSecretNames: [String] {
-        var names: [String] = []
-        var openerIndent: Int?
-        for line in lines {
-            if let indent = openerIndent {
-                if line.isBlankOrComment { continue }
-                if line.indent > indent {
-                    if let key = line.mappingKey { names.append(key) }
-                    continue
-                }
-                openerIndent = nil
-            }
-            if line.isSecretsBlock { openerIndent = line.indent }
-        }
-        return names
-    }
-
     /// The value of `key` inside the job's block-form `with:` mapping, as
     /// raw text with any trailing comment removed, or `nil` when `with:`
     /// or the key is absent.

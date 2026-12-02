@@ -49,12 +49,10 @@ extension Institute.Planner.Canary {
             let xcodes = (current: xcode, candidate: candidateXcode ?? xcode)
             var comparisons: [Comparison] = []
             for name in repositories {
-                let bundle = Institute.Organization.lintBundle(forRepository: name)
                 comparisons.append(
                     compare(
                         repository: name,
                         url: "https://github.com/\(name).git",
-                        bundle: bundle,
                         base: "\(work)/\(name)",
                         xcodes: xcodes,
                         binaries: binaries,
@@ -80,7 +78,6 @@ extension Institute.Planner.Canary {
     static func compare(
         repository: GitHub_Standard::GitHub.Repository.Slug,
         url: Swift.String,
-        bundle: Swift.String,
         base: Swift.String,
         xcodes: (current: Swift.String, candidate: Swift.String),
         binaries: (current: Swift.String, candidate: Swift.String),
@@ -88,6 +85,7 @@ extension Institute.Planner.Canary {
     ) -> Comparison {
         let subject = "\(base)/subject"
         var revision = ""
+        var bundle = Institute.Repository.Coordinate.bundle(of: repository, layer: nil)
         func measure(
             _ binary: Swift.String,
             xcode: Swift.String
@@ -108,6 +106,8 @@ extension Institute.Planner.Canary {
         do throws(Institute.Planner.Error) {
             try Institute.Planner.directory(Institute.Planner.path(base))
             revision = try runner.clone(url, subject).description
+            let stated = Institute.Repository.Policy.Deviation.read(root: subject).layer
+            bundle = Institute.Repository.Coordinate.bundle(of: repository, layer: Institute.Layer(name: stated))
             let current = try measure(binaries.current, xcode: xcodes.current)
             try move(subject, to: "\(base)/current")
             let again = try runner.clone("file://\(base)/current", subject)

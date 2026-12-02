@@ -41,7 +41,6 @@ extension Institute.CI.Validation {
             Readme(),
             SchemaCorrespondence(),
             SkillHygiene(),
-            SubOrgWrappers(),
             ThinCallers(),
             UniversalWorkflow(),
             VisibilityGate(),

@@ -14,7 +14,7 @@ extension Institute.Source.Policy {
 
     private static let linterCommon: [Swift.String] = [
         "ad hoc box class",
-        "apache license",
+        "agpl license",
         "architecture foundation type",
         "architecture import boundary",
         "architecture namespace shape",
@@ -38,6 +38,7 @@ extension Institute.Source.Policy {
         "claimed path owner",
         "closure typed throws annotation",
         "comment in source",
+        "commercial license",
         "concept parallel",
         "compound platform namespace root",
         "compound suite name",
@@ -146,7 +147,6 @@ extension Institute.Source.Policy {
         "unsafe storage visibility",
         "untraited partial dependency",
         "untyped throws",
-        "upward layer edge",
         "variable named impl",
         "wrapper backing exposed",
         "xctest import",

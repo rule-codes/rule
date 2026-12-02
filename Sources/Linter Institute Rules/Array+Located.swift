@@ -7,7 +7,6 @@ public import Lint
 extension Array where Element == Lint.Rule.Configuration {
     public func located(in repository: Institute.Repository.Coordinate?) -> Self {
         let located: [Lint.Rule.ID: Lint.Rule] = [
-            Lint.Rule.`upward layer edge`.id: .`upward layer edge`(in: repository),
             Lint.Rule.`libc import in composition`.id: .`libc import in composition`(in: repository),
             Lint.Rule.`top level type owner`.id: .`top level type owner`(in: repository),
             Lint.Rule.`claimed path owner`.id: .`claimed path owner`(in: repository),

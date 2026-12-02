@@ -2,7 +2,7 @@ import Institute_Model
 import Institute_Version
 import Synchronization
 
-/// An in-memory organization behind an `Institute.Version.Client`: its
+/// An in-memory rule-codes behind an `Institute.Version.Client`: its
 /// repositories, `main` heads, tags, CI verdicts and ancestry, and a record
 /// of every tag creation the sweep asked for.
 final class Fixture: Sendable {
@@ -28,10 +28,8 @@ final class Fixture: Sendable {
         self.state = Mutex(state)
     }
 
-    static let organization = Institute.Organization.`swift-atoms`
-
     static func repository(_ name: Swift.String) -> Institute.Repository.Coordinate {
-        .init(organization: organization, name: name)
+        .init(name: name)
     }
 
     /// A 40-hex commit id derived from a short label.
@@ -61,8 +59,8 @@ final class Fixture: Sendable {
 
     var client: Institute.Version.Client {
         .init(
-            subjects: { organization throws(Institute.Version.Error) in
-                self.state.withLock { state in state.subjects.filter { $0.repository.organization == organization } }
+            subjects: { () throws(Institute.Version.Error) in
+                self.state.withLock { $0.subjects }
             },
             head: { repository throws(Institute.Version.Error) in
                 let (broken, head) = self.state.withLock { ($0.broken.contains(repository), $0.heads[repository]) }

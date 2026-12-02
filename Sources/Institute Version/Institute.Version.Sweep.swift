@@ -1,14 +1,4 @@
-    /// The reports for every repository of rule-codes, by name, or only for `repositories` when any are named.
-    public func run(repositories: Swift.Set<Institute.Repository.Coordinate> = []) -> [Institute.Version.Report] {
-        let subjects: [Institute.Version.Subject]
-        do throws(Institute.Version.Error) {
-            subjects = try client.subjects()
-        } catch {
-            return [.init(repository: .init(name: "*"), head: nil, outcome: .failed(error))]
-        }
-        let selected = subjects.filter { repositories.isEmpty || repositories.contains($0.repository) }
-        return selected.sorted(by: { $0.repository.name < $1.repository.name }).map(report)
-    }public import Institute_Model
+public import Institute_Model
 
 extension Institute.Version {
     /// One pass over a set of repositories that tags each `main` head
@@ -45,31 +35,18 @@ extension Institute.Version.Sweep {
         case backfill
     }
 
-    /// The reports for every repository of `organizations`, by name, or
-    /// only for `repositories` when any are named.
-    public func run(
-        _ organizations: [Institute.Organization],
-        repositories: Swift.Set<Institute.Repository.Coordinate> = []
-    ) -> [Institute.Version.Report] {
+    /// The reports for every repository of rule-codes, by name, or only for `repositories` when any are named.
+    public func run(repositories: Swift.Set<Institute.Repository.Coordinate> = []) -> [Institute.Version.Report] {
         var reports: [Institute.Version.Report] = []
-        for organization in organizations {
-            let subjects: [Institute.Version.Subject]
-            do throws(Institute.Version.Error) {
-                subjects = try client.subjects(organization)
-            } catch {
-                reports.append(
-                    .init(
-                        repository: .init(organization: organization, name: "*"),
-                        head: nil,
-                        outcome: .failed(error)
-                    )
-                )
-                continue
-            }
-            let selected = subjects.filter { repositories.isEmpty || repositories.contains($0.repository) }
-            for subject in selected.sorted(by: { $0.repository.name < $1.repository.name }) {
-                reports.append(report(subject))
-            }
+        let subjects: [Institute.Version.Subject]
+        do throws(Institute.Version.Error) {
+            subjects = try client.subjects()
+        } catch {
+            return [.init(repository: .init(name: "*"), head: nil, outcome: .failed(error))]
+        }
+        let selected = subjects.filter { repositories.isEmpty || repositories.contains($0.repository) }
+        for subject in selected.sorted(by: { $0.repository.name < $1.repository.name }) {
+            reports.append(report(subject))
         }
         return reports
     }

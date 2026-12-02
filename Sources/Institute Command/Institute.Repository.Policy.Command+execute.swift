@@ -20,13 +20,9 @@ extension Institute.Repository.Policy.Command {
             case "render-caller":
                 try renderCaller(rest)
 
-            case "draft-metadata":
-                try draftMetadata(rest)
-
             default:
                 throw Error.configuration(
-                    "institute repository requires census, capability-records, "
-                        + "render-caller, or draft-metadata"
+                    "institute repository requires census, capability-records, or render-caller"
                 )
             }
         } catch {

@@ -23,7 +23,6 @@ extension Institute.CI.Control {
             Institute.CI.Validation.HardenRunner(),
             Institute.CI.Validation.InputDefaults(),
             Institute.CI.Validation.PermissionsShape(),
-            Institute.CI.Validation.SubOrgWrappers(),
             Institute.CI.Validation.ThinCallers(),
             Institute.CI.Validation.VisibilityGate(),
         ]
