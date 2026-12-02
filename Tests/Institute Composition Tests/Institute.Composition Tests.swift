@@ -14,7 +14,8 @@ extension `Institute.Composition Tests` {
         @Suite struct Integration {}
     }
 
-    /// An invented package with a library, a macro its tests import, an executable, and three test targets.
+    /// An invented package with a library, a macro its tests import, two executables, one of them in a product the
+    /// manifest declares, and three test targets, one of which starts an executable.
     static func optics() -> Institute.Composition.Member {
         .init(
             name: "optics",
@@ -23,10 +24,15 @@ extension `Institute.Composition Tests` {
             manifest: .init(
                 name: "optics",
                 toolsVersion: .init(major: 6, minor: 4, patch: 0),
+                products: [
+                    .init(name: "Lens", kind: .library(.automatic), targets: ["Lens"]),
+                    .init(name: "optics", kind: .executable, targets: ["Lens CLI"]),
+                ],
                 targets: [
                     .init(name: "Lens", kind: .regular, dependencies: [.target(name: "Lens Macro")]),
                     .init(name: "Lens Macro", kind: .macro, path: "Macros/Lens"),
                     .init(name: "lens-tool", kind: .executable),
+                    .init(name: "Lens CLI", kind: .executable),
                     .init(name: "Lens Tests", kind: .test, dependencies: [.target(name: "Lens")]),
                     .init(name: "Shared Tests", kind: .test, dependencies: [.target(name: "Lens"), .byName("Lens Macro")]),
                     .init(name: "Tool Tests", kind: .test, dependencies: [.target(name: "lens-tool")]),
@@ -60,12 +66,40 @@ extension `Institute.Composition Tests` {
 }
 
 extension `Institute.Composition Tests`.Test.Unit {
-    @Test func `the tests kept, the test left out and the macro that needs a twin`() {
+    @Test func `the tests kept, none left out, and the macro that needs a twin`() {
         let member = `Institute.Composition Tests`.optics()
         #expect(member.hasSources)
-        #expect(member.tests.map(\.name) == ["Lens Tests", "Shared Tests"])
-        #expect(member.omitted.map(\.name) == ["Tool Tests"])
+        #expect(member.tests.map(\.name) == ["Lens Tests", "Shared Tests", "Tool Tests"])
+        #expect(member.omitted.isEmpty)
         #expect(member.twins.map(\.name) == ["Lens Macro"])
+    }
+
+    @Test func `the executables are the declared products and one for each executable target in none`() {
+        let member = `Institute.Composition Tests`.optics()
+        #expect(member.executables == ["lens-tool", "optics"])
+        #expect(`Institute.Composition Tests`.prisms().executables.isEmpty)
+    }
+
+    @Test func `the root package depends on a member's executables for its sources and for its tests`() throws {
+        let composition = try Institute.Composition([
+            `Institute.Composition Tests`.prisms(), `Institute.Composition Tests`.optics(),
+        ])
+        let manifest = composition.manifest(name: "fleet")
+        let tool = "                .product(name: \"lens-tool\", package: \"optics\"),\n"
+        let declared = "                .product(name: \"optics\", package: \"optics\"),\n"
+        let sources = "                .product(name: \"optics (sources)\", package: \"optics\"),\n"
+        let tests = "                .product(name: \"optics (tests)\", package: \"optics\"),\n"
+        #expect(manifest.contains(sources + tool + declared))
+        #expect(manifest.contains(tests + tool + declared))
+        #expect(!manifest.contains("\"Lens CLI\""))
+    }
+
+    @Test func `the addition gives an executable target a product and takes it out of a test's dependencies`() throws {
+        let optics = `Institute.Composition Tests`.optics()
+        let addition = try Institute.Composition([optics]).addition(to: optics)
+        #expect(addition.contains("let executables: [Swift.String] = [\"lens-tool\", \"optics\"]"))
+        #expect(addition.contains("package.products.append(.executable(name: executable, targets: [executable]))"))
+        #expect(addition.contains("guard !programs.contains(local) else { continue }"))
     }
 
     @Test func `the checkout's files are linked, but not its manifest or what SwiftPM and Git keep`() {
@@ -100,7 +134,7 @@ extension `Institute.Composition Tests`.Test.Unit {
         let composition = try Institute.Composition([optics, `Institute.Composition Tests`.prisms()])
         let addition = composition.addition(to: optics)
         #expect(addition.contains("let members: Swift.Set<Swift.String> = [\"optics\", \"prisms\"]"))
-        #expect(addition.contains("let omitted: Swift.Set<Swift.String> = [\"Tool Tests\"]"))
+        #expect(addition.contains("let omitted: Swift.Set<Swift.String> = []"))
         #expect(
             addition.contains(
                 "\"Lens Macro\": (\"Lens Macro (testable)\", \"Lens_Macro=Lens_Macro__testable_\", \"Lens_Macro__testable__main\")"
@@ -176,6 +210,16 @@ extension `Institute.Composition Tests`.Test.`Edge Case` {
         let manifest = try Institute.Composition([optics]).manifest(name: "fleet")
         #expect(!manifest.contains(".testTarget("))
         #expect(manifest.contains(".product(name: \"optics (sources)\", package: \"optics\")"))
+    }
+
+    @Test func `a member whose executables are left out has none in the root package or in the addition`() throws {
+        var optics = `Institute.Composition Tests`.optics()
+        optics.launched = false
+        #expect(optics.executables.isEmpty)
+        #expect(optics.tests.map(\.name) == ["Lens Tests", "Shared Tests", "Tool Tests"])
+        let composition = try Institute.Composition([optics])
+        #expect(!composition.manifest(name: "fleet").contains(".product(name: \"lens-tool\""))
+        #expect(composition.addition(to: optics).contains("let executables: [Swift.String] = []"))
     }
 
     @Test func `a member without traits is named with no trait`() throws {

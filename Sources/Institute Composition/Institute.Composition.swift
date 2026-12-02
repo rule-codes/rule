@@ -10,9 +10,10 @@ extension Institute {
     /// that package's name, which decides what `package` and `@retroactive` mean. So each member stays a package of
     /// its own: a directory named after it that holds links to the checkout's files and the checkout's manifest
     /// with an addition at its end. The addition names the other members by path, turns every test target into a
-    /// library target, and adds two products: the member's sources and its tests. The root package depends on
-    /// every member by path and holds one target over all the sources and one test target for each member, named
-    /// after it, so that a failing test run names its package.
+    /// library target, and adds products: the member's sources, its tests, and one for each executable target
+    /// that has none. The root package depends on every member by path and holds one target over all the sources
+    /// and executables and one test target for each member, named after it, so that a failing test run names its
+    /// package.
     public struct Composition: Swift.Sendable {
         /// The members, in the order of their names.
         public let members: [Member]
@@ -64,8 +65,9 @@ extension Institute.Composition {
 }
 
 extension Institute.Composition {
-    /// The manifest of the root package: every member by path with every trait it declares, one target over every member's sources, and one
-    /// test target for each member that has tests.
+    /// The manifest of the root package: every member by path with every trait it declares, one target over every
+    /// member's sources and executables, and one test target for each member that has tests, which depends on the
+    /// member's executables too: a build of that one target puts the helper programs of its tests beside it.
     ///
     /// GAP(package-manager): a manifest written from a value belongs beside `Package.Manifest.Redirection.clause`.
     ///
@@ -100,13 +102,21 @@ extension Institute.Composition {
         }
         text += "    ],\n    targets: [\n"
         text += "        .target(\n            name: \(Self.literal(Self.sources)),\n            dependencies: [\n"
-        for member in members where member.hasSources {
-            text += Self.product(member.products.sources, of: member)
+        for member in members {
+            if member.hasSources {
+                text += Self.product(member.products.sources, of: member)
+            }
+            for executable in member.executables {
+                text += Self.product(executable, of: member)
+            }
         }
         text += "            ],\n            path: \(Self.literal("Sources/\(Self.sources)"))\n        ),\n"
         for member in members where !member.tests.isEmpty {
             text += "        .testTarget(\n            name: \(Self.literal("\(member.suite)")),\n            dependencies: [\n"
             text += Self.product(member.products.tests, of: member)
+            for executable in member.executables {
+                text += Self.product(executable, of: member)
+            }
             text += "            ],\n            path: \(Self.literal("Tests/\(member.name)"))\n        ),\n"
         }
         text += "    ]\n)\n"
@@ -155,14 +165,6 @@ extension Institute.Composition {
 }
 
 extension Institute.Composition {
-    /// What the composition adds to the end of a member's manifest.
-    ///
-    /// The manifest above it is the checkout's own, so its settings, traits, macros, resources and conditions are
-    /// what the member states. The addition changes four things. A dependency on another member is by path. A
-    /// test target is a library target, so that the root package can depend on it; it keeps its name, because a test
-    /// may name its own module, unless another member has a target of that name. A macro target that a test imports has a twin: a
-    /// library target over the same files, which the test's sources reach under the macro's module name. And two
-    /// products are added: the member's sources and its tests.
     /// The test targets of a member whose name another member's target has too, in the order of their names.
     public func renamed(in member: Member) -> [Target.Name] {
         var others: Swift.Set<Target.Name> = []
@@ -172,10 +174,21 @@ extension Institute.Composition {
         return member.tests.map(\.name).filter(others.contains).sorted { "\($0)" < "\($1)" }
     }
 
+    /// What the composition adds to the end of a member's manifest.
+    ///
+    /// The manifest above it is the checkout's own, so its settings, traits, macros, resources and conditions are
+    /// what the member states. The addition changes five things. A dependency on another member is by path. A
+    /// test target is a library target, so that the root package can depend on it; it keeps its name, because a test
+    /// may name its own module, unless another member has a target of that name. A test target's dependency on an
+    /// executable target is taken away, because a library target cannot link a program; the root package depends
+    /// on the program instead, so it is built before the tests run. A macro target that a test imports has a twin:
+    /// a library target over the same files, which the test's sources reach under the macro's module name. And
+    /// products are added: the member's sources, its tests, and one for each executable target that has none.
     public func addition(to member: Member) -> Swift.String {
         let traits = member.manifest.toolsVersion >= .init(major: 6, minor: 1)
         let names = members.map { Self.literal("\($0.name)") }.joined(separator: ", ")
         let omitted = member.omitted.map { Self.literal("\($0.name)") }.joined(separator: ", ")
+        let executables = member.executables.map { Self.literal("\($0)") }.joined(separator: ", ")
         let renamed = renamed(in: member).map { Self.literal("\($0)") }.joined(separator: ", ")
         var twins = ""
         for twin in member.twins {
@@ -216,21 +229,34 @@ extension Institute.Composition {
                         return dependency
                     }
                 }
+                // The executable products the root package depends on. SwiftPM gives an executable target a product
+                // of its own in a root package only, so each that has none gets one here.
+                let executables: [Swift.String] = [\(executables)]
+                let programs = Swift.Set(package.targets.filter { $0.type == .executable }.map(\\.name))
+                let declared = Swift.Set(package.products.map(\\.name))
+                for executable in executables where !declared.contains(executable) && programs.contains(executable) {
+                    package.products.append(.executable(name: executable, targets: [executable]))
+                }
                 var tests: [Swift.String] = []
                 package.targets = package.targets.compactMap { target in
                     guard target.type == .test else { return target }
                     guard !omitted.contains(target.name) else { return nil }
                     let name = renamed.contains(target.name) ? \(Self.literal("\(member.name) ")) + target.name : target.name
                     tests.append(name)
-                    var dependencies = target.dependencies
+                    var dependencies: [Target.Dependency] = []
                     var settings = target.swiftSettings ?? []
                     for dependency in target.dependencies {
                         let local: Swift.String
                         switch dependency {
                         case .targetItem(let name, _): local = name
                         case .byNameItem(let name, _): local = name
-                        default: continue
+                        default:
+                            dependencies.append(dependency)
+                            continue
                         }
+                        // A library target cannot link a program: the root package depends on it instead.
+                        guard !programs.contains(local) else { continue }
+                        dependencies.append(dependency)
                         guard let twin = twins[local] else { continue }
                         dependencies.append(.target(name: twin.name))
                         settings.append(.unsafeFlags(["-module-alias", twin.alias]))
