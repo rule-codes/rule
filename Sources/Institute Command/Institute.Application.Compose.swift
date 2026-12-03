@@ -29,6 +29,7 @@ extension Institute.Application {
         public var platform: Swift.String
         public var configuration: Swift.String
         public var timeout: Swift.Int?
+        public var rounds: Swift.Int?
 
         public init(
             repositories: [Swift.String] = [],
@@ -40,8 +41,10 @@ extension Institute.Application {
             test: Swift.Bool = false,
             platform: Swift.String = "",
             configuration: Swift.String = "debug",
-            timeout: Swift.Int? = nil
+            timeout: Swift.Int? = nil,
+            rounds: Swift.Int? = nil
         ) {
+            self.rounds = rounds
             self.test = test
             self.platform = platform
             self.configuration = configuration
@@ -78,7 +81,9 @@ extension Institute.Application.Compose {
                 program looks for it; --without-executables <repository> leaves them out. \
                 Run it again after a manifest changed or a top-level file was added; a change to a \
                 source file needs no new run. --test also builds the package and runs each repository's tests \
-                in a run of their own, and gives one result for each repository: its commit, the platform, its \
+                in a run of their own. It builds in rounds: a repository whose tests do not compile stays \
+                without its tests, and one whose sources do not compile is left out with every repository that \
+                depends on it, and the rest is built again, at most --rounds times. It gives one result for each repository: its commit, the platform, its \
                 state (green, red, excepted, notbuilt or notrun), its first error and its number of tests. The \
                 results are written as JSON Lines to <directory>/results.jsonl and each run's output to \
                 <directory>/logs. The exit status is 0 when the package is written and, with --test, every \
@@ -141,6 +146,12 @@ extension Institute.Application.Compose {
                 placeholder: "seconds",
                 help: .init(abstract: "With --test, the time one repository's tests may take (default: 1800).")
             )
+            Command_Schema::Command.Option(
+                \.rounds,
+                name: .long(.literal("rounds")),
+                placeholder: "count",
+                help: .init(abstract: "With --test, the builds it may try, each without what did not compile (default: 16).")
+            )
             Command_Schema::Command.Positional<Self, Swift.String>.Many(
                 \.repositories,
                 name: "repositories",
@@ -197,6 +208,11 @@ extension Institute.Application.Compose {
             case .failure(let error): throw error
             }
         }
+        if test {
+            let results = try await self.test(members, in: directory)
+            try Self.record(results, in: directory)
+            return results.contains { $0.state.failed }
+        }
         let composition = try Institute.Composition(members, traits: defaults ? .defaults : .declared)
         try await Self.blocking { () throws(Institute.Error) in try composition.write(into: directory) }
         for member in composition.members {
@@ -207,13 +223,8 @@ extension Institute.Application.Compose {
         let tested = composition.members.filter { !$0.tests.isEmpty }.count
         let executables = composition.members.reduce(0) { $0 + $1.executables.count }
         print("\(directory.path): \(composition.members.count) packages, \(tested) with tests, \(executables) executables")
-        guard test else {
-            print("  cd \(directory.path) && swift build && swift test")
-            return false
-        }
-        let results = try await self.test(composition, in: directory)
-        try Self.record(results, in: directory)
-        return results.contains { $0.state.failed }
+        print("  cd \(directory.path) && swift build && swift test")
+        return false
     }
 
     /// Runs work that blocks its thread (a tool that is waited for, a file written) on a thread of the shared

@@ -47,7 +47,8 @@ extension `Institute.Composition Tests` {
     /// An invented package with one library and a test target whose name the other package has too.
     static func prisms(
         tools: Version.Tools = .init(major: 6, minor: 4, patch: 0),
-        tests: Swift.Bool = true
+        tests: Swift.Bool = true,
+        depending names: [Swift.String] = []
     )
         -> Institute.Composition.Member
     {
@@ -58,6 +59,7 @@ extension `Institute.Composition Tests` {
             manifest: .init(
                 name: "prisms",
                 toolsVersion: tools,
+                dependencies: names.map { .init(source: .fileSystem(identity: .init($0), path: "/checkouts/\($0)")) },
                 targets: [.init(name: "Prism", kind: .regular)]
                     + (tests ? [.init(name: "Shared Tests", kind: .test, dependencies: [.target(name: "Prism")])] : []),
                 platforms: [.init(platform: .macOS, version: .init(major: 27, minor: 0))]
@@ -199,6 +201,41 @@ extension `Institute.Composition Tests`.Test.Unit {
     @Test func `red, not built and not run fail a run; green and excepted do not`() {
         let failing = Institute.Composition.Result.State.allCases.filter(\.failed)
         #expect(failing == [.red, .notbuilt, .notrun])
+    }
+    @Test func `a compiler's error is the first of its member, in its sources or its tests`() throws {
+        let optics = `Institute.Composition Tests`.optics()
+        let composition = try Institute.Composition([optics, `Institute.Composition Tests`.prisms()])
+        let output = """
+            [3/9] Compiling Lens Lens.swift
+            /fleet/composed/packages/optics/Tests/Lens Tests/Lens.swift:3:5: error: cannot find 'x' in scope
+            /fleet/composed/packages/optics/Sources/Lens/Lens.swift:9:1: error: expected '}'
+            /checkouts/prisms/Sources/Prism/Prism.swift:12:7: \u{1B}[1;31merror: \u{1B}[0mtype 'P' has no member 'q'
+            /elsewhere/Other.swift:1:1: error: not a member's file
+            """
+        let failures = composition.failures(in: output, root: "/fleet/composed")
+        #expect(
+            failures == [
+                .init(member: "optics", inTests: true, message: "optics/Tests/Lens Tests/Lens.swift:3:5: error: cannot find 'x' in scope"),
+                .init(member: "prisms", inTests: false, message: "prisms/Sources/Prism/Prism.swift:12:7: error: type 'P' has no member 'q'"),
+            ]
+        )
+    }
+
+    @Test func `a file of a macro's twin is one of the tests`() throws {
+        let optics = `Institute.Composition Tests`.optics()
+        let composition = try Institute.Composition([optics])
+        let output = "/fleet/composed/packages/optics/.compose/Lens Macro/Lens.swift:1:1: error: x"
+        #expect(composition.failures(in: output, root: "/fleet/composed").map(\.inTests) == [true])
+    }
+
+    @Test func `the dependents of a member are those that reach it through other members`() {
+        let optics = `Institute.Composition Tests`.optics()
+        let prisms = `Institute.Composition Tests`.prisms(depending: ["optics"])
+        var lenses = `Institute.Composition Tests`.prisms(depending: ["prisms"])
+        lenses.name = "lenses"
+        let members = [optics, prisms, lenses]
+        #expect(Institute.Composition.dependents(of: ["optics"], among: members) == ["lenses", "prisms"])
+        #expect(Institute.Composition.dependents(of: ["lenses"], among: members).isEmpty)
     }
 }
 

@@ -22,30 +22,89 @@ extension Institute.Application.Compose {
         #endif
     }
 
-    /// Builds the written composition and runs the tests of each member alone, and gives one result for each
-    /// member. Each run's output is kept in the composition's `logs` directory.
+    /// Writes the composition, builds it, and runs the tests of each member alone; one result for each member.
+    ///
+    /// The build goes in rounds. A member whose tests do not compile stays without its tests; a member whose
+    /// sources do not compile leaves the composition with every member that depends on it; and the rest is
+    /// written and built again, until it builds or the rounds run out. Each run's output is kept in the
+    /// composition's `logs` directory.
     func test(
-        _ composition: Institute.Composition,
+        _ members: [Institute.Composition.Member],
         in directory: File.Directory
     ) async throws(Institute.Error) -> [Institute.Composition.Result] {
         let logs = "\(directory.path)/logs"
         try Self.make(logs)
         let platform = platform.isEmpty ? Self.platformName : platform
-        var results: [Institute.Composition.Result] = []
+        var results: [Swift.String: Institute.Composition.Result] = [:]
         func say(_ member: Institute.Composition.Member, _ state: Institute.Composition.Result.State, _ detail: Swift.String, tests: Swift.Int? = nil) {
-            results.append(
-                .init(name: member.name, sha: Self.sha(of: member), platform: platform, state: state, detail: detail, tests: tests)
+            guard results["\(member.name)"] == nil else { return }
+            results["\(member.name)"] = .init(
+                name: member.name, sha: Self.sha(of: member), platform: platform, state: state, detail: detail, tests: tests
             )
         }
-        let build = try await swift(["build", "--build-tests"] + configurationArguments, in: directory, log: "\(logs)/build.log")
-        guard build.status == .exited(code: 0) else {
-            let first = Institute.Composition.Log.plain(build.text).split(separator: "\n").first { $0.contains("error:") }
-            let reason = first.map { "the build failed: \(Institute.Composition.Log.shortened(Swift.String($0)))" } ?? "the build failed"
-            for member in composition.members { say(member, .notrun, reason) }
-            return results
+        func ordered() -> [Institute.Composition.Result] {
+            results.values.sorted { "\($0.name)" < "\($1.name)" }
+        }
+        var removed: Swift.Set<Swift.String> = []
+        var untested: Swift.Set<Swift.String> = []
+        let rounds = Swift.max(self.rounds ?? 16, 1)
+        var built: Institute.Composition?
+        for round in 1...rounds {
+            let kept = members.filter { !removed.contains("\($0.name)") }.map { member in
+                var member = member
+                if untested.contains("\(member.name)") { member.tested = false }
+                return member
+            }
+            let composition = try Institute.Composition(kept, traits: defaults ? .defaults : .declared)
+            try await Self.blocking { () throws(Institute.Error) in try composition.write(into: directory) }
+            let build = try await swift(
+                ["build", "--build-tests"] + configurationArguments,
+                in: directory,
+                log: "\(logs)/build-\(round).log"
+            )
+            print("round \(round): \(kept.count) packages, swift build ended with \(build.status)")
+            if build.status == .exited(code: 0) {
+                built = composition
+                break
+            }
+            let failures = composition.failures(in: build.text, root: "\(directory.path)")
+            guard !failures.isEmpty else {
+                let first = Institute.Composition.Log.plain(build.text).split(separator: "\n").first { $0.contains("error:") }
+                let reason: Swift.String
+                if build.status == .signaled(signal: 9) {
+                    reason = "the build was killed (round \(round)); it may have run out of memory"
+                } else {
+                    reason = "the build failed without an error in a repository's files: \(first.map(Swift.String.init) ?? "\(build.status)")"
+                }
+                for member in kept { say(member, .notrun, reason) }
+                return ordered()
+            }
+            var leaving: [Package.Name] = []
+            for failure in failures {
+                guard let member = kept.first(where: { $0.name == failure.member }) else { continue }
+                if failure.inTests && member.tested {
+                    untested.insert("\(member.name)")
+                    say(member, .red, "its tests do not compile: \(failure.message)")
+                } else {
+                    say(member, .red, "its sources do not compile: \(failure.message)")
+                    leaving.append(member.name)
+                }
+            }
+            for name in leaving {
+                removed.insert("\(name)")
+                for dependent in Institute.Composition.dependents(of: [name], among: kept) {
+                    removed.insert("\(dependent)")
+                    guard let member = kept.first(where: { $0.name == dependent }) else { continue }
+                    say(member, .notbuilt, "it depends on \(name), whose sources do not compile")
+                }
+            }
+        }
+        guard let composition = built else {
+            for member in members { say(member, .notrun, "the build did not succeed in \(rounds) rounds") }
+            return ordered()
         }
         let seconds = timeout ?? 1800
-        for member in composition.members {
+        for member in composition.members where results["\(member.name)"] == nil {
             guard member.tested else {
                 say(member, .excepted, "--without-tests leaves its tests out")
                 continue
@@ -72,7 +131,7 @@ extension Institute.Application.Compose {
                 say(member, .red, "a test fails: \(failure)", tests: count)
             }
         }
-        return results
+        return ordered()
     }
 
     /// The arguments that choose the build configuration. A release build allows `@testable import` only with
