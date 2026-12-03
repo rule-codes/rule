@@ -2,6 +2,7 @@ internal import Institute_Linter_Rule_Architecture
 internal import Institute_Linter_Rule_Byte
 internal import Institute_Linter_Rule_Cardinal
 internal import Institute_Linter_Rule_Closure
+internal import Institute_Linter_Rule_Concurrency
 internal import Institute_Linter_Rule_Conformance
 internal import Institute_Linter_Rule_Foundation
 internal import Institute_Linter_Rule_Framework
@@ -97,6 +98,7 @@ extension Lint.Rule.Bundle {
             .enable(.`comment in source`),
             .enable(.`fatal error outside tests`),
             .enable(.`task sleep`),
+            .enable(.`lock value escape`),
             .enable(.`unchecked try outside tests`),
             .enable(.`test target naming`),
             .enable(.`default trait`, severity: .error),

@@ -73,6 +73,7 @@ extension Institute.Source.Policy {
         "lifecycle order",
         "lifecycle typealias review",
         "literal conformance shadows validating init",
+        "lock value escape",
         "macro expansion short name",
         "malformed suppression directive",
         "manifest naming grammar",

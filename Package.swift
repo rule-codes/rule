@@ -548,6 +548,13 @@ let linterRuleTargets: [Target] = [
         ]
     ),
     .target(
+        name: "Institute Linter Rule Concurrency",
+        dependencies: [
+            .product(name: "Lint", package: "lint"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+        ]
+    ),
+    .target(
         name: "Institute Linter Rule Platform",
         dependencies: [
             .target(name: "Institute Model"),
@@ -625,6 +632,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Institute Linter Rule Idiom"),
             .target(name: "Institute Linter Rule Manifest"),
             .target(name: "Institute Linter Rule Memory"),
+            .target(name: "Institute Linter Rule Concurrency"),
             .target(name: "Institute Linter Rule Platform"),
             .target(name: "Institute Linter Rule Structure"),
             .target(name: "Institute Linter Rule Testing"),
@@ -716,6 +724,17 @@ let linterRuleTargets: [Target] = [
             .target(name: "Institute Linter Rule Memory"),
             .product(name: "Linter Rules Test Support", package: "linter-rule"),
             .product(name: "SwiftParser", package: "swift-syntax"),
+        ]
+    ),
+    .testTarget(
+        name: "Institute Linter Rule Concurrency Tests",
+        dependencies: [
+            .target(name: "Institute Linter Rule Concurrency"),
+            .product(name: "Linter", package: "linter"),
+            .product(name: "Linter Rules Test Support", package: "linter-rule"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "Text", package: "text"),
         ]
     ),
     .testTarget(
