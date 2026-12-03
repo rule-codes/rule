@@ -158,6 +158,7 @@ private let namingCompoundSwiftNativeIdiomCitations: [Swift::String: Swift::Stri
     "withUnsafeBytes": "Swift.withUnsafeBytes(of:_:)",
     "withUnsafeMutableBytes": "Swift.withUnsafeMutableBytes(of:_:)",
     "withUnsafeTemporaryAllocation": "Swift.withUnsafeTemporaryAllocation(byteCount:alignment:_:)",
+    "withLock": "Synchronization.Mutex.withLock(_:) (SE-0433)",
     "mapError": "Swift.Result.mapError(_:)",
     "flatMapError": "Swift.Result.flatMapError(_:)",
     "mapKeys": "Swift.Dictionary.mapValues(_:) precedent (institute counterpart)",
