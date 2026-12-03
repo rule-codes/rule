@@ -1,5 +1,6 @@
 import File_System
 import Institute_Model
+import JSON
 import Package_Manager
 import Testing
 
@@ -144,6 +145,60 @@ extension `Institute.Composition Tests`.Test.Unit {
         #expect(addition.contains("renamed.contains(target.name) ? \"optics \" + target.name : target.name"))
         #expect(addition.contains("traits: dependency.traits"))
         #expect(addition.contains("// Everything above this line is the manifest of /checkouts/optics."))
+    }
+    @Test func `a member's test modules are its test targets' modules, renamed where another member has the name`() throws {
+        let optics = `Institute.Composition Tests`.optics()
+        let composition = try Institute.Composition([optics, `Institute.Composition Tests`.prisms()])
+        #expect(composition.modules(of: optics) == ["Lens_Tests", "Tool_Tests", "optics_Shared_Tests"])
+        #expect(try Institute.Composition([optics]).modules(of: optics) == ["Lens_Tests", "Shared_Tests", "Tool_Tests"])
+    }
+
+    @Test func `a result is one line of JSON with the keys the sweep's record reads`() throws {
+        let result = Institute.Composition.Result(
+            name: "optics",
+            sha: "0123abcd",
+            platform: "linux",
+            state: .red,
+            detail: "a test fails: \"x\"",
+            tests: 12
+        )
+        let line = result.jsonString()
+        #expect(line == #"{"name":"optics","sha":"0123abcd","platform":"linux","state":"red","detail":"a test fails: \"x\"","tests":12}"#)
+        #expect(try Institute.Composition.Result(jsonString: line) == result)
+        var untested = result
+        untested.tests = nil
+        #expect(untested.jsonString().hasSuffix(#""tests":null}"#))
+    }
+
+    @Test func `the number of tests adds Swift Testing's last count and XCTest's`() {
+        let log = """
+            Test Suite 'Lens Tests' passed.
+            \u{1B}[1mExecuted 3 tests\u{1B}[0m, with 0 failures (0 unexpected) in 0.01 seconds
+            Executed 5 tests, with 0 failures (0 unexpected) in 0.02 seconds
+            ✔ Test run with 12 tests in 4 suites passed after 0.5 seconds.
+            """
+        #expect(Institute.Composition.Log.tests(in: log) == 17)
+        #expect(Institute.Composition.Log.tests(in: "Building for debugging...") == nil)
+    }
+
+    @Test func `the first failure starts at the member's directory`() {
+        let log = """
+            ✔ Test a() passed.
+            /work/composed/packages/optics/Tests/Lens Tests/Lens.swift:3:5: error: x is 1
+            ✘ Test b() failed.
+            """
+        #expect(Institute.Composition.Log.failure(in: log) == "optics/Tests/Lens Tests/Lens.swift:3:5: error: x is 1")
+        #expect(Institute.Composition.Log.failure(in: "✔ Test a() passed.") == nil)
+    }
+
+    @Test func `colour and link escapes are taken out`() {
+        let text = "\u{1B}[1;31merror:\u{1B}[0m see \u{1B}]8;;https://example.com\u{1B}\\here\u{1B}]8;;\u{1B}\\."
+        #expect(Institute.Composition.Log.plain(text) == "error: see here.")
+    }
+
+    @Test func `red, not built and not run fail a run; green and excepted do not`() {
+        let failing = Institute.Composition.Result.State.allCases.filter(\.failed)
+        #expect(failing == [.red, .notbuilt, .notrun])
     }
 }
 

@@ -25,6 +25,10 @@ extension Institute.Application {
         public var untested: [Swift.String]
         public var untraited: [Swift.String]
         public var unlaunched: [Swift.String]
+        public var test: Swift.Bool
+        public var platform: Swift.String
+        public var configuration: Swift.String
+        public var timeout: Swift.Int?
 
         public init(
             repositories: [Swift.String] = [],
@@ -32,8 +36,16 @@ extension Institute.Application {
             defaults: Swift.Bool = false,
             untested: [Swift.String] = [],
             untraited: [Swift.String] = [],
-            unlaunched: [Swift.String] = []
+            unlaunched: [Swift.String] = [],
+            test: Swift.Bool = false,
+            platform: Swift.String = "",
+            configuration: Swift.String = "debug",
+            timeout: Swift.Int? = nil
         ) {
+            self.test = test
+            self.platform = platform
+            self.configuration = configuration
+            self.timeout = timeout
             self.unlaunched = unlaunched
             self.untraited = untraited
             self.untested = untested
@@ -65,8 +77,12 @@ extension Institute.Application.Compose {
                 repository's executables are built beside the test binary, where a test that starts a helper \
                 program looks for it; --without-executables <repository> leaves them out. \
                 Run it again after a manifest changed or a top-level file was added; a change to a \
-                source file needs no new run. The exit status is 0 when the package is written, 2 when it \
-                could not be.
+                source file needs no new run. --test also builds the package and runs each repository's tests \
+                in a run of their own, and gives one result for each repository: its commit, the platform, its \
+                state (green, red, excepted, notbuilt or notrun), its first error and its number of tests. The \
+                results are written as JSON Lines to <directory>/results.jsonl and each run's output to \
+                <directory>/logs. The exit status is 0 when the package is written and, with --test, every \
+                repository is green or excepted; 1 when one is not; 2 when the package could not be written.
                 """
         )
     }
@@ -102,6 +118,29 @@ extension Institute.Application.Compose {
                 placeholder: "repository",
                 help: .init(abstract: "Keep this repository in the package and leave its executables out. Repeat it.")
             )
+            Command_Schema::Command.Flag(
+                \.test,
+                name: .long(.literal("test")),
+                help: .init(abstract: "Also build the package, run each repository's tests alone, and write one result for each.")
+            )
+            Command_Schema::Command.Option(
+                \.platform,
+                name: .long(.literal("platform")),
+                placeholder: "name",
+                help: .init(abstract: "With --test, the platform the results name (default: linux, macos or windows).")
+            )
+            Command_Schema::Command.Option(
+                \.configuration,
+                name: .long(.literal("configuration")),
+                placeholder: "debug|release",
+                help: .init(abstract: "With --test, the build configuration (default: debug).")
+            )
+            Command_Schema::Command.Option(
+                \.timeout,
+                name: .long(.literal("test-timeout")),
+                placeholder: "seconds",
+                help: .init(abstract: "With --test, the time one repository's tests may take (default: 1800).")
+            )
             Command_Schema::Command.Positional<Self, Swift.String>.Many(
                 \.repositories,
                 name: "repositories",
@@ -114,14 +153,19 @@ extension Institute.Application.Compose {
 
     public mutating func run() async throws(Institute.Error) {
         do throws(Institute.Error) {
-            try await compose()
+            guard ["debug", "release"].contains(configuration) else {
+                throw .configuration("--configuration is debug or release, not \(configuration)")
+            }
+            let failed = try await compose()
+            if failed { Process.Exit.normal(1) }
         } catch {
             Console.Output.error("rule codes compose: \(error)\n")
             Process.Exit.normal(2)
         }
     }
 
-    private func compose() async throws(Institute.Error) {
+    /// Writes the composition and, with `--test`, builds and tests it; whether a repository is not green.
+    private func compose() async throws(Institute.Error) -> Swift.Bool {
         let into = into
         let repositories = repositories
         let (directory, checkouts) = try await Self.blocking { () throws(Institute.Error) in
@@ -163,12 +207,18 @@ extension Institute.Application.Compose {
         let tested = composition.members.filter { !$0.tests.isEmpty }.count
         let executables = composition.members.reduce(0) { $0 + $1.executables.count }
         print("\(directory.path): \(composition.members.count) packages, \(tested) with tests, \(executables) executables")
-        print("  cd \(directory.path) && swift build && swift test")
+        guard test else {
+            print("  cd \(directory.path) && swift build && swift test")
+            return false
+        }
+        let results = try await self.test(composition, in: directory)
+        try Self.record(results, in: directory)
+        return results.contains { $0.state.failed }
     }
 
     /// Runs work that blocks its thread (a tool that is waited for, a file written) on a thread of the shared
     /// pool, so that no thread of the async runtime waits.
-    private static func blocking<Value: Sendable>(
+    static func blocking<Value: Sendable>(
         _ work: @escaping @Sendable () throws(Institute.Error) -> Value
     ) async throws(Institute.Error) -> Value {
         do throws(Either<Kernel.Thread.Pool.Error, Institute.Error>) {
@@ -225,7 +275,7 @@ extension Institute.Application.Compose {
         return File.Directory(clone)
     }
 
-    private static func path(_ text: Swift.String) throws(Institute.Error) -> File.Path {
+    static func path(_ text: Swift.String) throws(Institute.Error) -> File.Path {
         do throws(File.Path.Error) {
             return try File.Path(text)
         } catch {

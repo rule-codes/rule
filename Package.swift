@@ -372,6 +372,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Institute Model"),
                 .product(name: "File System", package: "file-system"),
+                .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
             ]
         ),
@@ -381,6 +382,7 @@ let package = Package(
                 .target(name: "Institute Composition"),
                 .target(name: "Institute Model"),
                 .product(name: "File System", package: "file-system"),
+                .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
             ]
         ),

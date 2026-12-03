@@ -174,6 +174,16 @@ extension Institute.Composition {
         return member.tests.map(\.name).filter(others.contains).sorted { "\($0)" < "\($1)" }
     }
 
+    /// The modules of a member's tests in the composition, in the order of their names: what `swift test
+    /// --filter` selects the member's tests by.
+    public func modules(of member: Member) -> [Swift.String] {
+        let renamed = Swift.Set(renamed(in: member))
+        return member.tests.map { test in
+            Member.module(of: renamed.contains(test.name) ? .init(_unchecked: "\(member.name) \(test.name)") : test.name)
+        }
+        .sorted()
+    }
+
     /// What the composition adds to the end of a member's manifest.
     ///
     /// The manifest above it is the checkout's own, so its settings, traits, macros, resources and conditions are
