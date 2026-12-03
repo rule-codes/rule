@@ -409,3 +409,43 @@ extension `Lint.Rule Tests`.`raw value access Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 }
+
+// rule-codes/rule#16: a C enum constant imported from a C system module.
+extension `Lint.Rule Tests`.`raw value access Tests`.`Edge Case` {
+    @Test
+    func `a Glibc enum constant's raw value is NOT flagged`() {
+        let source = """
+            #if canImport(Glibc)
+            import Glibc
+            #endif
+            func hints() -> Int32 {
+                Int32(SOCK_STREAM.rawValue)
+            }
+            """
+        let findings = `Lint.Rule Tests`.`raw value access Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `an upper-case constant without a C module import is still flagged`() {
+        let source = """
+            func hints() -> Int32 {
+                Int32(SOCK_STREAM.rawValue)
+            }
+            """
+        let findings = `Lint.Rule Tests`.`raw value access Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+
+    @Test
+    func `a Swift-named value in a file importing Glibc is still flagged`() {
+        let source = """
+            import Glibc
+            func op(tag: MyTag) -> Int32 {
+                tag.rawValue
+            }
+            """
+        let findings = `Lint.Rule Tests`.`raw value access Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+}

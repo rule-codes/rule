@@ -31,6 +31,12 @@ extension Lint.Rule {
                 path: "Sources/Structure Core/Tag.swift",
                 expectation: .clean
             ),
+            .init(
+                id: "raw value access C enum constant",
+                source: "#if canImport(Glibc)\nimport Glibc\n#endif\nfunc kind() -> Int32 { Int32(SOCK_STREAM.rawValue) }",
+                path: "Sources/Structure Core/Socket.swift",
+                expectation: .clean
+            ),
         ],
         observe: Lint.Rule.measured { source, severity in
             if source.file.filePath.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
@@ -40,7 +46,8 @@ extension Lint.Rule {
             let visitor = StructureRawValueAccessVisitor(
                 source: source.file,
                 severity: severity,
-                converter: source.converter
+                converter: source.converter,
+                importsCModule: structureImportsCModule(Syntax(source.tree))
             )
             visitor.walk(source.tree)
             return visitor.matches
@@ -68,9 +75,32 @@ internal let structureRawValueAccessMessage: Swift::String =
     + "brand, or a parameter written as a typealias of the enclosing type. "
     + "Whether two written names denote one type is type-checker knowledge, "
     + "not syntax; the warning is the review signal. "
+    + "A C enum constant imported from a C system module (`SOCK_STREAM` "
+    + "from Glibc, written in C's upper-case spelling) does NOT fire: its "
+    + "raw value is the C integer itself, with no typed conversion above it. "
     + "Suppress with "
     + "`// swift-linter:disable:next raw value access` and a `// REASON:` "
     + "continuation for legitimate same-package use."
+
+internal let structureCSystemModules: Swift::Set<Swift::String> = [
+    "Glibc", "Musl", "Darwin", "WinSDK", "ucrt", "Android", "Bionic", "WASILibc",
+]
+
+internal func structureImportsCModule(_ tree: Syntax) -> Swift::Bool {
+    tree.tokens(viewMode: .sourceAccurate).contains { token in
+        guard case .identifier(let name) = token.tokenKind,
+            structureCSystemModules.contains(name),
+            let path = token.parent?.as(ImportPathComponentSyntax.self)
+        else { return false }
+        return path.parent?.parent?.is(ImportDeclSyntax.self) ?? false
+    }
+}
+
+internal func structureIsCConstantName(_ name: Swift::String) -> Swift::Bool {
+    name.contains("_")
+        && name.first.map { $0.isUppercase || $0 == "_" } == true
+        && name.allSatisfy { $0 == "_" || $0.isNumber || ($0.isLetter && $0.isUppercase) }
+}
 
 internal let structureRawValueAccessFlaggedAccessors: Swift::Set<Swift::String> = ["rawValue"]
 
@@ -146,13 +176,16 @@ internal final class StructureRawValueAccessVisitor: SyntaxVisitor {
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
     var matches: [Diagnostic.Record] = []
+    let importsCModule: Swift::Bool
     var bodyDepth: Swift::Int = 0
 
     init(
         source: Source.File,
         severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
+        converter: SourceLocationConverter,
+        importsCModule: Swift::Bool
     ) {
+        self.importsCModule = importsCModule
         self.source = source
         self.severity = severity
         self.converter = converter
@@ -216,6 +249,11 @@ internal final class StructureRawValueAccessVisitor: SyntaxVisitor {
             return .visitChildren
         }
         if let receiver = node.base, receiverLooksLikeEnumCaseAccess(receiver) {
+            return .visitChildren
+        }
+        if importsCModule, let receiver = node.base?.as(DeclReferenceExprSyntax.self),
+            structureIsCConstantName(receiver.baseName.text)
+        {
             return .visitChildren
         }
         if let receiver = node.base, receiverIsEnclosingTypeInstance(receiver, at: Syntax(node)) {
