@@ -87,7 +87,8 @@ extension Institute.Application.Compose {
                 --with-tests <repository> keeps the tests of the repositories it names only, and with --test \
                 only they get a result. A \
                 repository's executables are built beside the test binary, where a test that starts a helper \
-                program looks for it; --without-executables <repository> leaves them out. \
+                program looks for it, and so are its dynamic libraries, for a test that loads one at run time; \
+                --without-executables <repository> leaves both out. \
                 Run it again after a manifest changed or a top-level file was added; a change to a \
                 source file needs no new run. --test also builds the package and runs each repository's tests \
                 in a run of their own. It builds in rounds: a repository whose tests do not compile stays \
@@ -144,7 +145,7 @@ extension Institute.Application.Compose {
                 \.unlaunched,
                 name: .long(.literal("without-executables")),
                 placeholder: "repository",
-                help: .init(abstract: "Keep this repository in the package and leave its executables out. Repeat it.")
+                help: .init(abstract: "Keep this repository in the package and leave its executables and dynamic libraries out. Repeat it.")
             )
             Command_Schema::Command.Flag(
                 \.test,

@@ -28,12 +28,14 @@ extension `Institute.Composition Tests` {
                 products: [
                     .init(name: "Lens", kind: .library(.automatic), targets: ["Lens"]),
                     .init(name: "optics", kind: .executable, targets: ["Lens CLI"]),
+                    .init(name: "Lens Interposition", kind: .library(.dynamic), targets: ["Lens Interposition"]),
                 ],
                 targets: [
                     .init(name: "Lens", kind: .regular, dependencies: [.target(name: "Lens Macro")]),
                     .init(name: "Lens Macro", kind: .macro, path: "Macros/Lens"),
                     .init(name: "lens-tool", kind: .executable),
                     .init(name: "Lens CLI", kind: .executable),
+                    .init(name: "Lens Interposition", kind: .regular),
                     .init(name: "Lens Tests", kind: .test, dependencies: [.target(name: "Lens")]),
                     .init(name: "Shared Tests", kind: .test, dependencies: [.target(name: "Lens"), .byName("Lens Macro")]),
                     .init(name: "Tool Tests", kind: .test, dependencies: [.target(name: "lens-tool")]),
@@ -269,6 +271,27 @@ extension `Institute.Composition Tests`.Test.Unit {
         let plan = Institute.Composition.Plan(nodes: nodes, budget: 40, prefix: "p")
         #expect(plan.parts.map(\.tested) == [["e"], ["f"]])
         #expect(Institute.Composition.Plan(nodes: nodes, budget: 50, prefix: "p").parts.map(\.tested) == [["e", "f"]])
+    }
+    @Test func `a member's dynamic libraries are linked by a program of the root package, not by the tests`() throws {
+        let optics = `Institute.Composition Tests`.optics()
+        #expect(optics.libraries == ["Lens Interposition"])
+        let manifest = try Institute.Composition([optics, `Institute.Composition Tests`.prisms()]).manifest(name: "fleet")
+        let program = """
+                    .executableTarget(
+                        name: "Composed Libraries",
+                        dependencies: [
+                            .product(name: "Lens Interposition", package: "optics"),
+                        ],
+                        path: "Sources/Composed Libraries"
+                    ),
+
+            """
+        #expect(manifest.contains(program))
+        #expect(manifest.split(separator: "\n").filter { $0.contains("\"Lens Interposition\"") }.count == 1)
+        var launched = optics
+        launched.launched = false
+        #expect(launched.libraries.isEmpty)
+        #expect(!(try Institute.Composition([`Institute.Composition Tests`.prisms()]).manifest(name: "fleet").contains("Composed Libraries")))
     }
 }
 

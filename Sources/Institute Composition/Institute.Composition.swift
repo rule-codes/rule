@@ -107,11 +107,16 @@ extension Institute.Composition {
 
     /// The name of the root package's target that depends on every member's sources.
     public static let sources = "Composed Sources"
+
+    /// The name of the root package's program that links every member's dynamic libraries, so that a build puts
+    /// them beside the test binary. It is a program and not a target the tests depend on: a library linked into
+    /// the test binary would be loaded by every test, and one that interposes functions would change them all.
+    public static let libraries = "Composed Libraries"
 }
 
 extension Institute.Composition {
     /// The manifest of the root package: every member by path with every trait it declares, one target over every
-    /// member's sources and executables, and one test target for each member that has tests, which depends on the
+    /// member's sources and executables, one program that links every member's dynamic libraries, and one test target for each member that has tests, which depends on the
     /// member's executables too: a build of that one target puts the helper programs of its tests beside it.
     ///
     /// GAP(package-manager): a manifest written from a value belongs beside `Package.Manifest.Redirection.clause`.
@@ -156,6 +161,14 @@ extension Institute.Composition {
             }
         }
         text += "            ],\n            path: \(Self.literal("Sources/\(Self.sources)"))\n        ),\n"
+        let libraries = members.flatMap { member in member.libraries.map { (member, $0) } }
+        if !libraries.isEmpty {
+            text += "        .executableTarget(\n            name: \(Self.literal(Self.libraries)),\n            dependencies: [\n"
+            for (member, library) in libraries {
+                text += Self.product(library, of: member)
+            }
+            text += "            ],\n            path: \(Self.literal("Sources/\(Self.libraries)"))\n        ),\n"
+        }
         for member in members where !member.tests.isEmpty {
             text += "        .testTarget(\n            name: \(Self.literal("\(member.suite)")),\n            dependencies: [\n"
             text += Self.product(member.products.tests, of: member)
@@ -432,6 +445,13 @@ extension Institute.Composition {
             "\(Self.mark)\n// The sources are in the products this target depends on.\n",
             at: "\(root)/Sources/\(Self.sources)/\(Self.sources).swift"
         )
+        if members.contains(where: { !$0.libraries.isEmpty }) {
+            try Self.make(try Self.path("\(root)/Sources/\(Self.libraries)"))
+            try Self.write(
+                "\(Self.mark)\n// This program links the members' dynamic libraries, so that a build puts them beside the tests.\n",
+                at: "\(root)/Sources/\(Self.libraries)/main.swift"
+            )
+        }
         try Self.write(self.manifest(name: .init(_unchecked: name)), at: "\(root)/Package.swift")
     }
 }

@@ -106,6 +106,15 @@ extension Institute.Composition.Member {
         return names.sorted().map { Product.Name(_unchecked: $0) }
     }
 
+    /// The dynamic library products the root package builds, in the order of their names, so that a build of the
+    /// composition puts each library where a build of the member alone puts it: beside the test binary, where a
+    /// test that loads one at run time (`DYLD_INSERT_LIBRARIES`, `dlopen`) looks for it. SwiftPM builds a
+    /// dependency's product only when something depends on it. They are left out with the executables.
+    public var libraries: [Product.Name] {
+        guard launched else { return [] }
+        return manifest.products.filter { $0.kind == .library(.dynamic) }.map(\.name).sorted { "\($0)" < "\($1)" }
+    }
+
     /// The test targets that the composition carries over as library targets.
     public var tests: [Package.Manifest.Target] {
         let omitted = Swift.Set(omitted.map(\.name))
