@@ -71,8 +71,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/iso-8601", branch: "main"),
         .package(url: "https://github.com/rule-codes/fips-180-4", branch: "main"),
         .package(url: "https://github.com/rule-codes/w3c-webassembly", branch: "main"),
-        .package(url: "https://github.com/rule-codes/github-standard", branch: "main"),
-        .package(url: "https://github.com/rule-codes/spm-standard", branch: "main"),
+        .package(url: "https://github.com/rule-codes/github", branch: "main"),
         .package(url: "https://github.com/rule-codes/arguments", branch: "main"),
         .package(url: "https://github.com/rule-codes/console", branch: "main"),
         .package(url: "https://github.com/rule-codes/environment", branch: "main"),
@@ -164,7 +163,7 @@ let package = Package(
         .target(
             name: "Institute Model",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .product(name: "Async Fanout", package: "async"),
                 .product(name: "Kernel", package: "kernel"),
             ]
@@ -172,7 +171,7 @@ let package = Package(
         .target(
             name: "Institute Source Workspace",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Institute Model"),
                 .target(name: "Institute Source Policy"),
                 .product(name: "Byte", package: "byte"),
@@ -180,13 +179,13 @@ let package = Package(
                 .product(name: "FIPS 180-4", package: "fips-180-4"),
                 .product(name: "Git", package: "git"),
                 .target(name: "Source Measurement"),
-                .product(name: "SPM Standard", package: "spm-standard"),
+                .product(name: "Package Manager Model", package: "package-manager"),
             ]
         ),
         .target(
             name: "Institute Source Policy",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Institute Model"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "FIPS 180-4", package: "fips-180-4"),
@@ -196,14 +195,14 @@ let package = Package(
         .target(
             name: "Institute CI Model",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Institute Model"),
             ]
         ),
         .target(
             name: "Institute CI Canon",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Institute CI Model"),
                 .target(name: "Institute Model"),
                 .product(name: "ASCII", package: "ascii"),
@@ -212,7 +211,7 @@ let package = Package(
         .target(
             name: "Institute CI Workflow",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Institute CI Model"),
                 .target(name: "Institute Model"),
             ]
@@ -226,7 +225,7 @@ let package = Package(
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Environment", package: "environment"),
                 .product(name: "File System", package: "file-system"),
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .product(name: "Process", package: "process"),
                 .product(
                     name: "Standard Library Extensions",
@@ -237,7 +236,7 @@ let package = Package(
         .target(
             name: "Institute Repository Policy",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .product(name: "ISO 8601", package: "iso-8601"),
                 .target(name: "Institute Model"),
                 .product(name: "Byte", package: "byte"),
@@ -260,7 +259,7 @@ let package = Package(
             name: "Institute Source",
             dependencies: [
                 .product(name: "Environment", package: "environment"),
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "JSON", package: "json"),
                 .target(name: "Institute Model"),
@@ -285,7 +284,7 @@ let package = Package(
         .testTarget(
             name: "Institute Tests",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Institute Model"),
                 .target(name: "Institute Source"),
                 .target(name: "Institute Source Policy"),
@@ -306,12 +305,12 @@ let package = Package(
         ),
         .testTarget(
             name: "Institute CI Canon Tests",
-            dependencies: [.product(name: "GitHub Standard", package: "github-standard"), .target(name: "Institute CI Canon")]
+            dependencies: [.product(name: "GitHub", package: "github"), .target(name: "Institute CI Canon")]
         ),
         .testTarget(
             name: "Institute CI Workflow Tests",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Institute CI Model"),
                 .target(name: "Institute CI Workflow"),
             ]
@@ -319,7 +318,7 @@ let package = Package(
         .testTarget(
             name: "Institute Repository Policy Tests",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Institute Repository Policy"),
                 .target(name: "Institute Model"),
                 .product(name: "JSON", package: "json"),
@@ -339,7 +338,7 @@ let package = Package(
             name: "Institute CI Validation Tests",
             dependencies: [
                 .product(name: "Path", package: "path"),
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Institute CI Validation"),
                 .target(name: "Institute Model"),
                 .product(name: "File System", package: "file-system"),
@@ -350,7 +349,7 @@ let package = Package(
         .target(
             name: "Institute GitHub",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Institute Model"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "File System", package: "file-system"),
@@ -393,7 +392,7 @@ let package = Package(
         .target(
             name: "Institute Command",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Institute CI Canon"),
                 .target(name: "Institute CI Model"),
                 .target(name: "Institute CI Validation"),
@@ -438,7 +437,7 @@ let package = Package(
                 .product(name: "Command", package: "arguments"),
                 .product(name: "Console", package: "console"),
                 .product(name: "Environment", package: "environment"),
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .product(name: "Linter", package: "linter"),
                 .product(name: "Process", package: "process"),
             ]
@@ -446,7 +445,7 @@ let package = Package(
         .testTarget(
             name: "Institute Command Tests",
             dependencies: [
-                .product(name: "GitHub Standard", package: "github-standard"),
+                .product(name: "GitHub", package: "github"),
                 .product(name: "FIPS 180-4", package: "fips-180-4"),
                 .product(name: "ISO 8601", package: "iso-8601"),
                 .product(name: "File System", package: "file-system"),
@@ -542,7 +541,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Package", package: "package"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
-            .product(name: "SPM Standard", package: "spm-standard"),
+            .product(name: "Package Manager Model", package: "package-manager"),
             .product(name: "Byte", package: "byte"),
         ]
     ),
@@ -717,7 +716,7 @@ let linterRuleTargets: [Target] = [
     .testTarget(
         name: "Institute Linter Rule Manifest Tests",
         dependencies: [
-            .product(name: "GitHub Standard", package: "github-standard"),
+            .product(name: "GitHub", package: "github"),
             .target(name: "Institute Model"),
             .target(name: "Institute Linter Rule Manifest"),
             .product(name: "Linter Rule Scope", package: "linter-rule"),
@@ -923,7 +922,7 @@ let linterRuleTargets: [Target] = [
     .testTarget(
         name: "Institute Linter Catalog Tests",
         dependencies: [
-            .product(name: "GitHub Standard", package: "github-standard"),
+            .product(name: "GitHub", package: "github"),
             .target(name: "Institute Linter Catalog"),
             .target(name: "Institute Linter Rule Naming"),
             .target(name: "Institute Model"),

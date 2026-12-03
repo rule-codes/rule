@@ -1,5 +1,5 @@
 import File_System
-import GitHub_Standard
+import GitHub
 import Institute_CI_Model
 import Institute_GitHub
 import Institute_Model
@@ -22,7 +22,7 @@ extension Institute.CI.Command.Source.Baseline {
     /// compare with.
     static func revision(
         for revision: Swift.String,
-        of repository: GitHub_Standard::GitHub.Repository.Slug
+        of repository: GitHub::GitHub.Repository.Slug
     ) throws(Institute.Error) -> Swift.String? {
         do throws(Institute.GitHub.Release.Error) {
             let baseline = try Institute.GitHub.History.parent(of: revision, repository: repository)
@@ -36,7 +36,7 @@ extension Institute.CI.Command.Source.Baseline {
     /// checkout of its own by the linter `linter` with the tools in `tools`.
     /// `nil` when that commit cannot be measured: there is no comparison.
     static func counts(
-        of repository: GitHub_Standard::GitHub.Repository.Slug,
+        of repository: GitHub::GitHub.Repository.Slug,
         at baseline: Swift.String,
         bundle: Institute.Source.Bundle,
         xcodeApplication: Swift.String?,
@@ -100,7 +100,7 @@ extension Institute.CI.Command.Source.Baseline {
     /// `root`. It blocks, so it runs on a thread of its own.
     private static func checkout(
         _ baseline: Swift.String,
-        of repository: GitHub_Standard::GitHub.Repository.Slug,
+        of repository: GitHub::GitHub.Repository.Slug,
         at root: Swift.String
     ) throws(Institute.Error) {
         for arguments in [
@@ -126,7 +126,7 @@ extension Institute.CI.Command.Source.Baseline {
     /// The overruns of `counts` at `revision` against the baseline commit:
     /// the ratchet's lines, or one line that says why nothing was compared.
     static func overruns(
-        repository: GitHub_Standard::GitHub.Repository.Slug,
+        repository: GitHub::GitHub.Repository.Slug,
         revision: Swift.String,
         counts: [Swift.String: Swift.Int],
         bundle: Institute.Source.Bundle,

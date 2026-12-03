@@ -1,16 +1,16 @@
 internal import Byte
 internal import FIPS_180_4
 import File_System
-public import GitHub_Standard
-public import Git_Foundation
+public import GitHub
+public import Git
 public import Institute_Model
 internal import Institute_Source_Policy
-internal import SPM_Standard
+internal import Package_Manager_Model
 public import Source_Measurement
 
 extension Institute.Source.Workspace {
     public static func subject(
-        repository: GitHub_Standard::GitHub.Repository.Slug,
+        repository: GitHub::GitHub.Repository.Slug,
         revision: Swift.String,
         root: Swift.String,
         using git: Git.Client = .init()
@@ -143,8 +143,8 @@ extension Institute.Source.Workspace {
 
     /// The `owner/name` a subject identity measures: a CI subject is named
     /// `repository@revision`. Any other identity names no repository.
-    private static func repository(of identity: Swift.String) -> GitHub_Standard::GitHub.Repository.Slug? {
-        GitHub_Standard::GitHub.Repository.Slug(identity.prefix { $0 != "@" })
+    private static func repository(of identity: Swift.String) -> GitHub::GitHub.Repository.Slug? {
+        GitHub::GitHub.Repository.Slug(identity.prefix { $0 != "@" })
     }
 
     private static func bytes(

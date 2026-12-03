@@ -1,5 +1,5 @@
 import File_System
-import GitHub_Standard
+import GitHub
 import Institute_Model
 import Institute_Source
 import Institute_Source_Workspace

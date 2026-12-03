@@ -1,4 +1,4 @@
-public import GitHub_Standard
+public import GitHub
 public import Institute_Model
 import JSON
 
@@ -15,7 +15,7 @@ extension Institute.GitHub.History {
     /// that has none.
     public static func parent(
         of revision: Swift.String,
-        repository: GitHub_Standard::GitHub.Repository.Slug
+        repository: GitHub::GitHub.Repository.Slug
     ) throws(Institute.GitHub.Release.Error) -> Swift.String? {
         let path = "/repos/\(repository)/commits/\(revision)"
         guard let parents = (try Institute.GitHub.Release.object(path)["parents"] as JSON?)?.array else {

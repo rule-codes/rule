@@ -1,5 +1,5 @@
 import File_System
-import GitHub_Standard
+import GitHub
 import Institute_CI_Model
 import Institute_CI_Validation
 import Institute_Model
@@ -23,7 +23,7 @@ extension Institute.CI.Command {
 
     private static func packageValidate(_ arguments: [Swift.String]) {
         let root = value("--root", in: arguments)
-        guard let repository = GitHub_Standard::GitHub.Repository.Slug(value("--repository", in: arguments)), !root.isEmpty else {
+        guard let repository = GitHub::GitHub.Repository.Slug(value("--repository", in: arguments)), !root.isEmpty else {
             refuse("package validate requires --repository and --root")
         }
 
@@ -102,7 +102,7 @@ extension Institute.CI.Command {
     }
 
     /// Prints each README finding, and says whether there were any.
-    private static func readmeFindings(repository: GitHub_Standard::GitHub.Repository.Slug, root: Swift.String) -> Swift.Bool {
+    private static func readmeFindings(repository: GitHub::GitHub.Repository.Slug, root: Swift.String) -> Swift.Bool {
         do throws(Institute.CI.Validation.EnvironmentDefect) {
             let subject = Institute.CI.Validation.Subject(repository: repository, root: root)
             let findings = try Institute.CI.Validation.Readme().findings(in: subject)

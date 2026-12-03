@@ -1,6 +1,6 @@
 import Console
 import Environment
-import GitHub_Standard
+import GitHub
 import Institute_Linter_Catalog
 import Institute_Model
 import Institute_Source

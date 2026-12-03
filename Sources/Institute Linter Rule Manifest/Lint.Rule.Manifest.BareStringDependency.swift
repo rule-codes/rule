@@ -1,6 +1,6 @@
 internal import Byte
 public import Lint
-internal import SPM_Standard
+internal import Package_Manager_Model
 internal import SwiftSyntax
 
 extension Lint.Rule {

@@ -1,4 +1,4 @@
-public import GitHub_Standard
+public import GitHub
 public import Institute_CI_Model
 public import Institute_Model
 
@@ -14,10 +14,10 @@ extension Institute.CI.Validation {
     /// into a scratch path, and the fixture corpus reports
     /// `swift-institute-test/<fixture>` for a directory under `tests/`.
     public struct Subject: Sendable, Equatable {
-        public let repository: GitHub_Standard::GitHub.Repository.Slug
+        public let repository: GitHub::GitHub.Repository.Slug
         public let root: String
 
-        public init(repository: GitHub_Standard::GitHub.Repository.Slug, root: String) {
+        public init(repository: GitHub::GitHub.Repository.Slug, root: String) {
             self.repository = repository
             self.root = root
         }

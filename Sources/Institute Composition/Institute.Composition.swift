@@ -188,8 +188,8 @@ extension Institute.Composition {
 
     /// For each platform a member states, the highest of the versions the members state: a package cannot depend
     /// on one that needs a later version than its own.
-    public var platforms: [SupportedPlatform] {
-        var highest: [Platform: Version.Tools] = [:]
+    public var platforms: [Package.SupportedPlatform] {
+        var highest: [Package.Platform: Version.Tools] = [:]
         for member in members {
             for stated in member.manifest.platforms ?? [] {
                 if let known = highest[stated.platform], known >= stated.version { continue }

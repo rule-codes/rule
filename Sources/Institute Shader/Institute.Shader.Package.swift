@@ -1,6 +1,6 @@
 import Byte
 public import File_System
-import Git_Foundation
+import Git
 public import Institute_Model
 import Process
 import Shader_Compiler

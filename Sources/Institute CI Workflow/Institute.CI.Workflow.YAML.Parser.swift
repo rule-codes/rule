@@ -1,4 +1,4 @@
-import GitHub_Standard
+import GitHub
 public import Institute_CI_Model
 public import Institute_Model
 

@@ -1,5 +1,5 @@
 import Foundation
-import GitHub_Standard
+import GitHub
 import Institute_Model
 import Institute_Repository_Policy
 import Package_Manager

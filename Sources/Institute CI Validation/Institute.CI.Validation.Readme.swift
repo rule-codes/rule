@@ -1,4 +1,4 @@
-import GitHub_Standard
+import GitHub
 public import Institute_CI_Model
 import Institute_CI_Workflow
 public import Institute_Model
@@ -212,7 +212,7 @@ extension Institute.CI.Validation.Readme {
     /// `.github` repo, the profile is at repo-root `profile/README.md` —
     /// not a nested `.github/profile/README.md`, which is the
     /// org-relative view and wrong inside the repo itself.
-    static func readmePath(family: String, repository: GitHub_Standard::GitHub.Repository.Slug) -> String {
+    static func readmePath(family: String, repository: GitHub::GitHub.Repository.Slug) -> String {
         guard family == "G" else { return "README.md" }
         let lastComponent = repository.description.split(separator: "/").last.map(String.init) ?? repository.description
         return lastComponent == ".github"
@@ -260,7 +260,7 @@ extension Institute.CI.Validation.Readme {
     }
 
     static func universal(
-        _ repository: GitHub_Standard::GitHub.Repository.Slug,
+        _ repository: GitHub::GitHub.Repository.Slug,
         name: String,
         content: String
     ) -> [Institute.CI.Validation.Finding] {
@@ -410,7 +410,7 @@ extension Institute.CI.Validation.Readme {
     }
 
     static func familyC(
-        _ repository: GitHub_Standard::GitHub.Repository.Slug,
+        _ repository: GitHub::GitHub.Repository.Slug,
         name: String,
         content: String
     ) -> [Institute.CI.Validation.Finding] {
@@ -458,7 +458,7 @@ extension Institute.CI.Validation.Readme {
     }
 
     static func familyF(
-        _ repository: GitHub_Standard::GitHub.Repository.Slug,
+        _ repository: GitHub::GitHub.Repository.Slug,
         name: String,
         content: String
     ) -> [Institute.CI.Validation.Finding] {
@@ -496,7 +496,7 @@ extension Institute.CI.Validation.Readme {
     }
 
     static func familyG(
-        _ repository: GitHub_Standard::GitHub.Repository.Slug,
+        _ repository: GitHub::GitHub.Repository.Slug,
         name: String,
         content: String
     ) -> [Institute.CI.Validation.Finding] {

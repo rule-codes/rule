@@ -135,7 +135,6 @@ extension Lint.Concept {
         "reader": 6,
         "snuffel": 6,
         "swift-ecma-424": 2,
-        "swift-github-standard": 6,
         "swift-iso-14496-22": 3,
         "swift-iso-32000": 4,
         "swift-iso-5962": 2,

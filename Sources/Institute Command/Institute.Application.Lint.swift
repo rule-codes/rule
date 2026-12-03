@@ -4,8 +4,8 @@ import Console
 import Diagnostic
 import Environment
 import File_System
-import GitHub_Standard
-import Git_Foundation
+import GitHub
+import Git
 import Institute_CI_Model
 public import Institute_Model
 import Institute_Repository_Policy

@@ -1,4 +1,4 @@
-public import GitHub_Standard
+public import GitHub
 public import Institute_Model
 public import Source_Profile
 
@@ -17,7 +17,7 @@ extension Institute.Source.Policy {
     /// failed control, never a silently clean file.
     public struct NegativeControl: Hashable, Sendable {
         /// The owning repository, `owner/name`.
-        public let repository: GitHub_Standard::GitHub.Repository.Slug
+        public let repository: GitHub::GitHub.Repository.Slug
         /// The fixture's path relative to the repository root.
         // swift-linter:disable:next raw concept
         // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
@@ -28,7 +28,7 @@ extension Institute.Source.Policy {
         public let findings: Swift.Int
 
         public init(
-            repository: GitHub_Standard::GitHub.Repository.Slug,
+            repository: GitHub::GitHub.Repository.Slug,
             // swift-linter:disable:next raw concept
             // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
             path: Swift.String,
@@ -48,7 +48,7 @@ extension Institute.Source.Policy {
 
     /// The negative controls declared for `repository`, keyed by path.
     public func negativeControls(
-        for repository: GitHub_Standard::GitHub.Repository.Slug
+        for repository: GitHub::GitHub.Repository.Slug
     ) -> [Swift.String: NegativeControl] {
         var controls: [Swift.String: NegativeControl] = [:]
         for control in negativeControls where control.repository == repository {

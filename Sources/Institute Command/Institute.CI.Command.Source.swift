@@ -2,7 +2,7 @@ public import Command
 public import Command_Schema
 import Console
 import File_System
-import GitHub_Standard
+import GitHub
 public import Institute_CI_Model
 public import Institute_Model
 import Institute_Repository_Policy
@@ -114,7 +114,7 @@ extension Institute.CI.Command {
         }
 
         public mutating func validate() throws(Command_Schema::Command.Error) {
-            guard GitHub_Standard::GitHub.Repository.Slug(repository) != nil else {
+            guard GitHub::GitHub.Repository.Slug(repository) != nil else {
                 throw .validationFailed(reason: "--repository must be owner/name")
             }
             guard revision.utf8.count == 40,
@@ -141,7 +141,7 @@ extension Institute.CI.Command {
         }
 
         public mutating func run() async throws(Institute.Error) {
-            guard let slug = GitHub_Standard::GitHub.Repository.Slug(self.repository) else {
+            guard let slug = GitHub::GitHub.Repository.Slug(self.repository) else {
                 throw .configuration("--repository must be owner/name")
             }
             let stated = Institute.Layer(name: Institute.Repository.Policy.Deviation.read(root: root).layer)

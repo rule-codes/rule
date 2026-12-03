@@ -1,4 +1,4 @@
-public import GitHub_Standard
+public import GitHub
 
 extension Institute.Repository {
     /// A repository of rule-codes.
@@ -15,7 +15,7 @@ extension Institute.Repository {
 
         /// The repository `repository` names when it states `layer` in its own `.github/metadata.yaml`, or `nil` when
         /// it is outside rule-codes.
-        public init?(_ repository: GitHub_Standard::GitHub.Repository.Slug, layer: Institute.Layer? = nil) {
+        public init?(_ repository: GitHub::GitHub.Repository.Slug, layer: Institute.Layer? = nil) {
             let components = repository.description.split(separator: "/", omittingEmptySubsequences: false)
             guard components.count == 2, !components[1].isEmpty, components[0] == Institute.organization
             else { return nil }
@@ -35,7 +35,7 @@ extension Institute.Repository.Coordinate {
     /// The lint bundle `repository` lints under when it states `layer` in its own `.github/metadata.yaml`: a
     /// repository outside rule-codes, or none named, is `institute`.
     public static func bundle(
-        of repository: GitHub_Standard::GitHub.Repository.Slug?,
+        of repository: GitHub::GitHub.Repository.Slug?,
         layer: Institute.Layer?
     ) -> Swift.String {
         repository.flatMap { Self($0, layer: layer) }?.bundle ?? "institute"

@@ -1,4 +1,4 @@
-public import GitHub_Standard
+public import GitHub
 public import Institute_Model
 public import Package_Manager
 
@@ -20,7 +20,7 @@ extension Institute.Repository.Policy.Manifest {
     /// identity rule have none. A `Package.resolved` that is not a resolved
     /// file throws rather than passing as having no pins.
     public func identityFindings(
-        repository: GitHub_Standard::GitHub.Repository.Slug
+        repository: GitHub::GitHub.Repository.Slug
     ) throws(Package.Manifest.Identity.Conflict.Error) -> [Package.Manifest.Identity.Conflict.Finding] {
         guard !Self.identityExempt(repository: repository) else { return [] }
         var entries: [Package.Manifest.Identity.Conflict.Entry] = []
@@ -38,7 +38,7 @@ extension Institute.Repository.Policy.Manifest {
 
     /// Whether `repository` (`owner/name`) is outside the identity rule.
     /// swift-html-prism is the one exemption.
-    static func identityExempt(repository: GitHub_Standard::GitHub.Repository.Slug) -> Swift.Bool {
+    static func identityExempt(repository: GitHub::GitHub.Repository.Slug) -> Swift.Bool {
         repository.description.split(separator: "/").last == "swift-html-prism"
     }
 }

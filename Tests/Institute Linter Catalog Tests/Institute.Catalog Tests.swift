@@ -1,4 +1,4 @@
-import GitHub_Standard
+import GitHub
 import Institute_Linter_Rule_Naming
 import Institute_Model
 import Lint
