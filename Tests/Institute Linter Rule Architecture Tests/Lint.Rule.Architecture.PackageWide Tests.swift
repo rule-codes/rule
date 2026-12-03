@@ -209,6 +209,25 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
     }
 
     @Test
+    func `a top-level typealias at another package's path is found, and one of the package's own type is not`() {
+        let space = Institute.Repository.Coordinate(name: "space", layer: .compositions)
+        let file = "/workspace/space/Sources/Space/Space.swift"
+        let rule = Lint.Rule.`top level type owner`(in: space)
+        let found = rule.observe(
+            Lint.Source.parsed(from: "public typealias Magnitude = Magnitude_Primitives.Magnitude", file: file),
+            .warning
+        ).findings
+        #expect(found.count == 1)
+        #expect(found.first?.message.contains("`Magnitude`") == true)
+        #expect(rule.observe(Lint.Source.parsed(from: "public typealias Space = Space_Core.Space", file: file), .warning).findings.isEmpty)
+        #expect(rule.observe(Lint.Source.parsed(from: "public typealias S = Space", file: file), .warning).findings.isEmpty)
+        #expect(rule.observe(Lint.Source.parsed(from: "typealias Magnitude = Int", file: file), .warning).findings.isEmpty)
+        for outcome in rule.outcomes() {
+            #expect(outcome.holds, "\(space.name): \(outcome)")
+        }
+    }
+
+    @Test
     func `a package named for a publisher's domain declares the publisher's namespace`() {
         let vendor = Institute.Repository.Coordinate(name: "openai-com-chat-completions", layer: .standards)
         let file = "/workspace/openai-com-chat-completions/Sources/OpenAI Chat Completions/OpenAI.swift"

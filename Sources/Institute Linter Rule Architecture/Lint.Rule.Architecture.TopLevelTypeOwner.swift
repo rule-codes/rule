@@ -78,6 +78,18 @@ private func architectureTopLevelTypeOwnerControls(
             expectation: .findings(1)
         ),
         .init(
+            id: "top level type owner typealias at another path",
+            source: "public typealias Zebra = Swift::Int",
+            path: "\(root)/Sources/\(target)/Zebra.swift",
+            expectation: .findings(1)
+        ),
+        .init(
+            id: "top level type owner typealias of its own type",
+            source: "public enum \(owner) {}\npublic typealias Zebra = \(owner)",
+            path: "\(root)/Sources/\(target)/\(owner).swift",
+            expectation: .clean
+        ),
+        .init(
             id: "top level type owner internal type",
             source: "struct Zebra {}",
             path: "\(root)/Sources/\(target)/Zebra.swift",
@@ -137,6 +149,28 @@ private func architectureTopLevelTypeOwnerAllows(
     return false
 }
 
+/// Whether `type`, the value of a typealias, is the package's own type: `typealias DNS = DomainNameSystem` in the
+/// package named for `DomainNameSystem` re-exports its own path.
+private func architectureTopLevelTypeOwnerReexportsOwnPath(
+    _ type: TypeSyntax,
+    package: Swift::String
+) -> Swift::Bool {
+    var path: [Swift::String] = []
+    var current: TypeSyntax? = type
+    while let node = current {
+        if let member = node.as(MemberTypeSyntax.self) {
+            path.insert(member.name.text, at: 0)
+            current = member.baseType
+        } else if let identifier = node.as(IdentifierTypeSyntax.self) {
+            path.insert(identifier.name.text, at: 0)
+            current = nil
+        } else {
+            return false
+        }
+    }
+    return Package.Concept(type: path) == manifestConcept(of: Package.Name(_unchecked: package))
+}
+
 internal final class ArchitectureTopLevelTypeOwnerVisitor: SyntaxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
@@ -184,6 +218,10 @@ internal final class ArchitectureTopLevelTypeOwnerVisitor: SyntaxVisitor {
                     (node.name, node.modifiers, false)
                 } else if let node = decl.as(ProtocolDeclSyntax.self) {
                     (node.name, node.modifiers, true)
+                } else if let node = decl.as(TypeAliasDeclSyntax.self),
+                    !architectureTopLevelTypeOwnerReexportsOwnPath(node.initializer.value, package: package)
+                {
+                    (node.name, node.modifiers, false)
                 } else {
                     nil
                 }
@@ -212,8 +250,8 @@ internal final class ArchitectureTopLevelTypeOwnerVisitor: SyntaxVisitor {
                         + "`\(package)` declares the top-level type `\(name)`, "
                         + "which it is not named for, so a top-level `\(name)` belongs to its own repository and is "
                         + "declared nowhere else; nest it under the package's type, or move it out. `_`-prefixed "
-                        + "declarations, typealiases, nested `Protocol`s and the type's gerund or `-able` protocol "
-                        + "are allowed beside it."
+                        + "declarations, a typealias of the package's own type, nested `Protocol`s and the type's "
+                        + "gerund or `-able` protocol are allowed beside it."
                 )
             )
         }
