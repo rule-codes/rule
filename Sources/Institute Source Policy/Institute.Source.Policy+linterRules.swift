@@ -161,6 +161,7 @@ extension Institute.Source.Policy {
         "unsafe storage visibility",
         "untraited partial dependency",
         "untyped throws",
+        "upward layer edge",
         "unused package dependency",
         "variable named impl",
         "wrapper backing exposed",

@@ -40,10 +40,10 @@ extension Institute.Catalog.Test {
         }
     }
 
-    /// The rules that state nothing here, because no control of theirs gives a finding: two read a package on disk
+    /// The rules that state nothing here, because no control of theirs gives a finding: they read a package on disk
     /// and carry only a control with nothing to read.
     static let unstated: Swift::Set<Swift::String> = [
-        "conflicting dependency url", "target import edge",
+        "conflicting dependency url", "target import edge", "upward layer edge",
     ]
 
     /// The rules of swift-linter-rules that carry no control expecting a clean result, and so no example.

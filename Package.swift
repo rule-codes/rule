@@ -535,6 +535,7 @@ let linterRuleTargets: [Target] = [
         name: "Institute Linter Rule Manifest",
         dependencies: [
             .target(name: "Institute Model"),
+            .target(name: "Institute Repository Policy"),
             .product(name: "File System", package: "file-system"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Linter Rule Scope", package: "linter-rule"),
