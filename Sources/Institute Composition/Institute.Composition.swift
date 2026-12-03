@@ -18,33 +18,78 @@ extension Institute {
         /// The members, in the order of their names.
         public let members: [Member]
         public let traits: Traits
+        /// The members left out because two members declare a target of one name, and those that depend on them,
+        /// in the order they were left out.
+        public let departures: [Departure]
 
-        /// - Throws: `.configuration` when two members have one name, or two members declare a target of one name
-        ///   that is not a test target: SwiftPM allows one module of a name in a graph.
+        /// Two members that declare a target of one name, other than a test target, cannot both be in the graph:
+        /// SwiftPM allows one module of a name. One of them leaves, with every member that depends on it, directly
+        /// or not, since it would otherwise come by its address and declare the name again. While one package is
+        /// folded into another both are public for a while, so the one that leaves is the folded one: of two names
+        /// where one is the other with a suffix (`bit` and `bit-pattern`), the longer; else the one whose name
+        /// begins the target's name in lower case with hyphens (`predecessor` for "Predecessor Test Support"),
+        /// the longer if both do; else the later name.
+        ///
+        /// - Throws: `.configuration` when two checkouts have one name.
         public init(_ members: [Member], traits: Traits = .declared) throws(Institute.Error) {
-            let ordered = members.sorted { "\($0.name)" < "\($1.name)" }
-            var owners: [Target.Name: Package.Name] = [:]
-            var conflicts: [Swift.String] = []
-            for (index, member) in ordered.enumerated() {
-                if index > 0, ordered[index - 1].name == member.name {
-                    conflicts.append(
-                        "two checkouts are named \(member.name): \(ordered[index - 1].checkout.path) and \(member.checkout.path)"
-                    )
-                    continue
-                }
-                for target in member.manifest.targets where target.kind != .test {
-                    if let owner = owners[target.name] {
-                        conflicts.append("\(owner) and \(member.name) both declare the target \"\(target.name)\"")
-                    } else {
-                        owners[target.name] = member.name
-                    }
-                }
+            var ordered = members.sorted { "\($0.name)" < "\($1.name)" }
+            for index in ordered.indices.dropFirst() where ordered[index - 1].name == ordered[index].name {
+                throw .configuration(
+                    "two checkouts are named \(ordered[index].name): \(ordered[index - 1].checkout.path) and \(ordered[index].checkout.path)"
+                )
             }
-            guard conflicts.isEmpty else {
-                throw .configuration(conflicts.joined(separator: "\n"))
+            var departures: [Departure] = []
+            while let (kept, folded, target) = Self.clash(in: ordered) {
+                departures.append(
+                    .init(
+                        member: folded,
+                        state: .excepted,
+                        detail: "\(kept) also declares its target \"\(target)\"; \(folded) is left out"
+                    )
+                )
+                for dependent in Self.dependents(of: [folded], among: ordered) {
+                    departures.append(
+                        .init(
+                            member: dependent,
+                            state: .notbuilt,
+                            detail: "it depends on \(folded), which is left out: \(kept) also declares its target \"\(target)\""
+                        )
+                    )
+                }
+                let leaving = Swift.Set(departures.map { "\($0.member)" })
+                ordered.removeAll { leaving.contains("\($0.name)") }
             }
             self.members = ordered
             self.traits = traits
+            self.departures = departures
+        }
+
+        /// The first two members, in the order of their names, that declare a target of one name that is not a
+        /// test target: the one that stays, the one that leaves, and the name.
+        static func clash(in members: [Member]) -> (kept: Package.Name, folded: Package.Name, target: Target.Name)? {
+            var owners: [Target.Name: Package.Name] = [:]
+            for member in members {
+                for target in member.manifest.targets where target.kind != .test {
+                    guard let owner = owners[target.name] else {
+                        owners[target.name] = member.name
+                        continue
+                    }
+                    let folded = folded(owner, member.name, target: target.name)
+                    return (folded == owner ? member.name : owner, folded, target.name)
+                }
+            }
+            return nil
+        }
+
+        /// Of two members that declare one target, the one that is folded into the other. `later` follows `earlier`
+        /// in the order of names.
+        static func folded(_ earlier: Package.Name, _ later: Package.Name, target: Target.Name) -> Package.Name {
+            let (a, b) = ("\(earlier)", "\(later)")
+            if b.hasPrefix(a + "-") { return later }
+            if a.hasPrefix(b + "-") { return earlier }
+            let slug = "\(target)".lowercased().split(separator: " ").joined(separator: "-")
+            let begins = [earlier, later].filter { slug == "\($0)" || slug.hasPrefix("\($0)-") }
+            return begins.max { "\($0)".count < "\($1)".count } ?? later
         }
     }
 }

@@ -256,18 +256,36 @@ extension `Institute.Composition Tests`.Test.`Edge Case` {
         #expect(composition.addition(to: optics).contains("let renamed: Swift.Set<Swift.String> = []"))
     }
 
-    @Test func `two members with a library target of one name are refused, and both are named`() {
+    @Test func `of two members with a library target of one name the later leaves, with its dependents`() throws {
         var prisms = `Institute.Composition Tests`.prisms()
-        prisms.manifest = .init(
-            name: "prisms",
-            toolsVersion: prisms.manifest.toolsVersion,
-            targets: [.init(name: "Lens", kind: .regular)]
+        prisms.manifest = .init(name: "prisms", toolsVersion: prisms.manifest.toolsVersion, targets: [.init(name: "Lens", kind: .regular)])
+        var spectra = `Institute.Composition Tests`.prisms(depending: ["prisms"])
+        spectra.name = "spectra"
+        spectra.manifest = .init(
+            name: "spectra",
+            toolsVersion: spectra.manifest.toolsVersion,
+            dependencies: spectra.manifest.dependencies,
+            targets: [.init(name: "Spectrum", kind: .regular)]
         )
-        #expect {
-            _ = try Institute.Composition([`Institute.Composition Tests`.optics(), prisms])
-        } throws: { error in
-            "\(error)" == "optics and prisms both declare the target \"Lens\""
-        }
+        let composition = try Institute.Composition([spectra, prisms, `Institute.Composition Tests`.optics()])
+        #expect(composition.members.map(\.name) == ["optics"])
+        #expect(
+            composition.departures == [
+                .init(member: "prisms", state: .excepted, detail: "optics also declares its target \"Lens\"; prisms is left out"),
+                .init(
+                    member: "spectra",
+                    state: .notbuilt,
+                    detail: "it depends on prisms, which is left out: optics also declares its target \"Lens\""
+                ),
+            ]
+        )
+    }
+
+    @Test func `the folded member is the one with a suffix, or the one that begins the target's name`() {
+        #expect(Institute.Composition.folded("bit", "bit-pattern", target: "Bit") == "bit-pattern")
+        #expect(Institute.Composition.folded("lens", "predecessor", target: "Predecessor Test Support") == "predecessor")
+        #expect(Institute.Composition.folded("index", "ordinal", target: "Index Ordinal") == "index")
+        #expect(Institute.Composition.folded("alpha", "beta", target: "Shared") == "beta")
     }
 
     @Test func `two checkouts of one name are refused`() {

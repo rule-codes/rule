@@ -86,7 +86,10 @@ extension Institute.Application.Compose {
                 depends on it, and the rest is built again, at most --rounds times. It gives one result for each repository: its commit, the platform, its \
                 state (green, red, excepted, notbuilt or notrun), its first error and its number of tests. The \
                 results are written as JSON Lines to <directory>/results.jsonl and each run's output to \
-                <directory>/logs. The exit status is 0 when the package is written and, with --test, every \
+                <directory>/logs. Two repositories that declare one target name cannot both be in the \
+                package: the one folded into the other (the longer of two names where one is the other with a \
+                suffix, else the one whose name begins the target's name, else the later name) is left out with \
+                every repository that depends on it, and named. The exit status is 0 when the package is written and, with --test, every \
                 repository is green or excepted; 1 when one is not; 2 when the package could not be written.
                 """
         )
@@ -215,6 +218,9 @@ extension Institute.Application.Compose {
         }
         let composition = try Institute.Composition(members, traits: defaults ? .defaults : .declared)
         try await Self.blocking { () throws(Institute.Error) in try composition.write(into: directory) }
+        for departure in composition.departures {
+            print("left out: \(departure.member): \(departure.detail)")
+        }
         for member in composition.members {
             for target in member.omitted {
                 print("left out: the test target \"\(target.name)\" of \(member.name): --without-tests names the repository")

@@ -56,6 +56,11 @@ extension Institute.Application.Compose {
                 return member
             }
             let composition = try Institute.Composition(kept, traits: defaults ? .defaults : .declared)
+            for departure in composition.departures {
+                removed.insert("\(departure.member)")
+                guard let member = kept.first(where: { $0.name == departure.member }) else { continue }
+                say(member, departure.state, departure.detail)
+            }
             try await Self.blocking { () throws(Institute.Error) in try composition.write(into: directory) }
             let build = try await swift(
                 ["build", "--build-tests"] + configurationArguments,
