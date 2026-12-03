@@ -15,7 +15,8 @@ extension Institute.Repository.Policy.Manifest {
     }
 
     /// Package identities with distinct canonical locations across the
-    /// root manifests and `Package.resolved`. Repositories exempt from the
+    /// root manifests, the manifests of the package's graph and
+    /// `Package.resolved`. Repositories exempt from the
     /// identity rule have none. A `Package.resolved` that is not a resolved
     /// file throws rather than passing as having no pins.
     public func identityFindings(
@@ -23,7 +24,7 @@ extension Institute.Repository.Policy.Manifest {
     ) throws(Package.Manifest.Identity.Conflict.Error) -> [Package.Manifest.Identity.Conflict.Finding] {
         guard !Self.identityExempt(repository: repository) else { return [] }
         var entries: [Package.Manifest.Identity.Conflict.Entry] = []
-        for document in documents {
+        for document in documents + graph {
             entries += Package.Manifest.Identity.Conflict.entries(
                 in: document.source,
                 document: document.name

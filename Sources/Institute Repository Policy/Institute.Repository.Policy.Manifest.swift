@@ -10,10 +10,14 @@ extension Institute.Repository.Policy {
         public let documents: [Document]
         /// The root `Package.resolved` text, or `nil` when absent or unreadable.
         public let resolved: String?
+        /// The manifests of the rest of the package's graph: its path dependencies, followed, and every resolved
+        /// checkout under `.build/checkouts`, each named by its path relative to the root, sorted.
+        public let graph: [Document]
 
-        public init(documents: [Document], resolved: String?) {
+        public init(documents: [Document], resolved: String?, graph: [Document] = []) {
             self.documents = documents.sorted { $0.name < $1.name }
             self.resolved = resolved
+            self.graph = graph.sorted { $0.name < $1.name }
         }
     }
 }

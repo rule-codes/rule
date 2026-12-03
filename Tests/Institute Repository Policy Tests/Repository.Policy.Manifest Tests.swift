@@ -48,6 +48,56 @@ struct `Repository Policy Manifest Tests` {
     }
 
     @Test
+    func `one identity at two addresses anywhere in the graph is fatal`() throws {
+        let root = try Self.checkout(["Package.swift": Self.manifest(depending: "https://github.com/rule-codes/geometry")])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let checkout = root.appending(path: ".build/checkouts/performer")
+        try FileManager.default.createDirectory(at: checkout, withIntermediateDirectories: true)
+        try Data(Self.manifest(depending: "https://github.com/coenttb/geometry.git").utf8)
+            .write(to: checkout.appending(path: "Package.swift"))
+        let sibling = root.appending(path: "Nested/leaf")
+        try FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: true)
+        try Data(Self.manifest(depending: "https://github.com/rule-codes/geometry").utf8)
+            .write(to: sibling.appending(path: "Package.swift"))
+
+        let manifest = try Institute.Repository.Policy.Manifest.read(at: root.path)
+        let findings = try manifest.identityFindings(repository: "rule-codes/fixture")
+
+        #expect(manifest.graph.map(\.name) == [".build/checkouts/performer/Package.swift"])
+        #expect(findings.count == 1)
+        #expect(findings.first?.identity == "geometry")
+        #expect(findings.first?.disposition == .fatal)
+        #expect(findings.first?.entries.map(\.document).sorted() == [".build/checkouts/performer/Package.swift", "Package.swift"])
+    }
+
+    @Test
+    func `a path dependency's manifest is followed`() throws {
+        let root = try Self.checkout([
+            "Package.swift": """
+                // swift-tools-version: 6.0
+                import PackageDescription
+                let package = Package(
+                    name: "fixture-app",
+                    dependencies: [
+                        .package(name: "fixture", path: "Root"),
+                        .package(url: "https://github.com/rule-codes/geometry", branch: "main"),
+                    ]
+                )
+                """
+        ])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let dependency = root.appending(path: "Root")
+        try FileManager.default.createDirectory(at: dependency, withIntermediateDirectories: true)
+        try Data(Self.manifest(depending: "https://github.com/rule-codes/geometry-old").utf8)
+            .write(to: dependency.appending(path: "Package.swift"))
+
+        let manifest = try Institute.Repository.Policy.Manifest.read(at: root.path)
+
+        #expect(manifest.graph.map(\.name) == ["Root/Package.swift"])
+        #expect(try manifest.identityFindings(repository: "rule-codes/fixture").isEmpty)
+    }
+
+    @Test
     func `an unreadable root is refused`() {
         let missing = FileManager.default.temporaryDirectory
             .appending(path: "manifest-missing-\(UUID().uuidString)").path
