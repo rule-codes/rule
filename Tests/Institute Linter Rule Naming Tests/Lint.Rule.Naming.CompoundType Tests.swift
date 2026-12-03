@@ -347,6 +347,13 @@ extension `Lint.Rule Tests`.`compound type name Tests`.`Edge Case` {
     }
 
     @Test
+    func `brand token OpenAI is NOT flagged`() {
+        let source = "public enum OpenAI {}"
+        let findings = `Lint.Rule Tests`.`compound type name Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
     func `brand token IPv4 is NOT flagged`() {
         let source = "public enum IPv4 {}"
         let findings = `Lint.Rule Tests`.`compound type name Tests`.findings(in: source)

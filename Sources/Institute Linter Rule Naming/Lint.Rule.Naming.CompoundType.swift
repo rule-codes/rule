@@ -90,6 +90,7 @@ private let namingCompoundTypeBrandTokenCitations: [Swift::String: Swift::String
     "IPv6": "RFC 8200 — protocol-version orthography",
     "PostgreSQL": "postgresql.org brand orthography",
     "SQLite": "sqlite.org brand orthography",
+    "OpenAI": "openai.com brand orthography — `OpenAI.Chat.Completions` (openai-com-chat-completions)",
     "CloudKit": "Apple framework name (developer.apple.com/documentation/cloudkit)",
 ]
 

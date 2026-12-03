@@ -207,6 +207,18 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
             }
         }
     }
+
+    @Test
+    func `a package named for a publisher's domain declares the publisher's namespace`() {
+        let vendor = Institute.Repository.Coordinate(name: "openai-com-chat-completions", layer: .standards)
+        let file = "/workspace/openai-com-chat-completions/Sources/OpenAI Chat Completions/OpenAI.swift"
+        let rule = Lint.Rule.`top level type owner`(in: vendor)
+        #expect(rule.observe(Lint.Source.parsed(from: "public enum OpenAI {}", file: file), .warning).findings.isEmpty)
+        #expect(rule.observe(Lint.Source.parsed(from: "public enum Com {}", file: file), .warning).findings.count == 1)
+        for outcome in rule.outcomes() {
+            #expect(outcome.holds, "\(vendor.name): \(outcome)")
+        }
+    }
 }
 
 extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
@@ -218,6 +230,12 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
             (.init(name: "iso-9945", layer: .standards), "extension ISO {\n    public enum `9945` {}\n}", true),
             (.init(name: "rfc-3986", layer: .standards), "extension IETF.RFC {\n    public enum `3986` {}\n}", false),
             (.init(name: "github-standard", layer: .standards), "public enum GitHub {}", false),
+            (
+                .init(name: "openai-com-chat-completions", layer: .standards),
+                "extension OpenAI.Chat {\n    public enum Completions {}\n}", true
+            ),
+            (.init(name: "lettermint-co-api", layer: .standards), "extension Lettermint {\n    public enum API {}\n}", true),
+            (.init(name: "openai-com-chat-completions", layer: .standards), "public enum Zebra {}", false),
             (.init(name: "uri", layer: .compositions), "extension URI {\n    public struct Parser {}\n}", false),
             (.init(name: "processes", layer: .atoms), "public enum Process {}", false),
         ]

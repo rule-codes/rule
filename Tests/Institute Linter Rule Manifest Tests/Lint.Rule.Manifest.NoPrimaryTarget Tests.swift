@@ -20,6 +20,20 @@ extension `Lint.Rule Tests`.`no primary target Tests` {
 
 extension `Lint.Rule Tests`.`no primary target Tests`.Unit {
     @Test
+    func `a package named for a publisher's domain claims the document under the publisher`() {
+        let messages = `Lint.Rule Tests`.`no primary target Tests`.findings(
+            """
+            let package = Package(
+                name: "openai-com-chat-completions",
+                products: [.library(name: "OpenAI Chat Completions", targets: ["OpenAI Chat Completions"])],
+                targets: [.target(name: "OpenAI Chat Completions")]
+            )
+            """
+        )
+        #expect(messages.isEmpty)
+    }
+
+    @Test
     func `a product named for the package that holds a target of another name is found`() {
         let messages = `Lint.Rule Tests`.`no primary target Tests`.findings(
             """

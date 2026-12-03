@@ -38,9 +38,9 @@ extension ManifestGraph {
         }
     }
 
-    /// The concept the package's name claims, as `Package.Concept` reads it.
+    /// The concept the package's name claims, read in the vendor form where the name is in it.
     package var concept: Package.Concept? {
-        name.map { Package.Concept(Package.Name(_unchecked: $0)) }
+        name.map { manifestConcept(of: Package.Name(_unchecked: $0)) }
     }
 
     package func target(named name: Swift::String) -> Target? {

@@ -38,7 +38,7 @@ private func architectureTopLevelTypeOwnerControls(
 ) -> [Lint.Rule.Control] {
     let name = repository?.name ?? "swift-package"
     let root = "/workspace/\(name)"
-    let words = architecturePackageWords(of: Package.Name(_unchecked: name))
+    let words = architectureClaimWords(of: Package.Name(_unchecked: name))
     let owner = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
     let target = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
     guard let repository, (repository.layer ?? .control) != .control else {
@@ -125,9 +125,10 @@ private func architectureTopLevelTypeOwnerAllows(
     isProtocol: Swift::Bool,
     package: Swift::String
 ) -> Swift::Bool {
-    let owner = Package.Concept(Package.Name(_unchecked: package))
+    let owner = manifestConcept(of: Package.Name(_unchecked: package))
     let key = Package.Concept(type: [name])
     if key == owner { return true }
+    if let vendor = ManifestVendor(Package.Name(_unchecked: package)), vendor.isNamespace(name) { return true }
     guard isProtocol else { return false }
     for suffix in ["ing", "able"] where key.text.hasSuffix(suffix) {
         let stem = key.text.dropLast(suffix.count)
