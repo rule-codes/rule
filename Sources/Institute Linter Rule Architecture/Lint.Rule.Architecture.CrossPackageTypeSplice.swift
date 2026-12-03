@@ -230,6 +230,9 @@ private func architectureSpliceOwns(
         case "riscv":
             if rootKey == "riscv" || rootKey == "cpu" { return true }
 
+        case "fips":
+            if rootKey == "nist" || rootKey == "fips" { return true }
+
         default:
             break
         }
@@ -407,5 +410,5 @@ internal func architectureAuthority(words: [Swift::String]) -> Swift::String? {
 
 private let architectureAuthorities: Swift::Set<Swift::String> = [
     "whatwg", "w3c", "iso", "ietf", "iec", "ieee", "ecma", "incits", "bipm", "linux", "microsoft", "arm", "intel",
-    "riscv",
+    "riscv", "fips",
 ]

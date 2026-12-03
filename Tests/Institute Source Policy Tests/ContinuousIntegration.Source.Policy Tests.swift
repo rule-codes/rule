@@ -20,7 +20,7 @@ struct `Institute source policy` {
         #expect(!policy.swiftLint.contents.isEmpty)
         #expect("\(policy.swiftLint.path)" == ".swiftlint.yml")
         #expect(policy.swiftLintRules.count == 116)
-        #expect(policy.swiftLintRules.contains { $0.token == "typed_throws_required" })
+        #expect(policy.swiftLintRules.contains { $0.token == "no_existential_throws" })
         #expect(!policy.swiftLintRules.contains { $0.token == "custom_rules" })
         #expect(policy.bundles == [.primitives, .standards, .institute, .product])
         for platform in Institute.Source.Policy.Platform.allCases {

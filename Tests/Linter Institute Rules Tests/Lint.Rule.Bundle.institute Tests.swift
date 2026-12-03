@@ -26,7 +26,6 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "ad hoc box class",
     // Architecture pack (TX-A2, swift-compositions/swift-linter#44).
     "architecture foundation type",
-    "architecture import boundary",
     "architecture namespace shape",
     "associated type shadows namespace",
     "bare string dependency",
@@ -147,7 +146,6 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "throwing wrapper init",
     "try optional",
     "type transform placement",
-    "typealiased namespace bridge",
     "uint8 ascii extension",
     "uint8 conforms to byte protocol",
     "uint8 forwarder missing disfavored",

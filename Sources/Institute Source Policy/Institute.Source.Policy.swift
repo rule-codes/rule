@@ -143,7 +143,11 @@ extension Institute.Source {
                 ),
             ]
             self.bundles = Bundle.allCases
-            self.externallyStandardizedTargets = [.init("CSS")]
+            self.externallyStandardizedTargets = [
+                .init("CSS"),
+                .init("CSS HTML Rendering"),
+                .init("HTML Attributes Rendering"),
+            ]
             let linterID = Source_Profile::Source.Engine.ID("swift-linter")
             let swiftFormatID = Source_Profile::Source.Engine.ID("swift-format")
             self.negativeControls = [

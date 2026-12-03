@@ -192,120 +192,6 @@ inclusive_language:
 # one-liner regex catching a specific violation pattern from the institute's
 # code-surface / testing skills.
 custom_rules:
-  typed_throws_required:
-    name: "Typed Throws Required ([API-ERR-001])"
-    regex: '(?<!\bfunc provideScope\([^{}]{0,500})(?<!\bfunc encode\(to encoder:\s{0,100}(?:any\s{1,100})?Encoder\)\s{0,100})(?<!\binit\(from decoder:\s{0,100}(?:any\s{1,100})?Decoder\)\s{0,100})(?<!\bfunc expansion\([^{}]{0,500}\bin context:\s{0,100}(?:some|any)\s{1,100}MacroExpansionContext\s{0,100}\)\s{0,100})(?<!:\s{0,10}\([^()]{0,200}\)\s{0,10}(?:async\s{0,10})?)(?<!:\s{0,10}\([^()]{0,200}\)\s{0,10}(?:async\s{0,10})?throws\s{0,10}->\s{0,10}[A-Za-z_][A-Za-z0-9_]{0,60}\s{0,20}\)\s{0,10}(?:async\s{0,10})?)\bthrows\b\s*(?![\(:])'
-    message: "Throwing functions/methods/inits MUST use typed throws ([API-ERR-001]). Use 'throws(SomeError)' rather than untyped 'throws'."
-    severity: warning
-    match_kinds:
-      - keyword
-    # Tests legitimately use untyped throws: propagation through stdlib
-    # untyped-`rethrows` boundaries (e.g. `withUnsafeBytes`) makes a typed
-    # `throws(E)` not cleanly expressible, and [API-ERR-001] targets API
-    # surface, not test code (principal-confirmed 2026-06-02).
-    #
-    # `func provideScope(...)` declarations are exempted via a bounded
-    # negative lookbehind (ICU/NSRegularExpression requires an explicit
-    # upper bound on variable-length lookbehind quantifiers — unbounded
-    # `*`/`+` fails to compile): Apple's Testing.TestScoping.provideScope
-    # is declared with untyped `throws` upstream, so any conforming
-    # override is signature-forced and cannot express `throws(E)`. Mirrors
-    # the AST untyped-throws rule's TestScoping.provideScope allowlist.
-    # Does NOT cover non-`func` shapes (e.g. a stored `_provideScope`
-    # closure property or an init parameter named `provideScope`) — those
-    # still require a per-site shield.
-    #
-    # swift-institute/.github#219 (principal ruling, comment 5164746902,
-    # 2026-08-03) extends the same bounded-lookbehind technique to three
-    # more protocol-witness shapes whose untyped `throws` is dictated by
-    # a stdlib/SwiftSyntaxMacros protocol requirement, not by the
-    # conforming author: a `throws(E)` witness here must catch-and-wrap
-    # errors from the untyped container/macro-expansion APIs, and no
-    # caller can ever observe the typed error because the protocol
-    # erases it — ceremony, not a fix.
-    #   - stdlib `Encodable.encode(to:)`: `func encode(to encoder: Encoder)`
-    #     / `func encode(to encoder: any Encoder)` (both spellings are
-    #     live in the fleet — swift-standards/swift-domain-standard and
-    #     swift-standards/swift-emailaddress-standard use `any Encoder`;
-    #     swift-standards/swift-locale-standard and
-    #     swift-iso/swift-iso-15924 predate `any` and omit it).
-    #   - stdlib `Decodable.init(from:)`: `init(from decoder: Decoder)` /
-    #     `init(from decoder: any Decoder)` (same two spellings).
-    #   - SwiftSyntaxMacros witnesses (`MemberMacro`, `ExtensionMacro`,
-    #     `MemberAttributeMacro`, `AccessorMacro`, and siblings): every
-    #     role protocol names its requirement `static func expansion(...)`
-    #     and ends the parameter list `in context: some MacroExpansionContext`
-    #     (verified against swift-molecules/swift-copy-on-write's
-    #     `CoWMacro.swift`, the #219 red-A evidence) immediately before
-    #     the untyped `throws`.
-    # Each lookbehind anchors on the parameter's INTERNAL name
-    # (`encoder`/`decoder`/`context`) AND its stdlib/SwiftSyntaxMacros
-    # type, not just the external label — a same-named parameter typed
-    # against a DIFFERENT protocol (e.g. `to encoder: any Writable`,
-    # `from decoder: any JSONSource`) does not match the lookbehind text
-    # and the rule still fires, which is the discriminator [#219] rules
-    # on: ordinary `any <Protocol>`/untyped-`throws` API surface (e.g.
-    # swift-ietf/swift-rfc-3987's `URL+IRI.swift`) is unaffected.
-    #
-    # swift-institute/.github#260 (coordinator ruling, comment
-    # 5169948783, 2026-08-03) extends the same bounded-lookbehind family
-    # to the closure-passthrough rethrow shape: a `throws` function whose
-    # ONLY untyped-throws source is rethrowing a generic closure
-    # parameter's error alongside the function's own failures. Swift
-    # typed throws has no error-union type — `throws(E | F)` is
-    # inexpressible — so a function that must independently surface its
-    # own typed failures (e.g. `PoolError.timeout`) AND transparently
-    # propagate whatever a caller-supplied closure throws cannot express
-    # both under one `throws(E)` clause without an API-breaking wrapper
-    # error type. The stdlib itself uses untyped throws for exactly this
-    # shape (`withThrowingTaskGroup`, `withCheckedThrowingContinuation`).
-    # Witness: swift-compositions/swift-resource-pool `ResourcePool.
-    # withResource(timeout:_:)` (head 8ca28f8) —
-    #   public func withResource<T: Sendable>(
-    #     timeout: Duration = .seconds(30),
-    #     _ operation: (Resource) async throws -> T
-    #   ) async throws -> T
-    # Two lookbehinds cover the two `throws` occurrences this shape
-    # produces:
-    #   1. The closure PARAMETER's own declared `throws` (its function-
-    #      type annotation, e.g. `(Resource) async throws -> T`) is
-    #      always exempt when it is a labeled parameter's function type —
-    #      that `throws` describes what the closure TYPE accepts, not
-    #      the enclosing declaration's own error contract, and a caller-
-    #      supplied closure's error type is unconstrained by definition.
-    #      Anchor: `:` then a bounded `(...)` closure-parameter type then
-    #      optional `async`, immediately before `throws`.
-    #   2. The ENCLOSING function's own trailing `throws` (e.g. the
-    #      `) async throws -> T {` after the full parameter list) is
-    #      exempt ONLY when that same closure-parameter shape is the
-    #      LAST parameter in the list, i.e. immediately (modulo
-    #      whitespace) followed by the parameter list's closing `)` and
-    #      the function's own `async throws`. This is the conservative,
-    #      mechanically recognizable proxy for "the function's sole
-    #      untyped-throws source is the passthrough closure": if another
-    #      parameter follows the closure, or the closure is not
-    #      immediately adjacent to the outer `)`, the second lookbehind
-    #      does not match and the rule still fires (per-site
-    #      disable+REASON remains available for shapes this proxy
-    #      misses — under-matching is preferred to over-matching).
-    # Known limitation (documented, not hidden): this is a structural/
-    # textual match, not a data-flow analysis — a function whose last
-    # parameter happens to be a stored-not-called throwing closure (never
-    # actually invoked to produce the rethrow) matches the same shape and
-    # is also exempted. This mirrors the #219 precedent, which is
-    # likewise a signature-shape match, not a semantic one; the fleet
-    # surface this could over-match is a function accepting a trailing
-    # throwing closure it does not call, which is itself an unusual and
-    # narrow shape.
-    # Ruling conditions: an exempted declaration must document its error
-    # contract in its doc comment (which typed failures it throws itself,
-    # and that the closure's error is rethrown transparently) — the
-    # pattern already on `withResource` at resource-pool head 8ca28f8.
-    # Revisit trigger: this exemption is reviewed the day Swift ships an
-    # error-union or typed-rethrows capability; it exists because of the
-    # expressiveness gap, not despite it.
-    excluded:
-      - 'Tests/.*'
   no_xctest_import:
     name: "No XCTest Import ([TEST-001])"
     regex: '^[ \t]*(?:@[a-zA-Z_]+[ \t]+)*(?:public[ \t]+|package[ \t]+|internal[ \t]+|fileprivate[ \t]+|private[ \t]+)?(?:@testable[ \t]+)?import[ \t]+XCTest\b'
@@ -399,7 +285,7 @@ custom_rules:
     # symbol resolution) is the only way to distinguish the two cases
     # automatically; until then this stays a manual per-site judgment call.
     regex: '\b(?<!Swift\.)(?<!\.)(?<!::)(?<!struct )(?<!enum )(?<!class )(?<!actor )(?<!typealias )(?<!associatedtype )(?<!throws\()Error\b(?!\.)(?![ \t]*==)'
-    message: "Qualify bare 'Error' ([PLAT-ARCH-011]; user-confirmed 2026-05-05). Applies to generic constraints (`<E: Swift.Error>`), conformances (`: Swift.Error`), and any other reference. Avoids ambiguity with namespace-scoped Error types and is the institute's convention everywhere. If the bare 'Error' genuinely denotes the stdlib protocol, qualify as 'Swift.Error'. If it resolves to a local NESTED error type (e.g. a sibling-file `Outer.Inner.Error`), qualify with that type's actual path instead — qualifying those as 'Swift.Error' is semantically wrong and breaks typed-throws/error-producing call sites (see #136). Declaration sites (`struct/enum/class/actor/typealias/associatedtype Error: Swift.Error`) are exempt — that's [API-ERR-002]'s Nest.Name pattern. Backtick-quoted test function names and associated-type `Error ==` constraint positions are also exempt (§NOTES 2026-07-07)."
+    message: "Qualify bare 'Error' ([PLAT-ARCH-011]; user-confirmed 2026-05-05). Applies to generic constraints (`<E: Swift.Error>`), conformances (`: Swift.Error`), and any other reference. Avoids ambiguity with namespace-scoped Error types and is the institute's convention everywhere. If the bare 'Error' genuinely denotes the stdlib protocol, qualify as 'Swift.Error'. If it resolves to a local NESTED error type (e.g. a sibling-file `Outer.Inner.Error`), qualify with that type's actual path instead — qualifying those as 'Swift.Error' is semantically wrong and breaks typed-throws/error-producing call sites. Declaration sites (`struct/enum/class/actor/typealias/associatedtype Error: Swift.Error`) are exempt — that's [API-ERR-002]'s Nest.Name pattern. Backtick-quoted test function names and associated-type `Error ==` constraint positions are also exempt (§NOTES 2026-07-07)."
     severity: warning
     match_kinds:
       - typeidentifier
@@ -409,71 +295,12 @@ custom_rules:
   # rule the regex now mechanically enforces; corresponding skill prose
   # is trimmed in the same Wave 2b cycle. Disable a rule on a specific
   # line via `// swiftlint:disable:next <rule_name>  // reason: <citation>`.
-  no_try_optional:
-    name: "No try? — Silent Error Swallowing ([IMPL-108])"
-    regex: '\btry\?\s'
-    excluded_match_kinds: [string]
-    message: "try? silently discards typed errors. Use 'do throws(E) { try ... } catch { }' for explicit handling, or 'try!' if the precondition is provably guaranteed ([IMPL-108])."
-    severity: warning
-    excluded:
-      - 'Tests/.*'
   no_existential_throws:
     name: "No Existential Throws ([API-ERR-006])"
     regex: '\bthrows\(\s*any\s+Error\s*\)'
     excluded_match_kinds: [string]
     message: "Existential 'throws(any Error)' is forbidden. [API-ERR-001] requires typed throws and is non-negotiable. Make the containing type generic over the error type ([API-ERR-006])."
     severity: error
-  no_any_protocol_existential:
-    name: "No `any <Protocol>` Existential ([API-ERR-006] extension)"
-    # Decision 3 (Wave 2b authorization): extends [API-ERR-006] to ban
-    # `any <Protocol>` references in Sources/ generally — typed-throws
-    # discipline composes with general anti-existential discipline.
-    # `any Error` is already covered (and stricter) via `no_existential_throws`.
-    # Opt-out at deliberate dynamic-dispatch sites with:
-    #   // swiftlint:disable:next no_any_protocol_existential  // reason: <citation>
-    # No `match_kinds` filter — `any` is a contextual keyword, not an
-    # identifier; SwiftLint's `match_kinds` would exclude keyword tokens
-    # and the regex would never fire.
-    # excluded_match_kinds added 2026-07-02: comment/doccomment/string prose
-    # legitimately says "any <Word>" (e.g. swift-manifest-primitives
-    # Manifest.swift:31 "…or any L2/L3 type"); exclusion sidesteps the
-    # keyword-inclusion breakage above while keeping the regex unchanged.
-    #
-    # swift-institute/.github#219 (principal ruling, comment 5164746902,
-    # 2026-08-03): `any Encoder` / `any Decoder` in the exact stdlib
-    # `Encodable.encode(to:)` / `Decodable.init(from:)` witness parameter
-    # position are STRICTLY unavoidable — Swift does not permit a generic
-    # method to witness an existential-parameter protocol requirement, so
-    # there is no rewrite that removes the existential without breaking
-    # the conformance. Because the flagged text ("any Encoder"/"any
-    # Decoder") sits AHEAD of the match position rather than behind it,
-    # the exemption cannot be a plain bounded negative lookbehind (as
-    # `typed_throws_required` uses above); each exemption is instead one
-    # negative lookahead containing a nested bounded lookbehind — `(?!
-    # (?<=to encoder: )any Encoder\))` reads "fail the match iff this
-    # position is both preceded by the witness's parameter label AND
-    # immediately followed by its exact stdlib type + closing paren".
-    # Anchoring on the parameter's internal name AND its literal type
-    # means a same-named parameter typed against a different protocol
-    # (`to encoder: any Writable`, `from decoder: any JSONSource`) does
-    # not match either half and the rule still fires — required per
-    # [#219]'s near-miss discriminator. The SwiftSyntaxMacros witness
-    # class (#219 red-A evidence, verified against swift-foundations/
-    # swift-copy-on-write's `CoWMacro.swift`) uses `some
-    # MacroExpansionContext`, never `any`, so it needs no entry here —
-    # only `typed_throws_required` is extended for that class.
-    regex: '(?!(?<=\bto encoder:\s{0,100})any\s{1,100}Encoder\))(?!(?<=\bfrom decoder:\s{0,100})any\s{1,100}Decoder\))\bany\s+[A-Z][A-Za-z0-9_]*'
-    excluded_match_kinds:
-      - comment
-      - comment.mark
-      - comment.url
-      - doccomment
-      - doccomment.field
-      - string
-    message: "Existential `any <Protocol>` typically indicates dynamic dispatch the type system could express more precisely. Prefer generic constraints / typed throws / concrete types ([API-ERR-006] extension; Wave 2b decision 3). Opt out at deliberate sites with '// swiftlint:disable:next no_any_protocol_existential  // reason: <citation>'."
-    severity: warning
-    included:
-      - 'Sources/.*'
   no_tag_suffix_phantom:
     name: "No *Tag Suffix in Tagged Phantom Types ([API-NAME-010])"
     regex: 'Tagged<\s*\w+Tag\b'

@@ -18,6 +18,6 @@ struct `Institute source policy tests-only warnings` {
 
     @Test
     func `other rules stay errors under Tests`() {
-        #expect(!policy.reportsAsWarning(identifier: "typed_throws_required", path: "/work/repo/Tests/File.swift", root: "/work/repo"))
+        #expect(!policy.reportsAsWarning(identifier: "no_existential_throws", path: "/work/repo/Tests/File.swift", root: "/work/repo"))
     }
 }

@@ -147,6 +147,9 @@ extension Lint.Rule {
                 layer: .standards
             )
             #expect(Self.findings("extension SI {\n    public enum Zebra {}\n}", in: units) == 0)
+            let fips = Institute.Repository.Coordinate(name: "fips-186-5", layer: .standards)
+            #expect(Self.findings("extension NIST {\n    public enum Zebra {}\n}", in: fips) == 0)
+            #expect(Self.findings("extension FIPS {\n    public enum Zebra {}\n}", in: fips) == 0)
         }
 
         @Test func `the authority counts only at the standards layer`() {

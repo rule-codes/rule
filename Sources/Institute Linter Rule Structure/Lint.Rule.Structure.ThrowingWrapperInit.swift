@@ -20,6 +20,13 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "throwing wrapper init delegating to its own type",
+                source: "struct Domain { init(_ text: String) throws { try self.init(labels: text.split()) } "
+                    + "init(bytes: [UInt8]) throws { self = try Self(String(bytes)) } }",
+                path: "Sources/Structure Core/Domain.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "throwing wrapper init lax primitive",
                 source: "extension Int { init(_ value: Wrapper) throws { "
                     + "self = try UInt(value) } }",
@@ -46,7 +53,8 @@ internal let structureThrowingWrapperInitMessage: Swift::String =
     + "If the wrapper specializes to a stricter invariant than its base, the "
     + "wrapper's invariant is silently violable. Add the wrapper's validation "
     + "after the base-init call, or rewrite the init to validate the wrapper "
-    + "invariant directly."
+    + "invariant directly. An init that delegates to another init of its own type "
+    + "(`try self.init(…)`, `try Self(…)`) does not fire: that init's validation runs."
 
 @usableFromInline
 internal let structureThrowingWrapperInitLaxTypeAllowlist: Swift::Set<Swift::String> = [
@@ -189,9 +197,15 @@ internal final class StructureThrowingWrapperInitVisitor: SyntaxVisitor {
             return calleeIsConstructor(generic.expression)
         }
         if let member = expr.as(MemberAccessExprSyntax.self) {
+            if let base = member.base?.as(DeclReferenceExprSyntax.self),
+                ["self", "Self"].contains(base.baseName.text)
+            {
+                return false
+            }
             return member.declName.baseName.text == "init"
         }
         if let decl = expr.as(DeclReferenceExprSyntax.self) {
+            if decl.baseName.text == "Self" { return false }
             guard let first = decl.baseName.text.first else { return false }
             return first.isUppercase
         }

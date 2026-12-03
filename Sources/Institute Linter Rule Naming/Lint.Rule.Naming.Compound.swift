@@ -52,6 +52,26 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "compound identifier conformance extension witness",
+                source: "extension Ratio: FloatingPoint { public static var ulpOfOne: Ratio { .one } }",
+                path: "Sources/Naming Core/Ratio.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier marker conformance extension",
+                source: "extension Ratio: Sendable { public static var ulpOfOne: Ratio { .one } }",
+                path: "Sources/Naming Core/Ratio.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "compound identifier package protocol requirement",
+                source: "public protocol Layout { static var maxExponent: Int { get } }\n"
+                    + "public struct Wide {}\nextension Wide: Layout {}\n"
+                    + "extension Wide { public static var maxExponent: Int { 6 } }",
+                path: "Sources/Naming Core/Layout.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "compound identifier boolean prefix",
                 source: "public var isEmpty: Bool { false }",
                 path: "Sources/Naming Core/BooleanPrefix.swift",
@@ -63,7 +83,8 @@ extension Lint.Rule {
             let visitor = NamingCompoundVisitor(
                 source: source.file,
                 severity: severity,
-                converter: source.converter
+                converter: source.converter,
+                index: source.index
             )
             visitor.walk(source.tree)
             return visitor.matches
@@ -235,17 +256,63 @@ private let namingCompoundProtocolWitnessMethodCitations: [Swift::String: (citat
         ),
 ]
 
+/// Protocols whose requirements have no compound name: an extension that adds only these holds no witness
+/// the rule must spare.
+private let namingCompoundUnnamedRequirementProtocols: Swift::Set<Swift::String> = [
+    "Sendable", "Equatable", "Hashable", "Comparable", "Codable", "Encodable", "Decodable", "BitwiseCopyable",
+    "Copyable", "Escapable", "Error", "Identifiable", "CustomStringConvertible", "CustomDebugStringConvertible",
+]
+
 internal final class NamingCompoundVisitor: SyntaxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
+    let index: Lint.Source.Index
     var matches: [Diagnostic.Record] = []
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
+    init(
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter,
+        index: Lint.Source.Index
+    ) {
         self.source = source
         self.severity = severity
         self.converter = converter
+        self.index = index
         super.init(viewMode: .sourceAccurate)
+    }
+
+    /// A member whose name a protocol chose: it sits in an extension that adds a conformance with named
+    /// requirements, or its owner reaches a protocol of the package that requires the name. The name is
+    /// judged once, where the protocol declares it.
+    private func isWitness(_ name: Swift::String, _ node: Syntax) -> Swift::Bool {
+        var current = node.parent
+        while let candidate = current {
+            if let decl = candidate.as(ExtensionDeclSyntax.self) {
+                let conformances = Visitor.inheritanceLeaves(decl.inheritanceClause)
+                if conformances.contains(where: { !namingCompoundUnnamedRequirementProtocols.contains($0) }) {
+                    return true
+                }
+                return index.witnessesRequirement(named: name, on: decl.extendedType.trimmedDescription)
+            }
+            let owner: Swift::String? =
+                if let decl = candidate.as(StructDeclSyntax.self) {
+                    decl.name.text
+                } else if let decl = candidate.as(EnumDeclSyntax.self) {
+                    decl.name.text
+                } else if let decl = candidate.as(ClassDeclSyntax.self) {
+                    decl.name.text
+                } else if let decl = candidate.as(ActorDeclSyntax.self) {
+                    decl.name.text
+                } else {
+                    nil
+                }
+            if let owner { return index.witnessesRequirement(named: name, on: owner) }
+            if candidate.is(ProtocolDeclSyntax.self) { return false }
+            current = candidate.parent
+        }
+        return false
     }
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
@@ -283,6 +350,9 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
                 return .visitChildren
             }
         }
+        if isWitness(name, Syntax(node)) {
+            return .visitChildren
+        }
         emit(at: node.name.positionAfterSkippingLeadingTrivia)
         return .visitChildren
     }
@@ -316,6 +386,9 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
                 if !Naming.conformances(Syntax(node)).isEmpty {
                     continue
                 }
+            }
+            if isWitness(name, Syntax(node)) {
+                continue
             }
             emit(at: pattern.identifier.positionAfterSkippingLeadingTrivia)
         }

@@ -4,7 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import Testing
 
-@testable import Institute_Linter_Rule_Structure
+@testable import Institute_Linter_Rule_RawValue
 
 extension `Lint.Rule Tests` {
     @Suite

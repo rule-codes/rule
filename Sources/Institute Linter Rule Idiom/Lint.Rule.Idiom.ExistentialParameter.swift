@@ -43,6 +43,26 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "existential parameter decodable witness of a conformance in another file",
+                source: "extension Box { public init(from decoder: any Decoder) throws {} }",
+                path: "Sources/Idiom Consumer/Box+Decodable.swift",
+                expectation: .clean,
+                files: ["Sources/Idiom Consumer/Box.swift": "public struct Box: Decodable {}"]
+            ),
+            .init(
+                id: "existential parameter isolation",
+                source: "func run(isolation: isolated (any Actor)? = #isolation) async {}\n"
+                    + "func next(on actor: isolated any Actor) async {}",
+                path: "Sources/Idiom Consumer/Run.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "existential parameter objective-c protocol",
+                source: "func encode(into buffer: any MTLCommandBuffer, layer: any CAMetalDrawable) {}",
+                path: "Sources/Idiom Consumer/Encode.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "existential parameter test",
                 source: "func render(_ view: any View) {}",
                 path: "Tests/Idiom Consumer Tests/Render.swift",
@@ -57,7 +77,8 @@ extension Lint.Rule {
             let visitor = IdiomExistentialParameterVisitor(
                 source: source.file,
                 severity: severity,
-                converter: source.converter
+                converter: source.converter,
+                index: source.index
             )
             visitor.walk(source.tree)
             return visitor.matches
@@ -69,7 +90,10 @@ extension Lint.Rule {
 internal let idiomExistentialParameterMessage: Swift::String =
     "[existential parameter] [SOURCE-EXISTENTIAL-PARAMETER]: a parameter typed "
     + "`any P` boxes its argument and erases its type; take `some P` or a "
-    + "generic parameter instead. `any Error` is admitted."
+    + "generic parameter instead. `any Error` is admitted, and so are signatures the "
+    + "language or a protocol fixes: an `isolated` actor parameter, `init(from: any Decoder)` and "
+    + "`encode(to: any Encoder)` of a Codable type, and an Objective-C protocol of Apple's "
+    + "frameworks (`any MTLTexture`), whose value is a class reference and is not boxed."
 
 internal let idiomExistentialParameterNestedMessage: Swift::String =
     "[existential parameter] [SOURCE-EXISTENTIAL-PARAMETER]: `any P` inside a "
@@ -83,9 +107,16 @@ internal final class IdiomExistentialParameterVisitor: SyntaxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
+    let index: Lint.Source.Index
     var matches: [Diagnostic.Record] = []
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
+    init(
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter,
+        index: Lint.Source.Index
+    ) {
+        self.index = index
         self.source = source
         self.severity = severity
         self.converter = converter
@@ -93,7 +124,10 @@ internal final class IdiomExistentialParameterVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
-        guard !IdiomExistentialParameterCodableWitness.matches(node) else {
+        guard !IdiomExistentialParameterCodableWitness.matches(node, index: index) else {
+            return .visitChildren
+        }
+        if idiomExistentialParameterIsIsolated(node.type) {
             return .visitChildren
         }
         let finder = IdiomExistentialParameterFinder(viewMode: .sourceAccurate)
@@ -132,8 +166,30 @@ internal func idiomExistentialParameterUnwrapped(_ type: TypeSyntax) -> TypeSynt
     return type
 }
 
+/// An `isolated` parameter names the actor a call runs on; the language takes `any Actor` there.
+internal func idiomExistentialParameterIsIsolated(_ type: TypeSyntax) -> Bool {
+    guard let attributed = type.as(AttributedTypeSyntax.self) else { return false }
+    return attributed.specifiers.contains { specifier in
+        specifier.as(SimpleTypeSpecifierSyntax.self)?.specifier.tokenKind == .keyword(.isolated)
+    }
+}
+
+/// The prefixes of Apple's Objective-C framework protocols (`MTLTexture`, `CAMetalDrawable`): an existential
+/// of one is a class reference, not a box.
+internal let idiomExistentialParameterObjectiveCPrefixes: [Swift::String] = [
+    "MTL", "MTK", "CA", "NS", "UI", "CK", "AV", "WK",
+]
+
+internal func idiomExistentialParameterIsObjectiveCProtocol(_ constraint: Swift::String) -> Bool {
+    idiomExistentialParameterObjectiveCPrefixes.contains { prefix in
+        guard constraint.hasPrefix(prefix) else { return false }
+        let rest = constraint.dropFirst(prefix.count)
+        return rest.first?.isUppercase == true && rest.dropFirst().first?.isLowercase == true
+    }
+}
+
 internal enum IdiomExistentialParameterCodableWitness {
-    static func matches(_ parameter: FunctionParameterSyntax) -> Bool {
+    static func matches(_ parameter: FunctionParameterSyntax, index: Lint.Source.Index) -> Bool {
         guard let list = parameter.parent?.as(FunctionParameterListSyntax.self), list.count == 1,
             let signature = list.parent?.parent?.as(FunctionSignatureSyntax.self),
             let type = parameter.type.as(SomeOrAnyTypeSyntax.self),
@@ -146,16 +202,16 @@ internal enum IdiomExistentialParameterCodableWitness {
         return switch signature.parent {
         case let function? where function.as(FunctionDeclSyntax.self)?.name.text == "encode":
             label == "to" && ["Encoder", "Swift.Encoder", "Swift::Encoder"].contains(constraint)
-                && Self.conforms(function, to: "Encodable")
+                && Self.conforms(function, to: "Encodable", index: index)
         case let initializer? where initializer.is(InitializerDeclSyntax.self):
             label == "from" && ["Decoder", "Swift.Decoder", "Swift::Decoder"].contains(constraint)
-                && Self.conforms(initializer, to: "Decodable")
+                && Self.conforms(initializer, to: "Decodable", index: index)
         default:
             false
         }
     }
 
-    static func conforms(_ member: Syntax, to requirement: Swift::String) -> Bool {
+    static func conforms(_ member: Syntax, to requirement: Swift::String, index: Lint.Source.Index) -> Bool {
         let accepted: Set<Swift::String> = [
             requirement, "Swift.\(requirement)", "Swift::\(requirement)",
             "Codable", "Swift.Codable", "Swift::Codable",
@@ -169,9 +225,21 @@ internal enum IdiomExistentialParameterCodableWitness {
         else {
             return false
         }
-        return group.inheritanceClause?.inheritedTypes.contains {
-            accepted.contains($0.type.trimmedDescription)
-        } ?? false
+        if group.inheritanceClause?.inheritedTypes.contains(where: { accepted.contains($0.type.trimmedDescription) })
+            ?? false
+        {
+            return true
+        }
+        let owner: Swift::String? =
+            if let decl = group.as(ExtensionDeclSyntax.self) {
+                decl.extendedType.trimmedDescription
+            } else if let decl = group.asProtocol((any NamedDeclSyntax).self) {
+                decl.name.text
+            } else {
+                nil
+            }
+        guard let owner else { return false }
+        return !index.reachableProtocols(of: owner).isDisjoint(with: accepted)
     }
 }
 
@@ -181,7 +249,8 @@ internal final class IdiomExistentialParameterFinder: SyntaxVisitor {
     override func visit(_ node: SomeOrAnyTypeSyntax) -> SyntaxVisitorContinueKind {
         let constraint = node.constraint.trimmedDescription
         if node.someOrAnySpecifier.tokenKind == .keyword(.any),
-            constraint != "Error", constraint != "Swift.Error", constraint != "Swift::Error"
+            constraint != "Error", constraint != "Swift.Error", constraint != "Swift::Error",
+            !idiomExistentialParameterIsObjectiveCProtocol(constraint)
         {
             positions.append(node.positionAfterSkippingLeadingTrivia)
         }

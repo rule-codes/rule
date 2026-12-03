@@ -59,7 +59,6 @@ import Testing
     @Test func `a note is not counted, a warning and an error are`() {
         let counts = Ratchet.counts([
             Self.finding("namespace adoption typealias", .note),
-            Self.finding("typealiased namespace bridge", .note),
             Self.finding("comment in source", .warning),
             Self.finding("comment in source", .error),
         ])

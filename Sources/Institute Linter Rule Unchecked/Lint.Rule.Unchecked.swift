@@ -32,6 +32,15 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "unchecked call site own construction",
+                source: "extension IETF.RFC.Domain { public static let root = IETF.RFC.Domain(__unchecked: (), labels: []); "
+                    + "public init(_ text: String) throws { let labels = try Self.labels(text); "
+                    + "self = Domain(__unchecked: (), labels: labels) } }\n"
+                    + "struct Charset { static func parse(_ text: String) -> Charset { Charset(__unchecked: (), rawValue: text) } }",
+                path: "Sources/Unchecked Consumer/Domain.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "unchecked call site method label",
                 source: "func f() { buffer.take(__unchecked: index) }",
                 path: "Sources/Unchecked Consumer/MethodLabel.swift",
@@ -65,10 +74,11 @@ internal let uncheckedCallSiteMessage: Swift::String =
     + "(Tier 2) before resorting to `__unchecked:`. The [CONV-001] extension-init "
     + "bottom-out does NOT fire: a call sitting directly in an `extension` "
     + "initializer's body that constructs that extension's own type. "
+    + "Nor does a call that builds its own enclosing type's value anywhere in that "
+    + "type's declaration or extensions: the type validates its parts itself. "
     + "**Accept-as-warning** disposition (rule fires legitimately, leave the "
-    + "warning): a bottom-out spelled some other way — a nominal-type-body "
-    + "initializer, a private same-package factory function, or an extension init "
-    + "constructing a sibling type. Whether such a site is the sanctioned "
+    + "warning): a bottom-out spelled some other way — a private same-package "
+    + "factory function outside the type, or an init constructing a sibling type. Whether such a site is the sanctioned "
     + "bottom-out is package-level knowledge, not syntax; the warning is the "
     + "review signal. If this site is the typed-system "
     + "bottom-out outside the recognized shape, "
@@ -189,12 +199,44 @@ internal func uncheckedCalleeNames(
         return name == "Self" || name == owner
     }
     if let member = callee.as(MemberAccessExprSyntax.self) {
+        if member.declName.baseName.text == owner { return true }
         guard member.declName.baseName.text == "init" else { return false }
         guard let base = member.base else { return true }
         return uncheckedCalleeNames(owner, in: base)
             || base.as(DeclReferenceExprSyntax.self)?.baseName.text == "self"
     }
     return false
+}
+
+/// A call that builds the enclosing type's own value, from anywhere in that type's declaration or one of its
+/// extensions: the type validates its parts itself, so the bypass is its own bottom-out.
+internal func uncheckedIsOwnConstruction(
+    call: FunctionCallExprSyntax,
+    at node: Syntax
+) -> Swift::Bool {
+    var current: Syntax? = node.parent
+    while let candidate = current {
+        var owner: Swift::String?
+        if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
+            owner = uncheckedTypeNameTail(extensionDecl.extendedType.trimmedDescription)
+        } else if let decl = candidate.asProtocol((any NamedDeclSyntax).self),
+            candidate.is(StructDeclSyntax.self) || candidate.is(EnumDeclSyntax.self)
+                || candidate.is(ClassDeclSyntax.self) || candidate.is(ActorDeclSyntax.self)
+        {
+            owner = decl.name.text
+        }
+        if let owner {
+            return uncheckedCalleeNames(owner.trimmingBackticks, in: call.calledExpression)
+        }
+        current = candidate.parent
+    }
+    return false
+}
+
+extension Swift::String {
+    fileprivate var trimmingBackticks: Swift::String {
+        Swift::String(filter { $0 != "`" })
+    }
 }
 
 internal final class UncheckedVisitor: SyntaxVisitor {
@@ -224,6 +266,9 @@ internal final class UncheckedVisitor: SyntaxVisitor {
             return .visitChildren
         }
         if uncheckedIsOwnConstant(call: call, at: Syntax(node)) {
+            return .visitChildren
+        }
+        if uncheckedIsOwnConstruction(call: call, at: Syntax(node)) {
             return .visitChildren
         }
         let location = converter.location(for: label.positionAfterSkippingLeadingTrivia)

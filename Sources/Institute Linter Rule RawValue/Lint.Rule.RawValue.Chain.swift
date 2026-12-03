@@ -20,6 +20,13 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "chained rawvalue access raw-valued enum of the package",
+                source: "public enum Token: String { case keepAlive = \"keep-alive\" }\n"
+                    + "func spelling(_ token: Token) -> String { token.rawValue.lowercased() }",
+                path: "Sources/Raw Value Core/Token.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "chained rawvalue access string boundary",
                 source: #"let example = "value.rawValue.lowercased()""#,
                 path: "Tests/Raw Value Tests/ChainExample.swift",
@@ -31,7 +38,8 @@ extension Lint.Rule {
             let visitor = RawValueChainVisitor(
                 source: source.file,
                 severity: severity,
-                converter: source.converter
+                converter: source.converter,
+                index: source.index
             )
             visitor.walk(source.tree)
             return visitor.matches
@@ -46,19 +54,24 @@ private let chainedRawvalueAccessMessage: Swift::String =
     + "/ a typed accessor exposed by the wrapper, per [INFRA-103]. If the wrapper IS "
     + "what this site implements (typed-system bottom-out), escalate to supervisor and "
     + "apply `// swift-linter:disable:next chained rawvalue access` with a "
-    + "`// REASON: <citation>` continuation."
+    + "`// REASON: <citation>` continuation. An enum of the package with a raw type "
+    + "(`enum Token: String`) does not fire when the receiver is a parameter of that type or is "
+    + "named for it: its raw value is its spelling, not a wrapper's storage."
 
 internal final class RawValueChainVisitor: SyntaxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
+    let index: Lint.Source.Index
     var matches: [Diagnostic.Record] = []
 
     init(
         source: Source.File,
         severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
+        converter: SourceLocationConverter,
+        index: Lint.Source.Index
     ) {
+        self.index = index
         self.source = source
         self.severity = severity
         self.converter = converter
@@ -71,6 +84,11 @@ internal final class RawValueChainVisitor: SyntaxVisitor {
         guard let baseAccess = unwrapped.as(MemberAccessExprSyntax.self),
             baseAccess.declName.baseName.text == "rawValue"
         else { return .visitChildren }
+        if let receiver = baseAccess.base,
+            rawValueReceiverIsRawValuedEnum(receiver, at: Syntax(node), index: index)
+        {
+            return .visitChildren
+        }
         let token = node.declName.baseName
         let location = converter.location(for: token.positionAfterSkippingLeadingTrivia)
         matches.append(

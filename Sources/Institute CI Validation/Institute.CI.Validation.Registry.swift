@@ -15,12 +15,9 @@ extension Institute.CI.Validation {
     /// nothing else. Keep the list sorted by type name to make the
     /// conflict resolution mechanical.
     public enum Registry {
-        // swiftlint:disable:next no_any_protocol_existential - heterogeneous registry over the Validator protocol; deliberate dynamic dispatch, the [API-ERR-006]-extension opt-out class (Wave 2b decision 3)
         public static let validators: [any Validator] = [
             Readme(),
         ]
-
-        // swiftlint:disable no_any_protocol_existential - selects one member of the heterogeneous registry above; same [API-ERR-006]-extension opt-out (Wave 2b decision 3)
 
         /// The validator authoritative for a rule, or `nil` when the rule
         /// has no owner.
@@ -46,6 +43,5 @@ extension Institute.CI.Validation {
             rules.first { $0.rawValue.lowercased() == directory.lowercased() }
         }
 
-        // swiftlint:enable no_any_protocol_existential
     }
 }
