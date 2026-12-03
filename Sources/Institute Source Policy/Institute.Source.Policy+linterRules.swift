@@ -114,6 +114,7 @@ extension Institute.Source.Policy {
         "single type namespace",
         "single type per file",
         "sli literal",
+        "state split across await",
         "statement where expression fits",
         "stdlib forwarder outside sli",
         "stratum target",
