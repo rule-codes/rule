@@ -77,6 +77,24 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
 
 extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
     @Test
+    func `transferRepresentation witnessing Transferable is NOT flagged`() {
+        let source = """
+            extension Note: Transferable {
+                public static var transferRepresentation: some TransferRepresentation {
+                    CodableRepresentation(contentType: .json)
+                }
+            }
+            """
+        #expect(`Lint.Rule Tests`.`compound identifier Tests`.findings(in: source).isEmpty)
+    }
+
+    @Test
+    func `transferRepresentation without a conformance is flagged`() {
+        let source = "extension Note { public static var transferRepresentation: Int { 0 } }"
+        #expect(`Lint.Rule Tests`.`compound identifier Tests`.findings(in: source).count == 1)
+    }
+
+    @Test
     func `func open is NOT flagged`() {
         let source = "func open() {}"
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)

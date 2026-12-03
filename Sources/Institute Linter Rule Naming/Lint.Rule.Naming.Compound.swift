@@ -39,6 +39,19 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "compound identifier transferable witness",
+                source: "extension Note: Transferable { public static var transferRepresentation: some TransferRepresentation { "
+                    + "CodableRepresentation(contentType: .json) } }",
+                path: "Sources/Naming Core/Note.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier transferable name without conformance",
+                source: "extension Note { public static var transferRepresentation: Int { 0 } }",
+                path: "Sources/Naming Core/Note.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "compound identifier boolean prefix",
                 source: "public var isEmpty: Bool { false }",
                 path: "Sources/Naming Core/BooleanPrefix.swift",
@@ -196,6 +209,7 @@ private let namingCompoundProtocolWitnessMethodCitations: [Swift::String: (citat
     "liveValue": ("Dependency.Key.liveValue (swift-dependency)", true),
     "testValue": ("Dependency.Key.testValue (swift-dependency)", true),
     "previewValue": ("Dependency.Key.previewValue (swift-dependency)", true),
+    "transferRepresentation": ("CoreTransferable.Transferable.transferRepresentation", true),
     "displayName": ("Identity.OAuth.Provider.displayName", true),
     "requiresTokenStorage": ("Identity.OAuth.Provider.requiresTokenStorage", true),
     "supportsRefresh": ("Identity.OAuth.Provider.supportsRefresh", true),
