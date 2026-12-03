@@ -107,6 +107,7 @@ extension Lint.Rule.Bundle {
             .enable(.`isolation assumption`),
             .enable(.`retained self in task loop`),
             .enable(.`state split across await`),
+            .enable(.`default isolation`),
             .enable(.`unchecked try outside tests`),
             .enable(.`test target naming`),
             .enable(.`default trait`, severity: .error),

@@ -50,6 +50,7 @@ extension Institute.Source.Policy {
         "counter loop iteration",
         "dead case per platform",
         "declarative manifest",
+        "default isolation",
         "default trait",
         "detached task",
         "diagnostic message format",

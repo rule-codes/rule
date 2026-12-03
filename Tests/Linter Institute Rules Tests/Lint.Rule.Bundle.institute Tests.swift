@@ -87,6 +87,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "isolation assumption",
     "retained self in task loop",
     "state split across await",
+    "default isolation",
     "unchecked try outside tests",
     "test target naming",
     "default trait",
