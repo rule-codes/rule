@@ -1,0 +1,41 @@
+internal import SwiftSyntax
+
+/// Finds a product's own use of `NotificationCenter`: a post, a name defined, a distributed center, and an observer of
+/// a name that is not the platform's own.
+internal final class ProductNotificationVisitor: SyntaxVisitor {
+    var found: [(position: AbsolutePosition, text: Swift::String)] = []
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        let callee = node.calledExpression.trimmedDescription
+        let member = node.calledExpression.as(MemberAccessExprSyntax.self)
+        let method = member?.declName.baseName.text
+        let center = member?.base?.trimmedDescription.contains("NotificationCenter") ?? false
+        if ["Notification.Name", "NSNotification.Name", "Foundation.Notification.Name"].contains(callee) {
+            found.append((node.positionAfterSkippingLeadingTrivia, "a notification name of its own"))
+        } else if center, method == "post" {
+            found.append((node.positionAfterSkippingLeadingTrivia, "`NotificationCenter` to post"))
+        } else if center, ["addObserver", "notifications", "publisher"].contains(method ?? "") {
+            let name = node.arguments.first { ["forName", "named", "for"].contains($0.label?.text ?? "") }
+                ?? node.arguments.dropFirst().first { $0.label?.text == "name" }
+            if !(name.map { Self.system($0.expression) } ?? false) {
+                found.append((node.positionAfterSkippingLeadingTrivia, "`NotificationCenter` to observe"))
+            }
+        }
+        return .visitChildren
+    }
+
+    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        if node.baseName.text == "DistributedNotificationCenter" {
+            found.append((node.positionAfterSkippingLeadingTrivia, "`DistributedNotificationCenter`"))
+        }
+        return .visitChildren
+    }
+
+    /// Whether `expression` names the platform's own notification: a member of a type of the platform's frameworks
+    /// (`NS…`, `UI…`, `AV…`, `WK…`, `CK…`, `ProcessInfo`), or a member whose name starts that way.
+    static func system(_ expression: ExprSyntax) -> Swift::Bool {
+        let text = expression.trimmedDescription.drop { $0 == "." }
+        return ["NS", "UI", "AV", "WK", "CK", "ProcessInfo", "Notification.Name.NS", "Notification.Name.UI"]
+            .contains { text.hasPrefix($0) }
+    }
+}

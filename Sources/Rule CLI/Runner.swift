@@ -8,6 +8,7 @@ import Institute_Repository_Policy
 import Linter
 import Linter_Institute_Rules
 import Linter_Primitives_Rules
+import Linter_Product_Rules
 import Linter_Standards_Rules
 import Process
 
@@ -30,6 +31,7 @@ enum Runner {
         let bundles: [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]] = [
             "institute": Lint.Rule.Bundle.institute.located(in: repository),
             "primitives": Lint.Rule.Bundle.primitives.located(in: repository),
+            "product": Lint.Rule.Bundle.product.located(in: repository),
             "standards": Lint.Rule.Bundle.standards.located(in: repository),
         ]
         let arguments = [Swift.String](Swift.CommandLine.arguments.dropFirst())

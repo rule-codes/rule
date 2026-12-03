@@ -1,0 +1,26 @@
+import Institute_Linter_Rule_Product
+import Lint
+import Testing
+import Text
+
+@Suite
+struct `core import Tests` {
+    @Test
+    func `Foundation, a driver and the dependencies library in a core target are each flagged`() {
+        let findings = Lint.Rule.`core import`.findings(
+            "import Interface\nimport Foundation\n#if canImport(SQLite)\nimport SQLite\n#endif\nimport Dependencies\n",
+            at: "Sources/Census Remote/Remote.swift"
+        )
+        #expect(findings.map(\.location.line) == [2, 4, 6])
+        #expect(findings.first?.message.contains("`Census Remote` imports `Foundation`, Foundation") == true)
+    }
+
+    @Test
+    func `an implementation target and a leaf may import Foundation`() {
+        #expect(Lint.Rule.`core import`.findings("import Foundation", at: "Sources/Census Store/Store.swift").isEmpty)
+        #expect(
+            Lint.Rule.`core import`.observation("import Foundation", at: "census-app/Sources/Census Words/W.swift")
+                .applicability == .inapplicable
+        )
+    }
+}
