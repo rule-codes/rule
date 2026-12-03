@@ -29,10 +29,10 @@ extension `Lint.Rule Tests`.`canimport conditional Tests` {
 
 extension `Lint.Rule Tests`.`canimport conditional Tests`.Unit {
     @Test
-    func `canImport Darwin Kernel Standard is flagged`() {
+    func `canImport Apple Darwin is flagged`() {
         let source = """
-            #if canImport(Darwin_Kernel_Standard)
-            import Darwin_Kernel_Standard
+            #if canImport(Apple_Darwin)
+            import Apple_Darwin
             #endif
             """
         let findings = `Lint.Rule Tests`.`canimport conditional Tests`.findings(in: source)
@@ -252,7 +252,7 @@ extension `Lint.Rule Tests`.`canimport conditional Tests`.`Edge Case` {
     func `os check with multiple platforms is NOT flagged`() {
         let source = """
             #if os(macOS) || os(iOS) || os(tvOS)
-            import Darwin_Kernel_Standard
+            import Apple_Darwin
             #endif
             """
         let findings = `Lint.Rule Tests`.`canimport conditional Tests`.findings(in: source)

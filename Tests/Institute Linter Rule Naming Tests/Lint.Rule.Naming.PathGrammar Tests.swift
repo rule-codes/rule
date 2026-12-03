@@ -232,9 +232,9 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
 extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
     @Test
     func `a framework name is concatenated unless the rule is given it`() {
-        let parsed = Lint.Source.parsed(from: "struct A {}", file: "Sources/Reader SwiftUI/A.swift")
+        let parsed = Lint.Source.parsed(from: "struct A {}", file: "Sources/Reader ZebraKit/A.swift")
         #expect(!Lint.Rule.`path name grammar`.observe(parsed, .warning).findings.isEmpty)
-        #expect(Lint.Rule.`path name grammar`(words: ["SwiftUI"]).observe(parsed, .warning).findings.isEmpty)
+        #expect(Lint.Rule.`path name grammar`(words: ["ZebraKit"]).observe(parsed, .warning).findings.isEmpty)
     }
 
     @Test

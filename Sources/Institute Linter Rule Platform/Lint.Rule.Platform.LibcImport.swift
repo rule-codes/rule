@@ -62,7 +62,7 @@ private func platformLibcImportControls(
         ),
         .init(
             id: "libc import in composition kernel surface",
-            source: "public import Kernel\nimport ISO_9945_Core",
+            source: "public import Kernel\nimport ISO_9945",
             path: "\(root)/Sources/Kernel File/Kernel.Copy.swift",
             expectation: .clean
         ),

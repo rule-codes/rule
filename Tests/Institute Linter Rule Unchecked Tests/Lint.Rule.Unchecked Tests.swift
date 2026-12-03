@@ -148,7 +148,7 @@ extension `Lint.Rule Tests`.`unchecked call site Tests`.`Edge Case` {
     }
 
     @Test
-    func `self.init call site with __unchecked is flagged`() {
+    func `self.init call site with __unchecked is the type's own construction`() {
         let source = """
             struct Foo {
                 init(value: Int) {
@@ -158,7 +158,7 @@ extension `Lint.Rule Tests`.`unchecked call site Tests`.`Edge Case` {
             }
             """
         let findings = `Lint.Rule Tests`.`unchecked call site Tests`.findings(in: source)
-        #expect(findings.count == 1)
+        #expect(findings.isEmpty)
     }
 
     @Test
@@ -237,9 +237,9 @@ extension `Lint.Rule Tests`.`unchecked call site Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 
-    // Near-miss: a closure inside the extension init is ordinary code.
+    // A closure inside the type's own extension still builds the type's own value.
     @Test
-    func `__unchecked inside a closure nested in an extension init is still flagged`() {
+    func `__unchecked inside a closure nested in an extension init is the type's own construction`() {
         let source = """
             extension Cardinal {
                 public init(values: [Int]) {
@@ -248,14 +248,19 @@ extension `Lint.Rule Tests`.`unchecked call site Tests`.`Edge Case` {
             }
             """
         let findings = `Lint.Rule Tests`.`unchecked call site Tests`.findings(in: source)
-        #expect(findings.count == 1)
+        #expect(findings.isEmpty)
     }
 
-    // Near-miss: a plain function in the extension is not an initializer.
+    // A factory function in the type's own extension builds the type's own value.
     @Test
-    func `__unchecked in an extension function is still flagged`() {
+    func `__unchecked in an extension function is the type's own construction`() {
         let source = """
             extension Cardinal {
+                public static func make(_ value: Int) -> Cardinal {
+                    Cardinal(__unchecked: value)
+                }
+            }
+            extension Ordinal {
                 public static func make(_ value: Int) -> Cardinal {
                     Cardinal(__unchecked: value)
                 }

@@ -8,7 +8,7 @@ extension Lint.Rule {
         controls: [
             .init(
                 id: "canimport conditional platform module",
-                source: "#if canImport(Linux_Kernel)\nimport Linux_Kernel\n#endif",
+                source: "#if canImport(Linux)\nimport Linux\n#endif",
                 path: "Sources/Platform Core/LinuxAvailability.swift",
                 expectation: .findings(1)
             ),
@@ -20,7 +20,7 @@ extension Lint.Rule {
             ),
             .init(
                 id: "canimport conditional inside an os guard",
-                source: "#if os(Linux)\n#if canImport(Linux_Kernel)\nimport Linux_Kernel\n#endif\n#endif",
+                source: "#if os(Linux)\n#if canImport(Linux)\nimport Linux\n#endif\n#endif",
                 path: "Sources/Platform Core/Guarded.swift",
                 expectation: .clean
             ),
@@ -55,7 +55,7 @@ internal let platformPlatformConditionalMessage: Swift::String =
     + "(`#if canImport(Darwin) || canImport(Glibc) || canImport(Musl)`), "
     + "which is genuine module availability — `os(Linux)` cannot "
     + "distinguish Glibc from Musl. Institute platform-prefixed modules "
-    + "(`Darwin_Kernel_Standard` etc.) are the forbidden shape."
+    + "(`Apple_Darwin` etc.) are the forbidden shape."
 
 internal let platformPlatformConditionalCLibraryModules: Swift::Set<Swift::String> = [
     "Darwin",
@@ -75,6 +75,7 @@ internal let platformPlatformConditionalPlatformPrefixes: Swift::Set<Swift::Stri
 internal func platformPlatformConditionalIsPlatformModuleName(_ name: Swift::String) -> Swift::Bool {
     if platformPlatformConditionalCLibraryModules.contains(name) { return false }
     if platformPlatformConditionalPlatformPrefixes.contains(name) { return true }
+    if platformLayerImportForbiddenModules[name] != nil { return true }
     for prefix in platformPlatformConditionalPlatformPrefixes {
         if name.hasPrefix("\(prefix)_") { return true }
     }

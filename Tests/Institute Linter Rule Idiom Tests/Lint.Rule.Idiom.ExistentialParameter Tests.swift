@@ -117,7 +117,7 @@ extension `Lint.Rule Tests`.`existential parameter Tests`.`Edge Case` {
     }
 
     @Test
-    func `witness shapes are flagged without a Codable conformance on the enclosing declaration`() {
+    func `witness shapes are flagged without a Codable conformance on the type`() {
         let findings = `Lint.Rule Tests`.`existential parameter Tests`.findings(
             """
             extension Box {
@@ -132,7 +132,8 @@ extension `Lint.Rule Tests`.`existential parameter Tests`.`Edge Case` {
             func encode(to encoder: any Encoder) {}
             """
         )
-        #expect(findings.count == 4)
+        // `Box: Encodable` makes the first extension's `encode(to:)` a witness.
+        #expect(findings.count == 3)
     }
 
     @Test

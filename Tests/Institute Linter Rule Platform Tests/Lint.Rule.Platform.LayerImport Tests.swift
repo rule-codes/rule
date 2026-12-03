@@ -23,16 +23,16 @@ extension `Lint.Rule Tests`.`platform layer import Tests` {
         return Lint.Rule.`platform layer import`.observe(parsed, .warning).findings
     }
 
-    /// The eight forbidden modules, verbatim from the Python's
-    /// `PLATFORM_IMPORT_FORBIDDEN` mapping.
+    /// The forbidden modules: the primary targets of the platform packages (rule-codes/Issues#59).
     static let forbiddenModules: [String] = [
-        "Darwin_Kernel_Standard",
-        "Linux_Kernel_Standard",
-        "Windows_32_Core",
-        "ISO_9945_Core",
-        "Darwin_Kernel",
+        "Apple_Darwin",
         "Linux_Kernel",
+        "Microsoft_Windows_32",
+        "ISO_9945",
+        "Darwin_Kernel",
+        "Linux",
         "Windows_Kernel",
+        "POSIX",
         "POSIX_Kernel",
     ]
 }
@@ -84,7 +84,7 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
         // The first path component pulls in the module; the Python's regex
         // captures exactly that leading identifier.
         let findings = `Lint.Rule Tests`.`platform layer import Tests`.findings(
-            in: "import Darwin_Kernel_Standard.Something",
+            in: "import Apple_Darwin.Something",
             file: "Sources/Consumer/Client.swift"
         )
         #expect(findings.count == 1)
@@ -175,7 +175,7 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.`Edge Case` {
         // Exact match on the first path component, not a prefix test.
         let source = """
             import POSIX_Kernel_Helpers
-            import Darwin_Kernel_StandardKit
+            import Apple_DarwinKit
             """
         let findings = `Lint.Rule Tests`.`platform layer import Tests`.findings(
             in: source,
@@ -212,8 +212,8 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.`Platform-stack carve-
             "swift-kernel", "swift-cpu", "swift-darwin",
             "swift-linux", "swift-windows",
             // L2 spec (including the historical swift-windows-standard name)
-            "swift-iso-9945", "swift-darwin-standard", "swift-linux-standard",
-            "swift-windows-32", "swift-windows-standard",
+            "swift-iso-9945", "swift-apple-darwin", "swift-linux-kernel",
+            "swift-microsoft-windows-32", "swift-windows-standard",
             // L3-policy
             "swift-posix", "swift-darwin", "swift-linux", "swift-windows",
             // L3-unifier
@@ -223,7 +223,7 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.`Platform-stack carve-
             "swift-file-system",
         ] {
             let findings = `Lint.Rule Tests`.`platform layer import Tests`.findings(
-                in: "import Darwin_Kernel_Standard",
+                in: "import Apple_Darwin",
                 file: "\(package)/Sources/Some Target/File.swift"
             )
             #expect(findings.isEmpty, "expected no finding inside \(package)")
@@ -334,7 +334,7 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.`Platform-stack carve-
     func `a stack package named without swift- is exempt`() {
         for package in ["kernel", "iso-9945", "microsoft-windows-32", "file-system", "posix", "io"] {
             let findings = `Lint.Rule Tests`.`platform layer import Tests`.findings(
-                in: "import Darwin_Kernel_Standard",
+                in: "import Apple_Darwin",
                 file: "\(package)/Sources/Some Target/File.swift"
             )
             #expect(findings.isEmpty, "expected no finding inside \(package)")

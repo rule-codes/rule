@@ -19,7 +19,7 @@ struct `Institute source policy` {
         #expect("\(policy.swiftFormatRepair.path)" == ".swift-format-repair")
         #expect(!policy.swiftLint.contents.isEmpty)
         #expect("\(policy.swiftLint.path)" == ".swiftlint.yml")
-        #expect(policy.swiftLintRules.count == 116)
+        #expect(policy.swiftLintRules.count == 113)
         #expect(policy.swiftLintRules.contains { $0.token == "no_existential_throws" })
         #expect(!policy.swiftLintRules.contains { $0.token == "custom_rules" })
         #expect(policy.bundles == [.primitives, .standards, .institute, .product])
@@ -304,10 +304,10 @@ extension `Institute source policy` {
     func `adopted linter catalog preserves published bundle identities and profiles`() {
         let policy = Institute.Source.Policy.current
         let expected: [(Institute.Source.Bundle, Swift.Int, Swift.String)] = [
-            (.institute, 159, "27eea0422695d5868128466ffdbb2b7d035909723eaf4b17f4bc6ef96ddf363e"),
-            (.primitives, 162, "1b7d2d47599f7d249071d07b16a494ead3f763258b9e09758dbebce0bc80aed2"),
-            (.standards, 155, "914f7d0a63c34a887d5d5ab09e026cae1f55603b3ab116686007d8f0c9ae37e7"),
-            (.product, 170, "d248716081a56e5286948465a12369065c493e20424b9b0fe3314045c92ab16d"),
+            (.institute, 157, "fe6df47d0cc4b63a6ff6ddcec7aefd475948046d68099bc2de6f0ceea5c76871"),
+            (.primitives, 160, "f517405682aaa488fe20ae43ec3b3b2fa5bf6cdd87cb0998f2f637fbf975f396"),
+            (.standards, 153, "b095e826f511ba3bc10d20d399d500b6c532a648f084d870fbf42330a1e0aa38"),
+            (.product, 168, "2604d4c9c6f96fda54907a530359473c51b39f29e6381cd98d3357b752d507c1"),
         ]
         for (bundle, count, digest) in expected {
             let rules = policy.linterRules(for: bundle)

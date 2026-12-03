@@ -432,8 +432,8 @@ extension `Lint.Rule Tests`.`compound type name Tests`.`Edge Case` {
 extension `Lint.Rule Tests`.`compound type name Tests`.`Edge Case` {
     @Test
     func `a framework name is compound unless the rule is given it`() {
-        let parsed = Lint.Source.parsed(from: "public enum SwiftUI {}", file: "Sources/Core/SwiftUI.swift")
+        let parsed = Lint.Source.parsed(from: "public enum ZebraKit {}", file: "Sources/Core/ZebraKit.swift")
         #expect(Lint.Rule.`compound type name`.observe(parsed, .warning).findings.count == 1)
-        #expect(Lint.Rule.`compound type name`(words: ["SwiftUI"]).observe(parsed, .warning).findings.isEmpty)
+        #expect(Lint.Rule.`compound type name`(words: ["ZebraKit"]).observe(parsed, .warning).findings.isEmpty)
     }
 }

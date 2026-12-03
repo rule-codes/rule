@@ -322,11 +322,11 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
     @Test
     func `a framework name is concatenated unless the rule is given it`() {
         let parsed = Lint.Source.parsed(
-            from: #"let package = Package(name: "reader", targets: [.target(name: "Reader SwiftUI")])"#,
+            from: #"let package = Package(name: "reader", targets: [.target(name: "Reader ZebraKit")])"#,
             file: "Package.swift"
         )
         #expect(!Lint.Rule.`manifest naming grammar`.observe(parsed, .warning).findings.isEmpty)
-        #expect(Lint.Rule.`manifest naming grammar`(words: ["SwiftUI"]).observe(parsed, .warning).findings.isEmpty)
+        #expect(Lint.Rule.`manifest naming grammar`(words: ["ZebraKit"]).observe(parsed, .warning).findings.isEmpty)
     }
 
     @Test(arguments: ["SQLite Shims", "SQLite Data CloudKit"])

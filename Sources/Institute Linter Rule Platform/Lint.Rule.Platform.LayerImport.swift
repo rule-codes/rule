@@ -20,49 +20,49 @@ extension Lint.Rule {
             ),
             .init(
                 id: "platform layer import iso 9945 utility namespace",
-                source: "public import ISO_9945_Core\npublic import ISO_9945_Utility\nlet name: ISO_9945.Utility.Name? = nil",
+                source: "public import ISO_9945\npublic import ISO_9945_Utility\nlet name: ISO_9945.Utility.Name? = nil",
                 path: "Sources/Consumer Core/UtilityImport.swift",
                 expectation: .clean
             ),
             .init(
                 id: "platform layer import iso 9945 glob namespace",
-                source: "public import ISO_9945_Core\npublic import ISO_9945_Glob\nlet glob = ISO_9945.Glob.self",
+                source: "public import ISO_9945\npublic import ISO_9945_Glob\nlet glob = ISO_9945.Glob.self",
                 path: "Sources/Consumer Core/GlobImport.swift",
                 expectation: .clean
             ),
             .init(
                 id: "platform layer import iso 9945 incidental kernel text",
-                source: "public import ISO_9945_Core\npublic import ISO_9945_Utility\n// ISO_9945.Kernel is not used here\nlet note = \"ISO_9945.Kernel\"\nlet name: ISO_9945.Utility.Name? = nil",
+                source: "public import ISO_9945\npublic import ISO_9945_Utility\n// ISO_9945.Kernel is not used here\nlet note = \"ISO_9945.Kernel\"\nlet name: ISO_9945.Utility.Name? = nil",
                 path: "Sources/Consumer Core/IncidentalText.swift",
                 expectation: .clean
             ),
             .init(
                 id: "platform layer import iso 9945 kernel use",
-                source: "public import ISO_9945_Core\npublic import ISO_9945_Utility\nlet kernel: ISO_9945.Kernel? = nil",
+                source: "public import ISO_9945\npublic import ISO_9945_Utility\nlet kernel: ISO_9945.Kernel? = nil",
                 path: "Sources/Consumer Core/KernelUse.swift",
                 expectation: .findings(1)
             ),
             .init(
                 id: "platform layer import iso 9945 kernel use with whitespace",
-                source: "public import ISO_9945_Core\npublic import ISO_9945_Utility\nlet name: ISO_9945.Utility.Name? = nil\nlet kernel = ISO_9945\n    .Kernel.self",
+                source: "public import ISO_9945\npublic import ISO_9945_Utility\nlet name: ISO_9945.Utility.Name? = nil\nlet kernel = ISO_9945\n    .Kernel.self",
                 path: "Sources/Consumer Core/KernelWhitespace.swift",
                 expectation: .findings(1)
             ),
             .init(
                 id: "platform layer import iso 9945 kernel use with module selector",
-                source: "public import ISO_9945_Core\npublic import ISO_9945_Utility\nlet kernel: ISO_9945_Core::ISO_9945.Kernel? = nil",
+                source: "public import ISO_9945\npublic import ISO_9945_Utility\nlet kernel: ISO_9945::ISO_9945.Kernel? = nil",
                 path: "Sources/Consumer Core/KernelSelector.swift",
                 expectation: .findings(1)
             ),
             .init(
                 id: "platform layer import iso 9945 utility import without use",
-                source: "public import ISO_9945_Core\npublic import ISO_9945_Utility\nlet value = 1",
+                source: "public import ISO_9945\npublic import ISO_9945_Utility\nlet value = 1",
                 path: "Sources/Consumer Core/UnusedUtility.swift",
                 expectation: .findings(1)
             ),
             .init(
                 id: "platform layer import iso 9945 unrelated core member",
-                source: "public import ISO_9945_Core\npublic import ISO_9945_Utility\nlet name: ISO_9945.Utility.Name? = nil\nlet other: ISO_9945.Errno? = nil",
+                source: "public import ISO_9945\npublic import ISO_9945_Utility\nlet name: ISO_9945.Utility.Name? = nil\nlet other: ISO_9945.Errno? = nil",
                 path: "Sources/Consumer Core/UnrelatedCore.swift",
                 expectation: .findings(1)
             ),
@@ -108,26 +108,27 @@ internal let platformLayerImportMessage: Swift::String =
     "[platform layer import] [PLAT-ARCH-008]: non-platform-stack source "
     + "imports a platform-specific L2-spec or L3-policy module directly. "
     + "Consumers MUST import the L3-unifier surface (`import Kernel`, "
-    + "`import IO`, etc.), never `Darwin_Kernel_Standard`, "
-    + "`Linux_Kernel_Standard`, `Windows_32_Core`, `ISO_9945_Core`, "
-    + "`Darwin_Kernel`, `Linux_Kernel`, `Windows_Kernel` or `POSIX_Kernel`. "
+    + "`import IO`, etc.), never `Apple_Darwin`, "
+    + "`Linux_Kernel`, `Microsoft_Windows_32`, `ISO_9945`, "
+    + "`Darwin_Kernel`, `Linux`, `Windows_Kernel`, `POSIX` or `POSIX_Kernel`. "
     + "The platform stack (L1 platform primitives, L2 spec, L3-policy, "
     + "L3-unifier, `swift-file-system`) exists precisely so the rest of the "
     + "ecosystem doesn't need these imports."
 
 internal let platformLayerImportForbiddenModules: [Swift::String: Swift::String] = [
-    "Darwin_Kernel_Standard": "swift-darwin-standard",
-    "Linux_Kernel_Standard": "swift-linux-standard",
-    "Windows_32_Core": "swift-windows-32",
-    "ISO_9945_Core": "swift-iso-9945",
-    "Darwin_Kernel": "swift-darwin",
-    "Linux_Kernel": "swift-linux",
-    "Windows_Kernel": "swift-windows",
-    "POSIX_Kernel": "swift-posix",
+    "Apple_Darwin": "apple-darwin",
+    "Linux_Kernel": "linux-kernel",
+    "Microsoft_Windows_32": "microsoft-windows-32",
+    "ISO_9945": "iso-9945",
+    "Darwin_Kernel": "darwin",
+    "Linux": "linux",
+    "Windows_Kernel": "windows",
+    "POSIX": "posix",
+    "POSIX_Kernel": "posix",
 ]
 
 /// The platform stack's packages by their names without `swift-`: a folder of that name, or of that name with
-/// `swift-` before it, is one of them. `microsoft-windows-32` is the new name of `swift-windows-32`.
+/// `swift-` before it, is one of them. 
 internal let platformLayerImportPlatformStackPackages: Swift::Set<Swift::String> = [
     "kernel",
     "cpu",
@@ -135,9 +136,8 @@ internal let platformLayerImportPlatformStackPackages: Swift::Set<Swift::String>
     "linux",
     "windows",
     "iso-9945",
-    "darwin-standard",
-    "linux-standard",
-    "windows-32",
+    "apple-darwin",
+    "linux-kernel",
     "microsoft-windows-32",
     "windows-standard",
     "posix",
@@ -202,7 +202,7 @@ internal func platformLayerImportSpecNamespaceExemption(
         && members.allSatisfy { member in
             platformLayerImportSpecNamespaceModules[member].map { imports.contains($0) } ?? false
         }
-    return specUse ? ["ISO_9945_Core"] : []
+    return specUse ? ["ISO_9945"] : []
 }
 
 internal final class PlatformLayerImportCollector: SyntaxVisitor {

@@ -168,7 +168,7 @@ extension `Lint.Rule Tests`.`throwing wrapper init Tests`.`Edge Case` {
         let source = """
             struct Wrapper {
                 init(_ raw: Int) throws {
-                    try self.init(base: raw)
+                    self.base = try Base(raw)
                 }
             }
             """
@@ -176,5 +176,18 @@ extension `Lint.Rule Tests`.`throwing wrapper init Tests`.`Edge Case` {
         // Institute wrapper struct (not on the lax allowlist) — the
         // rule's premise applies and the init should still fire.
         #expect(findings.count == 1)
+    }
+
+    @Test
+    func `throwing init delegating to its own type is not flagged`() {
+        let source = """
+            struct Wrapper {
+                init(_ raw: Int) throws {
+                    try self.init(base: raw)
+                }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`throwing wrapper init Tests`.findings(in: source)
+        #expect(findings.isEmpty)
     }
 }
