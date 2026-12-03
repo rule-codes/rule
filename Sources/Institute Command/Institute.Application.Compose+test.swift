@@ -22,7 +22,8 @@ extension Institute.Application.Compose {
         #endif
     }
 
-    /// Writes the composition, builds it, and runs the tests of each member alone; one result for each member.
+    /// Writes the composition, builds it, and runs the tests of each member alone; one result for each member,
+    /// or for each that `--with-tests` names when it names one.
     ///
     /// The build goes in rounds. A member whose tests do not compile stays without its tests; a member whose
     /// sources do not compile leaves the composition with every member that depends on it; and the rest is
@@ -33,11 +34,19 @@ extension Institute.Application.Compose {
         in directory: File.Directory
     ) async throws(Institute.Error) -> [Institute.Composition.Result] {
         let logs = "\(directory.path)/logs"
+        let earlier = try Self.path(logs)
+        if File.System.Stat.exists(at: earlier) {
+            do throws(File.System.Delete.Error) {
+                try File.System.Delete.delete(at: earlier, recursive: true)
+            } catch {
+                throw .filesystem("cannot remove the logs of an earlier run, \(logs): \(error)")
+            }
+        }
         try Self.make(logs)
         let platform = platform.isEmpty ? Self.platformName : platform
         var results: [Swift.String: Institute.Composition.Result] = [:]
         func say(_ member: Institute.Composition.Member, _ state: Institute.Composition.Result.State, _ detail: Swift.String, tests: Swift.Int? = nil) {
-            guard results["\(member.name)"] == nil else { return }
+            guard results["\(member.name)"] == nil, tested.isEmpty || tested.contains("\(member.name)") else { return }
             results["\(member.name)"] = .init(
                 name: member.name, sha: Self.sha(of: member), platform: platform, state: state, detail: detail, tests: tests
             )

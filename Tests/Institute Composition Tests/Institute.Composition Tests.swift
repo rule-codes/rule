@@ -256,6 +256,15 @@ extension `Institute.Composition Tests`.Test.`Edge Case` {
         #expect(composition.addition(to: optics).contains("let renamed: Swift.Set<Swift.String> = []"))
     }
 
+    @Test func `with some members' tests asked for, only theirs are kept, and --without-tests still leaves one out`() {
+        let tested = Institute.Composition.Member.tested
+        #expect(tested("optics", [], []))
+        #expect(!tested("optics", ["optics"], []))
+        #expect(tested("optics", [], ["optics"]))
+        #expect(!tested("prisms", [], ["optics"]))
+        #expect(!tested("optics", ["optics"], ["optics"]))
+    }
+
     @Test func `of two members with a library target of one name the later leaves, with its dependents`() throws {
         var prisms = `Institute.Composition Tests`.prisms()
         prisms.manifest = .init(name: "prisms", toolsVersion: prisms.manifest.toolsVersion, targets: [.init(name: "Lens", kind: .regular)])

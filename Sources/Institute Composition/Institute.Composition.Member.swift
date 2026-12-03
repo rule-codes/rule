@@ -78,6 +78,12 @@ extension Institute.Composition.Member {
         manifest.targets.contains { $0.kind == .regular }
     }
 
+    /// Whether the tests of the member named `name` are part of the composition: not when `without` names it, and,
+    /// when `with` names any member, only when it names this one.
+    public static func tested(_ name: Package.Name, without: [Swift.String], with: [Swift.String]) -> Swift.Bool {
+        !without.contains("\(name)") && (with.isEmpty || with.contains("\(name)"))
+    }
+
     /// The test targets that the composition does not carry over: all of them when the member is not tested.
     public var omitted: [Package.Manifest.Target] {
         tested ? [] : manifest.targets.filter { $0.kind == .test }
