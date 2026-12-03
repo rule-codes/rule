@@ -22,6 +22,21 @@ extension `Lint.Rule Tests` {
             #expect(Self.findings("func f() async throws { try await other.Task.sleep(for: .seconds(1)) }") == 0)
         }
 
+        @Test func `Task.yield in a test and in plain sources is a finding`() {
+            let test = "Tests/Poller Tests/Poll Tests.swift"
+            #expect(Self.findings("@Test func f() async { await Task.yield() }", file: test) == 1)
+            #expect(Self.findings("@Test func f() async { for _ in 0..<10 { await Task.yield() } }", file: test) == 1)
+            #expect(Self.findings("func settle() async { await Task.yield() }") == 1)
+            #expect(Self.findings("struct S: AsyncIteratorProtocol { func f() async { await Task.yield() } }", file: test) == 1)
+        }
+
+        @Test func `Task.yield in an async sequence, iterator or executor implementation is not`() {
+            #expect(Self.findings("struct S: AsyncSequence { func f() async { await Task.yield() } }") == 0)
+            #expect(Self.findings("extension S.Iterator: AsyncIteratorProtocol { mutating func next() async -> Int? { await Task.yield(); return nil } }") == 0)
+            #expect(Self.findings("final class E: SerialExecutor { func run() async { await Task.yield() } }") == 0)
+            #expect(Self.findings("@Test func f() async { await store.send(.x).value }", file: "Tests/Poller Tests/Poll Tests.swift") == 0)
+        }
+
         @Test func `the rule's controls hold`() {
             for outcome in Lint.Rule.`task sleep`.outcomes() { #expect(outcome.holds, "\(outcome)") }
         }
