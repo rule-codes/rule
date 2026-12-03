@@ -1,9 +1,9 @@
-internal import Lint
+package import Lint
 internal import Package
 internal import SwiftSyntax
 
 /// Whether `source` is the manifest at the root of the linted package, not one nested in a folder of it.
-internal func manifestIsRootManifest(_ source: borrowing Lint.Source.Parsed) -> Swift::Bool {
+package func manifestIsRootManifest(_ source: borrowing Lint.Source.Parsed) -> Swift::Bool {
     !ManifestPackageSources.relative(source).contains("/")
 }
 

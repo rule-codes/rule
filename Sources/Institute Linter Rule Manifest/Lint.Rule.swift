@@ -6,8 +6,8 @@ extension Lint.Rule {
     /// I7: in a package with a primary target, a target outside the primary target's closure takes a product from a
     /// package the closure does not reach only under a trait condition, one trait per such target, named for the
     /// peer when the target is glue to one package. A macro's declarations, its macro target and its implementation
-    /// share one trait. While rule-codes/toolchain-issues#1 is open, a target whose source is gated by that trait meets
-    /// the rule with an unconditional product dependency. Not judged here: that a trait of a target that is glue to
+    /// share one trait. While rule-codes/toolchain-issues#1 is open, a target meets the rule by gating its source with
+    /// that trait and keeping its product dependency unconditional (`trait conditional product dependency`). Not judged here: that a trait of a target that is glue to
     /// several packages, or to none, is named for the target's role.
     public static let `untraited partial dependency` = Lint.Rule(
         id: "untraited partial dependency",

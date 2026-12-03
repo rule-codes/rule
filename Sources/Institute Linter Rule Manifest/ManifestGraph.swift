@@ -7,10 +7,16 @@ package import SwiftSyntax
 /// are resolved; a shape that cannot be read is named in `unhandledSourceShape`.
 package struct ManifestGraph: Sendable {
     package var name: Swift::String?
-    var namePosition: AbsolutePosition?
+    package var namePosition: AbsolutePosition?
     package var products: [Product] = []
+    /// The executable products, which `products` (the libraries) leaves out.
+    package var executables: [Product] = []
     package var targets: [Target] = []
     package var traits: [Swift::String] = []
+    /// The package dependencies the manifest declares.
+    package var dependencies: [Dependency] = []
+    /// The packages a `.plugin(name:package:)` names, lowercased.
+    package var pluginPackages: Swift::Set<Swift::String> = []
     var unhandledSourceShape: Swift::String?
 
     package init() {}
@@ -42,13 +48,13 @@ extension ManifestGraph {
     }
 
     /// The regular target whose name claims the concept the package's name claims.
-    var primaryTarget: Target? {
+    package var primaryTarget: Target? {
         guard let concept else { return nil }
         return targets.first { $0.kind == .regular && Package.Concept(type: [$0.name]) == concept }
     }
 
     /// The library product whose name claims the concept the package's name claims.
-    var primaryProduct: Product? {
+    package var primaryProduct: Product? {
         guard let concept else { return nil }
         return products.first { Package.Concept(type: [$0.name]) == concept }
     }
@@ -91,7 +97,7 @@ extension ManifestGraph {
             for edge in macro.edges {
                 if case .target(let target) = edge.reference { members.insert(target) }
             }
-            for target in targets where target.edges.contains(where: { $0.reference == .target(macro.name) }) {
+            for target in targets where target.kind != .test && target.edges.contains(where: { $0.reference == .target(macro.name) }) {
                 members.insert(target.name)
             }
             if members.contains(name) { group.formUnion(members) }

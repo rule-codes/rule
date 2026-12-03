@@ -53,8 +53,9 @@ internal func manifestUntraitedPartialDependencyFindings(
                     use.edge.position,
                     manifestUntraitedPartialDependencyStatement
                         + " `\(target.name)` takes `\(use.package)` without one, and `\(primary.name)` and the targets "
-                        + "it reaches do not take `\(use.package)`; gate it with `condition: .when(traits: [...])`, or, "
-                        + "while rule-codes/toolchain-issues#1 is open, gate the target's source with `#if` that trait. "
+                        + "it reaches do not take `\(use.package)`. While rule-codes/toolchain-issues#1 is open, gate the "
+                        + "target's source with `#if` that trait and keep the product dependency unconditional "
+                        + "(`trait conditional product dependency`); once it is fixed, `condition: .when(traits: [...])`. "
                         + "SwiftPM ignores the product filter (`ENABLE_TARGET_BASED_DEPENDENCY_RESOLUTION` is compiled "
                         + "out in `Manifest.dependenciesRequired`), so every consumer of any product of this package "
                         + "resolves and loads the dependency; only a trait condition that is switched off keeps it out "

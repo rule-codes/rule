@@ -44,12 +44,22 @@ internal final class ManifestGraphVisitor: SyntaxVisitor {
                 graph.traits = traits.elements.compactMap { trait($0.expression) }
             }
         }
+        if let member = node.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil {
+            if member.declName.baseName.text == "package" { recordDependency(node) }
+            if member.declName.baseName.text == "plugin",
+                let package = node.arguments.first(where: { $0.label?.text == "package" }).flatMap({ quietlyResolved($0.expression) })
+            {
+                graph.pluginPackages.insert(package.lowercased())
+            }
+        }
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
             !isNestedInsideDependenciesArgument(Syntax(node))
         else { return .visitChildren }
         let calleeName = member.declName.baseName.text
         if calleeName == "library" {
             recordProduct(node)
+        } else if calleeName == "executable" {
+            recordProduct(node, executable: true)
         } else if let kind = manifestGraphTargetFactories[calleeName] {
             recordTarget(node, kind: kind)
         }
@@ -99,7 +109,7 @@ extension ManifestGraphVisitor {
         )
     }
 
-    private func recordProduct(_ node: FunctionCallExprSyntax) {
+    private func recordProduct(_ node: FunctionCallExprSyntax, executable: Swift::Bool = false) {
         guard let nameArgument = node.arguments.first(where: { $0.label?.text == "name" }),
             let name = resolved(nameArgument.expression),
             let targetsArgument = node.arguments.first(where: { $0.label?.text == "targets" })
@@ -110,13 +120,16 @@ extension ManifestGraphVisitor {
                 ?? "computed product targets '\(targetsArgument.expression.trimmedDescription)'"
             return
         }
-        graph.products.append(
-            .init(
-                name: name,
-                targets: array.elements.compactMap { resolved($0.expression) },
-                position: nameArgument.expression.positionAfterSkippingLeadingTrivia
-            )
+        let product = ManifestGraph.Product(
+            name: name,
+            targets: array.elements.compactMap { resolved($0.expression) },
+            position: nameArgument.expression.positionAfterSkippingLeadingTrivia,
+            dynamic: node.arguments.contains { argument in
+                argument.label?.text == "type"
+                    && argument.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "dynamic"
+            }
         )
+        if executable { graph.executables.append(product) } else { graph.products.append(product) }
     }
 
     private func recordTarget(_ node: FunctionCallExprSyntax, kind: ManifestGraph.Kind) {
@@ -124,7 +137,10 @@ extension ManifestGraphVisitor {
             let name = resolved(nameArgument.expression)
         else { return }
         var edges: [ManifestGraph.Edge] = []
-        for argument in node.arguments where argument.label?.text == "dependencies" && kind != .test {
+        for argument in node.arguments where argument.label?.text == "dependencies" {
+            // A test target's edges are read where they can be, and never make the manifest unmeasured.
+            let shape = unhandledSourceShape
+            defer { if kind == .test { unhandledSourceShape = shape } }
             guard let array = argument.expression.as(ArrayExprSyntax.self) else {
                 unhandledSourceShape =
                     unhandledSourceShape
@@ -144,9 +160,35 @@ extension ManifestGraphVisitor {
                 kind: kind,
                 path: path,
                 position: nameArgument.expression.positionAfterSkippingLeadingTrivia,
-                edges: edges
+                edges: edges,
+                c: kind == .other && calleeName(node) == "systemLibrary"
+                    || node.arguments.contains { argument in
+                        ["publicHeadersPath", "cSettings", "cxxSettings"].contains(argument.label?.text ?? "")
+                    }
             )
         )
+    }
+
+    private func recordDependency(_ node: FunctionCallExprSyntax) {
+        let address = node.arguments.first { ["url", "path", "id"].contains($0.label?.text ?? "") }
+        guard let address, let text = quietlyResolved(address.expression) else { return }
+        var last = Swift::String(text.split(separator: "/").last ?? "")
+        if address.label?.text == "id" { last = Swift::String(text.split(separator: ".").last ?? "") }
+        if last.hasSuffix(".git") { last.removeLast(4) }
+        graph.dependencies.append(
+            .init(
+                identity: last.lowercased(),
+                name: node.arguments.first { $0.label?.text == "name" }.flatMap { quietlyResolved($0.expression) }?
+                    .lowercased(),
+                path: address.label?.text == "path" ? text : nil,
+                traits: node.arguments.contains { $0.label?.text == "traits" },
+                position: node.positionAfterSkippingLeadingTrivia
+            )
+        )
+    }
+
+    private func calleeName(_ node: FunctionCallExprSyntax) -> Swift::String? {
+        node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
     }
 
     private func edges(_ expression: ExprSyntax, visited: Swift::Set<Swift::String>) -> [ManifestGraph.Edge] {

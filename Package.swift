@@ -560,6 +560,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Institute Model"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Institute Linter Rule Manifest"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),

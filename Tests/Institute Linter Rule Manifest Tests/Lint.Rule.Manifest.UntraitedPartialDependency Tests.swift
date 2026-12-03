@@ -56,7 +56,7 @@ extension `Lint.Rule Tests`.`untraited partial dependency Tests`.Unit {
         #expect(observation.findings[0].message.hasPrefix(`Lint.Rule Tests`.`untraited partial dependency Tests`.statement))
         #expect(
             observation.findings[0].message.contains(
-                "`Owner Glob` takes `swift-glob` without one, and `Owner` and the targets it reaches do not take `swift-glob`;"
+                "`Owner Glob` takes `swift-glob` without one, and `Owner` and the targets it reaches do not take `swift-glob`."
             )
         )
         #expect(observation.findings[0].message.contains("ENABLE_TARGET_BASED_DEPENDENCY_RESOLUTION"))

@@ -7,6 +7,9 @@ extension ManifestGraph {
         package let path: Swift::String?
         package let position: AbsolutePosition
         package var edges: [Edge]
+        /// Whether the manifest declares the target as C: a system library, or a target with `publicHeadersPath`,
+        /// `cSettings` or `cxxSettings`.
+        package var c: Swift::Bool = false
     }
 }
 

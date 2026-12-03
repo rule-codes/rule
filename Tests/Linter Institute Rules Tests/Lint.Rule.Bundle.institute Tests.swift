@@ -167,6 +167,11 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "for loop in result builder",
     "unsafe storage visibility",
     "suppression reason required",
+    "platform framework import",
+    "test support dependency",
+    "target kind",
+    "unused package dependency",
+    "trait conditional product dependency",
 ]
 
 /// Rule ids declared in the package that are deliberately NOT enabled in

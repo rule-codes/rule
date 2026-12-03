@@ -159,5 +159,10 @@ extension Lint.Rule.Bundle {
             .enable(.`chained rawvalue access`),
             .enable(.`tagged extension public init`),
             .enable(.`tagged unchecked with typed alternative`),
+            .enable(.`trait conditional product dependency`),
+            .enable(.`unused package dependency`),
+            .enable(.`target kind`),
+            .enable(.`test support dependency`),
+            .enable(.`platform framework import`),
         ]
 }

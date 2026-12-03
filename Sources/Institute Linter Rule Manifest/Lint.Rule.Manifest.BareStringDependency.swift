@@ -67,7 +67,7 @@ extension Lint.Rule {
 }
 
 @usableFromInline
-internal func manifestIsPackageManifest(
+package func manifestIsPackageManifest(
     _ filePath: Swift::String,
     path: Swift::String,
     text: Swift::String
