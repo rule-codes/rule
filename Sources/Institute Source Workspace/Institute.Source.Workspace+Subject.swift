@@ -2,7 +2,7 @@ internal import Byte
 internal import FIPS_180_4
 import File_System
 public import GitHub_Standard
-public import Git_Foundation
+public import Git
 public import Institute_Model
 internal import Institute_Source_Policy
 internal import SPM_Standard

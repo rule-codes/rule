@@ -1,6 +1,6 @@
 import File_System
 import GitHub_Standard
-import Git_Foundation
+import Git
 import Institute_Model
 import Institute_Source_Workspace
 import Source_Measurement

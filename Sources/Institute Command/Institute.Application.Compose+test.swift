@@ -1,6 +1,6 @@
 import Either
 import File_System
-import Git_Foundation
+import Git
 import Institute_Composition
 public import Institute_Model
 import JSON

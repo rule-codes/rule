@@ -1,5 +1,5 @@
 import Foundation
-import Git_Foundation
+import Git
 
 /// Foundation-only file and path operations for the Testing files of this
 /// target: String paths, byte arrays and String indices in and out, the
