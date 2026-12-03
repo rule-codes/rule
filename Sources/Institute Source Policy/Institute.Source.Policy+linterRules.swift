@@ -144,6 +144,7 @@ extension Institute.Source.Policy {
         "unchecked sendable revalidation anchor",
         "unchecked sendable without reason",
         "unchecked try outside tests",
+        "unconditional unchecked sendable",
         "undeclared module import",
         "unification typealias",
         "unknown default",

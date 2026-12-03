@@ -103,6 +103,7 @@ extension Lint.Rule.Bundle {
             .enable(.`detached task`),
             .enable(.`discarded task`),
             .enable(.`unchecked sendable without reason`),
+            .enable(.`unconditional unchecked sendable`),
             .enable(.`unchecked try outside tests`),
             .enable(.`test target naming`),
             .enable(.`default trait`, severity: .error),
