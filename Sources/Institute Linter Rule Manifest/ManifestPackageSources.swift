@@ -70,6 +70,12 @@ extension ManifestPackageSources {
         return sources
     }
 
+    /// The graph of the manifest at `root`, read without the package's sources: for a checkout of a dependency.
+    package static func graph(root: Swift::String) -> ManifestGraph? {
+        if let hit = cache.withLock({ $0[root] }) { return hit.graph }
+        return Lint.Scope.File.text(at: root + "/Package.swift").map { ManifestGraph(tree: Parser.parse(source: $0)) }
+    }
+
     /// The path of `source` relative to its package root, written with `/` and without `.` components.
     package static func relative(_ source: borrowing Lint.Source.Parsed) -> Swift::String {
         source.path.underlying.split(separator: "/", omittingEmptySubsequences: true).filter { $0 != "." }

@@ -1,13 +1,16 @@
 internal import Institute_Linter_Rule_Manifest
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
     /// R3, R5, R6, G4: a package nested in a product's repository (a leaf) exists only for a heavy set, so its manifest
     /// links at least one heavy package; and its folder and its package share the repository's name, dots as hyphens,
     /// plus `-app`, `-server`, `-film` or `-cli`. The repository's name is the one the leaf gives its root in
-    /// `.package(name: "<repository>", path: "..")`. Not judged here: that a leaf names no repository that depends on
-    /// its root and no second product, and that no manifest names a leaf's product (SwiftPM refuses that by itself).
+    /// `.package(name: "<repository>", path: "..")`. A leaf names no repository that depends on its root, so no
+    /// second product: such a dependency is found in its checkout, under the leaf's or the root's `.build/checkouts`
+    /// or beside the repository, and one that is not checked out is not judged. That a leaf names its root alone by
+    /// path is `path dependency`. Not judged: that no manifest names a leaf's product, which SwiftPM refuses.
     public static let `nested package` = Lint.Rule(
         id: "nested package",
         default: .warning,
@@ -49,9 +52,12 @@ extension Lint.Rule {
         observe: { source, severity in
             let relative = ManifestPackageSources.relative(source).split(separator: "/").map(Swift::String.init)
             let folder = relative.count >= 2 ? relative[relative.count - 2] : nil
+            let root = productRepositoryRoot(source)
             return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "nested package") { graph in
                 guard let folder else { return nil }
+                let leaf = root.map { $0 + "/" + relative.dropLast().joined(separator: "/") }
                 return productNestedPackageFindings(graph, folder: folder)
+                    + productNestedPackageDependentFindings(graph, root: root, leaf: leaf)
             }
         }
     )
@@ -103,6 +109,40 @@ internal func productNestedPackageFindings(
         )
     }
     return findings
+}
+
+/// The folder of the repository that holds `source`: its absolute root, or the working directory when the linter reads
+/// it as `./<path>`.
+private func productRepositoryRoot(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
+    if let root = Lint.Scope.File.root(of: source) { return root }
+    let file = Swift::String(source.file.filePath.map { $0 == "\\" ? "/" : $0 })
+    let relative = ManifestPackageSources.relative(source)
+    guard !relative.isEmpty, file == "./" + relative else { return nil }
+    return "."
+}
+
+/// The findings for the dependencies of a leaf that depend on its root, read from their checkouts.
+internal func productNestedPackageDependentFindings(
+    _ graph: ManifestGraph,
+    root: Swift::String?,
+    leaf: Swift::String?
+) -> [(position: AbsolutePosition, message: Swift::String)] {
+    guard let root, let leaf, let repository = graph.dependencies.first(where: { $0.path == ".." })?.name else {
+        return []
+    }
+    return graph.dependencies.compactMap { dependency in
+        guard dependency.path == nil else { return nil }
+        let checkouts = [leaf + "/.build/checkouts/", root + "/.build/checkouts/", root + "/../"]
+        guard let other = checkouts.lazy.compactMap({ ManifestPackageSources.graph(root: $0 + dependency.identity) }).first,
+            other.dependencies.contains(where: { $0.identity == repository || $0.name == repository })
+        else { return nil }
+        return (
+            dependency.position,
+            "[nested package] [R6]: a leaf names no repository that depends on its root, and so no second product. "
+                + "`\(dependency.identity)` depends on `\(repository)`; compose the two in a host repository "
+                + "(`<organisation>-host`), which links both roots."
+        )
+    }
 }
 
 extension Swift::String {

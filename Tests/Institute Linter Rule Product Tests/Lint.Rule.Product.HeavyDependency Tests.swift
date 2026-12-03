@@ -40,4 +40,41 @@ struct `heavy dependency Tests` {
         )
         #expect(observation.applicability == .inapplicable)
     }
+
+    @Test
+    func `test support in a shipped root target is flagged, in a test support target it is not`() {
+        let findings = Lint.Rule.`heavy dependency`.findings(
+            """
+            let package = Package(
+                name: "nl.census",
+                targets: [
+                    .target(name: "NL Census", dependencies: [.product(name: "Census Test Support", package: "census")]),
+                    .target(name: "NL Census Site", dependencies: ["NL Census Test Support"]),
+                    .target(name: "NL Census Test Support", dependencies: [.product(name: "Census Test Support", package: "census")]),
+                    .testTarget(name: "NL Census Tests", dependencies: ["NL Census Test Support"]),
+                ]
+            )
+            """,
+            at: "Package.swift"
+        )
+        #expect(findings.map(\.location.line) == [4, 5])
+        #expect(findings.last?.message.contains("`NL Census Site` links `NL Census Test Support`") == true)
+    }
+
+    @Test
+    func `every package of the nio and hummingbird families is heavy`() {
+        let findings = Lint.Rule.`heavy dependency`.findings(
+            """
+            let package = Package(
+                name: "census",
+                targets: [
+                    .target(name: "Census Mail", dependencies: [.product(name: "NIOIMAP", package: "swift-nio-imap")]),
+                    .target(name: "Census Socket", dependencies: [.product(name: "HummingbirdWSClient", package: "hummingbird-websocket-client")]),
+                ]
+            )
+            """,
+            at: "Package.swift"
+        )
+        #expect(findings.count == 2)
+    }
 }

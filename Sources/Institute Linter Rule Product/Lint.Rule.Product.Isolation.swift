@@ -4,9 +4,9 @@ internal import SwiftSyntax
 
 extension Lint.Rule {
     /// IS1: in a product's manifest (a root, a leaf, a host repository) `.defaultIsolation(MainActor.self)` sits only
-    /// on an app leaf's UI targets (`SwiftUI`, `App`, `Intents`) and their tests; every target enables
-    /// `NonisolatedNonsendingByDefault` and `InferIsolatedConformances`; and the package states
-    /// `swiftLanguageModes: [.v6]`. A setting in a `for target in package.targets` loop whose only condition is the
+    /// on an app leaf's UI targets (`SwiftUI`, `App`, `Intents`) and their tests, so in a nested package and never in
+    /// a root manifest; every target enables `NonisolatedNonsendingByDefault` and `InferIsolatedConformances`; and the
+    /// package states `swiftLanguageModes: [.v6]`. A setting in a `for target in package.targets` loop whose only condition is the
     /// target's type holds for every target.
     public static let `product isolation` = Lint.Rule(
         id: "product isolation",
@@ -42,6 +42,17 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "product isolation on an app-named root target",
+                source: "let package = Package(name: \"census\", targets: [.target(name: \"Census App\", "
+                    + "swiftSettings: [.defaultIsolation(MainActor.self)])], swiftLanguageModes: [.v6])\n"
+                    + "for target in package.targets where ![.system, .binary, .plugin, .macro].contains(target.type) {\n"
+                    + "    target.swiftSettings = (target.swiftSettings ?? []) + [\n"
+                    + "        .enableUpcomingFeature(\"NonisolatedNonsendingByDefault\"),\n"
+                    + "        .enableUpcomingFeature(\"InferIsolatedConformances\"),\n    ]\n}\n",
+                path: "Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "product isolation outside manifest",
                 source: "let setting = SwiftSetting.defaultIsolation(MainActor.self)",
                 path: "Sources/Fixture/Fixture.swift",
@@ -52,8 +63,9 @@ extension Lint.Rule {
         observe: { source, severity in
             let settings = ProductSettingsVisitor(viewMode: .sourceAccurate)
             settings.walk(source.tree)
+            let leaf = !manifestIsRootManifest(source)
             return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "product isolation") {
-                productIsolationFindings($0, settings: settings)
+                productIsolationFindings($0, settings: settings, leaf: leaf)
             }
         }
     )
@@ -61,7 +73,8 @@ extension Lint.Rule {
 
 internal func productIsolationFindings(
     _ graph: ManifestGraph,
-    settings: ProductSettingsVisitor
+    settings: ProductSettingsVisitor,
+    leaf: Swift::Bool
 ) -> [(position: AbsolutePosition, message: Swift::String)] {
     let statement =
         "[product isolation] [IS1]: every target of a product is Swift 6 mode with `NonisolatedNonsendingByDefault` "
@@ -73,7 +86,7 @@ internal func productIsolationFindings(
     }
     for target in graph.targets where target.kind != .macro && target.kind != .other {
         let own = settings.targets[target.name] ?? ProductSettingsVisitor.Settings()
-        let interface = productIsInterfaceTarget(target.name)
+        let interface = leaf && productIsInterfaceTarget(target.name)
         if (own.mainActor || settings.global.mainActor), !interface {
             findings.append(
                 (

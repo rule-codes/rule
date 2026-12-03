@@ -5,8 +5,10 @@ internal import SwiftSyntax
 extension Lint.Rule {
     /// R1, R9, Q7: in a package something else depends on (a root), no target but a test target links a heavy package:
     /// a database driver, NIO or an HTTP server, http-server's Hummingbird bridge, a UI architecture library, or a
-    /// system C library. A leaf, a package nested in the product's repository, is where they go. That an instance root
-    /// links no `… Test Support` outside its tests is `test support dependency`.
+    /// system C library. A leaf, a package nested in the product's repository, is where they go. Nor does a root ship
+    /// Test Support: no target but a test target or a Test Support target links a `… Test Support` (R13, X7), so an
+    /// instance root ships no invented data. A root that nothing depends on (an instance that is itself a leaf)
+    /// disables the rule in its lint configuration.
     public static let `heavy dependency` = Lint.Rule(
         id: "heavy dependency",
         default: .warning,
@@ -36,6 +38,15 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "heavy dependency test support in a shipped root target",
+                source: "let package = Package(name: \"nl.census\", targets: ["
+                    + ".target(name: \"NL Census\", dependencies: [.product(name: \"Census Test Support\", "
+                    + "package: \"census\")]), .target(name: \"NL Census Test Support\", dependencies: [\"NL Census\", "
+                    + ".product(name: \"Census Test Support\", package: \"census\")])])",
+                path: "Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "heavy dependency in a leaf",
                 source: "let package = Package(name: \"census-server\", dependencies: [.package(name: \"census\", "
                     + "path: \"..\")], targets: [.target(name: \"Census Server\", dependencies: ["
@@ -59,12 +70,27 @@ internal func productHeavyDependencyFindings(
 ) -> [(position: AbsolutePosition, message: Swift::String)] {
     let statement =
         "[heavy dependency] [R1]: in a package something else depends on, no target but a test target links a heavy "
-        + "package (a database driver, NIO or an HTTP server, a UI architecture library, a system C library)."
+        + "package (a database driver, NIO or an HTTP server, a UI architecture library, a system C library), and "
+        + "no target but a test target or a Test Support target links a Test Support."
     let reason =
         " SwiftPM resolves the dependencies of every product of a dependency, used or not, so it reaches every "
         + "consumer's `Package.resolved`; a test-only dependency reaches none. Move the code that names it into a leaf."
     var findings: [(position: AbsolutePosition, message: Swift::String)] = []
+    let invented =
+        " Shipped code that links Test Support ships invented data; take what it needs from the other package's core, "
+        + "or move the dependency into a test target."
     for target in graph.targets where target.kind != .test {
+        if !productIsTestSupport(target.name) {
+            for edge in target.edges {
+                let support: Swift::String? =
+                    switch edge.reference {
+                    case .target(let name): productIsTestSupport(name) ? "`\(name)`" : nil
+                    case .product(let name, let package): productIsTestSupport(name) ? "`\(name)` of `\(package)`" : nil
+                    }
+                guard let support else { continue }
+                findings.append((edge.position, statement + " `\(target.name)` links \(support)." + invented))
+            }
+        }
         if target.c, target.kind == .other {
             findings.append((target.position, statement + " `\(target.name)` is a system library." + reason))
         }
