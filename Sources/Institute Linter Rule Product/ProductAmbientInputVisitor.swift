@@ -1,20 +1,31 @@
 internal import SwiftSyntax
 
 /// Finds the clock, identifiers and randomness made in place: `Date()`, `Date.now`, `UUID()`, `ContinuousClock()`,
-/// `SuspendingClock()`, `ContinuousClock.now`, `SystemRandomNumberGenerator` and `.random(in:)` without `using:`.
+/// `SuspendingClock()`, `ContinuousClock.now`, `Date(timeIntervalSinceNow:)`, `SystemRandomNumberGenerator`, and
+/// `.random(…)`, `.randomElement()`, `.shuffled()` or `.shuffle()` without `using:`.
 internal final class ProductAmbientInputVisitor: SyntaxVisitor {
     var found: [(position: AbsolutePosition, text: Swift::String)] = []
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        let callee = node.calledExpression.trimmedDescription
+        var callee = node.calledExpression.trimmedDescription
+        if callee.hasSuffix(".init") { callee.removeLast(".init".count) }
         let made = ["Date", "UUID", "ContinuousClock", "SuspendingClock", "Foundation.Date", "Foundation.UUID"]
         if made.contains(callee), node.arguments.isEmpty, node.trailingClosure == nil {
             found.append((node.positionAfterSkippingLeadingTrivia, callee + "()"))
         }
-        if let member = node.calledExpression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "random",
-            node.arguments.first?.label?.text == "in", !node.arguments.contains(where: { $0.label?.text == "using" })
+        if callee == "Date" || callee == "Foundation.Date",
+            node.arguments.first?.label?.text == "timeIntervalSinceNow"
         {
-            found.append((node.positionAfterSkippingLeadingTrivia, ".random(in:)"))
+            found.append((node.positionAfterSkippingLeadingTrivia, "Date(timeIntervalSinceNow:)"))
+        }
+        let drawn = ["random", "randomElement", "shuffled", "shuffle"]
+        if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+            drawn.contains(member.declName.baseName.text),
+            !node.arguments.contains(where: { $0.label?.text == "using" })
+        {
+            let name = member.declName.baseName.text
+            let labels = node.arguments.map { ($0.label?.text ?? "_") + ":" }.joined()
+            found.append((node.positionAfterSkippingLeadingTrivia, "." + name + "(" + labels + ")"))
         }
         return .visitChildren
     }

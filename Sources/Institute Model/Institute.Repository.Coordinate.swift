@@ -33,11 +33,14 @@ extension Institute.Repository.Coordinate {
     public var bundle: Swift.String { layer?.bundle ?? "institute" }
 
     /// The lint bundle `repository` lints under when it states `layer` in its own `.github/metadata.yaml`: a
-    /// repository outside rule-codes, or none named, is `institute`.
+    /// repository outside rule-codes, or none named, is `institute`. A repository that states `class: product` lints
+    /// under `product`, in any organization.
     public static func bundle(
         of repository: GitHub::GitHub.Repository.Slug?,
-        layer: Institute.Layer?
+        layer: Institute.Layer?,
+        kind: Swift.String = ""
     ) -> Swift.String {
-        repository.flatMap { Self($0, layer: layer) }?.bundle ?? "institute"
+        if kind == "product" { return "product" }
+        return repository.flatMap { Self($0, layer: layer) }?.bundle ?? "institute"
     }
 }

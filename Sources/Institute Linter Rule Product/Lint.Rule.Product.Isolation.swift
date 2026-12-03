@@ -63,9 +63,9 @@ extension Lint.Rule {
         observe: { source, severity in
             let settings = ProductSettingsVisitor(viewMode: .sourceAccurate)
             settings.walk(source.tree)
-            let leaf = !manifestIsRootManifest(source)
+            let nested = !manifestIsRootManifest(source)
             return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "product isolation") {
-                productIsolationFindings($0, settings: settings, leaf: leaf)
+                productIsolationFindings($0, settings: settings, leaf: productManifestIsLeaf(nested: nested, $0))
             }
         }
     )

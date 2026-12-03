@@ -73,7 +73,9 @@ internal func productCoreForbidden(_ dotted: Swift::String) -> Swift::String? {
     if ["Dispatch", "os", "OSLog", "Combine"].contains(module) || productPlatformModules.contains(module) {
         return "a system framework"
     }
-    if module.hasPrefix("File_System") || ["Threads", "Process"].contains(module) {
+    if module.hasPrefix("File_System") || module.hasPrefix("Thread") || module.hasPrefix("Kernel")
+        || module.hasPrefix("Process")
+    {
         return "a file system, thread or process package"
     }
     if ["SQLite", "PostgreSQL", "GRDB", "PostgresNIO", "MySQLNIO"].contains(module) { return "a database driver" }

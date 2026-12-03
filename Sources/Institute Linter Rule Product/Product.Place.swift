@@ -47,13 +47,6 @@ extension ProductPlace {
         !leaf && !test && (primary || Self.coreRoles.contains(role))
     }
 
-    /// An app leaf's UI target or one of its tests: `SwiftUI`, `App`, `Intents`.
-    package var interface: Swift::Bool {
-        let words = target.split(separator: " ").map(Swift::String.init)
-        let subject = test && words.last == "Tests" ? words.dropLast() : words[...]
-        return subject.last.map(Self.interfaceRoles.contains) ?? false
-    }
-
     /// The roles of a product's targets that are not adapters: the core, the implementations named for their part,
     /// the app leaf's UI targets and the support of tests.
     package static let nonAdapterRoles: Swift::Set<Swift::String> = coreRoles.union(interfaceRoles).union([

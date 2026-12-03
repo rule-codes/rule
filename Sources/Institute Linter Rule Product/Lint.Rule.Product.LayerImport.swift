@@ -38,7 +38,7 @@ extension Lint.Rule {
         observe: { source, severity in
             let nested = !manifestIsRootManifest(source)
             return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "layer import") { graph in
-                guard !nested, !graph.dependencies.contains(where: { $0.path == ".." }) else { return nil }
+                guard !productManifestIsLeaf(nested: nested, graph) else { return nil }
                 return graph.targets.filter { $0.kind == .test }.flatMap { target in
                     target.edges.compactMap { edge -> (position: AbsolutePosition, message: Swift::String)? in
                         let name: Swift::String

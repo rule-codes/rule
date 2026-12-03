@@ -7,8 +7,9 @@ extension Lint.Rule {
     /// a database driver, NIO or an HTTP server, http-server's Hummingbird bridge, a UI architecture library, or a
     /// system C library. A leaf, a package nested in the product's repository, is where they go. Nor does a root ship
     /// Test Support: no target but a test target or a Test Support target links a `… Test Support` (R13, X7), so an
-    /// instance root ships no invented data. A root that nothing depends on (an instance that is itself a leaf)
-    /// disables the rule in its lint configuration.
+    /// instance root ships no invented data. Nor does a root ask a dependency that a shipped target links for a heavy
+    /// trait (`http-client` with `AsyncHTTPClient`): the trait reaches every consumer as the package does. A root that
+    /// nothing depends on (an instance that is itself a leaf) disables the rule in its lint configuration.
     public static let `heavy dependency` = Lint.Rule(
         id: "heavy dependency",
         default: .warning,
@@ -47,6 +48,15 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "heavy dependency heavy trait of a light package",
+                source: "let package = Package(name: \"census\", dependencies: [.package(url: "
+                    + "\"https://github.com/rule-codes/http-client\", branch: \"main\", traits: [\"AsyncHTTPClient\"])], "
+                    + "targets: [.target(name: \"Census Remote\", dependencies: [.product(name: \"HTTP Client\", "
+                    + "package: \"http-client\")])])",
+                path: "Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "heavy dependency in a leaf",
                 source: "let package = Package(name: \"census-server\", dependencies: [.package(name: \"census\", "
                     + "path: \"..\")], targets: [.target(name: \"Census Server\", dependencies: ["
@@ -55,14 +65,48 @@ extension Lint.Rule {
                 expectation: .clean,
                 applicability: .inapplicable
             ),
+            .init(
+                id: "heavy dependency in a leaf linted on its own",
+                source: "let package = Package(name: \"census-server\", dependencies: [.package(name: \"census\", "
+                    + "path: \"..\")], targets: [.target(name: \"Census Server\", dependencies: ["
+                    + ".product(name: \"PostgreSQL\", package: \"postgresql\")])])",
+                path: "Package.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
         ],
         observe: { source, severity in
             let nested = !manifestIsRootManifest(source)
+            let traits = ProductHeavyTraitVisitor(viewMode: .sourceAccurate)
+            traits.walk(source.tree)
             return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "heavy dependency") { graph in
-                nested ? nil : productHeavyDependencyFindings(graph)
+                guard !productManifestIsLeaf(nested: nested, graph) else { return nil }
+                return productHeavyDependencyFindings(graph) + productHeavyTraitFindings(traits, graph)
             }
         }
     )
+}
+
+internal func productHeavyTraitFindings(
+    _ traits: ProductHeavyTraitVisitor,
+    _ graph: ManifestGraph
+) -> [(position: AbsolutePosition, message: Swift::String)] {
+    let shipped = Swift::Set(
+        graph.targets.filter { $0.kind != .test }.flatMap { target in
+            target.edges.compactMap { edge -> Swift::String? in
+                guard case .product(_, let package) = edge.reference else { return nil }
+                return package.lowercased()
+            }
+        }
+    )
+    return traits.found.filter { shipped.contains($0.package) }.map { found in
+        (
+            found.position,
+            "[heavy dependency] [R1]: in a package something else depends on, no trait of a dependency brings in a "
+                + "heavy package. The root asks `\(found.package)` for its trait `\(found.trait)`, which every "
+                + "consumer then resolves; ask for it in a leaf."
+        )
+    }
 }
 
 internal func productHeavyDependencyFindings(

@@ -16,8 +16,16 @@ internal final class ProductNotificationVisitor: SyntaxVisitor {
         let callee = node.calledExpression.trimmedDescription
         let member = node.calledExpression.as(MemberAccessExprSyntax.self)
         let method = member?.declName.baseName.text
-        let center = member?.base?.trimmedDescription.contains("NotificationCenter") ?? false
-        if ["Notification.Name", "NSNotification.Name", "Foundation.Notification.Name"].contains(callee) {
+        let named = member?.base?.trimmedDescription.contains("NotificationCenter") ?? false
+        let first = node.arguments.first?.label?.text
+        let signature =
+            (method == "post" && first == "name") || (method == "addObserver" && first == "forName")
+            || (method == "notifications" && first == "named")
+            || (method == "addObserver" && node.arguments.contains { $0.label?.text == "selector" })
+        let center = named || (member?.base != nil && signature)
+        let names = ["Notification.Name", "NSNotification.Name", "Foundation.Notification.Name"]
+        let own = names.contains(callee) || (Self.inName(node) && ["Self", ".init", "Self.init"].contains(callee))
+        if own {
             found.append((node.positionAfterSkippingLeadingTrivia, "a notification name of its own"))
         } else if center, method == "post" {
             found.append((node.positionAfterSkippingLeadingTrivia, "`NotificationCenter` to post"))
@@ -36,6 +44,20 @@ internal final class ProductNotificationVisitor: SyntaxVisitor {
             found.append((node.positionAfterSkippingLeadingTrivia, "`DistributedNotificationCenter`"))
         }
         return .visitChildren
+    }
+
+    /// Whether `node` is inside `extension Notification.Name` or `extension NSNotification.Name`, where `Self("…")`
+    /// defines a name.
+    static func inName(_ node: some SyntaxProtocol) -> Swift::Bool {
+        var parent = node.parent
+        while let current = parent {
+            if let extensionDecl = current.as(ExtensionDeclSyntax.self) {
+                let extended = extensionDecl.extendedType.trimmedDescription
+                return ["Notification.Name", "NSNotification.Name", "Foundation.Notification.Name"].contains(extended)
+            }
+            parent = current.parent
+        }
+        return false
     }
 
     /// Whether `expression` names the platform's own notification: a member of a type of the platform's frameworks

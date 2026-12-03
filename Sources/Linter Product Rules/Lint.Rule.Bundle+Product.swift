@@ -1,13 +1,13 @@
 internal import Institute_Linter_Rule_Product
 public import Lint
-internal import Linter_Rules
+internal import Linter_Institute_Rules
 
 extension Lint.Rule.Bundle {
     /// The rules of a product (an app, a server, a command line, a web client, an instance, a host repository), as the
-    /// architecture of coenttb, census and rule.codes products states them: the universal tier and the product rules.
-    /// A product's own lint composes this bundle with whatever else it holds to.
+    /// architecture of coenttb, census and rule.codes products states them: the institute bundle and the product
+    /// rules. `rule codes lint` lints a repository that states `class: product` with it.
     public static let product: [Lint.Rule.Configuration] =
-        Lint.Rule.Bundle.universal + [
+        Lint.Rule.Bundle.institute + [
             .enable(.`heavy dependency`),
             .enable(.`core import`),
             .enable(.`nested package`),

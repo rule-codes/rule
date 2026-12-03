@@ -7,7 +7,9 @@ extension Lint.Rule {
     /// `NSNotification.Name("…")`), no `DistributedNotificationCenter`, and no observer (`addObserver`,
     /// `notifications(named:)`, `publisher(for:)`) unless an adapter target observes a system notification, one whose
     /// name is the platform's own (`NSWorkspace.didWakeNotification`, `UIResponder.keyboardWillShowNotification`). An
-    /// adapter target is one whose role is none of a product's other roles (`Census Power`, `Census Keyboard`).
+    /// adapter target is one whose role is none of a product's other roles (`Census Power`, `Census Keyboard`). A name
+    /// defined as `Self("…")` in `extension Notification.Name`, and a center held in a variable, are read too: a call
+    /// is a center's by its signature (`post(name:…)`, `addObserver(forName:…)`, `notifications(named:)`).
     public static let `notification center` = Lint.Rule(
         id: "notification center",
         default: .warning,
@@ -16,6 +18,13 @@ extension Lint.Rule {
                 id: "notification center own event",
                 source: "extension Notification.Name {\n    static let surveyChanged = Notification.Name(\"surveyChanged\")\n}\n"
                     + "func changed() { NotificationCenter.default.post(name: .surveyChanged, object: nil) }",
+                path: "Sources/Census Store/Store+changed.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "notification center name as self and a center in a variable",
+                source: "extension Notification.Name {\n    static let surveyChanged = Self(\"surveyChanged\")\n}\n"
+                    + "func changed(center: NotificationCenter) { center.post(name: .surveyChanged, object: nil) }",
                 path: "Sources/Census Store/Store+changed.swift",
                 expectation: .findings(2)
             ),

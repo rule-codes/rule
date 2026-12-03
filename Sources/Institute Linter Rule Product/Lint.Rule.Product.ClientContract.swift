@@ -32,6 +32,13 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "client contract user that is not the asker",
+                source: "@Interface\npublic struct Client: Client.Interface {\n    public protocol Interface {\n"
+                    + "        func repositories(user: GitHub.Login) async throws(Failure) -> [Repository]\n    }\n}",
+                path: "Sources/Census/Census.Client.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "client contract internal store contract",
                 source: "@Interface\npublic struct Store: Store.Interface {\n    public protocol Interface {\n"
                     + "        func answers(maker: Maker.ID) async throws -> [Answer]\n    }\n}",
@@ -61,8 +68,9 @@ extension Lint.Rule {
     )
 }
 
-/// Parameter names that name who is asking.
-internal let productPrincipalNames: Swift::Set<Swift::String> = ["principal", "user", "maker", "session", "asker"]
+/// Parameter names that name who is asking. `user` is not one: a contract may ask about a user who is not the asker
+/// (`repositories(user: GitHub.Login)`), and a `User` type is still read as a principal.
+internal let productPrincipalNames: Swift::Set<Swift::String> = ["principal", "maker", "session", "asker"]
 
 /// Whether a written type names a principal: `User`, `Maker.ID`, `Session`.
 internal func productNamesPrincipal(_ type: Swift::String) -> Swift::Bool {

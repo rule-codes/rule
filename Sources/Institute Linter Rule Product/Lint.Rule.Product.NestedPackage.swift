@@ -10,7 +10,9 @@ extension Lint.Rule {
     /// `.package(name: "<repository>", path: "..")`. A leaf names no repository that depends on its root, so no
     /// second product: such a dependency is found in its checkout, under the leaf's or the root's `.build/checkouts`
     /// or beside the repository, and one that is not checked out is not judged. That a leaf names its root alone by
-    /// path is `path dependency`. Not judged: that no manifest names a leaf's product, which SwiftPM refuses.
+    /// path is `path dependency`. Not judged: that no manifest names a leaf's product, which SwiftPM refuses. A leaf
+    /// is also judged when it is linted on its own: its manifest names its root by `path: ".."`, the linted folder is
+    /// the leaf's, and the folder above it the repository's.
     public static let `nested package` = Lint.Rule(
         id: "nested package",
         default: .warning,
@@ -42,6 +44,14 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "nested package linted on its own",
+                source: "let package = Package(name: \"wrong-name\", dependencies: [.package(name: \"census\", "
+                    + "path: \"..\")], targets: [.target(name: \"Census App\", dependencies: ["
+                    + ".product(name: \"Census\", package: \"census\")])])",
+                path: "Package.swift",
+                expectation: .findings(2)
+            ),
+            .init(
                 id: "nested package root manifest",
                 source: "let package = Package(name: \"census\", targets: [.target(name: \"Census\")])",
                 path: "Package.swift",
@@ -51,11 +61,16 @@ extension Lint.Rule {
         ],
         observe: { source, severity in
             let relative = ManifestPackageSources.relative(source).split(separator: "/").map(Swift::String.init)
-            let folder = relative.count >= 2 ? relative[relative.count - 2] : nil
-            let root = productRepositoryRoot(source)
+            let nested = relative.count >= 2
+            let linted = productRepositoryRoot(source)
+            let folder =
+                nested
+                ? relative[relative.count - 2]
+                : linted.flatMap { $0.split(separator: "/").last.map(Swift::String.init) }.flatMap { $0 == "." ? nil : $0 }
+            let root = nested ? linted : linted.map { $0 + "/.." }
+            let leaf = nested ? linted.map { $0 + "/" + relative.dropLast().joined(separator: "/") } : linted
             return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "nested package") { graph in
-                guard let folder else { return nil }
-                let leaf = root.map { $0 + "/" + relative.dropLast().joined(separator: "/") }
+                guard productManifestIsLeaf(nested: nested, graph) else { return nil }
                 return productNestedPackageFindings(graph, folder: folder)
                     + productNestedPackageDependentFindings(graph, root: root, leaf: leaf)
             }
@@ -65,7 +80,7 @@ extension Lint.Rule {
 
 internal func productNestedPackageFindings(
     _ graph: ManifestGraph,
-    folder: Swift::String
+    folder: Swift::String?
 ) -> [(position: AbsolutePosition, message: Swift::String)] {
     let statement =
         "[nested package] [R3]: a package nested in a product's repository is a leaf: it exists only for a heavy set, "
@@ -85,7 +100,7 @@ internal func productNestedPackageFindings(
         findings.append(
             (
                 position,
-                statement + " `\(graph.name ?? folder)` links no heavy package; fold its targets into the root, "
+                statement + " `\(graph.name ?? folder ?? "")` links no heavy package; fold its targets into the root, "
                     + "or remove the leaf."
             )
         )
@@ -97,14 +112,15 @@ internal func productNestedPackageFindings(
     if let repository {
         wanted = ["-app", "-server", "-film", "-cli"].map { repository.replacingDots() + $0 }
     }
-    if name != folder || suffix == nil || (!wanted.isEmpty && !wanted.contains(name)) {
+    if (folder.map { name != $0 } ?? false) || suffix == nil || (!wanted.isEmpty && !wanted.contains(name)) {
         let expected =
             repository.map { "`\($0.replacingDots())-app`, `-server`, `-film` or `-cli`" }
             ?? "the repository's name plus `-app`, `-server`, `-film` or `-cli`"
         findings.append(
             (
                 position,
-                statement + " The folder `\(folder)` holds the package `\(name)`; name both \(expected)."
+                statement + (folder.map { " The folder `\($0)` holds" } ?? " The leaf is") + " the package `\(name)`; "
+                    + "name both \(expected)."
             )
         )
     }

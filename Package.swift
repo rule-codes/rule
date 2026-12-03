@@ -852,6 +852,7 @@ let linterRuleTargets: [Target] = [
         name: "Linter Product Rules",
         dependencies: [
             .target(name: "Institute Linter Rule Product"),
+            .target(name: "Linter Institute Rules"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Linter Rules", package: "linter-rule"),
         ]

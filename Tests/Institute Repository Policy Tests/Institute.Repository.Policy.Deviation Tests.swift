@@ -45,3 +45,12 @@ extension `Institute.Repository.Policy.Deviation metadata` {
         #expect(Institute.Layer(name: deviation.layer) == nil)
     }
 }
+
+extension `Institute.Repository.Policy.Deviation metadata` {
+    @Test func `a product lints under the product bundle`() {
+        let deviation = Institute.Repository.Policy.Deviation(metadata: "class: product\n")
+        #expect(deviation.kind == "product")
+        #expect(Institute.Repository.Coordinate.bundle(of: nil, layer: nil, kind: deviation.kind) == "product")
+        #expect(Institute.Repository.Coordinate.bundle(of: nil, layer: nil) == "institute")
+    }
+}

@@ -3,7 +3,8 @@ internal import SwiftSyntax
 
 extension Lint.Rule {
     /// V1: every word a product's own code shows lives in `<Product> Words`. In a file that imports SwiftUI, outside
-    /// `… Words` and test targets, the text given to `Text` or `Label` is not a string literal with words in it. A
+    /// `… Words` and test targets, the text given to `Text`, `Label`, `Button`, `.navigationTitle` or `.help` is not a
+    /// string literal with words in it. A
     /// literal without letters (a format, a symbol) is allowed; a view takes its words from `<Product> Words`.
     public static let `word outside words` = Lint.Rule(
         id: "word outside words",
@@ -20,6 +21,13 @@ extension Lint.Rule {
                 source: "import SwiftUI\nlet label = Label(\"Archive\", systemImage: \"archivebox\")",
                 path: "Sources/Census SwiftUI/Toolbar.swift",
                 expectation: .findings(1)
+            ),
+            .init(
+                id: "word outside words button and title",
+                source: "import SwiftUI\nlet list = List {}.navigationTitle(\"Answers\")\n"
+                    + "let archive = Button(\"Archive\") {}",
+                path: "Sources/Census SwiftUI/List.swift",
+                expectation: .findings(2)
             ),
             .init(
                 id: "word outside words qualified text literal",

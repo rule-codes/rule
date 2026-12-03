@@ -5,6 +5,7 @@ extension Institute.Source {
         case primitives
         case standards
         case institute
+        case product
     }
 }
 

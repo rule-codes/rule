@@ -8,6 +8,7 @@ extension Institute.Source.Policy {
         case .standards: tokens = Self.linterCommon
         case .institute: tokens = Self.linterCommon + Self.linterInstitute
         case .primitives: tokens = Self.linterCommon + Self.linterInstitute + Self.linterPrimitives
+        case .product: tokens = Self.linterCommon + Self.linterInstitute + Self.linterProduct
         }
         return tokens.sorted().map { .init(engine: .init("swift-linter"), token: $0) }
     }
@@ -175,6 +176,20 @@ extension Institute.Source.Policy {
         "compound type name",
         "extension file naming",
         "file name nested path",
+    ]
+
+    private static let linterProduct: [Swift.String] = [
+        "ambient input",
+        "client contract",
+        "core import",
+        "heavy dependency",
+        "layer import",
+        "main actor in root",
+        "markup as text",
+        "nested package",
+        "notification center",
+        "product isolation",
+        "word outside words",
     ]
 
     private static let linterPrimitives: [Swift.String] = [
