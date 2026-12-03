@@ -79,6 +79,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "fatal error outside tests",
     "task sleep",
     "lock value escape",
+    "legacy lock",
     "unchecked try outside tests",
     "test target naming",
     "default trait",

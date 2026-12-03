@@ -99,6 +99,7 @@ extension Lint.Rule.Bundle {
             .enable(.`fatal error outside tests`),
             .enable(.`task sleep`),
             .enable(.`lock value escape`),
+            .enable(.`legacy lock`),
             .enable(.`unchecked try outside tests`),
             .enable(.`test target naming`),
             .enable(.`default trait`, severity: .error),

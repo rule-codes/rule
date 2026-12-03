@@ -304,9 +304,9 @@ extension `Institute source policy` {
     func `adopted linter catalog preserves published bundle identities and profiles`() {
         let policy = Institute.Source.Policy.current
         let expected: [(Institute.Source.Bundle, Swift.Int, Swift.String)] = [
-            (.institute, 144, "e55842363b190a5adb17671c9693e5d6c890c0af1d1d5e16045acebae341969c"),
-            (.primitives, 147, "7a369ccf51e35676d15387b68abc370b4e069ed2d555a3226eccd186daa39cad"),
-            (.standards, 140, "d06fc503cd46ee739de30a70b949d4745f0c435e52a3e344b182c9d71ca49d0f"),
+            (.institute, 145, "2872b5d0710e8ca45fdab168ccdd43d7bdd110e687f7ac6cb51c0b81775d91d2"),
+            (.primitives, 148, "395c116a60bcab6c4ee5d24ede49ad5698415805a8a45649e14553ce6c6f47c9"),
+            (.standards, 141, "efc0db4c07471cf3ff1572a5d4ceb4de58292a9cd986ee19ddd177c15e8024a3"),
         ]
         for (bundle, count, digest) in expected {
             let rules = policy.linterRules(for: bundle)
