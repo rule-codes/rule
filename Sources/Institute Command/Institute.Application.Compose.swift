@@ -7,6 +7,7 @@ import File_System
 import Git_Foundation
 import Institute_Composition
 public import Institute_Model
+import JSON
 import Kernel
 import Package_Manager
 import Process
@@ -31,6 +32,7 @@ extension Institute.Application {
         public var configuration: Swift.String
         public var timeout: Swift.Int?
         public var rounds: Swift.Int?
+        public var parts: Swift.Int?
 
         public init(
             repositories: [Swift.String] = [],
@@ -44,8 +46,10 @@ extension Institute.Application {
             platform: Swift.String = "",
             configuration: Swift.String = "debug",
             timeout: Swift.Int? = nil,
-            rounds: Swift.Int? = nil
+            rounds: Swift.Int? = nil,
+            parts: Swift.Int? = nil
         ) {
+            self.parts = parts
             self.rounds = rounds
             self.test = test
             self.platform = platform
@@ -91,7 +95,12 @@ extension Institute.Application.Compose {
                 depends on it, and the rest is built again, at most --rounds times. It gives one result for each repository: its commit, the platform, its \
                 state (green, red, excepted, notbuilt or notrun), its first error and its number of tests. The \
                 results are written as JSON Lines to <directory>/results.jsonl and each run's output to \
-                <directory>/logs. Two repositories that declare one target name cannot both be in the \
+                <directory>/logs. --parts <files> writes no package and prints, as JSON, the parts one \
+                composition of all the repositories is split into so that each fits a machine's memory: each part \
+                tests some repositories of one layer group (atoms and molecules, standards, the rest) and holds \
+                every repository they depend on, within a budget of Swift files (or within its first repository's \
+                closure when that alone is larger). Run each part with its members, --with-tests for each tested \
+                repository, and --test. Two repositories that declare one target name cannot both be in the \
                 package: the one folded into the other (the longer of two names where one is the other with a \
                 suffix, else the one whose name begins the target's name, else the later name) is left out with \
                 every repository that depends on it, and named. The exit status is 0 when the package is written and, with --test, every \
@@ -166,6 +175,12 @@ extension Institute.Application.Compose {
                 placeholder: "count",
                 help: .init(abstract: "With --test, the builds it may try, each without what did not compile (default: 16).")
             )
+            Command_Schema::Command.Option(
+                \.parts,
+                name: .long(.literal("parts")),
+                placeholder: "files",
+                help: .init(abstract: "Write no package: print the parts the repositories split into, each within this many Swift files.")
+            )
             Command_Schema::Command.Positional<Self, Swift.String>.Many(
                 \.repositories,
                 name: "repositories",
@@ -221,6 +236,16 @@ extension Institute.Application.Compose {
                 members.append(member)
             case .failure(let error): throw error
             }
+        }
+        if let budget = parts {
+            let plan = Institute.Composition.Plan(
+                nodes: try await Self.nodes(of: members),
+                budget: budget,
+                tested: tested.isEmpty ? nil : Swift.Set(tested),
+                prefix: platform.isEmpty ? Self.platformName : platform
+            )
+            print(plan.json.jsonString(pretty: true, sortKeys: false))
+            return false
         }
         let unknown = tested.filter { name in !members.contains { "\($0.name)" == name } }
         guard unknown.isEmpty else {

@@ -237,6 +237,39 @@ extension `Institute.Composition Tests`.Test.Unit {
         #expect(Institute.Composition.dependents(of: ["optics"], among: members) == ["lenses", "prisms"])
         #expect(Institute.Composition.dependents(of: ["lenses"], among: members).isEmpty)
     }
+    @Test func `a plan splits by layer group and holds each tested repository's closure`() {
+        typealias Node = Institute.Composition.Plan.Node
+        let nodes: [Node] = [
+            .init(name: "c", layer: .standards, files: 100, dependencies: ["a", "outside"]),
+            .init(name: "a", layer: .atoms, files: 10, dependencies: []),
+            .init(name: "b", layer: .molecules, files: 10, dependencies: ["a"]),
+            .init(name: "d", layer: nil, files: 5, dependencies: []),
+        ]
+        let plan = Institute.Composition.Plan(nodes: nodes, budget: 40, prefix: "linux")
+        #expect(
+            plan.parts == [
+                .init(id: "linux-1", tested: ["a", "b"], members: ["a", "b"], files: 30),
+                .init(id: "linux-2", tested: ["c"], members: ["a", "c"], files: 120),
+                .init(id: "linux-3", tested: ["d"], members: ["d"], files: 10),
+            ]
+        )
+        let only = Institute.Composition.Plan(nodes: nodes, budget: 40, tested: ["c"], prefix: "macos")
+        #expect(only.parts == [.init(id: "macos-1", tested: ["c"], members: ["a", "c"], files: 120)])
+        #expect(
+            only.json.jsonString()
+                == #"{"parts":[{"id":"macos-1","tested":["c"],"members":["a","c"],"files":120}]}"#
+        )
+    }
+
+    @Test func `two repositories that together pass the budget go in two parts`() {
+        let nodes: [Institute.Composition.Plan.Node] = [
+            .init(name: "e", layer: .atoms, files: 20, dependencies: []),
+            .init(name: "f", layer: .atoms, files: 20, dependencies: []),
+        ]
+        let plan = Institute.Composition.Plan(nodes: nodes, budget: 40, prefix: "p")
+        #expect(plan.parts.map(\.tested) == [["e"], ["f"]])
+        #expect(Institute.Composition.Plan(nodes: nodes, budget: 50, prefix: "p").parts.map(\.tested) == [["e", "f"]])
+    }
 }
 
 extension `Institute.Composition Tests`.Test.`Edge Case` {
