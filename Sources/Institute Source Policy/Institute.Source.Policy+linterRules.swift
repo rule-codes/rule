@@ -108,6 +108,7 @@ extension Institute.Source.Policy {
         "redundant prefix",
         "redundant refinement",
         "result wrapper for rethrows shim",
+        "retained self in task loop",
         "sendable struct with class member",
         "sending return conditional sendable state",
         "single type namespace",
