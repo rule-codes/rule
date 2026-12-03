@@ -1,7 +1,7 @@
 internal import SwiftSyntax
 
 /// Finds the clock, identifiers and randomness made in place: `Date()`, `Date.now`, `UUID()`, `ContinuousClock()`,
-/// `SuspendingClock()`, `SystemRandomNumberGenerator` and `.random(in:)` without `using:`.
+/// `SuspendingClock()`, `ContinuousClock.now`, `SystemRandomNumberGenerator` and `.random(in:)` without `using:`.
 internal final class ProductAmbientInputVisitor: SyntaxVisitor {
     var found: [(position: AbsolutePosition, text: Swift::String)] = []
 
@@ -20,9 +20,9 @@ internal final class ProductAmbientInputVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.declName.baseName.text == "now", let base = node.base?.trimmedDescription,
-            base == "Date" || base == "Foundation.Date"
-        {
+        let clocks = ["Date", "Foundation.Date", "ContinuousClock", "SuspendingClock", "ContinuousClock.Instant",
+            "SuspendingClock.Instant"]
+        if node.declName.baseName.text == "now", let base = node.base?.trimmedDescription, clocks.contains(base) {
             found.append((node.positionAfterSkippingLeadingTrivia, base + ".now"))
         }
         return .visitChildren

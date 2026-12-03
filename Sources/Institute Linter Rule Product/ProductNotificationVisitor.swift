@@ -4,6 +4,13 @@ internal import SwiftSyntax
 /// a name that is not the platform's own.
 internal final class ProductNotificationVisitor: SyntaxVisitor {
     var found: [(position: AbsolutePosition, text: Swift::String)] = []
+    /// Whether the file is in an adapter target, the only place that observes a system notification.
+    let adapter: Swift::Bool
+
+    init(adapter: Swift::Bool) {
+        self.adapter = adapter
+        super.init(viewMode: .sourceAccurate)
+    }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         let callee = node.calledExpression.trimmedDescription
@@ -17,7 +24,7 @@ internal final class ProductNotificationVisitor: SyntaxVisitor {
         } else if center, ["addObserver", "notifications", "publisher"].contains(method ?? "") {
             let name = node.arguments.first { ["forName", "named", "for"].contains($0.label?.text ?? "") }
                 ?? node.arguments.dropFirst().first { $0.label?.text == "name" }
-            if !(name.map { Self.system($0.expression) } ?? false) {
+            if !adapter || !(name.map { Self.system($0.expression) } ?? false) {
                 found.append((node.positionAfterSkippingLeadingTrivia, "`NotificationCenter` to observe"))
             }
         }

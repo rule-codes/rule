@@ -5,7 +5,7 @@ import Testing
 @Suite
 struct `notification center Tests` {
     @Test
-    func `an observer of an own name and a distributed center are flagged, a system observer is not`() {
+    func `an adapter's observer of an own name and a distributed center are flagged, its system observer is not`() {
         let findings = Lint.Rule.`notification center`.findings(
             """
             let token = NotificationCenter.default.addObserver(forName: .surveyChanged, object: nil, queue: .main) { _ in }
@@ -13,8 +13,18 @@ struct `notification center Tests` {
                 forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: nil) { _ in }
             let center = DistributedNotificationCenter.default()
             """,
-            at: "Sources/Census Feature/Survey.swift"
+            at: "Sources/Census Power/Power.swift"
         )
         #expect(findings.count == 2)
+    }
+
+    @Test
+    func `a feature observing a system notification is flagged`() {
+        let findings = Lint.Rule.`notification center`.findings(
+            "let token = NotificationCenter.default.addObserver(forName: .NSProcessInfoPowerStateDidChange, "
+                + "object: nil, queue: nil) { _ in }",
+            at: "Sources/Census Feature/Survey.swift"
+        )
+        #expect(findings.count == 1)
     }
 }

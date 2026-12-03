@@ -54,6 +54,18 @@ extension ProductPlace {
         return subject.last.map(Self.interfaceRoles.contains) ?? false
     }
 
+    /// The roles of a product's targets that are not adapters: the core, the implementations named for their part,
+    /// the app leaf's UI targets and the support of tests.
+    package static let nonAdapterRoles: Swift::Set<Swift::String> = coreRoles.union(interfaceRoles).union([
+        "Store", "Feature", "Dependency", "HTML", "Site", "MCP", "Command", "Support", "Integration", "Server",
+    ])
+
+    /// An adapter target: one that is not a test target, not the primary target, and has no other role of a product.
+    /// Its name names what it adapts (`Census Power`, `Census Keyboard`).
+    package var adapter: Swift::Bool {
+        !test && !primary && target.contains(" ") && !Self.nonAdapterRoles.contains(role)
+    }
+
     /// A target of a root that ships: not a test target and not in a leaf.
     package var shippedRoot: Swift::Bool { !leaf && !test }
 }

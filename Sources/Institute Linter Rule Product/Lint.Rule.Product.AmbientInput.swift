@@ -4,6 +4,7 @@ internal import SwiftSyntax
 extension Lint.Rule {
     /// E1: time, identifiers and randomness are inputs to everything in a product's root. In a root's targets that
     /// ship (not a leaf's, not tests): no `Date()`, `Date.now`, `UUID()`, `ContinuousClock()`, `SuspendingClock()`,
+    /// `ContinuousClock.now`, `SuspendingClock.now`,
     /// `SystemRandomNumberGenerator`, or `.random(in:)` without a generator.
     public static let `ambient input` = Lint.Rule(
         id: "ambient input",
@@ -19,6 +20,12 @@ extension Lint.Rule {
                 id: "ambient input random without generator",
                 source: "let token = UInt64.random(in: 0...UInt64.max)\nlet now = Date.now",
                 path: "Sources/Census/Token.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "ambient input clock read",
+                source: "let start = ContinuousClock.now\nlet wake = SuspendingClock.Instant.now",
+                path: "Sources/Census Store/Store+timing.swift",
                 expectation: .findings(2)
             ),
             .init(

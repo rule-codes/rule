@@ -5,8 +5,9 @@ extension Lint.Rule {
     /// IS8: a product's own events are contracts, never `NotificationCenter`. Outside tests: no
     /// `NotificationCenter.default.post`, no notification name defined (`Notification.Name("…")`,
     /// `NSNotification.Name("…")`), no `DistributedNotificationCenter`, and no observer (`addObserver`,
-    /// `notifications(named:)`, `publisher(for:)`) unless it observes a system notification, one whose name is the
-    /// platform's own (`NSWorkspace.didWakeNotification`, `UIResponder.keyboardWillShowNotification`).
+    /// `notifications(named:)`, `publisher(for:)`) unless an adapter target observes a system notification, one whose
+    /// name is the platform's own (`NSWorkspace.didWakeNotification`, `UIResponder.keyboardWillShowNotification`). An
+    /// adapter target is one whose role is none of a product's other roles (`Census Power`, `Census Keyboard`).
     public static let `notification center` = Lint.Rule(
         id: "notification center",
         default: .warning,
@@ -32,6 +33,12 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "notification center system notification outside an adapter",
+                source: "let wakes = NotificationCenter.default.notifications(named: NSWorkspace.didWakeNotification)",
+                path: "Sources/Census Feature/Survey.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "notification center in tests",
                 source: "NotificationCenter.default.post(name: .surveyChanged, object: nil)",
                 path: "Tests/Census Tests/Survey Tests.swift",
@@ -42,7 +49,7 @@ extension Lint.Rule {
         observe: { source, severity in
             Lint.Rule.productObservation(source, severity: severity, identifier: "notification center") { place in
                 guard !place.test else { return nil }
-                let visitor = ProductNotificationVisitor(viewMode: .sourceAccurate)
+                let visitor = ProductNotificationVisitor(adapter: place.adapter)
                 visitor.walk(source.tree)
                 return visitor.found.map { found in
                     (
@@ -50,7 +57,7 @@ extension Lint.Rule {
                         "[notification center] [IS8]: a product's own events are contracts, never "
                             + "`NotificationCenter`: a followed read (`Observing`) for what changes, the navigation "
                             + "`@Interface` for a route, `feature`'s events between features. `\(place.target)` "
-                            + "uses \(found.text); only an adapter that wraps a system notification observes one."
+                            + "uses \(found.text); only an adapter target that wraps a system notification observes one."
                     )
                 }
             }

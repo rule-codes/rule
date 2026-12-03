@@ -22,6 +22,12 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "word outside words qualified text literal",
+                source: "import SwiftUI\nlet empty = SwiftUI.Text(\"No answers yet\")",
+                path: "Sources/Census SwiftUI/Row.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "word outside words from words",
                 source: "import SwiftUI\nstruct Row: View {\n    let words: Words\n"
                     + "    var body: some View { Text(words.empty); Text(\"\\(count) / \\(total)\"); Text(verbatim: \"x\") }\n}",
