@@ -307,7 +307,7 @@ extension `Institute source policy` {
             (.institute, 159, "27eea0422695d5868128466ffdbb2b7d035909723eaf4b17f4bc6ef96ddf363e"),
             (.primitives, 162, "1b7d2d47599f7d249071d07b16a494ead3f763258b9e09758dbebce0bc80aed2"),
             (.standards, 155, "914f7d0a63c34a887d5d5ab09e026cae1f55603b3ab116686007d8f0c9ae37e7"),
-            (.product, 170, "0000000000000000000000000000000000000000000000000000000000000000"),
+            (.product, 170, "d248716081a56e5286948465a12369065c493e20424b9b0fe3314045c92ab16d"),
         ]
         for (bundle, count, digest) in expected {
             let rules = policy.linterRules(for: bundle)

@@ -1,4 +1,5 @@
 import Lint
+import Linter_Institute_Rules
 import Linter_Rules
 import Linter_Rules_Test_Support
 import SwiftParser
@@ -28,8 +29,8 @@ struct `Lint Rule Bundle product Tests` {
 
 extension `Lint Rule Bundle product Tests`.Composition {
     @Test
-    func `the bundle is the universal tier and every product rule`() {
-        let universal = Swift::Set(Lint.Rule.Bundle.universal.map(\.rule.id.underlying))
+    func `the bundle is the institute bundle and every product rule`() {
+        let universal = Swift::Set(Lint.Rule.Bundle.institute.map(\.rule.id.underlying))
         let enabled = Lint.Rule.Bundle.product.filter { $0.mode == .enabled }.map(\.rule.id.underlying)
         #expect(Swift::Set(enabled).subtracting(universal) == productRuleIDs)
         #expect(enabled.count == Swift::Set(enabled).count)

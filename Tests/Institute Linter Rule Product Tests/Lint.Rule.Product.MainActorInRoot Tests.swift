@@ -20,10 +20,19 @@ struct `main actor in root Tests` {
     }
 
     @Test
-    func `an app leaf's SwiftUI target in the root's folder is exempt`() {
-        let observation = Lint.Rule.`main actor in root`.observation(
+    func `a root target named for SwiftUI is judged`() {
+        let findings = Lint.Rule.`main actor in root`.findings(
             "@MainActor struct SurveyView {}",
             at: "Sources/Census SwiftUI/SurveyView.swift"
+        )
+        #expect(findings.count == 1)
+    }
+
+    @Test
+    func `an app leaf's SwiftUI target is exempt`() {
+        let observation = Lint.Rule.`main actor in root`.observation(
+            "@MainActor struct SurveyView {}",
+            at: "census-app/Sources/Census SwiftUI/SurveyView.swift"
         )
         #expect(observation.applicability == .inapplicable)
     }
