@@ -290,7 +290,7 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         var current = node.parent
         while let candidate = current {
             if let decl = candidate.as(ExtensionDeclSyntax.self) {
-                let conformances = Visitor.inheritanceLeaves(decl.inheritanceClause)
+                let conformances = Naming.Visitor.inheritanceLeaves(decl.inheritanceClause)
                 if conformances.contains(where: { !namingCompoundUnnamedRequirementProtocols.contains($0) }) {
                     return true
                 }
