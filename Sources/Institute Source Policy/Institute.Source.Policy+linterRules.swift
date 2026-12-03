@@ -71,6 +71,7 @@ extension Institute.Source.Policy {
         "hoisted protocol alias",
         "int public parameter",
         "intermediate binding then return",
+        "isolation assumption",
         "legacy lock",
         "libc import in composition",
         "lifecycle order",

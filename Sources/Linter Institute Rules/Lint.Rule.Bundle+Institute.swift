@@ -104,6 +104,7 @@ extension Lint.Rule.Bundle {
             .enable(.`discarded task`),
             .enable(.`unchecked sendable without reason`),
             .enable(.`unconditional unchecked sendable`),
+            .enable(.`isolation assumption`),
             .enable(.`unchecked try outside tests`),
             .enable(.`test target naming`),
             .enable(.`default trait`, severity: .error),

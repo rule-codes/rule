@@ -84,6 +84,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "discarded task",
     "unchecked sendable without reason",
     "unconditional unchecked sendable",
+    "isolation assumption",
     "unchecked try outside tests",
     "test target naming",
     "default trait",
