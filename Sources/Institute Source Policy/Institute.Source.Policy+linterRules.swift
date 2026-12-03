@@ -142,6 +142,7 @@ extension Institute.Source.Policy {
         "unchecked sendable categorization",
         "unchecked sendable noncopyable",
         "unchecked sendable revalidation anchor",
+        "unchecked sendable without reason",
         "unchecked try outside tests",
         "undeclared module import",
         "unification typealias",
