@@ -5,8 +5,10 @@ internal import SwiftSyntax
 extension Lint.Rule {
     /// I6: a library package holds library targets and their tests, plus only a C target named `… Shims`, a dynamic
     /// library product where the mechanism needs one, and an executable target as a test fixture that no product
-    /// vends. A library package is one with a primary product, a library named for the package. Not judged here:
-    /// whether the README gives the reason for a dynamic product, and whether a `… Shims` target holds logic.
+    /// vends. A library package is one with a primary product, a library named for the package. A product's leaf, a
+    /// package that names its root by `path: ".."`, is not a library package: its server or command is its
+    /// purpose. Not judged here: whether the README gives the reason for a dynamic product, and whether a `… Shims`
+    /// target holds logic.
     public static let `target kind` = Lint.Rule(
         id: "target kind",
         default: .warning,
@@ -58,6 +60,17 @@ extension Lint.Rule {
                 applicability: .inapplicable
             ),
             .init(
+                id: "target kind product leaf",
+                source: "let package = Package(name: \"census-server\", products: ["
+                    + ".library(name: \"Census Server\", targets: [\"Census Server\"]), "
+                    + ".executable(name: \"census\", targets: [\"census-server\"])], dependencies: ["
+                    + ".package(name: \"census\", path: \"..\")], targets: [.target(name: \"Census Server\"), "
+                    + ".executableTarget(name: \"census-server\")])",
+                path: "Package.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+            .init(
                 id: "target kind outside manifest",
                 source: "let product = Product.library(name: \"Owner\", type: .dynamic, targets: [\"Owner\"])",
                 path: "Sources/Fixture/Fixture.swift",
@@ -68,7 +81,9 @@ extension Lint.Rule {
         observe: { source, severity in
             let root = Lint.Scope.File.root(of: source)
             return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "target kind") { graph in
-                guard graph.primaryProduct != nil else { return nil }
+                guard graph.primaryProduct != nil, !graph.dependencies.contains(where: { $0.path == ".." }) else {
+                    return nil
+                }
                 return manifestTargetKindFindings(graph) { target in
                     guard let root else { return false }
                     return Lint.Scope.File.isDirectory(root + "/" + target.directory + "/include")
