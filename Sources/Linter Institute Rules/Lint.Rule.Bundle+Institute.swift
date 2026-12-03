@@ -101,6 +101,7 @@ extension Lint.Rule.Bundle {
             .enable(.`lock value escape`),
             .enable(.`legacy lock`),
             .enable(.`detached task`),
+            .enable(.`discarded task`),
             .enable(.`unchecked try outside tests`),
             .enable(.`test target naming`),
             .enable(.`default trait`, severity: .error),

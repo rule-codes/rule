@@ -53,6 +53,7 @@ extension Institute.Source.Policy {
         "default trait",
         "detached task",
         "diagnostic message format",
+        "discarded task",
         "domain nesting depth",
         "do throws for typed catch",
         "do throws for typed catch with throw",

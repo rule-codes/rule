@@ -81,6 +81,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "lock value escape",
     "legacy lock",
     "detached task",
+    "discarded task",
     "unchecked try outside tests",
     "test target naming",
     "default trait",
