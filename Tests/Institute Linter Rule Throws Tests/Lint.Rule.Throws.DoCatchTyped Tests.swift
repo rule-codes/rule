@@ -221,3 +221,71 @@ extension `Lint.Rule Tests`.`do throws for typed catch Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 }
+
+// rule-codes/rule#15: an untyped callee rethrown as the caller's typed error.
+extension `Lint.Rule Tests`.`do throws for typed catch Tests`.`Edge Case` {
+    @Test
+    func `an untyped callee rethrown as the caller's typed error is NOT flagged`() {
+        let source = """
+            func serve() async throws(Server.Error) {
+                do {
+                    try await application.run()
+                } catch {
+                    throw .run(error)
+                }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`do throws for typed catch Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `a rethrow in a function that throws untyped is still flagged`() {
+        let source = """
+            func serve() async throws {
+                do { try await application.run() } catch { throw Server.Error.run(error) }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`do throws for typed catch Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+
+    @Test
+    func `a rethrow of a callee the file declares typed is still flagged`() {
+        let source = """
+            func load() throws(Read.Error) {}
+            func serve() throws(Server.Error) {
+                do { try load() } catch { throw .read(error) }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`do throws for typed catch Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+
+    @Test
+    func `a catch that handles the error before rethrowing is still flagged`() {
+        let source = """
+            func serve() throws(Server.Error) {
+                do { try application.run() } catch {
+                    log(error)
+                    throw .run(error)
+                }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`do throws for typed catch Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+}
+
+extension `Lint.Rule Tests`.`do throws for typed catch Tests`.`Edge Case` {
+    @Test
+    func `a wrapper named like the untyped API it wraps is NOT flagged`() {
+        let source = """
+            func run() async throws(Server.Error) {
+                do { try await application.run() } catch { throw .run(error) }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`do throws for typed catch Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+}
