@@ -51,6 +51,7 @@ extension Institute.Source.Policy {
         "dead case per platform",
         "declarative manifest",
         "default trait",
+        "detached task",
         "diagnostic message format",
         "domain nesting depth",
         "do throws for typed catch",
