@@ -162,3 +162,61 @@ extension `Lint.Rule Tests`.`string utf8 scanning Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 }
+
+// rule-codes/rule#14: an algorithm defined over Unicode scalar properties.
+extension `Lint.Rule Tests`.`string utf8 scanning Tests`.`Edge Case` {
+    @Test
+    func `a loop folding by general category is NOT flagged`() {
+        let source = """
+            func folded(_ text: String) -> String {
+                var result = String.UnicodeScalarView()
+                for scalar in text.unicodeScalars {
+                    if scalar.properties.generalCategory == .nonspacingMark { continue }
+                    result.append(scalar)
+                }
+                return String(result)
+            }
+            """
+        let findings = `Lint.Rule Tests`.`string utf8 scanning Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `a printable predicate over general category is NOT flagged`() {
+        let source = """
+            func isPrintable(_ text: String) -> Bool {
+                text.unicodeScalars.allSatisfy { scalar in
+                    scalar.properties.generalCategory != .control
+                        && scalar.properties.generalCategory != .format
+                }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`string utf8 scanning Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `a scalar loop that never reads properties is still flagged`() {
+        let source = """
+            func newlines(_ text: String) -> Int {
+                var count = 0
+                for scalar in text.unicodeScalars where scalar == "\\n" { count += 1 }
+                return count
+            }
+            """
+        let findings = `Lint.Rule Tests`.`string utf8 scanning Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+
+    @Test
+    func `a properties read outside the scalar predicate does not exempt the scan`() {
+        let source = """
+            func find(_ text: String, _ marker: Unicode.Scalar) -> String.Index? {
+                guard marker.properties.isAlphabetic else { return nil }
+                return text.unicodeScalars.firstIndex(of: marker)
+            }
+            """
+        let findings = `Lint.Rule Tests`.`string utf8 scanning Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+}

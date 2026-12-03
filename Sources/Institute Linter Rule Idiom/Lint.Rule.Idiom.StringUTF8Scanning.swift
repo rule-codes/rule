@@ -26,6 +26,12 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "string utf8 scanning general category",
+                source: "func printable(_ text: String) -> Bool { text.unicodeScalars.allSatisfy { $0.properties.generalCategory != .control } }",
+                path: "Sources/String Core/Printable.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "string utf8 scanning Foundation",
                 source: "import Foundation\nfunc scan(content: String) { _ = content.unicodeScalars.firstIndex(of: \"x\") }",
                 path: "Sources/String Foundation Integration/UnicodeScalars.swift",
@@ -60,6 +66,9 @@ internal let idiomStringUTF8ScanningMessage: Swift::String =
     + "whose encoding is specified in code points, or a Unicode "
     + "normalization / case-mapping algorithm. `.unicodeScalars` is the "
     + "correct view there; the warning is the review signal, not a defect. "
+    + "A read whose `for` loop body or closure predicate consults the "
+    + "scalar's `properties` (general category, case mapping) is that "
+    + "case and does NOT fire. "
     + "Suppress a confirmed non-`String` receiver, or a spec-mandated "
     + "scalar algorithm you have reviewed, with a "
     + "`// swift-linter:disable:next string utf8 scanning` and `// REASON:` "
@@ -107,6 +116,9 @@ internal final class IdiomStringUTF8ScanningVisitor: SyntaxVisitor {
         {
             return .visitChildren
         }
+        if idiomScalarReadConsultsProperties(node) {
+            return .visitChildren
+        }
         let location = converter.location(
             for: node.declName.baseName.positionAfterSkippingLeadingTrivia
         )
@@ -124,5 +136,31 @@ internal final class IdiomStringUTF8ScanningVisitor: SyntaxVisitor {
             )
         )
         return .visitChildren
+    }
+}
+
+/// The loop body of `for scalar in text.unicodeScalars`, or the closures passed to the member called on
+/// `text.unicodeScalars` (`allSatisfy`, `filter`, `map`, …), read `properties`: the algorithm is defined
+/// over Unicode scalar properties, which a byte view cannot express.
+internal func idiomScalarReadConsultsProperties(_ node: MemberAccessExprSyntax) -> Swift::Bool {
+    var regions: [Syntax] = []
+    if let loop = node.parent?.as(ForStmtSyntax.self), loop.sequence.id == ExprSyntax(node).id {
+        regions.append(Syntax(loop.body))
+        if let filter = loop.whereClause { regions.append(Syntax(filter)) }
+    } else if let member = node.parent?.as(MemberAccessExprSyntax.self),
+        let call = member.parent?.as(FunctionCallExprSyntax.self),
+        call.calledExpression.id == ExprSyntax(member).id
+    {
+        for argument in call.arguments where argument.expression.is(ClosureExprSyntax.self) {
+            regions.append(Syntax(argument.expression))
+        }
+        if let trailing = call.trailingClosure { regions.append(Syntax(trailing)) }
+        for additional in call.additionalTrailingClosures { regions.append(Syntax(additional.closure)) }
+    }
+    return regions.contains { region in
+        region.tokens(viewMode: .sourceAccurate).contains { token in
+            token.tokenKind == .identifier("properties")
+                && token.parent?.parent?.is(MemberAccessExprSyntax.self) == true
+        }
     }
 }
