@@ -23,6 +23,7 @@ extension Institute.Application {
         public var into: Swift.String
         public var defaults: Swift.Bool
         public var untested: [Swift.String]
+        public var tested: [Swift.String]
         public var untraited: [Swift.String]
         public var unlaunched: [Swift.String]
         public var test: Swift.Bool
@@ -36,6 +37,7 @@ extension Institute.Application {
             into: Swift.String = "composition",
             defaults: Swift.Bool = false,
             untested: [Swift.String] = [],
+            tested: [Swift.String] = [],
             untraited: [Swift.String] = [],
             unlaunched: [Swift.String] = [],
             test: Swift.Bool = false,
@@ -52,6 +54,7 @@ extension Institute.Application {
             self.unlaunched = unlaunched
             self.untraited = untraited
             self.untested = untested
+            self.tested = tested
             self.repositories = repositories
             self.into = into
             self.defaults = defaults
@@ -76,7 +79,9 @@ extension Institute.Application.Compose {
                 it; one graph has one set of traits for each package, so when a trait of one repository breaks \
                 another, --without-traits <repository> turns on that repository's default traits only, and \
                 --default-traits does so for all. One test target that does not compile \
-                stops every test, so --without-tests <repository> keeps a repository and leaves its tests out. A \
+                stops every test, so --without-tests <repository> keeps a repository and leaves its tests out; \
+                --with-tests <repository> keeps the tests of the repositories it names only, and with --test \
+                only they get a result. A \
                 repository's executables are built beside the test binary, where a test that starts a helper \
                 program looks for it; --without-executables <repository> leaves them out. \
                 Run it again after a manifest changed or a top-level file was added; a change to a \
@@ -113,6 +118,12 @@ extension Institute.Application.Compose {
                 name: .long(.literal("without-tests")),
                 placeholder: "repository",
                 help: .init(abstract: "Keep this repository in the package and leave its tests out. Repeat it.")
+            )
+            Command_Schema::Command.Option<Self, Swift.String>.Many(
+                \.tested,
+                name: .long(.literal("with-tests")),
+                placeholder: "repository",
+                help: .init(abstract: "Test this repository only, and others that are named so; the rest is built for it. Repeat it.")
             )
             Command_Schema::Command.Option<Self, Swift.String>.Many(
                 \.untraited,
@@ -204,12 +215,16 @@ extension Institute.Application.Compose {
         for result in read {
             switch result {
             case .success(var member):
-                member.tested = !untested.contains("\(member.name)")
+                member.tested = Institute.Composition.Member.tested(member.name, without: untested, with: tested)
                 member.traited = !untraited.contains("\(member.name)")
                 member.launched = !unlaunched.contains("\(member.name)")
                 members.append(member)
             case .failure(let error): throw error
             }
+        }
+        let unknown = tested.filter { name in !members.contains { "\($0.name)" == name } }
+        guard unknown.isEmpty else {
+            throw .configuration("--with-tests names \(unknown.joined(separator: ", ")), which the list of repositories does not")
         }
         if test {
             let results = try await self.test(members, in: directory)
