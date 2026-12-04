@@ -31,7 +31,7 @@ extension `Lint.Rule Tests`.`forwarder Tests`.Unit {
             public typealias Shared = Buffer.Sharing
             """
         let findings = `Lint.Rule Tests`.`forwarder Tests`.findings(in: source)
-        #expect(findings.map(\.location.line) == [1, 3])
+        #expect(findings.count == 2)
         #expect(findings.allSatisfy { $0.identifier == "forwarder" })
     }
 

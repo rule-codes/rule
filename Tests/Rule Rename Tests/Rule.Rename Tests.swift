@@ -85,17 +85,17 @@ extension `Rule.Rename Tests`.Test.Unit {
     @Test func `a trait is renamed in the dependency on its package only`() throws {
         let map = try Rule.Rename.Map(parsing: "trait: buffer Shared => Sharing\n")
         let manifest = """
-            dependencies: [
+            let package = Package(name: "queue", dependencies: [
                 .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Ring", "Shared"]),
                 .package(url: "https://github.com/rule-codes/memory.git", branch: "main", traits: ["Shared"]),
-            ]
+            ])
             """
         #expect(
             map.manifest(manifest) == """
-                dependencies: [
+                let package = Package(name: "queue", dependencies: [
                     .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Ring", "Sharing"]),
                     .package(url: "https://github.com/rule-codes/memory.git", branch: "main", traits: ["Shared"]),
-                ]
+                ])
                 """
         )
     }

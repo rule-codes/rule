@@ -158,6 +158,8 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "upward layer edge",
     "variable named impl",
     "wrapper backing exposed",
+    "forwarder",
+    "hoisted name underscore",
     "xctest import",
     "xcuitest reference",
     "zero or one literal",
