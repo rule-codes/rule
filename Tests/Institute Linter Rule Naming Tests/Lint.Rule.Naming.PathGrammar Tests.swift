@@ -72,6 +72,24 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.Unit {
     }
 
     @Test
+    func `file named after the escaped type path it declares is left to compound type name`() {
+        let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
+            in: "extension ISO.`8825` { public enum EncodingRules {} }",
+            file: "Sources/ISO 8825/ISO.8825.EncodingRules.swift"
+        )
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `file named after the escaped test suite it declares is left to compound type name`() {
+        let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
+            in: "enum `ISO.8824.GeneralizedTime Tests` {}",
+            file: "Tests/ISO 8825 Tests/ISO.8824.GeneralizedTime Tests.swift"
+        )
+        #expect(findings.isEmpty)
+    }
+
+    @Test
     func `file named after the compound type it declares is left to compound type name`() {
         let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
             in: "struct PaymentMethods {}",

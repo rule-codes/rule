@@ -30,6 +30,24 @@ extension Lint.Rule {
                     expectation: .clean
                 ),
                 .init(
+                    id: "path name grammar file named after its escaped type path",
+                    source: "extension ISO.`8825` { public enum EncodingRules {} }",
+                    path: "Sources/ISO 8825/ISO.8825.EncodingRules.swift",
+                    expectation: .clean
+                ),
+                .init(
+                    id: "path name grammar file named after an escaped test suite",
+                    source: "enum `ISO.8824.GeneralizedTime Tests` {}",
+                    path: "Tests/ISO 8825 Tests/ISO.8824.GeneralizedTime Tests.swift",
+                    expectation: .clean
+                ),
+                .init(
+                    id: "path name grammar file not named after its escaped type path",
+                    source: "extension ISO.`8825` { public enum EncodingRules {} }",
+                    path: "Sources/ISO 8825/ISO.8825.EncodingRules.Parser.swift",
+                    expectation: .findings(1)
+                ),
+                .init(
                     id: "path name grammar standard library type",
                     source: "struct Fixture {}",
                     path: "Tests/Random Tests/Swift.RandomNumberGenerator Tests.swift",
@@ -182,12 +200,21 @@ internal final class NamingPathGrammarPrimaryTypeCollector: SyntaxVisitor {
     init() { super.init(viewMode: .sourceAccurate) }
 
     private func name(of decl: DeclSyntax) -> Swift::String? {
-        if let d = decl.as(StructDeclSyntax.self) { return d.name.text }
-        if let d = decl.as(EnumDeclSyntax.self) { return d.name.text }
-        if let d = decl.as(ClassDeclSyntax.self) { return d.name.text }
-        if let d = decl.as(ActorDeclSyntax.self) { return d.name.text }
-        if let d = decl.as(ProtocolDeclSyntax.self) { return d.name.text }
-        return nil
+        let token: TokenSyntax
+        if let d = decl.as(StructDeclSyntax.self) {
+            token = d.name
+        } else if let d = decl.as(EnumDeclSyntax.self) {
+            token = d.name
+        } else if let d = decl.as(ClassDeclSyntax.self) {
+            token = d.name
+        } else if let d = decl.as(ActorDeclSyntax.self) {
+            token = d.name
+        } else if let d = decl.as(ProtocolDeclSyntax.self) {
+            token = d.name
+        } else {
+            return nil
+        }
+        return token.text.filter { $0 != "`" }
     }
 
     private func isPrimary(_ decl: DeclSyntax) -> Swift::Bool {
@@ -204,7 +231,7 @@ internal final class NamingPathGrammarPrimaryTypeCollector: SyntaxVisitor {
         for item in Lint.Syntax.Conditional.statements(node.statements) {
             guard case .decl(let decl) = item.item else { continue }
             if let extensionDecl = decl.as(ExtensionDeclSyntax.self) {
-                let base = extensionDecl.extendedType.trimmedDescription
+                let base = extensionDecl.extendedType.trimmedDescription.filter { $0 != "`" }
                 for member in extensionDecl.memberBlock.members where isPrimary(member.decl) {
                     declaresPrimaryType = true
                     if let name = name(of: member.decl) { paths.insert("\(base).\(name)") }
