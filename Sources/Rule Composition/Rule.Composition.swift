@@ -271,7 +271,7 @@ extension Rule.Composition {
         // After the member's own settings, so that it also holds where the member treats warnings as errors.
         let lenient =
             deprecations == .warnings && member.manifest.toolsVersion >= .init(major: 6, minor: 2)
-            ? "for target in package.targets {\n"
+            ? "for target in package.targets where ![.system, .binary, .plugin].contains(target.type) {\n"
                 + "        target.swiftSettings = (target.swiftSettings ?? []) + [.treatWarning(\"DeprecatedDeclaration\", as: .warning)]\n"
                 + "    }"
             : ""
