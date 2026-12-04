@@ -1,6 +1,6 @@
 import Byte
 import FIPS_180_4
-public import File_System
+import File_System
 public import Institute_Model
 public import Institute_Source_Policy
 internal import Institute_Source_Profile
@@ -40,7 +40,10 @@ extension Institute.Source.Application {
     /// SwiftLint's own corrections.
     ///
     /// The package's files, `paths` relative to its root, are copied to a
-    /// scratch directory and repaired there. The linter is run on the copy;
+    /// directory of the package's name under the temporary directory and
+    /// repaired there. The copy is not under `.source`: rules pass over a
+    /// file whose path has a hidden directory, and the copy must lint as the
+    /// package does. The linter is run on the copy;
     /// each file and rule that has a finding and a proposed edit gets that
     /// edit, one edit for a file in a round, and the linter is run again. An
     /// edit stays only when the rule then has fewer findings in the files the
@@ -99,15 +102,32 @@ extension Institute.Source.Application {
         }
 
         let files = Self.files(root: subject.root)
-        let scratch = preparation.directory[directory: "repair"]
+        let anchor: File.Path
+        do throws(File.Path.Error) {
+            anchor = try File.Path.Temporary.deterministic(prefix: "institute-source-repair", key: "", suffix: "")
+        } catch {
+            throw .filesystem("cannot resolve a temporary directory: \(error)")
+        }
+        let holder: File.Directory
+        do throws(File.Path.Temporary.Error) {
+            holder = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "institute-source-repair-"))
+        } catch {
+            throw .filesystem("cannot mint a directory for the copy to repair: \(error)")
+        }
         defer {
             do throws(File.System.Delete.Error) {
-                if scratch.stat.exists { try scratch.delete.recursive() }
+                if holder.stat.exists { try holder.delete.recursive() }
             } catch {}
         }
-        do throws(Either<Kernel.Thread.Pool.Error, File.System.Delete.Error>) {
-            if scratch.stat.exists { try await scratch.delete.recursive(on: .shared) }
-        } catch { throw .filesystem("cannot clear \(scratch): \(error)") }
+        let named = subject.root.split(separator: "/").last.map(Swift.String.init) ?? "package"
+        let scratch: File.Directory
+        do throws(File.Path.Error) {
+            scratch = File.Directory(
+                try File.Path(holder.description + "/" + (named.hasPrefix(".") ? "package" : named))
+            )
+        } catch {
+            throw .filesystem("cannot name the directory for the copy to repair: \(error)")
+        }
         let staged = Self.files(root: scratch.description)
         let prefix = scratch.description.hasSuffix("/") ? scratch.description : scratch.description + "/"
         let root = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
