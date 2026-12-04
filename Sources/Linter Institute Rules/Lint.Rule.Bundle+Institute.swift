@@ -89,7 +89,6 @@ extension Lint.Rule.Bundle {
             .enable(.`duplicate type path`),
             .enable(.`capability before noun`),
             .enable(.`cross package type splice`),
-            .enable(.`domain nesting depth`),
             .enable(.`libc import in composition`),
             .enable(.`module selector spelling`),
             .enable(.`type name capital`),

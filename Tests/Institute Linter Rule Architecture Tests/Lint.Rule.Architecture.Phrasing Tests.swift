@@ -106,19 +106,6 @@ extension Lint.Rule {
                     .observe(Lint.Source.parsed(from: splice, file: file), .warning).findings.count == 1
             )
         }
-
-        @Test func `domain nesting depth controls hold`() {
-            for outcome in Lint.Rule.`domain nesting depth`.outcomes() {
-                #expect(outcome.holds, "\(outcome)")
-            }
-            for outcome in Lint.Rule.`product domain nesting depth`.outcomes() {
-                #expect(outcome.holds, "\(outcome)")
-            }
-            let standardRepo = Institute.Repository.Coordinate(name: "iso-9945", layer: .standards)
-            for outcome in Lint.Rule.`domain nesting depth`(in: standardRepo).outcomes() {
-                #expect(outcome.holds, "\(outcome)")
-            }
-        }
     }
 }
 

@@ -63,7 +63,6 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "duplicate type path",
     "capability before noun",
     "cross package type splice",
-    "domain nesting depth",
     "libc import in composition",
     "untraited partial dependency",
     "no primary target",

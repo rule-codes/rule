@@ -13,7 +13,6 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`claimed path owner`.id: .`claimed path owner`(in: repository),
             Lint.Rule.`capability before noun`.id: .`capability before noun`(in: repository),
             Lint.Rule.`cross package type splice`.id: .`cross package type splice`(in: repository),
-            Lint.Rule.`domain nesting depth`.id: .`domain nesting depth`(in: repository),
         ]
         return map { configuration in
             guard let rule = located[configuration.rule.id] else { return configuration }
