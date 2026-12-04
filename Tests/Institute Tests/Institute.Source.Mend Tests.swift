@@ -331,7 +331,7 @@ func `mend takes back a repair that puts another rule's finding in the place of 
 
     #expect(!repaired.changed)
     #expect(repaired.declined.map(\.file) == ["Sources/T.swift"])
-    #expect(repaired.declined.first?.reason.contains("findings of other rules") == true)
+    #expect(repaired.declined.first?.reason.contains("a finding of another rule") == true)
     #expect(package.text("Sources/T.swift") == "TRADE\n")
     package.remove()
 }
