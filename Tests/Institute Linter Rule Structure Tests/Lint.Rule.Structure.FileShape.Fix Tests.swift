@@ -539,4 +539,62 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.`Single Type Per File` {
                 ])
         )
     }
+
+    @Test
+    func `a new file imports without public, and a type that other modules see stays with a public import`() {
+        let source = """
+            public import A
+            @_exported public import B
+            import C
+
+            public struct Foo {}
+
+            struct Hidden {}
+
+            public struct Shown {}
+
+            """
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`single type per file`,
+            source,
+            file: "Sources/X/Foo.swift"
+        )
+        #expect(
+            proposal
+                == .edits([
+                    .rewrite(
+                        path: "Sources/X/Foo.swift",
+                        contents:
+                            "public import A\n@_exported public import B\nimport C\n\npublic struct Foo {}\n\npublic struct Shown {}\n"
+                    ),
+                    .create(path: "Sources/X/Hidden.swift", contents: "import A\nimport C\n\nstruct Hidden {}\n"),
+                ])
+        )
+    }
+
+    @Test
+    func `a file whose other types all show something keeps them when it has a public import`() {
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`single type per file`,
+            "public import A\n\npublic struct Foo {}\n\n@usableFromInline struct Bar {}\n",
+            file: "Sources/X/Foo.swift"
+        )
+        #expect(proposal == .unchanged)
+    }
+
+    @Test
+    func `public types go to their own files when no import has an access level`() {
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`single type per file`,
+            "import A\n\npublic struct Foo {}\n\npublic struct Bar {}\n",
+            file: "Sources/X/Foo.swift"
+        )
+        #expect(
+            proposal
+                == .edits([
+                    .rewrite(path: "Sources/X/Foo.swift", contents: "import A\n\npublic struct Foo {}\n"),
+                    .create(path: "Sources/X/Bar.swift", contents: "import A\n\npublic struct Bar {}\n"),
+                ])
+        )
+    }
 }

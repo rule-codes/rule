@@ -10,6 +10,11 @@ internal import SwiftSyntax
 /// stays, or else the first; so does every other declaration. A file that is one `#if` block is split inside the
 /// block, and each new file states the same condition.
 ///
+/// A new file imports without `public` or `package`. A type that shows something to other modules, with `public`,
+/// `open`, `package`, `@usableFromInline` or `@inlinable`, stays when the file has such an import: which of them the
+/// new file would need, and which the old file would then no longer use, only the compiler knows, and an import that
+/// is `public` for nothing is a warning.
+///
 /// Nothing is proposed when a split could put a name out of reach or has no one answer: the file has a `fileprivate`
 /// declaration, a `private` one at file scope, or a `private extension`; a type would leave a file whose `private`
 /// members it names; a type is declared under an inner `#if`; a new file's name is taken.
@@ -33,11 +38,20 @@ internal func structureSingleTypePerFileRepair(
     }
 
     var imports: [Swift::String] = []
+    var plainImports: [Swift::String] = []
     var chunks: [StructureSplitChunk] = []
     for statement in list {
         if statement.item.is(ImportDeclSyntax.self) || structureIsConditionalImport(statement) {
             let commented = statement.leadingTrivia.description.contains("swift-linter:")
             imports.append(commented ? structureTrimmedLines(statement.description) : statement.trimmedDescription)
+            let exported =
+                statement.item.as(ImportDeclSyntax.self)?.attributes.contains {
+                    $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "_exported"
+                } ?? false
+            if !exported {
+                let plain = StructurePlainImportRewriter().rewrite(Syntax(statement))
+                plainImports.append(commented ? structureTrimmedLines(plain.description) : plain.trimmedDescription)
+            }
             chunks.append(.init(Syntax(statement), path: nil, unit: false))
             continue
         }
@@ -139,6 +153,15 @@ internal func structureSingleTypePerFileRepair(
         if let owner { destination[index] = owner }
     }
 
+    let leveled = imports != plainImports
+    if leveled {
+        for unit in units where unit != home {
+            guard chunks.indices.contains(where: { destination[$0] == unit && chunks[$0].exposed }) else { continue }
+            for index in chunks.indices where destination[index] == unit { destination[index] = home }
+        }
+    }
+    guard destination.contains(where: { $0 != home }) else { return .unchanged }
+
     for outer in chunks.indices {
         guard let enclosing = chunks[outer].path, chunks[outer].hasPrivate else { continue }
         for inner in chunks.indices where destination[inner] != destination[outer] {
@@ -151,8 +174,8 @@ internal func structureSingleTypePerFileRepair(
 
     var edits: [Lint.Rule.Repair.Edit] = []
     var taken: Swift::Set<Swift::String> = []
-    let header = imports.isEmpty ? "" : imports.joined(separator: "\n") + "\n\n"
-    for unit in units where unit != home {
+    let header = plainImports.isEmpty ? "" : plainImports.joined(separator: "\n") + "\n\n"
+    for unit in units where unit != home && destination[unit] == unit {
         let name = Swift::String((chunks[unit].path ?? "").filter { $0 != "`" })
         let target = directory + name + ".swift"
         guard structurePathNamesFile(name), !name.contains("/"), target != path,
@@ -173,6 +196,19 @@ internal func structureSingleTypePerFileRepair(
     )
 }
 
+/// Spells each import without `public` or `package`: the import of a file that shows nothing to other modules.
+private final class StructurePlainImportRewriter: SyntaxRewriter {
+    override func visit(_ node: ImportDeclSyntax) -> DeclSyntax {
+        let kept = node.modifiers.filter {
+            $0.name.tokenKind != .keyword(.public) && $0.name.tokenKind != .keyword(.package)
+        }
+        guard kept.count != node.modifiers.count else { return DeclSyntax(node) }
+        var plain = node.with(\.modifiers, kept)
+        if kept.isEmpty { plain.importKeyword = plain.importKeyword.with(\.leadingTrivia, node.leadingTrivia) }
+        return DeclSyntax(plain)
+    }
+}
+
 /// One piece of a file being split: a statement, or a part of an `extension` taken apart.
 private struct StructureSplitChunk {
     let text: Swift::String
@@ -187,12 +223,21 @@ private struct StructureSplitChunk {
     var hasPrivate = false
     /// A `private` declaration that code can use without its name: an initializer or a subscript.
     var opaque = false
+    /// The piece declares something other modules or inlined code can see, so it can need a `public import`.
+    var exposed = false
 
     init(_ node: Syntax, path: Swift::String?, unit: Swift::Bool) {
         self.text = node.description
         self.path = path
         self.unit = unit
         for token in node.tokens(viewMode: .sourceAccurate) {
+            switch token.tokenKind {
+            case .keyword(.public), .keyword(.open), .keyword(.package): exposed = true
+            case .identifier("usableFromInline"), .identifier("inlinable"), .identifier("_alwaysEmitIntoClient"),
+                .identifier("backDeployed"), .identifier("_spi"):
+                if token.previousToken(viewMode: .sourceAccurate)?.tokenKind == .atSign { exposed = true }
+            default: break
+            }
             if case .identifier(let name) = token.tokenKind { names.insert(Lint.Syntax.Identifier.unescaped(name)) }
             guard token.tokenKind == .keyword(.private),
                 let modifier = token.parent?.as(DeclModifierSyntax.self),
