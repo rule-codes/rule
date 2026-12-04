@@ -11,7 +11,9 @@ extension Rule.Rename {
     /// labels (`ring.popBack(_:)`) takes the new ones, and a call takes them when it writes one argument for
     /// each label, trailing closures included. At a site that is a rewrite, the whole use, from the old name
     /// to the end of its call, becomes the site's text, with `$0`, `$1` … replaced by the arguments as they are
-    /// written, trailing closures after the others. Anything else is refused and left as it is.
+    /// written, trailing closures after the others; where the use is a type written with generic arguments
+    /// (`Node<Element, 1>`), the type with its qualifiers becomes the text, and `$0`, `$1` … are those arguments.
+    /// Anything else is refused and left as it is.
     public static func apply(_ sites: [Rule.Rename.Site], to text: Swift.String) -> Rule.Rename.Outcome {
         let tree = Parser.parse(source: text)
         let converter = SourceLocationConverter(fileName: "", tree: tree)
@@ -106,6 +108,24 @@ extension Rule.Rename {
         site: Rule.Rename.Site
     ) -> Swift.Result<[Rule.Rename.Edit], Rule.Rename.Refusal> {
         let start = token.positionAfterSkippingLeadingTrivia.utf8Offset
+        if let (node, generics) = Self.specialization(at: token) {
+            var text = site.new
+            for index in (0..<10).reversed() where text.contains("$\(index)") {
+                guard index < generics.count else {
+                    return .failure(
+                        .init(site: site, reason: "the rewrite names $\(index) and the type writes \(generics.count) generic arguments")
+                    )
+                }
+                text = text.replacing("$\(index)", with: generics[index])
+            }
+            return .success([
+                .init(
+                    start: node.positionAfterSkippingLeadingTrivia.utf8Offset,
+                    end: node.endPositionBeforeTrailingTrivia.utf8Offset,
+                    text: text
+                )
+            ])
+        }
         guard let call = Self.call(around: token) else {
             guard !site.new.contains("$") else {
                 return .failure(.init(site: site, reason: "the rewrite takes arguments and no call is written there"))
@@ -123,6 +143,27 @@ extension Rule.Rename {
             text = text.replacing("$\(index)", with: arguments[index])
         }
         return .success([.init(start: start, end: call.endPositionBeforeTrailingTrivia.utf8Offset, text: text)])
+    }
+
+    /// The type written with generic arguments whose name is `token` (`Node<Element, 1>`, in a type position or
+    /// in an expression), with its qualifiers, and the arguments as they are written: what a rewrite of a type
+    /// replaces, `$0`, `$1` … being those arguments.
+    private static func specialization(at token: TokenSyntax) -> (Syntax, [Swift.String])? {
+        if let type = token.parent?.as(IdentifierTypeSyntax.self), let clause = type.genericArgumentClause {
+            return (Syntax(type), clause.arguments.map { $0.argument.trimmedDescription })
+        }
+        if let type = token.parent?.as(MemberTypeSyntax.self), type.name.id == token.id,
+            let clause = type.genericArgumentClause
+        {
+            return (Syntax(type), clause.arguments.map { $0.argument.trimmedDescription })
+        }
+        guard let reference = token.parent?.as(DeclReferenceExprSyntax.self) else { return nil }
+        var node = Syntax(reference)
+        if let member = node.parent?.as(MemberAccessExprSyntax.self), member.declName.id == reference.id {
+            node = Syntax(member)
+        }
+        guard let specialized = node.parent?.as(GenericSpecializationExprSyntax.self) else { return nil }
+        return (Syntax(specialized), specialized.genericArgumentClause.arguments.map { $0.argument.trimmedDescription })
     }
 
     /// The edit that writes a type's new path in place of the whole qualified name that ends at `token`

@@ -39,7 +39,8 @@ extension Rule.Rename.Site {
     /// (a forwarder marked `deprecated, renamed:`), `... error: '<old>' has been renamed to '<new>'` (one marked
     /// `unavailable`), or `... warning: '<old>' is deprecated: rewrite: <text>` (one marked
     /// `deprecated, message: "rewrite: <text>"`, for a use whose arguments change), with or without the
-    /// terminal's colours and a diagnostic group after it.
+    /// terminal's colours and a diagnostic group after it. Each counts as a warning or as an error, and with
+    /// "replaced by" in place of "renamed to".
     public static func all(in output: Swift.String) -> [Self] {
         var seen: Swift.Set<Self> = []
         var sites: [Self] = []
@@ -50,10 +51,20 @@ extension Rule.Rename.Site {
         return sites
     }
 
-    private static let markers: [(Swift.String, Swift.String)] = [
-        (": warning: '", "' is deprecated: renamed to '"),
-        (": error: '", "' has been renamed to '"),
+    /// A build that treats warnings as errors reports a deprecated use as an error, and the compiler says
+    /// "replaced by" where the new name is a path (`push.back(_:)`).
+    private static let severities = [": warning: '", ": error: '"]
+
+    private static let phrases = [
+        "' is deprecated: renamed to '",
+        "' is deprecated: replaced by '",
+        "' has been renamed to '",
+        "' has been replaced by '",
     ]
+
+    private static let markers: [(Swift.String, Swift.String)] = severities.flatMap { severity in
+        phrases.map { (severity, $0) }
+    }
 
     private init?(line: Swift.String) {
         for (severity, renamed) in Self.markers {
@@ -75,7 +86,9 @@ extension Rule.Rename.Site {
             return
         }
         let marker = "' is deprecated: rewrite: "
-        guard let head = line.range(of: ": warning: '"), let middle = line[head.upperBound...].range(of: marker) else { return nil }
+        guard let head = Self.severities.lazy.compactMap({ line.range(of: $0) }).first,
+            let middle = line[head.upperBound...].range(of: marker)
+        else { return nil }
         let old = Swift.String(line[head.upperBound..<middle.lowerBound])
         var text = line[middle.upperBound...]
         if let group = text.range(of: " [#") { text = text[..<group.lowerBound] }

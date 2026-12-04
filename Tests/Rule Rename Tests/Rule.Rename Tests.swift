@@ -49,6 +49,39 @@ extension `Rule.Rename Tests`.Test.Unit {
         )
     }
 
+    @Test func `a deprecated use reported as an error, or as replaced by a path, is a site`() {
+        let output = """
+            /w/queue/Sources/Q.swift:18:15: error: 'pushBack' is deprecated: replaced by 'push.back(_:)' [#DeprecatedDeclaration]
+            /w/queue/Sources/Q.swift:26:15: error: 'withUnique(consuming:_:)' is deprecated: renamed to 'modify(consuming:_:)' [#DeprecatedDeclaration]
+            /w/queue/Sources/Q.swift:30:9: error: 'removeFront()' is deprecated: rewrite: remove(from: .front) [#DeprecatedDeclaration]
+            """
+        #expect(
+            Rule.Rename.Site.all(in: output) == [
+                .init(path: "/w/queue/Sources/Q.swift", line: 18, column: 15, old: "pushBack", new: "push.back(_:)"),
+                .init(path: "/w/queue/Sources/Q.swift", line: 26, column: 15, old: "withUnique(consuming:_:)", new: "modify(consuming:_:)"),
+                .init(path: "/w/queue/Sources/Q.swift", line: 30, column: 9, old: "removeFront()", new: "remove(from: .front)", rewrite: true),
+            ]
+        )
+        let text = "store.pushBack(element)\n"
+        let outcome = Rule.Rename.apply(
+            [`Rule.Rename Tests`.site("pushBack", in: text, old: "pushBack", new: "push.back(_:)")],
+            to: text
+        )
+        #expect(outcome.text == "store.push.back(element)\n")
+        #expect(outcome.refused.isEmpty)
+    }
+
+    @Test func `a rewrite of a type moves its generic arguments`() {
+        let text = "extension Q where S.Element == Node<Element, 1> { let node = Lower.Node<E, 2>(value) }\n"
+        let sites = [0, 1].map { skip in
+            let found = `Rule.Rename Tests`.site("Node", in: text, old: "Node", new: "Buffer<$0>.Node<$1>", skip: skip)
+            return Rule.Rename.Site(path: found.path, line: found.line, column: found.column, old: found.old, new: found.new, rewrite: true)
+        }
+        let outcome = Rule.Rename.apply(sites, to: text)
+        #expect(outcome.text == "extension Q where S.Element == Buffer<Element>.Node<1> { let node = Buffer<E>.Node<2>(value) }\n")
+        #expect(outcome.refused.isEmpty)
+    }
+
     @Test func `a method is renamed and its call relabelled`() {
         let text = "let x = ring.popBack(3) + ring.firstVacant()\n"
         let sites = [
