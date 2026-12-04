@@ -111,13 +111,13 @@ extension Rule.Source.Application {
         let files = Self.files(root: subject.root)
         let anchor: File.Path
         do throws(File.Path.Error) {
-            anchor = try File.Path.Temporary.deterministic(prefix: "institute-source-repair", key: "", suffix: "")
+            anchor = try File.Path.Temporary.deterministic(prefix: "rule-source-repair", key: "", suffix: "")
         } catch {
             throw .filesystem("cannot resolve a temporary directory: \(error)")
         }
         let holder: File.Directory
         do throws(File.Path.Temporary.Error) {
-            holder = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "institute-source-repair-"))
+            holder = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-source-repair-"))
         } catch {
             throw .filesystem("cannot mint a directory for the copy to repair: \(error)")
         }
