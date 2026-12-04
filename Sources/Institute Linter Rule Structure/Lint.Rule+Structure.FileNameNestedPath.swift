@@ -101,6 +101,7 @@ extension Lint.Rule {
             guard let mismatch = structureFileNameNestedPathMismatch(basename: filename, tree: source.tree) else {
                 return .unchanged
             }
+            guard structurePathNamesFile(mismatch.dottedPath) else { return .unchanged }
             return structureRename(source, to: mismatch.dottedPath)
         }
     )

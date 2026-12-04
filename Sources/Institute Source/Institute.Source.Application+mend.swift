@@ -44,7 +44,9 @@ extension Institute.Source.Application {
     /// each file and rule that has a finding and a proposed edit gets that
     /// edit, one edit for a file in a round, and the linter is run again. An
     /// edit stays only when the rule then has fewer findings in the files the
-    /// edit touched; any other edit is taken back and named in the result.
+    /// edit touched, and all rules together have fewer there, so that a
+    /// repair does not trade its finding for another rule's; any other edit
+    /// is taken back and named in the result.
     /// A file where a finding of the rule is suppressed keeps that rule's
     /// findings: a person excused them. The rounds end when nothing is
     /// proposed, when a state repeats, or after `rounds`. SwiftLint then
@@ -152,9 +154,12 @@ extension Institute.Source.Application {
                 throw .process("swift-linter did not measure the staged repair: \(Self.reasons(reasons))")
             }
             var counts: [Swift.String: Swift.Int] = [:]
+            var totals: [Swift.String: Swift.Int] = [:]
             for finding in findings {
                 guard let file = finding.diagnostic.location.filePath, file.hasPrefix(prefix) else { continue }
-                counts[Self.key(finding.rule, Swift.String(file.dropFirst(prefix.count))), default: 0] += 1
+                let path = Swift.String(file.dropFirst(prefix.count))
+                counts[Self.key(finding.rule, path), default: 0] += 1
+                totals[path, default: 0] += 1
             }
             var excused: Swift.Set<Swift.String> = []
             for finding in measurement.suppressions {
@@ -165,13 +170,18 @@ extension Institute.Source.Application {
             var reverted = false
             for edit in pending {
                 let after = edit.changes.keys.reduce(0) { $0 + (counts[Self.key(edit.rule, $1)] ?? 0) }
-                guard after >= edit.before else { continue }
+                let total = edit.changes.keys.reduce(0) { $0 + (totals[$1] ?? 0) }
+                guard after >= edit.before || total >= edit.total else { continue }
                 for (path, contents) in edit.snapshot {
                     try Self.stage(contents, at: path, in: staged)
                     state[path] = contents
                 }
                 refused.insert(edit.identity)
-                declined[edit.file] = "the repair of '\(edit.rule.token)' cleared no finding and was taken back"
+                declined[edit.file] =
+                    after >= edit.before
+                    ? "the repair of '\(edit.rule.token)' cleared no finding and was taken back"
+                    : "the repair of '\(edit.rule.token)' put as many findings of other rules in the place of its own "
+                        + "and was taken back"
                 reverted = true
             }
             pending = []
@@ -215,7 +225,8 @@ extension Institute.Source.Application {
                         rule: evidence.rule,
                         file: file,
                         identity: identity,
-                        before: before,
+                        before: changes.keys.reduce(0) { $0 + (counts[Self.key(evidence.rule, $1)] ?? 0) },
+                        total: changes.keys.reduce(0) { $0 + (totals[$1] ?? 0) },
                         changes: changes,
                         snapshot: snapshot
                     )
@@ -317,6 +328,7 @@ extension Institute.Source.Application {
         let file: Swift.String
         let identity: Swift.String
         let before: Swift.Int
+        let total: Swift.Int
         let changes: [Swift.String: [Swift.UInt8]?]
         let snapshot: [Swift.String: [Swift.UInt8]?]
     }

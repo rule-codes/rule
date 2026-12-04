@@ -134,7 +134,7 @@ internal func namingPathGrammarRepair(
     let collector = NamingPathGrammarPrimaryTypeCollector()
     collector.walk(source.tree)
     guard collector.declaresPrimaryType, collector.paths.count == 1, let declared = collector.paths.first,
-        declared != basename, !declared.contains("/"),
+        declared != basename, !declared.contains("/"), !declared.contains(where: \.isWhitespace),
         !namingPathGrammarCompoundSegments(basename: basename, paths: collector.paths, words: words).isEmpty,
         namingPathGrammarCompoundSegments(basename: declared, paths: collector.paths, words: words).isEmpty
     else { return .unchanged }

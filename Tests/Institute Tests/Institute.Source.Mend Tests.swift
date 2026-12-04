@@ -20,6 +20,8 @@ import Testing
 /// a line that holds `EXCUSED` is a suppressed one. Its second rule finds a
 /// file named `Wrong.swift`, which its repair moves to `Right.swift`, and a
 /// line `TWO`, which its repair takes out into a new file `Second.swift`.
+/// A line `TRADE` is a finding of the first rule whose repair writes `OTHER`,
+/// a finding of the second rule.
 /// The stand-in SwiftLint's `--fix` turns `LOOSE` into `TIGHT`.
 private final class MendedRuns: Swift.Sendable {
     let count = Mutex<Swift.Int>(0)
@@ -179,7 +181,11 @@ private struct Mended {
                 as: Swift.UTF8.self
             )
             let lines = MainFixtureFiles.components(of: text, separatedBy: "\n")
-            let marked = lines.filter { $0.contains("BAD") || $0.contains("STUCK") }
+            let marked = lines.filter { $0.contains("BAD") || $0.contains("STUCK") || $0.contains("TRADE") }
+            if lines.contains("OTHER") {
+                findings.append(finding(second, file))
+                proposals.append(proposal(second, file, []))
+            }
             if !marked.isEmpty {
                 for line in marked {
                     if line.contains("EXCUSED") {
@@ -191,7 +197,11 @@ private struct Mended {
                 let fixed = MainFixtureFiles.replacingAll(
                     "STUCK",
                     with: "STUCK ",
-                    in: MainFixtureFiles.replacingAll("BAD", with: "GOOD", in: text)
+                    in: MainFixtureFiles.replacingAll(
+                        "TRADE",
+                        with: "OTHER",
+                        in: MainFixtureFiles.replacingAll("BAD", with: "GOOD", in: text)
+                    )
                 )
                 proposals.append(
                     proposal(first, file, ["{\"operation\":\"rewrite\",\"path\":\(quoted(path)),\"contents\":\(quoted(fixed))}"])
@@ -310,6 +320,19 @@ func `mend takes back a repair that clears no finding, names it, and keeps the o
     #expect(repaired.declined.map(\.file) == ["Sources/C.swift"])
     #expect(repaired.declined.first?.reason.contains("cleared no finding") == true)
     #expect(package.text("Sources/C.swift") == "let c = \"STUCK\"\n")
+    package.remove()
+}
+
+@Test
+func `mend takes back a repair that puts another rule's finding in the place of its own`() async throws {
+    let package = try Mended(files: ["Sources/T.swift": "TRADE\n"])
+
+    let repaired = try await package.mend()
+
+    #expect(!repaired.changed)
+    #expect(repaired.declined.map(\.file) == ["Sources/T.swift"])
+    #expect(repaired.declined.first?.reason.contains("findings of other rules") == true)
+    #expect(package.text("Sources/T.swift") == "TRADE\n")
     package.remove()
 }
 

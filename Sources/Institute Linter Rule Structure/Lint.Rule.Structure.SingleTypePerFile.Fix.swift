@@ -155,7 +155,7 @@ internal func structureSingleTypePerFileRepair(
     for unit in units where unit != home {
         let name = Swift::String((chunks[unit].path ?? "").filter { $0 != "`" })
         let target = directory + name + ".swift"
-        guard !name.isEmpty, !name.contains("/"), target != path,
+        guard structurePathNamesFile(name), !name.contains("/"), target != path,
             taken.insert(target.lowercased()).inserted,
             structurePathIsFree(target, besides: path, in: source.index)
         else { return .unchanged }

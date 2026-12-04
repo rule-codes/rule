@@ -115,6 +115,29 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.`File Name Nested Path` {
     }
 
     @Test
+    func `a file is not named for a suite that a sentence names`() {
+        let source = "struct `Channels keep delivery under load` {}"
+        #expect(
+            `Lint.Rule Tests`.`file shape fix Tests`.findings(
+                .`file name nested path`,
+                source,
+                file: "Sources/X/Channel.swift"
+            ) == 1
+        )
+        #expect(
+            `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+                .`file name nested path`,
+                source,
+                file: "Sources/X/Channel.swift"
+            ) == .unchanged
+        )
+        #expect(structurePathNamesFile("Foo.Bar"))
+        #expect(structurePathNamesFile("Foo.Bar Tests"))
+        #expect(!structurePathNamesFile("Foo bar.Baz"))
+        #expect(!structurePathNamesFile(" Tests"))
+    }
+
+    @Test
     func `a file with a lawful name gets no proposal`() {
         let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
             .`file name nested path`,

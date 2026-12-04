@@ -157,6 +157,14 @@ internal func structureRename(
     return .edits([.move(from: source.path, to: Lint.Source.Path(target))])
 }
 
+/// Whether the dotted path of a type is a name a tool gives a file: its segments are single words, but for a last
+/// segment that ends in ` Tests`, the name of a suite. A suite named by a sentence leaves the file's name to a person.
+internal func structurePathNamesFile(_ dotted: Swift::String) -> Swift::Bool {
+    var name = dotted[...]
+    if name.hasSuffix(" Tests") { name = name.dropLast(" Tests".count) }
+    return !name.isEmpty && !name.contains(where: \.isWhitespace)
+}
+
 /// Whether a file can be made at `target`: no other file of the package is there, also when letter case is ignored,
 /// and no other file of the same target has its name, which one module cannot hold twice.
 // swift-linter:disable:next raw concept
