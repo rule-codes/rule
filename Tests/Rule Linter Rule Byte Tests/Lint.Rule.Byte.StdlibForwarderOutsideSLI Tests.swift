@@ -193,9 +193,9 @@ extension `Lint.Rule Tests`.`stdlib forwarder outside sli Tests`.`Edge Case` {
     }
 
     @Test
-    func `extension on institute type Byte Input with disfavored UInt8 init is NOT flagged`() {
+    func `extension on rule type Byte Input with disfavored UInt8 init is NOT flagged`() {
         // [API-BYTE-007] scope: only extensions on STDLIB types belong in SLI.
-        // Extensions on institute types (ArraySlice<Byte> here) that take UInt8 as
+        // Extensions on rule.codes types (ArraySlice<Byte> here) that take UInt8 as
         // a stdlib-bridge convenience legitimately live in the primary module.
         let source = """
             extension ArraySlice<Byte> {
@@ -213,7 +213,7 @@ extension `Lint.Rule Tests`.`stdlib forwarder outside sli Tests`.`Edge Case` {
     }
 
     @Test
-    func `extension on institute type Foo with disfavored UInt8 ArraySlice init is NOT flagged`() {
+    func `extension on rule type Foo with disfavored UInt8 ArraySlice init is NOT flagged`() {
         let source = """
             extension Foo {
                 @_disfavoredOverload
@@ -316,7 +316,7 @@ extension `Lint.Rule Tests`.`stdlib forwarder outside sli Tests`.Integration {
     }
 
     @Test
-    func `mixed institute and stdlib extensions in same file fire selectively`() {
+    func `mixed rule and stdlib extensions in same file fire selectively`() {
         // [API-BYTE-007] scope discrimination: only the stdlib-type extension fires.
         let source = """
             extension ArraySlice<Byte> {

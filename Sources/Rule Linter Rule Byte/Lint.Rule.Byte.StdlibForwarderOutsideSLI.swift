@@ -19,7 +19,7 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
-                id: "stdlib forwarder outside sli institute type",
+                id: "stdlib forwarder outside sli rule.codes type",
                 source: "extension ArraySlice<Byte> { @_disfavoredOverload public func append(_ value: UInt8) {} }",
                 path: "Sources/Binary Core/ByteInputForwarder.swift",
                 expectation: .clean
@@ -48,7 +48,7 @@ internal let byteStdlibForwarderOutsideSLIMessage: Swift::String =
     + "delegates to the `[Byte]`-typed primary via `.lazy.map(Byte.init)` "
     + "or `[Byte](uint8s)`). Move this declaration to a sibling target "
     + "named `<Package> Standard Library Integration`. "
-    + "(Extensions on INSTITUTE types with UInt8-accepting "
+    + "(Extensions on rule.codes types with UInt8-accepting "
     + "`@_disfavoredOverload` convenience inits/methods are legitimate "
     + "primary-module surface and do NOT fire this rule.)"
 

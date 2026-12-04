@@ -132,7 +132,7 @@ extension `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.`Edge Case`
         let findings = `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.findings(in: source)
         // The closure carries `throws(MyError)`; stdlib `rethrows` accepts
         // only untyped-throws closures. The call site is invoking a
-        // typed-throws institute API, not stdlib rethrows.
+        // typed-throws rule.codes API, not stdlib rethrows.
         #expect(findings.isEmpty)
     }
 

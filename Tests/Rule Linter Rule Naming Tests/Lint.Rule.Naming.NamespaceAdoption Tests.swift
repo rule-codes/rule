@@ -122,7 +122,7 @@ extension `Lint.Rule Tests`.`namespace adoption typealias Tests`.`Edge Case` {
 
     @Test
     func `parameterized adoption binding the enclosing type is NOT flagged`() {
-        // The institute consumer-adoption idiom: a generic typealias that
+        // The rule.codes consumer-adoption idiom: a generic typealias that
         // forwards its own parameter (Tag) AND binds the enclosing Self-type
         // (Stack<Element>) into the underlying two-parameter generic. This is
         // a partial application, not a rename bridge.

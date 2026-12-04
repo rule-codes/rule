@@ -146,7 +146,7 @@ extension `Lint.Rule Tests`.`closure typed throws annotation Tests`.`Edge Case` 
         // Closure inside inner is in a non-typed context (depth pops at inner entry).
         // Detection: depth is tracked per typed-throws frame; non-typed inner
         // doesn't increment depth — but depth from outer remains > 0, so the
-        // closure WILL be flagged. This is intentional: the institute convention
+        // closure WILL be flagged. This is intentional: the rule.codes convention
         // requires consistent typed annotations even inside nested non-throwing
         // inner functions, OR the inner function should not be nested. Document
         // as known scope behavior.

@@ -6,7 +6,7 @@ import Testing
 
 @testable import Linter_Rule_Rules
 
-/// Converts every rule declared across the 18 institute rule packs to a
+/// Converts every rule declared across the 18 rule.codes rule packs to a
 /// hand-maintained master list. This is the same enumeration the #1
 /// source-level review performed by hand, since amended: 90 declared
 /// rules at #26 origination, +3 (#29/#30/#31 — sending return conditional
@@ -194,7 +194,7 @@ private let deliberateExclusions: Swift::Set<Swift::String> = [
 ]
 
 @Suite
-struct `Lint Rule Bundle institute Tests` {
+struct `Lint Rule Bundle rule Tests` {
     @Suite struct Unit {}
     @Suite struct `Edge Case` {}
     @Suite struct Integration {}
@@ -208,7 +208,7 @@ struct `Lint Rule Bundle institute Tests` {
 /// "what THIS package's 18 rule packs contribute" first subtracts the
 /// universal tier's own ids back out, or it would be comparing the
 /// master list against a set it can never equal.
-private func instituteContributedEnabledIDs() -> Swift::Set<Swift::String> {
+private func ruleContributedEnabledIDs() -> Swift::Set<Swift::String> {
     let universalIDs = Swift::Set(Lint.Rule.Bundle.universal.map(\.rule.id.underlying))
     let enabledIDs = Swift::Set(
         Lint.Rule.Bundle.rule
@@ -218,10 +218,10 @@ private func instituteContributedEnabledIDs() -> Swift::Set<Swift::String> {
     return enabledIDs.subtracting(universalIDs)
 }
 
-extension `Lint Rule Bundle institute Tests`.`Composition` {
+extension `Lint Rule Bundle rule Tests`.`Composition` {
     @Test
     func `every declared rule is either enabled in the bundle or a deliberate exclusion`() {
-        let accountedFor = instituteContributedEnabledIDs().union(deliberateExclusions)
+        let accountedFor = ruleContributedEnabledIDs().union(deliberateExclusions)
         let missing = allDeclaredRuleIDs.subtracting(accountedFor)
         #expect(
             missing.isEmpty,
@@ -235,7 +235,7 @@ extension `Lint Rule Bundle institute Tests`.`Composition` {
         // renamed or removed from a pack but not updated here would let the
         // composition-drift test above pass for the wrong reason (both sides
         // silently missing the same stale id).
-        let accountedFor = instituteContributedEnabledIDs().union(deliberateExclusions)
+        let accountedFor = ruleContributedEnabledIDs().union(deliberateExclusions)
         let extra = accountedFor.subtracting(allDeclaredRuleIDs)
         #expect(
             extra.isEmpty,
@@ -245,7 +245,7 @@ extension `Lint Rule Bundle institute Tests`.`Composition` {
 
     @Test
     func `deliberate exclusions are absent from the enabled bundle`() {
-        let enabledIDs = instituteContributedEnabledIDs()
+        let enabledIDs = ruleContributedEnabledIDs()
         for excluded in deliberateExclusions {
             #expect(
                 !enabledIDs.contains(excluded),
@@ -255,7 +255,7 @@ extension `Lint Rule Bundle institute Tests`.`Composition` {
     }
 }
 
-extension `Lint Rule Bundle institute Tests`.`Id integrity` {
+extension `Lint Rule Bundle rule Tests`.`Id integrity` {
     @Test
     func `rule bundle rule ids are unique`() {
         let ids = Lint.Rule.Bundle.rule.map(\.rule.id.underlying)
@@ -267,8 +267,8 @@ extension `Lint Rule Bundle institute Tests`.`Id integrity` {
     }
 
     @Test
-    func `institute-declared ids do not collide with the universal-tier bundle`() {
-        // Compares the 18 institute packs' OWN declared ids (not the
+    func `rule-declared ids do not collide with the universal-tier bundle`() {
+        // Compares the 18 rule.codes packs' OWN declared ids (not the
         // concatenated bundle, which trivially contains every universal id)
         // against the universal tier.
         let universalIDs = Swift::Set(Lint.Rule.Bundle.universal.map(\.rule.id.underlying))
@@ -280,7 +280,7 @@ extension `Lint Rule Bundle institute Tests`.`Id integrity` {
     }
 }
 
-extension `Lint Rule Bundle institute Tests`.`Composition` {
+extension `Lint Rule Bundle rule Tests`.`Composition` {
     @Test
     func `every control declares the applicability its rule observes`() {
         for entry in Lint.Rule.Bundle.rule {
@@ -324,7 +324,7 @@ extension `Lint Rule Bundle institute Tests`.`Composition` {
     }
 }
 
-extension `Lint Rule Bundle institute Tests` {
+extension `Lint Rule Bundle rule Tests` {
     @Suite struct `Severity` {}
 
     static func effectiveSeverity(of id: Swift::String) -> Diagnostic.Severity? {
@@ -334,7 +334,7 @@ extension `Lint Rule Bundle institute Tests` {
     }
 }
 
-extension `Lint Rule Bundle institute Tests`.`Severity` {
+extension `Lint Rule Bundle rule Tests`.`Severity` {
     @Test(arguments: [
         "architecture namespace shape",
         "binary serializable uint8 witness",
@@ -361,12 +361,12 @@ extension `Lint Rule Bundle institute Tests`.`Severity` {
         "xctest import",
     ])
     func `rules graduated after two clean fleet measurements are errors`(id: Swift::String) {
-        #expect(`Lint Rule Bundle institute Tests`.effectiveSeverity(of: id) == .error)
+        #expect(`Lint Rule Bundle rule Tests`.effectiveSeverity(of: id) == .error)
     }
 
     @Test
     func `lifecycle typealias review stays a note`() {
-        #expect(`Lint Rule Bundle institute Tests`.effectiveSeverity(of: "lifecycle typealias review") == .note)
+        #expect(`Lint Rule Bundle rule Tests`.effectiveSeverity(of: "lifecycle typealias review") == .note)
     }
 }
 
@@ -378,11 +378,11 @@ extension Lint.Source.Index {
 
 // A rule whose message tells the author to suppress a site with `swift-linter:disable:next` sanctions that directive:
 // with the default policy the linter ignores it and the finding stays (swift-institute/institute#285).
-extension `Lint Rule Bundle institute Tests` {
+extension `Lint Rule Bundle rule Tests` {
     @Suite struct `Suppression` {}
 }
 
-extension `Lint Rule Bundle institute Tests`.`Suppression` {
+extension `Lint Rule Bundle rule Tests`.`Suppression` {
     @Test(arguments: [
         "zero or one literal",
         "count minus one",
@@ -402,7 +402,7 @@ extension `Lint Rule Bundle institute Tests`.`Suppression` {
 
     /// Only the rules this package declares: a universal-tier rule is declared, and fixed, in swift-linter-rules.
     @Test
-    func `every institute rule whose message advertises disable next sanctions it`() {
+    func `every rule of the bundle whose message advertises disable next sanctions it`() {
         for entry in Lint.Rule.Bundle.rule where allDeclaredRuleIDs.contains(entry.rule.id.underlying) {
             for control in entry.rule.controls where control.applicability == .applicable {
                 let observation = entry.rule.observe(

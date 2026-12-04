@@ -325,7 +325,7 @@ extension `for loop in result builder Tests`.Severity {
 
 extension `for loop in result builder Tests`.Allowlist {
     @Test
-    func `Default allowlist contains the 18 institute Builder names`() {
+    func `Default allowlist contains the 18 rule Builder names`() {
         let allowlist = `result builder for loop default allowlist`
         #expect(allowlist.contains("Array"))
         #expect(allowlist.contains("Buffer.Linear"))

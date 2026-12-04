@@ -28,13 +28,13 @@ extension Rule.CI.Canon.Gitignore {
         /// needs `Sources/` needs a manifest first.
         case scaffold
 
-        /// A `swift-institute` control-plane repository. Admits the
+        /// A control-plane repository. Admits the
         /// package shape plus the control plane's own artifacts —
         /// distributed canon, policy, tools, org profile — and root
         /// documents, which are the control plane's work product.
-        case institute
+        case rule
 
-        /// A repository outside the Institute that ships something built:
+        /// A repository outside rule.codes that ships something built:
         /// an app, a server or a command line. The package shape plus its
         /// `Package.resolved`, its release script, its deployment surface
         /// and its leaves, nested packages named for the repository plus
@@ -62,7 +62,7 @@ extension Rule.CI.Canon.Gitignore.Class {
     /// assigned rather than derived, keyed by full `owner/name`.
     ///
     /// Only `product` and `generator` need assignment — `package`,
-    /// `scaffold`, and `institute` are derived from checkout facts.
+    /// `scaffold`, and `rule` are derived from checkout facts.
     /// Empty today: no repository is yet ruled into either class, and
     /// an unruled member would flip a conformant repository divergent.
     /// Admission to this list rides the convergence ruling, not this
@@ -78,8 +78,8 @@ extension Rule.CI.Canon.Gitignore.Class {
     /// default.
     public static func of(repository: GitHub::GitHub.Repository.Slug, manifest: String?) -> Self {
         if let assigned = assignments[repository] { return assigned }
-        if repository.description.hasPrefix("swift-institute/") { return .institute }
-        if ["rule-codes/.github", "rule-codes/rule"].contains(repository.description) { return .institute }
+        if repository.description.hasPrefix("swift-institute/") { return .rule }
+        if ["rule-codes/.github", "rule-codes/rule"].contains(repository.description) { return .rule }
         guard let manifest else { return .scaffold }
         if manifest.contains("Generation\"") || manifest.contains("Generator\"") {
             return .generator

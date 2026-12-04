@@ -25,7 +25,7 @@ extension Rule.CI.Validation {
     ///
     /// This is a compatibility surface with a scheduled end: once the
     /// last Python counterpart is deleted and the messages are free to be
-    /// rewritten in the Institute's own voice, it goes with them.
+    /// rewritten in rule.codes' own voice, it goes with them.
     public enum Retired {
         /// A string as Python's `repr` writes it — single-quoted, with
         /// backslashes and single quotes escaped, and a double-quoted

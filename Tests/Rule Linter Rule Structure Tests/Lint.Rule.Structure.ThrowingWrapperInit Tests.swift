@@ -117,7 +117,7 @@ extension `Lint.Rule Tests`.`throwing wrapper init Tests`.`Edge Case` {
     }
 
     @Test
-    func `extension on Int with throwing init from institute type is admitted`() {
+    func `extension on Int with throwing init from rule type is admitted`() {
         let source = """
             extension Int {
                 public init<Tag: ~Copyable>(_ position: Tagged<Tag, Ordinal>) throws(Ordinal.Error) {
@@ -128,7 +128,7 @@ extension `Lint.Rule Tests`.`throwing wrapper init Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`throwing wrapper init Tests`.findings(in: source)
         // Int is the LAX type; the rule's "wrapper specializes stricter
         // invariant" premise is inverted when the enclosing type is the
-        // lax primitive and the parameter is the stricter institute
+        // lax primitive and the parameter is the stricter rule.codes
         // type. The body's overflow check IS the validation.
         #expect(findings.isEmpty)
     }
@@ -164,7 +164,7 @@ extension `Lint.Rule Tests`.`throwing wrapper init Tests`.`Edge Case` {
     }
 
     @Test
-    func `throwing init on institute wrapper struct is still flagged`() {
+    func `throwing init on rule wrapper struct is still flagged`() {
         let source = """
             struct Wrapper {
                 init(_ raw: Int) throws {

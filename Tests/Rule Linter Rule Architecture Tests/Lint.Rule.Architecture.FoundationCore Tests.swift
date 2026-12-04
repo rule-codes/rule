@@ -55,7 +55,7 @@ extension `Lint.Rule Tests`.`architecture foundation type Tests` {
 
     @Test
     func `an unqualified short Foundation name is deliberately not flagged`() {
-        // AST-locally indistinguishable from an institute-owned type of the
+        // AST-locally indistinguishable from a rule.codes-owned type of the
         // same spelling; guessing is worse than a bounded claim.
         let findings = Self.findings(in: "let payload: Data")
         #expect(findings.isEmpty)

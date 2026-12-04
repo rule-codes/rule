@@ -182,8 +182,8 @@ private let namingCompoundSwiftNativeIdiomCitations: [Swift::String: Swift::Stri
     "withLock": "Synchronization.Mutex.withLock(_:) (SE-0433)",
     "mapError": "Swift.Result.mapError(_:)",
     "flatMapError": "Swift.Result.flatMapError(_:)",
-    "mapKeys": "Swift.Dictionary.mapValues(_:) precedent (institute counterpart)",
-    "compactMapKeys": "Swift.Dictionary.compactMapValues(_:) precedent (institute counterpart)",
+    "mapKeys": "Swift.Dictionary.mapValues(_:) precedent (rule.codes counterpart)",
+    "compactMapKeys": "Swift.Dictionary.compactMapValues(_:) precedent (rule.codes counterpart)",
     "uniqued": "swift-algorithms.uniqued() — Sequence/Collection deduplication",
     "span": "SE-0517 Span / MutableSpan — Swift.Array.span (canonical span getter)",
     "mutableSpan":
@@ -241,7 +241,7 @@ private let namingCompoundProtocolWitnessMethodCitations: [Swift::String: (citat
     "refreshToken": ("Identity.OAuth.Provider.refreshToken(_:)", false),
     "nextSpan":
         (
-            "Sequence.Iterator.`Protocol`.nextSpan(maximumCount:) — institute span-based iterator primitive aligned with Swift.IteratorProtocol vocabulary",
+            "Sequence.Iterator.`Protocol`.nextSpan(maximumCount:) — rule.codes span-based iterator primitive aligned with Swift.IteratorProtocol vocabulary",
             true
         ),
     "removeAll":

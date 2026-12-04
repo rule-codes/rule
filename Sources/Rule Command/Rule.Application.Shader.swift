@@ -7,7 +7,7 @@ import Rule_Shader
 import Process
 
 extension Rule.Application {
-    /// `institute shader` — the generated files of the package in the current
+    /// `rule shader` — the generated files of the package in the current
     /// directory, written again from the kernels they are made from, or with
     /// `--check` compared with them.
     public struct Shader: Sendable, Command::Command.`Protocol` {
@@ -26,7 +26,7 @@ extension Rule.Application.Shader {
             abstract: "Write the package's kernels in a GPU's language.",
             discussion: """
                 Run it in a package directory. Every Swift file of Sources whose first line is \
-                "// institute shader: target, constant, condition", or "// institute shader (WGSL): ..." \
+                "// rule shader: target, constant, condition", or "// rule shader (WGSL): ..." \
                 for WGSL, is written again: the target is compiled to WebAssembly with the swift.org \
                 release Rule_Model::Rule.Shader names, and its kernels are written in the file's language \
                 into the constant: Metal's shading language as one text, or WGSL as a module for each \
@@ -97,7 +97,7 @@ extension Rule.Application.Shader {
         let package = Rule_Model::Rule.Shader.Package(root: root, toolchain: try Self.toolchain())
         let generated = try package.generated()
         guard !generated.isEmpty else {
-            throw .configuration("no file of Sources begins with \"// institute shader:\"")
+            throw .configuration("no file of Sources begins with \"// rule shader:\"")
         }
         for file in generated where !file.fresh && !check { try package.write(file) }
         for file in generated {

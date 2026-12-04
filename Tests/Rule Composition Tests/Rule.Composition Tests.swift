@@ -413,8 +413,8 @@ extension `Rule.Composition Tests`.Test.`Edge Case` {
 extension `Rule.Composition Tests`.Test.Integration {
     /// A directory of this test's own, with an invented checkout `prisms` in it.
     static func root() throws -> File.Directory {
-        let anchor = try File.Path.Temporary.deterministic(prefix: "institute-composition-test", key: "", suffix: "")
-        let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "institute-composition-test-"))
+        let anchor = try File.Path.Temporary.deterministic(prefix: "rule-composition-test", key: "", suffix: "")
+        let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-composition-test-"))
         try File.Directory(try File.Path("\(root.path)/prisms/Sources")).create.recursive()
         try File(try File.Path("\(root.path)/prisms/Package.swift")).write.atomic("// swift-tools-version: 6.4\n")
         return root

@@ -111,7 +111,7 @@ extension Rule.GitHub.Transport {
         let anchor: File.Path
         do throws(File.Path.Error) {
             anchor = try File.Path.Temporary.deterministic(
-                prefix: "institute-github-body",
+                prefix: "rule-github-body",
                 key: "",
                 suffix: ""
             )
@@ -122,7 +122,7 @@ extension Rule.GitHub.Transport {
         do throws(File.Path.Temporary.Error) {
             path = try File.Path.Temporary.sibling(
                 of: anchor,
-                prefix: "institute-github-body-",
+                prefix: "rule-github-body-",
                 suffix: ".json"
             )
         } catch {

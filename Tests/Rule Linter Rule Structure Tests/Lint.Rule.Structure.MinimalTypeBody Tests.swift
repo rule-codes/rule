@@ -484,7 +484,7 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
     }
 
     // Exemption shape: [RULE-EXEMPT-5] (Protocol-sentinel). The
-    // institute hoisted-protocol pattern per [API-IMPL-009] /
+    // rule.codes hoisted-protocol pattern per [API-IMPL-009] /
     // [PKG-NAME-001] places a `typealias Protocol = _FooProtocol`
     // inside the type body intentionally; extraction yields empty-body
     // + extension-with-one-typealias for zero semantic gain.

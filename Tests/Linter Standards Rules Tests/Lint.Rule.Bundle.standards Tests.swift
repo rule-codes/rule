@@ -23,9 +23,9 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
     /// and the two file-naming rules from the rule bundle — no more,
     /// no fewer.
     @Test func `subtracts exactly the compound naming and file naming rules`() {
-        let instituteIDs = Set(Lint.Rule.Bundle.rule.map(\.rule.id))
+        let ruleIDs = Set(Lint.Rule.Bundle.rule.map(\.rule.id))
         let standardsIDs = Set(Lint.Rule.Bundle.standards.map(\.rule.id))
-        let removed = instituteIDs.subtracting(standardsIDs)
+        let removed = ruleIDs.subtracting(standardsIDs)
         #expect(
             removed == [
                 Lint.Rule.`compound identifier`.id,
@@ -37,7 +37,7 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
     }
 
     /// The subtraction removes four entries — the count drops by exactly four.
-    @Test func `count is institute minus four`() {
+    @Test func `count is rule minus four`() {
         #expect(Lint.Rule.Bundle.standards.count == Lint.Rule.Bundle.rule.count - 4)
     }
 
@@ -56,8 +56,8 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
         #expect(standardsIDs.contains(Lint.Rule.`test file suffix`.id))
     }
 
-    /// Every other institute-tier rule is preserved unchanged.
-    @Test func `all other institute rules are retained`() {
+    /// Every other rule-tier rule is preserved unchanged.
+    @Test func `all other rules of the rule bundle are retained`() {
         let excluded: Set<Lint.Rule.ID> = [
             Lint.Rule.`compound identifier`.id,
             Lint.Rule.`compound type name`.id,

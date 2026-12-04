@@ -204,13 +204,13 @@ extension `Lint.Rule Tests`.`tagged extension public init Tests`.`Edge Case` {
 
     // Exemption shape: [RULE-EXEMPT-5] (Protocol-sentinel) composed
     // with [RULE-EXEMPT-2]. The `` `Protocol` `` key in the dict
-    // encodes the institute hoisted-protocol pattern per [API-IMPL-009]
+    // encodes the rule.codes hoisted-protocol pattern per [API-IMPL-009]
     // / [PKG-NAME-001]: `extension Tagged: Carrier.\`Protocol\`` —
     // the conformer satisfies the nested-namespace protocol witness
     // and inherits its init contract. The backtick-escaped form is
     // load-bearing: bare `Carrier.Protocol` parses as a
     // `MetatypeTypeSyntax` (Swift's `.Protocol` metatype keyword),
-    // so the institute pattern always uses the escaped spelling.
+    // so the rule.codes pattern always uses the escaped spelling.
     // Inheritance-leaf walking captures the trailing identifier as
     // `` `Protocol` ``, which matches the dict entry.
 
@@ -251,7 +251,7 @@ extension `Lint.Rule Tests`.`tagged extension public init Tests`.`Edge Case` {
         // Free generic Tag has no specific owner at which a per-tag
         // validation gate could live. The Underlying binding (==
         // Cardinal) signals "domain extension on Underlying axis",
-        // which the institute uses for typed bridges between
+        // which rule.codes uses for typed bridges between
         // numerics-domain primitives. Tag-specific invariants are out
         // of scope by construction.
         #expect(findings.isEmpty)

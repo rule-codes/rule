@@ -401,12 +401,12 @@ extension Rule.Source.Application {
 
 extension Rule.Source.Application {
     /// Where the pinned tools are kept between packages:
-    /// `$XDG_CACHE_HOME/institute/source-tools`, else
-    /// `$HOME/.cache/institute/source-tools`, else `nil`, and each package
+    /// `$XDG_CACHE_HOME/rule/source-tools`, else
+    /// `$HOME/.cache/rule/source-tools`, else `nil`, and each package
     /// keeps its own.
     public static func tools(cache: Swift.String?, home: Swift.String?) -> File.Directory? {
         do throws(File.Path.Error) {
-            let kept = try File.Path("institute/source-tools")
+            let kept = try File.Path("rule/source-tools")
             if let cache = absolute(cache) { return File.Directory(cache / kept) }
             if let home = absolute(home) { return File.Directory(home / (try File.Path(".cache")) / kept) }
             return nil

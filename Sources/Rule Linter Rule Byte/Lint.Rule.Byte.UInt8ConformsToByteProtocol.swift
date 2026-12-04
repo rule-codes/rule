@@ -41,7 +41,7 @@ extension Lint.Rule {
 internal let byteUInt8ConformsToByteProtocolMessage: Swift::String =
     "[uint8 conforms to byte protocol] [API-BYTE-001]: `UInt8` MUST NOT "
     + "conform to `Byte.\\`Protocol\\``. The stdlib raw arithmetic carrier "
-    + "(`UInt8`) and the institute byte-domain twin (`Byte`) are sibling-"
+    + "(`UInt8`) and the rule.codes byte-domain twin (`Byte`) are sibling-"
     + "form per the byte-protocol capability-marker note v1.1.0; adding the "
     + "conformance dissolves the separation. Either remove the conformance "
     + "or migrate consumers to `Byte` substrate."

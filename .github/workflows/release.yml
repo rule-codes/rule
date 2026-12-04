@@ -1,0 +1,46 @@
+name: Release
+
+# rule for Linux, built from each push to main and kept as one asset of the release `build`, so that a session
+# without a built rule downloads it:
+#   https://github.com/rule-codes/rule/releases/download/build/rule-linux-x86_64
+# The release's notes name the commit it was built from. The build is the sweep's own (rule-codes/.github,
+# sweep.yml): a release build with the standard library inside it, on the oldest image a Linux job runs it in.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    if: ${{ !github.event.repository.private }}
+    name: rule for Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build rule
+        run: |
+          mkdir -p out
+          docker run --rm -v "$PWD:/w" -w /w swift:6.4-noble bash -c '
+            apt-get update -qq && apt-get install -y -qq libsqlite3-dev > /dev/null
+            swift --version && swift build -c release --product rule --static-swift-stdlib && cp "$(swift build -c release --show-bin-path)/rule" /w/out/rule-linux-x86_64'
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="rule for Linux (x86_64, static standard library), built from ${GITHUB_SHA}."
+          if gh release view build > /dev/null 2>&1; then
+            gh release edit build --notes "$notes"
+          else
+            gh release create build --title "rule, built from main" --notes "$notes"
+          fi
+          gh release upload build out/rule-linux-x86_64 --clobber

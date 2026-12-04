@@ -148,7 +148,7 @@ extension `Lint.Rule Tests`.`single type namespace Tests`.`Edge Case` {
     @Test
     func `struct namespace with one nested type is NOT flagged`() {
         // Rule scopes to caseless enums; structs/classes are not
-        // recognized institute namespaces (they have storage / instances).
+        // recognized rule.codes namespaces (they have storage / instances).
         let source = """
             struct Holder {
                 struct Inner {}

@@ -117,7 +117,7 @@ extension `Lint.Rule Tests`.`unification typealias Tests`.`Edge Case` {
 
     @Test
     func `Swift stdlib bridge is NOT flagged`() {
-        // SE-0499 (Swift 6.4+) lets institute protocol forks alias to the
+        // SE-0499 (Swift 6.4+) lets rule.codes protocol forks alias to the
         // stdlib protocol without losing ~Copyable support. The typealias
         // is a namespace alias TO the stdlib, not a rename bridge between
         // co-equal type definitions.

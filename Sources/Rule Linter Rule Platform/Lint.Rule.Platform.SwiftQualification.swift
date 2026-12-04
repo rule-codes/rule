@@ -139,7 +139,7 @@ internal let platformSwiftQualificationMessage: Swift::String =
     + "(e.g., `some Swift.Sequence<UInt8>` not `some Sequence<UInt8>`; "
     + "`<E: Swift.Error>` not `<E: Error>`). Shadowing namespaces "
     + "(`swift-sequence.Sequence`, per-package `Module.Error`) "
-    + "make the bare name resolve to the institute namespace, not the "
+    + "make the bare name resolve to the rule.codes namespace, not the "
     + "stdlib protocol."
 
 internal func platformSwiftQualificationBareShadowedLeaves(

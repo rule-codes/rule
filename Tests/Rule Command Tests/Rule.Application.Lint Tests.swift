@@ -31,7 +31,7 @@ func `lint takes no argument, and --fix and --report when given`() throws {
 }
 
 @Test
-func `rule codes lint is a verb of the institute command`() throws {
+func `rule codes lint is a verb of the rule command`() throws {
     let command = try Command.parse(
         Rule.Application.CLI.self,
         from: ["lint", "--fix"],

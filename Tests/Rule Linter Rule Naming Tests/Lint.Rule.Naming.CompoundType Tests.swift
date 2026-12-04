@@ -291,7 +291,7 @@ extension `Lint.Rule Tests`.`compound type name Tests`.`Edge Case` {
 
     @Test
     func `stdlib-method-mirror type names are exempt per API-NAME-003`() {
-        // `CompactMap`, `FlatMap`, `ForEach` are institute lazy-iteration
+        // `CompactMap`, `FlatMap`, `ForEach` are rule.codes lazy-iteration
         // adapter types whose name elevates the corresponding stdlib
         // method (compactMap / flatMap / forEach) to a namespace.
         // Inheriting stdlib's compound spelling preserves the spec-mirror

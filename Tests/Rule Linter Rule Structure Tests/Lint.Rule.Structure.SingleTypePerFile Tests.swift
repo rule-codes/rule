@@ -94,12 +94,12 @@ extension `Lint.Rule Tests`.`single type per file Tests`.Unit {
         #expect(findings.count == 1)
     }
 
-    // Regression: the institute `Nest.Name` convention declares every type inside an
+    // Regression: the rule.codes `Nest.Name` convention declares every type inside an
     // `extension`. The rule MUST count extension-nested types — previously it counted
     // only file-top-level types and bumped depth on `extension`, making it inert on
-    // all institute code.
+    // all rule.codes code.
     @Test
-    func `two types each declared in an extension are flagged - institute Nest.Name shape`() {
+    func `two types each declared in an extension are flagged - rule Nest.Name shape`() {
         let source = """
             extension Buffer {
                 public struct Linear {}
@@ -132,7 +132,7 @@ extension `Lint.Rule Tests`.`single type per file Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // A SINGLE type declared inside an extension (the institute norm) plus a conformance
+    // A SINGLE type declared inside an extension (the rule.codes norm) plus a conformance
     // extension is fine — extensions are transparent to depth; only a 2nd *type* fires.
     @Test
     func `single type declared inside an extension is permitted`() {
@@ -203,7 +203,7 @@ extension `Lint.Rule Tests`.`single type per file Tests`.`Edge Case` {
     // Corrected 2026-05-25: a type declared inside an `extension` IS a distinct file-scope
     // type per [API-IMPL-005] (each nested type gets its own file — `Foo.Bar` -> `Foo.Bar.swift`,
     // mirroring `File.Directory.Walk.Options.swift`). The prior assertion (`isEmpty`) encoded the
-    // depth-0 bug that made the rule inert on all extension-nested institute code.
+    // depth-0 bug that made the rule inert on all extension-nested rule.codes code.
     @Test
     func `type declared in an extension is a distinct file-scope type and is flagged`() {
         let source = """

@@ -5,10 +5,10 @@ extension Lint.Rule {
     /// A manifest reads as a declaration: its package is written out, never computed.
     ///
     /// SwiftPM's declarative manifest parser (swiftlang/swift-package-manager#9933) reads `Package.swift` without
-    /// running it, and the Institute's manifest rules read it the same way. Both take literal `Package(...)` arguments,
+    /// running it, and rule.codes' manifest rules read it the same way. Both take literal `Package(...)` arguments,
     /// `let` constants, `package.<property>.append(...)` or `+=` at top level and `#if`; a closure, a `var`, a loop or
     /// other control flow makes the manifest a program they cannot read. The canonical settings tail is the one loop
-    /// the Institute sanctions (#249). Names are string literals: an `extension Target.Dependency` or
+    /// rule.codes sanctions (#249). Names are string literals: an `extension Target.Dependency` or
     /// `extension String` that stands in for them is reported by name (Coen, 6 Nov).
     public static let `declarative manifest` = Lint.Rule(
         id: "declarative manifest",
@@ -126,7 +126,7 @@ internal final class ManifestDeclarativeVisitor: SyntaxVisitor {
                 severity: severity,
                 identifier: "declarative manifest",
                 message: "[declarative manifest]: \(construct) makes Package.swift a program, which neither SwiftPM's "
-                    + "declarative manifest parser nor the Institute's manifest rules can read. Write the package out: "
+                    + "declarative manifest parser nor rule.codes' manifest rules can read. Write the package out: "
                     + "literal Package(...) arguments, `let` constants, package.<property>.append(...) or += at top "
                     + "level, and #if; one .library per product instead of a map over names. The canonical settings "
                     + "tail is the one sanctioned loop (swift-institute/institute#249)."

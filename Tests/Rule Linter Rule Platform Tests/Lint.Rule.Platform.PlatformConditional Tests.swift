@@ -105,7 +105,7 @@ extension `Lint.Rule Tests`.`canimport conditional Tests`.Unit {
     }
 
     @Test
-    func `canImport Glibc-prefixed institute module is flagged`() {
+    func `canImport Glibc-prefixed rule module is flagged`() {
         let source = """
             #if canImport(Glibc_Kernel_Standard)
             import Glibc_Kernel_Standard
@@ -116,7 +116,7 @@ extension `Lint.Rule Tests`.`canimport conditional Tests`.Unit {
     }
 
     @Test
-    func `canImport Android-prefixed institute module is flagged`() {
+    func `canImport Android-prefixed rule module is flagged`() {
         // Regression guard: bare `Android` was already remembered in the
         // C-library-module exemption set but forgotten in the detection
         // set, so a platform-prefixed module built on it went undetected.
@@ -141,7 +141,7 @@ extension `Lint.Rule Tests`.`canimport conditional Tests`.Unit {
     }
 
     @Test
-    func `canImport WASI-prefixed institute module is flagged`() {
+    func `canImport WASI-prefixed rule module is flagged`() {
         let source = """
             #if canImport(WASI_System)
             import WASI_System
@@ -152,7 +152,7 @@ extension `Lint.Rule Tests`.`canimport conditional Tests`.Unit {
     }
 
     @Test
-    func `canImport FreeBSD-prefixed institute module is flagged`() {
+    func `canImport FreeBSD-prefixed rule module is flagged`() {
         let source = """
             #if canImport(FreeBSD_Kernel)
             import FreeBSD_Kernel

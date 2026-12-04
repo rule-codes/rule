@@ -286,7 +286,7 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.`Edge Case` {
 }
 
 // The Python's detection scope is `Sources/**/Lint.Rule.*.*.swift` — the
-// institute's linter-rule authoring sites only. Controlled in both
+// rule.codes' linter-rule authoring sites only. Controlled in both
 // directions.
 extension `Lint.Rule Tests`.`diagnostic message format Tests`.`Detection scope` {
     private static let malformed = `Lint.Rule Tests`.`diagnostic message format Tests`.declaration(
