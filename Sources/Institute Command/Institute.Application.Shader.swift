@@ -59,6 +59,32 @@ extension Institute.Application.Shader {
         Process.Exit.normal(code)
     }
 
+    /// The directory of the release's programs: swift.org's toolchain of that release on macOS, else the toolchain
+    /// of the `swift` on the PATH (Linux), whose release the build then has to match.
+    private static func toolchain() throws(Institute.Error) -> Swift.String {
+        guard let home = Environment.read("HOME") else { throw .configuration("HOME is not set") }
+        let name = "swift-\(Institute.Shader.release)-RELEASE"
+        let installed = "\(home)/Library/Developer/Toolchains/\(name).xctoolchain/usr/bin"
+        if Self.isFile("\(installed)/swift") { return installed }
+        for directory in (Environment.read("PATH") ?? "").split(separator: ":") where Self.isFile("\(directory)/swift") {
+            do throws(File.System.Canonical.Error) {
+                let resolved = try File.System.Canonical.resolve("\(directory)/swift")
+                if let parent = resolved.parent { return "\(parent)" }
+            } catch {
+                continue
+            }
+        }
+        throw .configuration("no toolchain of \(name): neither \(installed) nor a swift on the PATH")
+    }
+
+    private static func isFile(_ path: Swift.String) -> Swift.Bool {
+        do throws(File.Path.Error) {
+            return File(try File.Path(path)).stat.isFile
+        } catch {
+            return false
+        }
+    }
+
     private func outcome() throws(Institute.Error) -> Swift.Int32 {
         let root: File.Path
         do throws(File.System.Canonical.Error) {
@@ -69,10 +95,7 @@ extension Institute.Application.Shader {
         guard File.Directory(root)[file: "Package.swift"].stat.isFile else {
             throw .configuration("run it in a package directory; \(root) has no Package.swift")
         }
-        guard let home = Environment.read("HOME") else { throw .configuration("HOME is not set") }
-        let name = "swift-\(Institute.Shader.release)-RELEASE"
-        let toolchain = "\(home)/Library/Developer/Toolchains/\(name).xctoolchain/usr/bin"
-        let package = Institute.Shader.Package(root: root, toolchain: toolchain)
+        let package = Institute.Shader.Package(root: root, toolchain: try Self.toolchain())
         let generated = try package.generated()
         guard !generated.isEmpty else {
             throw .configuration("no file of Sources begins with \"// institute shader:\"")
