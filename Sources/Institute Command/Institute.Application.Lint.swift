@@ -175,21 +175,22 @@ extension Institute.Application.Lint {
                 preparation: preparation
             )
             lines += Self.lines(mended)
-            let listed = Self.paths(paths, after: mended)
-            if !mended.created.isEmpty || !mended.deleted.isEmpty || !mended.moved.isEmpty {
+            let gone = mended.deleted + mended.moved.map(\.from)
+            if !gone.isEmpty {
+                try await application.unlist(gone, root: "\(root)", git: git.executable)
                 lines.append(
-                    "rule codes lint: the repair made, moved or removed files; Git does not list them until they are "
-                        + "staged: run `git add -A` before the next lint"
+                    "rule codes lint: the repair moved or removed \(gone.count) files and took their old paths out "
+                        + "of Git's index; `git status` shows them"
                 )
             }
             if mended.changed {
-                subject = try Institute.Source.Workspace.subject(identity: identity, root: "\(root)", paths: listed)
+                subject = try Institute.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
                 preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
             }
             let repaired = try await application.repair(subject: subject, bundle: bundle, preparation: preparation)
             lines += Self.lines(repaired)
             if repaired.changed {
-                subject = try Institute.Source.Workspace.subject(identity: identity, root: "\(root)", paths: listed)
+                subject = try Institute.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
                 preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
             }
         }
@@ -273,19 +274,6 @@ extension Institute.Application.Lint {
             throw .configuration("--kind \(kind) is no kind of file; it is one of \(kinds)")
         }
         return selected
-    }
-
-    /// The files of the package after `repaired`: those Git listed, without the ones the repair removed or moved
-    /// away, with the ones it made or moved to. Git lists a new file only when it is staged.
-    static func paths(_ paths: [Swift.String], after repaired: Institute.Source.Repaired) -> [Swift.String] {
-        var gone: Swift.Set<Swift.String> = []
-        gone.formUnion(repaired.deleted)
-        gone.formUnion(repaired.moved.map(\.from))
-        var all: Swift.Set<Swift.String> = []
-        all.formUnion(paths.filter { !gone.contains($0) })
-        all.formUnion(repaired.created)
-        all.formUnion(repaired.moved.map(\.to))
-        return all.sorted()
     }
 
     /// The lines `rule codes lint --fix` prints for what a repair did: one

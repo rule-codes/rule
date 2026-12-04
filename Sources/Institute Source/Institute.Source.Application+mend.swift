@@ -13,6 +13,29 @@ import Source_Repair
 import Thread_Pool
 
 extension Institute.Source.Application {
+    /// Takes `paths`, relative to `root`, out of the Git index of the checkout there.
+    ///
+    /// Git lists a file a repair moved or removed until its path leaves the index, and a lint reads the files Git
+    /// lists. The working tree is not touched, and a path the index does not hold is passed over.
+    public func unlist(
+        // swift-linter:disable:next raw concept
+        // REASON: paths inside the repository as Git lists them, handed to Git as they are; looked at Path and File.Path, which add a parse that can fail.
+        _ paths: [Swift.String],
+        root: Swift.String,
+        git: Swift.String
+    ) async throws(Institute.Error) {
+        guard !paths.isEmpty else { return }
+        let result = await process.run(
+            git,
+            ["rm", "--cached", "--quiet", "--ignore-unmatch", "--"] + paths,
+            root,
+            [:]
+        )
+        guard result.status == 0 else {
+            throw .process("git could not take the repaired paths out of its index: \(result.diagnostics)")
+        }
+    }
+
     /// Applies the repairs the linter's rules propose for `subject`, and then
     /// SwiftLint's own corrections.
     ///

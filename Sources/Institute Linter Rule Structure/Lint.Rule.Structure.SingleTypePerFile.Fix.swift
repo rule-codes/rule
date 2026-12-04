@@ -126,7 +126,6 @@ internal func structureSingleTypePerFileRepair(
         ?? units.first { basename.hasSuffix("." + (chunks[$0].path ?? "")) }
         ?? units[0]
 
-    // Where each chunk goes: the unit that owns it, or the file itself.
     var destination: [Swift::Int] = chunks.indices.map { _ in home }
     for index in chunks.indices {
         guard let own = chunks[index].path else { continue }
@@ -140,7 +139,6 @@ internal func structureSingleTypePerFileRepair(
         if let owner { destination[index] = owner }
     }
 
-    // A declaration nested in a type reaches that type's `private` members only from the same file.
     for outer in chunks.indices {
         guard let enclosing = chunks[outer].path, chunks[outer].hasPrivate else { continue }
         for inner in chunks.indices where destination[inner] != destination[outer] {

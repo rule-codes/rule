@@ -127,7 +127,9 @@ private struct Mended {
     private static func sources(under root: Swift.String, _ relative: Swift.String = "") -> [Swift.String] {
         let directory = relative.isEmpty ? root : MainFixtureFiles.join(root, relative)
         var found: [Swift.String] = []
-        for name in (try? MainFixtureFiles.contents(ofDirectory: directory)) ?? [] {
+        let names: [Swift.String]
+        do { names = try MainFixtureFiles.contents(ofDirectory: directory) } catch { names = [] }
+        for name in names {
             let path = relative.isEmpty ? name : relative + "/" + name
             if MainFixtureFiles.isDirectory(MainFixtureFiles.join(root, path)) {
                 found += sources(under: root, path)
@@ -423,4 +425,31 @@ func `an edit's changes name each file it writes, moves or removes`() throws {
     #expect(changes["Sources/A.swift"] == .some(nil))
     #expect(changes["Sources/C.swift"] == .some(Swift.Array("c".utf8)))
     #expect(changes["Sources/B.swift"] == .some(Swift.Array("again".utf8)))
+}
+
+@Test
+func `unlist asks Git to take the paths out of its index, and nothing for no path`() async throws {
+    let calls = Mutex<[[Swift.String]]>([])
+    let application = Institute.Source.Application(
+        process: .init { executable, arguments, directory, _ in
+            calls.withLock { $0.append([executable, directory] + arguments) }
+            return .init(status: arguments.contains("Sources/Bad.swift") ? 1 : 0, output: "", diagnostics: "refused")
+        }
+    )
+
+    try await application.unlist([], root: "/package", git: "/usr/bin/git")
+    try await application.unlist(["Sources/A.swift", "Sources/B.swift"], root: "/package", git: "/usr/bin/git")
+    await #expect(throws: Institute.Error.self) {
+        try await application.unlist(["Sources/Bad.swift"], root: "/package", git: "/usr/bin/git")
+    }
+
+    #expect(
+        calls.withLock { $0 } == [
+            [
+                "/usr/bin/git", "/package", "rm", "--cached", "--quiet", "--ignore-unmatch", "--", "Sources/A.swift",
+                "Sources/B.swift",
+            ],
+            ["/usr/bin/git", "/package", "rm", "--cached", "--quiet", "--ignore-unmatch", "--", "Sources/Bad.swift"],
+        ]
+    )
 }
