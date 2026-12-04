@@ -62,7 +62,7 @@ internal let throwsUntypedMessage: Swift::String =
     "[untyped throws] [API-ERR-001]: bare `throws` erases the error type. Use "
     + "`throws(SpecificError)` so callers know which errors are possible at compile "
     + "time and the error path stays exhaustive. Untyped throws boxes the error as "
-    + "`any Error`, which the institute convention forbids. `@Test` and "
+    + "`any Error`, which the rule.codes convention forbids. `@Test` and "
     + "`@Suite`-member declarations are exempt (#16 Option C ledger, Entry III.c "
     + "— a test rethrows to the runner and has no API surface). `throws(any Error)` "
     + "is the same thing spelled out, and is reported the same way."

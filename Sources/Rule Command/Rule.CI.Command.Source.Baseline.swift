@@ -45,13 +45,13 @@ extension Rule.CI.Command.Source.Baseline {
     ) async throws(Rule.Error) -> [Swift.String: Swift.Int]? {
         let anchor: File.Path
         do throws(File.Path.Error) {
-            anchor = try File.Path.Temporary.deterministic(prefix: "institute-source-baseline", key: "", suffix: "")
+            anchor = try File.Path.Temporary.deterministic(prefix: "rule-source-baseline", key: "", suffix: "")
         } catch {
             throw .filesystem("cannot resolve a temporary directory: \(error)")
         }
         let directory: File.Directory
         do throws(File.Path.Temporary.Error) {
-            directory = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "institute-source-baseline-"))
+            directory = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-source-baseline-"))
         } catch {
             throw .filesystem("cannot mint a directory for the baseline checkout: \(error)")
         }

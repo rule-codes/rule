@@ -39,7 +39,7 @@ extension Lint.Rule {
 
 private let namingOptionsMessage: Swift::String =
     "[property named flags] [API-NAME-011]: an `OptionSet` type named with "
-    + "the `Flags` suffix uses C-speak. The institute convention is `.Options` "
+    + "the `Flags` suffix uses C-speak. The rule.codes convention is `.Options` "
     + "(e.g., `File.Open.Options`, `Walk.Options`)."
 
 internal final class NamingOptionsVisitor: SyntaxVisitor {

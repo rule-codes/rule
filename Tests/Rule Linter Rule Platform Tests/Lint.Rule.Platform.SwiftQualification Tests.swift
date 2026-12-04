@@ -126,7 +126,7 @@ extension `Lint.Rule Tests`.`swift protocol qualification Tests`.`Edge Case` {
 
     @Test
     func `Sendable in composition is NOT flagged`() {
-        // Sendable is not in the shadowed set (no institute namespace
+        // Sendable is not in the shadowed set (no rule.codes namespace
         // collision). It's exempt.
         let source = "func consume(_ bytes: some Sendable) {}"
         let findings = `Lint.Rule Tests`.`swift protocol qualification Tests`.findings(in: source)

@@ -211,7 +211,7 @@ private let architectureFoundationTypeMessage: Swift::String =
     + "may USE Foundation types — Foundation-freedom governs use, not just the "
     + "import statement, and a transitively re-exported Foundation module makes "
     + "its types nameable without any local import for the import rule to see. "
-    + "Use institute primitives instead; Foundation-adjacent interop belongs in "
+    + "Use rule.codes primitives instead; Foundation-adjacent interop belongs in "
     + "a separately-declared `* Foundation Integration` subtarget."
 
 internal final class ArchitectureFoundationTypeVisitor: SyntaxVisitor {

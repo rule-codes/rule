@@ -7,9 +7,9 @@ extension Rule.Source.Policy {
   /// The transitional SwiftLint policy retained until its final invariant
   /// transfers to swift-linter.
   internal static let swiftLintConfiguration = #"""
-# Tier 1 — Swift Institute ecosystem-wide canonical SwiftLint configuration.
+# Tier 1 — rule.codes ecosystem-wide canonical SwiftLint configuration.
 #
-# This is the root of the parent_config: chain for the Swift Institute
+# This is the root of the parent_config: chain for the rule.codes
 # ecosystem. Org-specific canonicals (e.g. swift-primitives/.github/.swiftlint.yml)
 # inherit from this file via:
 #
@@ -82,7 +82,7 @@ disabled_rules:
   - function_name_whitespace
   # prefer_self_in_static_references (master adjudication 2026-07-10): pulled
   # from the Tier A opt-in cohort — see the removal note at that list entry
-  # below. Misfires on the institute's nested `struct Test` suite pattern
+  # below. Misfires on rule.codes' nested `struct Test` suite pattern
   # (`extension Foo { @Suite struct Test { @Test func ... } } }`): the rule
   # flags `@Test` MACRO ATTRIBUTES as static-member references, and its
   # autocorrect corrupts them (rewrites the attribute text, breaking the
@@ -189,7 +189,7 @@ inclusive_language:
 # ── Custom rules ─────────────────────────────────────────────────────────────
 #
 # Phase 1.5 (2026-05-05): Tier 1 ecosystem-wide custom rules. Each is a
-# one-liner regex catching a specific violation pattern from the institute's
+# one-liner regex catching a specific violation pattern from rule.codes'
 # code-surface / testing skills.
 custom_rules:
   no_xctest_import:
@@ -285,7 +285,7 @@ custom_rules:
     # symbol resolution) is the only way to distinguish the two cases
     # automatically; until then this stays a manual per-site judgment call.
     regex: '\b(?<!Swift\.)(?<!\.)(?<!::)(?<!struct )(?<!enum )(?<!class )(?<!actor )(?<!typealias )(?<!associatedtype )(?<!throws\()Error\b(?!\.)(?![ \t]*==)'
-    message: "Qualify bare 'Error' ([PLAT-ARCH-011]; user-confirmed 2026-05-05). Applies to generic constraints (`<E: Swift.Error>`), conformances (`: Swift.Error`), and any other reference. Avoids ambiguity with namespace-scoped Error types and is the institute's convention everywhere. If the bare 'Error' genuinely denotes the stdlib protocol, qualify as 'Swift.Error'. If it resolves to a local NESTED error type (e.g. a sibling-file `Outer.Inner.Error`), qualify with that type's actual path instead — qualifying those as 'Swift.Error' is semantically wrong and breaks typed-throws/error-producing call sites. Declaration sites (`struct/enum/class/actor/typealias/associatedtype Error: Swift.Error`) are exempt — that's [API-ERR-002]'s Nest.Name pattern. Backtick-quoted test function names and associated-type `Error ==` constraint positions are also exempt (§NOTES 2026-07-07)."
+    message: "Qualify bare 'Error' ([PLAT-ARCH-011]; user-confirmed 2026-05-05). Applies to generic constraints (`<E: Swift.Error>`), conformances (`: Swift.Error`), and any other reference. Avoids ambiguity with namespace-scoped Error types and is rule.codes' convention everywhere. If the bare 'Error' genuinely denotes the stdlib protocol, qualify as 'Swift.Error'. If it resolves to a local NESTED error type (e.g. a sibling-file `Outer.Inner.Error`), qualify with that type's actual path instead — qualifying those as 'Swift.Error' is semantically wrong and breaks typed-throws/error-producing call sites. Declaration sites (`struct/enum/class/actor/typealias/associatedtype Error: Swift.Error`) are exempt — that's [API-ERR-002]'s Nest.Name pattern. Backtick-quoted test function names and associated-type `Error ==` constraint positions are also exempt (§NOTES 2026-07-07)."
     severity: warning
     match_kinds:
       - typeidentifier

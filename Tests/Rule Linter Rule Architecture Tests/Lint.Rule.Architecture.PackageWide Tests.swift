@@ -150,7 +150,7 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
             .init(name: "iso-9945", layer: .standards),
             .init(name: "github-standard", layer: .standards),
             .init(name: "zebra", layer: .compositions),
-            .init(name: "institute", layer: .control),
+            .init(name: "rule", layer: .control),
         ]
         for repository in repositories {
             for outcome in Lint.Rule.`claimed path owner`(in: repository).outcomes() {

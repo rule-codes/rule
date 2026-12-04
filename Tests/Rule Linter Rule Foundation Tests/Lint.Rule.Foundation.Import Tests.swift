@@ -219,7 +219,7 @@ extension `Lint.Rule Tests`.`foundation import Tests`.Unit {
 
 extension `Lint.Rule Tests`.`foundation import Tests`.`Edge Case` {
     @Test
-    func `institute primitives imports are NOT flagged`() {
+    func `rule primitives imports are NOT flagged`() {
         let source = """
             import Time
             import Binary
@@ -259,7 +259,7 @@ extension `Lint.Rule Tests`.`foundation import Tests`.`Edge Case` {
     @Test
     func `family name in a non-leading position is NOT flagged`() {
         // Widening the family must not widen the non-leading-component exemption.
-        // Server_Foundation is an institute package, not the Apple framework.
+        // Server_Foundation is a rule.codes package, not the Apple framework.
         let source = """
             import HTML_Foundation
             import Server_Foundation
@@ -378,7 +378,7 @@ extension `Lint.Rule Tests`.`foundation import Tests`.`Foundation Integration ca
 
     @Test
     func `core target merely named with Foundation still fires`() {
-        // `HTML Foundation` is a core institute target, not an FI subtarget —
+        // `HTML Foundation` is a core rule.codes target, not an FI subtarget —
         // its dir does not end in ` Foundation Integration`, so it must fire.
         let source = "import Foundation"
         let findings = `Lint.Rule Tests`.`foundation import Tests`.findings(

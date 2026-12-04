@@ -38,7 +38,7 @@ extension Rule.CI.Validation {
     ///   *is* the namespace reservation.
     /// - **Family G** (org profile) — `README-117` (no section but
     ///   `## Start here`, no code block), which supersedes `README-116`. The
-    ///   control organization's profile is the Institute's entry point, so
+    ///   control organization's profile is rule.codes' entry point, so
     ///   it is the one profile the shape doesn't bind. The profile lives at
     ///   repo-root `profile/README.md` when the subject IS the org's
     ///   `.github` repository, and at `.github/profile/README.md` otherwise.

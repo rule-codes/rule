@@ -28,7 +28,7 @@ struct RuleValidationCorpusTests {
         _ body: (Validation.Corpus) throws -> Result
     ) throws -> Result {
         let root = FixtureFiles.temporaryPath(
-            "institute-ci-validation-corpus-\(FixtureFiles.uniqueName())"
+            "rule-ci-validation-corpus-\(FixtureFiles.uniqueName())"
         )
         try FixtureFiles.copy(fixtureRoot, to: root)
         do {

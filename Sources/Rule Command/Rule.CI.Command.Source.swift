@@ -60,7 +60,7 @@ extension Rule.CI.Command {
             the same pinned Xcode. On Linux swift-format is the one of the
             pinned Swift toolchain, found on PATH.
             The lint bundle follows the repository's organization; a repository
-            outside the Institute's organizations gets the rule bundle.
+            outside rule.codes' organizations gets the rule bundle.
 
             The JSON report goes to standard output. A bounded summary goes to
             standard error: the outcome, every reason a report is unmeasured, and

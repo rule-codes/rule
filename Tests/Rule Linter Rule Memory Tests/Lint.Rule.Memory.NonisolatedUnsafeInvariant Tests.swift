@@ -142,7 +142,7 @@ extension `Lint.Rule Tests`.`nonisolated unsafe without invariant Tests`.Unit {
 
     @Test
     func `doc comment alone does not satisfy adjacency`() {
-        // Doc comments are for API surface; the institute uses `// SAFETY:` / `// WHY:`
+        // Doc comments are for API surface; rule.codes uses `// SAFETY:` / `// WHY:`
         // for the encapsulation invariant. A doc comment alone fires.
         let source = """
             /// Module-level sentinel used by Memory.Buffer empty-state checks.

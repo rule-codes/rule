@@ -112,7 +112,7 @@ internal func namingManifestCompoundWords(
 internal func namingManifestGrammarSlugMessage(_ name: Swift::String) -> Swift::String {
     "[manifest naming grammar]: package name '\(name)' is not a kebab-case "
         + "slug — the package name must match `[a-z0-9]+(-[a-z0-9]+)*` "
-        + "(e.g. `institute-application`)"
+        + "(e.g. `rule-application`)"
 }
 
 @usableFromInline

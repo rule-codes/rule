@@ -27,7 +27,7 @@ extension `Lint.Rule Tests`.`path name grammar Tests` {
 
 extension `Lint.Rule Tests`.`path name grammar Tests`.Unit {
     // Positive control — the known real instance class: pre-split
-    // institute-application's concatenated `RuleArchitecture*`
+    // rule-application's concatenated `RuleArchitecture*`
     // directories (#65's cited fixture pair).
     @Test
     func `concatenated directory under Sources is flagged`() {

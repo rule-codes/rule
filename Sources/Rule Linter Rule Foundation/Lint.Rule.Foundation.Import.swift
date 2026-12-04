@@ -136,7 +136,7 @@ internal let foundationImportMessage: Swift::String =
     "[foundation import] [ARCH-LAYER-007]: no package's main target may import "
     + "the Foundation module family (`Foundation`, `FoundationEssentials`, "
     + "`FoundationNetworking`, `FoundationXML`) — at ANY of the five layers, not "
-    + "just primitives. Use institute primitives (`Time`, "
+    + "just primitives. Use rule.codes primitives (`Time`, "
     + "`Binary`, etc.) instead. Foundation-adjacent interop belongs in "
     + "a separately-declared `* Foundation Integration` subtarget that consumers "
     + "opt into, never the main target. (`[PRIM-FOUND-001]` is the Layer-1 "

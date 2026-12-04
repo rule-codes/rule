@@ -585,7 +585,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
     @Test
     func `underestimatedCount property is NOT flagged`() {
         // Swift.Sequence.underestimatedCount — protocol-required
-        // property surfaced on institute Sequence-conforming types
+        // property surfaced on rule.codes Sequence-conforming types
         // whose iterator count is known at compile time. Name-only
         // exemption (no conformance gate) since the stdlib protocol
         // requirement is unique vocabulary.
@@ -1118,7 +1118,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
 
     @Test
     func `fixture in a bare extension of a same-file Suite type is exempt`() {
-        // The institute suite shape: fixtures live in a bare extension of the
+        // The rule.codes suite shape: fixtures live in a bare extension of the
         // suite, so no walk-up reaches the `@Suite` attribute. Resolved by
         // matching the extended type's LEAF against the file's `@Suite` names.
         let source = """
@@ -1249,7 +1249,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
         // sharing a leaf with a `@Suite struct Unit` in the same file is silenced.
         //
         // This is the one clause of the exemption that fails toward SILENCE, and
-        // the Institute suite leaves (`Unit`, `Test`, `EdgeCase`) are exactly the
+        // rule.codes suite leaves (`Unit`, `Test`, `EdgeCase`) are exactly the
         // collision-prone names — so it is pinned here rather than left untested.
         // Zero instances in the #53 pilot corpus. Narrowing this needs the
         // extension's full qualified path checked against the suite's nesting

@@ -3,7 +3,7 @@ public import Rule_CI_Model
 public import Rule_Model
 
 extension Rule.CI {
-    /// `institute ci` — the typed continuous-integration passthrough. The
+    /// `rule ci` — the typed continuous-integration passthrough. The
     /// family owns its own argument grammar (`execute(_:)`); the router
     /// forwards the bare tokens.
     public struct Command: Sendable, Command::Command.`Protocol` {

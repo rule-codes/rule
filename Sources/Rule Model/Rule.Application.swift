@@ -1,6 +1,6 @@
 extension Rule {
     /// The Rule Application: the composition that operates an Rule
-    /// checkout, as distinct from the Institute domain model it composes.
+    /// checkout, as distinct from the Rule domain model it composes.
     ///
     /// Domain semantics — inventory, dependency, doctor, lint, instruments,
     /// conversion, development — are owned by `Rule` itself. This

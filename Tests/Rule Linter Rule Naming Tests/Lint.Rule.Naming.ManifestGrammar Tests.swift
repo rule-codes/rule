@@ -27,13 +27,13 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests` {
 
 extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
     // Positive control — the known real instance class: the pre-split
-    // institute-application head declared concatenated
+    // rule-application head declared concatenated
     // `RuleArchitecture*` target names (#65's cited fixture pair).
     @Test
     func `concatenated target name is flagged`() {
         let source = """
             let package = Package(
-              name: "institute-application",
+              name: "rule-application",
               targets: [
                 .executableTarget(name: "RuleArchitectureCLI")
               ]
@@ -49,7 +49,7 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
     func `concatenated product name is flagged`() {
         let source = """
             let package = Package(
-              name: "institute-application",
+              name: "rule-application",
               products: [
                 .library(name: "RuleApplication", targets: ["Rule Application"])
               ]
@@ -61,7 +61,7 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
 
     @Test
     func `non kebab package name is flagged`() {
-        for bad in ["SwiftInstitute", "institute_application", "Institute-Application"] {
+        for bad in ["SwiftRule", "rule_application", "Rule-Application"] {
             let source = """
                 let package = Package(name: "\(bad)")
                 """
@@ -74,7 +74,7 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
     func `concatenated path segment under a spaced target is flagged`() {
         let source = """
             let package = Package(
-              name: "institute-application",
+              name: "rule-application",
               targets: [
                 .target(name: "Rule Application", path: "Sources/RuleApplication")
               ]
@@ -112,12 +112,12 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
 
     @Test
     func `single word lowercase executable name is permitted`() {
-        // The issue's named negative control: the executable `institute`.
+        // The issue's named negative control: the executable `rule`.
         let source = """
             let package = Package(
-              name: "institute",
+              name: "rule",
               targets: [
-                .executableTarget(name: "institute")
+                .executableTarget(name: "rule")
               ]
             )
             """
@@ -220,7 +220,7 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
     func `spaced name with one concatenated word still fires`() {
         let source = """
             let package = Package(
-              name: "institute-application",
+              name: "rule-application",
               targets: [
                 .target(name: "Rule ArchitectureCLI")
               ]
@@ -235,7 +235,7 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
     func `matching path segment is permitted`() {
         let source = """
             let package = Package(
-              name: "institute-application",
+              name: "rule-application",
               targets: [
                 .target(name: "Rule Application", path: "Sources/Rule Application")
               ]
@@ -283,7 +283,7 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
 
     // Near-miss, recorded owner boundary: a single lowercase word
     // (`imagemagick`, the live fleet instance) is silent HERE by the
-    // grammar's own single-word rule (the `institute` executable
+    // grammar's own single-word rule (the `rule` executable
     // precedent); the `* Shims` shape half of the ruling is the
     // validator family's predicate (R2a), not this rule's.
     @Test

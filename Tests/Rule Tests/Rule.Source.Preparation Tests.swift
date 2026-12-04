@@ -121,7 +121,7 @@ func `Rule profile verification passes exactly on the engine's silent zero`() as
     }
 
     try await Rule.Source.Application.verify(
-        profile: "/artifacts/.source/institute-source-linter-profile.json",
+        profile: "/artifacts/.source/rule-source-linter-profile.json",
         bundle: .rule,
         linterExecutable: "/tools/swift-linter",
         directory: "/artifacts/.source",
@@ -132,7 +132,7 @@ func `Rule profile verification passes exactly on the engine's silent zero`() as
         recorded.withLock { $0 } == [
             [
                 "--profile",
-                "/artifacts/.source/institute-source-linter-profile.json",
+                "/artifacts/.source/rule-source-linter-profile.json",
                 "/artifacts/.source",
             ]
         ]
@@ -151,7 +151,7 @@ func `Rule profile verification fails loudly on an engine refusal`() async {
 
     await #expect(throws: Rule.Error.self) {
         try await Rule.Source.Application.verify(
-            profile: "/artifacts/.source/institute-source-linter-profile.json",
+            profile: "/artifacts/.source/rule-source-linter-profile.json",
             bundle: .rule,
             linterExecutable: "/tools/swift-linter",
             directory: "/artifacts/.source",
@@ -473,14 +473,14 @@ func `Different local source linter bytes change tool and profile identity`() th
     let firstProfile = policy.profile(
         swiftFormat: (executable: "/tools/swift-format", tool: .init("format"), configurationPath: "/profile/.swift-format"),
         swiftLint: (executable: "/tools/swiftlint", tool: .init("swiftlint"), configurationPath: "/profile/.swiftlint.yml"),
-        linter: (executable: firstSnapshot.file.description, tool: firstSnapshot.digest, configurationPath: "/profile/institute-source-linter-profile.json"),
+        linter: (executable: firstSnapshot.file.description, tool: firstSnapshot.digest, configurationPath: "/profile/rule-source-linter-profile.json"),
         bundle: .rule,
         linterRules: rules
     )
     let secondProfile = policy.profile(
         swiftFormat: (executable: "/tools/swift-format", tool: .init("format"), configurationPath: "/profile/.swift-format"),
         swiftLint: (executable: "/tools/swiftlint", tool: .init("swiftlint"), configurationPath: "/profile/.swiftlint.yml"),
-        linter: (executable: secondSnapshot.file.description, tool: secondSnapshot.digest, configurationPath: "/profile/institute-source-linter-profile.json"),
+        linter: (executable: secondSnapshot.file.description, tool: secondSnapshot.digest, configurationPath: "/profile/rule-source-linter-profile.json"),
         bundle: .rule,
         linterRules: rules
     )

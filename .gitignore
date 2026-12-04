@@ -37,7 +37,7 @@ Thumbs.db
 !/.swiftlint.yml
 !/.swiftlint/
 
-# Control-plane artifacts (institute class only): distributed canon,
+# Control-plane artifacts (rule class only): distributed canon,
 # policy, Swift tooling, org profile, and control-plane metadata.
 !/canon/
 !/Policy/
@@ -53,9 +53,9 @@ Thumbs.db
 # The control workspace ships exactly one document: its membership file.
 # Xcode writes per-user and shared state (xcuserdata/, xcshareddata/)
 # into the bundle; only contents.xcworkspacedata is work.
-!/institute control.xcworkspace
-/institute control.xcworkspace/*
-!/institute control.xcworkspace/contents.xcworkspacedata
+!/rule control.xcworkspace
+/rule control.xcworkspace/*
+!/rule control.xcworkspace/contents.xcworkspacedata
 
 # Prose: one README.md per package, LICENSE.md, DocC catalogs and test
 # fixtures, and no other Markdown (the organization page's Prose rule).
