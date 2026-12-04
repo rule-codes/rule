@@ -63,8 +63,9 @@ internal func structureSiblingFile(
 /// The edits that add the declarations of `source` to the end of the package's file `home` and remove `source`.
 ///
 /// The file is read where the linter read `source`. Nothing is proposed when it cannot be read or does not parse, when
-/// `source` holds anything but imports and extensions, when a comment sits on one of its imports, or when the two
-/// files import one module in two ways. An import `home` lacks is added after its last import.
+/// `source` holds anything but imports, extensions and `#if` blocks of those, when a comment sits on one of its
+/// imports, or when the two files import one module in two ways or one of them under a condition. An import `home`
+/// lacks is added after its last import; a `#if` block goes over whole.
 // swift-linter:disable:next raw concept
 // REASON: a package-relative path as the index keys it, joined to the root the linter read the file under; Path adds a parse that can fail and its own separator.
 internal func structureMerged(
@@ -86,6 +87,7 @@ internal func structureMerged(
         present[declaration.path.trimmedDescription] = declaration.trimmedDescription
         lastImport = statement.endPositionBeforeTrailingTrivia
     }
+    let conditional = structureConditionalImports(Syntax(tree))
 
     var missing: [Swift::String] = []
     var moved = ""
@@ -98,8 +100,17 @@ internal func structureMerged(
             if let existing = present[declaration.path.trimmedDescription] {
                 guard existing == spelling else { return .unchanged }
             } else if !missing.contains(spelling) {
+                guard conditional.isEmpty else { return .unchanged }
                 missing.append(spelling)
             }
+            continue
+        }
+        if let block = statement.item.as(IfConfigDeclSyntax.self) {
+            guard structureHoldsOnlyExtensions(block) else { return .unchanged }
+            for module in structureConditionalImports(Syntax(block)) {
+                guard present[module] == nil, !conditional.contains(module) else { return .unchanged }
+            }
+            moved += statement.description
             continue
         }
         guard statement.item.is(ExtensionDeclSyntax.self) else { return .unchanged }
@@ -130,6 +141,41 @@ internal func structureMerged(
         .rewrite(path: Lint.Source.Path(home), contents: merged),
         .delete(path: source.path),
     ])
+}
+
+/// Whether every branch of `block` holds only extensions, imports, and `#if` blocks of the same kind.
+internal func structureHoldsOnlyExtensions(_ block: IfConfigDeclSyntax) -> Swift::Bool {
+    for clause in block.clauses {
+        guard let elements = clause.elements else { continue }
+        guard case .statements(let statements) = elements else { return false }
+        for statement in statements {
+            if statement.item.is(ExtensionDeclSyntax.self) || statement.item.is(ImportDeclSyntax.self) { continue }
+            guard let nested = statement.item.as(IfConfigDeclSyntax.self), structureHoldsOnlyExtensions(nested) else {
+                return false
+            }
+        }
+    }
+    return true
+}
+
+/// The modules imported under a `#if` in `node`.
+internal func structureConditionalImports(_ node: Syntax) -> Swift::Set<Swift::String> {
+    final class Finder: SyntaxVisitor {
+        var modules: Swift::Set<Swift::String> = []
+        var depth = 0
+        override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
+            depth += 1
+            return .visitChildren
+        }
+        override func visitPost(_ node: IfConfigDeclSyntax) { depth -= 1 }
+        override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
+            if depth > 0 { modules.insert(node.path.trimmedDescription) }
+            return .skipChildren
+        }
+    }
+    let finder = Finder(viewMode: .sourceAccurate)
+    finder.walk(node)
+    return finder.modules
 }
 
 /// `text` without the blank lines before its first line and the whitespace after its last.

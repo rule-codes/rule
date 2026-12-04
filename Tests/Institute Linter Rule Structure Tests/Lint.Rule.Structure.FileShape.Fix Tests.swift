@@ -216,6 +216,50 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.`Extension File Naming` {
     }
 
     @Test
+    func `extensions under a compiler condition go into the file of the base with their condition`() throws {
+        let home = "public struct Foo {}\n"
+        let source = "#if !hasFeature(Embedded)\n    extension Foo {\n        func helper() {}\n    }\n#endif\n"
+        let root = try `Lint.Rule Tests`.`file shape fix Tests`.package([
+            "Sources/X/Foo.swift": home,
+            "Sources/X/FooHelpers.swift": source,
+        ])
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`extension file naming`,
+            source,
+            file: "Sources/X/FooHelpers.swift",
+            files: ["Sources/X/Foo.swift": home],
+            root: root
+        )
+        #expect(
+            proposal
+                == .edits([
+                    .rewrite(path: "Sources/X/Foo.swift", contents: home + "\n" + source),
+                    .delete(path: "Sources/X/FooHelpers.swift"),
+                ])
+        )
+    }
+
+    @Test
+    func `a merge is not proposed when a condition holds anything but extensions`() throws {
+        let home = "public struct Foo {}\n"
+        let source = "#if os(Linux)\n    extension Foo {}\n    func free() {}\n#endif\n\nextension Foo {\n    func helper() {}\n}\n"
+        let root = try `Lint.Rule Tests`.`file shape fix Tests`.package([
+            "Sources/X/Foo.swift": home,
+            "Sources/X/FooHelpers.swift": source,
+        ])
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`extension file naming`,
+            source,
+            file: "Sources/X/FooHelpers.swift",
+            files: ["Sources/X/Foo.swift": home],
+            root: root
+        )
+        #expect(proposal == .unchanged)
+    }
+
+    @Test
     func `a merge is not proposed when the file of the base cannot be read`() {
         let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
             .`extension file naming`,
