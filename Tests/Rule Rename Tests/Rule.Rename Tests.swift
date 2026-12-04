@@ -82,6 +82,35 @@ extension `Rule.Rename Tests`.Test.Unit {
         #expect(outcome.refused.isEmpty)
     }
 
+    @Test func `a trait is renamed in the dependency on its package only`() throws {
+        let map = try Rule.Rename.Map(parsing: "trait: buffer Shared => Sharing\n")
+        let manifest = """
+            dependencies: [
+                .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Ring", "Shared"]),
+                .package(url: "https://github.com/rule-codes/memory.git", branch: "main", traits: ["Shared"]),
+            ]
+            """
+        #expect(
+            map.manifest(manifest) == """
+                dependencies: [
+                    .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Ring", "Sharing"]),
+                    .package(url: "https://github.com/rule-codes/memory.git", branch: "main", traits: ["Shared"]),
+                ]
+                """
+        )
+    }
+
+    @Test func `a rewrite at an initializer written as the type's name takes its arguments`() {
+        let text = "let point = Tagged<Grid, Int>(raw) + Tagged(other)\n"
+        let sites = [0, 1].map { skip in
+            let found = `Rule.Rename Tests`.site("Tagged", in: text, old: "init(_:)", new: "Tagged.quantized($0)", skip: skip)
+            return Rule.Rename.Site(path: found.path, line: found.line, column: found.column, old: found.old, new: found.new, rewrite: true)
+        }
+        let outcome = Rule.Rename.apply(sites, to: text)
+        #expect(outcome.text == "let point = Tagged<Grid, Int>.quantized(raw) + Tagged.quantized(other)\n")
+        #expect(outcome.refused.isEmpty)
+    }
+
     @Test func `a method is renamed and its call relabelled`() {
         let text = "let x = ring.popBack(3) + ring.firstVacant()\n"
         let sites = [

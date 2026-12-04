@@ -146,6 +146,7 @@ extension Lint.Rule.Bundle {
             .enable(.`do throws for typed catch with throw`),
             .enable(.`hoisted error in public throws`),
             .enable(.`lifecycle typealias review`),
+            .enable(.forwarder),
             .enable(.`callback result over throws thunk`),
             .enable(.`result wrapper for rethrows shim`),
             .enable(.`untyped throws`),

@@ -41,7 +41,8 @@ extension Rule.Application.Rename {
                 call, becomes the text, with $0, $1 and so on replaced by the arguments as the use writes them. --map names a file of renames no forwarder carries, one a line: \
                 "product: <old> => <new>" renames a product dependency in each Package.swift (a removed product \
                 maps to the one that replaces it), "module: <old> => <new>" renames a module where a source \
-                imports it, selects with it (Old::Name) or qualifies with it. It writes the files and builds \
+                imports it, selects with it (Old::Name) or qualifies with it. "trait: <package> <old> => <new>" renames a trait \
+                in each dependency on the package of that identity. It writes the files and builds \
                 nothing. The exit status is 0 when every site was applied, 1 when one was refused, 2 when a file \
                 could not be read or written.
                 """

@@ -68,6 +68,9 @@ extension Rule.Rename {
             return .failure(.init(site: site, reason: "no token begins at \(site.line):\(site.column)"))
         }
         let written = token.text.replacing("`", with: "")
+        if site.rewrite, old.last == "init" {
+            return Self.rewrite(initializerAt: token, site: site)
+        }
         if site.rewrite {
             guard written == old.last else {
                 return .failure(.init(site: site, reason: "the token there is `\(token.text)`, not `\(old.last)`"))
@@ -141,6 +144,38 @@ extension Rule.Rename {
                 return .failure(.init(site: site, reason: "the rewrite names $\(index) and the call writes \(arguments.count) arguments"))
             }
             text = text.replacing("$\(index)", with: arguments[index])
+        }
+        return .success([.init(start: start, end: call.endPositionBeforeTrailingTrivia.utf8Offset, text: text)])
+    }
+
+    /// The edit that writes a rewrite's text over an initializer's call at `token`, which is the type's name
+    /// (`Tagged(x)`, `Tagged<A, B>(x)`) or `init` (`Tagged.init(x)`). The type as it is written stays; the text
+    /// from its first `.` on (`Tagged.quantized($0)` and `.quantized($0)` say the same) replaces the rest.
+    private static func rewrite(
+        initializerAt token: TokenSyntax,
+        site: Rule.Rename.Site
+    ) -> Swift.Result<[Rule.Rename.Edit], Rule.Rename.Refusal> {
+        guard let call = Self.call(around: token) else {
+            return .failure(.init(site: site, reason: "the rewrite is of an initializer and no call is written there"))
+        }
+        guard let dot = site.new.firstIndex(of: "."), !site.new[..<dot].contains("$") else {
+            return .failure(.init(site: site, reason: "the rewrite of an initializer names no member"))
+        }
+        var text = Swift.String(site.new[dot...])
+        var arguments = call.arguments.map { $0.expression.trimmedDescription }
+        if let closure = call.trailingClosure { arguments.append(closure.trimmedDescription) }
+        arguments.append(contentsOf: call.additionalTrailingClosures.map { $0.closure.trimmedDescription })
+        for index in (0..<10).reversed() where text.contains("$\(index)") {
+            guard index < arguments.count else {
+                return .failure(.init(site: site, reason: "the rewrite names $\(index) and the call writes \(arguments.count) arguments"))
+            }
+            text = text.replacing("$\(index)", with: arguments[index])
+        }
+        let start: Swift.Int
+        if token.text == "init", let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
+            start = member.period.positionAfterSkippingLeadingTrivia.utf8Offset
+        } else {
+            start = call.calledExpression.endPositionBeforeTrailingTrivia.utf8Offset
         }
         return .success([.init(start: start, end: call.endPositionBeforeTrailingTrivia.utf8Offset, text: text)])
     }

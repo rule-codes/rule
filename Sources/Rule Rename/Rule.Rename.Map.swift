@@ -7,15 +7,23 @@ extension Rule.Rename {
     /// The renames no forwarder can carry: products, in the manifests that depend on them, and modules, where a
     /// source imports or qualifies them. A removed product maps to the product that replaces it.
     ///
-    /// It is read from text, one rename a line: `product: <old> => <new>` or `module: <old> => <new>`. A blank
-    /// line and a line that begins with `#` say nothing.
+    /// It is read from text, one rename a line: `product: <old> => <new>`, `module: <old> => <new>` or
+    /// `trait: <package> <old> => <new>`, the package being the identity of the one that declares the trait. A
+    /// blank line and a line that begins with `#` say nothing.
     public struct Map: Sendable, Hashable {
         public var products: [Swift.String: Swift.String]
         public var modules: [Swift.String: Swift.String]
+        /// For each package's identity, its renamed traits.
+        public var traits: [Swift.String: [Swift.String: Swift.String]]
 
-        public init(products: [Swift.String: Swift.String] = [:], modules: [Swift.String: Swift.String] = [:]) {
+        public init(
+            products: [Swift.String: Swift.String] = [:],
+            modules: [Swift.String: Swift.String] = [:],
+            traits: [Swift.String: [Swift.String: Swift.String]] = [:]
+        ) {
             self.products = products
             self.modules = modules
+            self.traits = traits
         }
     }
 }
@@ -37,18 +45,45 @@ extension Rule.Rename.Map {
             switch kind {
             case "product": products[old] = new
             case "module": modules[old] = new
-            default: throw .configuration("line \(index + 1): the kind is `product` or `module`, not `\(kind)`")
+            case "trait":
+                let words = old.split(separator: " ", maxSplits: 1).map(Swift.String.init)
+                guard words.count == 2 else {
+                    throw .configuration("line \(index + 1): a trait line is `trait: <package> <old> => <new>`")
+                }
+                traits[words[0], default: [:]][words[1].trimmed] = new
+            default: throw .configuration("line \(index + 1): the kind is `product`, `module` or `trait`, not `\(kind)`")
             }
         }
     }
 
-    /// A manifest with every product dependency `.product(name: "<old>", …)` renamed, and a product
-    /// dependency that the rename makes a second copy of in its list removed.
+    /// A manifest with every product dependency `.product(name: "<old>", …)` renamed, every renamed trait
+    /// renamed in the `traits:` list of a dependency on its package (`.package(url: "…/buffer", …)`), and a
+    /// product dependency or a trait that the rename makes a second copy of in its list removed.
     public func manifest(_ text: Swift.String) -> Swift.String {
-        guard !products.isEmpty else { return text }
+        guard !products.isEmpty || !traits.isEmpty else { return text }
         let tree = Parser.parse(source: text)
         var edits: [Rule.Rename.Edit] = []
         for call in tree.descendants(FunctionCallExprSyntax.self) {
+            if let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "package",
+                let place = call.arguments.first(where: { $0.label?.text == "url" || $0.label?.text == "path" }),
+                let location = place.expression.as(StringLiteralExprSyntax.self)?.representedLiteralValue,
+                let renamed = traits[Self.identity(of: location)],
+                let list = call.arguments.first(where: { $0.label?.text == "traits" })?.expression.as(ArrayExprSyntax.self)
+            {
+                for element in list.elements {
+                    guard let literal = element.expression.as(StringLiteralExprSyntax.self),
+                        let content = literal.representedLiteralValue, let new = renamed[content]
+                    else { continue }
+                    edits.append(
+                        .init(
+                            start: literal.positionAfterSkippingLeadingTrivia.utf8Offset,
+                            end: literal.endPositionBeforeTrailingTrivia.utf8Offset,
+                            text: "\"\(new)\""
+                        )
+                    )
+                }
+                continue
+            }
             guard let member = call.calledExpression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "product",
                 let name = call.arguments.first(where: { $0.label?.text == "name" }),
                 let literal = name.expression.as(StringLiteralExprSyntax.self),
@@ -65,6 +100,14 @@ extension Rule.Rename.Map {
         }
         guard !edits.isEmpty else { return text }
         return Self.elements(in: Rule.Rename.Edit.applied(edits, to: text))
+    }
+
+    /// The identity SwiftPM gives the package at a URL or a path: its last component, without `.git`, in
+    /// lowercase.
+    static func identity(of location: Swift.String) -> Swift.String {
+        var last = location.split(separator: "/").last.map(Swift.String.init) ?? location
+        if last.hasSuffix(".git") { last.removeLast(4) }
+        return last.lowercased()
     }
 
     /// A source with every renamed module renamed where it is imported (`import Old`), selected (`Old::Name`),
