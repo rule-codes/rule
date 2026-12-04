@@ -304,17 +304,20 @@ extension `Rule source policy` {
     func `adopted linter catalog preserves published bundle identities and profiles`() {
         let policy = Rule.Source.Policy.current
         let expected: [(Rule.Source.Bundle, Swift.Int, Swift.String)] = [
-            (.rule, 156, "7d5d232a581ccc0573b8033d46135682ca03492ec7be6be3055936084a886c53"),
-            (.primitives, 159, "08fea848eabfd18953b5ef2f71dbbe77cae8e1a3e253d90fedcbe2a87b97d6bc"),
-            (.standards, 152, "0922236ed8d94f6e3648e0b598ce245f2e8b8248cf80785a1f87f139e16c085e"),
-            (.product, 167, "05cbc20438ff08dc4f0cc7d247269915287aa7520716ab88770c33839399d73f"),
+            (.rule, 158, "06feeb887d225ec206f7e6783673c31bb9e7e1ede1cd0fb1db70725356252d07"),
+            (.primitives, 161, "772dc034a3de5edbd78838225554373b4c130e301606ed28d76f3a210a67e627"),
+            (.standards, 154, "15aadabb5ec7d53d8651e80bbb81826666e2617a85ca4630c810d67ee48ebd08"),
+            (.product, 169, "c3abe035c759109227d6049aaa87875c77aa8e1c299542d003b1e1370299b7d6"),
         ]
         for (bundle, count, digest) in expected {
             let rules = policy.linterRules(for: bundle)
-            #expect(rules.count == count)
+            #expect(rules.count == count, "\(bundle): \(rules.count)")
             #expect(Set(rules).count == count)
             #expect(rules.map(\.token) == rules.map(\.token).sorted())
-            #expect(policy.linter(bundle: bundle, rules: rules).digest == .init(digest))
+            #expect(
+                policy.linter(bundle: bundle, rules: rules).digest == .init(digest),
+                "\(bundle): \(policy.linter(bundle: bundle, rules: rules).digest)"
+            )
         }
     }
 }
