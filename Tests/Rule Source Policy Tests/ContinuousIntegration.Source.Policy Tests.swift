@@ -96,12 +96,11 @@ struct `Rule source policy` {
     }
 
     @Test(arguments: Rule.Source.Policy.Platform.allCases)
-    func `the policy pins no linter runner, and lists its rules without one`(
+    func `the policy pins no linter runner`(
         platform: Rule.Source.Policy.Platform
     ) {
         let policy = Rule.Source.Policy.current
         #expect(policy.engine(.init("swift-linter"), on: platform) == nil)
-        #expect(!policy.linterRules(for: .rule).isEmpty)
     }
 
     @Test
@@ -296,28 +295,5 @@ struct `Rule source policy` {
             decoded[name] = try Swift.Bool(json: value)
         }
         return decoded
-    }
-}
-
-extension `Rule source policy` {
-    @Test
-    func `adopted linter catalog preserves published bundle identities and profiles`() {
-        let policy = Rule.Source.Policy.current
-        let expected: [(Rule.Source.Bundle, Swift.Int, Swift.String)] = [
-            (.rule, 158, "06feeb887d225ec206f7e6783673c31bb9e7e1ede1cd0fb1db70725356252d07"),
-            (.primitives, 161, "772dc034a3de5edbd78838225554373b4c130e301606ed28d76f3a210a67e627"),
-            (.standards, 154, "15aadabb5ec7d53d8651e80bbb81826666e2617a85ca4630c810d67ee48ebd08"),
-            (.product, 169, "c3abe035c759109227d6049aaa87875c77aa8e1c299542d003b1e1370299b7d6"),
-        ]
-        for (bundle, count, digest) in expected {
-            let rules = policy.linterRules(for: bundle)
-            #expect(rules.count == count, "\(bundle): \(rules.count)")
-            #expect(Set(rules).count == count)
-            #expect(rules.map(\.token) == rules.map(\.token).sorted())
-            #expect(
-                policy.linter(bundle: bundle, rules: rules).digest == .init(digest),
-                "\(bundle): \(policy.linter(bundle: bundle, rules: rules).digest)"
-            )
-        }
     }
 }
