@@ -46,8 +46,10 @@ jobs:
             apt-get update -qq && apt-get install -y -qq jq libsqlite3-dev curl unzip gh > /dev/null
             git config --global --add safe.directory "*"
             git clone -q --depth 1 https://github.com/rule-codes/always /subject/always
-            chmod +x /out/rule-linux-x86_64
-            /out/rule-linux-x86_64 codes ci -- source --repository rule-codes/always \
+            # The lint copies its own executable into its cache, and that copy does not cross devices
+            # (rule-codes/file-system#1), so the executable is first copied off the mounted folder.
+            cp /out/rule-linux-x86_64 /usr/local/bin/rule && chmod +x /usr/local/bin/rule
+            rule codes ci -- source --repository rule-codes/always \
               --revision "$(git -C /subject/always rev-parse HEAD)" --root /subject/always \
               --exit-policy advisory > /out/lint.json 2> /out/lint.txt
             status=$?
