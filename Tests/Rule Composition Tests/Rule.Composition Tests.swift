@@ -396,6 +396,14 @@ extension `Rule.Composition Tests`.Test.`Edge Case` {
         #expect(composition.manifest(name: "fleet").hasPrefix("// swift-tools-version: 6.0\n"))
     }
 
+    @Test func `with deprecations as warnings, each target of a member gets the setting last`() throws {
+        let optics = `Rule.Composition Tests`.optics()
+        let stated = try Rule.Composition([optics])
+        let lenient = try Rule.Composition([optics], deprecations: .warnings)
+        #expect(!stated.addition(to: optics).contains("DeprecatedDeclaration"))
+        #expect(lenient.addition(to: optics).contains(".treatWarning(\"DeprecatedDeclaration\", as: .warning)"))
+    }
+
     @Test func `with default traits only, no trait is named`() throws {
         let manifest = try Rule.Composition([`Rule.Composition Tests`.optics()], traits: .defaults)
             .manifest(name: "fleet")

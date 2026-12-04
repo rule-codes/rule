@@ -57,7 +57,8 @@ extension Rule.Rename.Map {
     }
 
     /// A manifest with every product dependency `.product(name: "<old>", …)` renamed, every renamed trait
-    /// renamed in the `traits:` list of a dependency on its package (`.package(url: "…/buffer", …)`), and a
+    /// renamed in the `traits:` list of a dependency on its package (`.package(url: "…/buffer", …)`), as a string
+    /// or as `.trait(name:condition:)`, and a
     /// product dependency or a trait that the rename makes a second copy of in its list removed.
     public func manifest(_ text: Swift.String) -> Swift.String {
         guard !products.isEmpty || !traits.isEmpty else { return text }
@@ -71,7 +72,13 @@ extension Rule.Rename.Map {
                 let list = call.arguments.first(where: { $0.label?.text == "traits" })?.expression.as(ArrayExprSyntax.self)
             {
                 for element in list.elements {
-                    guard let literal = element.expression.as(StringLiteralExprSyntax.self),
+                    // A trait is a string, or `.trait(name: "<trait>", condition: …)`.
+                    let conditional = element.expression.as(FunctionCallExprSyntax.self).flatMap { trait in
+                        trait.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "trait"
+                            ? trait.arguments.first(where: { $0.label?.text == "name" })?.expression.as(StringLiteralExprSyntax.self)
+                            : nil
+                    }
+                    guard let literal = element.expression.as(StringLiteralExprSyntax.self) ?? conditional,
                         let content = literal.representedLiteralValue, let new = renamed[content]
                     else { continue }
                     edits.append(
