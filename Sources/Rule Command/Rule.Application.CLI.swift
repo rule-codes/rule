@@ -1,0 +1,80 @@
+public import Command
+public import Rule_CI_Model
+public import Rule_Model
+
+extension Rule.Application {
+    /// `rule codes`: one typed subcommand per family verb, and nothing else. Every option, every validation, and every
+    /// execution body lives with its family; this type only names the
+    /// grammar's first token.
+    public enum CLI: Sendable, Command::Command.`Protocol` {
+        case lint(Rule_Model::Rule.Application.Lint)
+        case ci(Rule_Model::Rule.CI.Command)
+        case shader(Rule_Model::Rule.Application.Shader)
+        case compose(Rule_Model::Rule.Application.Compose)
+        case rename(Rule_Model::Rule.Application.Rename)
+
+        public static var configuration: Command::Command.Configuration {
+            .init(
+                name: "codes",
+                abstract: "Compose, lint and check the packages of rule.codes."
+            )
+        }
+
+        public static var schema: Command::Command.Schema.Definition<Self> {
+            .init {
+                Command::Command.Subcommand.Group {
+                    Command::Command.Subcommand.Case(
+                        "lint",
+                        help: .init(abstract: "Lint the package in the current directory as Quality · source does."),
+                        initial: { .init() },
+                        map: Self.lint
+                    )
+                    Command::Command.Subcommand.Case(
+                        "ci",
+                        help: .init(abstract: "Check a package: package validate, the .gitignore generator, source."),
+                        initial: { .init() },
+                        map: Self.ci
+                    )
+                    Command::Command.Subcommand.Case(
+                        "shader",
+                        help: .init(abstract: "Write the package's kernels in a GPU's language."),
+                        initial: { .init() },
+                        map: Self.shader
+                    )
+                    Command::Command.Subcommand.Case(
+                        "compose",
+                        help: .init(abstract: "Write one package that builds and tests a list of repositories."),
+                        initial: { .init() },
+                        map: Self.compose
+                    )
+                    Command::Command.Subcommand.Case(
+                        "rename",
+                        help: .init(abstract: "Apply a lower package's renames to the checkouts that use it."),
+                        initial: { .init() },
+                        map: Self.rename
+                    )
+                }
+            }
+        }
+
+        public mutating func run() async throws(Rule_Model::Rule.Error) {
+            switch self {
+            case .lint(var command):
+                try await command.run()
+                self = .lint(command)
+            case .ci(var command):
+                try await command.run()
+                self = .ci(command)
+            case .shader(var command):
+                try await command.run()
+                self = .shader(command)
+            case .compose(var command):
+                try await command.run()
+                self = .compose(command)
+            case .rename(var command):
+                try await command.run()
+                self = .rename(command)
+            }
+        }
+    }
+}

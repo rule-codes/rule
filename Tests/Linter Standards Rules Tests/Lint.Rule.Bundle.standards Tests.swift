@@ -1,8 +1,8 @@
-import Institute_Linter_Rule_Naming
-import Institute_Linter_Rule_Structure
-import Institute_Linter_Rule_Testing
+import Rule_Linter_Rule_Naming
+import Rule_Linter_Rule_Structure
+import Rule_Linter_Rule_Testing
 import Lint
-import Linter_Institute_Rules
+import Linter_Rule_Rules
 import Linter_Rules_Test_Support
 import Linter_Standards_Rules
 import Testing
@@ -20,10 +20,10 @@ extension `Lint.Rule.Bundle Tests` {
 
 extension `Lint.Rule.Bundle Tests`.`standards Tests` {
     /// The standards bundle removes EXACTLY the two compound-naming rules
-    /// and the two file-naming rules from the institute bundle — no more,
+    /// and the two file-naming rules from the rule bundle — no more,
     /// no fewer.
     @Test func `subtracts exactly the compound naming and file naming rules`() {
-        let instituteIDs = Set(Lint.Rule.Bundle.institute.map(\.rule.id))
+        let instituteIDs = Set(Lint.Rule.Bundle.rule.map(\.rule.id))
         let standardsIDs = Set(Lint.Rule.Bundle.standards.map(\.rule.id))
         let removed = instituteIDs.subtracting(standardsIDs)
         #expect(
@@ -38,7 +38,7 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
 
     /// The subtraction removes four entries — the count drops by exactly four.
     @Test func `count is institute minus four`() {
-        #expect(Lint.Rule.Bundle.standards.count == Lint.Rule.Bundle.institute.count - 4)
+        #expect(Lint.Rule.Bundle.standards.count == Lint.Rule.Bundle.rule.count - 4)
     }
 
     /// Neither excluded rule survives in the standards bundle.
@@ -65,7 +65,7 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
             Lint.Rule.`extension file naming`.id,
         ]
         let standardsIDs = Set(Lint.Rule.Bundle.standards.map(\.rule.id))
-        for configuration in Lint.Rule.Bundle.institute
+        for configuration in Lint.Rule.Bundle.rule
         where !excluded.contains(configuration.rule.id) {
             #expect(standardsIDs.contains(configuration.rule.id))
         }
@@ -83,7 +83,7 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
         )
         let directory = Lint.Source.parsed(
             from: "struct Command {}",
-            file: "Sources/InstituteArchitectureCLI/Command.swift"
+            file: "Sources/RuleArchitectureCLI/Command.swift"
         )
         #expect(rule?.observe(file, .warning).findings.isEmpty == true)
         #expect(rule?.observe(directory, .warning).findings.count == 1)
