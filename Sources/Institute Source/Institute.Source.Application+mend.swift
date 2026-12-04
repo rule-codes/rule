@@ -13,6 +13,12 @@ import Source_Repair
 import Thread_Pool
 
 extension Institute.Source.Application {
+    /// The SwiftLint rules whose own correction is not applied.
+    ///
+    /// `syntactic_sugar` writes `Array<T>` as `[T]`, which names the standard library's array; in a package that
+    /// has a type of its own named `Array`, the corrected code names another type and may not build.
+    static let uncorrected: Swift.Set<Swift.String> = ["syntactic_sugar"]
+
     /// Takes `paths`, relative to `root`, out of the Git index of the checkout there.
     ///
     /// Git lists a file a repair moved or removed until its path leaves the index, and a lint reads the files Git
@@ -53,7 +59,8 @@ extension Institute.Source.Application {
     /// A file where a finding of the rule is suppressed keeps that rule's
     /// findings: a person excused them. The rounds end when nothing is
     /// proposed, when a state repeats, or after `rounds`. SwiftLint then
-    /// corrects the copy with `--fix`, for the rules of the policy.
+    /// corrects the copy with `--fix`, for the rules of the policy but
+    /// those in `uncorrected`.
     ///
     /// What differs between the copy and the package is applied to the
     /// package as one `Source.Repair.Transaction`, which changes every file
@@ -267,7 +274,8 @@ extension Institute.Source.Application {
                     "lint", "--fix", "--quiet", "--no-cache", "--silence-deprecation-warnings",
                     "--config", engine.configurationPath,
                 ]
-                    + engine.rules.flatMap { ["--only-rule", $0.token] }
+                    + engine.rules.filter { !Self.uncorrected.contains($0.token) }
+                    .flatMap { ["--only-rule", $0.token] }
                     + governed.map { prefix + $0 },
                 scratch.description,
                 engine.environment

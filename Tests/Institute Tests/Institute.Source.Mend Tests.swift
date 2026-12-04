@@ -25,6 +25,7 @@ import Testing
 /// The stand-in SwiftLint's `--fix` turns `LOOSE` into `TIGHT`.
 private final class MendedRuns: Swift.Sendable {
     let count = Mutex<Swift.Int>(0)
+    let corrected = Mutex<[Swift.String]>([])
 }
 
 private struct Mended {
@@ -108,6 +109,11 @@ private struct Mended {
             if executable == preparation.swiftLintExecutable {
                 guard arguments.contains("--fix") else {
                     return .init(status: 64, output: "", diagnostics: "unexpected command")
+                }
+                runs.corrected.withLock { rules in
+                    for (index, argument) in arguments.enumerated() where argument == "--only-rule" {
+                        rules.append(arguments[index + 1])
+                    }
                 }
                 for file in arguments where file.hasSuffix(".swift") {
                     guard let bytes = MainFixtureFiles.readBytesIfPresent(file) else { continue }
@@ -475,4 +481,19 @@ func `unlist asks Git to take the paths out of its index, and nothing for no pat
             ["/usr/bin/git", "/package", "rm", "--cached", "--quiet", "--ignore-unmatch", "--", "Sources/Bad.swift"],
         ]
     )
+}
+
+@Test
+func `mend asks SwiftLint to correct the policy's rules but syntactic_sugar, which can name another type`() async throws {
+    let package = try Mended(files: ["Sources/L.swift": "let l = \"LOOSE\"\n"])
+
+    _ = try await package.mend()
+
+    let corrected = package.runs.corrected.withLock { $0 }
+    #expect(corrected.contains("duplicate_imports"))
+    #expect(corrected.contains("vertical_whitespace_between_cases"))
+    #expect(!corrected.contains("syntactic_sugar"))
+    #expect(Institute.Source.Policy.current.swiftLintRules.map(\.token).contains("syntactic_sugar"))
+    #expect(Institute.Source.Application.uncorrected == ["syntactic_sugar"])
+    package.remove()
 }
