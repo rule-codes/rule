@@ -93,7 +93,8 @@ extension Rule.Application.Compose {
                 --without-executables <repository> leaves both out. \
                 Run it again after a manifest changed or a top-level file was added; a change to a \
                 source file needs no new run. --test also builds the package and runs each repository's tests \
-                in a run of their own. It builds in rounds: a repository whose tests do not compile stays \
+                in a run of their own; on macOS that run starts the repository's test bundle itself, because a \
+                filtered swift test first lists every bundle of the package. It builds in rounds: a repository whose tests do not compile stays \
                 without its tests, and one whose sources do not compile is left out with every repository that \
                 depends on it, and the rest is built again, at most --rounds times. It gives one result for each repository: its commit, the platform, its \
                 state (green, red, excepted, notbuilt or notrun), its first error and its number of tests. The \

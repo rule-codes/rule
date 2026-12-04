@@ -139,15 +139,10 @@ extension Rule.Application.Compose {
                 say(member, .green, "it builds; it has no tests")
                 continue
             }
-            let run = try await swift(
-                ["test", "--skip-build"] + configurationArguments + ["--filter", "^(\(modules.joined(separator: "|")))\\."],
-                in: directory,
-                log: "\(logs)/test-\(member.name).log",
-                timeout: .seconds(seconds)
-            )
+            let run = try await tests(of: member, modules: modules, in: directory, log: "\(logs)/test-\(member.name).log", seconds: seconds)
             let count = Rule_Model::Rule.Composition.Log.tests(in: run.text)
             switch run.status {
-            case .exited(code: 0):
+            case .exited(code: 0) where !Rule_Model::Rule.Composition.Log.failed(in: run.text):
                 say(member, .green, "its tests pass", tests: count)
             case .signaled(signal: 9):
                 say(member, .red, "its tests did not end within \(seconds) s", tests: count)
@@ -157,6 +152,41 @@ extension Rule.Application.Compose {
             }
         }
         return ordered()
+    }
+
+    /// Runs one member's tests and gives the run's status and output.
+    ///
+    /// On macOS the member's test bundle is started directly, with `xcrun xctest`, which runs its XCTest and its
+    /// Swift Testing tests. `swift test --filter` is not used there: before it runs one test it opens every test
+    /// bundle of the package to list its tests, twice, so a run for each member lists the whole composition once
+    /// for each; with 542 bundles that was more than four minutes a member. Elsewhere the package's tests are one
+    /// program, and the filter costs no listing.
+    private func tests(
+        of member: Rule_Model::Rule.Composition.Member,
+        modules: [Swift.String],
+        in directory: File.Directory,
+        log: Swift.String,
+        seconds: Swift.Int
+    ) async throws(Rule_Model::Rule.Error) -> (status: Process.Status, text: Swift.String) {
+        #if os(macOS)
+            let products = configuration == "release" ? "Release" : "Debug"
+            let bundle = "\(directory.path)/.build/out/Products/\(products)/\(member.suite).xctest"
+            if File(try Self.path(bundle)).stat.isDirectory {
+                return try await run(
+                    ["/usr/bin/xcrun", "xctest", bundle],
+                    shown: "xcrun xctest \(bundle)",
+                    in: directory,
+                    log: log,
+                    timeout: .seconds(seconds)
+                )
+            }
+        #endif
+        return try await swift(
+            ["test", "--skip-build"] + configurationArguments + ["--filter", "^(\(modules.joined(separator: "|")))\\."],
+            in: directory,
+            log: log,
+            timeout: .seconds(seconds)
+        )
     }
 
     /// The arguments that choose the build configuration. A release build allows `@testable import` only with
@@ -224,16 +254,31 @@ extension Rule.Application.Compose {
         log: Swift.String,
         timeout: Swift.Duration? = nil
     ) async throws(Rule_Model::Rule.Error) -> (status: Process.Status, text: Swift.String) {
-        let launcher = Package.Manager.launcher
+        #if os(Windows)
+            let prefix = [Package.Manager.launcher, "/c", "swift"]
+        #else
+            let prefix = [Package.Manager.launcher, "swift"]
+        #endif
+        return try await run(prefix + arguments, shown: "swift \(arguments.joined(separator: " "))", in: directory, log: log, timeout: timeout)
+    }
+
+    /// Runs a program with its arguments in the directory, as `swift(_:in:log:timeout:)` does for `swift`.
+    private func run(
+        _ program: [Swift.String],
+        shown: Swift.String,
+        in directory: File.Directory,
+        log: Swift.String,
+        timeout: Swift.Duration? = nil
+    ) async throws(Rule_Model::Rule.Error) -> (status: Process.Status, text: Swift.String) {
         let path = directory.path
-        let command = "$ swift \(arguments.joined(separator: " "))\n"
+        let command = "$ \(shown)\n"
         #if os(Windows)
             let output = try await Self.blocking { () throws(Rule_Model::Rule.Error) -> Process.Output in
                 do throws(Process.Error) {
                     return try Process.Spawn.run(
                         .init(
-                            executable: launcher,
-                            arguments: ["/c", "swift"] + arguments,
+                            executable: program[0],
+                            arguments: [Swift.String](program.dropFirst()),
                             stdout: .pipe,
                             stderr: .pipe,
                             directory: path,
@@ -241,7 +286,7 @@ extension Rule.Application.Compose {
                         )
                     )
                 } catch {
-                    throw .process("cannot run swift \(arguments.joined(separator: " ")): \(error)")
+                    throw .process("cannot run \(shown): \(error)")
                 }
             }
             let text =
@@ -256,13 +301,13 @@ extension Rule.Application.Compose {
                     return try Process.Spawn.run(
                         .init(
                             executable: "/bin/sh",
-                            arguments: ["-c", "exec \"$@\" >> \"$0\" 2>&1", log, launcher, "swift"] + arguments,
+                            arguments: ["-c", "exec \"$@\" >> \"$0\" 2>&1", log] + program,
                             directory: path,
                             timeout: timeout
                         )
                     ).status
                 } catch {
-                    throw .process("cannot run swift \(arguments.joined(separator: " ")): \(error)")
+                    throw .process("cannot run \(shown): \(error)")
                 }
             }
             let written = try Rule_Model::Rule.Composition.text(at: try Self.path(log))

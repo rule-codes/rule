@@ -58,6 +58,19 @@ extension Rule.Composition.Log {
         return (testing ?? 0) + (xctest ?? 0)
     }
 
+    /// Whether a run's output says that a test run failed: a line of Swift Testing ("Test run with … failed") or
+    /// of XCTest ("Executed 3 tests, with 1 failure"). A runner may end with status 0 all the same.
+    public static func failed(in text: Swift.String) -> Swift.Bool {
+        for line in plain(text).split(separator: "\n") {
+            if line.contains("Test run with "), line.contains(" failed after ") { return true }
+            if line.contains("Executed "), let range = line.firstRange(of: ", with ") {
+                let digits = line[range.upperBound...].prefix { $0.isASCII && $0.isNumber }
+                if let failures = Swift.Int(digits), failures > 0 { return true }
+            }
+        }
+        return false
+    }
+
     /// The first line of a run of `swift test` that says what failed, at most 600 characters long, with the path
     /// before a member's directory taken out.
     public static func failure(in text: Swift.String) -> Swift.String? {

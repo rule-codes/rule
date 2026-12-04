@@ -185,6 +185,13 @@ extension `Rule.Composition Tests`.Test.Unit {
         #expect(Rule.Composition.Log.tests(in: "Building for debugging...") == nil)
     }
 
+    @Test func `a run failed when Swift Testing or XCTest says so, whatever its status`() {
+        #expect(Rule.Composition.Log.failed(in: "􀢄  Test run with 64 tests in 64 suites failed after 11.666 seconds with 48 issues."))
+        #expect(Rule.Composition.Log.failed(in: "\t Executed 3 tests, with 1 failure (0 unexpected) in 0.1 (0.1) seconds"))
+        #expect(!Rule.Composition.Log.failed(in: "􁁛  Test run with 2 tests in 2 suites passed after 0.001 seconds."))
+        #expect(!Rule.Composition.Log.failed(in: "\t Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.006) seconds"))
+    }
+
     @Test func `the first failure starts at the member's directory`() {
         let log = """
             ✔ Test a() passed.
