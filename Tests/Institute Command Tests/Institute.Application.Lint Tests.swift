@@ -97,3 +97,25 @@ func `lint --fix names each file it wrote, made, moved or removed, then each fil
         ]
     )
 }
+
+@Test
+func `the files linted after a repair are those it left, made and moved to`() {
+    let repaired = Institute.Source.Repaired(
+        rewritten: ["Sources/A.swift"],
+        created: ["Sources/B.swift"],
+        deleted: ["Sources/C.swift"],
+        moved: [.init(from: "Sources/D.swift", to: "Sources/E.swift")],
+        declined: []
+    )
+    #expect(
+        Institute.Application.Lint.paths(
+            ["Package.swift", "Sources/A.swift", "Sources/C.swift", "Sources/D.swift"],
+            after: repaired
+        ) == ["Package.swift", "Sources/A.swift", "Sources/B.swift", "Sources/E.swift"]
+    )
+    #expect(
+        Institute.Application.Lint.paths(["Sources/A.swift"], after: .init(rewritten: ["Sources/A.swift"], declined: []))
+            == ["Sources/A.swift"]
+    )
+}
+
