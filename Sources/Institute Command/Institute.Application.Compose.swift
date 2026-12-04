@@ -1,6 +1,5 @@
 import Async_Fanout
 public import Command
-public import Command_Schema
 import Console
 import Either
 import File_System
@@ -19,7 +18,7 @@ extension Institute.Application {
     ///
     /// A repository is a checkout on disk or a name in rule-codes, which is cloned into the composition's
     /// `checkouts` when it is not there yet. `Institute.Composition` says what is written and why.
-    public struct Compose: Sendable, Command_Schema::Command.`Protocol` {
+    public struct Compose: Sendable, Command::Command.`Protocol` {
         public var repositories: [Swift.String]
         public var into: Swift.String
         public var defaults: Swift.Bool
@@ -67,7 +66,7 @@ extension Institute.Application {
 }
 
 extension Institute.Application.Compose {
-    public static var configuration: Command_Schema::Command.Configuration {
+    public static var configuration: Command::Command.Configuration {
         .init(
             name: "compose",
             abstract: "Write one package that builds and tests a list of repositories.",
@@ -110,79 +109,79 @@ extension Institute.Application.Compose {
         )
     }
 
-    public static var schema: Command_Schema::Command.Schema.Definition<Self> {
+    public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.into,
                 name: .long(.literal("into")),
                 placeholder: "directory",
                 help: .init(abstract: "The directory to write the package into (default: composition).")
             )
-            Command_Schema::Command.Flag(
+            Command::Command.Flag(
                 \.defaults,
                 name: .long(.literal("default-traits")),
                 help: .init(abstract: "Turn on each repository's default traits only, not every trait it declares.")
             )
-            Command_Schema::Command.Option<Self, Swift.String>.Many(
+            Command::Command.Option<Self, Swift.String>.Many(
                 \.untested,
                 name: .long(.literal("without-tests")),
                 placeholder: "repository",
                 help: .init(abstract: "Keep this repository in the package and leave its tests out. Repeat it.")
             )
-            Command_Schema::Command.Option<Self, Swift.String>.Many(
+            Command::Command.Option<Self, Swift.String>.Many(
                 \.tested,
                 name: .long(.literal("with-tests")),
                 placeholder: "repository",
                 help: .init(abstract: "Test this repository only, and others that are named so; the rest is built for it. Repeat it.")
             )
-            Command_Schema::Command.Option<Self, Swift.String>.Many(
+            Command::Command.Option<Self, Swift.String>.Many(
                 \.untraited,
                 name: .long(.literal("without-traits")),
                 placeholder: "repository",
                 help: .init(abstract: "Turn on this repository's default traits only. Repeat it.")
             )
-            Command_Schema::Command.Option<Self, Swift.String>.Many(
+            Command::Command.Option<Self, Swift.String>.Many(
                 \.unlaunched,
                 name: .long(.literal("without-executables")),
                 placeholder: "repository",
                 help: .init(abstract: "Keep this repository in the package and leave its executables and dynamic libraries out. Repeat it.")
             )
-            Command_Schema::Command.Flag(
+            Command::Command.Flag(
                 \.test,
                 name: .long(.literal("test")),
                 help: .init(abstract: "Also build the package, run each repository's tests alone, and write one result for each.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.platform,
                 name: .long(.literal("platform")),
                 placeholder: "name",
                 help: .init(abstract: "With --test, the platform the results name (default: linux, macos or windows).")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.configuration,
                 name: .long(.literal("configuration")),
                 placeholder: "debug|release",
                 help: .init(abstract: "With --test, the build configuration (default: debug).")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.timeout,
                 name: .long(.literal("test-timeout")),
                 placeholder: "seconds",
                 help: .init(abstract: "With --test, the time one repository's tests may take (default: 1800).")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.rounds,
                 name: .long(.literal("rounds")),
                 placeholder: "count",
                 help: .init(abstract: "With --test, the builds it may try, each without what did not compile (default: 16).")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.parts,
                 name: .long(.literal("parts")),
                 placeholder: "files",
                 help: .init(abstract: "Write no package: print the parts the repositories split into, each within this many Swift files.")
             )
-            Command_Schema::Command.Positional<Self, Swift.String>.Many(
+            Command::Command.Positional<Self, Swift.String>.Many(
                 \.repositories,
                 name: "repositories",
                 placeholder: "repository",
