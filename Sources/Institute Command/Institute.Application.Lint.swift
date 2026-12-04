@@ -1,5 +1,4 @@
 public import Command
-public import Command_Schema
 import Console
 import Diagnostic
 import Environment
@@ -29,7 +28,7 @@ extension Institute.Application {
     /// once into a directory shared between packages and checked against
     /// their digests on every run. With `--fix`, what `Source.Repair` can
     /// rewrite is rewritten first, and what is left is reported.
-    public struct Lint: Sendable, Command_Schema::Command.`Protocol` {
+    public struct Lint: Sendable, Command::Command.`Protocol` {
         public var fix: Swift.Bool
         public var report: Swift.String
         public var rules: Swift.Bool
@@ -50,7 +49,7 @@ extension Institute.Application {
 }
 
 extension Institute.Application.Lint {
-    public static var configuration: Command_Schema::Command.Configuration {
+    public static var configuration: Command::Command.Configuration {
         .init(
             name: "lint",
             abstract: "Lint the package in the current directory as Quality · source does.",
@@ -70,25 +69,25 @@ extension Institute.Application.Lint {
         )
     }
 
-    public static var schema: Command_Schema::Command.Schema.Definition<Self> {
+    public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
-            Command_Schema::Command.Flag(
+            Command::Command.Flag(
                 \.fix,
                 name: .long(.literal("fix")),
                 help: .init(abstract: "Rewrite what Source Repair can before reporting.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.report,
                 name: .long(.literal("report")),
                 placeholder: "file",
                 help: .init(abstract: "Also write the JSON report to this file.")
             )
-            Command_Schema::Command.Flag(
+            Command::Command.Flag(
                 \.rules,
                 name: .long(.literal("rules")),
                 help: .init(abstract: "Print the rules, each with one example that passes, and lint nothing.")
             )
-            Command_Schema::Command.Option(
+            Command::Command.Option(
                 \.kind,
                 name: .long(.literal("kind")),
                 placeholder: "manifest|source|test",

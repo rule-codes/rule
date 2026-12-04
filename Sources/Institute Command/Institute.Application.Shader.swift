@@ -1,5 +1,4 @@
 public import Command
-public import Command_Schema
 import Console
 import Environment
 import File_System
@@ -11,7 +10,7 @@ extension Institute.Application {
     /// `institute shader` — the generated files of the package in the current
     /// directory, written again from the kernels they are made from, or with
     /// `--check` compared with them.
-    public struct Shader: Sendable, Command_Schema::Command.`Protocol` {
+    public struct Shader: Sendable, Command::Command.`Protocol` {
         public var check: Swift.Bool
 
         public init(check: Swift.Bool = false) {
@@ -21,7 +20,7 @@ extension Institute.Application {
 }
 
 extension Institute.Application.Shader {
-    public static var configuration: Command_Schema::Command.Configuration {
+    public static var configuration: Command::Command.Configuration {
         .init(
             name: "shader",
             abstract: "Write the package's kernels in a GPU's language.",
@@ -38,9 +37,9 @@ extension Institute.Application.Shader {
         )
     }
 
-    public static var schema: Command_Schema::Command.Schema.Definition<Self> {
+    public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
-            Command_Schema::Command.Flag(
+            Command::Command.Flag(
                 \.check,
                 name: .long(.literal("check")),
                 help: .init(abstract: "Say whether the files are fresh, and write nothing.")
