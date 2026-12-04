@@ -100,6 +100,28 @@ extension `Rule.Rename Tests`.Test.Unit {
         )
     }
 
+    @Test func `a trait given with a condition is renamed too`() throws {
+        let map = try Rule.Rename.Map(parsing: "trait: buffer Shared => Sharing\n")
+        let manifest = """
+            let package = Package(name: "binary", dependencies: [
+                .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: [
+                    .trait(name: "Linear", condition: .when(traits: ["Parser"])),
+                    .trait(name: "Shared", condition: .when(traits: ["Shared"])),
+                ]),
+            ])
+            """
+        #expect(
+            map.manifest(manifest) == """
+                let package = Package(name: "binary", dependencies: [
+                    .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: [
+                        .trait(name: "Linear", condition: .when(traits: ["Parser"])),
+                        .trait(name: "Sharing", condition: .when(traits: ["Shared"])),
+                    ]),
+                ])
+                """
+        )
+    }
+
     @Test func `a rewrite at an initializer written as the type's name takes its arguments`() {
         let text = "let point = Tagged<Grid, Int>(raw) + Tagged(other)\n"
         let sites = [0, 1].map { skip in
@@ -108,6 +130,14 @@ extension `Rule.Rename Tests`.Test.Unit {
         }
         let outcome = Rule.Rename.apply(sites, to: text)
         #expect(outcome.text == "let point = Tagged<Grid, Int>.quantized(raw) + Tagged.quantized(other)\n")
+        #expect(outcome.refused.isEmpty)
+    }
+
+    @Test func `a name written with its module is renamed over the module too`() {
+        let text = "func point<Parameter: Magnitude::Scalar>(at: Parameter) {}\n"
+        let site = `Rule.Rename Tests`.site("Magnitude", in: text, old: "Scalar", new: "Magnitude.Scalar")
+        let outcome = Rule.Rename.apply([site], to: text)
+        #expect(outcome.text == "func point<Parameter: Magnitude.Scalar>(at: Parameter) {}\n")
         #expect(outcome.refused.isEmpty)
     }
 

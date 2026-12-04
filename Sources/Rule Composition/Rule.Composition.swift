@@ -18,6 +18,7 @@ extension Rule {
         /// The members, in the order of their names.
         public let members: [Member]
         public let traits: Traits
+        public let deprecations: Deprecations
         /// The members left out because two members declare a target of one name, and those that depend on them,
         /// in the order they were left out.
         public let departures: [Departure]
@@ -31,7 +32,7 @@ extension Rule {
         /// the longer if both do; else the later name.
         ///
         /// - Throws: `.configuration` when two checkouts have one name.
-        public init(_ members: [Member], traits: Traits = .declared) throws(Rule.Error) {
+        public init(_ members: [Member], traits: Traits = .declared, deprecations: Deprecations = .stated) throws(Rule.Error) {
             var ordered = members.sorted { "\($0.name)" < "\($1.name)" }
             for index in ordered.indices.dropFirst() where ordered[index - 1].name == ordered[index].name {
                 throw .configuration(
@@ -61,6 +62,7 @@ extension Rule {
             }
             self.members = ordered
             self.traits = traits
+            self.deprecations = deprecations
             self.departures = departures
         }
 
@@ -266,6 +268,13 @@ extension Rule.Composition {
             twins += "        \(Self.literal("\(twin.name)")): (\(Self.literal("\(name)")), \(Self.literal("\(module)=\(twinModule)")), "
             twins += "\(Self.literal("\(twinModule)_main"))),\n"
         }
+        // After the member's own settings, so that it also holds where the member treats warnings as errors.
+        let lenient =
+            deprecations == .warnings && member.manifest.toolsVersion >= .init(major: 6, minor: 2)
+            ? "for target in package.targets {\n"
+                + "        target.swiftSettings = (target.swiftSettings ?? []) + [.treatWarning(\"DeprecatedDeclaration\", as: .warning)]\n"
+                + "    }"
+            : ""
         return """
 
 
@@ -305,6 +314,7 @@ extension Rule.Composition {
                 for executable in executables where !declared.contains(executable) && programs.contains(executable) {
                     package.products.append(.executable(name: executable, targets: [executable]))
                 }
+                \(lenient)
                 var tests: [Swift.String] = []
                 package.targets = package.targets.compactMap { target in
                     guard target.type == .test else { return target }

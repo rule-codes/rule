@@ -79,6 +79,20 @@ extension Rule.Rename {
         }
         var edits: [Rule.Rename.Edit] = []
         let initializer = old.last == "init" && new.last == "init"
+        // `Module::Old`: the compiler points at the module. The new name is written over both.
+        if !initializer, written != old.last,
+            let selector = token.nextToken(viewMode: .sourceAccurate), selector.tokenKind == .colonColon,
+            let name = selector.nextToken(viewMode: .sourceAccurate), name.text.replacing("`", with: "") == old.last,
+            new.labels == nil || new.labels == old.labels
+        {
+            return .success([
+                .init(
+                    start: token.positionAfterSkippingLeadingTrivia.utf8Offset,
+                    end: name.endPositionBeforeTrailingTrivia.utf8Offset,
+                    text: new.base
+                )
+            ])
+        }
         if !initializer {
             guard written == old.last else {
                 return .failure(.init(site: site, reason: "the token there is `\(token.text)`, not `\(old.last)`"))

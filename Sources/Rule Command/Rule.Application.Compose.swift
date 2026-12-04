@@ -22,6 +22,7 @@ extension Rule.Application {
         public var repositories: [Swift.String]
         public var into: Swift.String
         public var defaults: Swift.Bool
+        public var lenient: Swift.Bool
         public var untested: [Swift.String]
         public var tested: [Swift.String]
         public var untraited: [Swift.String]
@@ -37,6 +38,7 @@ extension Rule.Application {
             repositories: [Swift.String] = [],
             into: Swift.String = "composition",
             defaults: Swift.Bool = false,
+            lenient: Swift.Bool = false,
             untested: [Swift.String] = [],
             tested: [Swift.String] = [],
             untraited: [Swift.String] = [],
@@ -61,6 +63,7 @@ extension Rule.Application {
             self.repositories = repositories
             self.into = into
             self.defaults = defaults
+            self.lenient = lenient
         }
     }
 }
@@ -84,7 +87,9 @@ extension Rule.Application.Compose {
                 a fetched package outside rule-codes does so. Every trait a repository declares is on, because a test of a target behind a trait needs \
                 it; one graph has one set of traits for each package, so when a trait of one repository breaks \
                 another, --without-traits <repository> turns on that repository's default traits only, and \
-                --default-traits does so for all. One test target that does not compile \
+                --default-traits does so for all. A repository that treats warnings as errors stops the build at its first \
+                module that uses a deprecated name; --deprecations-as-warnings makes such a use a warning in every \
+                repository, so that one build reports every use for rule codes rename. One test target that does not compile \
                 stops every test, so --without-tests <repository> keeps a repository and leaves its tests out; \
                 --with-tests <repository> keeps the tests of the repositories it names only, and with --test \
                 only they get a result. A \
@@ -125,6 +130,11 @@ extension Rule.Application.Compose {
                 \.defaults,
                 name: .long(.literal("default-traits")),
                 help: .init(abstract: "Turn on each repository's default traits only, not every trait it declares.")
+            )
+            Command::Command.Flag(
+                \.lenient,
+                name: .long(.literal("deprecations-as-warnings")),
+                help: .init(abstract: "A use of a deprecated name is a warning in every repository, so one build reports every use.")
             )
             Command::Command.Option<Self, Swift.String>.Many(
                 \.untested,
@@ -261,7 +271,7 @@ extension Rule.Application.Compose {
             try Self.record(results, in: directory)
             return results.contains { $0.state.failed }
         }
-        let composition = try Rule_Model::Rule.Composition(members, traits: defaults ? .defaults : .declared)
+        let composition = try Rule_Model::Rule.Composition(members, traits: defaults ? .defaults : .declared, deprecations: lenient ? .warnings : .stated)
         try await Self.blocking { () throws(Rule_Model::Rule.Error) in try composition.write(into: directory) }
         for departure in composition.departures {
             print("left out: \(departure.member): \(departure.detail)")

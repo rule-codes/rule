@@ -64,7 +64,7 @@ extension Rule.Application.Compose {
                 if untested.contains("\(member.name)") { member.tested = false }
                 return member
             }
-            let composition = try Rule_Model::Rule.Composition(kept, traits: defaults ? .defaults : .declared)
+            let composition = try Rule_Model::Rule.Composition(kept, traits: defaults ? .defaults : .declared, deprecations: lenient ? .warnings : .stated)
             for departure in composition.departures {
                 removed.insert("\(departure.member)")
                 guard let member = kept.first(where: { $0.name == departure.member }) else { continue }
