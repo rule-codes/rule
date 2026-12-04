@@ -1,5 +1,6 @@
 internal import Rule_Linter_Rule_Architecture
 internal import Rule_Linter_Rule_Manifest
+internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Platform
 public import Rule_Model
 public import Lint
@@ -16,7 +17,11 @@ extension Array where Element == Lint.Rule.Configuration {
         ]
         return map { configuration in
             guard let rule = located[configuration.rule.id] else { return configuration }
-            return Lint.Rule.Configuration(rule: rule, mode: configuration.mode, severity: configuration.severity)
+            return Lint.Rule.Configuration(
+                rule: rule.`skipping deprecated`,
+                mode: configuration.mode,
+                severity: configuration.severity
+            )
         }
     }
 }

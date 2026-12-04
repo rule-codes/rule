@@ -22,7 +22,7 @@ internal import Linter_Rules
 
 extension Lint.Rule.Bundle {
     public static let rule: [Lint.Rule.Configuration] =
-        Lint.Rule.Bundle.universal + [
+        (Lint.Rule.Bundle.universal + [
             .enable(.`unsafe storage visibility`),
             .enable(.`target import edge`),
             .enable(.`for loop in result builder`),
@@ -164,5 +164,40 @@ extension Lint.Rule.Bundle {
             .enable(.`target kind`),
             .enable(.`test support dependency`),
             .enable(.`platform framework import`),
-        ]
+        ]).map { configuration in
+            guard Lint.Rule.Bundle.signature.contains(configuration.rule.id) else { return configuration }
+            return Lint.Rule.Configuration(
+                rule: configuration.rule.`sparing witnesses`,
+                mode: configuration.mode,
+                severity: configuration.severity
+            )
+        }.`skipping deprecated`
+
+    /// The naming and type rules: those that judge how a declaration is spelled or what types its signature
+    /// holds. A declaration that satisfies a requirement of a protocol keeps the requirement's spelling and types
+    /// (Coen, 4 December 2026, on rule-codes/Issues#102), so these rules give no finding on a witness.
+    public static let signature: Swift::Set<Lint.Rule.ID> = [
+        Lint.Rule.`ad hoc box class`.id,
+        Lint.Rule.`ascii identifier`.id,
+        Lint.Rule.`associated type shadows namespace`.id,
+        Lint.Rule.`bool public parameter`.id,
+        Lint.Rule.`c type in public api`.id,
+        Lint.Rule.`compound identifier`.id,
+        Lint.Rule.`compound type name`.id,
+        Lint.Rule.`existential parameter`.id,
+        Lint.Rule.`hoisted error in public throws`.id,
+        Lint.Rule.`hoisted name underscore`.id,
+        Lint.Rule.`int public parameter`.id,
+        Lint.Rule.`namespace adoption typealias`.id,
+        Lint.Rule.`nested tag`.id,
+        Lint.Rule.`property named flags`.id,
+        Lint.Rule.`raw concept`.id,
+        Lint.Rule.`redundant prefix`.id,
+        Lint.Rule.`single type namespace`.id,
+        Lint.Rule.`tag suffix`.id,
+        Lint.Rule.`type name capital`.id,
+        Lint.Rule.`unification typealias`.id,
+        Lint.Rule.`untyped throws`.id,
+        Lint.Rule.`variable named impl`.id,
+    ]
 }

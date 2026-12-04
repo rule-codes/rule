@@ -1,3 +1,4 @@
+internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Product
 public import Lint
 internal import Linter_Rule_Rules
@@ -19,5 +20,5 @@ extension Lint.Rule.Bundle {
             .enable(.`product isolation`),
             .enable(.`notification center`),
             .enable(.`markup as text`),
-        ]
+        ].`skipping deprecated`
 }

@@ -1,3 +1,4 @@
+internal import Rule_Linter_Rule_Naming
 public import Lint
 internal import Linter_Rule_Rules
 internal import Primitives_Linter_Rule_Tower
@@ -11,5 +12,5 @@ extension Lint.Rule.Bundle {
             .enable(.`clone-less box`, severity: .error),
 
             .enable(.`carrier column bound`, severity: .error),
-        ]
+        ].`skipping deprecated`
 }
