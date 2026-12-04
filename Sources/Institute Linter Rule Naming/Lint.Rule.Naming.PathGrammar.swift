@@ -7,63 +7,86 @@ extension Lint.Rule {
     /// The rule for code that names directories and files after words of its own, such as the Apple frameworks an app's
     /// adapters are named for: each of `words` reads as one word.
     public static func `path name grammar`(words: Swift::Set<Swift::String>) -> Lint.Rule {
-        Lint.Rule(
-            id: "path name grammar",
-            default: .warning,
-            controls: [
-                .init(
-                    id: "path name grammar concatenated directory",
-                    source: "struct Command {}",
-                    path: "Sources/InstituteArchitectureCLI/Command.swift",
-                    expectation: .findings(1)
-                ),
-                .init(
-                    id: "path name grammar spaced directory",
-                    source: "struct Command {}",
-                    path: "Sources/Institute Architecture CLI/Command.swift",
-                    expectation: .clean
-                ),
-                .init(
-                    id: "path name grammar out of surface",
-                    source: "struct Command {}",
-                    path: "Plugins/BadPluginName/Plugin.swift",
-                    expectation: .clean
-                ),
-                .init(
-                    id: "path name grammar file named after its escaped type path",
-                    source: "extension ISO.`8825` { public enum EncodingRules {} }",
-                    path: "Sources/ISO 8825/ISO.8825.EncodingRules.swift",
-                    expectation: .clean
-                ),
-                .init(
-                    id: "path name grammar file named after an escaped test suite",
-                    source: "enum `ISO.8824.GeneralizedTime Tests` {}",
-                    path: "Tests/ISO 8825 Tests/ISO.8824.GeneralizedTime Tests.swift",
-                    expectation: .clean
-                ),
-                .init(
-                    id: "path name grammar file not named after its escaped type path",
-                    source: "extension ISO.`8825` { public enum EncodingRules {} }",
-                    path: "Sources/ISO 8825/ISO.8825.EncodingRules.Parser.swift",
-                    expectation: .findings(1)
-                ),
-                .init(
-                    id: "path name grammar standard library type",
-                    source: "struct Fixture {}",
-                    path: "Tests/Random Tests/Swift.RandomNumberGenerator Tests.swift",
-                    expectation: .clean
-                ),
-            ],
-            observe: Lint.Rule.measured { source, severity in
-                namingPathGrammarFindings(
-                    source: source.file,
-                    severity: severity,
-                    tree: source.tree,
-                    words: words
-                )
-            }
-        )
+        namingPathGrammarRule(words: words, scope: .directoriesAndFiles)
     }
+
+    /// The rule for a bundle that admits compound type names, as a standard's names are its specification's: a file
+    /// name is a type's dotted path, so only directory names are checked.
+    public static let `path name grammar of directories` = namingPathGrammarRule(words: [], scope: .directories)
+}
+
+internal enum NamingPathGrammarScope {
+    case directoriesAndFiles
+    case directories
+}
+
+internal func namingPathGrammarRule(
+    words: Swift::Set<Swift::String>,
+    scope: NamingPathGrammarScope
+) -> Lint.Rule {
+    Lint.Rule(
+        id: "path name grammar",
+        default: .warning,
+        controls: [
+            .init(
+                id: "path name grammar concatenated directory",
+                source: "struct Command {}",
+                path: "Sources/InstituteArchitectureCLI/Command.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "path name grammar spaced directory",
+                source: "struct Command {}",
+                path: "Sources/Institute Architecture CLI/Command.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "path name grammar out of surface",
+                source: "struct Command {}",
+                path: "Plugins/BadPluginName/Plugin.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "path name grammar file named after its escaped type path",
+                source: "extension ISO.`8825` { public enum EncodingRules {} }",
+                path: "Sources/ISO 8825/ISO.8825.EncodingRules.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "path name grammar file named after an escaped test suite",
+                source: "enum `ISO.8824.GeneralizedTime Tests` {}",
+                path: "Tests/ISO 8825 Tests/ISO.8824.GeneralizedTime Tests.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "path name grammar file not named after its escaped type path",
+                source: "extension ISO.`8825` { public enum EncodingRules {} }",
+                path: "Sources/ISO 8825/ISO.8825.EncodingRules.Parser.swift",
+                expectation: scope == .directories ? .clean : .findings(1)
+            ),
+            .init(
+                id: "path name grammar standard library type",
+                source: "struct Fixture {}",
+                path: "Tests/Random Tests/Swift.RandomNumberGenerator Tests.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "path name grammar compound type file",
+                source: "extension ClientHello { enum Error {} }",
+                path: "Sources/Handshake/ClientHello.Error.swift",
+                expectation: scope == .directories ? .clean : .findings(1)
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            namingPathGrammarFindings(
+                source: source.file,
+                severity: severity,
+                tree: source.tree,
+                words: words,
+                scope: scope
+            )
+        }
+    )
 }
 
 internal func namingPathGrammarDirectoryIsExempt(_ segment: Swift::String) -> Swift::Bool {
@@ -125,7 +148,8 @@ internal func namingPathGrammarFindings(
     source: Source.File,
     severity: Diagnostic.Severity,
     tree: SourceFileSyntax,
-    words: Swift::Set<Swift::String>
+    words: Swift::Set<Swift::String>,
+    scope: NamingPathGrammarScope
 ) -> [Diagnostic.Record] {
     let path = source.filePath
     let parts = path.split(separator: "/", omittingEmptySubsequences: true).map(Swift::String.init)
@@ -167,6 +191,7 @@ internal func namingPathGrammarFindings(
         }
     }
 
+    guard scope == .directoriesAndFiles else { return records }
     var basename = Swift::String(filename.dropLast(".swift".count))
     if let plusIndex = basename.firstIndex(of: "+") {
         basename = Swift::String(basename[basename.startIndex..<plusIndex])

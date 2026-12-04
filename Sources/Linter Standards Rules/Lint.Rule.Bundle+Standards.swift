@@ -10,5 +10,8 @@ extension Lint.Rule.Bundle {
             Lint.Rule.`compound type name`.id,
             Lint.Rule.`file name nested path`.id,
             Lint.Rule.`extension file naming`.id,
-        ])
+        ]).map { configuration in
+            guard configuration.rule.id == Lint.Rule.`path name grammar`.id else { return configuration }
+            return .enable(.`path name grammar of directories`, severity: configuration.severity)
+        }
 }

@@ -3,6 +3,7 @@ import Institute_Linter_Rule_Structure
 import Institute_Linter_Rule_Testing
 import Lint
 import Linter_Institute_Rules
+import Linter_Rules_Test_Support
 import Linter_Standards_Rules
 import Testing
 
@@ -68,5 +69,23 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
         where !excluded.contains(configuration.rule.id) {
             #expect(standardsIDs.contains(configuration.rule.id))
         }
+    }
+}
+
+extension `Lint.Rule.Bundle Tests`.`standards Tests` {
+    /// A standard's type names are its specification's, so a file named for one is no path finding; a concatenated
+    /// directory still is.
+    @Test func `path name grammar checks directories only`() {
+        let rule = Lint.Rule.Bundle.standards.first { $0.rule.id == Lint.Rule.`path name grammar`.id }?.rule
+        let file = Lint.Source.parsed(
+            from: "extension IETF.RFC.`8446`.Handshake.ClientHello { enum Error {} }",
+            file: "Sources/IETF RFC 8446/IETF.RFC.8446.Handshake.ClientHello.Error.swift"
+        )
+        let directory = Lint.Source.parsed(
+            from: "struct Command {}",
+            file: "Sources/InstituteArchitectureCLI/Command.swift"
+        )
+        #expect(rule?.observe(file, .warning).findings.isEmpty == true)
+        #expect(rule?.observe(directory, .warning).findings.count == 1)
     }
 }

@@ -903,6 +903,7 @@ let linterRuleTargets: [Target] = [
         name: "Linter Standards Rules Tests",
         dependencies: [
             .target(name: "Linter Standards Rules"),
+            .product(name: "Linter Rules Test Support", package: "linter-rule"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Linter Institute Rules"),
             .target(name: "Institute Linter Rule Naming"),
