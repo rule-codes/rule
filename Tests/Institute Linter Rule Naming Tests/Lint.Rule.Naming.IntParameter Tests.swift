@@ -46,6 +46,20 @@ extension `Lint.Rule Tests`.`int public parameter Tests`.Unit {
     }
 
     @Test
+    func `the FloatingPoint initializer from sign, exponent and significand is not flagged`() {
+        let source = "public struct D: FloatingPoint { public init(sign: FloatingPointSign, exponent: Int, significand: D) {} }"
+        let findings = `Lint.Rule Tests`.`int public parameter Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `an initializer with an exponent label alone is still flagged`() {
+        let source = "public struct D { public init(exponent: Int) {} }"
+        let findings = `Lint.Rule Tests`.`int public parameter Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+
+    @Test
     func `public func with Int return type is flagged`() {
         let source = "public func size() -> Int { 0 }"
         let findings = `Lint.Rule Tests`.`int public parameter Tests`.findings(in: source)

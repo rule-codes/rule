@@ -10,7 +10,8 @@ extension Lint.Rule {
                 id: "int public parameter witnesses and source location",
                 source: "public struct Count: ExpressibleByIntegerLiteral, RawRepresentable { public init(integerLiteral value: Int) {}; "
                     + "public init?(rawValue: Int) {}; public init?(exactly value: Int) {} }\n"
-                    + "public func check(_ ok: Cardinal, line: Int = #line, column: Int = #column) {}",
+                    + "public func check(_ ok: Cardinal, line: Int = #line, column: Int = #column) {}\n"
+                    + "public struct Decimal: FloatingPoint { public init(sign: FloatingPointSign, exponent: Int, significand: Decimal) {} }",
                 path: "Sources/Naming Core/Witness.swift",
                 expectation: .clean
             ),
@@ -63,6 +64,12 @@ private let namingIntParameterMessageReturn: Swift::String =
 /// Labels of initializers a standard library protocol or integer conversion fixes: the `Int` is the requirement.
 private let namingIntParameterWitnessLabels: Swift::Set<Swift::String> = [
     "integerLiteral", "rawValue", "exactly", "truncatingIfNeeded", "clamping", "bitPattern",
+]
+
+/// Full labels of initializers a standard library protocol requires with an `Int` its associated type fixes:
+/// `FloatingPoint.init(sign:exponent:significand:)`, whose `Exponent` is `Int` for every standard library float.
+private let namingIntParameterWitnessSignatures: Swift::Set<[Swift::String]> = [
+    ["sign", "exponent", "significand"]
 ]
 
 private func namingIntParameterIsBareInt(_ type: TypeSyntax) -> Bool {
@@ -136,6 +143,11 @@ internal final class NamingIntParameterVisitor: SyntaxVisitor {
         if let first = node.signature.parameterClause.parameters.first,
             namingIntParameterWitnessLabels.contains(first.firstName.text)
         {
+            return .visitChildren
+        }
+        if namingIntParameterWitnessSignatures.contains(
+            node.signature.parameterClause.parameters.map(\.firstName.text)
+        ) {
             return .visitChildren
         }
         checkParameters(node.signature.parameterClause.parameters)
