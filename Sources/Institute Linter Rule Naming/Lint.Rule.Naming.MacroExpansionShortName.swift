@@ -43,6 +43,32 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "macro expansion short name interpolated module selector",
+                source: """
+                    struct FeatureMacro: MemberAttributeMacro {
+                        static func expansion() -> [AttributeSyntax] {
+                            ["@\\(raw: moduleName)::FeatureBuilder", "@Swift::MainActor"]
+                        }
+                    }
+                    """,
+                path: "Sources/Feature Macros/FeatureMacro.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "macro expansion short name diagnostic message",
+                source: """
+                    struct ViewMacro: PeerMacro {
+                        static func expansion() throws -> [DeclSyntax] {
+                            context.diagnose(Diagnostic(node: node, message: Note("@View needs a struct")))
+                            if bad { throw MacroExpansionErrorMessage("@View requires a view struct.") }
+                            return ["@View struct Peer {}"]
+                        }
+                    }
+                    """,
+                path: "Sources/Feature Macros/ViewMacro.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "macro expansion short name non macro code",
                 source: """
                     struct Builder {

@@ -20,6 +20,10 @@ internal final class NamingMacroExpansionShortNameTypeFinder: SyntaxVisitor {
         if genericParameters.contains(name) {
             return .visitChildren
         }
+        // WHY: `Module::Name`, the module often interpolated (`\(raw: moduleName)::Name`), is fully qualified.
+        if node.moduleSelector != nil {
+            return .visitChildren
+        }
         if let member = node.parent?.as(MemberTypeSyntax.self),
             member.baseType.id == node.id
         {

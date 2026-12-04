@@ -9,6 +9,7 @@ internal final class NamingMacroExpansionShortNameFinder: SyntaxVisitor {
     }
 
     override func visit(_ node: StringLiteralExprSyntax) -> SyntaxVisitorContinueKind {
+        if namingMacroExpansionShortNameIsMessage(node) { return .skipChildren }
         let generatedSource = namingMacroExpansionShortNameGeneratedSource(node)
         let parsed = Parser.parse(source: generatedSource)
         let typeFinder = NamingMacroExpansionShortNameTypeFinder(viewMode: .sourceAccurate)
@@ -19,6 +20,24 @@ internal final class NamingMacroExpansionShortNameFinder: SyntaxVisitor {
         }
         return .skipChildren
     }
+}
+
+/// Whether a literal is text for a person, not generated source: it is thrown, passed as a `message:`, or passed
+/// to a call named for a message, a diagnostic or an error (`MacroExpansionErrorMessage("@View requires …")`).
+private func namingMacroExpansionShortNameIsMessage(_ node: StringLiteralExprSyntax) -> Swift::Bool {
+    var current = Syntax(node).parent
+    while let candidate = current, !candidate.is(CodeBlockItemSyntax.self) {
+        if candidate.is(ThrowStmtSyntax.self) { return true }
+        if let argument = candidate.as(LabeledExprSyntax.self), argument.label?.text == "message" { return true }
+        if let call = candidate.as(FunctionCallExprSyntax.self) {
+            let callee = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+                ?? call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+                ?? ""
+            if ["Message", "Diagnostic", "Error"].contains(where: { callee.hasSuffix($0) }) { return true }
+        }
+        current = candidate.parent
+    }
+    return false
 }
 
 private func namingMacroExpansionShortNameGeneratedSource(

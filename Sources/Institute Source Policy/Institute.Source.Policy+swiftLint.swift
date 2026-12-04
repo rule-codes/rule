@@ -294,7 +294,7 @@ custom_rules:
   # `HANDOFF-skill-to-ci-cd-extraction-inventory.md`). Each cites a skill
   # rule the regex now mechanically enforces; corresponding skill prose
   # is trimmed in the same Wave 2b cycle. Disable a rule on a specific
-  # line via `// swiftlint:disable:next <rule_name>  // reason: <citation>`.
+  # line via `// swiftlint:disable:next <rule_name> - <citation>`.
   no_existential_throws:
     name: "No Existential Throws ([API-ERR-006])"
     regex: '\bthrows\(\s*any\s+Error\s*\)'
@@ -391,14 +391,16 @@ custom_rules:
 #
 # When you must disable a rule on a specific line, prefer:
 #
-#   // swiftlint:disable:next <rule_name>  // reason: <skill-rule | research-doc | tracking-link>
+#   // swiftlint:disable:next <rule_name> - <skill-rule | research-doc | tracking-link>
 #
-# The `// reason:` suffix is RECOMMENDED — not enforced — but makes the
+# SwiftLint reads every word after the rule names as a rule name, unless a
+# ` - ` comes first: the reason goes after it, never after a second `//`.
+# The reason is RECOMMENDED — not enforced — but makes the
 # disable auditable. Examples:
 #
-#   // swiftlint:disable:next force_unwrapping  // reason: [MEM-COPY-001a] precondition checked above
-#   // swiftlint:disable:next custom_rules      // reason: research §3.4.2 — Tests/* exception
-#   // swiftlint:disable:next no_foundation_import_warning  // reason: tracking-issue swift-foo#42
+#   // swiftlint:disable:next force_unwrapping - [MEM-COPY-001a] precondition checked above
+#   // swiftlint:disable:next custom_rules - research §3.4.2, Tests/* exception
+#   // swiftlint:disable:next no_foundation_import_warning - tracking issue <repository>#<number>
 #
 # Reviewers SHOULD push back on disables without a reason citation. A
 # disable without a reason is structurally indistinguishable from drift.
