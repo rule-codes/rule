@@ -49,17 +49,19 @@ extension Lint.Rule {
 
 private let namingIntParameterMessageParameter: Swift::String =
     "[int public parameter] [IMPL-010]: public function/initializer/subscript "
-    + "signature has a bare `Int` parameter. Push the stdlib boundary "
-    + "out — use a typed wrapper (`Index<T>`, `Ordinal`, `Cardinal`, "
-    + "`Count<T>`, `Offset<T>`) at the public surface; convert via a "
-    + "boundary overload internally. `Int(bitPattern:)` lives in one "
-    + "place, once, forever (per [IMPL-010])."
+    + "signature has a bare `Int` parameter. Say what the number is: a count "
+    + "takes `Cardinal` or `Index<T>.Count`; a position takes `Ordinal` or "
+    + "`Index<T>`; a mathematical operand (the degree of a root, an exponent, "
+    + "a sign, a factor) is generic over `BinaryInteger`. A count or a "
+    + "position is never generic over `BinaryInteger`: that still accepts an "
+    + "`Int`. Convert via a boundary overload internally: `Int(bitPattern:)` "
+    + "lives in one place, once, forever (per [IMPL-010])."
 
 private let namingIntParameterMessageReturn: Swift::String =
     "[int public parameter] [IMPL-010]: public function/subscript returns a "
-    + "bare `Int`. Push the stdlib boundary out — return a typed wrapper "
-    + "(`Cardinal`, `Count<T>`, `Offset<T>`) so consumers see typed "
-    + "intent rather than a raw machine integer."
+    + "bare `Int`. Say what the number is: a count is a `Cardinal` or an "
+    + "`Index<T>.Count`, a position an `Ordinal` or an `Index<T>`, so that "
+    + "consumers see typed intent rather than a raw machine integer."
 
 /// Labels of initializers a standard library protocol or integer conversion fixes: the `Int` is the requirement.
 private let namingIntParameterWitnessLabels: Swift::Set<Swift::String> = [
