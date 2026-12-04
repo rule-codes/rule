@@ -61,7 +61,7 @@ struct `Repository Policy Manifest Tests` {
             .write(to: sibling.appending(path: "Package.swift"))
 
         let manifest = try Institute.Repository.Policy.Manifest.read(at: root.path)
-        let findings = try manifest.identityFindings(repository: "rule-codes/fixture")
+        let findings = try manifest.identityFindings(repository: .init(owner: "rule-codes", name: "fixture"))
 
         #expect(manifest.graph.map(\.name) == [".build/checkouts/performer/Package.swift"])
         #expect(findings.count == 1)
@@ -94,7 +94,7 @@ struct `Repository Policy Manifest Tests` {
         let manifest = try Institute.Repository.Policy.Manifest.read(at: root.path)
 
         #expect(manifest.graph.map(\.name) == ["Root/Package.swift"])
-        #expect(try manifest.identityFindings(repository: "rule-codes/fixture").isEmpty)
+        #expect(try manifest.identityFindings(repository: .init(owner: "rule-codes", name: "fixture")).isEmpty)
     }
 
     @Test
@@ -122,15 +122,15 @@ struct `Repository Policy Manifest Tests` {
             resolved: nil
         )
 
-        #expect(try !manifest.identityFindings(repository: "owner/swift-other").isEmpty)
-        #expect(try manifest.identityFindings(repository: "owner/swift-html-prism").isEmpty)
+        #expect(try !manifest.identityFindings(repository: .init(owner: "owner", name: "swift-other")).isEmpty)
+        #expect(try manifest.identityFindings(repository: .init(owner: "owner", name: "swift-html-prism")).isEmpty)
     }
 
     @Test
     func `an unreadable Package.resolved throws instead of passing with no pins`() {
         let manifest = Institute.Repository.Policy.Manifest(documents: [], resolved: "not json")
         #expect(throws: Package.Manifest.Identity.Conflict.Error.self) {
-            try manifest.identityFindings(repository: "owner/swift-other")
+            try manifest.identityFindings(repository: .init(owner: "owner", name: "swift-other"))
         }
     }
 }

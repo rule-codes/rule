@@ -10,11 +10,11 @@ import Testing
 struct `Repository Policy BranchPin Tests` {
     @Test
     func `only a repository of rule-codes has a coordinate`() {
-        #expect(Institute.Repository.Coordinate("rule-codes/buffer")?.description == "rule-codes/buffer")
-        #expect(Institute.Repository.Coordinate("swift-atoms/swift-bool") == nil)
-        #expect(Institute.Repository.Coordinate("apple/swift-syntax") == nil)
+        #expect(Institute.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.description == "rule-codes/buffer")
+        #expect(Institute.Repository.Coordinate(.init(owner: "swift-atoms", name: "swift-bool")) == nil)
+        #expect(Institute.Repository.Coordinate(.init(owner: "apple", name: "swift-syntax")) == nil)
         #expect(Institute.Repository.Coordinate.bundle(of: nil, layer: nil) == "institute")
-        #expect(Institute.Repository.Coordinate.bundle(of: "swift-ietf/swift-rfc-3986", layer: .standards) == "institute")
+        #expect(Institute.Repository.Coordinate.bundle(of: .init(owner: "swift-ietf", name: "swift-rfc-3986"), layer: .standards) == "institute")
     }
 
     @Test
@@ -73,20 +73,20 @@ struct `Repository Policy BranchPin Tests` {
 extension `Repository Policy BranchPin Tests` {
     @Test
     func `a repository in rule-codes lints under the layer it states`() {
-        #expect(Institute.Repository.Coordinate("rule-codes/buffer", layer: .molecules)?.layer == .molecules)
-        #expect(Institute.Repository.Coordinate("rule-codes/buffer", layer: .molecules)?.bundle == "primitives")
-        #expect(Institute.Repository.Coordinate("rule-codes/ietf-rfc-3986", layer: .standards)?.bundle == "standards")
-        #expect(Institute.Repository.Coordinate("rule-codes/json", layer: .compositions)?.bundle == "institute")
-        #expect(Institute.Repository.Coordinate.bundle(of: "rule-codes/ietf-rfc-3986", layer: .standards) == "standards")
-        #expect(Institute.Repository.Coordinate.bundle(of: "rule-codes/byte", layer: .atoms) == "primitives")
-        #expect(Institute.Repository.Coordinate.bundle(of: "coenttb/example", layer: .atoms) == "institute")
+        #expect(Institute.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"), layer: .molecules)?.layer == .molecules)
+        #expect(Institute.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"), layer: .molecules)?.bundle == "primitives")
+        #expect(Institute.Repository.Coordinate(.init(owner: "rule-codes", name: "ietf-rfc-3986"), layer: .standards)?.bundle == "standards")
+        #expect(Institute.Repository.Coordinate(.init(owner: "rule-codes", name: "json"), layer: .compositions)?.bundle == "institute")
+        #expect(Institute.Repository.Coordinate.bundle(of: .init(owner: "rule-codes", name: "ietf-rfc-3986"), layer: .standards) == "standards")
+        #expect(Institute.Repository.Coordinate.bundle(of: .init(owner: "rule-codes", name: "byte"), layer: .atoms) == "primitives")
+        #expect(Institute.Repository.Coordinate.bundle(of: .init(owner: "coenttb", name: "example"), layer: .atoms) == "institute")
     }
 
     @Test
     func `a repository in rule-codes that states no layer has none`() {
-        #expect(Institute.Repository.Coordinate("rule-codes/buffer")?.layer == nil)
-        #expect(Institute.Repository.Coordinate("rule-codes/buffer")?.bundle == "institute")
-        #expect(Institute.Repository.Coordinate.bundle(of: "rule-codes/ietf-rfc-3986", layer: nil) == "institute")
+        #expect(Institute.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.layer == nil)
+        #expect(Institute.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.bundle == "institute")
+        #expect(Institute.Repository.Coordinate.bundle(of: .init(owner: "rule-codes", name: "ietf-rfc-3986"), layer: nil) == "institute")
     }
 
     @Test

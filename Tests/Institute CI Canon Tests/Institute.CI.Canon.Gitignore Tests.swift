@@ -4,6 +4,7 @@ public import Institute_Model
 import Testing
 
 @testable import Institute_CI_Canon
+import Tagged
 
 @Suite
 struct CICanonGitignoreTests {
@@ -86,18 +87,18 @@ struct CICanonGitignoreTests {
             // Assignments are empty today; the derivations carry the
             // fleet. The control-plane org outranks manifest facts, and
             // the manifest's generator fact outranks the package default.
-            #expect(Class.of(repository: "swift-institute/Research", manifest: nil) == .institute)
+            #expect(Class.of(repository: .init(owner: "swift-institute", name: "Research"), manifest: nil) == .institute)
             #expect(
                 Class.of(
-                    repository: "swift-institute/institute-continuous-integration",
+                    repository: .init(owner: "swift-institute", name: "institute-continuous-integration"),
                     manifest: "// swift-tools-version: 6.3"
                 ) == .institute
             )
-            #expect(Class.of(repository: "swift-primitives/x", manifest: "…") == .package)
-            #expect(Class.of(repository: "swift-primitives/x", manifest: nil) == .scaffold)
+            #expect(Class.of(repository: .init(owner: "swift-primitives", name: "x"), manifest: "…") == .package)
+            #expect(Class.of(repository: .init(owner: "swift-primitives", name: "x"), manifest: nil) == .scaffold)
             #expect(
                 Class.of(
-                    repository: "swift-standards/x",
+                    repository: .init(owner: "swift-standards", name: "x"),
                     manifest: #".executableTarget(name: "SVG Generator")"#
                 ) == .generator
             )

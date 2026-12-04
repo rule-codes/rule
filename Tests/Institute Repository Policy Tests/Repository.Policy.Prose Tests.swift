@@ -2,6 +2,7 @@ import GitHub
 public import Institute_Model
 import Institute_Repository_Policy
 import Testing
+import Tagged
 
 enum `Institute.Repository.Policy.Prose Tests` {}
 
@@ -33,7 +34,7 @@ extension `Institute.Repository.Policy.Prose Tests` {
                 "Tests/Core Tests/NOTES.md",
                 "Fixtures/notes.md",
             ]
-            let repository: GitHub::GitHub.Repository.Slug = "swift-atoms/swift-affine"
+            let repository: GitHub::GitHub.Repository.Slug = .init(owner: "swift-atoms", name: "swift-affine")
             let findings = Institute.Repository.Policy.Prose.findings(in: tracked, repository: repository)
             #expect(
                 findings == [
@@ -64,7 +65,7 @@ extension `Institute.Repository.Policy.Prose Tests` {
                 "brand/README.md",
                 "profile/NOTES.md",
             ]
-            let repository: GitHub::GitHub.Repository.Slug = "swift-molecules/.github"
+            let repository: GitHub::GitHub.Repository.Slug = .init(owner: "swift-molecules", name: ".github")
             let findings = Institute.Repository.Policy.Prose.findings(in: tracked, repository: repository)
             #expect(findings == ["brand/README.md", "profile/NOTES.md"])
         }
@@ -75,14 +76,14 @@ extension `Institute.Repository.Policy.Prose Tests` {
                 "README.md", "Package.swift", "example-app/Package.swift", "example-app/README.md",
                 "example-app/NOTES.md", "example-film/README.md",
             ]
-            let findings = Institute.Repository.Policy.Prose.findings(in: tracked, repository: "coenttb/example")
+            let findings = Institute.Repository.Policy.Prose.findings(in: tracked, repository: .init(owner: "coenttb", name: "example"))
             #expect(findings == ["example-app/NOTES.md", "example-film/README.md"])
         }
 
         @Test
         func `toolchain-issues is exempt: its reproducer folders are the issue record`() {
             let tracked = ["README.md", "swift-issue-borrowing-actor-closure/README.md", "Tooling/NOTES.md"]
-            let findings = Institute.Repository.Policy.Prose.findings(in: tracked, repository: "rule-codes/toolchain-issues")
+            let findings = Institute.Repository.Policy.Prose.findings(in: tracked, repository: .init(owner: "rule-codes", name: "toolchain-issues"))
             #expect(findings.isEmpty)
         }
 
@@ -90,8 +91,8 @@ extension `Institute.Repository.Policy.Prose Tests` {
         func `a fork kept for upstream pull requests is exempt, and a fork used as a package is not`() {
             let tracked = ["README.md", "Documentation/Usage.md", "CHANGELOG.md"]
             let prose = Institute.Repository.Policy.Prose.self
-            let pullRequests = prose.findings(in: tracked, repository: "coenttb/swift-package-manager")
-            let package = prose.findings(in: tracked, repository: "swift-compositions/swift-sqlite")
+            let pullRequests = prose.findings(in: tracked, repository: .init(owner: "coenttb", name: "swift-package-manager"))
+            let package = prose.findings(in: tracked, repository: .init(owner: "swift-compositions", name: "swift-sqlite"))
             #expect(pullRequests.isEmpty)
             #expect(package == ["CHANGELOG.md", "Documentation/Usage.md"])
         }

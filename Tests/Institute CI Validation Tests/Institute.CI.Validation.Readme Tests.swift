@@ -5,6 +5,7 @@ public import Institute_Model
 import Testing
 
 @testable import Institute_CI_Validation
+import Tagged
 
 /// The family-routing behaviour of `Institute.CI.Validation.Readme` that the
 /// fixture corpus (readme-017/026/160) does not carry: exemption,
@@ -62,14 +63,14 @@ struct CIValidationReadmeTests {
         let validator = Institute.CI.Validation.Readme()
 
         @Test func `the org dot-github repo reads its profile at repo root`() throws {
-            let repository = TemporaryRepository(repository: "swift-institute/.github")
+            let repository = TemporaryRepository(repository: .init(owner: "swift-institute", name: ".github"))
             repository.write("readme:\n  family: G\n", to: ".github/metadata.yaml")
             repository.write("# Org\n\nProfile.\n", to: "profile/README.md")
             #expect(try validator.findings(in: repository.subject).isEmpty)
         }
 
         @Test func `any other repo reads the nested org-relative path`() throws {
-            let repository = TemporaryRepository(repository: "swift-institute/other")
+            let repository = TemporaryRepository(repository: .init(owner: "swift-institute", name: "other"))
             repository.write("readme:\n  family: G\n", to: ".github/metadata.yaml")
             repository.write(
                 "# Org\n\n## Installation\n\nforbidden\n",
@@ -84,7 +85,7 @@ struct CIValidationReadmeTests {
     struct `Family G Shape` {
         let validator = Institute.CI.Validation.Readme()
 
-        func findings(_ profile: String, repository: GitHub::GitHub.Repository.Slug = "swift-atoms/.github") throws -> [Institute.CI.Validation.Finding] {
+        func findings(_ profile: String, repository: GitHub::GitHub.Repository.Slug = .init(owner: "swift-atoms", name: ".github")) throws -> [Institute.CI.Validation.Finding] {
             let temporary = TemporaryRepository(repository: repository)
             temporary.write("readme:\n  family: G\n", to: ".github/metadata.yaml")
             temporary.write(profile, to: "profile/README.md")
@@ -104,7 +105,7 @@ struct CIValidationReadmeTests {
         }
 
         @Test func `the control organization's profile is not bound`() throws {
-            #expect(try findings("# Org\n\n## CI\n\nText.\n", repository: "rule-codes/.github").isEmpty)
+            #expect(try findings("# Org\n\n## CI\n\nText.\n", repository: .init(owner: "rule-codes", name: ".github")).isEmpty)
         }
     }
 
@@ -113,7 +114,7 @@ struct CIValidationReadmeTests {
         let validator = Institute.CI.Validation.Readme()
 
         func rules(_ readme: String) throws -> [Institute.CI.Validation.Rule] {
-            let temporary = TemporaryRepository(repository: "swift-atoms/swift-example")
+            let temporary = TemporaryRepository(repository: .init(owner: "swift-atoms", name: "swift-example"))
             temporary.write("readme:\n  family: E\n", to: ".github/metadata.yaml")
             temporary.write(readme, to: "README.md")
             return try validator.findings(in: temporary.subject).map(\.rule)

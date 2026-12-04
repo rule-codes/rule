@@ -12,7 +12,7 @@ func `Package source subject binds the exact clean revision`() throws {
     defer { try? MainFixtureFiles.remove(fixture.root) }
 
     let subject = try Institute.Source.Workspace.subject(
-        repository: "swift-standards/swift-example",
+        repository: .init(owner: "swift-standards", name: "swift-example"),
         revision: fixture.revision,
         root: fixture.root
     )
@@ -27,7 +27,7 @@ func `Package source subject refuses a claimed revision that is not HEAD`() thro
 
     #expect(throws: Institute.Error.self) {
         _ = try Institute.Source.Workspace.subject(
-            repository: "swift-standards/swift-example",
+            repository: .init(owner: "swift-standards", name: "swift-example"),
             revision: Swift.String(repeating: "0", count: 40),
             root: fixture.root
         )
@@ -42,7 +42,7 @@ func `Package source subject refuses changes outside the claimed revision`() thr
 
     #expect(throws: Institute.Error.self) {
         _ = try Institute.Source.Workspace.subject(
-            repository: "swift-standards/swift-example",
+            repository: .init(owner: "swift-standards", name: "swift-example"),
             revision: fixture.revision,
             root: fixture.root
         )

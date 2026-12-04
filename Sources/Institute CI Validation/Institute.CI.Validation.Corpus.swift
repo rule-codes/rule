@@ -3,6 +3,7 @@ public import Institute_CI_Model
 public import Institute_Model
 
 import struct Swift.String
+import Tagged
 
 extension Institute.CI.Validation {
     /// The fixture corpus: `<root>/<rule-id>/{pass,fail,edge}/<scenario>/`.
@@ -49,7 +50,7 @@ extension Institute.CI.Validation {
             /// The reporting name the retired harness used. Preserved
             /// byte-for-byte: it appears in the TSV the differential gate
             /// compares.
-            public var repository: GitHub::GitHub.Repository.Slug { "swift-institute-test/\(name)" }
+            public var repository: GitHub::GitHub.Repository.Slug { .init(owner: "swift-institute-test", name: .init(_unchecked: name)) }
 
             public var subject: Subject {
                 Subject(repository: repository, root: root)

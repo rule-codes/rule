@@ -22,7 +22,7 @@ struct TemporaryRepository: ~Copyable {
     let repository: GitHub::GitHub.Repository.Slug
     let root: String
 
-    init(repository: GitHub::GitHub.Repository.Slug = "swift-institute-test/fixture") {
+    init(repository: GitHub::GitHub.Repository.Slug = .init(owner: "swift-institute-test", name: "fixture")) {
         self.repository = repository
         self.root = NSTemporaryDirectory() + "institute-ci-tests/" + UUID().uuidString
         try? FileManager.default.createDirectory(
