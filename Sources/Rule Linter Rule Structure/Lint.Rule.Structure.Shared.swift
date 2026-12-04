@@ -140,3 +140,47 @@ internal func structureIsStdlibOnlyConformanceExtension(
 internal func structureModuleSpelling(_ text: Swift::String) -> Swift::String {
     text.replacing("Swift::", with: "Swift.").replacing(#/[A-Za-z_][A-Za-z0-9_]*::/#, with: "")
 }
+
+/// The move of `source` to `basename`.swift in its own directory. Nothing is proposed when the name is the file's
+/// own, is no file name, or is taken.
+internal func structureRename(
+    _ source: borrowing Lint.Source.Parsed,
+    to basename: Swift::String
+) -> Lint.Rule.Repair.Proposal {
+    let path = source.path.underlying
+    guard !basename.isEmpty, !basename.contains("/"), !basename.contains("\\"), !basename.hasPrefix(".") else {
+        return .unchanged
+    }
+    let directory = path.lastIndex(of: "/").map { Swift::String(path[...$0]) } ?? ""
+    let target = directory + basename + ".swift"
+    guard target != path, structurePathIsFree(target, besides: path, in: source.index) else { return .unchanged }
+    return .edits([.move(from: source.path, to: Lint.Source.Path(target))])
+}
+
+/// Whether the dotted path of a type is a name a tool gives a file: its segments are single words, but for a last
+/// segment that ends in ` Tests`, the name of a suite. A suite named by a sentence leaves the file's name to a person.
+internal func structurePathNamesFile(_ dotted: Swift::String) -> Swift::Bool {
+    var name = dotted[...]
+    if name.hasSuffix(" Tests") { name = name.dropLast(" Tests".count) }
+    return !name.isEmpty && !name.contains(where: \.isWhitespace)
+}
+
+/// Whether a file can be made at `target`: no other file of the package is there, also when letter case is ignored,
+/// and no other file of the same target has its name, which one module cannot hold twice.
+// swift-linter:disable:next raw concept
+// REASON: package-relative paths as the index keys them, compared whole and by component; Path adds a parse that can fail and its own separator.
+internal func structurePathIsFree(
+    _ target: Swift::String,
+    besides own: Swift::String,
+    in index: Lint.Source.Index
+) -> Swift::Bool {
+    let folded = target.lowercased()
+    let parts = folded.split(separator: "/")
+    for other in index.imports.keys where other != own {
+        let candidate = other.lowercased()
+        if candidate == folded { return false }
+        let components = candidate.split(separator: "/")
+        if components.prefix(2).elementsEqual(parts.prefix(2)), components.last == parts.last { return false }
+    }
+    return true
+}

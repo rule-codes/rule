@@ -59,8 +59,11 @@ extension Rule.Application.Lint {
                 the repository's limit, then the outcome. The exit status is the one a strict \
                 CI run would give: 0 when Quality · source would pass, 1 when it would fail \
                 (an error, or a rule over its limit), 2 when the lint could not be completed. \
-                --fix first rewrites what swift-format can repair (spacing, indentation, import \
-                order). --report also writes the JSON report CI keeps as quality-report. \
+                --fix first applies the repairs the linter's rules propose (a rewrite, a new file, \
+                a rename), round after round until none is left, then SwiftLint's own corrections, \
+                then what swift-format can repair (spacing, indentation, import order). A repair \
+                that clears no finding is taken back; what no repair decides is still reported. \
+                --report also writes the JSON report CI keeps as quality-report. \
                 --rules lints nothing: it prints every rule of the package's bundle, as the pinned \
                 swift-linter states it, with the rule's id, its statement in one sentence and one \
                 example of code that passes. Read it before you write. --kind keeps the rules that \
@@ -161,11 +164,33 @@ extension Rule.Application.Lint {
         }
         var lines: [Swift.String] = []
         if fix {
+            let paths: [Swift.String]
+            do throws(Git.Client.Error) { paths = try git.paths(at: root) } catch {
+                throw .repository("cannot list the files of the Git checkout at \(root): \(error)")
+            }
+            let mended = try await application.mend(
+                subject: subject,
+                bundle: bundle,
+                paths: paths,
+                preparation: preparation
+            )
+            lines += Self.lines(mended)
+            let gone = mended.deleted + mended.moved.map(\.from)
+            if !gone.isEmpty {
+                try await application.unlist(gone, root: "\(root)", git: git.executable)
+                lines.append(
+                    "rule codes lint: the repair moved or removed \(gone.count) files and took their old paths out "
+                        + "of Git's index; `git status` shows them"
+                )
+            }
+            if mended.changed {
+                subject = try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
+                preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
+            }
             let repaired = try await application.repair(subject: subject, bundle: bundle, preparation: preparation)
-            lines += repaired.rewritten.map { "fixed: \($0)" }
-            lines += repaired.declined.map { "not fixed: \($0.file): \($0.reason)" }
-            if !repaired.rewritten.isEmpty {
-                subject = try Rule_Model::Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
+            lines += Self.lines(repaired)
+            if repaired.changed {
+                subject = try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
                 preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
             }
         }
@@ -249,6 +274,17 @@ extension Rule.Application.Lint {
             throw .configuration("--kind \(kind) is no kind of file; it is one of \(kinds)")
         }
         return selected
+    }
+
+    /// The lines `rule codes lint --fix` prints for what a repair did: one
+    /// for each file it rewrote, made, moved or removed, then one for each
+    /// file it left as it was, with the reason.
+    static func lines(_ repaired: Rule.Source.Repaired) -> [Swift.String] {
+        repaired.rewritten.map { "fixed: \($0)" }
+            + repaired.created.map { "fixed: \($0) (new file)" }
+            + repaired.moved.map { "fixed: \($0.from) -> \($0.to)" }
+            + repaired.deleted.map { "fixed: \($0) (removed, its text is in another file)" }
+            + repaired.declined.map { "not fixed: \($0.file): \($0.reason)" }
     }
 
     /// The lines `rule codes lint` prints for `report`: one per finding as

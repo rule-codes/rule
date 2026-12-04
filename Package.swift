@@ -592,7 +592,10 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Linter Rule Structure", package: "linter-rule"),
+            .product(name: "Byte", package: "byte"),
             .product(name: "Cardinal", package: "cardinal"),
+            .product(name: "File System", package: "file-system"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),

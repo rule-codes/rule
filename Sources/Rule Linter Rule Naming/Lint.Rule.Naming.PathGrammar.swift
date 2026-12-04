@@ -85,8 +85,71 @@ internal func namingPathGrammarRule(
                 words: words,
                 scope: scope
             )
-        }
+        },
+        repair: { source in namingPathGrammarRepair(source, words: words, scope: scope) }
     )
+}
+
+/// The segments of a file's `basename` that read as concatenated words, where the file declares the types at `paths`.
+internal func namingPathGrammarCompoundSegments(
+    basename: Swift::String,
+    paths: Swift::Set<Swift::String>,
+    words: Swift::Set<Swift::String>
+) -> [Swift::String] {
+    var segments = basename.split(separator: ".").map(Swift::String.init)
+    if paths.contains(basename) { segments.removeLast() }
+    return segments.enumerated().compactMap { index, segment in
+        if index > 0, segments[index - 1] == "Swift" { return nil }
+        return namingWordIsCompound(segment, words: words) ? segment : nil
+    }
+}
+
+/// The repair of a file name with a concatenated segment: the file is renamed to the dotted path of the one type it
+/// declares, with any `+` or `where` part of its name kept.
+///
+/// Nothing is proposed for a directory, whose name is a target's; for a file that declares no type or more than one;
+/// when the type's own path has a concatenated segment before its last, which only renaming the type clears; or when
+/// the new name is taken.
+internal func namingPathGrammarRepair(
+    _ source: borrowing Lint.Source.Parsed,
+    words: Swift::Set<Swift::String>,
+    scope: NamingPathGrammarScope
+) -> Lint.Rule.Repair.Proposal {
+    guard scope == .directoriesAndFiles else { return .unchanged }
+    let path = source.path.underlying
+    let parts = path.split(separator: "/", omittingEmptySubsequences: true).map(Swift::String.init)
+    guard parts.count >= 2, parts.contains(where: { $0 == "Sources" || $0 == "Tests" }),
+        let filename = parts.last, filename.hasSuffix(".swift")
+    else { return .unchanged }
+    var basename = Swift::String(filename.dropLast(".swift".count))
+    var suffix = ""
+    if let plusIndex = basename.firstIndex(of: "+") {
+        suffix = Swift::String(basename[plusIndex...])
+        basename = Swift::String(basename[basename.startIndex..<plusIndex])
+    }
+    if let whereRange = basename.range(of: " where ") {
+        suffix = Swift::String(basename[whereRange.lowerBound...]) + suffix
+        basename = Swift::String(basename[basename.startIndex..<whereRange.lowerBound])
+    }
+    let collector = NamingPathGrammarPrimaryTypeCollector()
+    collector.walk(source.tree)
+    guard collector.declaresPrimaryType, collector.paths.count == 1, let declared = collector.paths.first,
+        declared != basename, !declared.contains("/"), !declared.contains(where: \.isWhitespace),
+        !namingPathGrammarCompoundSegments(basename: basename, paths: collector.paths, words: words).isEmpty,
+        namingPathGrammarCompoundSegments(basename: declared, paths: collector.paths, words: words).isEmpty
+    else { return .unchanged }
+
+    let directory = path.lastIndex(of: "/").map { Swift::String(path[...$0]) } ?? ""
+    let target = directory + declared + suffix + ".swift"
+    let folded = target.lowercased()
+    let module = folded.split(separator: "/")
+    for other in source.index.imports.keys where other != path {
+        let candidate = other.lowercased()
+        if candidate == folded { return .unchanged }
+        let components = candidate.split(separator: "/")
+        if components.prefix(2).elementsEqual(module.prefix(2)), components.last == module.last { return .unchanged }
+    }
+    return .edits([.move(from: source.path, to: Lint.Source.Path(target))])
 }
 
 internal func namingPathGrammarDirectoryIsExempt(_ segment: Swift::String) -> Swift::Bool {
@@ -202,18 +265,13 @@ internal func namingPathGrammarFindings(
     let collector = NamingPathGrammarPrimaryTypeCollector()
     collector.walk(tree)
     guard collector.declaresPrimaryType else { return records }
-    var segments = basename.split(separator: ".").map(Swift::String.init)
-    if collector.paths.contains(basename) { segments.removeLast() }
-    for (index, segment) in segments.enumerated() {
-        if index > 0, segments[index - 1] == "Swift" { continue }
-        if namingWordIsCompound(segment, words: words) {
-            emit(
-                namingPathGrammarBasenameMessage(
-                    segment: segment,
-                    basename: Swift::String(filename.dropLast(".swift".count))
-                )
+    for segment in namingPathGrammarCompoundSegments(basename: basename, paths: collector.paths, words: words) {
+        emit(
+            namingPathGrammarBasenameMessage(
+                segment: segment,
+                basename: Swift::String(filename.dropLast(".swift".count))
             )
-        }
+        )
     }
     return records
 }

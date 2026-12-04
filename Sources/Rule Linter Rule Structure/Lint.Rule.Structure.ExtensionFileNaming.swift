@@ -104,7 +104,8 @@ extension Lint.Rule {
                 converter: source.converter,
                 tree: source.tree
             )
-        }
+        },
+        repair: { source in structureExtensionFileNamingRepair(source) }
     )
 }
 
@@ -148,29 +149,54 @@ private func structureExtensionFileNamingFindings(
         ]
     }
 
-    let bases = Swift::Set(
-        collector.extensions.map { structureExtensionFileNamingBaseKey($0.extendedType) }
-    )
-    let base = structureExtensionFileNamingBaseKey(first.extendedType)
-    guard bases.count == 1 else {
+    switch structureExtensionFileNamingVerdict(basename: basename, extensions: collector.extensions) {
+    case .lawful:
+        return []
+    case .mixed(let bases):
+        return record(structureExtensionFileNamingMixedBaseMessage(basename: basename, bases: bases))
+    case .standardConformance(let base):
+        return record(structureExtensionFileNamingStdlibConformanceMessage(basename: basename, base: base))
+    case .conformance(let base, let conformance):
         return record(
-            structureExtensionFileNamingMixedBaseMessage(basename: basename, bases: bases)
+            structureExtensionFileNamingConformanceMessage(basename: basename, base: base, conformance: conformance)
         )
+    case .discriminator(let base):
+        return record(structureExtensionFileNamingWhereMessage(basename: basename, base: base))
+    case .ownFile(let base):
+        return record(structureExtensionFileNamingOwnFileMessage(basename: basename, base: base))
     }
+}
 
-    if collector.extensions.allSatisfy(structureIsStdlibOnlyConformanceExtension) {
-        return record(
-            structureExtensionFileNamingStdlibConformanceMessage(basename: basename, base: base)
-        )
+/// What the name of a file that holds only `extensions` is, against what they extend.
+internal enum StructureExtensionFileNamingVerdict: Equatable {
+    case lawful
+    case mixed(bases: Swift::Set<Swift::String>)
+    case standardConformance(base: Swift::String)
+    case conformance(base: Swift::String, conformance: Swift::String)
+    case discriminator(base: Swift::String)
+    case ownFile(base: Swift::String)
+}
+
+internal func structureExtensionFileNamingVerdict(
+    basename: Swift::String,
+    extensions: [ExtensionDeclSyntax]
+) -> StructureExtensionFileNamingVerdict {
+    guard let first = extensions.first else { return .lawful }
+    let bases = Swift::Set(extensions.map { structureExtensionFileNamingBaseKey($0.extendedType) })
+    let base = structureExtensionFileNamingBaseKey(first.extendedType)
+    guard bases.count == 1 else { return .mixed(bases: bases) }
+
+    if extensions.allSatisfy(structureIsStdlibOnlyConformanceExtension) {
+        return .standardConformance(base: base)
     }
-    let conformances = collector.extensions.flatMap { extensionDecl -> [Swift::String] in
+    let conformances = extensions.flatMap { extensionDecl -> [Swift::String] in
         guard let clause = extensionDecl.inheritanceClause else { return [] }
         return clause.inheritedTypes.compactMap {
             structureDottedName(of: $0.type).map(Lint.Syntax.Identifier.unescaped)
         }
         .filter { !structureIsStdlibConformance($0) }
     }
-    let hasWhere = collector.extensions.contains {
+    let hasWhere = extensions.contains {
         guard let clause = $0.genericWhereClause else { return false }
         return !structureExtensionFileNamingIsSuppressionOnly(clause)
     }
@@ -180,45 +206,28 @@ private func structureExtensionFileNamingFindings(
         if basename.hasPrefix(conformancePrefix) {
             let candidate = Swift::String(basename.dropFirst(conformancePrefix.count))
             if conformances.contains(where: {
-                structureExtensionFileNamingConformanceMatches(
-                    candidate: candidate,
-                    conformance: $0
-                )
+                structureExtensionFileNamingConformanceMatches(candidate: candidate, conformance: $0)
             }) {
-                return []
+                return .lawful
             }
         }
-        return record(
-            structureExtensionFileNamingConformanceMessage(
-                basename: basename,
-                base: base,
-                conformance: conformances[0]
-            )
-        )
+        return .conformance(base: base, conformance: conformances[0])
     }
 
     if hasWhere {
         let prefix = "\(base) where "
-        if basename.hasPrefix(prefix), basename.count > prefix.count {
-            return []
-        }
-        return record(structureExtensionFileNamingWhereMessage(basename: basename, base: base))
+        if basename.hasPrefix(prefix), basename.count > prefix.count { return .lawful }
+        return .discriminator(base: base)
     }
 
-    if basename == base {
-        return []
+    if basename == base { return .lawful }
+    if extensions.allSatisfy({ structureModuleSpelling($0.extendedType.trimmedDescription) == basename }) {
+        return .lawful
     }
-    if collector.extensions.allSatisfy({ structureModuleSpelling($0.extendedType.trimmedDescription) == basename }) {
-        return []
+    if structureExtensionFileNamingIsConversionOwned(basename: basename, extendedBase: base, extensions: extensions) {
+        return .lawful
     }
-    if structureExtensionFileNamingIsConversionOwned(
-        basename: basename,
-        extendedBase: base,
-        extensions: collector.extensions
-    ) {
-        return []
-    }
-    return record(structureExtensionFileNamingOwnFileMessage(basename: basename, base: base))
+    return .ownFile(base: base)
 }
 
 @usableFromInline
@@ -312,7 +321,7 @@ private func structureExtensionFileNamingIsSuppressionOnly(
     }
 }
 
-private final class StructureExtensionFileNamingCollector: SyntaxVisitor {
+internal final class StructureExtensionFileNamingCollector: SyntaxVisitor {
     var extensions: [ExtensionDeclSyntax] = []
     var hasPrimaryType: Swift::Bool = false
 

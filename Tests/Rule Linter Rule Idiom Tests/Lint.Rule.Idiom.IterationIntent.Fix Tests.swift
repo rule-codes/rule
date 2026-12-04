@@ -176,13 +176,28 @@ extension `Lint.Rule Tests`.`counter loop iteration fix Tests`.`Not Fixable` {
     }
 
     @Test
-    func `a body containing continue is left alone`() {
+    func `a labeled continue is left alone`() {
         Self.declines(
             """
             func op(_ n: Int) {
                 for index in 0..<n {
-                    if skip(index) { continue }
-                    process(index)
+                    inner: while true {
+                        if skip(index) { continue inner }
+                        process(index)
+                    }
+                }
+            }
+            """
+        )
+    }
+
+    @Test
+    func `a try in a function that throws nothing is left alone`() {
+        Self.declines(
+            """
+            func op(_ n: Int) {
+                for index in 0..<n {
+                    do { try process(index) } catch { report(index) }
                 }
             }
             """
@@ -198,19 +213,6 @@ extension `Lint.Rule Tests`.`counter loop iteration fix Tests`.`Not Fixable` {
                     if match(index) { return index }
                 }
                 return nil
-            }
-            """
-        )
-    }
-
-    @Test
-    func `a body containing try is left alone`() {
-        Self.declines(
-            """
-            func op(_ n: Int) throws {
-                for index in 0..<n {
-                    try process(index)
-                }
             }
             """
         )
@@ -530,5 +532,85 @@ extension `Lint.Rule Tests`.`counter loop iteration fix Tests`.`Not Fixable` {
             }
             """
         )
+    }
+}
+
+extension `Lint.Rule Tests`.`counter loop iteration fix Tests`.`Round Trip` {
+    @Test
+    func `a continue of the loop becomes the closure's return`() {
+        let source = """
+            func op(_ n: Int) {
+                for index in 0..<n {
+                    if skip(index) { continue }
+                    process(index)
+                }
+            }
+            """
+        `Lint.Rule Tests`.`counter loop iteration fix Tests`.roundTrips(source)
+        let output = `Lint.Rule Tests`.`counter loop iteration fix Tests`.fixed(source)
+        #expect(output?.contains("if skip(index) { return }") == true)
+        #expect(output?.contains("continue") == false)
+    }
+
+    @Test
+    func `a continue of a nested while loop stays a continue`() {
+        let source = """
+            func op(_ n: Int) {
+                for index in 0..<n {
+                    var left = index
+                    while left > 0 {
+                        left -= 1
+                        if skip(left) { continue }
+                        process(left)
+                    }
+                }
+            }
+            """
+        `Lint.Rule Tests`.`counter loop iteration fix Tests`.roundTrips(source)
+        let output = `Lint.Rule Tests`.`counter loop iteration fix Tests`.fixed(source)
+        #expect(output?.contains("if skip(left) { continue }") == true)
+    }
+
+    @Test
+    func `a break of a switch in the body stays, and the loop is rewritten`() {
+        let source = """
+            func op(_ n: Int) {
+                for index in 0..<n {
+                    switch kind(index) {
+                    case .skip: break
+                    default: process(index)
+                    }
+                }
+            }
+            """
+        `Lint.Rule Tests`.`counter loop iteration fix Tests`.roundTrips(source)
+    }
+
+    @Test
+    func `a try in a function that throws any error is rethrown by forEach`() {
+        let source = """
+            func op(_ n: Int) throws {
+                for index in 0..<n {
+                    try process(index)
+                }
+            }
+            """
+        `Lint.Rule Tests`.`counter loop iteration fix Tests`.roundTrips(source)
+        let output = `Lint.Rule Tests`.`counter loop iteration fix Tests`.fixed(source)
+        #expect(output?.contains("try (0..<n).forEach { index in") == true)
+    }
+
+    @Test
+    func `a try inside a closure of the body is that closure's, and needs no try on forEach`() {
+        let source = """
+            func op(_ n: Int) {
+                for index in 0..<n {
+                    later { try process(index) }
+                }
+            }
+            """
+        `Lint.Rule Tests`.`counter loop iteration fix Tests`.roundTrips(source)
+        let output = `Lint.Rule Tests`.`counter loop iteration fix Tests`.fixed(source)
+        #expect(output?.contains("    (0..<n).forEach { index in") == true)
     }
 }
