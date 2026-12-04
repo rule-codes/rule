@@ -1,4 +1,5 @@
 import Rule_Linter_Rule_Naming
+import Rule_Linter_Rule_RawValue
 import Rule_Linter_Rule_Structure
 import Rule_Linter_Rule_Testing
 import Lint
@@ -147,5 +148,73 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
         let alias = "enum Socket { public struct SocketType { var raw: WinSDK.SocketType } }"
         #expect(Self.findings(Lint.Rule.`redundant prefix`.id, alias, in: Lint.Rule.Bundle.rule) == 1)
         #expect(Self.findings(Lint.Rule.`redundant prefix`.id, alias) == 0)
+    }
+}
+
+extension `Lint.Rule.Bundle Tests`.`standards Tests` {
+    /// A raw value handed straight to a C function is the C interface's own integer or pointer: in a standards
+    /// package the raw value rules give no finding on it, and they still do in the rule bundle (rule-codes/rule#39).
+    @Test func `a raw value handed to a C function is spared`() {
+        let source = """
+            extension Kernel {
+                func listen(_ socket: Socket, _ backlog: Backlog) {
+                    _ = WinSDK.listen(SOCKET(socket), backlog.rawValue)
+                    _ = unsafe WinSDK.VirtualAlloc(nil, SIZE_T(length.underlying.rawValue), type, protection)
+                    _ = Glibc.kill(process.rawValue, Int32(bitPattern: signal.rawValue))
+                }
+            }
+            """
+        #expect(Self.findings(Lint.Rule.`raw value access`.id, source) == 0)
+        #expect(Self.findings(Lint.Rule.`raw value access`.id, source, in: Lint.Rule.Bundle.rule) == 4)
+    }
+
+    /// A pointer's raw value converted with `assumingMemoryBound(to:)` on its way to a C function is the same case.
+    @Test func `a raw pointer bound on its way to a C function is spared`() {
+        let source = """
+            func symbol(_ handle: Handle, _ name: UnsafePointer<CChar>) -> FARPROC? {
+                WinSDK.GetProcAddress(handle.rawValue.assumingMemoryBound(to: HINSTANCE__.self), name)
+            }
+            """
+        #expect(Self.findings(Lint.Rule.`chained rawvalue access`.id, source) == 0)
+        #expect(Self.findings(Lint.Rule.`raw value access`.id, source) == 0)
+        #expect(Self.findings(Lint.Rule.`chained rawvalue access`.id, source, in: Lint.Rule.Bundle.rule) == 1)
+    }
+
+    /// The C boundary is known by the module that qualifies the call, as for mirrors: an unqualified call, a call of
+    /// the package's own, a raw value used in arithmetic or a comparison, and a chain other than a pointer
+    /// conversion are judged as before.
+    @Test func `a raw value not handed straight to a C function is judged`() {
+        let unqualified = "func f(_ s: Socket) { _ = listen(s.rawValue, 0) }"
+        #expect(Self.findings(Lint.Rule.`raw value access`.id, unqualified) == 1)
+        let own = "func f(_ s: Socket) { _ = Kernel.listen(s.rawValue, 0) }"
+        #expect(Self.findings(Lint.Rule.`raw value access`.id, own) == 1)
+        let arithmetic = "func f(_ l: Length) { _ = WinSDK.MapViewOfFile(h, a, DWORD(o + Int64(l.rawValue)), 0) }"
+        #expect(Self.findings(Lint.Rule.`raw value access`.id, arithmetic) == 1)
+        let comparison = "func f(_ l: Length) { _ = Darwin.msync(p, n, l.rawValue > 0 ? 1 : 0) }"
+        #expect(Self.findings(Lint.Rule.`raw value access`.id, comparison) == 1)
+        let chain = "func f(_ n: Name) { _ = Glibc.puts(n.rawValue.lowercased()) }"
+        #expect(Self.findings(Lint.Rule.`chained rawvalue access`.id, chain) == 1)
+    }
+
+    /// A public `Int` parameter passed straight to a C function keeps C's integer; one the body does not hand to C,
+    /// and a bare `Int` result, are judged as before.
+    @Test func `an Int parameter handed to a C function is spared`() {
+        let passed =
+            "extension Kernel { public static func close(_ descriptor: Int) { _ = Glibc.close(Int32(descriptor)) } }"
+        #expect(Self.findings(Lint.Rule.`int public parameter`.id, passed) == 0)
+        #expect(Self.findings(Lint.Rule.`int public parameter`.id, passed, in: Lint.Rule.Bundle.rule) == 1)
+        let kept = "extension Kernel { public static func close(_ descriptor: Int, _ count: Int) "
+            + "{ _ = Glibc.close(Int32(descriptor)) } }"
+        #expect(Self.findings(Lint.Rule.`int public parameter`.id, kept) == 1)
+        let result = "extension Kernel { public static func close(_ descriptor: Int) -> Int "
+            + "{ Int(Glibc.close(Int32(descriptor))) } }"
+        #expect(Self.findings(Lint.Rule.`int public parameter`.id, result) == 1)
+    }
+
+    /// Every rule the standards bundle spares C arguments for is a rule of the bundle, and none is also a naming rule.
+    @Test func `the boundary rules are rules of the bundle`() {
+        let standardsIDs = Set(Lint.Rule.Bundle.standards.map(\.rule.id))
+        #expect(Lint.Rule.Bundle.boundary.isSubset(of: standardsIDs))
+        #expect(Lint.Rule.Bundle.boundary.isDisjoint(with: Lint.Rule.Bundle.spelling))
     }
 }

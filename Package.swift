@@ -926,6 +926,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Linter Rule Rules"),
             .target(name: "Rule Linter Rule Naming"),
+            .target(name: "Rule Linter Rule RawValue"),
             .target(name: "Rule Linter Rule Structure"),
         ]
     ),
@@ -937,6 +938,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Linter Rule Rules"),
             .target(name: "Rule Linter Rule Naming"),
+            .target(name: "Rule Linter Rule RawValue"),
             .target(name: "Rule Linter Rule Structure"),
             .target(name: "Rule Linter Rule Testing"),
         ]
