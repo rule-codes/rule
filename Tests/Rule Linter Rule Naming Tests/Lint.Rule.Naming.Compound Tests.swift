@@ -43,17 +43,17 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
     }
 
     @Test
-    func `var firstName is flagged`() {
+    func `lone top-level var firstName is NOT flagged`() {
         let source = "public var firstName: String = \"\""
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
-        #expect(findings.count == 1)
+        #expect(findings.isEmpty)
     }
 
     @Test
-    func `let lastError is flagged`() {
+    func `lone top-level let lastError is NOT flagged`() {
         let source = "public let lastError: Int = 0"
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
-        #expect(findings.count == 1)
+        #expect(findings.isEmpty)
     }
 
     @Test
@@ -68,7 +68,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
         let source = """
             public func openWrite() {}
             public func walkFiles() {}
-            public var firstName: String = ""
+            public func firstName() -> String { "" }
             """
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
         #expect(findings.count == 3)
@@ -90,8 +90,9 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
 
     @Test
     func `transferRepresentation without a conformance is flagged`() {
-        let source = "extension Note { public static var transferRepresentation: Int { 0 } }"
-        #expect(`Lint.Rule Tests`.`compound identifier Tests`.findings(in: source).count == 1)
+        let source =
+            "extension Note { public static var transferRepresentation: Int { 0 }; public static var transferSize: Int { 0 } }"
+        #expect(`Lint.Rule Tests`.`compound identifier Tests`.findings(in: source).count == 2)
     }
 
     @Test
@@ -236,9 +237,9 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
 
     @Test
     func `package-scoped variable remains governed`() {
-        let source = "package var firstName: String = \"\""
+        let source = "package struct Person { package var firstName: String; package var lastName: String }"
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
-        #expect(findings.count == 1)
+        #expect(findings.count == 2)
     }
 
     @Test
@@ -442,10 +443,11 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
         let source = """
             public struct Header {
                 public let destroyPayload: (Int) -> Void
+                public let destroyHeader: (Int) -> Void
             }
             """
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
-        #expect(findings.count == 1)
+        #expect(findings.count == 2)
     }
 
     @Test
@@ -859,10 +861,11 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
         let source = """
             extension Widget {
                 public var displayName: String { "w" }
+                public var displayOrder: Int { 0 }
             }
             """
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
-        #expect(findings.count == 1)
+        #expect(findings.count == 2)
     }
 
     @Test
@@ -999,7 +1002,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
 
         extension Target.Dependency {
             public static var multipartFormCoding: Self { .target(name: .multipartFormCoding) }
-            public static var htmlFormCoderMultipart: Self {
+            public static var multipartHTMLFormCoder: Self {
                 .product(name: "HTML Form Coder Multipart", package: "swift-html-form-coder")
             }
         }
@@ -1041,7 +1044,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
             in: Self.manifestSource,
             file: "Sources/Core/Names.swift"
         )
-        #expect(findings.count == 3)
+        #expect(findings.count == 2)
     }
 
     @Test
@@ -1145,7 +1148,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
         // would silence.
         let source = """
             @Suite struct `Binary.Base Tests` {}
-            public struct Helper { public static var sampleBytes: Int { 0 } }
+            public struct Helper { public static func sampleBytes() -> Int { 0 } }
             """
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
         #expect(findings.count == 1)
@@ -1157,7 +1160,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
         // products imported across packages — they ARE consumer API. This is
         // the case a `Tests/` PATH exemption would have wrongly silenced, and
         // is the reason the exemption is an attribute gate.
-        let source = "public struct Support { public static var sampleBytes: Int { 0 } }"
+        let source = "public struct Support { public static func sampleBytes() -> Int { 0 } }"
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(
             in: source,
             file: "Tests/Support/Binary Base Test Support/Support.swift"
@@ -1170,7 +1173,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
         let source = """
             @Suite struct Unit {}
             extension SomeProductionType.Encoder {
-                public static var defaultAlphabet: Int { 0 }
+                public static func defaultAlphabet() -> Int { 0 }
             }
             """
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
@@ -1180,7 +1183,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
     @Test
     func `NEAR MISS resultBuilder member is not covered by the Suite exemption`() {
         let source = """
-            @resultBuilder public struct B { public static var lastResult: Int { 0 } }
+            @resultBuilder public struct B { public static func lastResult() -> Int { 0 } }
             """
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
         #expect(findings.count == 1)
@@ -1189,7 +1192,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
     @Test
     func `NEAR MISS Suite-named type WITHOUT the attribute still fires`() {
         let source = """
-            public struct Test { public static var intSemigroup: Int { 0 } }
+            public struct Test { public static func intSemigroup() -> Int { 0 } }
             """
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
         #expect(findings.count == 1)
@@ -1265,5 +1268,106 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
             """
         let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
         #expect(findings.isEmpty)
+    }
+}
+
+// MARK: - Functions always, properties only in a family (rule-codes/rule#24)
+
+extension `Lint.Rule Tests`.`compound identifier Tests` {
+    /// The findings in the first file, with the members of every file in the index.
+    static func findings(inFirstOf files: [String]) -> [Diagnostic.Record] {
+        var index = Lint.Source.Index()
+        for file in files { index.merge(.collect(from: Parser.parse(source: file))) }
+        let parsed = Lint.Source.parsed(from: files[0], file: "test.swift", index: index)
+        return Lint.Rule.`compound identifier`.observe(parsed, .warning).findings
+    }
+}
+
+extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
+    @Test
+    func `a lone compound property is NOT flagged`() {
+        let source = "public struct Shape { public var boundingBox: Int { 0 }; public let accessToken = 0 }"
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `a property that shares its leading word with a member in another file is flagged`() {
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(inFirstOf: [
+            "extension Choice { public var rejectFirst: Int { 0 } }",
+            "extension Choice { public var rejectSecond: Int { 0 } }",
+        ])
+        #expect(findings.count == 1)
+        #expect(findings.first?.message.contains("leading word `reject` with `rejectSecond`") == true)
+    }
+
+    @Test
+    func `a property whose leading word is itself a member is flagged`() {
+        let source = "public struct Ring { public func push() {}; public var pushCount: Int { 0 } }"
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.count == 1)
+        #expect(findings.first?.message.contains("leading word `push` with `push`") == true)
+    }
+
+    @Test
+    func `properties that share their trailing word are flagged`() {
+        let source = "public struct Cursor { public var readerIndex: Int { 0 }; public var writerIndex: Int { 0 } }"
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.count == 2)
+        #expect(findings.first?.message.contains("trailing word `index` with `writerIndex`") == true)
+    }
+
+    @Test
+    func `a property that repeats a word of its type is flagged`() {
+        let source = "extension Source.Range { public var textRange: Int { 0 } }"
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.count == 1)
+        #expect(findings.first?.message.contains("repeats `range`, a word of its type `Source.Range`") == true)
+    }
+
+    @Test
+    func `a member below package visibility does not make a family`() {
+        let source = "public struct Cursor { public var readerIndex: Int { 0 }; var writerIndex: Int { 0 } }"
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `a member of another type does not make a family`() {
+        let source = "public struct A { public var readerIndex: Int { 0 } }\npublic struct B { public var writerIndex: Int { 0 } }"
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `a lone compound function is flagged, and the message names it`() {
+        let source = "extension Parser { public func parseWhole(_ bytes: [UInt8]) {} }"
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.count == 1)
+        #expect(findings.first?.message.contains("function `parseWhole` has a compound name") == true)
+    }
+
+    @Test
+    func `a standard library name in an extension of a Swift type is NOT flagged`() {
+        let source = """
+            extension Swift::Collection { public func dropFirst(_ count: Cardinal) {} }
+            extension Swift.Collection { public func formIndex(after index: inout Ordinal) {} }
+            """
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `a name of the package's own in an extension of a Swift type is flagged`() {
+        let source = "extension Swift::FixedWidthInteger { public func rotatedLeft(by count: Int) {} }"
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+
+    @Test
+    func `a standard library name on a type of the package is flagged`() {
+        let source = "extension Buffer.Linear { public func dropFirst(_ count: Cardinal) {} }"
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.count == 1)
     }
 }

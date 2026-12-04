@@ -34,9 +34,9 @@ extension Lint.Rule {
             ),
             .init(
                 id: "compound identifier dependency key name without conformance",
-                source: "extension Balance { public static var liveValue: Client { .live } }",
+                source: "extension Balance { public static var liveValue: Client { .live }; public static var testValue: Client { .live } }",
                 path: "Sources/Naming Core/Balance.swift",
-                expectation: .findings(1)
+                expectation: .findings(2)
             ),
             .init(
                 id: "compound identifier transferable witness",
@@ -47,9 +47,9 @@ extension Lint.Rule {
             ),
             .init(
                 id: "compound identifier transferable name without conformance",
-                source: "extension Note { public static var transferRepresentation: Int { 0 } }",
+                source: "extension Note { public static var transferRepresentation: Int { 0 }; public static var transferSize: Int { 0 } }",
                 path: "Sources/Naming Core/Note.swift",
-                expectation: .findings(1)
+                expectation: .findings(2)
             ),
             .init(
                 id: "compound identifier conformance extension witness",
@@ -59,16 +59,46 @@ extension Lint.Rule {
             ),
             .init(
                 id: "compound identifier marker conformance extension",
-                source: "extension Ratio: Sendable { public static var ulpOfOne: Ratio { .one } }",
+                source: "extension Ratio: Sendable { public static var ulpOfOne: Ratio { .one }; public static var ulpOfTwo: Ratio { .one } }",
                 path: "Sources/Naming Core/Ratio.swift",
-                expectation: .findings(1)
+                expectation: .findings(2)
             ),
             .init(
                 id: "compound identifier package protocol requirement",
-                source: "public protocol Layout { static var maxExponent: Int { get } }\n"
+                source: "public protocol Layout { static var maxExponent: Int { get }; static var maxMantissa: Int { get } }\n"
                     + "public struct Wide {}\nextension Wide: Layout {}\n"
                     + "extension Wide { public static var maxExponent: Int { 6 } }",
                 path: "Sources/Naming Core/Layout.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "compound identifier lone property",
+                source: "public struct Shape { public var boundingBox: Int { 0 } }",
+                path: "Sources/Naming Core/Shape.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier property family",
+                source: "public struct Cursor { public var readerIndex: Int { 0 }; public var writerIndex: Int { 0 } }",
+                path: "Sources/Naming Core/Cursor.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "compound identifier property repeats its type",
+                source: "public struct Plist { public var plistString: Int { 0 } }",
+                path: "Sources/Naming Core/Plist.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "compound identifier standard library name on a Swift type",
+                source: "extension Swift::Collection { public func dropFirst(_ count: Cardinal) -> SubSequence { fatalError() } }",
+                path: "Sources/Naming Core/Swift.Collection.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier standard library name on a package type",
+                source: "extension Ring { public func dropFirst(_ count: Cardinal) {} }",
+                path: "Sources/Naming Core/Ring.swift",
                 expectation: .findings(1)
             ),
             .init(
@@ -92,59 +122,44 @@ extension Lint.Rule {
     )
 }
 
-private let namingCompoundMessage: Swift::String =
-    "[compound identifier] [API-NAME-002]: method or property has a compound "
-    + "camelCase name (e.g., `walkFiles` instead of `walk.files()`). "
-    + "**Default disposition**: refactor to nested accessors — "
-    + "`instance.open.write { }` not `instance.openWrite { }`; "
-    + "`dir.walk.files()` not `dir.walkFiles()`. "
-    + "**Already exempt** (rule does not fire): boolean prefixes "
-    + "(`is`/`has`/`should`/`will`/`did`/`can`/`must`); declarations below "
-    + "`package` visibility, because they are not consumer-observable API; swift-testing "
-    + "scaffolding — declarations carrying `@Test`/`@Suite` and members of a "
-    + "`@Suite` type, per #53 (a compound `@Test` name is still reported, by "
-    + "`test function naming`, whose fix is the backticked descriptive form); "
-    + "terminology in targets declared by the source profile as preserving vocabulary "
-    + "imposed by an external specification authority; "
-    + "documented "
-    + "stdlib-vocabulary names (`rawValue`, `flatMap`, `swapAt`, `storeBytes`, "
-    + "`withUnsafeBufferPointer`, etc. — see "
-    + "`namingCompoundSwiftNativeIdiomCitations` in this rule's source for "
-    + "the full citation set); the 8 `@resultBuilder` method names per "
-    + "SE-0289/SE-0348. "
-    + "**A finding does not by itself mean the name must change.** This rule "
-    + "checks the SHAPE of the name; it cannot see whether a namespace to "
-    + "group into exists, nor why the name was chosen. Measured over the #53 "
-    + "pilot, most surviving findings correctly resolve to leaving the code "
-    + "alone. Two shapes are known-legitimate and are NOT recognizable from "
-    + "syntax, so the rule still fires on them by design: (a) a two-word "
-    + "property with no sibling in its type sharing a leading word — there is "
-    + "nothing to group, and the single-member decision tree says not to "
-    + "manufacture a namespace (the rule cannot check this: the "
-    + "one-extension-per-member file convention scatters a type's members "
-    + "across files, and a same-file sibling test would exempt nearly "
-    + "everything); (b) vocabulary held deliberately in lockstep with a cited "
-    + "external reference implementation outside a profile-declared externally standardized "
-    + "target, where renaming breaks traceability to the source. For either, leave "
-    + "the code and — where the site warrants "
-    + "a durable record — suppress that one site with "
-    + "`// swift-linter:disable:next compound identifier` plus a `// REASON:` "
-    + "naming the shape or citing the reference. "
-    + "**Accept-as-warning** disposition (rule fires legitimately, leave the "
-    + "warning): when the name mirrors a stdlib type's API at a consumer-"
-    + "facing typed-input bridge (e.g., a typed-Cardinal-input overload of "
-    + "`OutputSpan.removeLast` mirrors `Array.removeLast(_:Int)`), OR a "
-    + "protocol this extension conforms to requires this exact name but "
-    + "isn't yet in the witness allowlist "
-    + "(`namingCompoundProtocolWitnessMethodCitations` in this rule's "
-    + "source — entries are proposed in lint drains with a "
-    + "`Protocol.requirement` citation and ratified per #16 Option C "
-    + "Entry III.d). The warning IS the intended "
-    + "signal — review each canary, confirm the justification still holds, "
-    + "leave the warning. Don't silently disable; don't fix-source against "
-    + "the rule's intent. If you've confirmed a name is broadly applicable "
-    + "stdlib-mirror vocabulary, propose adding it to "
-    + "`namingCompoundSwiftNativeIdiomCitations` with its Swift citation."
+private let namingCompoundNotReported: Swift::String =
+    "Not reported: a lone compound property, a witness of a protocol requirement, a function in an extension "
+    + "of a `Swift` type that has the name of a standard library member, the names in "
+    + "`namingCompoundSwiftNativeIdiomCitations` in this rule's source, the `@resultBuilder` methods, boolean "
+    + "prefixes (`is`/`has`/`should`/`will`/`did`/`can`/`must`), declarations below `package` visibility, test "
+    + "scaffolding, and targets the source profile declares as encoding an external standard. "
+    + "Where the name must stay for a reason the rule cannot see (one overload shared across packages, a name "
+    + "fixed by a cited outside source), suppress that one site with "
+    + "`// swift-linter:disable:next compound identifier` and a `// REASON:`."
+
+/// Why a compound name is reported.
+private enum NamingCompoundReason {
+    case function(Swift::String)
+    case leading(Swift::String, word: Swift::String, sibling: Swift::String)
+    case trailing(Swift::String, word: Swift::String, sibling: Swift::String)
+    case repeats(Swift::String, word: Swift::String, owner: Swift::String)
+
+    var message: Swift::String {
+        let finding: Swift::String =
+            switch self {
+            case .function(let name):
+                "function `\(name)` has a compound name. Move the words after the first into an argument label "
+                    + "or a nested accessor: `parse(whole:)` not `parseWhole(_:)`, `remove(from: .front)` not "
+                    + "`removeFront()`, `walk.files()` not `walkFiles()`. "
+            case .leading(let name, let word, let sibling):
+                "property `\(name)` shares its leading word `\(word)` with `\(sibling)` of the same type. Group the "
+                    + "family under that word: a nested accessor (`rejection.first`, `rejection.second` not "
+                    + "`rejectFirst`, `rejectSecond`) or one member with an argument. "
+            case .trailing(let name, let word, let sibling):
+                "property `\(name)` shares its trailing word `\(word)` with `\(sibling)` of the same type. Group the "
+                    + "family under that word: a nested accessor (`failure.first`, `failure.second` not "
+                    + "`firstFailure`, `secondFailure`) or one member with an argument. "
+            case .repeats(let name, let word, let owner):
+                "property `\(name)` repeats `\(word)`, a word of its type `\(owner)`. Drop the repeated word. "
+            }
+        return "[compound identifier] [API-NAME-002]: " + finding + namingCompoundNotReported
+    }
+}
 
 private let namingCompoundBooleanPrefixes: [Swift::String] = [
     "is", "has", "should", "will", "did", "can", "must",
@@ -353,7 +368,10 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         if isWitness(name, Syntax(node)) {
             return .visitChildren
         }
-        emit(at: node.name.positionAfterSkippingLeadingTrivia)
+        if Naming.Standard.functions.contains(name), extendsSwiftType(Syntax(node)) {
+            return .visitChildren
+        }
+        emit(.function(name), at: node.name.positionAfterSkippingLeadingTrivia)
         return .visitChildren
     }
 
@@ -390,9 +408,47 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
             if isWitness(name, Syntax(node)) {
                 continue
             }
-            emit(at: pattern.identifier.positionAfterSkippingLeadingTrivia)
+            guard let reason = family(of: name, Syntax(node)) else {
+                continue
+            }
+            emit(reason, at: pattern.identifier.positionAfterSkippingLeadingTrivia)
         }
         return .visitChildren
+    }
+
+    /// A function in an extension of a type of the `Swift` module, written with the module's name.
+    private func extendsSwiftType(_ node: Syntax) -> Swift::Bool {
+        var current = node.parent
+        while let candidate = current {
+            if let decl = candidate.as(ExtensionDeclSyntax.self) {
+                let type = decl.extendedType.trimmedDescription
+                return type.hasPrefix("Swift::") || type.hasPrefix("Swift.")
+            }
+            current = candidate.parent
+        }
+        return false
+    }
+
+    /// What makes a compound property one of a family: another member of its type with the same leading or
+    /// trailing word, or a word of the type in the name. Nil for a lone property, which is left alone.
+    private func family(of name: Swift::String, _ node: Syntax) -> NamingCompoundReason? {
+        guard let owner = Lint.Source.Index.owner(of: node) else { return nil }
+        let words = Lint.Syntax.Identifier.words(of: name)
+        guard let leading = words.first, let trailing = words.last else { return nil }
+        let siblings = index.siblings(of: node, named: name).sorted().map {
+            (name: $0, words: Lint.Syntax.Identifier.words(of: $0))
+        }
+        if let sibling = siblings.first(where: { $0.words.first == leading }) {
+            return .leading(name, word: leading, sibling: sibling.name)
+        }
+        if let sibling = siblings.first(where: { $0.words.count > 1 && $0.words.last == trailing }) {
+            return .trailing(name, word: trailing, sibling: sibling.name)
+        }
+        let ownerWords = Swift::Set(owner.split(separator: ".").flatMap { Lint.Syntax.Identifier.words(of: Swift::String($0)) })
+        if let word = words.first(where: ownerWords.contains) {
+            return .repeats(name, word: word, owner: owner)
+        }
+        return nil
     }
 
     private func isInsideFunctionLikeContext(_ node: Syntax) -> Bool {
@@ -456,7 +512,7 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         return sawUppercaseAfterLowercase
     }
 
-    private func emit(at position: AbsolutePosition) {
+    private func emit(_ reason: NamingCompoundReason, at position: AbsolutePosition) {
         let location = converter.location(for: position)
         matches.append(
             Diagnostic.Record(
@@ -468,7 +524,7 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
                 ),
                 severity: severity,
                 identifier: "compound identifier",
-                message: namingCompoundMessage
+                message: reason.message
             )
         )
     }
