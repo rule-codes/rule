@@ -239,6 +239,25 @@ extension `Rule.Composition Tests`.Test.Unit {
         #expect(Rule.Composition.dependents(of: ["optics"], among: members) == ["lenses", "prisms"])
         #expect(Rule.Composition.dependents(of: ["lenses"], among: members).isEmpty)
     }
+    @Test func `a repository that a member takes from its address and no member has is absent`() {
+        let remotes: [Package.Name: Swift.Set<Swift.String>] = [
+            "optics": ["prisms", "colour"],
+            "prisms": ["colour"],
+        ]
+        #expect(Rule.Composition.absences(of: remotes) == [.init(name: "colour", users: ["optics", "prisms"])])
+        #expect(Rule.Composition.absences(of: remotes.merging(["colour": []]) { first, _ in first }).isEmpty)
+    }
+
+    @Test func `the repositories a manifest names by address are those of the organization, with or without .git`() {
+        let manifest = """
+            .package(url: "https://github.com/rule-codes/Optics.git", branch: "main"),
+            .package(url: "https://github.com/rule-codes/prisms", branch: "main"),
+            .package(url: "https://github.com/apple/swift-nio.git", from: "2.0.0"),
+            // see https://github.com/rule-codes/notes/issues/4 for why
+            """
+        #expect(Rule.Composition.repositories(of: "rule-codes", namedIn: manifest) == ["optics", "prisms"])
+    }
+
     @Test func `a plan splits by layer group and holds each tested repository's closure`() {
         typealias Node = Rule.Composition.Plan.Node
         let nodes: [Node] = [

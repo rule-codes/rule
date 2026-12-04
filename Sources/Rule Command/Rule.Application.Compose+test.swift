@@ -71,6 +71,17 @@ extension Rule.Application.Compose {
                 say(member, departure.state, departure.detail)
             }
             try await Self.blocking { () throws(Rule_Model::Rule.Error) in try composition.write(into: directory) }
+            let resolution = try await swift(["package", "resolve"], in: directory, log: "\(logs)/resolve-\(round).log")
+            guard resolution.status == .exited(code: 0) else {
+                let first = Rule_Model::Rule.Composition.Log.plain(resolution.text).split(separator: "\n").first { $0.contains("error:") }
+                for member in kept {
+                    say(member, .notrun, "the package did not resolve: \(first.map(Swift.String.init) ?? "\(resolution.status)")")
+                }
+                return ordered()
+            }
+            try await Self.blocking { () throws(Rule_Model::Rule.Error) in
+                try Self.refuse(fetched: directory, naming: composition.members)
+            }
             let build = try await swift(
                 ["build", "--build-tests"] + configurationArguments,
                 in: directory,
@@ -166,8 +177,47 @@ extension Rule.Application.Compose {
         try write(lines, at: "\(directory.path)/results.jsonl")
     }
 
-    /// Runs `swift` with the arguments in the directory, keeps what it writes in the log, and gives its status and
-    /// its output. It blocks a thread of the shared pool, not one of the async runtime.
+    /// Stops when a package SwiftPM fetched names a member by address: the composition has that member at a path,
+    /// and SwiftPM 6.4 then walks every path of the graph and does not end. The fetched packages are the
+    /// directories of the composition's `.build/checkouts`.
+    static func refuse(
+        fetched directory: File.Directory,
+        naming members: [Rule_Model::Rule.Composition.Member]
+    ) throws(Rule_Model::Rule.Error) {
+        let root = try path("\(directory.path)/.build/checkouts")
+        guard File(root).stat.isDirectory else { return }
+        let listed: [File.Directory.Entry]
+        do throws(File.Directory.Contents.Error) {
+            listed = try File.Directory.Contents.list(at: File.Directory(root))
+        } catch {
+            throw .filesystem("cannot list \(root): \(error)")
+        }
+        let names = Swift.Set(members.map { "\($0.name)" })
+        var found: [Swift.String] = []
+        for entry in listed {
+            let name = Swift.String(lossy: entry.name)
+            let manifest = try path("\(root)/\(name)/Package.swift")
+            guard File.System.Stat.exists(at: manifest) else { continue }
+            let named = Rule_Model::Rule.Composition.repositories(
+                of: Rule.organization,
+                namedIn: try Rule_Model::Rule.Composition.text(at: manifest)
+            ).intersection(names)
+            if !named.isEmpty { found.append("\(name) (names \(named.sorted().joined(separator: ", ")))") }
+        }
+        guard found.isEmpty else {
+            throw .configuration(
+                "a fetched package names a repository of the list by address, so the graph would not load: "
+                    + found.sorted().joined(separator: "; ") + ". Add it to the list, or take it out of what depends on it"
+            )
+        }
+    }
+
+    /// Runs `swift` with the arguments in the directory and gives its status and its output. What it writes goes
+    /// into the log as it arrives, so the log shows where a run is; the text is read from the log afterwards. It
+    /// blocks a thread of the shared pool, not one of the async runtime.
+    ///
+    /// GAP(process): rule-codes/process#1. `Process.Stream` has no case that writes a stream into a file, so
+    /// outside Windows a shell redirects both streams into the log. With that case this is one `Process.Spawn.run`.
     private func swift(
         _ arguments: [Swift.String],
         in directory: File.Directory,
@@ -175,33 +225,51 @@ extension Rule.Application.Compose {
         timeout: Swift.Duration? = nil
     ) async throws(Rule_Model::Rule.Error) -> (status: Process.Status, text: Swift.String) {
         let launcher = Package.Manager.launcher
-        #if os(Windows)
-            let prefix = ["/c", "swift"]
-        #else
-            let prefix = ["swift"]
-        #endif
         let path = directory.path
-        let output = try await Self.blocking { () throws(Rule_Model::Rule.Error) -> Process.Output in
-            do throws(Process.Error) {
-                return try Process.Spawn.run(
-                    .init(
-                        executable: launcher,
-                        arguments: prefix + arguments,
-                        stdout: .pipe,
-                        stderr: .pipe,
-                        directory: path,
-                        timeout: timeout
+        let command = "$ swift \(arguments.joined(separator: " "))\n"
+        #if os(Windows)
+            let output = try await Self.blocking { () throws(Rule_Model::Rule.Error) -> Process.Output in
+                do throws(Process.Error) {
+                    return try Process.Spawn.run(
+                        .init(
+                            executable: launcher,
+                            arguments: ["/c", "swift"] + arguments,
+                            stdout: .pipe,
+                            stderr: .pipe,
+                            directory: path,
+                            timeout: timeout
+                        )
                     )
-                )
-            } catch {
-                throw .process("cannot run swift \(arguments.joined(separator: " ")): \(error)")
+                } catch {
+                    throw .process("cannot run swift \(arguments.joined(separator: " ")): \(error)")
+                }
             }
-        }
-        let text =
-            Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
-            + Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
-        try Self.write("$ swift \(arguments.joined(separator: " "))\n\(text)\n\(output.status)\n", at: log)
-        return (output.status, text)
+            let text =
+                Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
+                + Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
+            try Self.write("\(command)\(text)\n\(output.status)\n", at: log)
+            return (output.status, text)
+        #else
+            try Self.write(command, at: log)
+            let status = try await Self.blocking { () throws(Rule_Model::Rule.Error) -> Process.Status in
+                do throws(Process.Error) {
+                    return try Process.Spawn.run(
+                        .init(
+                            executable: "/bin/sh",
+                            arguments: ["-c", "exec \"$@\" >> \"$0\" 2>&1", log, launcher, "swift"] + arguments,
+                            directory: path,
+                            timeout: timeout
+                        )
+                    ).status
+                } catch {
+                    throw .process("cannot run swift \(arguments.joined(separator: " ")): \(error)")
+                }
+            }
+            let written = try Rule_Model::Rule.Composition.text(at: try Self.path(log))
+            let text = Swift.String(written.dropFirst(command.count))
+            try Self.write("\(written)\n\(status)\n", at: log)
+            return (status, text)
+        #endif
     }
 
     /// The commit of a member's checkout, or empty when it is not a Git checkout.

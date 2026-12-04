@@ -78,7 +78,10 @@ extension Rule.Application.Compose {
                 test target, named "<repository> (package)", so a failing run names its repository, and a \
                 compiler's message carries the path of the checkout. A dependency on a repository of the list \
                 is taken from its checkout; any other dependency is fetched from the address its manifest \
-                states. Every trait a repository declares is on, because a test of a target behind a trait needs \
+                states. A repository of rule-codes that one of the list takes from its address and that the list \
+                does not name is cloned and added, and named, because a fetched package that names one of the \
+                list by address keeps SwiftPM 6.4 from ever loading the graph; --test stops, with the names, when \
+                a fetched package outside rule-codes does so. Every trait a repository declares is on, because a test of a target behind a trait needs \
                 it; one graph has one set of traits for each package, so when a trait of one repository breaks \
                 another, --without-traits <repository> turns on that repository's default traits only, and \
                 --default-traits does so for all. One test target that does not compile \
@@ -95,7 +98,7 @@ extension Rule.Application.Compose {
                 depends on it, and the rest is built again, at most --rounds times. It gives one result for each repository: its commit, the platform, its \
                 state (green, red, excepted, notbuilt or notrun), its first error and its number of tests. The \
                 results are written as JSON Lines to <directory>/results.jsonl and each run's output to \
-                <directory>/logs. --parts <files> writes no package and prints, as JSON, the parts one \
+                <directory>/logs, where it arrives while the run goes on. --parts <files> writes no package and prints, as JSON, the parts one \
                 composition of all the repositories is split into so that each fits a machine's memory: each part \
                 tests some repositories of one layer group (atoms and molecules, standards, the rest) and holds \
                 every repository they depend on, within a budget of Swift files (or within its first repository's \
@@ -237,6 +240,7 @@ extension Rule.Application.Compose {
             case .failure(let error): throw error
             }
         }
+        members = try await close(members, under: directory)
         if let budget = parts {
             let plan = Rule_Model::Rule.Composition.Plan(
                 nodes: try await Self.nodes(of: members),
@@ -271,6 +275,36 @@ extension Rule.Application.Compose {
         print("\(directory.path): \(composition.members.count) packages, \(tested) with tests, \(executables) executables")
         print("  cd \(directory.path) && swift build && swift test")
         return false
+    }
+
+    /// The members with every repository of the organization that one of them takes from its address and that the
+    /// list does not name: each is cloned into the composition's `checkouts`, read and named on standard output,
+    /// until none is left. A composition that leaves one at its address never ends loading its graph.
+    private func close(
+        _ given: [Rule_Model::Rule.Composition.Member],
+        under directory: File.Directory
+    ) async throws(Rule_Model::Rule.Error) -> [Rule_Model::Rule.Composition.Member] {
+        var members = given
+        while true {
+            let absences = Rule_Model::Rule.Composition.absences(among: members, organization: Rule.organization)
+            guard !absences.isEmpty else { return members }
+            for absence in absences {
+                let users = absence.users.map { "\($0)" }.joined(separator: ", ")
+                var member: Rule_Model::Rule.Composition.Member
+                do throws(Rule_Model::Rule.Error) {
+                    member = try await Self.blocking { () throws(Rule_Model::Rule.Error) in
+                        try Rule_Model::Rule.Composition.Member(checkout: try Self.checkout(of: absence.name, under: directory))
+                    }
+                } catch {
+                    throw .repository("cannot add \(absence.name), taken from its address by \(users): \(error)")
+                }
+                member.tested = Rule_Model::Rule.Composition.Member.tested(member.name, without: untested, with: tested)
+                member.traited = !untraited.contains("\(member.name)")
+                member.launched = !unlaunched.contains("\(member.name)")
+                members.append(member)
+                print("added: \(absence.name): the list does not name it; taken from its address by \(users)")
+            }
+        }
     }
 
     /// Runs work that blocks its thread (a tool that is waited for, a file written) on a thread of the shared

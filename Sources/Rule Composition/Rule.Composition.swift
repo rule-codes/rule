@@ -492,7 +492,7 @@ extension Rule.Composition {
         }
     }
 
-    static func text(at path: File.Path) throws(Rule.Error) -> Swift.String {
+    public static func text(at path: File.Path) throws(Rule.Error) -> Swift.String {
         do throws(Either<File.System.Read.Full.Error, Never>) {
             return try File(path).read.full { bytes in
                 var storage = [Byte]()
