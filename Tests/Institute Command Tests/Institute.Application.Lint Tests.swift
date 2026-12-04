@@ -1,6 +1,7 @@
 import Command
 import File_System
 import Institute_Model
+import Institute_Source
 import Testing
 
 import struct Swift.String
@@ -73,4 +74,26 @@ func `lint refuses a kind that is none, --kind alone, and --rules with --fix or 
     #expect(throws: Institute.Error.self) {
         _ = try Institute.Application.Lint.selection(rules: rules, kind: kind, fix: fix, report: report)
     }
+}
+
+@Test
+func `lint --fix names each file it wrote, made, moved or removed, then each file it left`() {
+    let lines = Institute.Application.Lint.lines(
+        Institute.Source.Repaired(
+            rewritten: ["Sources/A.swift"],
+            created: ["Sources/B.swift"],
+            deleted: ["Sources/C.swift"],
+            moved: [.init(from: "Sources/D.swift", to: "Sources/E.swift")],
+            declined: [.init(file: "Sources/F.swift", reason: "no repair")]
+        )
+    )
+    #expect(
+        lines == [
+            "fixed: Sources/A.swift",
+            "fixed: Sources/B.swift (new file)",
+            "fixed: Sources/D.swift -> Sources/E.swift",
+            "fixed: Sources/C.swift (removed, its text is in another file)",
+            "not fixed: Sources/F.swift: no repair",
+        ]
+    )
 }

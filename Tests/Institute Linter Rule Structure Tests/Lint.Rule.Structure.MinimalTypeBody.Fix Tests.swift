@@ -198,16 +198,22 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Round Trip` {
     }
 }
 
-extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
+extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Round Trip` {
+    /// The fix applied until it proposes nothing more, as `rule codes lint --fix` applies it round after round.
+    static func settled(_ source: String) -> String {
+        var current = source
+        for _ in 0..<8 {
+            guard let next = `Lint.Rule Tests`.`minimal type body fix Tests`.fixed(current) else { break }
+            current = next
+        }
+        return current
+    }
+
     @Test
-    func `a class is never rewritten - dispatch semantics refusal`() {
-        // [API-IMPL-008] fix precondition: a method in a class body is
-        // dynamically dispatched; the same method in an extension is not.
-        // The finding stands; the fix refuses outright, with no partial
-        // application.
-        `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
+    func `a final class's method moves to a same-file extension`() {
+        `Lint.Rule Tests`.`minimal type body fix Tests`.roundTrips(
             """
-            class Box {
+            final class Box {
                 var x: Int = 0
                 func doubled() -> Int { x * 2 }
             }
@@ -216,8 +222,22 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
     }
 
     @Test
-    func `an actor is never rewritten - dispatch semantics refusal`() {
-        `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
+    func `a class no type of the package inherits from is rewritten`() {
+        // No subclass in the package and no `open`: nothing can override the
+        // member, so static dispatch from the extension changes no result.
+        let source = """
+            class Box {
+                var x: Int = 0
+                func doubled() -> Int { x * 2 }
+            }
+            """
+        `Lint.Rule Tests`.`minimal type body fix Tests`.roundTrips(source)
+        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source)?.contains("extension Box") == true)
+    }
+
+    @Test
+    func `an actor's method moves to a same-file extension`() {
+        `Lint.Rule Tests`.`minimal type body fix Tests`.roundTrips(
             """
             actor Box {
                 var x: Int = 0
@@ -228,13 +248,155 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
     }
 
     @Test
-    func `a class with movable members does not block an unrelated top-level struct's fix`() {
-        // The refusal is per-declaration, not whole-file: a class's own
-        // members are never touched, but a struct elsewhere in the SAME file
-        // is still fixed, and the class's finding remains standing in the
-        // rewritten output.
+    func `the extension of an @available struct states the same availability`() {
         let source = """
-            class Skipped {
+            @available(macOS 15, *)
+            struct Widget {
+                var x: Int
+                func doubled() -> Int { x * 2 }
+            }
+            """
+        `Lint.Rule Tests`.`minimal type body fix Tests`.roundTrips(source)
+        let output = `Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source)
+        #expect(output?.contains("@available(macOS 15, *)\nextension Widget {") == true)
+    }
+
+    @Test
+    func `in a file that is one compiler-condition block the extension goes inside the block`() {
+        let source = """
+            #if !hasFeature(Embedded)
+                struct Foo {
+                    var x = 1
+                    func doubled() -> Int { x * 2 }
+                }
+            #endif
+            """
+        `Lint.Rule Tests`.`minimal type body fix Tests`.roundTrips(source)
+        let output = `Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source)
+        #expect(output?.hasSuffix("}\n#endif") == true)
+        #expect(output?.contains("extension Foo {") == true)
+    }
+
+    @Test
+    func `the extension of a type in an @available extension states that availability`() {
+        let source = """
+            @available(macOS 15, *)
+            extension Parent {
+                struct Inner {
+                    var x = 1
+                    func doubled() -> Self { .init(x: x * 2) }
+                }
+            }
+            """
+        `Lint.Rule Tests`.`minimal type body fix Tests`.roundTrips(source)
+        let output = `Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source)
+        #expect(output?.contains("@available(macOS 15, *)\nextension Parent.Inner {") == true)
+    }
+
+    @Test
+    func `a nested type with members of its own moves whole, and the next round takes its members out`() {
+        let source = """
+            struct Outer {
+                var y: Int
+                struct Inner {
+                    var x: Int
+                    func f() {}
+                }
+            }
+            """
+        let first = `Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source)
+        #expect(first?.contains("extension Outer {") == true)
+        let settled = Self.settled(source)
+        #expect(!Parser.parse(source: settled).hasError)
+        #expect(settled.contains("extension Outer.Inner {"))
+        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: settled).isEmpty)
+    }
+
+    @Test
+    func `a value type nested in a class body is taken out the same way`() {
+        let settled = Self.settled(
+            """
+            final class Outer {
+                struct Inner {
+                    var x: Int
+                    func f() {}
+                }
+            }
+            """
+        )
+        #expect(!Parser.parse(source: settled).hasError)
+        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: settled).isEmpty)
+    }
+}
+
+extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
+    @Test
+    func `an open class is not rewritten - a subclass may override its members`() {
+        // A member declared in an extension cannot be overridden, and an
+        // `open` class has subclasses no file of the package shows. The
+        // finding stands for a person.
+        `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
+            """
+            open class Box {
+                var x: Int = 0
+                func doubled() -> Int { x * 2 }
+            }
+            """
+        )
+    }
+
+    @Test
+    func `a class with a subclass in the package is not rewritten`() {
+        `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
+            """
+            class Box {
+                var x: Int = 0
+                func doubled() -> Int { x * 2 }
+            }
+
+            final class Crate: Box {}
+            """
+        )
+    }
+
+    @Test
+    func `a class that specializes a generic superclass keeps that superclass's members in its body`() {
+        let source = """
+            class Box<Element> {
+                var x: Int = 0
+                func doubled() -> Int { x * 2 }
+            }
+
+            final class Crate: Box<Int> {}
+            """
+        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source) == nil)
+    }
+    @Test
+    func `an override stays in the class body`() {
+        // A declaration in an extension cannot override, so the override
+        // keeps its place and its finding; the other member moves.
+        let source = """
+            final class Crate: Box {
+                override func doubled() -> Int { 4 }
+                func tripled() -> Int { 6 }
+            }
+            """
+        guard let output = `Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source) else {
+            Issue.record("expected a partial rewrite")
+            return
+        }
+        #expect(!Parser.parse(source: output).hasError)
+        #expect(output.contains("extension Crate"))
+        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: output).count == 1)
+        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.fixed(output) == nil)
+    }
+    @Test
+    func `an open class does not block an unrelated top-level struct's fix`() {
+        // The refusal is per-declaration, not whole-file: a struct elsewhere
+        // in the SAME file is still fixed, and the class's finding remains
+        // standing in the rewritten output.
+        let source = """
+            open class Skipped {
                 var x: Int = 0
                 func doubled() -> Int { x * 2 }
             }
@@ -252,48 +414,12 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
         #expect(!Parser.parse(source: output).hasError)
         #expect(output.contains("extension Fixed"))
         #expect(output.contains("func tripled() -> Int { y * 3 }"))
-        // The class's own method is untouched — still inside `class Skipped`,
-        // not moved to an extension — and its finding still fires.
         let remaining = `Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: output)
         #expect(remaining.count == 1)
         if remaining.count == 1 {
             #expect(remaining[0].identifier == "minimal type body")
         }
     }
-
-    @Test
-    func `a value type nested inside a class body is out of this fix's narrower scope`() {
-        // Deliberately narrower than the detector: the fix only ever emits a
-        // TOP-LEVEL extension, referenced through at most one enclosing
-        // `extension` ancestor. A struct nested inside a class body (a
-        // genuine nominal-type ancestor, not an extension) is left as a
-        // standing finding rather than guessed at.
-        `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
-            """
-            class Outer {
-                struct Inner {
-                    var x: Int
-                    func f() {}
-                }
-            }
-            """
-        )
-    }
-
-    @Test
-    func `a struct nested inside another struct is out of this fix's narrower scope`() {
-        `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
-            """
-            struct Outer {
-                struct Inner {
-                    var x: Int
-                    func f() {}
-                }
-            }
-            """
-        )
-    }
-
     @Test
     func `an if-guarded member is flagged but declined - unconditional-extension safety`() {
         // The detector splices `#if` clauses and still flags what's inside
@@ -365,77 +491,20 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
     }
 
     @Test
-    func `an @available struct is never rewritten - the generated extension carries no attribute`() {
-        // The generated extension has no attribute list at all, so
-        // `extension Widget { ... }` for `@available(macOS 15, *) struct
-        // Widget` fails to compile: 'Widget' is only available in macOS 15
-        // or newer. Refusal, not attribute propagation — see the class/actor
-        // refusal for the same asymmetry argument.
+    func `an attribute list decided by #if is not rewritten`() {
+        // The extension would need the same condition around its own
+        // attribute; the finding stands.
         `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
             """
+            #if os(macOS)
             @available(macOS 15, *)
+            #endif
             struct Widget {
                 var x: Int
                 func doubled() -> Int { x * 2 }
             }
             """
         )
-    }
-
-    @Test
-    func `@available inherited from an enclosing extension also refuses - house idiom`() {
-        // The repository's own idiom: `extension Lint.Rule { @available(...)
-        // struct \`X Tests\` { ... } }`. `Inner` carries no attribute of its
-        // own, so a predicate reading only the declaration's own attributes
-        // would miss this; the enclosing extension ancestor this fix already
-        // climbs must be checked too, or `extension Parent.Inner { ... }`
-        // would compile-fail identically to the direct-attribute case.
-        `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
-            """
-            @available(macOS 15, *)
-            extension Parent {
-                struct Inner {
-                    var x: Int
-                    func doubled() -> Int { x * 2 }
-                }
-            }
-            """
-        )
-    }
-
-    @Test
-    func `an @available struct does not block an unrelated top-level struct's fix`() {
-        // Partial application across the file: the refusal is per-declaration,
-        // not whole-file. The unattributed struct elsewhere in the same file
-        // is still fixed, and the @available struct's finding remains
-        // standing in the rewritten output.
-        let source = """
-            @available(macOS 15, *)
-            struct Skipped {
-                var x: Int
-                func doubled() -> Int { x * 2 }
-            }
-
-            struct Fixed {
-                var y: Int
-                func tripled() -> Int { y * 3 }
-            }
-            """
-        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: source).count == 2)
-        guard let output = `Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source) else {
-            Issue.record("expected a partial rewrite")
-            return
-        }
-        #expect(!Parser.parse(source: output).hasError)
-        #expect(output.contains("extension Fixed"))
-        #expect(output.contains("func tripled() -> Int { y * 3 }"))
-        // The @available struct's own method is untouched, and its finding
-        // still fires.
-        let remaining = `Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: output)
-        #expect(remaining.count == 1)
-        if remaining.count == 1 {
-            #expect(remaining[0].identifier == "minimal type body")
-        }
     }
 }
 

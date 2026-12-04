@@ -20,7 +20,102 @@ internal func idiomIterationIntentIsFixable(_ loop: ForStmtSyntax) -> Swift::Boo
     guard !idiomIterationIntentProducesContent(loop) else { return false }
     guard !idiomIterationIntentDropsComments(loop) else { return false }
     guard !idiomIterationIntentReferencesOwnershipAnnotatedBinding(loop) else { return false }
-    return !idiomIterationIntentBodyEscapes(Syntax(loop.body))
+    let effects = idiomIterationIntentEffects(of: loop)
+    guard !effects.escapes else { return false }
+    return !effects.tries || idiomIterationIntentEnclosingThrowsUntyped(Syntax(loop))
+}
+
+/// What the body of a loop does that a `forEach` closure must answer for.
+internal struct IdiomIterationIntentEffects {
+    /// The body leaves the loop or its function in a way a closure cannot: `break` out of the loop, `return`, `throw`,
+    /// `await`, `yield`, or a `continue` or `break` with a label.
+    var escapes: Swift::Bool = false
+    /// The body has a `try` of its own, which `forEach` rethrows.
+    var tries: Swift::Bool = false
+    /// The body has a `continue` of this loop, which a closure spells `return`.
+    var continues: Swift::Bool = false
+}
+
+/// The effects of the statements of `loop`'s body. A closure or a function declared in the body answers for its own,
+/// and a nested loop or `switch` owns its `break`, as a nested loop owns its `continue`.
+internal func idiomIterationIntentEffects(of loop: ForStmtSyntax) -> IdiomIterationIntentEffects {
+    var effects = IdiomIterationIntentEffects()
+    func walk(_ node: Syntax, loops: Swift::Bool, breaks: Swift::Bool) {
+        if node.is(ClosureExprSyntax.self) || node.is(FunctionDeclSyntax.self) { return }
+        if let statement = node.as(BreakStmtSyntax.self) {
+            if statement.label != nil || !breaks { effects.escapes = true }
+            return
+        }
+        if let statement = node.as(ContinueStmtSyntax.self) {
+            if statement.label != nil {
+                effects.escapes = true
+            } else if !loops {
+                effects.continues = true
+            }
+            return
+        }
+        if node.is(ReturnStmtSyntax.self) || node.is(ThrowStmtSyntax.self) || node.is(AwaitExprSyntax.self)
+            || node.is(YieldStmtSyntax.self)
+        {
+            effects.escapes = true
+            return
+        }
+        if let expression = node.as(TryExprSyntax.self), expression.questionOrExclamationMark == nil {
+            effects.tries = true
+        }
+        let isLoop = node.is(ForStmtSyntax.self) || node.is(WhileStmtSyntax.self) || node.is(RepeatStmtSyntax.self)
+        let isSwitch = node.is(SwitchExprSyntax.self)
+        for child in node.children(viewMode: .sourceAccurate) {
+            walk(child, loops: loops || isLoop, breaks: breaks || isLoop || isSwitch)
+        }
+    }
+    walk(Syntax(loop.body), loops: false, breaks: false)
+    return effects
+}
+
+/// Whether the function, initializer or accessor around `node` is declared `throws` with no error type, so that a
+/// `try` of a rethrowing `forEach` is lawful there and loses no type.
+private func idiomIterationIntentEnclosingThrowsUntyped(_ node: Syntax) -> Swift::Bool {
+    var current: Syntax? = node.parent
+    while let candidate = current {
+        let clause: ThrowsClauseSyntax?
+        if let function = candidate.as(FunctionDeclSyntax.self) {
+            clause = function.signature.effectSpecifiers?.throwsClause
+        } else if let initializer = candidate.as(InitializerDeclSyntax.self) {
+            clause = initializer.signature.effectSpecifiers?.throwsClause
+        } else if let accessor = candidate.as(AccessorDeclSyntax.self) {
+            clause = accessor.effectSpecifiers?.throwsClause
+        } else if candidate.is(ClosureExprSyntax.self) {
+            return false
+        } else {
+            current = candidate.parent
+            continue
+        }
+        guard let clause else { return false }
+        return clause.type == nil && clause.throwsSpecifier.tokenKind == .keyword(.throws)
+    }
+    return false
+}
+
+/// Spells each `continue` of the loop itself as `return`, for a body that becomes a closure.
+private final class IdiomIterationIntentContinueRewriter: SyntaxRewriter {
+    override func visit(_ node: ClosureExprSyntax) -> ExprSyntax { ExprSyntax(node) }
+    override func visit(_ node: FunctionDeclSyntax) -> DeclSyntax { DeclSyntax(node) }
+    override func visit(_ node: ForStmtSyntax) -> StmtSyntax { StmtSyntax(node) }
+    override func visit(_ node: WhileStmtSyntax) -> StmtSyntax { StmtSyntax(node) }
+    override func visit(_ node: RepeatStmtSyntax) -> StmtSyntax { StmtSyntax(node) }
+
+    override func visit(_ node: ContinueStmtSyntax) -> StmtSyntax {
+        StmtSyntax(
+            ReturnStmtSyntax(
+                returnKeyword: .keyword(
+                    .return,
+                    leadingTrivia: node.continueKeyword.leadingTrivia,
+                    trailingTrivia: node.continueKeyword.trailingTrivia
+                )
+            )
+        )
+    }
 }
 
 internal func idiomIterationIntentReferencesOwnershipAnnotatedBinding(
@@ -186,22 +281,9 @@ private func idiomTypeIsOpaque(_ type: TypeSyntax?) -> Swift::Bool {
     return type.someOrAnySpecifier.tokenKind == .keyword(.some)
 }
 
-private func idiomIterationIntentBodyEscapes(_ node: Syntax) -> Swift::Bool {
-    if node.is(BreakStmtSyntax.self) { return true }
-    if node.is(ContinueStmtSyntax.self) { return true }
-    if node.is(ReturnStmtSyntax.self) { return true }
-    if node.is(ThrowStmtSyntax.self) { return true }
-    if node.is(TryExprSyntax.self) { return true }
-    if node.is(AwaitExprSyntax.self) { return true }
-    if node.is(YieldStmtSyntax.self) { return true }
-    for child in node.children(viewMode: .sourceAccurate) {
-        if idiomIterationIntentBodyEscapes(child) { return true }
-    }
-    return false
-}
-
 internal func idiomIterationIntentCall(for loop: ForStmtSyntax) -> ExprSyntax? {
     guard let pattern = loop.pattern.as(IdentifierPatternSyntax.self) else { return nil }
+    let effects = idiomIterationIntentEffects(of: loop)
 
     let bare = loop.sequence.with(\.leadingTrivia, []).with(\.trailingTrivia, [])
     let receiver: ExprSyntax =
@@ -234,7 +316,8 @@ internal func idiomIterationIntentCall(for loop: ForStmtSyntax) -> ExprSyntax? {
             ),
             inKeyword: .keyword(.in, leadingTrivia: .space, trailingTrivia: inTrailing)
         ),
-        statements: loop.body.statements,
+        statements: effects.continues
+            ? IdiomIterationIntentContinueRewriter().visit(loop.body.statements) : loop.body.statements,
         rightBrace: loop.body.rightBrace.with(\.leadingTrivia, loop.body.rightBrace.leadingTrivia)
     )
 
@@ -247,7 +330,11 @@ internal func idiomIterationIntentCall(for loop: ForStmtSyntax) -> ExprSyntax? {
         rightParen: nil,
         trailingClosure: closure
     )
-    return ExprSyntax(call)
+    let expression: ExprSyntax =
+        effects.tries
+        ? ExprSyntax(TryExprSyntax(tryKeyword: .keyword(.try, trailingTrivia: .space), expression: call))
+        : ExprSyntax(call)
+    return expression
         .with(\.leadingTrivia, loop.leadingTrivia)
         .with(\.trailingTrivia, loop.trailingTrivia)
 }

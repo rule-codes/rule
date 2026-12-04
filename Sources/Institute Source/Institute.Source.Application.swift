@@ -393,8 +393,39 @@ extension Institute.Source.Application {
                 }
             },
             write: write,
-            move: { from, _ in .failure(.init(code: "unsupported", detail: "move \(from)")) },
-            delete: { path in .failure(.init(code: "unsupported", detail: "delete \(path)")) }
+            move: { from, to in
+                switch (file(from), file(to)) {
+                case (.failure(let reason), _), (_, .failure(let reason)): return .failure(reason)
+
+                case (.success(let source), .success(let destination)):
+                    do throws(File.System.Create.Directory.Error) {
+                        if let parent = destination.path.parent {
+                            try File.System.Create.Directory.create(at: parent, createIntermediates: true)
+                        }
+                    } catch {
+                        return .failure(.init(code: "move", detail: "\(to): \(error)"))
+                    }
+                    do throws(File.System.Move.Error) {
+                        try File.System.Move.move(from: source.path, to: destination.path)
+                        return .success(())
+                    } catch {
+                        return .failure(.init(code: "move", detail: "\(from): \(error)"))
+                    }
+                }
+            },
+            delete: { path in
+                switch file(path) {
+                case .failure(let reason): return .failure(reason)
+
+                case .success(let file):
+                    do throws(File.System.Delete.Error) {
+                        try File.System.Delete.delete(at: file.path)
+                        return .success(())
+                    } catch {
+                        return .failure(.init(code: "delete", detail: "\(path): \(error)"))
+                    }
+                }
+            }
         )
     }
 }

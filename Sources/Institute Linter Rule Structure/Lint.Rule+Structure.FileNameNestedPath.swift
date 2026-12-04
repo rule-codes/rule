@@ -94,6 +94,14 @@ extension Lint.Rule {
                 converter: source.converter,
                 tree: source.tree
             )
+        },
+        repair: { source in
+            let path = source.path.underlying
+            let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
+            guard let mismatch = structureFileNameNestedPathMismatch(basename: filename, tree: source.tree) else {
+                return .unchanged
+            }
+            return structureRename(source, to: mismatch.dottedPath)
         }
     )
 }
@@ -113,15 +121,41 @@ private func structureFileNameNestedPathFindings(
     converter: SourceLocationConverter,
     tree: SourceFileSyntax
 ) -> [Diagnostic.Record] {
-    guard filename.hasSuffix(".swift") else { return [] }
+    guard let mismatch = structureFileNameNestedPathMismatch(basename: filename, tree: tree) else { return [] }
+    let location = converter.location(for: mismatch.position)
+    return [
+        Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.fileID,
+                filePath: source.filePath,
+                line: location.line,
+                column: location.column
+            ),
+            severity: severity,
+            identifier: "file name nested path",
+            message: structureFileNameNestedPathMessage(
+                basename: Swift::String(filename.dropLast(".swift".count)),
+                dottedPath: mismatch.dottedPath
+            )
+        )
+    ]
+}
+
+/// The nested path the one type of `tree` is declared at, when the file name is not that path, and where the type is
+/// named.
+internal func structureFileNameNestedPathMismatch(
+    basename filename: Swift::String,
+    tree: SourceFileSyntax
+) -> (dottedPath: Swift::String, position: AbsolutePosition)? {
+    guard filename.hasSuffix(".swift") else { return nil }
     let basename = Swift::String(filename.dropLast(".swift".count))
 
-    if basename.contains("+") || basename.contains(" where ") { return [] }
+    if basename.contains("+") || basename.contains(" where ") { return nil }
 
     let collector = Collector()
     collector.walk(tree)
 
-    guard collector.primaryTypes.count == 1 else { return [] }
+    guard collector.primaryTypes.count == 1 else { return nil }
     let primary = collector.primaryTypes[0]
 
     let resolvedOwnPath = structureFileNameNestedPathResolve(primary.node)
@@ -153,9 +187,9 @@ private func structureFileNameNestedPathFindings(
     }
 
     dottedPath = Swift::String(dottedPath.filter { $0 != "`" })
-    guard basename != dottedPath else { return [] }
-    if basename.hasSuffix(".\(dottedPath)") { return [] }
-    if dottedPath.split(separator: ".").contains(where: { $0.hasPrefix("__") }) { return [] }
+    guard basename != dottedPath else { return nil }
+    if basename.hasSuffix(".\(dottedPath)") { return nil }
+    if dottedPath.split(separator: ".").contains(where: { $0.hasPrefix("__") }) { return nil }
 
     let wrappingPosition = primary.wrappingExtension?.position
     let others = collector.topLevelExtensions.filter { $0.position != wrappingPosition }
@@ -168,23 +202,10 @@ private func structureFileNameNestedPathFindings(
                 !hasWhere && structureIsStdlibOnlyConformanceExtension(extensionDecl)
             return (hasConformance || hasWhere) && !staysWithType
         }
-        if allDiscriminated { return [] }
+        if allDiscriminated { return nil }
     }
 
-    let location = converter.location(for: primary.namePosition)
-    return [
-        Diagnostic.Record(
-            location: Source.Location(
-                fileID: source.fileID,
-                filePath: source.filePath,
-                line: location.line,
-                column: location.column
-            ),
-            severity: severity,
-            identifier: "file name nested path",
-            message: structureFileNameNestedPathMessage(basename: basename, dottedPath: dottedPath)
-        )
-    ]
+    return (dottedPath, primary.namePosition)
 }
 
 @usableFromInline

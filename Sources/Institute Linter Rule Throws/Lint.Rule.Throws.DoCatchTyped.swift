@@ -60,6 +60,10 @@ extension Lint.Rule {
             )
             visitor.walk(source.tree)
             return visitor.matches
+        },
+        repair: { source in
+            guard let contents = throwsDoCatchTypedFixed(source) else { return .unchanged }
+            return .edits([.rewrite(path: source.path, contents: contents)])
         }
     )
 }
@@ -99,16 +103,7 @@ internal final class ThrowsDoCatchTypedVisitor: SyntaxVisitor {
     /// A catch that matches by pattern already names its types, and a catch that never reads
     /// `error` loses nothing to the erasure; neither is reported.
     override func visit(_ node: DoStmtSyntax) -> SyntaxVisitorContinueKind {
-        if node.throwsClause != nil { return .visitChildren }
-        guard !node.catchClauses.isEmpty else { return .visitChildren }
-        let finder = ThrowsDoCatchTryFinder(viewMode: .sourceAccurate)
-        finder.walk(node.body)
-        guard finder.found else { return .visitChildren }
-        guard node.catchClauses.allSatisfy({ $0.catchItems.isEmpty }) else { return .visitChildren }
-        let reader = ThrowsDoCatchErrorReader(viewMode: .sourceAccurate)
-        for clause in node.catchClauses { reader.walk(clause.body) }
-        guard reader.found else { return .visitChildren }
-        if throwsIsTypedRethrow(node, typed: typed) { return .visitChildren }
+        guard throwsDoCatchIsReported(node, typed: typed) else { return .visitChildren }
         let location = converter.location(for: node.doKeyword.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
@@ -125,6 +120,20 @@ internal final class ThrowsDoCatchTypedVisitor: SyntaxVisitor {
         )
         return .visitChildren
     }
+}
+
+/// Whether `node` is a bare `do` whose catch reads an erased `error`.
+internal func throwsDoCatchIsReported(_ node: DoStmtSyntax, typed: Swift::Set<Swift::String>) -> Swift::Bool {
+    if node.throwsClause != nil { return false }
+    guard !node.catchClauses.isEmpty else { return false }
+    let finder = ThrowsDoCatchTryFinder(viewMode: .sourceAccurate)
+    finder.walk(node.body)
+    guard finder.found else { return false }
+    guard node.catchClauses.allSatisfy({ $0.catchItems.isEmpty }) else { return false }
+    let reader = ThrowsDoCatchErrorReader(viewMode: .sourceAccurate)
+    for clause in node.catchClauses { reader.walk(clause.body) }
+    guard reader.found else { return false }
+    return !throwsIsTypedRethrow(node, typed: typed)
 }
 
 private final class ThrowsDoCatchErrorReader: SyntaxVisitor {

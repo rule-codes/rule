@@ -4,7 +4,7 @@ internal import SwiftSyntax
 internal func structureMinimalTypeBodyFixed(
     _ source: borrowing Lint.Source.Parsed
 ) -> Swift::String? {
-    let rewriter = StructureMinimalTypeBodyRewriter()
+    let rewriter = StructureMinimalTypeBodyRewriter(index: source.index)
     let rewritten = rewriter.visit(source.tree)
     guard rewriter.changed else { return nil }
     var statements = rewritten.statements
@@ -14,18 +14,27 @@ internal func structureMinimalTypeBodyFixed(
     return rewritten.with(\.statements, statements).description
 }
 
+/// Whether `block` is a top-level `#if` with one branch of statements: the form of a file that is under one compiler
+/// condition as a whole. An extension made for a type in it goes to the end of that branch.
+internal func structureMinimalTypeBodyIsFileCondition(_ block: IfConfigDeclSyntax) -> Swift::Bool {
+    guard block.clauses.count == 1, let clause = block.clauses.first, clause.condition != nil,
+        case .statements? = clause.elements
+    else { return false }
+    return block.parent?.parent?.parent?.is(SourceFileSyntax.self) == true
+}
+
 internal func structureMinimalTypeBodyIsFixEligible(_ node: Syntax) -> Swift::Bool {
     var current = node.parent
     while let ancestor = current {
         if ancestor.is(SourceFileSyntax.self) {
             return true
         }
-        if let ext = ancestor.as(ExtensionDeclSyntax.self) {
-            if structureMinimalTypeBodyHasAvailableAttribute(ext.attributes) {
-                return false
-            }
+        if ancestor.is(ExtensionDeclSyntax.self) {
             current = ancestor.parent
             continue
+        }
+        if let block = ancestor.as(IfConfigDeclSyntax.self), structureMinimalTypeBodyIsFileCondition(block) {
+            return true
         }
         if ancestor.is(StructDeclSyntax.self)
             || ancestor.is(ClassDeclSyntax.self)
@@ -48,16 +57,39 @@ internal func structureMinimalTypeBodyIsFixEligible(_ node: Syntax) -> Swift::Bo
     return false
 }
 
-internal func structureMinimalTypeBodyHasAvailableAttribute(
+/// The `@available` attributes of `attributes`, each on a line of its own: an extension that takes members out of an
+/// availability-limited type states the same limits.
+internal func structureMinimalTypeBodyAvailability(
     _ attributes: AttributeListSyntax
-) -> Swift::Bool {
-    for attribute in attributes {
-        guard let attr = attribute.as(AttributeSyntax.self) else { continue }
-        if attr.attributeName.trimmedDescription == "available" {
-            return true
-        }
+) -> [AttributeListSyntax.Element] {
+    attributes.compactMap { element -> AttributeListSyntax.Element? in
+        guard let attribute = element.as(AttributeSyntax.self),
+            attribute.attributeName.trimmedDescription == "available"
+        else { return nil }
+        return .attribute(attribute.with(\.leadingTrivia, []).with(\.trailingTrivia, .newline))
     }
-    return false
+}
+
+/// The `@available` attributes an extension of the type `node` needs: those of the `extension` that declares it, then
+/// its own. `nil` when a `#if` inside an attribute list decides them.
+internal func structureMinimalTypeBodyAvailability(
+    of node: Syntax,
+    own: AttributeListSyntax
+) -> [AttributeListSyntax.Element]? {
+    var outer: AttributeListSyntax?
+    var current = node.parent
+    while let ancestor = current {
+        if let ext = ancestor.as(ExtensionDeclSyntax.self) {
+            outer = ext.attributes
+            break
+        }
+        current = ancestor.parent
+    }
+    for attributes in [outer, own] {
+        guard let attributes else { continue }
+        if attributes.contains(where: { $0.is(IfConfigDeclSyntax.self) }) { return nil }
+    }
+    return (outer.map(structureMinimalTypeBodyAvailability) ?? []) + structureMinimalTypeBodyAvailability(own)
 }
 
 internal func structureMinimalTypeBodyEnclosingExtendedType(_ node: Syntax) -> TypeSyntax? {
@@ -88,10 +120,11 @@ internal func structureMinimalTypeBodyMayMoveNestedTypeWhole(
     _ attributes: AttributeListSyntax,
     _ memberBlock: MemberBlockSyntax
 ) -> Swift::Bool {
-    guard !structureMinimalTypeBodyHasExtensionPatternAttribute(attributes) else { return false }
-    return structureMinimalTypeBodyPartition(memberBlock) == nil
+    !structureMinimalTypeBodyHasExtensionPatternAttribute(attributes)
 }
 
+/// `override` members stay in the body: a declaration in an extension cannot override. A member under `#if` stays
+/// too, with its condition.
 internal func structureMinimalTypeBodyPartition(
     _ block: MemberBlockSyntax
 ) -> (remaining: MemberBlockItemListSyntax, moved: [MemberBlockItemSyntax])? {
@@ -100,6 +133,12 @@ internal func structureMinimalTypeBodyPartition(
 
     for member in block.members {
         let decl = member.decl
+        if let modifiers = decl.asProtocol((any WithModifiersSyntax).self)?.modifiers,
+            modifiers.contains(where: { $0.name.tokenKind == .keyword(.override) })
+        {
+            remaining.append(member)
+            continue
+        }
         if let variable = decl.as(VariableDeclSyntax.self) {
             if structureMinimalTypeBodyIsPropertyWrapperRequirement(variable, in: block) {
                 remaining.append(member)
@@ -280,12 +319,14 @@ internal func structureMinimalTypeBodyNamesOutsideType(
 }
 
 private func structureMinimalTypeBodyExtension(
+    availability: [AttributeListSyntax.Element] = [],
     extendedType: TypeSyntax,
     whereClause: GenericWhereClauseSyntax? = nil,
     members: [MemberBlockItemSyntax]
 ) -> ExtensionDeclSyntax {
     ExtensionDeclSyntax(
         leadingTrivia: .newlines(2),
+        attributes: AttributeListSyntax(availability),
         extensionKeyword: .keyword(.extension, trailingTrivia: .space),
         extendedType: extendedType,
         genericWhereClause: whereClause,
@@ -299,39 +340,127 @@ private func structureMinimalTypeBodyExtension(
 internal final class StructureMinimalTypeBodyRewriter: SyntaxRewriter {
     var changed: Swift::Bool = false
     var pendingExtensions: [ExtensionDeclSyntax] = []
+    let index: Lint.Source.Index
+
+    init(index: Lint.Source.Index = .init()) {
+        self.index = index
+        super.init()
+    }
+
+    override func visit(_ node: IfConfigDeclSyntax) -> DeclSyntax {
+        guard structureMinimalTypeBodyIsFileCondition(node) else { return super.visit(node) }
+        let outer = pendingExtensions
+        pendingExtensions = []
+        let visited = super.visit(node)
+        let made = pendingExtensions
+        pendingExtensions = outer
+        guard !made.isEmpty, var block = visited.as(IfConfigDeclSyntax.self), var clause = block.clauses.first,
+            case .statements(var statements)? = clause.elements
+        else {
+            pendingExtensions += made
+            return visited
+        }
+        for extensionDecl in made {
+            statements.append(CodeBlockItemSyntax(item: .decl(DeclSyntax(extensionDecl))))
+        }
+        clause.elements = .statements(statements)
+        block.clauses = IfConfigClauseListSyntax([clause])
+        return DeclSyntax(block)
+    }
 
     override func visit(_ node: StructDeclSyntax) -> DeclSyntax {
         guard !structureMinimalTypeBodyIsLocal(Syntax(node)) else { return super.visit(node) }
-        guard let rewritten = fixed(node: node, name: node.name, block: node.memberBlock) else {
-            return super.visit(node)
-        }
+        guard
+            let rewritten = fixed(
+                node: node,
+                name: node.name,
+                attributes: node.attributes,
+                generics: node.genericParameterClause,
+                whereClause: node.genericWhereClause,
+                block: node.memberBlock
+            )
+        else { return super.visit(node) }
         changed = true
         return super.visit(node.with(\.memberBlock, rewritten))
     }
 
     override func visit(_ node: EnumDeclSyntax) -> DeclSyntax {
         guard !structureMinimalTypeBodyIsLocal(Syntax(node)) else { return super.visit(node) }
-        guard let rewritten = fixed(node: node, name: node.name, block: node.memberBlock) else {
-            return super.visit(node)
-        }
+        guard
+            let rewritten = fixed(
+                node: node,
+                name: node.name,
+                attributes: node.attributes,
+                generics: node.genericParameterClause,
+                whereClause: node.genericWhereClause,
+                block: node.memberBlock
+            )
+        else { return super.visit(node) }
         changed = true
         return super.visit(node.with(\.memberBlock, rewritten))
+    }
+
+    override func visit(_ node: ActorDeclSyntax) -> DeclSyntax {
+        guard !structureMinimalTypeBodyIsLocal(Syntax(node)) else { return super.visit(node) }
+        guard
+            let rewritten = fixed(
+                node: node,
+                name: node.name,
+                attributes: node.attributes,
+                generics: node.genericParameterClause,
+                whereClause: node.genericWhereClause,
+                block: node.memberBlock
+            )
+        else { return super.visit(node) }
+        changed = true
+        return super.visit(node.with(\.memberBlock, rewritten))
+    }
+
+    /// A class's members move only when no subclass can override them: the class is `final`, or it is not `open`
+    /// and no type of the package names it as its superclass.
+    override func visit(_ node: ClassDeclSyntax) -> DeclSyntax {
+        guard !structureMinimalTypeBodyIsLocal(Syntax(node)),
+            !structureExtendsSyntaxVisitor(node.inheritanceClause),
+            mayMoveMembers(of: node),
+            let rewritten = fixed(
+                node: node,
+                name: node.name,
+                attributes: node.attributes,
+                generics: node.genericParameterClause,
+                whereClause: node.genericWhereClause,
+                block: node.memberBlock
+            )
+        else { return super.visit(node) }
+        changed = true
+        return super.visit(node.with(\.memberBlock, rewritten))
+    }
+
+    private func mayMoveMembers(of node: ClassDeclSyntax) -> Swift::Bool {
+        if node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.final) }) { return true }
+        if node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.open) }) { return false }
+        let name = Lint.Syntax.Identifier.unescaped(node.name.text)
+        return !index.conformances.values.contains { inherited in
+            inherited.contains { spelling in
+                let type = spelling.prefix { $0 != "<" }
+                return type == name || type.hasSuffix(".\(name)")
+            }
+        }
     }
 
     private func fixed(
         node: some SyntaxProtocol,
         name: TokenSyntax,
+        attributes: AttributeListSyntax,
+        generics: GenericParameterClauseSyntax?,
+        whereClause: GenericWhereClauseSyntax?,
         block: MemberBlockSyntax
     ) -> MemberBlockSyntax? {
         guard structureMinimalTypeBodyIsFixEligible(Syntax(node)) else { return nil }
-        guard !structureMinimalTypeBodyHasExtensionPatternAttribute(attributes(of: node)) else {
-            return nil
-        }
-        guard !structureMinimalTypeBodyHasAvailableAttribute(attributes(of: node)) else {
+        guard !structureMinimalTypeBodyHasExtensionPatternAttribute(attributes) else { return nil }
+        guard let availability = structureMinimalTypeBodyAvailability(of: Syntax(node), own: attributes) else {
             return nil
         }
         guard let (remaining, moved) = structureMinimalTypeBodyPartition(block) else { return nil }
-        let generics = genericParameters(of: node)
         if structureMinimalTypeBodyEnclosingExtendedType(Syntax(node)) != nil,
             structureMinimalTypeBodyNamesOutsideType(moved, ownName: name.text, block: block, generics: generics)
         {
@@ -340,29 +469,12 @@ internal final class StructureMinimalTypeBodyRewriter: SyntaxRewriter {
         let extendedType = structureMinimalTypeBodyExtendedType(for: Syntax(node), ownName: name)
         pendingExtensions.append(
             structureMinimalTypeBodyExtension(
+                availability: availability,
                 extendedType: extendedType,
-                whereClause: structureMinimalTypeBodySuppressionWhereClause(generics, whereClause(of: node)),
+                whereClause: structureMinimalTypeBodySuppressionWhereClause(generics, whereClause),
                 members: moved
             )
         )
         return block.with(\.members, remaining)
-    }
-
-    private func genericParameters(of node: some SyntaxProtocol) -> GenericParameterClauseSyntax? {
-        if let structDecl = node.as(StructDeclSyntax.self) { return structDecl.genericParameterClause }
-        if let enumDecl = node.as(EnumDeclSyntax.self) { return enumDecl.genericParameterClause }
-        return nil
-    }
-
-    private func whereClause(of node: some SyntaxProtocol) -> GenericWhereClauseSyntax? {
-        if let structDecl = node.as(StructDeclSyntax.self) { return structDecl.genericWhereClause }
-        if let enumDecl = node.as(EnumDeclSyntax.self) { return enumDecl.genericWhereClause }
-        return nil
-    }
-
-    private func attributes(of node: some SyntaxProtocol) -> AttributeListSyntax {
-        if let structDecl = node.as(StructDeclSyntax.self) { return structDecl.attributes }
-        if let enumDecl = node.as(EnumDeclSyntax.self) { return enumDecl.attributes }
-        return AttributeListSyntax([])
     }
 }
