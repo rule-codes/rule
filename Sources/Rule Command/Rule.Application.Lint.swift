@@ -221,12 +221,26 @@ extension Rule.Application.Lint {
         }
         var overruns: [Swift.String] = []
         if Source_Report::Source.Report.Status(parsed, expected: parsed.commitment) != .unmeasured {
+            let measurer = Rule_Model::Rule.Source.Application.measurer(of: preparation, bundle: bundle)
+            let counts = Rule_Model::Rule.CI.Command.Source.Ratchet.counts(parsed)
+            if !uncommitted && !fix {
+                // The working tree is the commit, so its counts serve the
+                // next commit, whose baseline it is.
+                Rule_Model::Rule.CI.Command.Source.Record.keep(
+                    counts,
+                    of: repository,
+                    at: revision,
+                    measurer: measurer,
+                    in: tools
+                )
+            }
             do throws(Rule_Model::Rule.Error) {
                 let ratchet = try await Rule_Model::Rule.CI.Command.Source.Baseline.overruns(
                     repository: repository,
                     revision: revision,
-                    counts: Rule_Model::Rule.CI.Command.Source.Ratchet.counts(parsed),
+                    counts: counts,
                     bundle: bundle,
+                    measurer: measurer,
                     xcodeApplication: nil,
                     tools: tools,
                     linter: linter

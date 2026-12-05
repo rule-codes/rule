@@ -71,7 +71,7 @@ extension Rule.Source.Acquisition {
         } catch {
             throw .filesystem("cannot snapshot local source tool: \(error)")
         }
-        let copied = try Rule.Source.Application.digest(file: staging.description)
+        let copied = try Rule.Source.Application.hash(file: staging.description)
         guard copied == digest else {
             throw .configuration("local source tool changed while being snapshotted")
         }
@@ -171,7 +171,7 @@ extension Rule.Source.Acquisition {
         case .toolchain:
             throw .configuration("a toolchain source asset is run in place, not staged")
         }
-        let actual = try Rule.Source.Application.digest(file: staging.description)
+        let actual = try Rule.Source.Application.hash(file: staging.description)
         guard actual == asset.digest else {
             throw .configuration(
                 "source asset \(asset.name) hashes to \(actual.hex), expected \(asset.digest.hex)"

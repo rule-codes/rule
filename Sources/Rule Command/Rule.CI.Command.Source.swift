@@ -1,5 +1,6 @@
 public import Command
 import Console
+import Environment
 import File_System
 import GitHub
 public import Rule_CI_Model
@@ -155,9 +156,21 @@ extension Rule.CI.Command {
             )
             let application = Rule.Source.Application()
             let linter = try Rule.Source.Application.Executable.running()
+            // The tools are kept in one directory for every package this
+            // machine lints, as `rule codes lint` keeps them, and the
+            // package's own `.source/tools` only when there is no home.
+            let local = try Rule.Source.Application.artifactDirectory(packageRoot: root)[
+                directory: File.Path.Component(unchecked: "tools")
+            ]
+            let tools =
+                Rule.Source.Application.tools(
+                    cache: Environment.read("XDG_CACHE_HOME"),
+                    home: Environment.read("HOME")
+                ) ?? local
             let preparation = try await application.prepare(
                 subject: subject,
                 xcodeApplication: xcodeApplication.isEmpty ? nil : xcodeApplication,
+                tools: tools,
                 linter: linter
             )
             let measured = try await application.measure(
@@ -176,13 +189,19 @@ extension Rule.CI.Command {
             let status = Source_Report::Source.Report.Status(report, expected: report.commitment)
             var ratchet: (failing: [Swift.String], notes: [Swift.String]) = ([], [])
             if status != .unmeasured {
+                let measurer = Rule.Source.Application.measurer(of: preparation, bundle: bundle)
+                let counts = Ratchet.counts(report)
+                // The subject is the commit as Git has it, so its counts serve
+                // the next commit, whose baseline it is.
+                Record.keep(counts, of: slug, at: revision, measurer: measurer, in: tools)
                 ratchet = try await Baseline.overruns(
                     repository: slug,
                     revision: revision,
-                    counts: Ratchet.counts(report),
+                    counts: counts,
                     bundle: bundle,
+                    measurer: measurer,
                     xcodeApplication: xcodeApplication.isEmpty ? nil : xcodeApplication,
-                    tools: try Rule.Source.Application.artifactDirectory(packageRoot: root)[directory: File.Path.Component(unchecked: "tools")],
+                    tools: tools,
                     linter: linter
                 )
             }

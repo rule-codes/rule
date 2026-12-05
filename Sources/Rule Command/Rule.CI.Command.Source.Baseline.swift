@@ -32,11 +32,44 @@ extension Rule.CI.Command.Source.Baseline {
         }
     }
 
-    /// The swift-linter counts of `repository` at `baseline`, measured in a
-    /// checkout of its own by the linter `linter` with the tools in `tools`.
-    /// `nil` when that commit cannot be measured: there is no comparison.
+    /// The swift-linter counts of `repository` at `baseline`: the ones kept
+    /// in `tools` for `measurer` when the commit was measured before, else
+    /// measured in a checkout of its own by the linter `linter` with the
+    /// tools in `tools`, and then kept. `nil` when that commit cannot be
+    /// measured: there is no comparison.
     static func counts(
         of repository: GitHub::GitHub.Repository.Slug,
+        at baseline: Swift.String,
+        bundle: Rule.Source.Bundle,
+        measurer: Swift.String,
+        xcodeApplication: Swift.String?,
+        tools: File.Directory?,
+        linter: Rule.Source.Application.Executable
+    ) async throws(Rule.Error) -> [Swift.String: Swift.Int]? {
+        if let kept = Rule.CI.Command.Source.Record.counts(
+            of: repository,
+            at: baseline,
+            measurer: measurer,
+            in: tools
+        ) {
+            return kept
+        }
+        guard
+            let measured = try await Self.measure(
+                repository,
+                at: baseline,
+                bundle: bundle,
+                xcodeApplication: xcodeApplication,
+                tools: tools,
+                linter: linter
+            )
+        else { return nil }
+        Rule.CI.Command.Source.Record.keep(measured, of: repository, at: baseline, measurer: measurer, in: tools)
+        return measured
+    }
+
+    private static func measure(
+        _ repository: GitHub::GitHub.Repository.Slug,
         at baseline: Swift.String,
         bundle: Rule.Source.Bundle,
         xcodeApplication: Swift.String?,
@@ -130,6 +163,7 @@ extension Rule.CI.Command.Source.Baseline {
         revision: Swift.String,
         counts: [Swift.String: Swift.Int],
         bundle: Rule.Source.Bundle,
+        measurer: Swift.String,
         xcodeApplication: Swift.String?,
         tools: File.Directory?,
         linter: Rule.Source.Application.Executable
@@ -142,6 +176,7 @@ extension Rule.CI.Command.Source.Baseline {
                 of: repository,
                 at: baseline,
                 bundle: bundle,
+                measurer: measurer,
                 xcodeApplication: xcodeApplication,
                 tools: tools,
                 linter: linter

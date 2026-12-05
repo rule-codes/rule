@@ -61,6 +61,7 @@ extension Rule.Source.Application {
         }
 
         let tools = shared ?? directory[directory: File.Path.Component(unchecked: "tools")]
+        Rule.Source.Digests.shared.keep(in: tools)
         let acquisition = Rule.Source.Acquisition(process: process)
         let swiftFormatAsset = try Self.engine("swift-format", policy: policy).executable
         let swiftFormatXcode = try await acquisition.application(for: swiftFormatAsset, given: xcodeApplication, under: tools)
@@ -251,7 +252,18 @@ extension Rule.Source.Application {
         return root[directory: File.Path.Component(unchecked: ".source")]
     }
 
+    /// The digest of the file at `path`, hashed again only when the file
+    /// changed since it was last hashed (see ``Rule/Source/Digests``).
     static func digest(
+        file path: Swift.String
+    ) throws(Rule.Error)
+        -> Source_Profile::Source.Profile.Digest
+    {
+        try Rule.Source.Digests.shared.digest(of: path) { () throws(Rule.Error) in try Self.hash(file: path) }
+    }
+
+    /// The digest of the bytes of the file at `path`.
+    static func hash(
         file path: Swift.String
     ) throws(Rule.Error)
         -> Source_Profile::Source.Profile.Digest
