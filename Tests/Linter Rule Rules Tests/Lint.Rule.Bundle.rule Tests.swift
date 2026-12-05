@@ -111,6 +111,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "do throws for typed catch with throw",
     "extension file naming",
     "file name nested path",
+    "windows path name",
     "foundation import",
     "foundation integration leaf target",
     "forbidden license header",
