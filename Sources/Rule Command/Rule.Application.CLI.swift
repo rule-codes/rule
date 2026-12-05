@@ -12,6 +12,7 @@ extension Rule.Application {
         case shader(Rule_Model::Rule.Application.Shader)
         case compose(Rule_Model::Rule.Application.Compose)
         case rename(Rule_Model::Rule.Application.Rename)
+        case allocations(Rule_Model::Rule.Application.Allocations)
 
         public static var configuration: Command::Command.Configuration {
             .init(
@@ -53,6 +54,12 @@ extension Rule.Application {
                         initial: { .init() },
                         map: Self.rename
                     )
+                    Command::Command.Subcommand.Case(
+                        "allocations",
+                        help: .init(abstract: "Say which Swift functions of a release build can reach a heap allocation."),
+                        initial: { .init() },
+                        map: Self.allocations
+                    )
                 }
             }
         }
@@ -74,6 +81,9 @@ extension Rule.Application {
             case .rename(var command):
                 try await command.run()
                 self = .rename(command)
+            case .allocations(var command):
+                try await command.run()
+                self = .allocations(command)
             }
         }
     }
