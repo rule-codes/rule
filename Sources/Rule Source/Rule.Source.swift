@@ -22,7 +22,7 @@ extension Rule.Source {
             self.process = process
         }
 
-        public init(timeout: Duration = .seconds(300)) {
+        public init(timeout: Swift.Duration = .seconds(300)) {
             self.process = .init { executable, arguments, directory, environment in
                 let workingDirectory: File.Path
                 do throws(File.Path.Error) {
