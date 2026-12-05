@@ -7,9 +7,10 @@ internal import SwiftSyntax
 extension Lint.Rule {
     /// I7, the consumer's half: each consumer names the traits it uses. A product whose target's source is wholly
     /// inside `#if <Trait>` is an empty module without that trait, so a manifest that takes the product names the
-    /// trait where it declares the package. The dependency is read from its checkout under
-    /// `.build/checkouts/<identity>` or, failing that, its sibling checkout `../<identity>`; a local dependency from
-    /// its `path:`. A dependency that is not on disk is not judged.
+    /// trait where it declares the package. The dependency is read from its sibling checkout `../<identity>` or,
+    /// failing that, from `.build/checkouts/<identity>`: every dependency is the head of `main`, and a resolved copy
+    /// can be days behind it. A local dependency is read from its `path:`. A dependency that is not on disk is not
+    /// judged.
     public static let `unnamed product trait` = Lint.Rule(
         id: "unnamed product trait",
         default: .warning,
@@ -64,7 +65,7 @@ internal func manifestUnnamedProductTraitFindings(
     for dependency in graph.dependencies {
         let checkouts =
             dependency.path.map { [root + "/" + $0] }
-            ?? [root + "/.build/checkouts/" + dependency.identity, root + "/../" + dependency.identity]
+            ?? [root + "/../" + dependency.identity, root + "/.build/checkouts/" + dependency.identity]
         guard let checkout = checkouts.first(where: { Lint.Scope.File.isFile($0 + "/Package.swift") }),
             let upstream = ManifestPackageSources.graph(root: checkout)
         else { continue }

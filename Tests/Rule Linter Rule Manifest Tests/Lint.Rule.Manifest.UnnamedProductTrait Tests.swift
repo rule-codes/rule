@@ -17,11 +17,17 @@ extension `Lint.Rule Tests`.`unnamed product trait Tests` {
     /// A folder holding the package `owner`, which takes the product `Router Reply` of `router`, and a checkout of
     /// `router` whose target `Router Reply` holds `files`. `traits` is what the owner's declaration of `router` asks
     /// for, as written; the checkout is under the owner's `.build/checkouts`, or beside the owner when `sibling`.
+    /// `resolved`, when given, is what an older copy under `.build/checkouts` holds as well.
     struct Fixture {
         let folder: Swift::String
         var root: Swift::String { folder + "/owner" }
 
-        init(traits: Swift::String?, files: [Swift::String: Swift::String], sibling: Swift::Bool = false) throws {
+        init(
+            traits: Swift::String?,
+            files: [Swift::String: Swift::String],
+            sibling: Swift::Bool = false,
+            resolved: [Swift::String: Swift::String]? = nil
+        ) throws {
             folder = try Lint.Source.Fixture.temporary(prefix: "unnamed-product-trait-tests-")
             let manifest = "let package = Package(name: \"owner\", dependencies: ["
                 + ".package(url: \"https://github.com/rule-codes/router\", branch: \"main\""
@@ -30,16 +36,20 @@ extension `Lint.Rule Tests`.`unnamed product trait Tests` {
                 + ".product(name: \"Router\", package: \"router\"), "
                 + ".product(name: \"Router Reply\", package: \"router\")])])"
             try Lint.Source.Fixture.write(manifest, to: folder + "/owner/Package.swift")
-            let checkout = sibling ? folder + "/router" : folder + "/owner/.build/checkouts/router"
+            let resolvedCheckout = folder + "/owner/.build/checkouts/router"
             let upstream = "let package = Package(name: \"router\", products: ["
                 + ".library(name: \"Router\", targets: [\"Router\"]), "
                 + ".library(name: \"Router Reply\", targets: [\"Router Reply\"])], "
                 + "traits: [.trait(name: \"Either\")], targets: ["
                 + ".target(name: \"Router\"), .target(name: \"Router Reply\")])"
-            try Lint.Source.Fixture.write(upstream, to: checkout + "/Package.swift")
-            try Lint.Source.Fixture.write("public enum Router {}", to: checkout + "/Sources/Router/Router.swift")
-            for (name, text) in files {
-                try Lint.Source.Fixture.write(text, to: checkout + "/Sources/Router Reply/" + name)
+            var checkouts = [(sibling ? folder + "/router" : resolvedCheckout, files)]
+            if let resolved { checkouts.append((resolvedCheckout, resolved)) }
+            for (checkout, files) in checkouts {
+                try Lint.Source.Fixture.write(upstream, to: checkout + "/Package.swift")
+                try Lint.Source.Fixture.write("public enum Router {}", to: checkout + "/Sources/Router/Router.swift")
+                for (name, text) in files {
+                    try Lint.Source.Fixture.write(text, to: checkout + "/Sources/Router Reply/" + name)
+                }
             }
         }
 
@@ -107,6 +117,17 @@ extension `Lint.Rule Tests`.`unnamed product trait Tests`.Unit {
             traits: nil,
             files: ["Reply.swift": `Lint.Rule Tests`.`unnamed product trait Tests`.gated],
             sibling: true
+        ).observation()
+        #expect(observation.findings.count == 1)
+    }
+
+    @Test
+    func `a sibling checkout is read before an older resolved copy`() throws {
+        let observation = try `Lint.Rule Tests`.`unnamed product trait Tests`.Fixture(
+            traits: nil,
+            files: ["Reply.swift": `Lint.Rule Tests`.`unnamed product trait Tests`.gated],
+            sibling: true,
+            resolved: ["Reply.swift": "public enum Reply {}"]
         ).observation()
         #expect(observation.findings.count == 1)
     }
