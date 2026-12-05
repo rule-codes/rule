@@ -246,6 +246,57 @@ extension `Rule.Composition Tests`.Test.Unit {
         #expect(Rule.Composition.dependents(of: ["optics"], among: members) == ["lenses", "prisms"])
         #expect(Rule.Composition.dependents(of: ["lenses"], among: members).isEmpty)
     }
+    /// Invented members, each a package with the dependencies `edges` gives it.
+    static func graph(_ edges: [Swift.String: [Swift.String]]) -> [Rule.Composition.Member] {
+        edges.keys.sorted().map { name in
+            var member = `Rule.Composition Tests`.prisms(depending: edges[name] ?? [])
+            member.name = .init(_unchecked: name)
+            return member
+        }
+    }
+    @Test func `members with no loop have none, and each layer follows the one it depends on`() {
+        let members = Self.graph(["a": [], "b": ["a"], "c": ["a", "b", "outside"]])
+        #expect(Rule.Composition.loops(among: members).isEmpty)
+        #expect(Rule.Composition.layers(of: members) == [["a"], ["b"], ["c"]])
+    }
+    @Test func `every loop is named with one shortest way round it, and a member above a loop is not in it`() {
+        let members = Self.graph([
+            "a": ["b"], "b": ["c", "a"], "c": ["a"],
+            "x": ["y"], "y": ["x"],
+            "top": ["a", "x"], "base": [],
+        ])
+        let loops = Rule.Composition.loops(among: members)
+        #expect(loops.map(\.members) == [["a", "b", "c"], ["x", "y"]])
+        #expect(loops.map(\.cycle) == [["a", "b", "a"], ["x", "y", "x"]])
+        #expect(loops[0].line == "3 packages: a → b → a")
+    }
+    @Test func `a loop lies in one layer after what it depends on, and what depends on it comes after`() {
+        let members = Self.graph(["base": [], "a": ["b", "base"], "b": ["a"], "top": ["a"]])
+        #expect(Rule.Composition.layers(of: members) == [["base"], ["a", "b"], ["top"]])
+    }
+    @Test func `a loop that only a test target closes is a loop`() {
+        let lower = Rule.Composition.Member(
+            name: "lower",
+            checkout: File.Directory("/checkouts/lower"),
+            entries: ["Package.swift", "Sources", "Tests"],
+            manifest: .init(
+                name: "lower",
+                toolsVersion: .init(major: 6, minor: 4, patch: 0),
+                dependencies: [.init(source: .fileSystem(identity: .init("upper"), path: "/checkouts/upper"))],
+                targets: [
+                    .init(name: "Lower", kind: .regular),
+                    .init(
+                        name: "Lower Tests",
+                        kind: .test,
+                        dependencies: [.target(name: "Lower"), .product(name: "Upper", package: "upper")]
+                    ),
+                ]
+            )
+        )
+        var upper = `Rule.Composition Tests`.prisms(depending: ["lower"])
+        upper.name = "upper"
+        #expect(Rule.Composition.loops(among: [lower, upper]).map(\.members) == [["lower", "upper"]])
+    }
     @Test func `a repository that a member takes from its address and no member has is absent`() {
         let remotes: [Package.Name: Swift.Set<Swift.String>] = [
             "optics": ["prisms", "colour"],

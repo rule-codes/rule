@@ -95,17 +95,30 @@ extension Rule.Composition {
 
 extension Rule.Composition {
     /// The members in layers: the first holds those that depend on no other member, and each later one those whose
-    /// members all lie in earlier layers. Within a layer no member depends on another, so a build of one layer
-    /// needs only what is built before it. Each layer is in the order of the names.
+    /// members all lie in earlier layers. Within a layer no member depends on another, except the members of one
+    /// loop (`loops(among:)`), which have no order among them and lie in one layer, after every member the loop
+    /// depends on. A build of one layer needs only what is built before it and in its own loop. Each layer is in the
+    /// order of the names.
     public static func layers(of members: [Member]) -> [[Package.Name]] {
         let names = Swift.Set(members.map { "\($0.name)" })
+        var unit: [Swift.String: Swift.Set<Swift.String>] = [:]
+        for loop in loops(among: members) {
+            let set = Swift.Set(loop.members.map { "\($0)" })
+            for name in set { unit[name] = set }
+        }
+        var needs: [Swift.String: Swift.Set<Swift.String>] = [:]
+        for member in members {
+            let own = unit["\(member.name)"] ?? ["\(member.name)"]
+            needs["\(member.name)", default: []].formUnion(member.dependencies.intersection(names).subtracting(own))
+        }
+        for (name, own) in unit {
+            for other in own { needs[name, default: []].formUnion(needs[other] ?? []) }
+        }
         var placed: Swift.Set<Swift.String> = []
         var rest = members.sorted { "\($0.name)" < "\($1.name)" }
         var layers: [[Package.Name]] = []
         while !rest.isEmpty {
-            let ready = rest.filter { $0.dependencies.intersection(names).isSubset(of: placed) }
-            // A cycle, which SwiftPM refuses before a build: what is left is one layer.
-            let layer = ready.isEmpty ? rest : ready
+            let layer = rest.filter { (needs["\($0.name)"] ?? []).isSubset(of: placed) }
             layers.append(layer.map(\.name))
             placed.formUnion(layer.map { "\($0.name)" })
             rest.removeAll { placed.contains("\($0.name)") }

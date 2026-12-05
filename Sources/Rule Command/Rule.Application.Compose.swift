@@ -36,6 +36,7 @@ extension Rule.Application {
         public var timeout: Swift.Int?
         public var rounds: Swift.Int?
         public var parts: Swift.Int?
+        public var loops: Swift.Bool
 
         public init(
             repositories: [Swift.String] = [],
@@ -53,8 +54,10 @@ extension Rule.Application {
             configuration: Swift.String = "debug",
             timeout: Swift.Int? = nil,
             rounds: Swift.Int? = nil,
-            parts: Swift.Int? = nil
+            parts: Swift.Int? = nil,
+            loops: Swift.Bool = false
         ) {
+            self.loops = loops
             self.parts = parts
             self.rounds = rounds
             self.test = test
@@ -126,7 +129,11 @@ extension Rule.Application.Compose {
                 package: the one folded into the other (the longer of two names where one is the other with a \
                 suffix, else the one whose name begins the target's name, else the later name) is left out with \
                 every repository that depends on it, and named. The exit status is 0 when the package is written and, with --test, every \
-                repository is green or excepted; 1 when one is not; 2 when the package could not be written.
+                repository is green or excepted; 1 when one is not; 2 when the package could not be written. A loop is \
+                a set of repositories that reach each other through their dependencies, a dependency that only \
+                tests use included: SwiftPM resolves it, but it has no bottom-up order to tag or build in. Every \
+                run names each loop on standard error; --loops writes no package, names each loop on standard \
+                output with one way round it, and exits 1 when there is one.
                 """
         )
     }
@@ -218,6 +225,11 @@ extension Rule.Application.Compose {
                 placeholder: "files",
                 help: .init(abstract: "Write no package: print the parts the repositories split into, each within this many Swift files.")
             )
+            Command::Command.Flag(
+                \.loops,
+                name: .long(.literal("loops")),
+                help: .init(abstract: "Write no package: name every loop in the repositories' dependencies, test dependencies included.")
+            )
             Command::Command.Positional<Self, Swift.String>.Many(
                 \.repositories,
                 name: "repositories",
@@ -280,6 +292,15 @@ extension Rule.Application.Compose {
             }
         }
         members = try await close(members, under: directory)
+        let loops = Rule_Model::Rule.Composition.loops(among: members)
+        if self.loops {
+            for loop in loops { print("loop of \(loop.line)") }
+            print("\(members.count) packages, \(loops.count) loops")
+            return !loops.isEmpty
+        }
+        for loop in loops {
+            Console.Output.error("loop of \(loop.line): it has no bottom-up order\n")
+        }
         if let budget = parts {
             let plan = Rule_Model::Rule.Composition.Plan(
                 nodes: try await Self.nodes(of: members),
