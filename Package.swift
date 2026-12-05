@@ -586,6 +586,15 @@ let linterRuleTargets: [Target] = [
         ]
     ),
     .target(
+        name: "Rule Linter Rule Allocation",
+        dependencies: [
+            .target(name: "Rule Model"),
+            .product(name: "Lint", package: "lint"),
+            .target(name: "Rule Linter Rule Manifest"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+        ]
+    ),
+    .target(
         name: "Rule Linter Rule Platform",
         dependencies: [
             .target(name: "Rule Model"),
@@ -668,6 +677,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Manifest"),
             .target(name: "Rule Linter Rule Memory"),
             .target(name: "Rule Linter Rule Concurrency"),
+            .target(name: "Rule Linter Rule Allocation"),
             .target(name: "Rule Linter Rule Platform"),
             .target(name: "Rule Linter Rule Structure"),
             .target(name: "Rule Linter Rule Testing"),
@@ -777,6 +787,15 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .target(name: "Rule Linter Rule Platform"),
             .product(name: "Linter Rule Testing", package: "linter-rule"),
+            .product(name: "Linter Rules Test Support", package: "linter-rule"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
+        ]
+    ),
+    .testTarget(
+        name: "Rule Linter Rule Allocation Tests",
+        dependencies: [
+            .target(name: "Rule Linter Rule Allocation"),
+            .target(name: "Rule Model"),
             .product(name: "Linter Rules Test Support", package: "linter-rule"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]

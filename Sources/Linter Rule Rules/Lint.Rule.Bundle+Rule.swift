@@ -1,3 +1,4 @@
+internal import Rule_Linter_Rule_Allocation
 internal import Rule_Linter_Rule_Architecture
 internal import Rule_Linter_Rule_Byte
 internal import Rule_Linter_Rule_Cardinal
@@ -165,6 +166,13 @@ extension Lint.Rule.Bundle {
             .enable(.`target kind`),
             .enable(.`test support dependency`),
             .enable(.`platform framework import`),
+            .enable(.`transform then reduce`),
+            .enable(.`sort then extreme`),
+            .enable(.`array of literal count`),
+            .enable(.`array of utf8 view`),
+            .enable(.`transform then join`),
+            .enable(.`append loop without reserve`),
+            .enable(.`split then pick`),
         ]).map { configuration in
             guard Lint.Rule.Bundle.signature.contains(configuration.rule.id) else { return configuration }
             return Lint.Rule.Configuration(

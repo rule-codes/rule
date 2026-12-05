@@ -23,6 +23,14 @@ import Testing
 /// current as the last person who touched a rule pack kept it. That is
 /// the property this test exists to enforce.
 private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
+    // Allocation pack (rule-codes/rule#44).
+    "append loop without reserve",
+    "array of literal count",
+    "array of utf8 view",
+    "sort then extreme",
+    "split then pick",
+    "transform then join",
+    "transform then reduce",
     "ad hoc box class",
     // Architecture pack (TX-A2, swift-compositions/swift-linter#44).
     "architecture foundation type",
