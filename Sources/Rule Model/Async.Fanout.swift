@@ -14,6 +14,6 @@ extension Async.Fanout {
     /// `git`, `swift package dump-package`, the linter runner — so an
     /// unspecified bound defaults to the online processor count.
     public init(jobs: Swift.Int? = nil) {
-        self.init(jobs: jobs ?? Self.processors)
+        self.init(jobs: Cardinal(UInt(clamping: jobs ?? Self.processors)))
     }
 }

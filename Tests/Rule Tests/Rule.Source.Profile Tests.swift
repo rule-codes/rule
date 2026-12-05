@@ -10,10 +10,10 @@ struct `Rule source profile` {
     func `the rules of each bundle keep their published count and profile`() {
         let policy = Rule.Source.Policy.current
         let expected: [(Rule.Source.Bundle, Swift.Int, Swift.String)] = [
-            (.rule, 158, "06feeb887d225ec206f7e6783673c31bb9e7e1ede1cd0fb1db70725356252d07"),
-            (.primitives, 161, "772dc034a3de5edbd78838225554373b4c130e301606ed28d76f3a210a67e627"),
-            (.standards, 154, "15aadabb5ec7d53d8651e80bbb81826666e2617a85ca4630c810d67ee48ebd08"),
-            (.product, 169, "c3abe035c759109227d6049aaa87875c77aa8e1c299542d003b1e1370299b7d6"),
+            (.rule, 159, "add539b845767f827c16d35d3cfca3dea77071a7f784481253e890d522a7a59c"),
+            (.primitives, 162, "c5f7732e6cc181720ba6494adae40b33970e39fb029b9aa9b32af2c33c613b08"),
+            (.standards, 155, "a2cab66ead2fb5890c91ca8b4d6c91c54840b19f5c00c99b2d790cb8cf924df0"),
+            (.product, 170, "ad2fbb22066b936f8cf750909568f3f8fd7878b9d9e4c487e6e2e4d7bd385702"),
         ]
         for (bundle, count, digest) in expected {
             let rules = Rule.Source.Profile(policy: policy).rules(for: bundle)
