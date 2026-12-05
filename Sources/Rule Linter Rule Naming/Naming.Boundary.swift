@@ -8,7 +8,7 @@ extension Naming {
     /// A call is a C call when it is qualified by a platform C module (`WinSDK.listen`, `Glibc.kill`), the modules
     /// `Naming.Mirror` knows; a package's own C target does not count. An argument is handed straight to it when it
     /// is the value itself, or the value converted to another type and nothing else: parentheses, `unsafe`, a type's
-    /// conversion initializer (`SIZE_T(x)`, `Int32(bitPattern: x)`) and a pointer's
+    /// conversion initializer (`SIZE_T(x)`, `mode_t(x)`, `Int32(bitPattern: x)`) and a pointer's
     /// `assumingMemoryBound(to:)`. Arithmetic, a comparison or any other call is not a conversion.
     internal enum Boundary {}
 }
@@ -44,13 +44,17 @@ extension Naming.Boundary {
         return Naming.Mirror.modules.contains(base.baseName.text)
     }
 
-    /// Whether an expression names a type: `SIZE_T`, `WinSDK.DWORD`, `UnsafeMutablePointer<CChar>`.
+    /// Whether an expression names a type: `SIZE_T`, `WinSDK.DWORD`, `UnsafeMutablePointer<CChar>`, and C's own
+    /// lower-case types, whose names end in `_t` (`mode_t`, `Darwin.pid_t`).
     internal static func isType(_ expression: ExprSyntax) -> Swift::Bool {
+        func isTypeName(_ name: Swift::String) -> Swift::Bool {
+            (name.first?.isUppercase ?? false) || (name.count > 2 && name.hasSuffix("_t"))
+        }
         if let reference = expression.as(DeclReferenceExprSyntax.self) {
-            return reference.baseName.text.first?.isUppercase ?? false
+            return isTypeName(reference.baseName.text)
         }
         if let member = expression.as(MemberAccessExprSyntax.self), member.base != nil {
-            return member.declName.baseName.text.first?.isUppercase ?? false
+            return isTypeName(member.declName.baseName.text)
         }
         if let generic = expression.as(GenericSpecializationExprSyntax.self) {
             return isType(generic.expression)

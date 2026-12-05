@@ -161,11 +161,12 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
                     _ = WinSDK.listen(SOCKET(socket), backlog.rawValue)
                     _ = unsafe WinSDK.VirtualAlloc(nil, SIZE_T(length.underlying.rawValue), type, protection)
                     _ = Glibc.kill(process.rawValue, Int32(bitPattern: signal.rawValue))
+                    _ = unsafe Darwin.mkdir(path, mode_t(permissions.rawValue))
                 }
             }
             """
         #expect(Self.findings(Lint.Rule.`raw value access`.id, source) == 0)
-        #expect(Self.findings(Lint.Rule.`raw value access`.id, source, in: Lint.Rule.Bundle.rule) == 4)
+        #expect(Self.findings(Lint.Rule.`raw value access`.id, source, in: Lint.Rule.Bundle.rule) == 5)
     }
 
     /// A pointer's raw value converted with `assumingMemoryBound(to:)` on its way to a C function is the same case.
