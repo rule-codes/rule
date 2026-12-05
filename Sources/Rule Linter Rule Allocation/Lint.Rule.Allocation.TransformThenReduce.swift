@@ -32,6 +32,12 @@ extension Lint.Rule {
                         expectation: .clean
                     ),
                     .init(
+                        id: "transform then reduce lazy chain",
+                        source: "func f(_ xs: [Int]) -> Int? { xs.lazy.filter { $0 > 1 }.map { $0 * 2 }.first }",
+                        path: "\(root)/Sources/Kernel/LazyChain.swift",
+                        expectation: .clean
+                    ),
+                    .init(
                         id: "transform then reduce kept",
                         source: "func f(_ xs: [Int]) -> [Int] { xs.map { $0 * 2 } }",
                         path: "\(root)/Sources/Kernel/Kept.swift",
@@ -71,9 +77,25 @@ internal final class AllocationTransformThenReduceVisitor: AllocationVisitor {
         guard allocationReductions.contains(node.declName.baseName.text),
             let (call, transform) = allocationCall(node.base, named: allocationTransforms),
             allocationPassesTransform(call),
-            transform.base?.as(MemberAccessExprSyntax.self)?.declName.baseName.text != "lazy"
+            !allocationIsLazy(transform.base)
         else { return .visitChildren }
         record(at: transform.declName.baseName.positionAfterSkippingLeadingTrivia)
         return .visitChildren
     }
+}
+
+/// Whether a chain of calls and member accesses passes through `.lazy`: `xs.lazy.filter { }.map { }`.
+private func allocationIsLazy(_ expression: ExprSyntax?) -> Swift::Bool {
+    var current = expression
+    while let node = current {
+        if let member = node.as(MemberAccessExprSyntax.self) {
+            if member.declName.baseName.text == "lazy" { return true }
+            current = member.base
+        } else if let call = node.as(FunctionCallExprSyntax.self) {
+            current = call.calledExpression
+        } else {
+            return false
+        }
+    }
+    return false
 }
