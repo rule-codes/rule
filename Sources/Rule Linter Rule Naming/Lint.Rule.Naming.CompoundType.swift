@@ -37,7 +37,7 @@ extension Lint.Rule {
                 ),
             ],
             observe: Lint.Rule.measured { source, severity in
-                guard !namingIsPackageManifest(source.file.filePath) else { return [] }
+                guard !namingIsPackageManifest(source.file.name.path) else { return [] }
                 let visitor = NamingCompoundTypeVisitor(
                     source: source.file,
                     severity: severity,
@@ -214,12 +214,7 @@ internal final class NamingCompoundTypeVisitor: SyntaxVisitor {
         let location = converter.location(for: token.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "compound type name",
                 message: namingCompoundTypeMessage

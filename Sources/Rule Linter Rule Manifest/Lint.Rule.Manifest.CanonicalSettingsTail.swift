@@ -29,7 +29,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.filePath, path: source.path.underlying, text: source.tree.description) else {
+            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(
                     findings: [],
                     coverage: .measured,
@@ -52,12 +52,7 @@ extension Lint.Rule {
             return Lint.Rule.Observation(
                 findings: [
                     Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.file.fileID,
-                            filePath: source.file.filePath,
-                            line: line,
-                            column: 1
-                        ),
+                        location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(1)))),
                         severity: severity,
                         identifier: "canonical settings tail",
                         message: "[canonical settings tail] [PACKAGE-SETTINGS-TAIL]: \(reason); "
@@ -68,7 +63,7 @@ extension Lint.Rule {
             )
         },
         repair: { source in
-            guard manifestIsPackageManifest(source.file.filePath, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
+            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
             let text = source.tree.description
             let tail = text.range(of: manifestCanonicalSettingsTailHead).map { Swift::String(text[$0.lowerBound...]) }
             return

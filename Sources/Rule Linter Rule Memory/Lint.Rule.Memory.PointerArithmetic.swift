@@ -27,7 +27,7 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            let path = source.file.filePath
+            let path = source.file.name.path
             for excluded in ["Tests", "Experiments", "Examples"] {
                 if path == excluded
                     || path.hasPrefix("\(excluded)/")
@@ -98,12 +98,7 @@ internal final class MemoryPointerArithmeticVisitor: SyntaxVisitor {
         )
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "pointer advanced by",
                 message: memoryPointerArithmeticMessage

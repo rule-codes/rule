@@ -156,7 +156,7 @@ extension `Lint.Rule Tests`.`path dependency Tests` {
         let root: Swift::String
 
         init(parent: Swift::String?) throws(Lint.Source.Fixture.Failure) {
-            self.root = try Lint.Source.Fixture.temporaryRoot(prefix: "linter-rule-path-dependency-")
+            self.root = try Lint.Source.Fixture.temporary(prefix: "linter-rule-path-dependency-")
             if let parent {
                 try Lint.Source.Fixture.write(
                     "// swift-tools-version: 6.4\nimport PackageDescription\n\nlet package = Package(name: \"\(parent)\")\n",

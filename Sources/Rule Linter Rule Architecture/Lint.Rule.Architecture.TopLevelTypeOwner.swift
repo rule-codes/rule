@@ -14,7 +14,7 @@ extension Lint.Rule {
             controls: architectureTopLevelTypeOwnerControls(in: repository),
             observe: { source, severity in
                 guard let repository, (repository.layer ?? .control) != .control,
-                    let target = manifestSourceTarget(ofPath: source.file.filePath),
+                    let target = manifestSourceTarget(ofPath: source.file.name.path),
                     !target.hasSuffix("Test Support"),
                     !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
                 else {
@@ -237,12 +237,7 @@ internal final class ArchitectureTopLevelTypeOwnerVisitor: SyntaxVisitor {
             let location = converter.location(for: declared.name.positionAfterSkippingLeadingTrivia)
             matches.append(
                 Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.fileID,
-                        filePath: source.filePath,
-                        line: location.line,
-                        column: location.column
-                    ),
+                    location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "top level type owner",
                     message: "[top level type owner] [ARCH-ONE-TYPE]: a public top-level type `X` is declared only "

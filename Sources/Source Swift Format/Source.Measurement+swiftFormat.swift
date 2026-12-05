@@ -142,12 +142,7 @@ private func sourceSwiftFormatFinding(
     return Source.Finding(
         rule: rule,
         diagnostic: .init(
-            location: .init(
-                fileID: file,
-                filePath: file,
-                line: lineNumber,
-                column: column
-            ),
+            location: .init(fileID: file, filePath: file, line: Text.Line.Number(UInt(lineNumber)), column: Text.Line.Column(_unchecked: Cardinal(UInt(column)))),
             severity: .error,
             identifier: token,
             message: detail
@@ -201,7 +196,7 @@ private func sourceSwiftFormatIdentity(_ finding: Source.Finding) -> Swift.Strin
     return [
         finding.rule.engine.token,
         finding.rule.token,
-        location.filePath ?? location.fileID,
+        location.file.path ?? location.file.id,
         location.line.description,
         location.column.description,
         finding.diagnostic.identifier,

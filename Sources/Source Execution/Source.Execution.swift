@@ -80,7 +80,7 @@ extension Source {
             switch measurement.verdict {
             case .findings(let findings):
                 reported = findings
-                let kept = findings.filter { governed($0.diagnostic.location.filePath) }
+                let kept = findings.filter { governed($0.diagnostic.location.file.path) }
                 verdict = kept.isEmpty ? .clean : .findings(kept)
             case .clean:
                 reported = []
@@ -115,7 +115,7 @@ extension Source {
                 case .findings(let count): expected = count
                 }
                 let actual = reported.count {
-                    $0.rule == control.predicate && $0.diagnostic.location.filePath == declaration.path
+                    $0.rule == control.predicate && $0.diagnostic.location.file.path == declaration.path
                 }
                 return .init(
                     identity: control.identity,
@@ -140,7 +140,7 @@ extension Source {
                 applicableRules: applicableRules,
                 files: measurement.files.filter { governed($0) },
                 observations: observations,
-                suppressions: measurement.suppressions.filter { governed($0.diagnostic.location.filePath) },
+                suppressions: measurement.suppressions.filter { governed($0.diagnostic.location.file.path) },
                 repairs: measurement.repairs.filter { governed($0.file) },
                 controls: measurement.controls + evidence,
                 verdict: verdict
@@ -205,7 +205,7 @@ extension Source {
                 if case .findings(let findings) = measurement.verdict {
                     verdict = .findings(
                         findings.map { finding in
-                            guard let file = finding.diagnostic.location.filePath,
+                            guard let file = finding.diagnostic.location.file.path,
                                 repairable.contains(file)
                             else { return finding }
                             return .init(

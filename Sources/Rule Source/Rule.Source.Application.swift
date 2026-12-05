@@ -100,7 +100,7 @@ extension Rule.Source.Application {
             return .init(rewritten: [], declined: declined.map { .init(file: $0.key, reason: $0.value) })
         }
 
-        let scratch = preparation.directory[directory: "repair"]
+        let scratch = preparation.directory[directory: File.Path.Component(unchecked: "repair")]
         defer {
             do throws(File.System.Delete.Error) {
                 if scratch.stat.exists { try scratch.delete.recursive() }
@@ -157,7 +157,7 @@ extension Rule.Source.Application {
             controls: measured.controls,
             verdict: .findings(
                 findings.map { finding in
-                    guard let file = finding.diagnostic.location.filePath, file.hasPrefix(prefix),
+                    guard let file = finding.diagnostic.location.file.path, file.hasPrefix(prefix),
                         proposed[Swift.String(file.dropFirst(prefix.count))] != nil
                     else { return finding }
                     return .init(rule: finding.rule, diagnostic: finding.diagnostic, repair: .automatic)
@@ -265,8 +265,8 @@ extension Rule.Source.Application {
                 rule: finding.rule,
                 diagnostic: .init(
                     location: .init(
-                        fileID: moved(location.fileID),
-                        filePath: location.filePath.map(moved),
+                        fileID: moved(location.file.id),
+                        filePath: location.file.path.map(moved),
                         line: location.line,
                         column: location.column
                     ),
@@ -316,7 +316,7 @@ extension Rule.Source.Application {
         guard case .findings(let findings) = measurement.verdict else { return [] }
         return Swift.Set(
             findings.compactMap { finding in
-                guard let file = finding.diagnostic.location.filePath, file.hasPrefix(prefix) else { return nil }
+                guard let file = finding.diagnostic.location.file.path, file.hasPrefix(prefix) else { return nil }
                 return Swift.String(file.dropFirst(prefix.count))
             }
         )
@@ -355,7 +355,7 @@ extension Rule.Source.Application {
             case .success(let file):
                 do throws(File.System.Create.Directory.Error) {
                     if let parent = file.path.parent {
-                        try File.System.Create.Directory.create(at: parent, createIntermediates: true)
+                        try File.System.Create.Directory.create(at: parent, intermediates: true ? .created : .required)
                     }
                 } catch {
                     return .failure(.init(code: "write", detail: "\(path): \(error)"))
@@ -400,7 +400,7 @@ extension Rule.Source.Application {
                 case (.success(let source), .success(let destination)):
                     do throws(File.System.Create.Directory.Error) {
                         if let parent = destination.path.parent {
-                            try File.System.Create.Directory.create(at: parent, createIntermediates: true)
+                            try File.System.Create.Directory.create(at: parent, intermediates: true ? .created : .required)
                         }
                     } catch {
                         return .failure(.init(code: "move", detail: "\(to): \(error)"))

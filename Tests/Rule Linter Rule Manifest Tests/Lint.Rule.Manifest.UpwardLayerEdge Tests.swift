@@ -26,7 +26,7 @@ extension `Lint.Rule Tests`.`upward layer edge Tests` {
             checkouts: [Swift::String: Swift::String] = [:],
             siblings: [Swift::String: Swift::String] = [:]
         ) throws {
-            folder = try Lint.Source.Fixture.temporaryRoot(prefix: "upward-layer-edge-tests-")
+            folder = try Lint.Source.Fixture.temporary(prefix: "upward-layer-edge-tests-")
             let manifest = "let package = Package(name: \"owner\", dependencies: ["
                 + urls.map { ".package(url: \"\($0)\", branch: \"main\")" }.joined(separator: ", ")
                 + "])"

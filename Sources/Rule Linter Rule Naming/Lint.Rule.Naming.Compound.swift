@@ -109,7 +109,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard !namingIsPackageManifest(source.file.filePath) else { return [] }
+            guard !namingIsPackageManifest(source.file.name.path) else { return [] }
             let visitor = NamingCompoundVisitor(
                 source: source.file,
                 severity: severity,
@@ -309,7 +309,7 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
                 if conformances.contains(where: { !namingCompoundUnnamedRequirementProtocols.contains($0) }) {
                     return true
                 }
-                return index.witnessesRequirement(named: name, on: decl.extendedType.trimmedDescription)
+                return index.witnesses(requirement: name, on: decl.extendedType.trimmedDescription)
             }
             let owner: Swift::String? =
                 if let decl = candidate.as(StructDeclSyntax.self) {
@@ -323,7 +323,7 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
                 } else {
                     nil
                 }
-            if let owner { return index.witnessesRequirement(named: name, on: owner) }
+            if let owner { return index.witnesses(requirement: name, on: owner) }
             if candidate.is(ProtocolDeclSyntax.self) { return false }
             current = candidate.parent
         }
@@ -516,12 +516,7 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         let location = converter.location(for: position)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "compound identifier",
                 message: reason.message

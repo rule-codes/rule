@@ -26,9 +26,9 @@ extension Rule.Source.Acquisition {
                 throw .filesystem("cannot inspect local source tool permissions: \(error)")
             }
             guard
-                sourcePermissions.contains(.ownerExecute)
-                    || sourcePermissions.contains(.groupExecute)
-                    || sourcePermissions.contains(.otherExecute)
+                sourcePermissions.contains(.owner.execute)
+                    || sourcePermissions.contains(.group.execute)
+                    || sourcePermissions.contains(.other.execute)
             else {
                 throw .configuration("local source tool is not executable")
             }
@@ -46,10 +46,7 @@ extension Rule.Source.Acquisition {
         }
 
         do throws(File.System.Create.Directory.Error) {
-            try File.System.Create.Directory.create(
-                at: directory.path,
-                createIntermediates: true
-            )
+            try File.System.Create.Directory.create(at: directory.path, intermediates: true ? .created : .required)
         } catch {
             throw .filesystem("cannot create source asset directory \(directory): \(error)")
         }
@@ -123,10 +120,7 @@ extension Rule.Source.Acquisition {
         }
 
         do throws(File.System.Create.Directory.Error) {
-            try File.System.Create.Directory.create(
-                at: directory.path,
-                createIntermediates: true
-            )
+            try File.System.Create.Directory.create(at: directory.path, intermediates: true ? .created : .required)
         } catch {
             throw .filesystem("cannot create source asset directory \(directory): \(error)")
         }
@@ -292,7 +286,7 @@ extension Rule.Source.Acquisition {
                 "source archive \(archive) hashes to \(actualArchive.hex), expected \(archiveDigest.hex)"
             )
         }
-        let extracted = temporary[directory: "contents"]
+        let extracted = temporary[directory: File.Path.Component(unchecked: "contents")]
         do throws(Either<Kernel.Thread.Pool.Error, File.System.Create.Directory.Error>) {
             try await extracted.create.recursive(on: .shared)
         } catch {
@@ -454,7 +448,7 @@ extension Rule.Source.Acquisition {
     }
 
     private static func permissions(executable: Swift.Bool, file: File) throws(Rule.Error) {
-        let permissions: File.System.Metadata.Permissions = executable ? .executable : .defaultFile
+        let permissions: File.System.Metadata.Permissions = executable ? .executable : .default.file
         do throws(File.System.Metadata.Permissions.Error) {
             try File.System.Metadata.Permissions.set(permissions, at: file.path)
         } catch { throw .filesystem("cannot set source asset permissions for \(file): \(error)") }

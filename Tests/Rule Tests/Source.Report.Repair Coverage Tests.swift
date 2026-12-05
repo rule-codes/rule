@@ -455,7 +455,7 @@ func `A formatter diagnostic for a file with a colon of its own is a finding`() 
         Issue.record("expected formatter findings, got \(measurement.verdict)")
         return
     }
-    #expect(findings.map(\.diagnostic.location.filePath) == ["\(root)/Sources/A.swift"])
+    #expect(findings.map(\.diagnostic.location.file.path) == ["\(root)/Sources/A.swift"])
     #expect(findings.map(\.diagnostic.location.line) == [3])
 }
 

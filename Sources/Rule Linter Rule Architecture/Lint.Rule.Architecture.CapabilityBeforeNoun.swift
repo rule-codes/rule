@@ -14,7 +14,7 @@ extension Lint.Rule {
             suppression: .both,
             controls: architectureCapabilityBeforeNounControls(in: repository),
             observe: { source, severity in
-                guard let target = manifestSourceTarget(ofPath: source.file.filePath),
+                guard let target = manifestSourceTarget(ofPath: source.file.name.path),
                     !target.hasSuffix("Test Support"),
                     !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
                 else {
@@ -235,12 +235,7 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
         let location = converter.location(for: position)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "capability before noun",
                 message: message

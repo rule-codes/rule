@@ -49,7 +49,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard concurrencyIsSourceFile(source.file.filePath),
+            guard concurrencyIsSourceFile(source.file.name.path),
                 !concurrencyIsExecutable(source.path.underlying, tree: source.tree, index: source.index)
             else { return [] }
             let visitor = ConcurrencyDiscardedTaskVisitor(viewMode: .sourceAccurate)

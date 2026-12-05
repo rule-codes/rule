@@ -166,7 +166,7 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
     /// associated types. That protocol's associated types are unknown here, so a typealias on `type` may be the
     /// witness of one, as `typealias Value = Agent.Sessions` is for a `Witness.Key`.
     private func conformsToProtocolDeclaredElsewhere(_ type: Swift::String) -> Swift::Bool {
-        index.reachableProtocols(of: type).contains { name in
+        index.protocols(reachableFrom: type).contains { name in
             index.associatedTypes[name] == nil && !Self.standardWithoutAssociatedTypes.contains(name)
         }
     }
@@ -300,7 +300,7 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
             return .visitChildren
         }
         if let owner = enclosingTypeName(of: Syntax(node)),
-            index.witnessesAssociatedType(named: lhsName, on: owner)
+            index.witnesses(associatedType: lhsName, on: owner)
                 || conformsToProtocolDeclaredElsewhere(owner)
         {
             return .visitChildren
@@ -319,12 +319,7 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         )
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "unification typealias",
                 message: namingUnificationTypealiasMessage

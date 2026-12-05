@@ -179,7 +179,7 @@ private func sourceLinterMeasurement(
     )
     let findingKeys = Swift.Set(
         (findings + suppressions).map {
-            ($0.diagnostic.location.filePath ?? $0.diagnostic.location.fileID)
+            ($0.diagnostic.location.file.path ?? $0.diagnostic.location.file.id)
                 + "\u{0}" + $0.rule.token
         }
     )
@@ -491,12 +491,7 @@ private func sourceLinterFindings(
             try Source.Finding(
                 rule: .init(engine: engine, token: token),
                 diagnostic: .init(
-                    location: .init(
-                        fileID: fileID,
-                        filePath: path,
-                        line: line,
-                        column: column
-                    ),
+                    location: .init(fileID: fileID, filePath: path, line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(column)))),
                     severity: severity,
                     identifier: token,
                     message: sourceLinterString(object["message"])

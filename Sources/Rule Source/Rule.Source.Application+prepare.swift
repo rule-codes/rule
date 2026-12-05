@@ -60,7 +60,7 @@ extension Rule.Source.Application {
             throw .filesystem("cannot create source profile directory \(directory): \(error)")
         }
 
-        let tools = shared ?? directory[directory: "tools"]
+        let tools = shared ?? directory[directory: File.Path.Component(unchecked: "tools")]
         let acquisition = Rule.Source.Acquisition(process: process)
         let swiftFormatAsset = try Self.engine("swift-format", policy: policy).executable
         let swiftFormatXcode = try await acquisition.application(for: swiftFormatAsset, given: xcodeApplication, under: tools)
@@ -170,9 +170,9 @@ extension Rule.Source.Application {
             verifiedProfiles: verifiedProfiles.sorted(),
             swiftFormatXcodeBuild: swiftFormatXcodeBuild
         )
-        let receipt = directory[file: "receipt.json"]
+        let receipt = directory[file: File.Path.Component(unchecked: "receipt.json")]
         do throws(Either<Kernel.Thread.Pool.Error, File.System.Write.Atomic.Error>) {
-            try await receipt.write.atomic(preparation.jsonString(sortKeys: true) + "\n", on: .shared)
+            try await receipt.write.atomic(preparation.json.serialize(keys: true ? .sorted : .preserved) + "\n", on: .shared)
         } catch { throw .filesystem("cannot write source preparation receipt \(receipt): \(error)") }
         return preparation
     }
@@ -245,10 +245,10 @@ extension Rule.Source.Application {
             throw .configuration("invalid source package path \(packageRoot)")
         }
         let root = File.Directory(path)
-        guard root[file: "Package.swift"].stat.isFile else {
+        guard root[file: File.Path.Component(unchecked: "Package.swift")].stat.isFile else {
             throw .configuration("source package manifest is missing at \(packageRoot)")
         }
-        return root[directory: ".source"]
+        return root[directory: File.Path.Component(unchecked: ".source")]
     }
 
     static func digest(

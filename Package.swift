@@ -431,6 +431,7 @@ let package = Package(
                 .target(name: "Source Report"),
                 .product(name: "Async Fanout", package: "async"),
                 .product(name: "Byte", package: "byte"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Command", package: "command"),
                 .product(name: "Console", package: "console"),
                 .product(name: "Environment", package: "environment"),

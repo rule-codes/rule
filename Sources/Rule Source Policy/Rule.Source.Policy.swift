@@ -298,7 +298,7 @@ extension Rule.Source {
             ])
             return .init(
                 path: "source-linter-profile.json",
-                contents: document.serialize(pretty: false) + "\n",
+                contents: document.serialize(layout: false ? .indented : .compacted) + "\n",
                 schema: "swift-linter-profile:2"
             )
         }

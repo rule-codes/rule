@@ -10,7 +10,7 @@ extension Lint.Rule {
         identifier: Swift::String,
         findings: (ManifestGraph) -> [(position: AbsolutePosition, message: Swift::String)]?
     ) -> Lint.Rule.Observation {
-        guard manifestIsPackageManifest(source.file.filePath, path: source.path.underlying, text: source.tree.description)
+        guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description)
         else {
             return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
         }
@@ -23,12 +23,7 @@ extension Lint.Rule {
         let records = found.map { finding in
             let location = source.converter.location(for: finding.position)
             return Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.file.fileID,
-                    filePath: source.file.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: identifier,
                 message: finding.message

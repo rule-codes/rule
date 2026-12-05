@@ -91,7 +91,7 @@ extension Rule.Application.Shader {
         } catch {
             throw .filesystem("cannot resolve the current directory: \(error)")
         }
-        guard File.Directory(root)[file: "Package.swift"].stat.isFile else {
+        guard File.Directory(root)[file: File.Path.Component(unchecked: "Package.swift")].stat.isFile else {
             throw .configuration("run it in a package directory; \(root) has no Package.swift")
         }
         let package = Rule_Model::Rule.Shader.Package(root: root, toolchain: try Self.toolchain())

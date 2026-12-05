@@ -214,7 +214,7 @@ internal func namingPathGrammarFindings(
     words: Swift::Set<Swift::String>,
     scope: NamingPathGrammarScope
 ) -> [Diagnostic.Record] {
-    let path = source.filePath
+    let path = source.name.path
     let parts = path.split(separator: "/", omittingEmptySubsequences: true).map(Swift::String.init)
     guard parts.count >= 2 else { return [] }
     guard let rootIndex = parts.firstIndex(where: { $0 == "Sources" || $0 == "Tests" })
@@ -228,8 +228,8 @@ internal func namingPathGrammarFindings(
         records.append(
             Diagnostic.Record(
                 location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
+                    fileID: source.name.id,
+                    filePath: source.name.path,
                     line: 1,
                     column: 1
                 ),

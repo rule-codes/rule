@@ -49,7 +49,7 @@ extension Rule.Repository.Policy.Manifest {
         for document in documents {
             let code = Package.Manifest.Source.code(in: document.source)
             for clause in Package.Manifest.Clause.all(in: code) {
-                guard let path = clause.declaredPath, !path.hasPrefix("/") else { continue }
+                guard let path = clause.declared.path, !path.hasPrefix("/") else { continue }
                 paths.append(Self.joined(directory, path))
             }
         }

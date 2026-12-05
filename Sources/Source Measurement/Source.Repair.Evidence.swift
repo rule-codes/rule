@@ -22,7 +22,7 @@ extension Source.Repair.Evidence {
         var evidence: [Self] = []
         for finding in findings {
             guard case .unavailable(let reason) = finding.repair,
-                let file = finding.diagnostic.location.filePath,
+                let file = finding.diagnostic.location.file.path,
                 keys.insert(file + "\u{0}" + finding.rule.engine.token + "\u{0}" + finding.rule.token)
                     .inserted
             else { continue }

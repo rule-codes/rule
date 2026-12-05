@@ -41,7 +41,7 @@ extension Source.Engine.Driver {
                 }
                 var edits: [Source.Repair.Proposal.Edit] = []
                 var refusals: [Source.Reason] = []
-                for file in Set(findings.compactMap(\.diagnostic.location.filePath)).sorted() {
+                for file in Set(findings.compactMap(\.diagnostic.location.file.path)).sorted() {
                     let repair = await process.run(
                         profile.executable,
                         ["format", "--configuration", profile.configurationPath, file],

@@ -11,7 +11,7 @@ extension Source {
         }
 
         public var digest: Digest {
-            let bytes = jsonString(sortKeys: true).utf8.map(Byte.init(_:))
+            let bytes = json.serialize(keys: true ? .sorted : .preserved).utf8.map(Byte.init(_:))
             return Digest(NIST.FIPS.`180`.`4`.SHA256.digest(bytes).hex)
         }
 

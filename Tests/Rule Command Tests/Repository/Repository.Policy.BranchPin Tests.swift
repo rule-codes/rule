@@ -35,7 +35,7 @@ struct `Repository Policy BranchPin Tests` {
 
     @Test
     func `only non-main Rule branches refuse`() {
-        let dependencies: [Package.Manifest.Dependency.SourceControl] = [
+        let dependencies: [Package.Manifest.Dependency.Repository] = [
             .init(
                 url: Package.Manifest.Dependency.Location("https://github.com/swift-foundations/swift-alpha.git")!,
                 branch: "feature/x",

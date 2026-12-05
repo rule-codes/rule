@@ -92,12 +92,7 @@ internal final class MemoryNonisolatedUnsafeInvariantVisitor: SyntaxVisitor {
         )
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "nonisolated unsafe without invariant",
                 message: memoryNonisolatedUnsafeInvariantMessage

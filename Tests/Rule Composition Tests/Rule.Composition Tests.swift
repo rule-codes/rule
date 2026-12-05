@@ -166,12 +166,12 @@ extension `Rule.Composition Tests`.Test.Unit {
             detail: "a test fails: \"x\"",
             tests: 12
         )
-        let line = result.jsonString()
+        let line = result.json.serialize()
         #expect(line == #"{"name":"optics","sha":"0123abcd","platform":"linux","state":"red","detail":"a test fails: \"x\"","tests":12}"#)
         #expect(try Rule.Composition.Result(jsonString: line) == result)
         var untested = result
         untested.tests = nil
-        #expect(untested.jsonString().hasSuffix(#""tests":null}"#))
+        #expect(untested.json.serialize().hasSuffix(#""tests":null}"#))
     }
 
     @Test func `the number of tests adds Swift Testing's last count and XCTest's`() {
@@ -284,7 +284,7 @@ extension `Rule.Composition Tests`.Test.Unit {
         let only = Rule.Composition.Plan(nodes: nodes, budget: 40, tested: ["c"], prefix: "macos")
         #expect(only.parts == [.init(id: "macos-1", tested: ["c"], members: ["a", "c"], files: 120)])
         #expect(
-            only.json.jsonString()
+            only.json.json.serialize()
                 == #"{"parts":[{"id":"macos-1","tested":["c"],"members":["a","c"],"files":120}]}"#
         )
     }

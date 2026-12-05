@@ -5,9 +5,9 @@ public import Package_Manager
 extension Rule.Repository.Policy.Manifest {
     /// Source-control dependency facts across every root manifest, in
     /// document order.
-    public var dependencies: [Package.Manifest.Dependency.SourceControl] {
+    public var dependencies: [Package.Manifest.Dependency.Repository] {
         documents.flatMap { document in
-            Package.Manifest.Dependency.SourceControl.all(
+            Package.Manifest.Dependency.Repository.all(
                 in: document.source,
                 document: document.name
             )

@@ -63,8 +63,8 @@ extension Lint.Rule {
             let findings = Lint.Rule.Markdown.stray(source.index.documents, packages: source.index.packages).map { document in
                 Diagnostic.Record(
                     location: Source.Location(
-                        fileID: source.file.fileID,
-                        filePath: source.file.filePath,
+                        fileID: source.file.name.id,
+                        filePath: source.file.name.path,
                         line: 1,
                         column: 1
                     ),

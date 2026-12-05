@@ -50,7 +50,7 @@ extension Lint.Rule {
                 source: source.file,
                 severity: severity,
                 converter: source.converter,
-                valueGenericTypes: types.names.union(source.index.valueGenericTypes)
+                valueGenericTypes: types.names.union(source.index.valueGenerics)
             )
             visitor.walk(source.tree)
             return visitor.matches
@@ -224,12 +224,7 @@ internal final class IdiomBoundedIndexVisitor: SyntaxVisitor {
             )
             matches.append(
                 Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.fileID,
-                        filePath: source.filePath,
-                        line: location.line,
-                        column: location.column
-                    ),
+                    location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "bounded index static capacity",
                     message: idiomBoundedIndexMessage

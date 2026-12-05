@@ -67,7 +67,7 @@ extension Rule.Source.Workspace {
         do throws(File.Path.Error) { root = File.Directory(try .init(rootPath)) } catch {
             throw .configuration("invalid source member path \(rootPath)")
         }
-        guard root[file: "Package.swift"].stat.isFile else {
+        guard root[file: File.Path.Component(unchecked: "Package.swift")].stat.isFile else {
             throw .configuration("source member manifest is missing at \(rootPath)")
         }
         let rootCanonical: File.Path

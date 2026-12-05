@@ -63,7 +63,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.filePath, path: source.path.underlying, text: source.tree.description) else {
+            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(
                     findings: [],
                     coverage: .measured,
@@ -80,8 +80,8 @@ extension Lint.Rule {
             }
 
             let location = Source.Location(
-                fileID: source.file.fileID,
-                filePath: source.file.filePath,
+                fileID: source.file.name.id,
+                filePath: source.file.name.path,
                 line: 1,
                 column: 1
             )

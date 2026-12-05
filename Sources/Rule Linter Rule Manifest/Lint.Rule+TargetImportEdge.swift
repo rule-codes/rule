@@ -65,7 +65,7 @@ package func packageTargetImportEdgeFindings(
     let runPath = Swift::String(describing: source.path)
     guard runPath == "Package.swift" || runPath.hasSuffix("/Package.swift") else { return [] }
 
-    let filePath = source.file.filePath
+    let filePath = source.file.name.path
     guard filePath.hasSuffix("/Package.swift") else { return [] }
     let root = Swift::String(filePath.dropLast("/Package.swift".count))
     guard Lint.Scope.File.isDirectory(root) else { return [] }
@@ -157,7 +157,7 @@ package func packageTargetImportEdgeFindings(
         } catch {
             continue
         }
-        for swiftFile in Lint.Scope.File.swiftFiles(under: sources) {
+        for swiftFile in Lint.Scope.File.sources(under: sources) {
             guard let text = Lint.Scope.File.text(at: swiftFile) else { continue }
             let tree = Parser.parse(source: text)
             let converter = SourceLocationConverter(fileName: swiftFile, tree: tree)
@@ -184,12 +184,7 @@ package func packageTargetImportEdgeFindings(
             let location = source.converter.location(for: target.namePosition)
             records.append(
                 Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.fileID,
-                        filePath: source.file.filePath,
-                        line: location.line,
-                        column: location.column
-                    ),
+                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "target import edge",
                     message: "[target import edge]: \(relative):\(line): target "

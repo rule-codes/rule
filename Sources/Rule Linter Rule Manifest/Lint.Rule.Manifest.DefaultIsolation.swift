@@ -34,7 +34,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.filePath, path: source.path.underlying, text: source.tree.description) else {
+            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let visitor = ManifestDefaultIsolationVisitor(viewMode: .sourceAccurate)
@@ -42,12 +42,7 @@ extension Lint.Rule {
             let findings = visitor.settings.filter { visitor.reachesLibrary($0) }.map { setting in
                 let location = source.converter.location(for: setting.positionAfterSkippingLeadingTrivia)
                 return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.fileID,
-                        filePath: source.file.filePath,
-                        line: location.line,
-                        column: location.column
-                    ),
+                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "default isolation",
                     message: "[default isolation]: `.defaultIsolation(MainActor.self)` makes every declaration of a "

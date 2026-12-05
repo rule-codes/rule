@@ -120,7 +120,7 @@ extension Rule.Application.Lint {
         } catch {
             throw .filesystem("cannot resolve the current directory: \(error)")
         }
-        guard File.Directory(root)[file: "Package.swift"].stat.isFile else {
+        guard File.Directory(root)[file: File.Path.Component(unchecked: "Package.swift")].stat.isFile else {
             throw .configuration("run it in a package directory; \(root) has no Package.swift")
         }
         let git = Git.Client()
@@ -199,7 +199,7 @@ extension Rule.Application.Lint {
             bundle: bundle,
             preparation: preparation
         )
-        let bytes = measured.jsonString(sortKeys: true)
+        let bytes = measured.json.serialize(keys: true ? .sorted : .preserved)
         let parsed: Source_Report::Source.Report
         do throws(JSON.Error) {
             parsed = try .init(jsonString: bytes)
@@ -313,7 +313,7 @@ extension Rule.Application.Lint {
             guard case .findings(let found) = measurement.verdict else { continue }
             for finding in found {
                 let diagnostic = finding.diagnostic
-                let file = relative(diagnostic.location.filePath ?? diagnostic.location.fileID)
+                let file = relative(diagnostic.location.file.path ?? diagnostic.location.file.id)
                 switch diagnostic.severity {
                 case .error: counts.errors += 1
                 case .warning: counts.warnings += 1

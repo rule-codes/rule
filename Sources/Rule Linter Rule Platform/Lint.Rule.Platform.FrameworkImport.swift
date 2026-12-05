@@ -64,12 +64,7 @@ extension Lint.Rule {
                     let location = source.converter.location(for: node.positionAfterSkippingLeadingTrivia)
                     findings.append(
                         Diagnostic.Record(
-                            location: Source.Location(
-                                fileID: source.file.fileID,
-                                filePath: source.file.filePath,
-                                line: location.line,
-                                column: location.column
-                            ),
+                            location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                             severity: severity,
                             identifier: "platform framework import",
                             message: "[platform framework import] [I2]: a platform framework is imported only in the "

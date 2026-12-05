@@ -84,6 +84,6 @@ extension Rule.Source.Policy {
             ("fileScopedDeclarationPrivacy", JSON.object([("accessLevel", "private")])),
             ("rules", JSON.object(rules.map { ($0.0, JSON(booleanLiteral: $0.1)) })),
         ])
-        return document.serialize(pretty: true) + "\n"
+        return document.serialize(layout: true ? .indented : .compacted) + "\n"
     }
 }

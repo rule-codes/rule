@@ -36,7 +36,7 @@ func `Rule source preparation round trips its parse receipt`() throws {
     )
 
     let decoded = try Rule.Source.Preparation(
-        jsonString: preparation.jsonString(sortKeys: true)
+        jsonString: preparation.json.serialize(keys: true ? .sorted : .preserved)
     )
 
     #expect(decoded.swiftFormatXcodeBuild == "27A9275")
@@ -76,7 +76,7 @@ func `Rule source preparation binds one exact package subject`() throws {
     )
 
     let decoded = try Rule.Source.Preparation(
-        jsonString: preparation.jsonString(sortKeys: true)
+        jsonString: preparation.json.serialize(keys: true ? .sorted : .preserved)
     )
 
     #expect(decoded.binding == binding)
@@ -106,7 +106,7 @@ func `Rule source preparation rejects receipts without a parse verdict`() throws
                 object.keys.sorted().compactMap { key in
                     object[key].map { (key, $0) }
                 }
-            ).jsonString(sortKeys: true)
+            ).json.serialize(keys: true ? .sorted : .preserved)
         )
     }
 }
@@ -296,7 +296,7 @@ func `Xcode source acquisition succeeds across build changes and records the obs
         verifiedProfiles: [],
         swiftFormatXcodeBuild: observed
     )
-    let decoded = try Rule.Source.Preparation(jsonString: preparation.jsonString(sortKeys: true))
+    let decoded = try Rule.Source.Preparation(jsonString: preparation.json.serialize(keys: true ? .sorted : .preserved))
     #expect(decoded.swiftFormatXcodeBuild == build)
     #expect(decoded.swiftFormatTool == digest)
 }
@@ -371,7 +371,7 @@ func `Local source linter snapshot is content addressed and omits its input path
         profiles: [:],
         verifiedProfiles: []
     )
-    let receipt = preparation.jsonString(sortKeys: true)
+    let receipt = preparation.json.serialize(keys: true ? .sorted : .preserved)
 
     #expect(snapshot.file.path.components.last?.string == "swift-linter-local-\(snapshot.digest.hex)")
     #expect(try MainFixtureFiles.readBytes(snapshot.file.description) == Array("local-linter".utf8))

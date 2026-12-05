@@ -3,7 +3,7 @@ public import Package_Manager
 
 extension Rule.Repository.Policy.BranchPin {
     public static func findings(
-        in dependencies: [Package.Manifest.Dependency.SourceControl],
+        in dependencies: [Package.Manifest.Dependency.Repository],
         organizations: Swift.Set<Swift.String>
     ) -> [Finding] {
         dependencies.compactMap { dependency in

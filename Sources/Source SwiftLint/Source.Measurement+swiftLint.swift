@@ -153,12 +153,7 @@ private func sourceSwiftLintMeasurement(
             .init(
                 rule: .init(engine: engine, token: token),
                 diagnostic: .init(
-                    location: .init(
-                        fileID: file,
-                        filePath: file,
-                        line: line,
-                        column: column
-                    ),
+                    location: .init(fileID: file, filePath: file, line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(column)))),
                     severity: severity,
                     identifier: token,
                     message: message
@@ -175,8 +170,8 @@ private func sourceSwiftLintMeasurement(
     findings.sort {
         let left = $0.diagnostic.location
         let right = $1.diagnostic.location
-        return (left.filePath ?? left.fileID, left.line, left.column, $0.rule.token)
-            < (right.filePath ?? right.fileID, right.line, right.column, $1.rule.token)
+        return (left.file.path ?? left.file.id, left.line, left.column, $0.rule.token)
+            < (right.file.path ?? right.file.id, right.line, right.column, $1.rule.token)
     }
 
     let expectedStatus: Swift.Int32 = findings.contains { $0.diagnostic.severity == .error } ? 2 : 0

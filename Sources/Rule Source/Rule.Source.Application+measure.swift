@@ -100,7 +100,7 @@ extension Rule.Source.Application {
         }
         let measuredBySubject: [[Source_Measurement::Source.Measurement]] = await Async.Fanout(
             jobs: jobs ?? 1
-        ).mapAsync(entries) { entry in
+        ).map(entries) { entry in
             let subject = entry.subject
             let bundle = entry.bundle
             let rules = Rule.Source.Profile(policy: policy).rules(for: bundle)
@@ -162,7 +162,7 @@ extension Rule.Source.Application {
                     measurement.demotingFindings { finding in
                         policy.reportsAsWarning(
                             identifier: finding.diagnostic.identifier,
-                            path: finding.diagnostic.location.filePath ?? finding.diagnostic.location.fileID,
+                            path: finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id,
                             root: subject.root
                         )
                     }

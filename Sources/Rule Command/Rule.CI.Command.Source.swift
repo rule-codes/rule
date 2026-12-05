@@ -166,7 +166,7 @@ extension Rule.CI.Command {
                 jobs: jobs,
                 preparation: preparation
             )
-            let bytes = measured.jsonString(sortKeys: true)
+            let bytes = measured.json.serialize(keys: true ? .sorted : .preserved)
             let report: Source_Report::Source.Report
             do throws(JSON.Error) {
                 report = try .init(jsonString: bytes)
@@ -182,7 +182,7 @@ extension Rule.CI.Command {
                     counts: Ratchet.counts(report),
                     bundle: bundle,
                     xcodeApplication: xcodeApplication.isEmpty ? nil : xcodeApplication,
-                    tools: try Rule.Source.Application.artifactDirectory(packageRoot: root)[directory: "tools"],
+                    tools: try Rule.Source.Application.artifactDirectory(packageRoot: root)[directory: File.Path.Component(unchecked: "tools")],
                     linter: linter
                 )
             }
@@ -288,7 +288,7 @@ extension Rule.CI.Command.Source {
                 let diagnostic = finding.diagnostic
                 let location = diagnostic.location
                 findings.append(
-                    "\(location.filePath ?? location.fileID):\(location.line):\(location.column): "
+                    "\(location.file.path ?? location.file.id):\(location.line):\(location.column): "
                         + "\(diagnostic.severity): [\(measurement.engine.token) \(finding.rule.token)] "
                         + diagnostic.message
                 )

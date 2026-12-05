@@ -57,7 +57,7 @@ private func sourcePackageFixture() throws -> (root: Swift.String, revision: Swi
     try MainFixtureFiles.write("public enum Example {}\n", toURLPath: MainFixtureFiles.join(root, "Sources/Example.swift"))
     let git = Git.Client()
     let directory = try File.Path(root)
-    try git.initialize(at: directory, bare: false)
+    try git.initialize(at: directory, worktree: false ? .omitted : .created)
     try sourceGit(["config", "user.email", "workspace@swift.institute"], temporaryName: rootName)
     try sourceGit(["config", "user.name", "Rule Tests"], temporaryName: rootName)
     try sourceGit(["add", "Package.swift", "Sources/Example.swift"], temporaryName: rootName)

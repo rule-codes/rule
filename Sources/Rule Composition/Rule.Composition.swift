@@ -68,8 +68,8 @@ extension Rule {
 
         /// The first two members, in the order of their names, that declare a target of one name that is not a
         /// test target: the one that stays, the one that leaves, and the name.
-        static func clash(in members: [Member]) -> (kept: Package.Name, folded: Package.Name, target: Target.Name)? {
-            var owners: [Target.Name: Package.Name] = [:]
+        static func clash(in members: [Member]) -> (kept: Package.Name, folded: Package.Name, target: Package.Target.Name)? {
+            var owners: [Package.Target.Name: Package.Name] = [:]
             for member in members {
                 for target in member.manifest.targets where target.kind != .test {
                     guard let owner = owners[target.name] else {
@@ -85,7 +85,7 @@ extension Rule {
 
         /// Of two members that declare one target, the one that is folded into the other. `later` follows `earlier`
         /// in the order of names.
-        static func folded(_ earlier: Package.Name, _ later: Package.Name, target: Target.Name) -> Package.Name {
+        static func folded(_ earlier: Package.Name, _ later: Package.Name, target: Package.Target.Name) -> Package.Name {
             let (a, b) = ("\(earlier)", "\(later)")
             if b.hasPrefix(a + "-") { return later }
             if a.hasPrefix(b + "-") { return earlier }
@@ -190,7 +190,7 @@ extension Rule.Composition {
 
     /// For each platform a member states, the highest of the versions the members state: a package cannot depend
     /// on one that needs a later version than its own.
-    public var platforms: [Package.SupportedPlatform] {
+    public var platforms: [Package.Platform.Deployment] {
         var highest: [Package.Platform: Version.Tools] = [:]
         for member in members {
             for stated in member.manifest.platforms ?? [] {
@@ -203,7 +203,7 @@ extension Rule.Composition {
         }
     }
 
-    private static func product(_ product: Product.Name, of member: Member) -> Swift.String {
+    private static func product(_ product: Package.Product.Name, of member: Member) -> Swift.String {
         "                .product(name: \(literal("\(product)")), package: \(literal("\(member.name)"))),\n"
     }
 
@@ -226,8 +226,8 @@ extension Rule.Composition {
 
 extension Rule.Composition {
     /// The test targets of a member whose name another member's target has too, in the order of their names.
-    public func renamed(in member: Member) -> [Target.Name] {
-        var others: Swift.Set<Target.Name> = []
+    public func renamed(in member: Member) -> [Package.Target.Name] {
+        var others: Swift.Set<Package.Target.Name> = []
         for other in members where other.name != member.name {
             others.formUnion(other.manifest.targets.map(\.name))
         }
@@ -417,7 +417,7 @@ extension Rule.Composition {
             let path = try Self.path("\(root)/\(stale)")
             guard File.System.Stat.exists(at: path) else { continue }
             do throws(File.System.Delete.Error) {
-                try File.System.Delete.delete(at: path, recursive: true)
+                try File.System.Delete.delete(at: path, contents: true ? .deleted : .kept)
             } catch {
                 throw .filesystem("cannot remove \(path): \(error)")
             }

@@ -23,14 +23,14 @@ extension Lint.Rule {
             controls: architectureFoundationTypeControls(interfaces: interfaces, delegates: delegates),
             observe: Lint.Rule.measured { source, severity in
                 guard
-                    !architectureFoundationTypeIsInsideFoundationIntegrationTarget(source.file.filePath)
+                    !architectureFoundationTypeIsInsideFoundationIntegrationTarget(source.file.name.path)
                 else {
                     return []
                 }
-                guard !architectureFoundationTypeIsOutsideMainTarget(source.file.filePath) else {
+                guard !architectureFoundationTypeIsOutsideMainTarget(source.file.name.path) else {
                     return []
                 }
-                guard !architectureFoundationTypeIsPackageManifest(source.file.filePath) else {
+                guard !architectureFoundationTypeIsPackageManifest(source.file.name.path) else {
                     return []
                 }
                 let visitor = ArchitectureFoundationTypeVisitor(
@@ -241,12 +241,7 @@ internal final class ArchitectureFoundationTypeVisitor: SyntaxVisitor {
         let location = converter.location(for: position)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "architecture foundation type",
                 message: architectureFoundationTypeMessage

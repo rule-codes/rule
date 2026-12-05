@@ -85,7 +85,7 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if manifestLicenseIsUpstream(source.index.license) { return [] }
-            let path = source.file.filePath
+            let path = source.file.name.path
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
                 return []
             }
@@ -136,12 +136,7 @@ private func structureExtensionFileNamingFindings(
     func record(_ message: Swift::String) -> [Diagnostic.Record] {
         [
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "extension file naming",
                 message: message

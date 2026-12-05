@@ -40,7 +40,7 @@ extension ManifestPackageSources {
     /// `./Sources/…`; then the package is the working directory.
     package static func of(_ source: borrowing Lint.Source.Parsed) -> Self? {
         if let root = Lint.Scope.File.root(of: source) { return of(root: root) }
-        let file = Swift::String(source.file.filePath.map { $0 == "\\" ? "/" : $0 })
+        let file = Swift::String(source.file.name.path.map { $0 == "\\" ? "/" : $0 })
         let relative = relative(source)
         guard file.hasPrefix("./"), !relative.isEmpty, file.hasSuffix("/" + relative) else { return nil }
         let root = Swift::String(file.dropLast(relative.count + 1))
@@ -56,7 +56,7 @@ extension ManifestPackageSources {
         var facts: [Swift::String: ManifestSourceFacts] = [:]
         for target in graph.targets where target.kind != .test && target.kind != .other {
             guard let directory = try? File.Directory(validating: root + "/" + target.directory) else { continue }
-            let paths = Lint.Scope.File.swiftFiles(under: directory).map { path in
+            let paths = Lint.Scope.File.sources(under: directory).map { path in
                 Swift::String(Swift::String(path.map { $0 == "\\" ? "/" : $0 }).dropFirst(root.count + 1))
             }
             files[target.name] = paths

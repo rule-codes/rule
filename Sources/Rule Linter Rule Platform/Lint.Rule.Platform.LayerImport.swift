@@ -74,16 +74,16 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard !platformLayerImportIsInsidePlatformStackPackage(source.file.filePath) else {
+            guard !platformLayerImportIsInsidePlatformStackPackage(source.file.name.path) else {
                 return []
             }
-            guard !platformLayerImportIsOutsideMainTarget(source.file.filePath) else {
+            guard !platformLayerImportIsOutsideMainTarget(source.file.name.path) else {
                 return []
             }
-            guard !platformLayerImportIsPackageManifest(source.file.filePath) else {
+            guard !platformLayerImportIsPackageManifest(source.file.name.path) else {
                 return []
             }
-            guard !platformLayerImportIsInsideHiddenDirectory(source.file.filePath) else {
+            guard !platformLayerImportIsInsideHiddenDirectory(source.file.name.path) else {
                 return []
             }
             let imports = PlatformLayerImportCollector(viewMode: .sourceAccurate)
@@ -271,12 +271,7 @@ internal final class PlatformLayerImportVisitor: SyntaxVisitor {
         let location = converter.location(for: node.path.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "platform layer import",
                 message: platformLayerImportMessage

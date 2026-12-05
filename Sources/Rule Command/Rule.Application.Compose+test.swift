@@ -37,7 +37,7 @@ extension Rule.Application.Compose {
         let earlier = try Self.path(logs)
         if File.System.Stat.exists(at: earlier) {
             do throws(File.System.Delete.Error) {
-                try File.System.Delete.delete(at: earlier, recursive: true)
+                try File.System.Delete.delete(at: earlier, contents: true ? .deleted : .kept)
             } catch {
                 throw .filesystem("cannot remove the logs of an earlier run, \(logs): \(error)")
             }
@@ -200,7 +200,7 @@ extension Rule.Application.Compose {
     static func record(_ results: [Rule_Model::Rule.Composition.Result], in directory: File.Directory) throws(Rule_Model::Rule.Error) {
         var lines = ""
         for result in results {
-            lines += result.jsonString() + "\n"
+            lines += result.json.serialize() + "\n"
             let tests = result.tests.map { ", \($0) tests" } ?? ""
             print("\(result.name): \(result.state.rawValue)\(tests): \(result.detail)")
         }

@@ -47,8 +47,8 @@ extension Lint.Rule {
                 let file = source.file
                 let bounds = found.map { span in
                     (
-                        Source.Location(fileID: file.fileID, line: span.start.line, column: span.start.column).position,
-                        Source.Location(fileID: file.fileID, line: span.end.line, column: span.end.column).position
+                        Source.Location.init(fileID: file.name.id, line: Text.Line.Number(UInt(span.start.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(span.start.column)))).position,
+                        Source.Location.init(fileID: file.name.id, line: Text.Line.Number(UInt(span.end.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(span.end.column)))).position
                     )
                 }
                 let kept = observation.findings.filter { finding in

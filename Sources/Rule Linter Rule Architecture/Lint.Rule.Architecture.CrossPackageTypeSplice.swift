@@ -15,7 +15,7 @@ extension Lint.Rule {
             controls: architectureCrossPackageTypeSpliceControls(in: repository),
             observe: { source, severity in
                 guard let repository,
-                    let target = manifestSourceTarget(ofPath: source.file.filePath),
+                    let target = manifestSourceTarget(ofPath: source.file.name.path),
                     !target.hasSuffix("Test Support"),
                     !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
                 else {
@@ -333,12 +333,7 @@ internal final class ArchitectureCrossPackageTypeSpliceVisitor: SyntaxVisitor {
                     let location = converter.location(for: member.token.positionAfterSkippingLeadingTrivia)
                     matches.append(
                         Diagnostic.Record(
-                            location: Source.Location(
-                                fileID: source.fileID,
-                                filePath: source.filePath,
-                                line: location.line,
-                                column: location.column
-                            ),
+                            location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                             severity: severity,
                             identifier: "cross package type splice",
                             message: "[cross package type splice] [ARCH-PHRASE-002]: `\(repository.name)` declares "

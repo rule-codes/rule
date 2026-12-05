@@ -96,21 +96,21 @@ extension Rule.Composition.Member {
     /// They are the executable products the manifest declares and one for each executable target that is in none
     /// of them, named after the target: SwiftPM adds that product to a root package only, and a member is not the
     /// root.
-    public var executables: [Product.Name] {
+    public var executables: [Package.Product.Name] {
         guard launched else { return [] }
         let declared = manifest.products.filter { $0.kind == .executable }
-        var covered: Swift.Set<Target.Name> = []
+        var covered: Swift.Set<Package.Target.Name> = []
         for product in declared { covered.formUnion(product.targets) }
         let added = manifest.targets.filter { $0.kind == .executable && !covered.contains($0.name) }
         let names = declared.map { "\($0.name)" } + added.map { "\($0.name)" }
-        return names.sorted().map { Product.Name(_unchecked: $0) }
+        return names.sorted().map { Package.Product.Name(_unchecked: $0) }
     }
 
     /// The dynamic library products the root package builds, in the order of their names, so that a build of the
     /// composition puts each library where a build of the member alone puts it: beside the test binary, where a
     /// test that loads one at run time (`DYLD_INSERT_LIBRARIES`, `dlopen`) looks for it. SwiftPM builds a
     /// dependency's product only when something depends on it. They are left out with the executables.
-    public var libraries: [Product.Name] {
+    public var libraries: [Package.Product.Name] {
         guard launched else { return [] }
         return manifest.products.filter { $0.kind == .library(.dynamic) }.map(\.name).sorted { "\($0)" < "\($1)" }
     }
@@ -124,13 +124,13 @@ extension Rule.Composition.Member {
     /// The macro targets that a test target depends on. A test target may import a macro's implementation and a
     /// library target may not, so each gets a twin: a library target over the same files.
     public var twins: [Package.Manifest.Target] {
-        var wanted: Swift.Set<Target.Name> = []
+        var wanted: Swift.Set<Package.Target.Name> = []
         for test in tests { wanted.formUnion(Self.local(of: test)) }
         return manifest.targets.filter { $0.kind == .macro && wanted.contains($0.name) }
     }
 
     /// The names a target's dependencies state without a package.
-    static func local(of target: Package.Manifest.Target) -> [Target.Name] {
+    static func local(of target: Package.Manifest.Target) -> [Package.Target.Name] {
         target.dependencies.compactMap { dependency in
             switch dependency {
             case .target(let name): name
@@ -153,18 +153,18 @@ extension Rule.Composition.Member {
     }
 
     /// The root package's test target for this member: what a failing test run is reported under.
-    public var suite: Target.Name { .init(_unchecked: "\(name) (package)") }
+    public var suite: Package.Target.Name { .init(_unchecked: "\(name) (package)") }
 
     /// The two products the composition adds to the member's package.
     public var products: Rule.Composition.Products { .init(member: name) }
 
     /// The library target that is the twin of a macro target.
-    public static func twin(of macro: Target.Name) -> Target.Name { .init(_unchecked: "\(macro) (testable)") }
+    public static func twin(of macro: Package.Target.Name) -> Package.Target.Name { .init(_unchecked: "\(macro) (testable)") }
 
     /// The module a target compiles to, as SwiftPM derives it from the target's name.
     ///
     /// GAP(package): this is a property of `Target.Name` and belongs in rule-codes/package.
-    public static func module(of target: Target.Name) -> Swift.String {
+    public static func module(of target: Package.Target.Name) -> Swift.String {
         var module: [Swift.UInt8] = []
         for byte in "\(target)".utf8 {
             let letter =

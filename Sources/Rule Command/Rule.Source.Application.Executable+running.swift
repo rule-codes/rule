@@ -61,7 +61,7 @@ extension Rule.Source.Application.Executable {
         }
         let info: File.System.Metadata.Info
         do throws(Kernel.File.Stats.Error) {
-            info = try File.System.Stat.info(at: resolved, followSymlinks: false)
+            info = try File.System.Stat.info(at: resolved, links: false ? .followed : .unfollowed)
         } catch {
             throw .configuration("cannot inspect the rule executable \(resolved): \(error)")
         }

@@ -22,7 +22,7 @@ extension `target import edge Tests` {
 
         init(manifest: Swift::String, files: [Swift::String: Swift::String]) throws(Failure) {
             do {
-                self.root = try Lint.Source.Fixture.temporaryRoot(prefix: "linter-rule-package-tests-")
+                self.root = try Lint.Source.Fixture.temporary(prefix: "linter-rule-package-tests-")
             } catch {
                 throw Failure(reason: error.reason)
             }

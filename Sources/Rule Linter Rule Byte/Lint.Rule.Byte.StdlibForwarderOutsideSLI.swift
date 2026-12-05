@@ -64,7 +64,7 @@ internal final class ByteStdlibForwarderOutsideSLIVisitor: SyntaxVisitor {
         self.source = source
         self.severity = severity
         self.converter = converter
-        self.hostIsSLI = byteStdlibForwarderHostIsSLI(source.filePath)
+        self.hostIsSLI = byteStdlibForwarderHostIsSLI(source.name.path)
         super.init(viewMode: .sourceAccurate)
     }
 
@@ -108,12 +108,7 @@ internal final class ByteStdlibForwarderOutsideSLIVisitor: SyntaxVisitor {
         let location = converter.location(for: position)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "stdlib forwarder outside sli",
                 message: byteStdlibForwarderOutsideSLIMessage

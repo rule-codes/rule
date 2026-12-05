@@ -183,14 +183,14 @@ extension Rule.Source.Application {
             var counts: [Swift.String: Swift.Int] = [:]
             var rules: [Swift.String: [Swift.String: Swift.Int]] = [:]
             for finding in findings {
-                guard let file = finding.diagnostic.location.filePath, file.hasPrefix(prefix) else { continue }
+                guard let file = finding.diagnostic.location.file.path, file.hasPrefix(prefix) else { continue }
                 let path = Swift.String(file.dropFirst(prefix.count))
                 counts[Self.key(finding.rule, path), default: 0] += 1
                 rules[path, default: [:]][finding.rule.token, default: 0] += 1
             }
             var excused: Swift.Set<Swift.String> = []
             for finding in measurement.suppressions {
-                guard let file = finding.diagnostic.location.filePath, file.hasPrefix(prefix) else { continue }
+                guard let file = finding.diagnostic.location.file.path, file.hasPrefix(prefix) else { continue }
                 excused.insert(Self.key(finding.rule, Swift.String(file.dropFirst(prefix.count))))
             }
 

@@ -28,7 +28,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard namingDiagnosticFormatIsLintRuleSource(source.file.filePath) else {
+            guard namingDiagnosticFormatIsLintRuleSource(source.file.name.path) else {
                 return []
             }
             let visitor = NamingDiagnosticFormatVisitor(
@@ -131,12 +131,7 @@ internal final class NamingDiagnosticFormatVisitor: SyntaxVisitor {
                 let location = converter.location(for: position)
                 matches.append(
                     Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.fileID,
-                            filePath: source.filePath,
-                            line: location.line,
-                            column: location.column
-                        ),
+                        location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                         severity: severity,
                         identifier: "diagnostic message format",
                         message: namingDiagnosticFormatMessage

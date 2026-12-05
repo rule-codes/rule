@@ -29,7 +29,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard concurrencyIsSourceFile(source.file.filePath) else { return [] }
+            guard concurrencyIsSourceFile(source.file.name.path) else { return [] }
             let visitor = ConcurrencyDetachedTaskVisitor(viewMode: .sourceAccurate)
             visitor.walk(source.tree)
             return visitor.positions.map { position in

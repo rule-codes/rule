@@ -301,7 +301,7 @@ extension Source.Repair {
 
         private static func id(_ finding: Source.Finding) -> Source.Repair.Evidence.ID {
             .init(
-                file: finding.diagnostic.location.filePath ?? finding.diagnostic.location.fileID,
+                file: finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id,
                 rule: finding.rule
             )
         }

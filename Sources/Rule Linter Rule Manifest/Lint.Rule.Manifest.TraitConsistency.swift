@@ -64,19 +64,14 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.filePath, path: source.path.underlying, text: source.tree.description) else {
+            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let analysis = ManifestTraitConsistency(tree: source.tree, path: source.path.underlying, index: source.index)
             let findings = analysis.issues.map { issue in
                 let location = source.converter.location(for: issue.position)
                 return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.fileID,
-                        filePath: source.file.filePath,
-                        line: location.line,
-                        column: location.column
-                    ),
+                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "trait consistency",
                     message: issue.message

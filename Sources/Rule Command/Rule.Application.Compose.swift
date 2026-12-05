@@ -1,4 +1,5 @@
 import Async_Fanout
+import Cardinal
 public import Command
 import Console
 import Either
@@ -230,7 +231,7 @@ extension Rule.Application.Compose {
             }
             return (directory, checkouts)
         }
-        let read: [Swift.Result<Rule_Model::Rule.Composition.Member, Rule_Model::Rule.Error>] = await Async.Fanout().mapAsync(checkouts) {
+        let read: [Swift.Result<Rule_Model::Rule.Composition.Member, Rule_Model::Rule.Error>] = await Async.Fanout().map(checkouts) {
             checkout in
             do throws(Rule_Model::Rule.Error) {
                 return .success(
@@ -259,7 +260,7 @@ extension Rule.Application.Compose {
                 tested: tested.isEmpty ? nil : Swift.Set(tested),
                 prefix: platform.isEmpty ? Self.platformName : platform
             )
-            print(plan.json.jsonString(pretty: true, sortKeys: false))
+            print(plan.json.json.serialize(layout: true ? .indented : .compacted, keys: false ? .sorted : .preserved))
             return false
         }
         let unknown = tested.filter { name in !members.contains { "\($0.name)" == name } }
@@ -370,7 +371,7 @@ extension Rule.Application.Compose {
         if File(clone).stat.isDirectory { return File.Directory(clone) }
         let address = "https://github.com/\(Rule.organization)/\(repository)"
         do throws(Git.Client.Error) {
-            try Git.Client().clone(address, depth: 1, to: clone)
+            try Git.Client().clone(address, depth: 1 as Cardinal, to: clone)
         } catch {
             throw .repository("cannot clone \(address): \(error)")
         }

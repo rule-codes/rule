@@ -60,7 +60,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let path = source.file.filePath
+            let path = source.file.name.path
             let isSource = path.hasPrefix("Sources/") || path.contains("/Sources/")
             let isTest = path.hasPrefix("Tests/") || path.contains("/Tests/")
             guard isSource || isTest else {
@@ -134,7 +134,7 @@ internal final class IdiomTaskSleepVisitor: SyntaxVisitor {
         let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(fileID: source.fileID, filePath: source.filePath, line: location.line, column: location.column),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "task sleep",
                 message: message
@@ -166,7 +166,7 @@ internal final class IdiomTaskSleepVisitor: SyntaxVisitor {
                 let written = declared.clause?.inheritedTypes.map { inherited in
                     inherited.type.trimmedDescription.split(separator: ".").last.map(Swift::String.init) ?? ""
                 } ?? []
-                let conformances = Swift::Set(written).union(index.reachableProtocols(of: declared.name))
+                let conformances = Swift::Set(written).union(index.protocols(reachableFrom: declared.name))
                 if !conformances.isDisjoint(with: idiomYieldingProtocols) { return true }
             }
             current = candidate.parent

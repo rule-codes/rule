@@ -80,13 +80,13 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard !foundationImportIsInsideFoundationIntegrationTarget(source.file.filePath) else {
+            guard !foundationImportIsInsideFoundationIntegrationTarget(source.file.name.path) else {
                 return []
             }
-            guard !foundationImportIsOutsideMainTarget(source.file.filePath) else {
+            guard !foundationImportIsOutsideMainTarget(source.file.name.path) else {
                 return []
             }
-            guard !foundationImportIsPackageManifest(source.file.filePath) else {
+            guard !foundationImportIsPackageManifest(source.file.name.path) else {
                 return []
             }
             let visitor = FoundationImportVisitor(
@@ -163,12 +163,7 @@ internal final class FoundationImportVisitor: SyntaxVisitor {
         let location = converter.location(for: node.path.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "foundation import",
                 message: foundationImportMessage

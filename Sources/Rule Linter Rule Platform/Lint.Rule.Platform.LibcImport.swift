@@ -15,7 +15,7 @@ extension Lint.Rule {
             controls: platformLibcImportControls(in: repository),
             observe: { source, severity in
                 guard repository?.layer == .compositions,
-                    let target = manifestSourceTarget(ofPath: source.file.filePath),
+                    let target = manifestSourceTarget(ofPath: source.file.name.path),
                     !target.hasSuffix("Shims")
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
@@ -118,12 +118,7 @@ internal final class PlatformLibcImportVisitor: SyntaxVisitor {
         let location = converter.location(for: node.path.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.fileID,
-                    filePath: source.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "libc import in composition",
                 message: "[libc import in composition] [PLAT-ARCH-009]: a compositions package imports "

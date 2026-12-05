@@ -32,8 +32,8 @@ extension Source {
                 ($0.file, $0.rule.token) < ($1.file, $1.rule.token)
             }
             self.suppressions = suppressions.sorted {
-                ($0.diagnostic.location.fileID, $0.diagnostic.location.line, $0.rule.token)
-                    < ($1.diagnostic.location.fileID, $1.diagnostic.location.line, $1.rule.token)
+                ($0.diagnostic.location.file.id, $0.diagnostic.location.line, $0.rule.token)
+                    < ($1.diagnostic.location.file.id, $1.diagnostic.location.line, $1.rule.token)
             }
             self.repairs = repairs.sorted {
                 ($0.file, $0.rule.token) < ($1.file, $1.rule.token)

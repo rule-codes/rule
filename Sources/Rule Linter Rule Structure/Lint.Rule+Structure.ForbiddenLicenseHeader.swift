@@ -82,12 +82,7 @@ private func forbiddenLicenseHeaderFinding(
     detail: Swift::String = "remove the complete leading license block"
 ) -> Diagnostic.Record {
     Diagnostic.Record(
-        location: Source.Location(
-            fileID: source.file.fileID,
-            filePath: source.file.filePath,
-            line: line,
-            column: 1
-        ),
+        location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(1)))),
         severity: severity,
         identifier: "forbidden license header",
         message: "[forbidden license header]: Rule Swift source headers are forbidden; \(detail)"

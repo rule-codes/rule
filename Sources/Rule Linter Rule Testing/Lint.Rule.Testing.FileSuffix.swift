@@ -35,7 +35,7 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if manifestLicenseIsUpstream(source.index.license) { return [] }
-            let filePath = source.file.filePath
+            let filePath = source.file.name.path
             let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
             guard components.contains("Tests") else { return [] }
             guard !components.contains(where: { $0.hasPrefix(".") }) else { return [] }
@@ -55,12 +55,7 @@ extension Lint.Rule {
             let location = source.converter.location(for: position)
             return [
                 Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.fileID,
-                        filePath: filePath,
-                        line: location.line,
-                        column: location.column
-                    ),
+                    location: Source.Location.init(fileID: source.file.name.id, filePath: filePath, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "test file suffix",
                     message: testingFileSuffixMessage(basename: basename)

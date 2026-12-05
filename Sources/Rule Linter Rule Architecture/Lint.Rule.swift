@@ -66,8 +66,8 @@ extension Lint.Rule {
                 empty = !namespace && files.allSatisfy { sources.facts[$0]?.empty ?? false }
                 target = owner.name
             } else {
-                guard let owner = manifestSourceTarget(ofPath: source.file.filePath),
-                    !source.file.filePath.split(separator: "/").contains("Tests")
+                guard let owner = manifestSourceTarget(ofPath: source.file.name.path),
+                    !source.file.name.path.split(separator: "/").contains("Tests")
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
@@ -77,12 +77,7 @@ extension Lint.Rule {
             guard empty else { return Lint.Rule.Observation(findings: [], coverage: .measured) }
             let location = source.converter.location(for: AbsolutePosition(utf8Offset: 0))
             let finding = Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.file.fileID,
-                    filePath: source.file.filePath,
-                    line: location.line,
-                    column: location.column
-                ),
+                location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "empty target",
                 message: "[empty target]: a regular target that declares nothing is no target: its sources hold only "
@@ -162,8 +157,8 @@ extension Lint.Rule {
                     }
                 }
             } else {
-                guard manifestSourceTarget(ofPath: source.file.filePath) != nil,
-                    !source.file.filePath.split(separator: "/").contains("Tests")
+                guard manifestSourceTarget(ofPath: source.file.name.path) != nil,
+                    !source.file.name.path.split(separator: "/").contains("Tests")
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
@@ -176,12 +171,7 @@ extension Lint.Rule {
                 let path = declaration.path.joined(separator: ".")
                 findings.append(
                     Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.file.fileID,
-                            filePath: source.file.filePath,
-                            line: location.line,
-                            column: location.column
-                        ),
+                        location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                         severity: severity,
                         identifier: "duplicate type path",
                         message: "[duplicate type path]: one package declares a public type path once, a path in a "
@@ -210,7 +200,7 @@ extension Lint.Rule {
             controls: architectureClaimedPathOwnerControls(in: repository),
             observe: { source, severity in
                 guard let repository, (repository.layer ?? .control) != .control,
-                    let target = manifestSourceTarget(ofPath: source.file.filePath),
+                    let target = manifestSourceTarget(ofPath: source.file.name.path),
                     !target.hasSuffix("Test Support")
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
@@ -233,12 +223,7 @@ extension Lint.Rule {
                 }
                 let location = source.converter.location(for: declaration.position)
                 let finding = Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.fileID,
-                        filePath: source.file.filePath,
-                        line: location.line,
-                        column: location.column
-                    ),
+                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "claimed path owner",
                     message: "[claimed path owner] [ARCH-ONE-TYPE]: a package owns at least one declaration, a type, a typealias "

@@ -9,7 +9,7 @@ extension Rule.Application.Compose {
     /// `Sources` and `Tests`, and the members it depends on.
     static func nodes(of members: [Rule_Model::Rule.Composition.Member]) async throws(Rule_Model::Rule.Error) -> [Rule_Model::Rule.Composition.Plan.Node] {
         let names = Swift.Set(members.map { "\($0.name)" })
-        let counted: [Swift.Result<Swift.Int, Rule_Model::Rule.Error>] = await Async.Fanout().mapAsync(members) { member in
+        let counted: [Swift.Result<Swift.Int, Rule_Model::Rule.Error>] = await Async.Fanout().map(members) { member in
             do throws(Rule_Model::Rule.Error) {
                 return .success(try await blocking { () throws(Rule_Model::Rule.Error) in try files(in: member) })
             } catch {
