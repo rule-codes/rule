@@ -5,15 +5,18 @@ extension Source.Measurement {
         engine: Source.Engine.ID,
         subject: Source.Subject,
         rules: [Source.Rule.ID],
+        generated: Swift.Set<Swift.String> = [],
         status: Swift.Int32,
         output: Swift.String,
         diagnostics: Swift.String
     ) -> Self {
-        guard !subject.paths(of: .swift).isEmpty else {
+        let linted = subject.linted(generated: generated)
+        guard !linted.isEmpty else {
             return sourceLinterUnmeasured(
                 engine: engine,
                 subject: subject,
                 rules: rules,
+                files: linted,
                 code: "zero-files",
                 detail: "no source files"
             )
@@ -23,6 +26,7 @@ extension Source.Measurement {
                 engine: engine,
                 subject: subject,
                 rules: rules,
+                files: linted,
                 code: "zero-rules",
                 detail: "no active rules"
             )
@@ -32,6 +36,7 @@ extension Source.Measurement {
                 engine: engine,
                 subject: subject,
                 rules: rules,
+                linted: linted,
                 status: status,
                 output: output
             )
@@ -40,6 +45,7 @@ extension Source.Measurement {
                 engine: engine,
                 subject: subject,
                 rules: rules,
+                files: linted,
                 code: error.code,
                 detail: error.detail + (diagnostics.isEmpty ? "" : "; stderr: \(diagnostics)")
             )
@@ -51,6 +57,7 @@ private func sourceLinterMeasurement(
     engine: Source.Engine.ID,
     subject: Source.Subject,
     rules: [Source.Rule.ID],
+    linted: [Swift.String],
     status: Swift.Int32,
     output: Swift.String
 ) throws(Source.Reason) -> Source.Measurement {
@@ -80,7 +87,7 @@ private func sourceLinterMeasurement(
         )
     }
 
-    let expectedFiles = subject.paths(of: .swift).map { file in
+    let expectedFiles = linted.map { file in
         if file.hasPrefix("/") { return file }
         if subject.root.hasSuffix("/") { return subject.root + file }
         return subject.root + "/" + file
@@ -577,6 +584,7 @@ private func sourceLinterUnmeasured(
     engine: Source.Engine.ID,
     subject: Source.Subject,
     rules: [Source.Rule.ID],
+    files: [Swift.String],
     code: Swift.String,
     detail: Swift.String
 ) -> Source.Measurement {
@@ -585,7 +593,7 @@ private func sourceLinterUnmeasured(
         subject: subject,
         activeRules: rules,
         applicableRules: [],
-        files: subject.paths(of: .swift),
+        files: files,
         verdict: .unmeasured([.init(code: code, detail: detail)])
     )
 }

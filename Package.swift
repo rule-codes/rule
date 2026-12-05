@@ -303,6 +303,7 @@ let package = Package(
                 .target(name: "Source Profile"),
                 .target(name: "Source Repair"),
                 .target(name: "Source Report"),
+                .target(name: "Source Linter"),
                 .target(name: "Source Swift Format"),
                 .target(name: "Source SwiftLint"),
             ],

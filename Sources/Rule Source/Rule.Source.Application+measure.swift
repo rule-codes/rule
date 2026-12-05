@@ -64,7 +64,7 @@ extension Rule.Source.Application {
 
         let execution: Source_Execution::Source.Execution
         do throws(Source_Execution::Source.Execution.Error) {
-            execution = try .init(process: process)
+            execution = try .init(process: process, generated: { Self.generated(in: $0) })
         } catch {
             throw .configuration("cannot register source engines: \(error)")
         }
@@ -76,6 +76,7 @@ extension Rule.Source.Application {
         for entry in entries {
             let bundle = entry.bundle
             let artifacts = entry.subject.governed.paths(of: .swift)
+            let linted = entry.subject.governed.linted(generated: Self.generated(in: entry.subject))
             for engine in policy.requiredEngines where engines?.contains(engine) ?? true {
                 let rules: [Source_Measurement::Source.Rule.ID]
                 switch engine.token {
@@ -92,7 +93,7 @@ extension Rule.Source.Application {
                     .init(
                         subject: entry.subject.identity,
                         engine: engine,
-                        artifacts: artifacts,
+                        artifacts: engine.token == "swift-linter" ? linted : artifacts,
                         rules: rules
                     )
                 )

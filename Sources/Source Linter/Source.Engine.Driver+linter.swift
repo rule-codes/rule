@@ -1,5 +1,10 @@
 extension Source.Engine.Driver {
-    public static func linter(process: Source.Engine.Process) -> Self {
+    /// - Parameter generated: the paths, as a subject lists them, of its
+    ///   files that say they are generated; swift-linter does not read them.
+    public static func linter(
+        process: Source.Engine.Process,
+        generated: @escaping @Sendable (Source.Subject) -> Swift.Set<Swift.String> = { _ in [] }
+    ) -> Self {
         let id = Source.Engine.ID("swift-linter")
         return Self(
             id: id,
@@ -20,6 +25,7 @@ extension Source.Engine.Driver {
                     engine: id,
                     subject: subject,
                     rules: profile.rules,
+                    generated: generated(subject),
                     status: result.status,
                     output: result.output,
                     diagnostics: result.diagnostics
