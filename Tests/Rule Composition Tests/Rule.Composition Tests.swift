@@ -490,3 +490,15 @@ extension `Rule.Composition Tests`.Test.Integration {
         #expect(File(try File.Path("\(other.path)/Sources")).stat.isDirectory)
     }
 }
+
+extension `Rule.Composition Tests`.Test.Unit {
+    @Test func `the layers start with the members that depend on no member, and a member follows all it depends on`() {
+        let optics = `Rule.Composition Tests`.optics()
+        let prisms = `Rule.Composition Tests`.prisms(depending: ["optics", "swift-syntax"])
+        var lenses = `Rule.Composition Tests`.prisms(depending: ["prisms", "optics"])
+        lenses.name = "lenses"
+        var glass = `Rule.Composition Tests`.prisms()
+        glass.name = "glass"
+        #expect(Rule.Composition.layers(of: [lenses, prisms, glass, optics]) == [["glass", "optics"], ["prisms"], ["lenses"]])
+    }
+}

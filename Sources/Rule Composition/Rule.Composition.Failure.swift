@@ -92,3 +92,24 @@ extension Rule.Composition {
         return found.sorted { "\($0)" < "\($1)" }
     }
 }
+
+extension Rule.Composition {
+    /// The members in layers: the first holds those that depend on no other member, and each later one those whose
+    /// members all lie in earlier layers. Within a layer no member depends on another, so a build of one layer
+    /// needs only what is built before it. Each layer is in the order of the names.
+    public static func layers(of members: [Member]) -> [[Package.Name]] {
+        let names = Swift.Set(members.map { "\($0.name)" })
+        var placed: Swift.Set<Swift.String> = []
+        var rest = members.sorted { "\($0.name)" < "\($1.name)" }
+        var layers: [[Package.Name]] = []
+        while !rest.isEmpty {
+            let ready = rest.filter { $0.dependencies.intersection(names).isSubset(of: placed) }
+            // A cycle, which SwiftPM refuses before a build: what is left is one layer.
+            let layer = ready.isEmpty ? rest : ready
+            layers.append(layer.map(\.name))
+            placed.formUnion(layer.map { "\($0.name)" })
+            rest.removeAll { placed.contains("\($0.name)") }
+        }
+        return layers
+    }
+}

@@ -33,16 +33,7 @@ extension Rule.Application.Compose {
         _ members: [Rule_Model::Rule.Composition.Member],
         in directory: File.Directory
     ) async throws(Rule_Model::Rule.Error) -> [Rule_Model::Rule.Composition.Result] {
-        let logs = "\(directory.path)/logs"
-        let earlier = try Self.path(logs)
-        if File.System.Stat.exists(at: earlier) {
-            do throws(File.System.Delete.Error) {
-                try File.System.Delete.delete(at: earlier, contents: true ? .deleted : .kept)
-            } catch {
-                throw .filesystem("cannot remove the logs of an earlier run, \(logs): \(error)")
-            }
-        }
-        try Self.make(logs)
+        let logs = try Self.logs(in: directory)
         let platform = platform.isEmpty ? Self.platformName : platform
         var results: [Swift.String: Rule_Model::Rule.Composition.Result] = [:]
         func say(_ member: Rule_Model::Rule.Composition.Member, _ state: Rule_Model::Rule.Composition.Result.State, _ detail: Swift.String, tests: Swift.Int? = nil) {
@@ -54,80 +45,12 @@ extension Rule.Application.Compose {
         func ordered() -> [Rule_Model::Rule.Composition.Result] {
             results.values.sorted { "\($0.name)" < "\($1.name)" }
         }
-        var removed: Swift.Set<Swift.String> = []
-        var untested: Swift.Set<Swift.String> = []
-        let rounds = Swift.max(self.rounds ?? 16, 1)
-        var built: Rule_Model::Rule.Composition?
-        for round in 1...rounds {
-            let kept = members.filter { !removed.contains("\($0.name)") }.map { member in
-                var member = member
-                if untested.contains("\(member.name)") { member.tested = false }
-                return member
-            }
-            let composition = try Rule_Model::Rule.Composition(kept, traits: defaults ? .defaults : .declared, deprecations: lenient ? .warnings : .stated)
-            for departure in composition.departures {
-                removed.insert("\(departure.member)")
-                guard let member = kept.first(where: { $0.name == departure.member }) else { continue }
-                say(member, departure.state, departure.detail)
-            }
-            try await Self.blocking { () throws(Rule_Model::Rule.Error) in try composition.write(into: directory) }
-            let resolution = try await swift(["package", "resolve"], in: directory, log: "\(logs)/resolve-\(round).log")
-            guard resolution.status == .exited(code: 0) else {
-                let first = Rule_Model::Rule.Composition.Log.plain(resolution.text).split(separator: "\n").first { $0.contains("error:") }
-                for member in kept {
-                    say(member, .notrun, "the package did not resolve: \(first.map(Swift.String.init) ?? "\(resolution.status)")")
-                }
-                return ordered()
-            }
-            try await Self.blocking { () throws(Rule_Model::Rule.Error) in
-                try Self.refuse(fetched: directory, naming: composition.members)
-            }
-            let build = try await swift(
-                ["build", "--build-tests"] + configurationArguments,
-                in: directory,
-                log: "\(logs)/build-\(round).log"
-            )
-            print("round \(round): \(kept.count) packages, swift build ended with \(build.status)")
-            if build.status == .exited(code: 0) {
-                built = composition
-                break
-            }
-            let failures = composition.failures(in: build.text, root: "\(directory.path)")
-            guard !failures.isEmpty else {
-                let first = Rule_Model::Rule.Composition.Log.plain(build.text).split(separator: "\n").first { $0.contains("error:") }
-                let reason: Swift.String
-                if build.status == .signaled(signal: 9) {
-                    reason = "the build was killed (round \(round)); it may have run out of memory"
-                } else {
-                    reason = "the build failed without an error in a repository's files: \(first.map(Swift.String.init) ?? "\(build.status)")"
-                }
-                for member in kept { say(member, .notrun, reason) }
-                return ordered()
-            }
-            var leaving: [Package.Name] = []
-            for failure in failures {
-                guard let member = kept.first(where: { $0.name == failure.member }) else { continue }
-                if failure.inTests && member.tested {
-                    untested.insert("\(member.name)")
-                    say(member, .red, "its tests do not compile: \(failure.message)")
-                } else {
-                    say(member, .red, "its sources do not compile: \(failure.message)")
-                    leaving.append(member.name)
-                }
-            }
-            for name in leaving {
-                removed.insert("\(name)")
-                for dependent in Rule_Model::Rule.Composition.dependents(of: [name], among: kept) {
-                    removed.insert("\(dependent)")
-                    guard let member = kept.first(where: { $0.name == dependent }) else { continue }
-                    say(member, .notbuilt, "it depends on \(name), whose sources do not compile")
-                }
-            }
+        let outcome = try await building(members, in: directory, logs: logs)
+        for verdict in outcome.verdicts {
+            guard let member = members.first(where: { $0.name == verdict.member }) else { continue }
+            say(member, verdict.state, verdict.detail)
         }
-        guard let composition = built else {
-            for member in members { say(member, .notrun, "the build did not succeed in \(rounds) rounds") }
-            return ordered()
-        }
+        guard let composition = outcome.composition else { return ordered() }
         let seconds = timeout ?? 1800
         for member in composition.members where results["\(member.name)"] == nil {
             guard member.tested else {
@@ -152,6 +75,47 @@ extension Rule.Application.Compose {
             }
         }
         return ordered()
+    }
+
+    /// Writes the composition and builds it, without its tests running: one result for each member, or for each
+    /// that `--with-tests` names when it names one. A member that builds is green.
+    func built(
+        _ members: [Rule_Model::Rule.Composition.Member],
+        in directory: File.Directory
+    ) async throws(Rule_Model::Rule.Error) -> [Rule_Model::Rule.Composition.Result] {
+        let logs = try Self.logs(in: directory)
+        let platform = platform.isEmpty ? Self.platformName : platform
+        let outcome = try await building(members, in: directory, logs: logs)
+        var results: [Rule_Model::Rule.Composition.Result] = []
+        for member in members where tested.isEmpty || tested.contains("\(member.name)") {
+            let verdict = outcome.verdicts.first { $0.member == member.name }
+            results.append(
+                .init(
+                    name: member.name,
+                    sha: Self.sha(of: member),
+                    platform: platform,
+                    state: verdict?.state ?? .green,
+                    detail: verdict?.detail ?? "it builds; its tests were not run"
+                )
+            )
+        }
+        print("built in \(outcome.runs) runs of the build tool")
+        return results.sorted { "\($0.name)" < "\($1.name)" }
+    }
+
+    /// The composition's `logs` directory, emptied of an earlier run's logs.
+    static func logs(in directory: File.Directory) throws(Rule_Model::Rule.Error) -> Swift.String {
+        let logs = "\(directory.path)/logs"
+        let earlier = try path(logs)
+        if File.System.Stat.exists(at: earlier) {
+            do throws(File.System.Delete.Error) {
+                try File.System.Delete.delete(at: earlier, contents: true ? .deleted : .kept)
+            } catch {
+                throw .filesystem("cannot remove the logs of an earlier run, \(logs): \(error)")
+            }
+        }
+        try make(logs)
+        return logs
     }
 
     /// Runs one member's tests and gives the run's status and output.
@@ -197,10 +161,15 @@ extension Rule.Application.Compose {
 
     /// Writes the results as JSON Lines into the composition's `results.jsonl`, and one line for each to standard
     /// output.
-    static func record(_ results: [Rule_Model::Rule.Composition.Result], in directory: File.Directory) throws(Rule_Model::Rule.Error) {
+    static func record(
+        _ results: [Rule_Model::Rule.Composition.Result],
+        in directory: File.Directory,
+        shown: (Rule_Model::Rule.Composition.Result) -> Swift.Bool = { _ in true }
+    ) throws(Rule_Model::Rule.Error) {
         var lines = ""
         for result in results {
             lines += result.json.serialize() + "\n"
+            guard shown(result) else { continue }
             let tests = result.tests.map { ", \($0) tests" } ?? ""
             print("\(result.name): \(result.state.rawValue)\(tests): \(result.detail)")
         }
@@ -248,7 +217,7 @@ extension Rule.Application.Compose {
     ///
     /// GAP(process): rule-codes/process#1. `Process.Stream` has no case that writes a stream into a file, so
     /// outside Windows a shell redirects both streams into the log. With that case this is one `Process.Spawn.run`.
-    private func swift(
+    func swift(
         _ arguments: [Swift.String],
         in directory: File.Directory,
         log: Swift.String,
@@ -263,7 +232,7 @@ extension Rule.Application.Compose {
     }
 
     /// Runs a program with its arguments in the directory, as `swift(_:in:log:timeout:)` does for `swift`.
-    private func run(
+    func run(
         _ program: [Swift.String],
         shown: Swift.String,
         in directory: File.Directory,

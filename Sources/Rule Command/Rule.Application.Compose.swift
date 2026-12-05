@@ -29,6 +29,8 @@ extension Rule.Application {
         public var untraited: [Swift.String]
         public var unlaunched: [Swift.String]
         public var test: Swift.Bool
+        public var build: Swift.Bool
+        public var xcodebuild: Swift.Bool
         public var platform: Swift.String
         public var configuration: Swift.String
         public var timeout: Swift.Int?
@@ -45,6 +47,8 @@ extension Rule.Application {
             untraited: [Swift.String] = [],
             unlaunched: [Swift.String] = [],
             test: Swift.Bool = false,
+            build: Swift.Bool = false,
+            xcodebuild: Swift.Bool = false,
             platform: Swift.String = "",
             configuration: Swift.String = "debug",
             timeout: Swift.Int? = nil,
@@ -54,6 +58,8 @@ extension Rule.Application {
             self.parts = parts
             self.rounds = rounds
             self.test = test
+            self.build = build
+            self.xcodebuild = xcodebuild
             self.platform = platform
             self.configuration = configuration
             self.timeout = timeout
@@ -100,9 +106,15 @@ extension Rule.Application.Compose {
                 Run it again after a manifest changed or a top-level file was added; a change to a \
                 source file needs no new run. --test also builds the package and runs each repository's tests \
                 in a run of their own; on macOS that run starts the repository's test bundle itself, because a \
-                filtered swift test first lists every bundle of the package. It builds in rounds: a repository whose tests do not compile stays \
+                filtered swift test first lists every bundle of the package. --build builds the package and runs no \
+                test. Both build in rounds: a repository whose tests do not compile stays \
                 without its tests, and one whose sources do not compile is left out with every repository that \
-                depends on it, and the rest is built again, at most --rounds times. It gives one result for each repository: its commit, the platform, its \
+                depends on it, and the rest is built again, at most --rounds times. swift build ends at its first \
+                failing target, so when the whole package fails, each repository is then built alone, layer by \
+                layer (those that depend on no other first), and only when every repository it depends on built: \
+                each failure is named in one round. --xcodebuild (macOS, with --build) builds instead with one \
+                xcodebuild build-for-testing in <directory>/.xcodebuild, which goes on with every target that does \
+                not depend on a failed one and so names every failure in one build. It gives one result for each repository: its commit, the platform, its \
                 state (green, red, excepted, notbuilt or notrun), its first error and its number of tests. The \
                 results are written as JSON Lines to <directory>/results.jsonl and each run's output to \
                 <directory>/logs, where it arrives while the run goes on. --parts <files> writes no package and prints, as JSON, the parts one \
@@ -166,17 +178,27 @@ extension Rule.Application.Compose {
                 name: .long(.literal("test")),
                 help: .init(abstract: "Also build the package, run each repository's tests alone, and write one result for each.")
             )
+            Command::Command.Flag(
+                \.build,
+                name: .long(.literal("build")),
+                help: .init(abstract: "Also build the package, and write one result for each repository; no test runs.")
+            )
+            Command::Command.Flag(
+                \.xcodebuild,
+                name: .long(.literal("xcodebuild")),
+                help: .init(abstract: "With --build, on macOS: build with xcodebuild, which goes on past a failing package.")
+            )
             Command::Command.Option(
                 \.platform,
                 name: .long(.literal("platform")),
                 placeholder: "name",
-                help: .init(abstract: "With --test, the platform the results name (default: linux, macos or windows).")
+                help: .init(abstract: "With --test or --build, the platform the results name (default: linux, macos or windows).")
             )
             Command::Command.Option(
                 \.configuration,
                 name: .long(.literal("configuration")),
                 placeholder: "debug|release",
-                help: .init(abstract: "With --test, the build configuration (default: debug).")
+                help: .init(abstract: "With --test or --build, the build configuration (default: debug).")
             )
             Command::Command.Option(
                 \.timeout,
@@ -188,7 +210,7 @@ extension Rule.Application.Compose {
                 \.rounds,
                 name: .long(.literal("rounds")),
                 placeholder: "count",
-                help: .init(abstract: "With --test, the builds it may try, each without what did not compile (default: 16).")
+                help: .init(abstract: "With --test or --build, the builds it may try, each without what did not compile (default: 16).")
             )
             Command::Command.Option(
                 \.parts,
@@ -211,6 +233,11 @@ extension Rule.Application.Compose {
             guard ["debug", "release"].contains(configuration) else {
                 throw .configuration("--configuration is debug or release, not \(configuration)")
             }
+            guard !(test && build) else { throw .configuration("--test and --build: --test builds already") }
+            guard !xcodebuild || build else { throw .configuration("--xcodebuild goes with --build") }
+            #if !os(macOS)
+                guard !xcodebuild else { throw .configuration("--xcodebuild needs macOS") }
+            #endif
             let failed = try await compose()
             if failed { Process.Exit.normal(1) }
         } catch {
@@ -266,6 +293,13 @@ extension Rule.Application.Compose {
         let unknown = tested.filter { name in !members.contains { "\($0.name)" == name } }
         guard unknown.isEmpty else {
             throw .configuration("--with-tests names \(unknown.joined(separator: ", ")), which the list of repositories does not")
+        }
+        if build {
+            let results = try await built(members, in: directory)
+            try Self.record(results, in: directory) { $0.state != .green }
+            let failing = results.filter { $0.state.failed }
+            print("\(results.count - failing.count) of \(results.count) repositories build; \(failing.count) do not")
+            return !failing.isEmpty
         }
         if test {
             let results = try await self.test(members, in: directory)
