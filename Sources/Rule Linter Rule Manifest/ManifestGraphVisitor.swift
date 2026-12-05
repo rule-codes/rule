@@ -182,9 +182,27 @@ extension ManifestGraphVisitor {
                     .lowercased(),
                 path: address.label?.text == "path" ? text : nil,
                 traits: node.arguments.contains { $0.label?.text == "traits" },
+                requested: requestedTraits(node.arguments.first { $0.label?.text == "traits" }?.expression),
                 position: node.positionAfterSkippingLeadingTrivia
             )
         )
+    }
+
+    /// The names in a `traits:` argument: each string, and the `name:` of each `.trait(name:condition:)`.
+    private func requestedTraits(_ expression: ExprSyntax?) -> Swift::Set<Swift::String> {
+        guard let array = expression?.as(ArrayExprSyntax.self) else { return [] }
+        var names: Swift::Set<Swift::String> = []
+        for element in array.elements {
+            if let literal = element.expression.as(StringLiteralExprSyntax.self) {
+                if let text = manifestStringLiteralText(literal) { names.insert(text) }
+            } else if let call = element.expression.as(FunctionCallExprSyntax.self), calleeName(call) == "trait",
+                let name = call.arguments.first(where: { $0.label?.text == "name" })?.expression
+                    .as(StringLiteralExprSyntax.self).flatMap(manifestStringLiteralText)
+            {
+                names.insert(name)
+            }
+        }
+        return names
     }
 
     private func calleeName(_ node: FunctionCallExprSyntax) -> Swift::String? {

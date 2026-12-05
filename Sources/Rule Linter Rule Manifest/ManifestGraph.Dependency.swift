@@ -11,6 +11,8 @@ extension ManifestGraph {
         package let path: Swift::String?
         /// Whether the declaration asks for traits.
         package let traits: Swift::Bool
+        /// The traits the declaration asks for by name: a string, or the name of a `.trait(name:condition:)`.
+        package let requested: Swift::Set<Swift::String>
         package let position: AbsolutePosition
     }
 }

@@ -65,6 +65,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "cross package type splice",
     "libc import in composition",
     "untraited partial dependency",
+    "unnamed product trait",
     "no primary target",
     "product name",
     "stratum target",
