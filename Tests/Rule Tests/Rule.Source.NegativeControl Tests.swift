@@ -8,8 +8,6 @@ import Testing
 
 private let compound =
     "Tests/Rule CI Validation Tests/Fixtures/test-009/fail/swift-compound-names/Tests/Foo Primitives Tests/FooBufferTests.swift"
-private let dotted =
-    "Tests/Rule CI Validation Tests/Fixtures/test-009/fail/swift-dot-before-tests/Tests/Foo Primitives Tests/Foo.Buffer.Tests.swift"
 private let linter = Source.Engine.ID("swift-linter")
 private let suffix = Source.Rule.ID(engine: linter, token: "test file suffix")
 
@@ -24,14 +22,26 @@ private func fixtureRoot(_ paths: [Swift.String]) throws -> Swift.String {
     return root
 }
 
+private let format = Source.Rule.ID(engine: .init("swift-format"), token: "format")
+private let doubleConsume = "Tests/Cursor Tests/Fixtures/Double Consume Output.swift"
+private let ownedReplay = "Tests/Cursor Tests/Fixtures/Valid Owned Replay.swift"
+private let cursorControls = [
+    doubleConsume,
+    "Tests/Cursor Tests/Fixtures/Escape Borrowed Output.swift",
+    "Tests/Cursor Tests/Fixtures/Mutate Backing With Live Output.swift",
+    "Tests/Cursor Tests/Fixtures/Mutate Cursor With Live Output.swift",
+    "Tests/Cursor Tests/Fixtures/Valid Borrowed Replay.swift",
+    ownedReplay,
+]
+
 @Test
 func `declared negative controls leave governed source and become controls of their rule`() throws {
-    let root = try fixtureRoot([compound, dotted])
+    let root = try fixtureRoot(cursorControls)
     defer { try? MainFixtureFiles.remove(root) }
     let subject = try Rule.Source.Workspace.subject(
-        identity: "swift-institute/institute@0123456789abcdef0123456789abcdef01234567",
+        identity: "rule-codes/cursor@0123456789abcdef0123456789abcdef01234567",
         root: root,
-        paths: ["Package.swift", "Sources/Owned.swift", compound, dotted]
+        paths: ["Package.swift", "Sources/Owned.swift"] + cursorControls
     )
 
     #expect(subject.governed.paths(of: .swift) == ["Package.swift", "Sources/Owned.swift"])
@@ -39,25 +49,38 @@ func `declared negative controls leave governed source and become controls of th
         guard case .control(let control) = artifact.purpose else { return nil }
         return control
     }
+    #expect(controls.count == cursorControls.count)
+    #expect(controls.allSatisfy { $0.predicate == format })
     #expect(
-        controls == [
-            .init(identity: "swift-institute/institute:\(compound)", predicate: suffix, expectation: .findings(1)),
-            .init(identity: "swift-institute/institute:\(dotted)", predicate: suffix, expectation: .findings(1)),
-        ]
+        controls.contains(
+            .init(identity: "rule-codes/cursor:\(doubleConsume)", predicate: format, expectation: .findings(1))
+        )
+    )
+    #expect(
+        controls.contains(
+            .init(identity: "rule-codes/cursor:\(ownedReplay)", predicate: format, expectation: .findings(2))
+        )
     )
 }
 
 @Test
 func `a declared negative control that is no longer a source artifact is a configuration error`() throws {
-    let root = try fixtureRoot([compound])
+    let root = try fixtureRoot([doubleConsume])
     defer { try? MainFixtureFiles.remove(root) }
     #expect(throws: Rule.Error.self) {
         try Rule.Source.Workspace.subject(
-            identity: "swift-institute/institute",
+            identity: "rule-codes/cursor",
             root: root,
-            paths: ["Package.swift", "Sources/Owned.swift", compound]
+            paths: ["Package.swift", "Sources/Owned.swift", doubleConsume]
         )
     }
+}
+
+@Test
+func `every declared negative control names a repository of the present organization`() {
+    let controls = Rule.Source.Policy.current.negativeControls
+    #expect(!controls.isEmpty)
+    #expect(controls.allSatisfy { "\($0.repository)".hasPrefix("rule-codes/") })
 }
 
 @Test
@@ -65,7 +88,7 @@ func `a repository without declared negative controls keeps them as governed sou
     let root = try fixtureRoot([compound])
     defer { try? MainFixtureFiles.remove(root) }
     let subject = try Rule.Source.Workspace.subject(
-        identity: "swift-compositions/swift-example",
+        identity: "rule-codes/example",
         root: root,
         paths: ["Package.swift", "Sources/Owned.swift", compound]
     )
@@ -123,7 +146,7 @@ private func measure(findingsPerFile: Swift.Int) async throws -> (Source.Measure
     }
     let control = Source.Artifact.Purpose.Control(identity: "fixture", predicate: suffix, expectation: .findings(1))
     let subject = Source.Subject(
-        identity: "swift-example/swift-example",
+        identity: "rule-codes/example",
         root: "/repo",
         artifacts: [artifact("Sources/Owned.swift", .governedSource), artifact(compound, .control(control))]
     )

@@ -16,7 +16,6 @@ extension Rule.Source {
         public let bundles: [Bundle]
         public let externallyStandardizedTargets: [ExternallyStandardizedTarget]
         public let negativeControls: [NegativeControl]
-        public let commitment: Commitment
         public let configuration: Configuration
 
         public init(revision: Swift.String) {
@@ -152,100 +151,47 @@ extension Rule.Source {
             let swiftFormatID = Source_Profile::Source.Engine.ID("swift-format")
             self.negativeControls = [
                 .init(
-                    repository: .init(owner: "swift-institute", name: "institute"),
-                    path: "Tests/Rule CI Validation Tests/Fixtures/test-009/fail/swift-compound-names/Tests/Foo Primitives Tests/FooBufferTests.swift",
-                    rule: .init(engine: linterID, token: "test file suffix")
-                ),
-                .init(
-                    repository: .init(owner: "swift-institute", name: "institute"),
-                    path: "Tests/Rule CI Validation Tests/Fixtures/test-009/fail/swift-dot-before-tests/Tests/Foo Primitives Tests/Foo.Buffer.Tests.swift",
-                    rule: .init(engine: linterID, token: "test file suffix")
-                ),
-                .init(
-                    repository: .init(owner: "swift-compositions", name: "swift-linter"),
+                    repository: .init(owner: "rule-codes", name: "linter"),
                     path: "Tests/Fixtures/runner-controls/error/Sources/Naming Core/ImplBinding.swift",
                     rule: .init(engine: linterID, token: "variable named impl")
                 ),
                 .init(
-                    repository: .init(owner: "swift-atoms", name: "swift-segment"),
-                    path: "Tests/Temporal Typechecking/InvalidClockCoordinateInstant.swift",
-                    rule: .init(engine: swiftFormatID, token: "format"),
-                    findings: 1
-                ),
-                .init(
-                    repository: .init(owner: "swift-atoms", name: "swift-segment"),
-                    path: "Tests/Temporal Typechecking/InvalidGenericCoordinateInstant.swift",
-                    rule: .init(engine: swiftFormatID, token: "format"),
-                    findings: 1
-                ),
-                .init(
-                    repository: .init(owner: "swift-atoms", name: "swift-segment"),
-                    path: "Tests/Temporal Typechecking/InvalidMixedDomainAffine.swift",
-                    rule: .init(engine: swiftFormatID, token: "format"),
-                    findings: 2
-                ),
-                .init(
-                    repository: .init(owner: "swift-atoms", name: "swift-segment"),
-                    path: "Tests/Temporal Typechecking/InvalidTemporalCoordinateInstant.swift",
-                    rule: .init(engine: swiftFormatID, token: "format"),
-                    findings: 1
-                ),
-                .init(
-                    repository: .init(owner: "swift-atoms", name: "swift-segment"),
-                    path: "Tests/Temporal Typechecking/InvalidTimeInstantProtocol.swift",
-                    rule: .init(engine: swiftFormatID, token: "format"),
-                    findings: 1
-                ),
-                .init(
-                    repository: .init(owner: "swift-atoms", name: "swift-cursor"),
+                    repository: .init(owner: "rule-codes", name: "cursor"),
                     path: "Tests/Cursor Tests/Fixtures/Double Consume Output.swift",
                     rule: .init(engine: swiftFormatID, token: "format"),
                     findings: 1
                 ),
                 .init(
-                    repository: .init(owner: "swift-atoms", name: "swift-cursor"),
+                    repository: .init(owner: "rule-codes", name: "cursor"),
                     path: "Tests/Cursor Tests/Fixtures/Escape Borrowed Output.swift",
                     rule: .init(engine: swiftFormatID, token: "format"),
                     findings: 1
                 ),
                 .init(
-                    repository: .init(owner: "swift-atoms", name: "swift-cursor"),
+                    repository: .init(owner: "rule-codes", name: "cursor"),
                     path: "Tests/Cursor Tests/Fixtures/Mutate Backing With Live Output.swift",
                     rule: .init(engine: swiftFormatID, token: "format"),
                     findings: 1
                 ),
                 .init(
-                    repository: .init(owner: "swift-atoms", name: "swift-cursor"),
+                    repository: .init(owner: "rule-codes", name: "cursor"),
                     path: "Tests/Cursor Tests/Fixtures/Mutate Cursor With Live Output.swift",
                     rule: .init(engine: swiftFormatID, token: "format"),
                     findings: 1
                 ),
                 .init(
-                    repository: .init(owner: "swift-atoms", name: "swift-cursor"),
+                    repository: .init(owner: "rule-codes", name: "cursor"),
                     path: "Tests/Cursor Tests/Fixtures/Valid Borrowed Replay.swift",
                     rule: .init(engine: swiftFormatID, token: "format"),
                     findings: 2
                 ),
                 .init(
-                    repository: .init(owner: "swift-atoms", name: "swift-cursor"),
+                    repository: .init(owner: "rule-codes", name: "cursor"),
                     path: "Tests/Cursor Tests/Fixtures/Valid Owned Replay.swift",
                     rule: .init(engine: swiftFormatID, token: "format"),
                     findings: 2
                 ),
             ]
-            self.commitment = .init(
-                repositories: [
-                    "swift-compositions/swift-linter",
-                    "swift-compositions/swift-linter-rules",
-                    "swift-compositions/swift-institute-linter-rules",
-                    "swift-molecules/swift-lint",
-                    "swift-molecules/swift-primitives-linter-rules",
-                    "swift-molecules/swift-source",
-                    "swift-standards/swift-standards-linter-rules",
-                ],
-                controls: ["application", "institute", "continuous-integration"],
-                rule: .init(suffix: "-linter-rules")
-            )
             let engine = Source_Profile::Source.Engine.ID("source-policy")
             self.configuration = .init(
                 engine: engine,
