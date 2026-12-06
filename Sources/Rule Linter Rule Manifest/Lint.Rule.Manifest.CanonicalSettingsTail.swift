@@ -71,6 +71,8 @@ extension Lint.Rule {
                 == manifestCanonicalSettingsTailNormalized(manifestCanonicalSettingsTail)
             {
                 .unchanged
+            } else if let tail, let dropped = manifestCanonicalSettingsTailDropped(tail) {
+                .refused(.ambiguousRepair("the tail holds \(dropped), which the canonical tail drops; it can change what the package's code is"))
             } else if let contents = manifestCanonicalSettingsTailRewrite(text) {
                 .edits([.rewrite(path: source.path, contents: contents)])
             } else {
@@ -124,6 +126,25 @@ internal func manifestCanonicalSettingsTailRewrite(_ text: Swift::String) -> Swi
         default:
             break
         }
+    }
+    return nil
+}
+
+/// The first setting of `tail` that the canonical tail drops and whose loss a build of the package alone does not
+/// show: anything but a feature, strict memory safety or the treatment of warnings. A `.define` that a source reads
+/// under `#if` decides which declarations exist, so taking it away can remove a conformance that only another
+/// package uses (rule-codes/tagged lost `AtomicRepresentable` so).
+internal func manifestCanonicalSettingsTailDropped(_ tail: Swift::String) -> Swift::String? {
+    let canonical = manifestCanonicalSettingsTailNormalized(manifestCanonicalSettingsTail) ?? ""
+    let harmless = [".enableUpcomingFeature(", ".enableExperimentalFeature(", ".strictMemorySafety(", ".treatAllWarnings("]
+    var rest = Swift::Substring(tail)
+    while let start = rest.range(of: "\n") {
+        rest = rest[start.upperBound...]
+        let line = rest.prefix { $0 != "\n" }.trimmingPrefix(while: \.isWhitespace)
+        guard line.hasPrefix("."), !harmless.contains(where: { line.hasPrefix($0) }) else { continue }
+        let setting = Swift::String(line.reversed().drop { $0 == "," || $0.isWhitespace }.reversed())
+        guard !canonical.contains(manifestCanonicalSettingsTailNormalized(setting) ?? setting) else { continue }
+        return "`\(setting)`"
     }
     return nil
 }

@@ -127,3 +127,29 @@ extension `Lint.Rule Tests`.`canonical settings tail Tests`.`Edge Case` {
         #expect(proposal == .unchanged)
     }
 }
+
+extension `Lint.Rule Tests`.`canonical settings tail Tests`.Integration {
+    @Test
+    func `a tail with a define is not repaired, because a source may read it`() {
+        let tail = manifestCanonicalSettingsTail.replacing(
+            "        .treatAllWarnings(as: .error),\n",
+            with: "        .define(\"SYNCHRONIZATION_AVAILABLE\", .when(platforms: [.macOS, .linux])),\n"
+                + "        .treatAllWarnings(as: .error),\n"
+        )
+        let proposal = Self.repair("let package = Package(name: \"Fixture\")\n\n" + tail)
+        guard case .refused = proposal else {
+            Issue.record("expected a refusal, got \(proposal)")
+            return
+        }
+    }
+
+    @Test
+    func `a tail that lacks a feature is still repaired`() {
+        let drifted = manifestCanonicalSettingsTail.replacing("        .treatAllWarnings(as: .error),\n", with: "")
+        let proposal = Self.repair("let package = Package(name: \"Fixture\")\n\n" + drifted)
+        guard case .edits = proposal else {
+            Issue.record("expected edits, got \(proposal)")
+            return
+        }
+    }
+}
