@@ -46,6 +46,7 @@ extension Rule.Source.Policy {
         "FullyIndirectEnum",
         "GroupNumericLiterals",
         "NoAccessLevelOnExtensionDeclaration",
+        "NoAssignmentInExpressions",
         "NoCasesWithOnlyFallthrough",
         "NoEmptyTrailingClosureParentheses",
         "NoLabelsInCasePatterns",

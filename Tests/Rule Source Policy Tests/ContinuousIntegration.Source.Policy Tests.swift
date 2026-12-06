@@ -175,12 +175,12 @@ struct `Rule source policy` {
             #expect(measure[lintOnly] == true)
             #expect(repair[lintOnly] == false)
         }
-        for correctable in ["DoNotUseSemicolons", "OrderedImports"] {
+        for correctable in ["DoNotUseSemicolons", "OrderedImports", "NoAssignmentInExpressions"] {
             #expect(repair[correctable] == true)
         }
         for judgmentOrDocumentation in [
             "UseEarlyExits", "UseTripleSlashForDocumentationComments",
-            "AvoidRetroactiveConformances", "NoAssignmentInExpressions", "NoPlaygroundLiterals",
+            "AvoidRetroactiveConformances", "NoPlaygroundLiterals",
         ] {
             #expect(measure[judgmentOrDocumentation] == true)
             #expect(repair[judgmentOrDocumentation] == false)
