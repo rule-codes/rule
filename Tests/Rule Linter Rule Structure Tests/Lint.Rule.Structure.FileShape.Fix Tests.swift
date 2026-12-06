@@ -481,6 +481,47 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.`Single Type Per File` {
     }
 
     @Test
+    func `an extension taken apart declares its conformance once`() {
+        let source = """
+            public struct Foo {}
+
+            extension Foo: Equatable {
+                public static func == (a: Foo, b: Foo) -> Bool { true }
+
+                struct State {}
+            }
+
+            """
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`single type per file`,
+            source,
+            file: "Sources/X/Foo.swift"
+        )
+        let kept = """
+            public struct Foo {}
+
+            extension Foo: Equatable {
+                public static func == (a: Foo, b: Foo) -> Bool { true }
+            }
+
+            """
+        let state = """
+            extension Foo {
+
+                struct State {}
+            }
+
+            """
+        #expect(
+            proposal
+                == .edits([
+                    .rewrite(path: "Sources/X/Foo.swift", contents: kept),
+                    .create(path: "Sources/X/Foo.State.swift", contents: state),
+                ])
+        )
+    }
+
+    @Test
     func `a nested type that names a private member of its outer type stays with it`() {
         let named = """
             public struct Foo {

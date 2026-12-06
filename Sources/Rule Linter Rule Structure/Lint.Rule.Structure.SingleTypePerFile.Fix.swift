@@ -105,12 +105,21 @@ internal func structureSingleTypePerFileRepair(
         guard !extensionDecl.memberBlock.members.contains(where: { $0.decl.is(IfConfigDeclSyntax.self) }) else {
             return .unchanged
         }
+        // The conformances of the extension are declared once: by its first piece, which is the other members when
+        // there are any. A later piece states the extension again without them (rule#36).
         var first = true
         func part(_ kept: [MemberBlockItemSyntax]) -> CodeBlockItemSyntax {
             var block = extensionDecl.memberBlock.with(\.members, MemberBlockItemListSyntax(kept))
             block.rightBrace = block.rightBrace.with(\.leadingTrivia, .newline)
             var piece = extensionDecl.with(\.memberBlock, block)
-            if !first { piece = piece.with(\.leadingTrivia, .newlines(2)) }
+            if !first {
+                piece = piece.with(\.leadingTrivia, .newlines(2))
+                if let inheritance = piece.inheritanceClause {
+                    let trailing = inheritance.trailingTrivia
+                    piece = piece.with(\.inheritanceClause, nil)
+                    piece.extendedType = piece.extendedType.with(\.trailingTrivia, trailing)
+                }
+            }
             first = false
             return statement.with(\.item, .decl(DeclSyntax(piece)))
         }
