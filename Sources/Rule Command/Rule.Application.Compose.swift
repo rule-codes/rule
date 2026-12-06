@@ -113,7 +113,7 @@ extension Rule.Application.Compose {
                 test. Both build in rounds: a repository whose tests do not compile stays \
                 without its tests, and one whose sources do not compile is left out with every repository that \
                 depends on it, and the rest is built again, at most --rounds times. swift build ends at its first \
-                failing target, so when the whole package fails, each repository is then built alone, layer by \
+                failing target, so when three rounds have not built, each repository left is built alone, layer by \
                 layer (those that depend on no other first), and only when every repository it depends on built: \
                 each failure is named in one round. --xcodebuild (macOS, with --build) builds instead with one \
                 xcodebuild build-for-testing in <directory>/.xcodebuild, which goes on with every target that does \

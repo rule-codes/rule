@@ -101,9 +101,10 @@ extension Rule.Application.Compose {
   /// lays out its products as Xcode does (a dynamic library is a framework), so `swift test` cannot use it.
   ///
   /// Otherwise it is `swift build`, which ends at its first failing target. The whole composition is built first;
-  /// when that fails, every member is built alone, layer by layer, by its products, so that each failure is named
-  /// and a member is tried only when every member it depends on built. Then the members that are left are written
-  /// and built again, at most `--rounds` times, each without what did not compile.
+  /// when that fails, the members its errors name are taken out with those that depend on them, and the rest is
+  /// built again, at most `--rounds` times. When three rounds have not built, every member left is built alone,
+  /// layer by layer, by its products, so that each failure is named and a member is tried only when every member
+  /// it depends on built.
   func building(
     _ members: [Rule_Model::Rule.Composition.Member],
     in directory: File.Directory,
@@ -181,7 +182,11 @@ extension Rule.Application.Compose {
         build.finished = true
         return build
       }
-      guard !layered else { continue }
+      // The next round builds the rest without what this one named, which costs only what is left to compile.
+      // Building every member alone names every failure at once, but it plans the build once for each product:
+      // hours in a part of a few hundred packages, past a hosted job's time limit. So it runs only when three
+      // rounds have not built.
+      guard !layered, round >= 3 else { continue }
       layered = true
       try await alone(composition, into: &build, in: directory, logs: logs)
     }
