@@ -77,6 +77,12 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "extension file naming hoisted base under its public path",
+                source: "extension __HashIndexed: Buffer.`Protocol` where Dense: ~Copyable {}",
+                path: "Sources/Structure Core/Hash.Indexed+Buffer.Protocol.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "extension file naming test scope",
                 source: "extension Array.Dynamic { func iterate() {} }",
                 path: "Tests/Structure Tests/Array.Dynamic.swift",
@@ -172,6 +178,10 @@ internal enum StructureExtensionFileNamingVerdict: Equatable {
     case ownFile(base: Swift::String)
 }
 
+/// A `__`-hoisted base is filed under the path of its public typealias, which this file alone can't resolve: its
+/// file is held only to the shape of the name, `<any base>+<Conformance>` or `<any base> where …`, and the name of a
+/// file of its members is not judged. rule-codes/hash-table's `Hash.Indexed+Buffer.Protocol.swift` holds
+/// `extension __HashIndexed: Buffer.Protocol` and is lawful.
 internal func structureExtensionFileNamingVerdict(
     basename: Swift::String,
     extensions: [ExtensionDeclSyntax]
@@ -180,6 +190,7 @@ internal func structureExtensionFileNamingVerdict(
     let bases = Swift::Set(extensions.map { structureExtensionFileNamingBaseKey($0.extendedType) })
     let base = structureExtensionFileNamingBaseKey(first.extendedType)
     guard bases.count == 1 else { return .mixed(bases: bases) }
+    let hoisted = base.split(separator: ".").contains { $0.hasPrefix("__") }
 
     if extensions.allSatisfy(structureIsStdlibOnlyConformanceExtension) {
         return .standardConformance(base: base)
@@ -198,6 +209,14 @@ internal func structureExtensionFileNamingVerdict(
 
     if !conformances.isEmpty {
         let conformancePrefix = "\(base)+"
+        if hoisted, let plus = basename.firstIndex(of: "+"), plus > basename.startIndex {
+            let candidate = Swift::String(basename[basename.index(after: plus)...])
+            if conformances.contains(where: {
+                structureExtensionFileNamingConformanceMatches(candidate: candidate, conformance: $0)
+            }) {
+                return .lawful
+            }
+        }
         if basename.hasPrefix(conformancePrefix) {
             let candidate = Swift::String(basename.dropFirst(conformancePrefix.count))
             if conformances.contains(where: {
@@ -212,10 +231,15 @@ internal func structureExtensionFileNamingVerdict(
     if hasWhere {
         let prefix = "\(base) where "
         if basename.hasPrefix(prefix), basename.count > prefix.count { return .lawful }
+        if hoisted, let range = basename.range(of: " where "), range.lowerBound > basename.startIndex,
+            range.upperBound < basename.endIndex
+        {
+            return .lawful
+        }
         return .discriminator(base: base)
     }
 
-    if basename == base { return .lawful }
+    if basename == base || hoisted { return .lawful }
     if extensions.allSatisfy({ structureModuleSpelling($0.extendedType.trimmedDescription) == basename }) {
         return .lawful
     }

@@ -533,3 +533,37 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.`Self Firing` {
         #expect(corrected.isEmpty)
     }
 }
+
+extension `Lint.Rule Tests`.`extension file naming Tests`.Exemption {
+    @Test
+    func `a hoisted base is filed under its public path, held only to the shape`() {
+        let conformance = "extension __HashIndexed: Buffer.`Protocol` where Dense: ~Copyable {}"
+        #expect(
+            `Lint.Rule Tests`.`extension file naming Tests`.findings(
+                in: conformance,
+                file: "Sources/X/Hash.Indexed+Buffer.Protocol.swift"
+            ).isEmpty
+        )
+        #expect(
+            `Lint.Rule Tests`.`extension file naming Tests`.findings(
+                in: conformance,
+                file: "Sources/X/Hash.Indexed+Topic.swift"
+            ).count == 1
+        )
+        #expect(
+            `Lint.Rule Tests`.`extension file naming Tests`.findings(
+                in: "extension __BufferShared where B == Hash.Indexed { func go() {} }",
+                file: "Sources/X/Buffer.Shared where B is Hash.Indexed.swift"
+            ).isEmpty
+        )
+    }
+
+    @Test
+    func `the repair leaves a hoisted base's file where it is`() {
+        let parsed = Lint.Source.parsed(
+            from: "extension __HashIndexed: Buffer.`Protocol` where Dense: ~Copyable {}",
+            file: "Sources/X/Hash.Indexed+Buffer.Protocol.swift"
+        )
+        #expect(Lint.Rule.`extension file naming`.repair(parsed) == .unchanged)
+    }
+}

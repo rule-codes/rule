@@ -429,11 +429,20 @@ extension Rule.Source.Application {
             else { return nil }
             return relative
         }
+        /// Whether a file can land at `path`: no file is there, also when letter case is ignored, and no other
+        /// file of the same target has its name, which one module cannot hold twice. Files an earlier repair of
+        /// the round moved or made count (rule-codes/coder had two files moved to one name in one round).
         func free(_ path: Swift.String) -> Swift.Bool {
             guard current(path) == nil else { return false }
-            let folded = path.lowercased()
-            return !state.keys.contains { $0.lowercased() == folded && current($0) != nil }
-                && !changes.contains { $0.key.lowercased() == folded && $0.value != nil }
+            let folded = path.lowercased().split(separator: "/")
+            func clashes(_ other: Swift.String) -> Swift.Bool {
+                let components = other.lowercased().split(separator: "/")
+                guard components != folded else { return true }
+                return folded.count > 2 && components.count > 2 && components.last == folded.last
+                    && components.prefix(2).elementsEqual(folded.prefix(2))
+            }
+            return !state.keys.contains { current($0) != nil && clashes($0) }
+                && !changes.contains { $0.value != nil && clashes($0.key) }
         }
         for edit in edits {
             switch edit {

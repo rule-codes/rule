@@ -453,6 +453,33 @@ func `an edit is refused when it lands on a file, leaves the package, or names n
 }
 
 @Test
+func `a move is refused onto a name another file of the same target has`() throws {
+    let state: [Swift.String: [Swift.UInt8]] = [
+        "Sources/Coder/Map/Coding+map.swift": Swift.Array("a".utf8),
+        "Sources/Coder/Optic/Coding+Optic.swift": Swift.Array("b".utf8),
+        "Sources/Other/Coding where Self is Copyable.swift": Swift.Array("c".utf8),
+    ]
+    let name = "Coding where Self is ~Copyable.swift"
+
+    #expect(throws: Rule.Source.Repaired.Refusal.self) {
+        try Rule.Source.Application.changes(
+            of: [
+                .move(from: "Sources/Coder/Map/Coding+map.swift", to: "Sources/Coder/Map/" + name),
+                .move(from: "Sources/Coder/Optic/Coding+Optic.swift", to: "Sources/Coder/Optic/" + name.lowercased()),
+            ],
+            prefix: "/scratch/",
+            in: state
+        ).get()
+    }
+    let elsewhere = try Rule.Source.Application.changes(
+        of: [.move(from: "Sources/Coder/Map/Coding+map.swift", to: "Sources/Coder/Map/Coding where Self is Copyable.swift")],
+        prefix: "/scratch/",
+        in: state
+    ).get()
+    #expect(elsewhere["Sources/Coder/Map/Coding where Self is Copyable.swift"] == .some(Swift.Array("a".utf8)))
+}
+
+@Test
 func `an edit's changes name each file it writes, moves or removes`() throws {
     let state: [Swift.String: [Swift.UInt8]] = [
         "Sources/A.swift": Swift.Array("a".utf8),
