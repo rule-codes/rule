@@ -158,7 +158,17 @@ extension Rule.Source.Application {
                     )
                 }
             }
+            let sources = Self.files(root: subject.root)
+            let root = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
             let measured = await execution.measure(subject, profile: profile, engines: engines)
+                .map { measurement in
+                    guard measurement.engine.token == "swift-format" else { return measurement }
+                    return measurement.admittingRetroactiveRefinements { path in
+                        let relative = path.hasPrefix(root) ? Swift.String(path.dropFirst(root.count)) : path
+                        guard case .success(let bytes) = sources.read(relative) else { return nil }
+                        return Swift.String(decoding: bytes, as: Swift.UTF8.self)
+                    }
+                }
                 .map { measurement in
                     measurement.demotingFindings { finding in
                         policy.reportsAsWarning(

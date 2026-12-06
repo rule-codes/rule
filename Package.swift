@@ -110,6 +110,8 @@ let package = Package(
             dependencies: [
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
             ],
             swiftSettings: vendoredSourceSettings
         ),

@@ -537,3 +537,31 @@ extension `Source.Measurement Tests`.Severity.Unit {
         #expect(!isComplete(repairCoverageReport(measurement, rules: swiftLintRules)))
     }
 }
+
+@Test
+func `A retroactive conformance refined by the package's own protocol is admitted, any other still found`() {
+    let measurement = Source.Measurement.swiftFormat(
+        engine: swiftFormatEngine,
+        subject: repairCoverageSubject(),
+        rules: swiftFormatRules,
+        status: 1,
+        output: "",
+        diagnostics: [
+            "\(repairCoverageRoot)/Sources/A.swift:1:39: error: [AvoidRetroactiveConformances] do not declare retroactive conformances",
+            "\(repairCoverageRoot)/Sources/A.swift:2:24: error: [AvoidRetroactiveConformances] do not declare retroactive conformances",
+        ].joined(separator: "\n")
+    )
+    let texts = [
+        "\(repairCoverageRoot)/Sources/A.swift":
+            "extension String: WHATWG.HTML.View, @retroactive Renderer.Document.View {}\n"
+            + "extension Int: Other, @retroactive Renderer.Document.View {}\n",
+        "\(repairCoverageRoot)/Sources/B.swift":
+            "extension WHATWG.HTML {\n    public protocol View: Renderer.Document.View {}\n}\nprotocol Other {}\n",
+    ]
+    let admitted = measurement.admittingRetroactiveRefinements { texts[$0] }
+    guard case .findings(let findings) = admitted.verdict else {
+        Issue.record("expected the unrefined conformance to stay found")
+        return
+    }
+    #expect(findings.map { Swift.Int($0.diagnostic.location.line.underlying) } == [2])
+}
