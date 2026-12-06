@@ -13,9 +13,10 @@ extension Rule.Application {
         case part(Part)
         case lint(Lint)
         case choose(Choose)
+        case package(Package)
 
         public static var configuration: Command::Command.Configuration {
-            .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint and choose.")
+            .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, choose and package.")
         }
 
         public static var schema: Command::Command.Schema.Definition<Self> {
@@ -63,6 +64,12 @@ extension Rule.Application {
                         initial: { .init() },
                         map: Self.choose
                     )
+                    Command::Command.Subcommand.Case(
+                        "package",
+                        help: .init(abstract: "Build the packages of one group of a daily sweep, each on its own, from nothing."),
+                        initial: { .init() },
+                        map: Self.package
+                    )
                 }
             }
         }
@@ -90,6 +97,9 @@ extension Rule.Application {
             case .choose(var command):
                 try await command.run()
                 self = .choose(command)
+            case .package(var command):
+                try await command.run()
+                self = .package(command)
             }
         }
     }
