@@ -6,7 +6,9 @@ extension Rule.Sweep {
     /// The groups of a daily sweep (Windows or Embedded), in which each package is built on its own, from nothing.
     ///
     /// A package whose `platforms:` names other platforms only is excepted; a package that depends on it is not,
-    /// since such a dependency is declared for its platform only. On Embedded only the atoms are built. A group's
+    /// since such a dependency is declared for its platform only. Embedded applies to an atom and to a package whose
+    /// metadata names Embedded (`embedded-target:`, or `embedded` in `platforms:`); every other package is excepted
+    /// there (rule-codes/Issues#119), so each package has an Embedded result. A group's
     /// cost is the Swift files of each of its packages with every repository it depends on, since each builds from
     /// nothing. There are as many groups as the cost over the budget, at least one and at most `most`; the costliest
     /// package goes first, each to the lightest group.
@@ -43,16 +45,15 @@ extension Rule.Sweep {
                 return found
             }
             let candidates = nodes
-                .filter { platform != "embedded" || $0.layer == .atoms }
                 .filter { tested?.contains($0.name) ?? true }
                 .map { node in
                     let closure = closure(node.name)
                     return (node: node, closure: closure, cost: closure.reduce(0) { $0 + (by[$1]?.files ?? 0) })
                 }
-            let built = candidates.filter { $0.node.runs(on: platform) }.sorted {
+            let built = candidates.filter { Self.applies($0.node, on: platform) }.sorted {
                 $0.cost != $1.cost ? $0.cost > $1.cost : $0.node.name < $1.node.name
             }
-            let out = candidates.filter { !$0.node.runs(on: platform) }
+            let out = candidates.filter { !Self.applies($0.node, on: platform) }
             let total = built.reduce(0) { $0 + $1.cost }
             let count = Swift.min(Swift.max((total + budget - 1) / Swift.max(budget, 1), 1), Swift.max(most, 1))
             var groups = Swift.Array(repeating: (tested: [Swift.String](), members: Swift.Set<Swift.String>(), files: 0), count: count)
@@ -82,9 +83,19 @@ extension Rule.Sweep {
             self.excepted = out.map { package in
                 .init(
                     name: package.node.name,
-                    detail: "its .github/metadata.yaml names platforms without \(platform): \(package.node.platforms.joined(separator: ", "))"
+                    detail: package.node.runs(on: platform)
+                        ? "Embedded applies to the atoms and to a package whose .github/metadata.yaml names it; this one is of the \(package.node.layer?.name ?? "no") layer and names it nowhere"
+                        : "its .github/metadata.yaml names platforms without \(platform): \(package.node.platforms.joined(separator: ", "))"
                 )
             }
+        }
+
+        /// Whether a daily sweep on `platform` builds the package: its platforms allow it, and on Embedded it is an
+        /// atom or its metadata names an Embedded target or Embedded among its platforms.
+        static func applies(_ node: Rule.Composition.Plan.Node, on platform: Swift.String) -> Swift.Bool {
+            guard node.runs(on: platform) else { return false }
+            guard platform == "embedded" else { return true }
+            return node.layer == .atoms || !node.target.isEmpty || node.platforms.contains("embedded")
         }
     }
 }

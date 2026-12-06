@@ -25,10 +25,31 @@ import Testing
             ]
         )
         #expect(groups.excepted == [.init(name: "d", detail: "its .github/metadata.yaml names platforms without windows: linux, macos")])
-        let embedded = Rule.Sweep.Groups(nodes: nodes, platform: "embedded", budget: 1000, most: 1, tested: ["a", "c", "e"])
-        #expect(embedded.parts == [.init(id: "embedded-01", tested: ["a", "c"], members: ["a", "c"], files: 50)])
+        let embedded = Rule.Sweep.Groups(
+            nodes: nodes + [.init(name: "f", layer: .standards, files: 5, dependencies: [], target: "F")],
+            platform: "embedded",
+            budget: 1000,
+            most: 1,
+            tested: ["a", "c", "d", "e", "f"]
+        )
         #expect(
-            embedded.json.serialize()
+            embedded.parts == [
+                .init(id: "embedded-01", tested: ["a", "c", "f"], members: ["a", "c", "f"], files: 55),
+                .init(id: "excepted", tested: ["d", "e"], members: [], files: 0),
+            ]
+        )
+        #expect(
+            embedded.excepted == [
+                .init(name: "d", detail: "its .github/metadata.yaml names platforms without embedded: linux, macos"),
+                .init(
+                    name: "e",
+                    detail: "Embedded applies to the atoms and to a package whose .github/metadata.yaml names it; this one is of the standards layer and names it nowhere"
+                ),
+            ]
+        )
+        let atoms = Rule.Sweep.Groups(nodes: nodes, platform: "embedded", budget: 1000, most: 1, tested: ["a", "c"])
+        #expect(
+            atoms.json.serialize()
                 == #"{"parts":[{"id":"embedded-01","tested":["a","c"],"members":["a","c"],"files":50}],"excepted":[]}"#
         )
     }
