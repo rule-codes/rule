@@ -34,6 +34,30 @@ extension `Lint.Rule Tests`.`no primary target Tests`.Unit {
     }
 
     @Test
+    func `a publisher and a document that share a name claim that name once`() {
+        let once = `Lint.Rule Tests`.`no primary target Tests`.findings(
+            """
+            let package = Package(
+                name: "jsonfeed-org-json-feed",
+                products: [.library(name: "JSON Feed", targets: ["JSON Feed"])],
+                targets: [.target(name: "JSON Feed")]
+            )
+            """
+        )
+        #expect(once.isEmpty)
+        let twice = `Lint.Rule Tests`.`no primary target Tests`.findings(
+            """
+            let package = Package(
+                name: "jsonfeed-org-json-feed",
+                products: [.library(name: "Jsonfeed JSON Feed", targets: ["Jsonfeed JSON Feed"])],
+                targets: [.target(name: "Jsonfeed JSON Feed")]
+            )
+            """
+        )
+        #expect(twice.count == 1)
+    }
+
+    @Test
     func `a product named for the package that holds a target of another name is found`() {
         let messages = `Lint.Rule Tests`.`no primary target Tests`.findings(
             """

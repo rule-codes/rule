@@ -6,7 +6,8 @@ internal import SwiftSyntax
 
 /// Whether `declaration` is at the path `repository`'s name claims, read whole from its first component:
 /// `swift-ietf-rfc-3986` claims `IETF.RFC.3986`, `swift-iso-9945` claims `ISO.9945`, and the vendor form
-/// `openai-com-chat-completions` claims `OpenAI.Chat.Completions`.
+/// `openai-com-chat-completions` claims `OpenAI.Chat.Completions`. A publisher and a document that share a name
+/// say it once: `jsonfeed-org-json-feed` claims `JSONFeed`.
 internal func architectureClaims(
     _ declaration: ManifestSourceFacts.Declaration,
     repository: Rule.Repository.Coordinate
@@ -17,7 +18,7 @@ internal func architectureClaims(
 /// The words of the path a package's name claims: the vendor form leaves out the publisher's domain ending.
 internal func architectureClaimWords(of name: Package.Name) -> [Swift::String] {
     guard let vendor = ManifestVendor(name) else { return architecturePackageWords(of: name) }
-    return [vendor.publisher] + vendor.document
+    return vendor.claim
 }
 
 internal func architectureClaimedPathOwnerControls(

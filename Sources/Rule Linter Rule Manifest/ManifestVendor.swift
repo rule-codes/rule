@@ -1,7 +1,7 @@
 package import Package
 
 /// The endings of a publisher's domain that a standards package with no standards body spells in its name.
-private let manifestDomainEndings: Swift::Set<Swift::String> = ["com", "org", "net", "io", "co", "dev", "ai", "app"]
+private let manifestDomainEndings: Swift::Set<Swift::String> = ["com", "org", "net", "io", "co", "dev", "ai", "app", "me"]
 
 /// A package name in the vendor form `{publisher}-{domain ending}-{document}`, which names a standards package for
 /// its publisher's domain where no standards body exists: `openai-com-chat-completions` is openai.com's document
@@ -21,9 +21,17 @@ package struct ManifestVendor: Sendable {
         self.document = Swift::Array(words.dropFirst(2))
     }
 
-    /// The concept the name claims: the document's path under the publisher's namespace, `OpenAI.Chat.Completions`.
+    /// The words of the path the name claims: the publisher's word, then the document's words. Where the publisher
+    /// and the document share a name, it is said once in the document's words: `jsonfeed-org-json-feed` claims
+    /// `JSON.Feed`, not `Jsonfeed.JSON.Feed`.
+    package var claim: [Swift::String] {
+        Package.Concept(type: [publisher]) == Package.Concept(type: document) ? document : [publisher] + document
+    }
+
+    /// The concept the name claims: the document's path under the publisher's namespace, `OpenAI.Chat.Completions`,
+    /// or, where the two share a name, that name once: `yaml-org-yaml` claims `YAML`.
     package var concept: Package.Concept {
-        Package.Concept(type: [publisher] + document)
+        Package.Concept(type: claim)
     }
 
     /// Whether `name`, a top-level type, is the publisher's namespace: `OpenAI` for `openai-com-chat-completions`.
@@ -34,7 +42,8 @@ package struct ManifestVendor: Sendable {
 }
 
 /// The concept a package's name claims: in the vendor form, the document's path under the publisher's namespace
-/// (`openai-com-chat-completions` claims `OpenAI.Chat.Completions`); otherwise the whole name.
+/// (`openai-com-chat-completions` claims `OpenAI.Chat.Completions`, and `yaml-org-yaml` claims `YAML`); otherwise the
+/// whole name.
 package func manifestConcept(of name: Package.Name) -> Package.Concept {
     ManifestVendor(name)?.concept ?? Package.Concept(name)
 }
