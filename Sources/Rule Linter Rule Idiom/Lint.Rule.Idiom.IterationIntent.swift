@@ -14,7 +14,7 @@ extension Lint.Rule {
             ),
             .init(
                 id: "counter loop iteration indices",
-                source: "func scan(items: [Int]) { items.indices.forEach { index in use(items[index]) } }",
+                source: "func scan(items: [Int]) { for index in items.indices { use(items[index]) } }",
                 path: "Sources/Idiom Core/IndicesIteration.swift",
                 expectation: .clean
             ),
@@ -64,10 +64,6 @@ extension Lint.Rule {
             )
             visitor.walk(source.tree)
             return visitor.matches
-        },
-        repair: { source in
-            guard let contents = idiomIterationIntentFixed(source) else { return .unchanged }
-            return .edits([.rewrite(path: source.path, contents: contents)])
         }
     )
 }
@@ -79,10 +75,11 @@ internal let idiomIterationIntentMessage: Swift::String =
     + "This fires on any identifier-pattern range iteration, not only an "
     + "unused numeric counter — `for byte in first...last` is also "
     + "mechanism, not intent, even though `byte` is a meaningful name. "
-    + "Climb the iteration ladder: `items.forEach { … }` (per-element), "
-    + "`items.indices.forEach { … }` (when the index is needed), or a "
-    + "typed-while inside iteration infrastructure if you're authoring "
-    + "the infrastructure itself. **Already exempt** (rule does not fire): "
+    + "Iterate what the range stands for, with `for … in`: `for item in items` "
+    + "(per element), `for index in items.indices` (when the index is needed), "
+    + "or a typed-while inside iteration infrastructure if you're authoring "
+    + "the infrastructure itself. Not `forEach`: swift-format's "
+    + "ReplaceForEachWithForLoop is on for the fleet. **Already exempt** (rule does not fire): "
     + "a loop whose body performs a `try` inside a function declared with "
     + "typed throws (`throws(E)`) — `Sequence.forEach(_:)` is `rethrows` "
     + "and erases `throws(E)` to `any Error`, so the counter loop is the "
