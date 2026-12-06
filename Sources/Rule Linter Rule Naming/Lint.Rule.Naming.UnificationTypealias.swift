@@ -102,6 +102,13 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "unification typealias element name in its markup",
+                source: "extension SVG { public typealias circle = W3C.SVG.Geometry.Circle }\n"
+                    + "extension HTML { public typealias div = HTML.ContentDivision.Element }",
+                path: "Sources/Naming Core/MarkupElementName.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "unification typealias swift bridge",
                 source: "public typealias Protocol = Swift.Equatable",
                 path: "Sources/Naming Core/SwiftBridge.swift",
@@ -269,6 +276,147 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         "view",
     ]
 
+    /// The element names of HTML (WHATWG), with the obsolete ones a renderer still writes, verbatim. An alias in
+    /// `HTML` that spells one of them names the tag a DSL writes, as `extension HTML { typealias div = … }` does.
+    private static let markupTagNames: Set<Swift::String> = [
+        "a",
+        "abbr",
+        "address",
+        "area",
+        "article",
+        "aside",
+        "audio",
+        "b",
+        "base",
+        "bdi",
+        "bdo",
+        "big",
+        "blockquote",
+        "body",
+        "br",
+        "button",
+        "canvas",
+        "caption",
+        "center",
+        "cite",
+        "code",
+        "col",
+        "colgroup",
+        "data",
+        "datalist",
+        "dd",
+        "del",
+        "details",
+        "dfn",
+        "dialog",
+        "dir",
+        "div",
+        "dl",
+        "dt",
+        "em",
+        "embed",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "font",
+        "footer",
+        "form",
+        "frame",
+        "frameset",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "head",
+        "header",
+        "hgroup",
+        "hr",
+        "html",
+        "i",
+        "iframe",
+        "img",
+        "input",
+        "ins",
+        "kbd",
+        "label",
+        "legend",
+        "li",
+        "link",
+        "main",
+        "map",
+        "mark",
+        "marquee",
+        "menu",
+        "meta",
+        "meter",
+        "nav",
+        "nobr",
+        "noembed",
+        "noframes",
+        "noscript",
+        "object",
+        "ol",
+        "optgroup",
+        "option",
+        "output",
+        "p",
+        "param",
+        "picture",
+        "plaintext",
+        "pre",
+        "progress",
+        "q",
+        "rb",
+        "rp",
+        "rt",
+        "rtc",
+        "ruby",
+        "s",
+        "samp",
+        "script",
+        "search",
+        "section",
+        "select",
+        "slot",
+        "small",
+        "source",
+        "span",
+        "strike",
+        "strong",
+        "style",
+        "sub",
+        "summary",
+        "sup",
+        "table",
+        "tbody",
+        "td",
+        "template",
+        "textarea",
+        "tfoot",
+        "th",
+        "thead",
+        "time",
+        "title",
+        "tr",
+        "track",
+        "tt",
+        "u",
+        "ul",
+        "video",
+        "wbr",
+    ]
+
+    /// Whether `node` is an alias named for an element, declared where its markup language's DSL declares them: an
+    /// SVG element name in `SVG`, an HTML tag name in `HTML` (rule-codes/svg's `extension SVG { typealias circle = … }`).
+    private func isElementOfItsMarkup(_ node: TypeAliasDeclSyntax) -> Swift::Bool {
+        let name = Lint.Syntax.Identifier.unescaped(node.name.text)
+        guard let owner = enclosingTypeName(of: Syntax(node)).map({ Swift::String($0.split(separator: ".").last ?? "") })
+        else { return false }
+        return (owner == "SVG" && Self.elementNames.contains(name)) || (owner == "HTML" && Self.markupTagNames.contains(name))
+    }
+
     /// Whether `leaf` is a standard's designation, such as `32000` in `ISO.\`32000\``: a number, not a type's name.
     private static func isDesignation(_ leaf: Swift::String) -> Swift::Bool {
         let name = Lint.Syntax.Identifier.unescaped(leaf)
@@ -312,6 +460,9 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
             return .visitChildren
         }
         if Self.elementNames.contains(Lint.Syntax.Identifier.unescaped(lhsName)), Self.isFileScope(Syntax(node)) {
+            return .visitChildren
+        }
+        if isElementOfItsMarkup(node) {
             return .visitChildren
         }
         let location = converter.location(

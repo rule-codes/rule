@@ -236,3 +236,29 @@ extension `Lint.Rule Tests`.`unification typealias Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`unification typealias Tests`.`Edge Case` {
+    @Test
+    func `an element name in its markup's namespace is not a rename bridge`() {
+        let source = """
+            extension SVG {
+                public typealias circle = W3C.SVG.`2`.SVGGeometry.Circle
+                public typealias g = W3C.SVG.`2`.Document.Group
+            }
+            extension HTML {
+                public typealias div = HTML.ContentDivision.Element
+                public typealias h1 = HTML.Heading.Element
+            }
+            """
+        #expect(`Lint.Rule Tests`.`unification typealias Tests`.findings(in: source).isEmpty)
+    }
+
+    @Test
+    func `an element name in the other markup's namespace is still a rename bridge`() {
+        let source = """
+            extension HTML { public typealias circle = SVG.Geometry.Disc }
+            extension SVG { public typealias div = HTML.ContentDivision.Element }
+            """
+        #expect(`Lint.Rule Tests`.`unification typealias Tests`.findings(in: source).count == 2)
+    }
+}
