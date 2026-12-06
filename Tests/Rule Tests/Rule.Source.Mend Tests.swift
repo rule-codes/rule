@@ -23,6 +23,8 @@ import Testing
 /// A line `TRADE` is a finding of the first rule whose repair writes `OTHER`,
 /// a finding of the second rule.
 /// The stand-in SwiftLint's `--fix` turns `LOOSE` into `TIGHT`.
+/// Like the linter, the stand-in does not read a file that begins with
+/// `// swift-format-ignore-file`.
 private final class MendedRuns: Swift.Sendable {
     let count = Mutex<Swift.Int>(0)
     let corrected = Mutex<[Swift.String]>([])
@@ -166,7 +168,10 @@ private struct Mended {
         let rules = Rule.Source.Profile(policy: .current).rules(for: .primitives).map(\.token)
         let first = rules[0]
         let second = rules[1]
-        let relative = sources(under: root).sorted()
+        let relative = sources(under: root).sorted().filter { path in
+            let bytes = MainFixtureFiles.readBytesIfPresent(root + "/" + path) ?? []
+            return !Swift.String(decoding: bytes, as: Swift.UTF8.self).hasPrefix("// swift-format-ignore-file")
+        }
         var findings: [Swift.String] = []
         var suppressions: [Swift.String] = []
         var proposals: [Swift.String] = []
@@ -297,6 +302,21 @@ func `mend applies a rewrite, a rename and a split, and SwiftLint's correction, 
     #expect(package.text("Sources/Clean.swift") == "let clean = 1\n")
     #expect(package.text("README.md") == "# Example\n")
     #expect(!MainFixtureFiles.exists(MainFixtureFiles.join(package.root, ".source/repair")))
+    package.remove()
+}
+
+@Test
+func `mend holds the linter to the files it reads, not a generated file`() async throws {
+    let package = try Mended(files: [
+        "Sources/A.swift": "let a = \"BAD\"\n",
+        "Sources/Generated.swift": "// swift-format-ignore-file\nlet generated = \"BAD\"\n",
+    ])
+
+    let repaired = try await package.mend()
+
+    #expect(repaired.rewritten == ["Sources/A.swift"])
+    #expect(package.text("Sources/A.swift") == "let a = \"GOOD\"\n")
+    #expect(package.text("Sources/Generated.swift") == "// swift-format-ignore-file\nlet generated = \"BAD\"\n")
     package.remove()
 }
 

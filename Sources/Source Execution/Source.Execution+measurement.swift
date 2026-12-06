@@ -5,7 +5,7 @@ extension Source.Execution {
     ///   files that say they are generated; swift-linter does not read them.
     public init(
         process: Source.Engine.Process,
-        generated: @escaping @Sendable (Source.Subject) -> Swift.Set<Swift.String> = { _ in [] }
+        generated: @escaping @Sendable (Source.Subject) -> Swift.Set<Swift.String>
     ) throws(Error) {
         try self.init(
             drivers: [

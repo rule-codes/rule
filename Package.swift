@@ -284,6 +284,8 @@ let package = Package(
                 .target(name: "Source Report"),
                 .target(name: "Source Swift Format"),
                 .target(name: "Source SwiftLint"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Thread Pool", package: "thread"),
             ]
         ),

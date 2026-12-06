@@ -3,7 +3,7 @@ extension Source.Engine.Driver {
     ///   files that say they are generated; swift-linter does not read them.
     public static func linter(
         process: Source.Engine.Process,
-        generated: @escaping @Sendable (Source.Subject) -> Swift.Set<Swift.String> = { _ in [] }
+        generated: @escaping @Sendable (Source.Subject) -> Swift.Set<Swift.String>
     ) -> Self {
         let id = Source.Engine.ID("swift-linter")
         return Self(
