@@ -5,6 +5,7 @@ extension Lint.Rule {
     public static let `counter loop iteration` = Lint.Rule(
         id: "counter loop iteration",
         default: .warning,
+        suppression: .next,
         controls: [
             .init(
                 id: "counter loop iteration range",

@@ -1,8 +1,10 @@
 import Lint
+import Linter
 import Linter_Rule_Test_Support
 import SwiftParser
 import SwiftSyntax
 import Testing
+import Text
 
 @testable import Rule_Linter_Rule_Idiom
 
@@ -99,5 +101,23 @@ extension `Lint.Rule Tests`.`counter loop iteration Tests`.`Edge Case` {
         for source in sources {
             #expect(`Lint.Rule Tests`.`counter loop iteration Tests`.findings(in: source).isEmpty, "\(source)")
         }
+    }
+}
+
+extension `Lint.Rule Tests`.`counter loop iteration Tests`.`Edge Case` {
+    /// A loop a design keeps is suppressed by `disable:next` with a reason; earlier the rule sanctioned no
+    /// directive, so the line was ignored (rule-codes/tests).
+    @Test
+    func `disable next with a reason is sanctioned`() {
+        let tree = Parser.parse(
+            source: """
+                // swift-linter:disable:next counter loop iteration
+                // REASON: the index walks two arrays of one count.
+                for index in 0..<items.count { use(items[index], others[index]) }
+                """
+        )
+        let suppression = Lint.Suppression.scan(tree: tree, converter: SourceLocationConverter(fileName: "test.swift", tree: tree))
+        let rule = Lint.Rule.`counter loop iteration`
+        #expect(suppression.suppresses(line: Text.Line.Number(3), rule: rule.id, sanctioned: rule.suppression))
     }
 }
