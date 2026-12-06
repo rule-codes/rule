@@ -25,20 +25,100 @@ extension Rule.Composition {
     /// A compiler names a file by its path in the member's package of the composition (under `root`'s
     /// `packages`) or in the member's checkout, which the package links to. A file is one of the tests when it is
     /// in the directory of one of the member's test targets, or of a twin of a macro, which only tests use.
+    ///
+    /// A compiler that crashes names no line: its command (`swift-frontend -frontend -c <files> …`) names the files
+    /// of the module it compiled, and the first of them names the member, with the crash's reason as the message.
     public func failures(in output: Swift.String, root: Swift.String) -> [Failure] {
         var found: [Package.Name: Failure] = [:]
-        for line in Log.plain(output).split(separator: "\n") {
-            guard let path = Self.path(inError: line) else { continue }
-            for member in members where found[member.name] == nil {
-                let prefixes = ["\(root)/\(Self.packages)/\(member.name)/", "\(member.checkout.path)/"]
-                guard let prefix = prefixes.first(where: path.hasPrefix) else { continue }
-                let inside = Swift.String(path.dropFirst(prefix.count))
+        let lines = Log.plain(output).split(separator: "\n")
+        for (index, line) in lines.enumerated() {
+            if let path = Self.path(inError: line) {
+                guard let (member, inside) = self.member(of: path, root: root), found[member.name] == nil else {
+                    continue
+                }
                 let message = "\(member.name)/\(inside)" + line.dropFirst(path.count)
                 found[member.name] = .init(member: member.name, inTests: member.isTest(inside), message: message)
-                break
+            } else if let path = Self.path(inCrash: line) {
+                guard let (member, inside) = self.member(of: path, root: root), found[member.name] == nil else {
+                    continue
+                }
+                let reason = Self.reason(ofCrashAt: index, in: lines)
+                let message = "the compiler crashed on \(member.name)/\(inside): \(reason)"
+                found[member.name] = .init(member: member.name, inTests: member.isTest(inside), message: message)
             }
         }
         return found.values.sorted { "\($0.member)" < "\($1.member)" }
+    }
+
+    /// The member whose package or checkout holds `path`, with the path from the member's directory on.
+    func member(of path: Swift.String, root: Swift.String) -> (Member, Swift.String)? {
+        for member in members {
+            let prefixes = ["\(root)/\(Self.packages)/\(member.name)/", "\(member.checkout.path)/"]
+            guard let prefix = prefixes.first(where: path.hasPrefix) else { continue }
+            return (member, Swift.String(path.dropFirst(prefix.count)))
+        }
+        return nil
+    }
+
+    /// The first file a crashed compiler's command compiles: the first input after `-frontend -c`. The stack dump
+    /// quotes a path with spaces (`Program arguments: … "/a b.swift"`), and the line after `Failed frontend
+    /// command:` escapes them (`/a\ b.swift`).
+    static func path(inCrash line: Swift.Substring) -> Swift.String? {
+        guard let command = line.firstRange(of: "swift-frontend -frontend -c ") else { return nil }
+        for argument in arguments(line[command.upperBound...]) {
+            if argument == "-primary-file" { continue }
+            guard argument.hasPrefix("/") else { return nil }
+            return argument
+        }
+        return nil
+    }
+
+    /// The words of a command line, with quotes and backslashes as a shell reads them.
+    static func arguments(_ text: Swift.Substring) -> [Swift.String] {
+        var words: [Swift.String] = []
+        var word = ""
+        var started = false
+        var quoted = false
+        var escaped = false
+        for character in text {
+            if escaped {
+                word.append(character)
+                escaped = false
+            } else if character == "\\" {
+                escaped = true
+                started = true
+            } else if character == "\"" {
+                quoted.toggle()
+                started = true
+            } else if character == " " && !quoted {
+                if started { words.append(word) }
+                word = ""
+                started = false
+            } else {
+                word.append(character)
+                started = true
+            }
+        }
+        if started { words.append(word) }
+        return words
+    }
+
+    /// Why the compiler crashed: the failed assertion just before its stack dump, else the crash line after it.
+    /// An assertion before an earlier crash's command is that crash's.
+    static func reason(ofCrashAt index: Swift.Int, in lines: [Swift.Substring]) -> Swift.String {
+        var start = Swift.max(0, index - 8)
+        if let earlier = lines[start..<index].lastIndex(where: { path(inCrash: $0) != nil }) {
+            start = earlier + 1
+        }
+        let before = lines[start..<index]
+        if let assertion = before.last(where: { $0.contains("Assertion failed:") }) {
+            return Swift.String(assertion.drop { $0 != "A" })
+        }
+        let after = lines[index..<Swift.min(lines.count, index + 80)]
+        if let crash = after.first(where: { $0.contains("Program crashed:") }) {
+            return Swift.String(crash.trimmingPrefix("*** ").drop { $0 == " " })
+        }
+        return "swift-frontend crashed"
     }
 
     /// The path of the file a compiler's error names: the text before `:<line>:<column>: error: `, when it is

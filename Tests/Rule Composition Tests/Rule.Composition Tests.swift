@@ -230,6 +230,31 @@ extension `Rule.Composition Tests`.Test.Unit {
         )
     }
 
+    @Test func `a compiler that crashes names the member of the first file it compiled`() throws {
+        let composition = try Rule.Composition([`Rule.Composition Tests`.optics(), `Rule.Composition Tests`.prisms()])
+        let output = """
+            Assertion failed: (F && "cannot deserialize shared function"), function deserializeAndPushToWorklist at Linker.cpp:88.
+            Stack dump:
+            0.\tProgram arguments: /usr/bin/swift-frontend -frontend -c "/checkouts/optics/Tests/Lens Tests/Lens.swift" -I /checkouts/prisms/Sources -module-name Lens_Tests
+            Failed frontend command:
+            /usr/bin/swift-frontend -frontend -c -primary-file /checkouts/prisms/Sources/Prism\\ Kit/Prism.swift -I /checkouts/optics
+            *** Program crashed: Aborted at 0x00007c4ff8cf3a8d ***
+            error: Build failed
+            """
+        #expect(
+            composition.failures(in: output, root: "/fleet/composed") == [
+                .init(
+                    member: "optics", inTests: true,
+                    message: "the compiler crashed on optics/Tests/Lens Tests/Lens.swift: Assertion failed: (F && \"cannot deserialize shared function\"), function deserializeAndPushToWorklist at Linker.cpp:88."
+                ),
+                .init(
+                    member: "prisms", inTests: false,
+                    message: "the compiler crashed on prisms/Sources/Prism Kit/Prism.swift: Program crashed: Aborted at 0x00007c4ff8cf3a8d ***"
+                ),
+            ]
+        )
+    }
+
     @Test func `a file of a macro's twin is one of the tests`() throws {
         let optics = `Rule.Composition Tests`.optics()
         let composition = try Rule.Composition([optics])
