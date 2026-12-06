@@ -79,8 +79,8 @@ internal let idiomStringUTF8ScanningMessage: Swift::String =
     + "substring search, percent decoding, path component splitting. "
     + "An algorithm DEFINED over Unicode scalars / code points rather than bytes — e.g. RFC 3492 Punycode, "
     + "or a Unicode normalization / case-mapping algorithm — is not reported: the declaration that reads the "
-    + "scalars names `Unicode.Scalar` in its signature, compares a scalar's `value` with a number, or consults "
-    + "its `properties`. "
+    + "scalars returns `Unicode.Scalar` values, takes a function of them, or compares a scalar's `value` with a "
+    + "number; a `for` loop body or closure predicate over the scalars consults their `properties`. "
     + "The code changes: scan `.utf8`; a code-point algorithm takes or returns `Unicode.Scalar` values."
 
 private let idiomFoundationModuleFamily: Swift::Set<Swift::String> = [
@@ -169,8 +169,8 @@ internal func idiomScalarReadConsultsProperties(_ node: MemberAccessExprSyntax) 
     }
 }
 
-/// The function-like declaration around `node` works in code points: its signature names `Unicode.Scalar`, or its
-/// body compares a scalar's `value` with a number or consults a scalar's `properties`.
+/// The function-like declaration around `node` works in code points: it returns `Unicode.Scalar` values, takes a
+/// function of them, or compares a scalar's `value` with a number.
 internal func idiomDeclarationWorksInCodePoints(_ node: Syntax) -> Swift::Bool {
     var current: Syntax? = node.parent
     var declaration: Syntax?
@@ -200,11 +200,11 @@ internal func idiomDeclarationWorksInCodePoints(_ node: Syntax) -> Swift::Bool {
         current = candidate.parent
     }
     guard let declaration else { return false }
-    if let signature, signature.trimmedDescription.contains("Unicode.Scalar") { return true }
+    if let signature, idiomSignatureWorksInCodePoints(signature) { return true }
     return declaration.tokens(viewMode: .sourceAccurate).contains { token in
-        guard token.parent?.parent?.is(MemberAccessExprSyntax.self) == true else { return false }
-        if token.tokenKind == .identifier("properties") { return true }
-        guard token.tokenKind == .identifier("value") else { return false }
+        guard token.parent?.parent?.is(MemberAccessExprSyntax.self) == true,
+            token.tokenKind == .identifier("value")
+        else { return false }
         var around: Syntax? = token.parent?.parent?.parent
         while let candidate = around, !candidate.is(CodeBlockItemSyntax.self), !candidate.is(ConditionElementSyntax.self) {
             if let sequence = candidate.as(SequenceExprSyntax.self) {
@@ -224,4 +224,17 @@ internal func idiomDeclarationWorksInCodePoints(_ node: Syntax) -> Swift::Bool {
         }
         return false
     }
+}
+
+/// A signature that returns `Unicode.Scalar` values or takes a function of them: the scalars are the algorithm's
+/// unit. A parameter that is one scalar alone is not enough.
+internal func idiomSignatureWorksInCodePoints(_ signature: Syntax) -> Swift::Bool {
+    func names(_ node: some SyntaxProtocol) -> Swift::Bool { node.trimmedDescription.contains("Unicode.Scalar") }
+    if let function = signature.as(FunctionSignatureSyntax.self) {
+        if let returned = function.returnClause, names(returned) { return true }
+        return function.parameterClause.parameters.contains { parameter in
+            names(parameter.type) && parameter.type.tokens(viewMode: .sourceAccurate).contains { $0.tokenKind == .arrow }
+        }
+    }
+    return false
 }

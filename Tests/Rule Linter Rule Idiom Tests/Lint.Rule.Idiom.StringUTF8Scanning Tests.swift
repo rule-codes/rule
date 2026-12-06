@@ -101,10 +101,8 @@ extension `Lint.Rule Tests`.`string utf8 scanning Tests`.`Edge Case` {
     @Test
     func `unrelated member named unicodeScalars on non-String is still flagged`() {
         // The rule cannot resolve type info per-file; it flags by member
-        // name. This is a known, documented limitation (no type checker
-        // in a syntax-only rule) — authors silence a confirmed false
-        // positive with THIS engine's own suppression directive, not a
-        // SwiftLint one (the message names it explicitly).
+        // name. This is a known limitation (no type checker in a
+        // syntax-only rule); the message says the code changes.
         let source = """
             struct Custom {
                 var unicodeScalars: Int { 0 }
@@ -114,7 +112,7 @@ extension `Lint.Rule Tests`.`string utf8 scanning Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`string utf8 scanning Tests`.findings(in: source)
         #expect(findings.count == 1)
         if findings.count == 1 {
-            #expect(findings[0].message.contains("swift-linter:disable:next string utf8 scanning"))
+            #expect(findings[0].message.contains("The code changes"))
             #expect(!findings[0].message.contains("SwiftLint"))
         }
     }
