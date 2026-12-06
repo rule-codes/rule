@@ -206,7 +206,14 @@ extension Lint.Rule {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
                 let own = ManifestSourceFacts(tree: source.tree).declarations.filter(\.isPublic)
-                var claimed = own.contains { architectureClaims($0, repository: repository) }
+                let imported = source.tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription }
+                let extendsStandard = architectureImportsItsStandard(
+                    source.index.imports.values.joined().map(\.module) + imported,
+                    repository: repository
+                )
+                var claimed = own.contains {
+                    architectureClaims($0, repository: repository, extendsStandard: extendsStandard)
+                }
                 if let sources = ManifestPackageSources.of(source) {
                     let relative = ManifestPackageSources.relative(source)
                     var first: Swift::String?
@@ -214,7 +221,11 @@ extension Lint.Rule {
                         guard sources.target(containing: file).map({ !$0.name.hasSuffix("Test Support") }) ?? false else { continue }
                         let declarations = (sources.facts[file]?.declarations ?? []).filter(\.isPublic)
                         if first == nil, !declarations.isEmpty { first = file }
-                        if declarations.contains(where: { architectureClaims($0, repository: repository) }) { claimed = true }
+                        if declarations.contains(where: {
+                            architectureClaims($0, repository: repository, extendsStandard: extendsStandard)
+                        }) {
+                            claimed = true
+                        }
                     }
                     guard first == relative else { return Lint.Rule.Observation(findings: [], coverage: .measured) }
                 }

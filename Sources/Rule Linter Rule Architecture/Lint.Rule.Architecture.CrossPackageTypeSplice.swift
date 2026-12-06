@@ -146,6 +146,24 @@ internal func architecturePackageWords(of name: Package.Name) -> [Swift::String]
     return words.joined() == Package.Concept(name).text ? words : Swift::Array(words.dropFirst())
 }
 
+/// Whether `path` reaches the namespace a composition is named for: some run of its components after the first
+/// spells the package's name, as ``WHATWG.HTML`` does `html`. The organization page lets a composition named for a
+/// publisher or a document extend the namespace a lower standards package of that publisher declares (Issues#125,
+/// and Issues#119 for `html`). A root named the same is already the package's own (`lettermint`, `yaml`).
+internal func architectureCompositionNamespace(
+    _ path: [Swift::String],
+    repository: Rule_Model::Rule.Repository.Coordinate
+) -> Swift::Bool {
+    guard repository.layer == .compositions, path.count >= 2 else { return false }
+    let packageKey = Package.Concept(Package.Name(_unchecked: repository.name)).text
+    for start in 1..<path.count {
+        for end in (start + 1)...path.count where Package.Concept(type: path[start..<end]).text == packageKey {
+            return true
+        }
+    }
+    return false
+}
+
 private func architectureSpliceNamed(
     path: [Swift::String],
     repository: Rule_Model::Rule.Repository.Coordinate
@@ -177,7 +195,9 @@ private func architectureSpliceOwns(
         if words.count >= 2, (words[0] + words[1]) == rootKey { return true }
     }
 
-    if let first = words.first, first == rootKey {
+    // A package named for the root's agent noun owns the root as the whole name does: rule-codes/linter-rule
+    // extends `Lint` as rule-codes/linter does.
+    if let first = words.first, first == rootKey || first == rootKey + "er" {
         let sameRootCompositions: Swift::Set<Swift::String> = [
             "file", "kernel", "lint", "linter", "package", "manifest", "github", "store", "witness", "test", "memory",
             "byte", "async", "buffer", "http", "html", "pdf", "sql",
@@ -306,7 +326,8 @@ internal final class ArchitectureCrossPackageTypeSpliceVisitor: SyntaxVisitor {
             guard let root = baseSegments.first else { continue }
             guard root != "Swift",
                 !declaredTopLevelTypes.contains(root),
-                !architectureSpliceOwns(root: root, repository: repository)
+                !architectureSpliceOwns(root: root, repository: repository),
+                !architectureCompositionNamespace(baseSegments, repository: repository)
             else { continue }
             inspectMembers(ext.memberBlock.members, prefix: baseSegments)
         }

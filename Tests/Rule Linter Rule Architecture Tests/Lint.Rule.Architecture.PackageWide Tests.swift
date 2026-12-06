@@ -293,3 +293,50 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
         #expect(observation.applicability == .inapplicable)
     }
 }
+
+extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
+    @Test
+    func `a package named for a root's agent noun owns that root and claims the rest of its name under it`() {
+        let linterRule = Rule.Repository.Coordinate(name: "linter-rule", layer: .compositions)
+        let other = Rule.Repository.Coordinate(name: "fixture-rule", layer: .compositions)
+        let file = "/workspace/linter-rule/Sources/Linter Rule/Lint.Scope.swift"
+        let nested = Lint.Source.parsed(from: "extension Lint.Rule {\n    public enum Package {}\n}", file: file)
+        let beside = Lint.Source.parsed(from: "extension Lint {\n    public enum Scope {}\n}", file: file)
+
+        let claimed = Lint.Rule.`claimed path owner`(in: linterRule)
+        #expect(claimed.observe(nested, .warning).findings.isEmpty)
+        #expect(claimed.observe(beside, .warning).findings.count == 1)
+
+        let splice = Lint.Rule.`cross package type splice`(in: linterRule)
+        #expect(splice.observe(beside, .warning).findings.isEmpty)
+        #expect(!Lint.Rule.`cross package type splice`(in: other).observe(beside, .warning).findings.isEmpty)
+    }
+}
+
+extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
+    @Test
+    func `a composition named for a publisher or document extends that namespace and claims what it declares there`() {
+        let html = Rule.Repository.Coordinate(name: "html", layer: .compositions)
+        let lettermint = Rule.Repository.Coordinate(name: "lettermint", layer: .compositions)
+        let standard = Rule.Repository.Coordinate(name: "html", layer: .standards)
+        let file = "/workspace/html/Sources/HTML/WHATWG.HTML.Anchor.swift"
+        let layer = Lint.Source.parsed(from: "extension WHATWG.HTML {\n    public struct Anchor {}\n}", file: file)
+        let sender = Lint.Source.parsed(
+            from: "public import Lettermint_Co_API\n\nextension Lettermint {\n    public struct Sender {}\n}",
+            file: "/workspace/lettermint/Sources/Lettermint/Lettermint.Sender.swift"
+        )
+
+        #expect(Lint.Rule.`cross package type splice`(in: html).observe(layer, .warning).findings.isEmpty)
+        #expect(Lint.Rule.`claimed path owner`(in: html).observe(layer, .warning).findings.isEmpty)
+        #expect(Lint.Rule.`claimed path owner`(in: lettermint).observe(sender, .warning).findings.isEmpty)
+        #expect(!Lint.Rule.`cross package type splice`(in: standard).observe(layer, .warning).findings.isEmpty)
+        let concept = Lint.Source.parsed(
+            from: "extension URI {\n    public struct Parser {}\n}",
+            file: "/workspace/uri/Sources/URI/URI.Parser.swift"
+        )
+        let uri = Rule.Repository.Coordinate(name: "uri", layer: .compositions)
+        #expect(Lint.Rule.`claimed path owner`(in: uri).observe(concept, .warning).findings.count == 1)
+        let elsewhere = Lint.Source.parsed(from: "extension WHATWG.DOM {\n    public struct Node {}\n}", file: file)
+        #expect(!Lint.Rule.`cross package type splice`(in: html).observe(elsewhere, .warning).findings.isEmpty)
+    }
+}
