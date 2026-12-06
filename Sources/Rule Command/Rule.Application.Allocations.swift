@@ -13,12 +13,17 @@ extension Rule.Application {
         public var lines: Swift.Bool
         public var all: Swift.Bool
         public var check: Swift.Bool
+        public var count: Swift.Bool
 
-        public init(build: Swift.String = ".build", lines: Swift.Bool = false, all: Swift.Bool = false, check: Swift.Bool = false) {
+        public init(
+            build: Swift.String = ".build", lines: Swift.Bool = false, all: Swift.Bool = false, check: Swift.Bool = false,
+            count: Swift.Bool = false
+        ) {
             self.build = build
             self.lines = lines
             self.all = all
             self.check = check
+            self.count = count
         }
     }
 }
@@ -43,6 +48,17 @@ extension Rule.Application.Allocations {
                 passes when counted tests ran and every count held. Its exit status is 0 on a pass, 1 on a fail \
                 (no counted suite, a failed build, a failed count, or no counted test ran) and 2 when it could not \
                 run.
+
+                --count counts from outside the package instead (rule-codes/Issues#113, Coen 21:20 UTC): it \
+                reads the public declarations of each library target and writes, for each one it can call with \
+                values built from literals, cases, static properties and public initializers, a counted test into \
+                a scratch package under <build>/allocations. That package names this one by its GitHub URL, so it \
+                counts the pushed head, and nothing is written into this package. A call is expected to make no \
+                allocation, or at most one when it returns a string or collection, or a class instance. It builds \
+                the scratch package in release, takes out each call the compiler refuses or whose run stops the \
+                process, runs it, and prints each call's count as `held|over<TAB>call<TAB>count<TAB>expected`, then \
+                what it could not write and why. Its exit status is 0 when every count held, 1 when one did not or \
+                nothing was counted, and 2 when it could not run.
                 """
         )
     }
@@ -70,12 +86,20 @@ extension Rule.Application.Allocations {
                 name: .long(.literal("check")),
                 help: .init(abstract: "Run the package's counted suites in a release build, and pass when every count held.")
             )
+            Command::Command.Flag(
+                \.count,
+                name: .long(.literal("count")),
+                help: .init(abstract: "Count the package's public calls from a scratch package outside it, in release.")
+            )
         }
     }
 
     public mutating func run() async throws(Rule_Model::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule_Model::Rule.Error) {
+            if count {
+                Process.Exit.normal(try await counted())
+            }
             if check {
                 let verdict = try await verdict()
                 print(verdict.line)

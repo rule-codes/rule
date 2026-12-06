@@ -418,6 +418,21 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Rule Counted",
+            dependencies: [
+                .target(name: "Rule Model"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Counted Tests",
+            dependencies: [
+                .target(name: "Rule Counted"),
+                .target(name: "Rule Model"),
+            ]
+        ),
+        .target(
             name: "Rule Rename",
             dependencies: [
                 .target(name: "Rule Model"),
@@ -442,6 +457,7 @@ let package = Package(
                 .target(name: "Rule CI Model"),
                 .target(name: "Rule CI Validation"),
                 .target(name: "Rule Composition"),
+                .target(name: "Rule Counted"),
                 .target(name: "Rule GitHub"),
                 .target(name: "Rule Model"),
                 .target(name: "Rule Rename"),
