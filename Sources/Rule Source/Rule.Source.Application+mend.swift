@@ -291,6 +291,27 @@ extension Rule.Source.Application {
                 declined["swiftlint --fix"] =
                     "SwiftLint corrected nothing: status \(corrected.status): \(corrected.diagnostics)"
             }
+            // SwiftLint corrects no superfluous_disable_command; a lint with every rule of the policy finds them,
+            // and the directive loses the rule it names.
+            let linted = await process.run(
+                engine.executable,
+                [
+                    "lint", "--quiet", "--no-cache", "--silence-deprecation-warnings", "--reporter", "json",
+                    "--config", engine.configurationPath,
+                ]
+                    + engine.rules.flatMap { ["--only-rule", $0.token] }
+                    + governed.map { prefix + $0 },
+                scratch.description,
+                engine.environment
+            )
+            for (path, disables) in Self.superfluousDisables(in: linted.output, prefix: prefix) {
+                guard let contents = state[path] else { continue }
+                let text = Swift.String(decoding: contents, as: Swift.UTF8.self)
+                let mended = Swift.Array(Self.withoutSuperfluousDisables(text, disables).utf8)
+                guard mended != contents else { continue }
+                try Self.stage(mended, at: path, in: staged)
+                state[path] = mended
+            }
         }
 
         var operations: [Source_Repair::Source.Repair.Operation] = []

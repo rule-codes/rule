@@ -544,3 +544,37 @@ func `mend asks SwiftLint to correct the policy's rules but syntactic_sugar, whi
     #expect(Rule.Source.Application.uncorrected == ["syntactic_sugar"])
     package.remove()
 }
+
+@Test
+func `a superfluous SwiftLint directive loses the rule it names, and goes when it names no other`() {
+    let text = """
+        // swiftlint:disable:next force_cast
+        // REASON: the cast is checked above.
+        let a = b as! C
+        let d = e // swiftlint:disable:this force_try identifier_name
+        // swiftlint:disable type_body_length
+        struct S {}
+        // swiftlint:enable type_body_length
+        """
+    let mended = Rule.Source.Application.withoutSuperfluousDisables(
+        text,
+        [(1, "force_cast"), (4, "force_try"), (5, "type_body_length")]
+    )
+    #expect(mended == "let a = b as! C\nlet d = e // swiftlint:disable:this identifier_name\nstruct S {}")
+}
+
+@Test
+func `SwiftLint's report names the directive's line and the rule its reason quotes`() {
+    let output = """
+        [{"character":4,"file":"/scratch/Sources/A.swift","line":3,\
+        "reason":"SwiftLint rule 'force_cast' did not trigger a violation in the disabled region; remove the disable command",\
+        "rule_id":"superfluous_disable_command","severity":"Warning","type":"Superfluous Disable Command"},\
+        {"character":1,"file":"/scratch/Sources/A.swift","line":9,"reason":"Force casts should be avoided",\
+        "rule_id":"force_cast","severity":"Error","type":"Force Cast"}]
+        """
+    let found = Rule.Source.Application.superfluousDisables(in: output, prefix: "/scratch/")
+    #expect(found.keys.sorted() == ["Sources/A.swift"])
+    #expect(found["Sources/A.swift"]?.map(\.line) == [3])
+    #expect(found["Sources/A.swift"]?.map(\.rule) == ["force_cast"])
+    #expect(Rule.Source.Application.superfluousDisables(in: "not json", prefix: "/scratch/").isEmpty)
+}
