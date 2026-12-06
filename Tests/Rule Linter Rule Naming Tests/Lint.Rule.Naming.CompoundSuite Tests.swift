@@ -289,3 +289,32 @@ extension `Lint.Rule Tests`.`compound suite name Tests`.Unit {
         #expect(findings.count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`compound suite name Tests`.Integration {
+    @Test
+    func `the repair names a one-word suite by the fallback, its uses in the target with it`() throws {
+        let fixture = try Lint.Source.Fixture(files: [
+            "Package.swift": "let package = Package(name: \"fixture\", targets: [.testTarget(name: \"Index Tests\")])",
+            "Tests/Index Tests/Index Tests.swift": "@Suite struct IndexTests {\n    @Suite struct Unit {}\n}\n",
+            "Tests/Index Tests/Index+More.swift": "extension IndexTests.Unit {\n    @Test func `more`() {}\n}\n",
+        ])
+        let proposal = Lint.Rule.`compound suite name`.repair(fixture.parsed("Tests/Index Tests/Index Tests.swift"))
+        guard case .edits(let edits) = proposal else {
+            Issue.record("expected edits, got \(proposal)")
+            return
+        }
+        var rewritten: [Swift::String: Swift::String] = [:]
+        for edit in edits {
+            if case .rewrite(let path, let contents) = edit { rewritten[path.underlying] = contents }
+        }
+        #expect(rewritten["Tests/Index Tests/Index Tests.swift"] == "@Suite struct `Index Tests` {\n    @Suite struct Unit {}\n}\n")
+        #expect(rewritten["Tests/Index Tests/Index+More.swift"] == "extension `Index Tests`.Unit {\n    @Test func `more`() {}\n}\n")
+    }
+
+    @Test
+    func `the repair leaves a suite whose subject has several words`() {
+        #expect(namingCompoundSuiteFallback("MemoryBufferTests") == nil)
+        #expect(namingCompoundSuiteFallback("IndexTests") == "Index Tests")
+        #expect(namingCompoundSuiteFallback("`Index Tests`") == nil)
+    }
+}

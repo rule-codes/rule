@@ -119,7 +119,8 @@ extension Lint.Rule {
             )
             visitor.walk(source.tree)
             return visitor.matches
-        }
+        },
+        repair: { source in namingCompoundSuiteRepair(source) }
     )
 }
 
