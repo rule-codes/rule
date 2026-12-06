@@ -262,3 +262,35 @@ extension `Lint.Rule Tests`.`unification typealias Tests`.`Edge Case` {
         #expect(`Lint.Rule Tests`.`unification typealias Tests`.findings(in: source).count == 2)
     }
 }
+
+extension `Lint.Rule Tests`.`unification typealias Tests`.Integration {
+    @Test
+    func `the repair writes the canonical type at every use in the target and removes an internal alias`() throws {
+        let fixture = try Lint.Source.Fixture(files: [
+            "Package.swift": "let package = Package(name: \"fixture\", targets: [.target(name: \"Core\")])",
+            "Sources/Core/Alias.swift": "typealias SourceLocation = Text.Location\n\nfunc first() -> SourceLocation { SourceLocation(line: 1) }\n",
+            "Sources/Core/Use.swift": "struct Mark {\n    let at: SourceLocation\n    let all: [SourceLocation]\n}\n",
+        ])
+        let proposal = Lint.Rule.`unification typealias`.repair(fixture.parsed("Sources/Core/Alias.swift"))
+        guard case .edits(let edits) = proposal else {
+            Issue.record("expected edits, got \(proposal)")
+            return
+        }
+        var rewritten: [Swift::String: Swift::String] = [:]
+        for edit in edits {
+            if case .rewrite(let path, let contents) = edit { rewritten[path.underlying] = contents }
+        }
+        #expect(rewritten["Sources/Core/Alias.swift"] == "func first() -> Text.Location { Text.Location(line: 1) }\n")
+        #expect(rewritten["Sources/Core/Use.swift"] == "struct Mark {\n    let at: Text.Location\n    let all: [Text.Location]\n}\n")
+    }
+
+    @Test
+    func `the repair leaves a public alias, and one whose name the target declares again`() throws {
+        let fixture = try Lint.Source.Fixture(files: [
+            "Package.swift": "let package = Package(name: \"fixture\", targets: [.target(name: \"Core\")])",
+            "Sources/Core/Alias.swift": "public typealias SourceLocation = Text.Location\ntypealias Row = Table.Record\n",
+            "Sources/Core/Other.swift": "struct Box<Row> { let row: Row }\n",
+        ])
+        #expect(Lint.Rule.`unification typealias`.repair(fixture.parsed("Sources/Core/Alias.swift")) == .unchanged)
+    }
+}

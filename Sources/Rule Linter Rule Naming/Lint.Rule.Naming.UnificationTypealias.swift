@@ -124,7 +124,8 @@ extension Lint.Rule {
             )
             visitor.walk(source.tree)
             return visitor.matches
-        }
+        },
+        repair: { source in namingUnificationTypealiasRepair(source) }
     )
 }
 
@@ -423,48 +424,52 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         return !name.isEmpty && name.allSatisfy(\.isNumber)
     }
 
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
+    /// Whether the rule reports `node`.
+    func reports(_ node: TypeAliasDeclSyntax) -> Swift::Bool {
         let lhsName = node.name.text
-        guard let member = node.initializer.value.as(MemberTypeSyntax.self) else {
-            return .visitChildren
-        }
-        if member.genericArgumentClause != nil { return .visitChildren }
+        guard let member = node.initializer.value.as(MemberTypeSyntax.self) else { return false }
+        if member.genericArgumentClause != nil { return false }
         if node.modifiers.contains(where: {
             $0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate)
         }) || Self.isLocal(Syntax(node)) {
-            return .visitChildren
+            return false
         }
         let rhsLeaf = member.name.text
         guard
             Lint.Syntax.Identifier.unescaped(rhsLeaf).lowercased()
                 != Lint.Syntax.Identifier.unescaped(lhsName).lowercased()
-        else { return .visitChildren }
+        else { return false }
         if let baseIdentifier = member.baseType.as(IdentifierTypeSyntax.self),
             baseIdentifier.name.text == "Swift"
         {
-            return .visitChildren
+            return false
         }
-        if Naming.isInsideConformingContext(Syntax(node)) {
-            return .visitChildren
-        }
+        if Naming.isInsideConformingContext(Syntax(node)) { return false }
         if let owner = enclosingTypeName(of: Syntax(node)),
             index.witnesses(associatedType: lhsName, on: owner)
                 || conformsToProtocolDeclaredElsewhere(owner)
         {
-            return .visitChildren
+            return false
         }
-        if Naming.isProtocolSentinel(rhsLeaf) {
-            return .visitChildren
-        }
-        if Self.isDesignation(rhsLeaf), Self.isFileScope(Syntax(node)) {
-            return .visitChildren
-        }
+        if Naming.isProtocolSentinel(rhsLeaf) { return false }
+        if Self.isDesignation(rhsLeaf), Self.isFileScope(Syntax(node)) { return false }
         if Self.elementNames.contains(Lint.Syntax.Identifier.unescaped(lhsName)), Self.isFileScope(Syntax(node)) {
-            return .visitChildren
+            return false
         }
-        if isElementOfItsMarkup(node) {
-            return .visitChildren
-        }
+        return !isElementOfItsMarkup(node)
+    }
+
+    /// Whether `node` is declared at file scope with internal access, the one alias the repair may remove: no other
+    /// package sees it, and its uses are unqualified.
+    static func isInternalFileScope(_ node: TypeAliasDeclSyntax) -> Swift::Bool {
+        isFileScope(Syntax(node))
+            && !node.modifiers.contains(where: {
+                [.keyword(.public), .keyword(.package), .keyword(.open)].contains($0.name.tokenKind)
+            })
+    }
+
+    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
+        guard reports(node) else { return .visitChildren }
         let location = converter.location(
             for: node.typealiasKeyword.positionAfterSkippingLeadingTrivia
         )
