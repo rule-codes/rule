@@ -14,6 +14,9 @@ extension Rule.Application.Sweep {
         public var most: Swift.Int
         public var platform: Swift.String
         public var only: [Swift.String]
+        public var heads: Swift.String = "work/heads.json"
+        public var results: Swift.String = ""
+        public var ids: Swift.Bool = false
 
         public init(
             graph: Swift.String = "work/graph.json",
@@ -42,7 +45,7 @@ extension Rule.Application.Sweep.Groups {
                 --budget, and at most --most. A package whose platforms: names other platforms only is excepted, in \
                 the part "excepted"; on embedded only the atoms are built. --only builds the packages it names only \
                 (repeat it). It prints {"parts": [{"id", "tested", "members", "files"}], "excepted": [{"name", \
-                "detail"}]}. The exit status is 0, or 2 when the graph could not be read.
+                "detail"}]}; --results writes one result line for each excepted package; --ids prints only the ids of the groups to build. The exit status is 0, or 2 when the graph could not be read.
                 """
         )
     }
@@ -73,6 +76,23 @@ extension Rule.Application.Sweep.Groups {
                 placeholder: "windows|embedded",
                 help: .init(abstract: "The platform of the sweep (default: windows).")
             )
+            Command::Command.Option(
+                \.heads,
+                name: .long(.literal("heads")),
+                placeholder: "file",
+                help: .init(abstract: "With --results, the sweep's heads (default: work/heads.json).")
+            )
+            Command::Command.Flag(
+                \.ids,
+                name: .long(.literal("ids")),
+                help: .init(abstract: "Print only the ids of the groups to build, as a JSON array.")
+            )
+            Command::Command.Option(
+                \.results,
+                name: .long(.literal("results")),
+                placeholder: "file",
+                help: .init(abstract: "Write one result line for each excepted package into this file.")
+            )
             Command::Command.Option<Self, Swift.String>.Many(
                 \.only,
                 name: .long(.literal("only")),
@@ -91,7 +111,29 @@ extension Rule.Application.Sweep.Groups {
                 most: most,
                 tested: only.isEmpty ? nil : Swift.Set(only)
             )
+            if ids {
+                print(JSON.array(groups.parts.filter { $0.id != "excepted" }.map { .string($0.id) }).serialize())
+                return
+            }
             print(groups.json.serialize())
+            for part in groups.parts {
+                Console.Output.error("\(part.id): builds \(part.tested.count), fetches \(part.members.count), \(part.files) files\n")
+            }
+            if !results.isEmpty {
+                let heads = try Rule.Application.Sweep.heads(self.heads)
+                let lines = groups.excepted.map { exception in
+                    JSON.object([
+                        ("name", .string(exception.name)),
+                        ("sha", .string(heads[exception.name] ?? "")),
+                        ("state", .string("excepted")),
+                        ("detail", .string(exception.detail)),
+                        ("part", .string("excepted")),
+                        ("platform", .string(platform)),
+                        ("tests", .null),
+                    ]).serialize() + "\n"
+                }
+                try Rule.Application.Compose.write(lines.joined(), at: results)
+            }
         } catch {
             Console.Output.error("rule codes sweep groups: \(error)\n")
             Process.Exit.normal(2)
