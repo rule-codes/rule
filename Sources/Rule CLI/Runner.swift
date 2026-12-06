@@ -24,15 +24,17 @@ enum Runner {
     }
 
     static func main() {
-        let stated = Rule.Layer(name: Rule.Repository.Policy.Deviation.read(root: ".").layer)
+        let deviation = Rule.Repository.Policy.Deviation.read(root: ".")
+        let stated = Rule.Layer(name: deviation.layer)
         let repository = Environment.read(Rule.Repository.Coordinate.variable)
             .flatMap { GitHub.Repository.Slug($0) }
             .flatMap { Rule.Repository.Coordinate($0, layer: stated) }
+        let published = deviation.published
         let bundles: [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]] = [
-            "rule": Lint.Rule.Bundle.rule.located(in: repository),
-            "primitives": Lint.Rule.Bundle.primitives.located(in: repository),
-            "product": Lint.Rule.Bundle.product.located(in: repository),
-            "standards": Lint.Rule.Bundle.standards.located(in: repository),
+            "rule": Lint.Rule.Bundle.rule.located(in: repository, public: published),
+            "primitives": Lint.Rule.Bundle.primitives.located(in: repository, public: published),
+            "product": Lint.Rule.Bundle.product.located(in: repository, public: published),
+            "standards": Lint.Rule.Bundle.standards.located(in: repository, public: published),
         ]
         let arguments = [Swift.String](Swift.CommandLine.arguments.dropFirst())
         guard arguments.first == Rule.Catalog.option else {

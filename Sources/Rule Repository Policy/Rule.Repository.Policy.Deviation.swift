@@ -12,20 +12,28 @@ extension Rule.Repository.Policy {
         public let layer: Swift.String
         /// `class:` as written; empty when absent. A product states `class: product`.
         public let kind: Swift.String
+        /// `visibility:` as written; empty when absent. A repository that is not public states `visibility: private`,
+        /// and the licence rules read nothing there (rule-codes/rule#47).
+        public let visibility: Swift.String
 
         public init(
             platforms: Swift.String = "",
             embeddedTarget: Swift.String = "",
             timeout: Swift.String = "",
             layer: Swift.String = "",
-            kind: Swift.String = ""
+            kind: Swift.String = "",
+            visibility: Swift.String = ""
         ) {
             self.platforms = platforms
             self.embeddedTarget = embeddedTarget
             self.timeout = timeout
             self.layer = layer
             self.kind = kind
+            self.visibility = visibility
         }
+
+        /// Whether the repository is public: it does not state `visibility: private`.
+        public var published: Swift.Bool { visibility != "private" }
     }
 }
 
@@ -54,7 +62,8 @@ extension Rule.Repository.Policy.Deviation {
             embeddedTarget: values["embedded-target"] ?? "",
             timeout: values["timeout-minutes"] ?? "",
             layer: values["layer"] ?? "",
-            kind: values["class"] ?? ""
+            kind: values["class"] ?? "",
+            visibility: values["visibility"] ?? ""
         )
     }
 }

@@ -7,8 +7,11 @@ public import Rule_Model
 public import Lint
 
 extension Array where Element == Lint.Rule.Configuration {
-    public func located(in repository: Rule.Repository.Coordinate?) -> Self {
+    /// These rules for `repository`, and for a repository that is public (`published`) or not.
+    public func located(in repository: Rule.Repository.Coordinate?, public published: Swift.Bool = true) -> Self {
         let located: [Lint.Rule.ID: Lint.Rule] = [
+            Lint.Rule.`agpl license`.id: .`agpl license`(public: published),
+            Lint.Rule.`commercial license`.id: .`commercial license`(public: published),
             Lint.Rule.`upward layer edge`.id: .`upward layer edge`(in: repository),
             Lint.Rule.`libc import in composition`.id: .`libc import in composition`(in: repository),
             Lint.Rule.`top level type owner`.id: .`top level type owner`(in: repository),

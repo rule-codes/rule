@@ -177,3 +177,23 @@ extension `Lint.Rule Tests`.`commercial license Tests`.Unit {
         #expect(Lint.Rule.Markdown.stray(["Docs/NOTICE.md"]) == ["Docs/NOTICE.md"])
     }
 }
+
+extension `Lint.Rule Tests`.`agpl license Tests`.`Edge Case` {
+    @Test(arguments: [Lint.Rule.`agpl license`(public: false), Lint.Rule.`commercial license`(public: false)])
+    func `a private repository with no licence file has no licence finding`(rule: Lint.Rule) {
+        let source = "let package = Package(name: \"Fixture\")"
+        var index = Lint.Source.Index.collect(from: Parser.parse(source: source))
+        index.license = .absent
+        let observation = rule.observe(Lint.Source.parsed(from: source, file: "Package.swift", index: index), .error)
+        #expect(observation.findings.isEmpty)
+    }
+
+    @Test(arguments: [Lint.Rule.`agpl license`(public: true), Lint.Rule.`commercial license`(public: true)])
+    func `a public repository with no licence file keeps its licence finding`(rule: Lint.Rule) {
+        let source = "let package = Package(name: \"Fixture\")"
+        var index = Lint.Source.Index.collect(from: Parser.parse(source: source))
+        index.license = .absent
+        let observation = rule.observe(Lint.Source.parsed(from: source, file: "Package.swift", index: index), .error)
+        #expect(observation.findings.count == 1)
+    }
+}

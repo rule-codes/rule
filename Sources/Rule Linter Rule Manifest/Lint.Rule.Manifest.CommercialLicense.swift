@@ -2,6 +2,13 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
+    /// The rule for a repository that is public (`public`) or not: one whose `.github/metadata.yaml` states
+    /// `visibility: private` holds no licence file, and the rule reads nothing there (rule-codes/rule#47).
+    public static func `commercial license`(public published: Swift::Bool) -> Lint.Rule {
+        guard !published else { return .`commercial license` }
+        return Lint.Rule.`commercial license`.unpublished(control: "commercial license private repository")
+    }
+
     public static let `commercial license` = Lint.Rule(
         id: "commercial license",
         default: .warning,

@@ -54,3 +54,15 @@ extension `Rule.Repository.Policy.Deviation metadata` {
         #expect(Rule.Repository.Coordinate.bundle(of: nil, layer: nil) == "rule")
     }
 }
+
+extension `Rule.Repository.Policy.Deviation metadata` {
+    @Test func `a repository that states visibility private is not published`() {
+        let deviation = Rule.Repository.Policy.Deviation(metadata: "class: product\nvisibility: private\n")
+        #expect(deviation.visibility == "private")
+        #expect(!deviation.published)
+    }
+
+    @Test func `a repository that states no visibility is published`() {
+        #expect(Rule.Repository.Policy.Deviation(metadata: "layer: molecules\n").published)
+    }
+}
