@@ -9,8 +9,9 @@ internal import SwiftSyntax
 /// A file of conformance extensions is renamed `<Base>+<Conformance>.swift`. A file of member-only extensions is
 /// renamed `<Base>.swift`; when the target already has that file, its extensions are added to the end of it and the
 /// file goes. A file that adds only standard-library conformances is added to `<Base>.swift` in the same way, when
-/// the target has it. A file that mixes base types, and one whose name needs a `where` discriminator, are left: how
-/// to split the first and what to call the second are an author's.
+/// the target has it. A file whose name needs a `where` discriminator is renamed after the one `where` clause its
+/// extensions share, each requirement written `A is B`: `Tagged where Tag is Radian.swift`. A file that mixes base
+/// types is left, and so is one whose extensions differ in their `where` clauses: how to split it is an author's.
 internal func structureExtensionFileNamingRepair(
     _ source: borrowing Lint.Source.Parsed
 ) -> Lint.Rule.Repair.Proposal {
@@ -23,8 +24,14 @@ internal func structureExtensionFileNamingRepair(
     guard !collector.hasPrimaryType else { return .unchanged }
 
     switch structureExtensionFileNamingVerdict(basename: basename, extensions: collector.extensions) {
-    case .lawful, .mixed, .discriminator:
+    case .lawful, .mixed:
         return .unchanged
+
+    case .discriminator(let base):
+        guard let discriminator = structureExtensionFileNamingDiscriminator(collector.extensions) else {
+            return .unchanged
+        }
+        return structureRename(source, to: "\(base) where \(discriminator)")
 
     case .conformance(let base, let conformance):
         return structureRename(source, to: "\(base)+\(conformance)")
@@ -213,4 +220,31 @@ internal func structureFileText(at path: Swift::String) -> Swift::String? {
         return nil
     }
     return Swift::String(validating: bytes, as: UTF8.self)
+}
+
+/// The discriminator of a file name for `extensions`: the one `where` clause they share, each requirement written
+/// `A is B`, or `nil` when they share none or the text cannot be part of a file name on every platform.
+internal func structureExtensionFileNamingDiscriminator(_ extensions: [ExtensionDeclSyntax]) -> Swift::String? {
+    var clauses: Swift::Set<Swift::String> = []
+    for extensionDecl in extensions {
+        guard let clause = extensionDecl.genericWhereClause else {
+            clauses.insert("")
+            continue
+        }
+        let parts = clause.requirements.map { requirement -> Swift::String in
+            switch requirement.requirement {
+            case .conformanceRequirement(let conformance):
+                return conformance.leftType.trimmedDescription + " is " + conformance.rightType.trimmedDescription
+            case .sameTypeRequirement(let same):
+                return same.leftType.trimmedDescription + " is " + same.rightType.trimmedDescription
+            default:
+                return "\u{0}"
+            }
+        }
+        clauses.insert(parts.joined(separator: ", "))
+    }
+    guard clauses.count == 1, let text = clauses.first, !text.isEmpty else { return nil }
+    let forbidden: Swift::Set<Swift::Character> = ["<", ">", ":", "\"", "/", "\\", "|", "?", "*", "\u{0}", "\n"]
+    guard !text.contains(where: { forbidden.contains($0) }) else { return nil }
+    return text
 }

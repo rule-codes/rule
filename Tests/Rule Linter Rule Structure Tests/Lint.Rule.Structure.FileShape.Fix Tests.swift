@@ -291,6 +291,53 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.`Extension File Naming` {
     }
 
     @Test
+    func `a file whose name needs a discriminator is named after its where clause`() {
+        let source = "extension Tagged where Tag == Radian {\n    func normalized() {}\n}\n"
+        #expect(
+            `Lint.Rule Tests`.`file shape fix Tests`.findings(
+                .`extension file naming`,
+                source,
+                file: "Sources/X/Radian+Normalization.swift"
+            ) == 1
+        )
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`extension file naming`,
+            source,
+            file: "Sources/X/Radian+Normalization.swift"
+        )
+        #expect(
+            proposal
+                == .edits([
+                    .move(from: "Sources/X/Radian+Normalization.swift", to: "Sources/X/Tagged where Tag is Radian.swift")
+                ])
+        )
+        #expect(
+            `Lint.Rule Tests`.`file shape fix Tests`.findings(
+                .`extension file naming`,
+                source,
+                file: "Sources/X/Tagged where Tag is Radian.swift"
+            ) == 0
+        )
+    }
+
+    @Test
+    func `a discriminator is not made from where clauses that differ, or from text no file name can hold`() {
+        let sources = [
+            "extension Foo where T == A {\n    func a() {}\n}\n\nextension Foo where T == B {\n    func b() {}\n}\n",
+            "extension Foo where T == A {\n    func a() {}\n}\n\nextension Foo {\n    func b() {}\n}\n",
+            "extension Foo where T == Array<Int> {\n    func a() {}\n}\n",
+        ]
+        for source in sources {
+            let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+                .`extension file naming`,
+                source,
+                file: "Sources/X/FooHelpers.swift"
+            )
+            #expect(proposal == .unchanged, "\(source)")
+        }
+    }
+
+    @Test
     func `a file that extends two bases is left: how to split it is an author's choice`() {
         let source = "extension Foo {\n    func a() {}\n}\n\nextension Bar {\n    func b() {}\n}\n"
         #expect(
