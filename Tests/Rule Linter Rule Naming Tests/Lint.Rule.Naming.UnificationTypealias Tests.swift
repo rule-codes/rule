@@ -294,3 +294,13 @@ extension `Lint.Rule Tests`.`unification typealias Tests`.Integration {
         #expect(Lint.Rule.`unification typealias`.repair(fixture.parsed("Sources/Core/Alias.swift")) == .unchanged)
     }
 }
+
+extension `Lint.Rule Tests`.`unification typealias Tests`.`Edge Case` {
+    @Test
+    func `a backtick-quoted element name in its markup's namespace is not a rename bridge`() {
+        let source = """
+            extension HTML { public typealias `var` = HTML.Variable.Element }
+            """
+        #expect(`Lint.Rule Tests`.`unification typealias Tests`.findings(in: source).isEmpty)
+    }
+}

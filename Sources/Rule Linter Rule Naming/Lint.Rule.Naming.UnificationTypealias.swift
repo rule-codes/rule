@@ -405,6 +405,7 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         "tt",
         "u",
         "ul",
+        "var",
         "video",
         "wbr",
     ]
