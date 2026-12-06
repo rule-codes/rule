@@ -37,6 +37,13 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "minimal type body toolchain tracking",
+                source: "struct Value<S> {\n    // WHY: a toolchain bug.\n    // TRACKING: rule-codes/toolchain-issues#9\n"
+                    + "    typealias Element = S\n    let raw: Int\n}",
+                path: "Sources/Structure Core/Value.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "minimal type body property wrapper",
                 source: "@propertyWrapper struct Box { var storage: Int; "
                     + "var wrappedValue: Int { get { storage } set { storage = newValue } }; "
@@ -173,6 +180,7 @@ internal final class StructureMinimalTypeBodyVisitor: SyntaxVisitor {
 
     private func checkMembers(_ block: MemberBlockSyntax) {
         for member in Lint.Syntax.Conditional.members(block) {
+            if structureMinimalTypeBodyIsTracked(member) { continue }
             let decl = member.decl
             if let variable = decl.as(VariableDeclSyntax.self) {
                 if structureMinimalTypeBodyIsPropertyWrapperRequirement(variable, in: block) {
@@ -281,6 +289,19 @@ internal final class StructureMinimalTypeBodyVisitor: SyntaxVisitor {
         }
         checkMembers(node.memberBlock)
         return .visitChildren
+    }
+}
+
+/// Whether `member` stays in the body for a toolchain bug: a comment before it reads `TRACKING:` and names an issue
+/// of rule-codes/toolchain-issues. rule-codes/buffer declares its `Element` typealiases in the type because Windows
+/// debug info built with assertions stopped on them elsewhere (toolchain-issues#9).
+internal func structureMinimalTypeBodyIsTracked(_ member: MemberBlockItemSyntax) -> Swift::Bool {
+    member.leadingTrivia.contains { piece in
+        guard case .lineComment(let text) = piece else { return false }
+        guard let marker = text.range(of: "TRACKING:") else { return false }
+        let rest = text[marker.upperBound...]
+        guard let issue = rest.range(of: "toolchain-issues#") else { return false }
+        return rest[issue.upperBound...].first?.isNumber == true
     }
 }
 

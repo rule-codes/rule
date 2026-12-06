@@ -139,6 +139,10 @@ internal func structureMinimalTypeBodyPartition(
 
     for member in block.members {
         let decl = member.decl
+        if structureMinimalTypeBodyIsTracked(member) {
+            remaining.append(member)
+            continue
+        }
         if let modifiers = decl.asProtocol((any WithModifiersSyntax).self)?.modifiers,
             modifiers.contains(where: { $0.name.tokenKind == .keyword(.override) })
         {

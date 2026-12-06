@@ -572,3 +572,35 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
         )
     }
 }
+
+extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
+    @Test
+    func `a member tracked to a toolchain issue stays in the body and is not reported`() {
+        let source = """
+            struct Ring<S> {
+                // WHY: debug info built with assertions (Windows) stopped elsewhere.
+                // TRACKING: rule-codes/toolchain-issues#9
+                public typealias Element = S
+                public typealias Index = Int
+                let raw: Int
+            }
+            """
+        let findings = `Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: source)
+        #expect(findings.count == 1)
+        let output = `Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source) ?? ""
+        #expect(output.contains("// TRACKING: rule-codes/toolchain-issues#9\n    public typealias Element = S\n    let raw"))
+        #expect(!output.contains("struct Ring<S> {\n    public typealias Index"))
+    }
+
+    @Test
+    func `a tracking comment that names no toolchain issue keeps nothing in the body`() {
+        let source = """
+            struct Ring<S> {
+                // TRACKING: rule-codes/buffer#12
+                public typealias Element = S
+                let raw: Int
+            }
+            """
+        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: source).count == 1)
+    }
+}
