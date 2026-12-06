@@ -140,3 +140,33 @@ extension `Lint.Rule Tests`.`test function naming Tests`.Unit {
         #expect(findings.isEmpty)
     }
 }
+
+extension `Lint.Rule Tests`.`test function naming Tests`.Integration {
+    static func repaired(_ source: String) -> String? {
+        let proposal = Lint.Rule.`test function naming`.repair(Lint.Source.parsed(from: source, file: "Tests/X/X Tests.swift"))
+        guard case .edits(let edits) = proposal, case .rewrite(_, let contents) = edits.first else { return nil }
+        return contents
+    }
+
+    @Test
+    func `a CamelCase name is spelled as the sentence it reads`() {
+        #expect(testingFunctionSentence("testInitCreatesEmptyBuffer") == "init creates empty buffer")
+        #expect(testingFunctionSentence("testURLParsingFails") == "URL parsing fails")
+        #expect(testingFunctionSentence("roundTripUTF8") == "round trip UTF8")
+        #expect(testingFunctionSentence("test_emptyInput") == "empty input")
+        #expect(testingFunctionSentence("testerReadsValue") == "tester reads value")
+    }
+
+    @Test
+    func `the repair renames the test and leaves the rest of the file`() {
+        let source = "struct S {\n    @Test func testCreatesValue() throws {}\n    func helperValue() {}\n}\n"
+        let repaired = Self.repaired(source)
+        #expect(repaired == "struct S {\n    @Test func `creates value`() throws {}\n    func helperValue() {}\n}\n")
+        #expect(`Lint.Rule Tests`.`test function naming Tests`.findings(in: repaired ?? "").isEmpty)
+    }
+
+    @Test
+    func `the repair leaves a test whose sentence another function already has`() {
+        #expect(Self.repaired("@Test func testCreatesValue() {}\n@Test func `creates value`() {}\n") == nil)
+    }
+}
