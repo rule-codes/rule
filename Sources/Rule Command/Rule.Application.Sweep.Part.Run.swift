@@ -117,20 +117,32 @@ extension Rule.Application.Sweep.Part {
                 say(failure.name, "notrun", "its checkout could not be fetched at the sweep's head")
                 remove(failure.name, because: "its checkout could not be fetched")
             }
-            let built = try await build(fleet: fleet, logs: logs)
-            var timing: [(Swift.String, JSON)] = [("part", .string(plan.id))]
-            timing += [("build_seconds", .number(built.seconds)), ("rounds", .number(built.rounds))]
-            if built.complete {
-                let tests = Swift.ContinuousClock.now
-                try await test(fleet: fleet, logs: logs)
-                let seconds = Swift.Int((Swift.ContinuousClock.now - tests).components.seconds)
-                print("tests: \(seconds) s")
-                notrun("the part ended before this repository's tests ran")
-                timing.append(("test_seconds", .number(seconds)))
-                let text = JSON.object(timing).serialize() + "\n"
-                try Rule.Application.Compose.write(text, at: "\(work)/timing.json")
-                try Rule.Application.Compose.write(text, at: "\(work)/timing-\(plan.id).json")
+            // A step that fails leaves the results it gave, and every other repository not run.
+            do throws(Rule_Model::Rule.Error) {
+                let built = try await build(fleet: fleet, logs: logs)
+                var timing: [(Swift.String, JSON)] = [("part", .string(plan.id))]
+                timing += [("build_seconds", .number(built.seconds)), ("rounds", .number(built.rounds))]
+                if built.complete {
+                    let tests = Swift.ContinuousClock.now
+                    try await test(fleet: fleet, logs: logs)
+                    let seconds = Swift.Int((Swift.ContinuousClock.now - tests).components.seconds)
+                    print("tests: \(seconds) s")
+                    notrun("the part ended before this repository's tests ran")
+                    timing.append(("test_seconds", .number(seconds)))
+                    let text = JSON.object(timing).serialize() + "\n"
+                    try Rule.Application.Compose.write(text, at: "\(work)/timing.json")
+                    try Rule.Application.Compose.write(text, at: "\(work)/timing-\(plan.id).json")
+                }
+            } catch {
+                notrun("the part stopped: \(error)")
+                try record()
+                throw error
             }
+            try record()
+        }
+
+        /// Writes the results, and a copy named for the part.
+        func record() throws(Rule_Model::Rule.Error) {
             let lines = results.map { $0.serialize() + "\n" }.joined()
             try Rule.Application.Compose.write(lines, at: "\(work)/results.jsonl")
             try Rule.Application.Compose.write(lines, at: "\(work)/results-\(plan.id).jsonl")

@@ -156,6 +156,20 @@ extension Rule.Application.Sweep.Package {
                 ("version", .number(1)),
             ])
             self.mirrors = mirrors.serialize()
+            do throws(Rule_Model::Rule.Error) {
+                try await measure(fleet: fleet, logs: logs, unfetched: unfetched)
+            } catch {
+                for name in plan.tested where !results.contains(where: { Swift.String($0["name"]) == name }) {
+                    say(name, "notrun", "the group stopped: \(error)")
+                }
+                try record(since: started)
+                throw error
+            }
+            try record(since: started)
+        }
+
+        /// Measures each package of the group in turn.
+        mutating func measure(fleet: Swift.String, logs: Swift.String, unfetched: [Swift.String: Swift.String]) async throws(Rule_Model::Rule.Error) {
             for name in plan.tested {
                 let t0 = Swift.ContinuousClock.now
                 if t0 >= end {
@@ -174,6 +188,10 @@ extension Rule.Application.Sweep.Package {
                 }
                 say(name, "green", "", since: t0)
             }
+        }
+
+        /// Writes the results and the timing, and copies named for the group.
+        func record(since started: Swift.ContinuousClock.Instant) throws(Rule_Model::Rule.Error) {
             Rule.Application.Sweep.remove(scratch)
             let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
             let timing = JSON.object([("part", .string(plan.id)), ("seconds", .number(seconds))]).serialize() + "\n"
