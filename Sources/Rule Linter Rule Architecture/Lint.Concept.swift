@@ -73,7 +73,7 @@ extension Lint.Concept {
     /// A top-level type name and the target that owns it.
     package static let types: [Swift::String: Swift::String] = [
         "Path": "Path",
-        "Keychain": "Keychain Security",
+        "Keychain": "Keychain",
     ]
 
     /// A framework function that only its owner may call, and that owner.

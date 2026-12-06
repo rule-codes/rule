@@ -32,6 +32,18 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "concept parallel keychain in its owner",
+                source: "public enum Keychain {}",
+                path: "Sources/Keychain/Keychain.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "concept parallel keychain outside its owner",
+                source: "public enum Keychain {}",
+                path: "Sources/Keychain Security/Keychain.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "concept parallel nested type",
                 source: "extension Geometry {\n    public struct Path {}\n}\nextension License {\n    public struct Keychain {}\n}",
                 path: "Sources/Geometry/Geometry.Path.swift",
