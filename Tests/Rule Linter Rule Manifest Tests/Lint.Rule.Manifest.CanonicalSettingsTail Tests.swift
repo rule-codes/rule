@@ -144,6 +144,19 @@ extension `Lint.Rule Tests`.`canonical settings tail Tests`.Integration {
     }
 
     @Test
+    func `a tail with an experimental feature is not repaired, because the code may use it`() {
+        let tail = manifestCanonicalSettingsTail.replacing(
+            "        .treatAllWarnings(as: .error),\n",
+            with: "        .enableExperimentalFeature(\"RawLayout\"),\n        .treatAllWarnings(as: .error),\n"
+        )
+        let proposal = Self.repair("let package = Package(name: \"Fixture\")\n\n" + tail)
+        guard case .refused = proposal else {
+            Issue.record("expected a refusal, got \(proposal)")
+            return
+        }
+    }
+
+    @Test
     func `a tail that lacks a feature is still repaired`() {
         let drifted = manifestCanonicalSettingsTail.replacing("        .treatAllWarnings(as: .error),\n", with: "")
         let proposal = Self.repair("let package = Package(name: \"Fixture\")\n\n" + drifted)

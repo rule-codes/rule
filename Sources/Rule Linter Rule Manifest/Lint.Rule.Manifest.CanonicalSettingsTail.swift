@@ -130,13 +130,15 @@ internal func manifestCanonicalSettingsTailRewrite(_ text: Swift::String) -> Swi
     return nil
 }
 
-/// The first setting of `tail` that the canonical tail drops and whose loss a build of the package alone does not
-/// show: anything but a feature, strict memory safety or the treatment of warnings. A `.define` that a source reads
-/// under `#if` decides which declarations exist, so taking it away can remove a conformance that only another
-/// package uses (rule-codes/tagged lost `AtomicRepresentable` so).
+/// The first setting of `tail` that the canonical tail drops and that the package's code may need: anything but an
+/// upcoming feature, strict memory safety or the treatment of warnings. A `.define` that a source reads under `#if`
+/// decides which declarations exist, so taking it away can remove a conformance that only another package uses
+/// (rule-codes/tagged lost `AtomicRepresentable` so). An experimental feature admits syntax the code may use, so
+/// taking it away breaks the build (rule-codes/memory lost `RawLayout` so); which targets need it is not the
+/// repair's to decide.
 internal func manifestCanonicalSettingsTailDropped(_ tail: Swift::String) -> Swift::String? {
     let canonical = manifestCanonicalSettingsTailNormalized(manifestCanonicalSettingsTail) ?? ""
-    let harmless = [".enableUpcomingFeature(", ".enableExperimentalFeature(", ".strictMemorySafety(", ".treatAllWarnings("]
+    let harmless = [".enableUpcomingFeature(", ".strictMemorySafety(", ".treatAllWarnings("]
     var rest = Swift::Substring(tail)
     while let start = rest.range(of: "\n") {
         rest = rest[start.upperBound...]
