@@ -15,35 +15,48 @@ extension Rule.Application.Allocations {
         case testsFail
         /// The run ended with no counted test, so nothing was counted.
         case notRun
+    }
+}
 
-        var line: Swift.String {
-            switch self {
-            case .pass(let tests): "pass: \(tests) counted tests ran in a release build and held"
-            case .noSuite: "fail: no counted suite (a test file guarded by `!DEBUG` that calls `Allocation.Count.measure`)"
-            case .buildFails: "fail: the release test build fails"
-            case .testsFail: "fail: a counted test failed in the release build"
-            case .notRun: "fail: no counted test ran in the release build"
-            }
+extension Rule.Application.Allocations.Verdict {
+    var line: Swift.String {
+        switch self {
+        case .pass(let tests): "pass: \(tests) counted tests ran in a release build and held"
+        case .noSuite:
+            "fail: no counted suite (a test file guarded by `!DEBUG` that calls `Allocation.Count.measure`)"
+        case .buildFails: "fail: the release test build fails"
+        case .testsFail: "fail: a counted test failed in the release build"
+        case .notRun: "fail: no counted test ran in the release build"
         }
     }
+}
+
+extension Rule.Application.Allocations {
 
     /// Whether a test file is a counted suite: it is compiled in release builds only, and it counts allocations with
     /// a counter's `measure`.
     static func isCountedSuite(_ text: Swift.String) -> Swift.Bool {
-        guard let first = text.split(separator: "\n", omittingEmptySubsequences: true).first else { return false }
-        return first.hasPrefix("#if") && first.contains("!DEBUG") && text.contains("Allocation.Count.measure")
+        guard let first = text.split(separator: "\n", omittingEmptySubsequences: true).first else {
+            return false
+        }
+        return first.hasPrefix("#if") && first.contains("!DEBUG")
+            && text.contains("Allocation.Count.measure")
     }
 
     /// The number of tests that passed, read from `swift test`'s output, where swift-testing writes one line per test.
     static func passed(in output: Swift.String) -> Swift.Int {
-        output.split(separator: "\n").count { line in line.contains("Test \"") && line.contains("\" passed after") }
+        output.split(separator: "\n").count { line in
+            line.contains("Test \"") && line.contains("\" passed after")
+        }
     }
 
     /// Builds the package's tests in release, runs its counted suites, and prints the verdict.
     func verdict() async throws(Rule_Model::Rule.Error) -> Verdict {
         let suites = try Self.countedSuites(under: "Tests")
         guard !suites.isEmpty else { return .noSuite }
-        let build = try await Rule.Application.Sweep.Lint.run(["swift", "build", "-c", "release", "--build-tests"])
+        let build = try await Rule.Application.Sweep.Lint.run([
+            "swift", "build", "-c", "release", "--build-tests",
+        ])
         guard build.code == 0 else {
             Console.Output.error(Rule.Application.Sweep.Lint.first(build.err + build.out) + "\n")
             return .buildFails
@@ -51,7 +64,8 @@ extension Rule.Application.Allocations {
         var passed = 0
         for suite in suites {
             let test = try await Rule.Application.Sweep.Lint.run([
-                "SWT_SWIFT_ERROR_BACKTRACING_ENABLED=0", "swift", "test", "-c", "release", "--skip-build", "--filter", suite,
+                "SWT_SWIFT_ERROR_BACKTRACING_ENABLED=0", "swift", "test", "-c", "release", "--skip-build",
+                "--filter", suite,
             ])
             guard test.code == 0 else { return .testsFail }
             passed += Self.passed(in: test.out + test.err)
@@ -60,7 +74,9 @@ extension Rule.Application.Allocations {
     }
 
     /// The names of the suites in counted test files under `directory`: each file's `struct` that holds the counts.
-    private static func countedSuites(under directory: Swift.String) throws(Rule_Model::Rule.Error) -> [Swift.String] {
+    private static func countedSuites(under directory: Swift.String) throws(Rule_Model::Rule.Error)
+        -> [Swift.String]
+    {
         let root = try Rule.Application.Compose.path(directory)
         guard File(root).stat.isDirectory else { return [] }
         var paths: [File.Path] = []
@@ -77,7 +93,8 @@ extension Rule.Application.Allocations {
             let text: Swift.String
             do throws(Either<File.System.Read.Full.Error, Never>) {
                 text = try File(path).read.full { view in
-                    Swift.String(decoding: view.indices.map { Swift.UInt8(bitPattern: view[$0]) }, as: Swift.UTF8.self)
+                    Swift.String(
+                        decoding: view.indices.map { Swift.UInt8(bitPattern: view[$0]) }, as: Swift.UTF8.self)
                 }
             } catch {
                 throw .filesystem("cannot read \(path): \(error)")

@@ -79,7 +79,7 @@ extension Rule.Application.Allocations {
             if check {
                 let verdict = try await verdict()
                 print(verdict.line)
-                if case .pass = verdict { code = 0 } else { code = 1 }
+                code = if case .pass = verdict { 0 } else { 1 }
                 Process.Exit.normal(code)
             }
             try report()
