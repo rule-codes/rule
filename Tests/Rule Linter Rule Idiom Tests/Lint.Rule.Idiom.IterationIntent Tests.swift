@@ -78,6 +78,8 @@ extension `Lint.Rule Tests`.`counter loop iteration Tests`.`Edge Case` {
             "func op(_ first: Int, _ last: Int) { for byte in first...last { use(byte) } }",
             "func op(_ items: [Int]) { for i in 1..<items.count { use(items[i]) } }",
             "func op(_ items: [Int]) { for i in 0...items.count { use(i) } }",
+            "func run(_ config: Config) { for _ in 0..<config.iteration.count { measure() } }",
+            "func run(_ config: Config) { for run in 0..<config.iteration.count { measure(run) } }",
         ]
         for source in sources {
             #expect(`Lint.Rule Tests`.`counter loop iteration Tests`.findings(in: source).isEmpty, "\(source)")

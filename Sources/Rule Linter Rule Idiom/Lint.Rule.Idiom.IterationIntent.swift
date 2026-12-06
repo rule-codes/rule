@@ -31,6 +31,12 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "counter loop iteration run count",
+                source: "func run(config: Config) { for _ in 0..<config.iteration.count { measure() } }",
+                path: "Sources/Idiom Core/RunCount.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "counter loop iteration reversed",
                 source: "func scan(items: [Int]) { for index in (0..<items.count).reversed() { use(items[index]) } }",
                 path: "Sources/Idiom Core/ReversedLoop.swift",
@@ -61,7 +67,43 @@ internal let idiomIterationIntentMessage: Swift::String =
     + "(or `.reversed()` of it) spells by hand the range that `items.indices` "
     + "names. Write `for index in items.indices` when the index is needed, "
     + "and `for item in items` when only the element is. A range that stands "
-    + "for no collection (`0..<count`, `first...last`) is not reported."
+    + "for no collection (`0..<count`, `first...last`), or whose loop does not "
+    + "subscript `items` with its counter, is not reported."
+
+/// The collection whose `indices` the loop `node` walks by hand: its range is `0..<items.count` (or `.reversed()` of
+/// it) and its body subscripts `items` with the counter. A `count` the body never subscripts by, such as a number of
+/// runs in `for _ in 0..<config.iteration.count`, names no collection (rule-codes/tests).
+internal func idiomCountedLoop(_ node: ForStmtSyntax) -> (collection: ExprSyntax, reversed: Swift::Bool)? {
+    guard let counted = idiomCountedCollection(node.sequence),
+        let counter = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+    else { return nil }
+    final class Finder: SyntaxVisitor {
+        let collection: Swift::String
+        let counter: Swift::String
+        var found = false
+        init(collection: Swift::String, counter: Swift::String) {
+            self.collection = collection
+            self.counter = counter
+            super.init(viewMode: .sourceAccurate)
+        }
+        override func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
+            if idiomUnqualified(node.calledExpression.trimmedDescription) == collection, node.arguments.count == 1,
+                node.arguments.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == counter
+            {
+                found = true
+            }
+            return .visitChildren
+        }
+    }
+    let finder = Finder(collection: idiomUnqualified(counted.collection.trimmedDescription), counter: counter)
+    finder.walk(node.body)
+    return finder.found ? counted : nil
+}
+
+/// `self.items` and `items` name one collection.
+private func idiomUnqualified(_ text: Swift::String) -> Swift::String {
+    text.hasPrefix("self.") ? Swift::String(text.dropFirst("self.".count)) : text
+}
 
 /// The collection whose `indices` the range `expression` spells, `0..<items.count`, and whether it is `.reversed()`.
 internal func idiomCountedCollection(_ expression: ExprSyntax) -> (collection: ExprSyntax, reversed: Swift::Bool)? {
@@ -115,7 +157,7 @@ internal final class IdiomIterationIntentVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-        guard idiomCountedCollection(node.sequence) != nil else { return .visitChildren }
+        guard idiomCountedLoop(node) != nil else { return .visitChildren }
         let location = converter.location(for: node.forKeyword.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
@@ -136,7 +178,7 @@ internal final class IdiomIterationIntentRewriter: SyntaxRewriter {
     override func visit(_ node: ForStmtSyntax) -> StmtSyntax {
         let visited = super.visit(node)
         guard let loop = visited.as(ForStmtSyntax.self),
-            let counted = idiomCountedCollection(loop.sequence)
+            let counted = idiomCountedLoop(loop)
         else { return visited }
         var sequence = ExprSyntax(
             MemberAccessExprSyntax(base: counted.collection.trimmed, name: .identifier("indices"))
