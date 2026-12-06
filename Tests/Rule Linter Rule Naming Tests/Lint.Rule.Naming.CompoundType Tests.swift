@@ -1,4 +1,5 @@
 import Lint
+import Package
 import Linter_Rules_Test_Support
 import SwiftParser
 import SwiftSyntax
@@ -435,5 +436,22 @@ extension `Lint.Rule Tests`.`compound type name Tests`.`Edge Case` {
         let parsed = Lint.Source.parsed(from: "public enum ZebraKit {}", file: "Sources/Core/ZebraKit.swift")
         #expect(Lint.Rule.`compound type name`.observe(parsed, .warning).findings.count == 1)
         #expect(Lint.Rule.`compound type name`(words: ["ZebraKit"]).observe(parsed, .warning).findings.isEmpty)
+    }
+}
+
+extension `Lint.Rule Tests`.`compound type name Tests`.`Edge Case` {
+    @Test
+    func `the spelled-out root a package's name claims is one word at that path only`() {
+        let rule = Lint.Rule.`compound type name`.`sparing claimed root`(Package.Concept(Package.Name(_unchecked: "domain-name-system")))
+        let root = Lint.Source.parsed(
+            from: "public enum DomainNameSystem {}\npublic typealias DNS = DomainNameSystem",
+            file: "Sources/Domain Name System/DomainNameSystem.swift"
+        )
+        #expect(rule.observe(root, .warning).findings.isEmpty)
+        let nested = Lint.Source.parsed(
+            from: "public enum Resolver { public enum DomainNameSystem {} }\npublic enum ResolverCache {}",
+            file: "Sources/Domain Name System/Resolver.swift"
+        )
+        #expect(rule.observe(nested, .warning).findings.count == 2)
     }
 }

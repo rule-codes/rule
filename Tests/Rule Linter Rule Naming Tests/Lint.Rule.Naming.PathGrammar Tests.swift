@@ -1,4 +1,5 @@
 import Lint
+import Package
 import Linter_Rules_Test_Support
 import SwiftParser
 import SwiftSyntax
@@ -282,5 +283,19 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
     func `a compound segment that does not follow Swift is still flagged`(file: Swift::String) {
         let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(in: "struct Fixture {}", file: file)
         #expect(findings.count == 1, "\(file)")
+    }
+}
+
+extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
+    @Test
+    func `a file name may start with the spelled-out root a package's name claims`() {
+        let rule = Lint.Rule.`path name grammar`.`sparing claimed root`(Package.Concept(Package.Name(_unchecked: "domain-name-system")))
+        let extending = "extension DomainNameSystem { public enum Resolver {} }"
+        let root = Lint.Source.parsed(from: extending, file: "Sources/Domain Name System/DomainNameSystem.Resolver.swift")
+        #expect(rule.observe(root, .warning).findings.isEmpty)
+        let later = Lint.Source.parsed(from: extending, file: "Sources/Domain Name System/DomainNameSystem.ResolverCache.swift")
+        #expect(rule.observe(later, .warning).findings.count == 1)
+        let runInto = Lint.Source.parsed(from: extending, file: "Sources/Domain Name System/DomainNameSystemResolver.swift")
+        #expect(rule.observe(runInto, .warning).findings.count == 1)
     }
 }

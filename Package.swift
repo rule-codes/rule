@@ -529,6 +529,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Naming",
         dependencies: [
             .product(name: "Byte", package: "byte"),
+            .product(name: "Package", package: "package"),
             .product(name: "File System", package: "file-system"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Linter Rule Scope", package: "linter-rule"),
@@ -709,6 +710,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule RawValue"),
             .target(name: "Rule Linter Rule Cardinal"),
             .product(name: "Linter Rules", package: "linter-rule"),
+            .product(name: "Package", package: "package"),
         ]
     ),
     .testTarget(
@@ -726,6 +728,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Naming"),
             .product(name: "Linter", package: "linter"),
             .product(name: "Linter Rules Test Support", package: "linter-rule"),
+            .product(name: "Package", package: "package"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "Text", package: "text"),
         ]

@@ -5,9 +5,11 @@ internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Platform
 public import Rule_Model
 public import Lint
+internal import Package
 
 extension Array where Element == Lint.Rule.Configuration {
-    /// These rules for `repository`, and for a repository that is public (`published`) or not.
+    /// These rules for `repository`, and for a repository that is public (`published`) or not. `compound type name` and
+    /// `path name grammar` spare the root `repository`'s name claims, spelled out as one word.
     public func located(in repository: Rule.Repository.Coordinate?, public published: Swift.Bool = true) -> Self {
         let located: [Lint.Rule.ID: Lint.Rule] = [
             Lint.Rule.`agpl license`.id: .`agpl license`(public: published),
@@ -26,7 +28,15 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`append loop without reserve`.id: .`append loop without reserve`(in: repository),
             Lint.Rule.`split then pick`.id: .`split then pick`(in: repository),
         ]
+        let claimed: Swift.Set<Lint.Rule.ID> = [Lint.Rule.`compound type name`.id, Lint.Rule.`path name grammar`.id]
         return map { configuration in
+            if let repository, claimed.contains(configuration.rule.id) {
+                return Lint.Rule.Configuration(
+                    rule: configuration.rule.`sparing claimed root`(manifestConcept(of: Package.Name(_unchecked: repository.name))),
+                    mode: configuration.mode,
+                    severity: configuration.severity
+                )
+            }
             guard let rule = located[configuration.rule.id] else { return configuration }
             return Lint.Rule.Configuration(
                 rule: rule.`skipping deprecated`,
