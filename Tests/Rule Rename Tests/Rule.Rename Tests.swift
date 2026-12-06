@@ -30,6 +30,12 @@ extension `Rule.Rename Tests` {
         }
         fatalError("\(needle) is not in the text")
     }
+
+    /// A rewrite site at the first place `needle` is written in `text`.
+    static func rewrite(_ needle: Swift.String, in text: Swift.String, old: Swift.String, new: Swift.String, skip: Swift.Int = 0) -> Rule.Rename.Site {
+        let found = site(needle, in: text, old: old, new: new, skip: skip)
+        return .init(path: found.path, line: found.line, column: found.column, old: old, new: new, rewrite: true)
+    }
 }
 
 extension `Rule.Rename Tests`.Test.Unit {
@@ -255,12 +261,116 @@ extension `Rule.Rename Tests`.Test.Unit {
 }
 
 extension `Rule.Rename Tests`.Test.`Edge Case` {
-    @Test func `a call that leaves a defaulted argument out is refused`() {
-        let text = "buffer.removeAll()\n"
-        let site = `Rule.Rename Tests`.site("removeAll", in: text, old: "removeAll(keepingCapacity:)", new: "clear(keeping:)")
+    @Test func `a call that leaves defaulted arguments out keeps them out under the new labels`() {
+        let text = "buffer.removeAll()\nlet arc = quarterCircle(center: c, radius: r)\n"
+        let sites = [
+            `Rule.Rename Tests`.site("removeAll", in: text, old: "removeAll(keepingCapacity:)", new: "clear(keeping:)"),
+            `Rule.Rename Tests`.site(
+                "quarterCircle",
+                in: text,
+                old: "quarterCircle(center:radius:clockwise:)",
+                new: "arc(at:radius:clockwise:)"
+            ),
+        ]
+        let outcome = Rule.Rename.apply(sites, to: text)
+        #expect(outcome.text == "buffer.clear()\nlet arc = arc(at: c, radius: r)\n")
+        #expect(outcome.refused.isEmpty)
+    }
+
+    @Test func `a rewrite of a call that leaves defaulted arguments out drops them from the text`() {
+        let text = "let image = Image(width: w, height: h)\n"
+        let site = `Rule.Rename Tests`.rewrite(
+            "Image",
+            in: text,
+            old: "init(width:height:palette:)",
+            new: "Image.init(width: Cardinal($0), height: Cardinal($1), palette: $2)"
+        )
+        let outcome = Rule.Rename.apply([site], to: text)
+        #expect(outcome.text == "let image = Image.init(width: Cardinal(w), height: Cardinal(h))\n")
+        #expect(outcome.refused.isEmpty)
+    }
+
+    @Test func `a rewrite that needs a left-out argument inside an expression is refused`() {
+        let text = "let image = Image(width: w)\n"
+        let site = `Rule.Rename Tests`.rewrite(
+            "Image",
+            in: text,
+            old: "init(width:depth:)",
+            new: "Image.init(width: Cardinal($0), depth: Cardinal($1))"
+        )
         let outcome = Rule.Rename.apply([site], to: text)
         #expect(outcome.text == text)
         #expect(outcome.refused.count == 1)
+    }
+
+    @Test func `a new name that moves a label is refused, not applied by place`() {
+        let text = "let m = Message(options: [], rcode: .noError)\n"
+        let site = `Rule.Rename Tests`.site("Message", in: text, old: "init(options:rcode:)", new: "init(rcode:options:)")
+        let outcome = Rule.Rename.apply([site], to: text)
+        #expect(outcome.text == text)
+        #expect(outcome.refused.map(\.reason) == ["the new name moves the label `rcode:` to another place"])
+    }
+
+    @Test func `a closure's own $0 stays when a rewrite is applied`() {
+        let text = "let h = Hash(blockLength: b, outputLength: l) { $0 }\n"
+        let site = `Rule.Rename Tests`.rewrite(
+            "Hash",
+            in: text,
+            old: "init(blockLength:outputLength:_:)",
+            new: "Hash.init(blockLength: Cardinal(UInt($0)), outputLength: Cardinal(UInt($1)), $2)"
+        )
+        let outcome = Rule.Rename.apply([site], to: text)
+        #expect(outcome.text == "let h = Hash.init(blockLength: Cardinal(UInt(b)), outputLength: Cardinal(UInt(l)), { $0 })\n")
+        #expect(outcome.refused.isEmpty)
+    }
+
+    @Test func `a property rewrite keeps the member that follows it`() {
+        let text = "let n = 2.weeksOfYear.subtracting(3.days, in: c)\nlet m = Terminal.Mode.Screen.enable.dropLast()\n"
+        let sites = [
+            `Rule.Rename Tests`.rewrite("weeksOfYear", in: text, old: "weeksOfYear", new: "component(.weekOfYear)"),
+            `Rule.Rename Tests`.rewrite("enable", in: text, old: "enable", new: "ECMA.`48`.Screen.alternateBufferEnter"),
+        ]
+        let outcome = Rule.Rename.apply(sites, to: text)
+        #expect(
+            outcome.text
+                == "let n = 2.component(.weekOfYear).subtracting(3.days, in: c)\nlet m = ECMA.`48`.Screen.alternateBufferEnter.dropLast()\n"
+        )
+        #expect(outcome.refused.isEmpty)
+    }
+
+    @Test func `a type rewrite to a backticked path keeps the call and the member after it`() {
+        let text = "let a = Punycode.decode(\"a-\")\nlet b = Name(raw)\nlinked.removeFront()\n"
+        let sites = [
+            `Rule.Rename Tests`.rewrite("Punycode", in: text, old: "Punycode", new: "IETF.RFC.`3492`"),
+            `Rule.Rename Tests`.rewrite("Name", in: text, old: "Name", new: "IETF.RFC.`1035`.Domain"),
+            `Rule.Rename Tests`.rewrite("removeFront", in: text, old: "removeFront", new: "remove(from: .front)"),
+        ]
+        let outcome = Rule.Rename.apply(sites, to: text)
+        #expect(
+            outcome.text
+                == "let a = IETF.RFC.`3492`.decode(\"a-\")\nlet b = IETF.RFC.`1035`.Domain(raw)\nlinked.remove(from: .front)\n"
+        )
+        #expect(outcome.refused.isEmpty)
+    }
+
+    @Test func `a use of a deprecated callAsFunction, placed at its parenthesis, is renamed`() {
+        let text = "let a = x.serialize(pretty: true)\nlet b = y.serialize(pretty: false)\nlet c = z.drop(n)\n"
+        let sites = [
+            `Rule.Rename Tests`.rewrite(
+                "(",
+                in: text,
+                old: "callAsFunction(pretty:)",
+                new: "callAsFunction($0 ? .indented : .compact)"
+            ),
+            `Rule.Rename Tests`.rewrite("(", in: text, old: "callAsFunction(pretty:)", new: "bytes($0)", skip: 1),
+            `Rule.Rename Tests`.site("(", in: text, old: "callAsFunction(_:)", new: "apply(count:)", skip: 2),
+        ]
+        let outcome = Rule.Rename.apply(sites, to: text)
+        #expect(
+            outcome.text
+                == "let a = x.serialize(true ? .indented : .compact)\nlet b = y.serialize.bytes(false)\nlet c = z.drop.apply(count: n)\n"
+        )
+        #expect(outcome.refused.isEmpty)
     }
 
     @Test func `a place that holds another token is refused`() {
@@ -287,5 +397,65 @@ extension `Rule.Rename Tests`.Test.`Edge Case` {
         let map = try Rule.Rename.Map(parsing: "module: Old_Module => New_Module\n")
         let source = "import Foundation\nimport Foundation\nlet a = [1, 1]\n"
         #expect(map.source(source) == source)
+    }
+}
+
+extension `Rule.Rename Tests`.Test.Unit {
+    @Test func `a forwarder no build warns at is deleted, and one a build warns at is kept`() {
+        let text = """
+            public struct Ring {
+                public func pop(from: Int) -> Int { from }
+
+                /// The old name.
+                @available(*, deprecated, renamed: "pop(from:)")
+                public func popBack(_ x: Int) -> Int { pop(from: x) }
+
+                @available(*, deprecated, message: "rewrite: pop(from: 0)")
+                public var front: Int { pop(from: 0) }
+
+                @available(*, deprecated, message: "use the typed form")
+                public func old() {}
+            }
+
+            extension Ring {
+                @available(*, deprecated, renamed: "Ring")
+                public typealias Cyclic = Ring
+            }
+
+            """
+        let output = "/w/a.swift:8:32: warning: 'popBack' is deprecated: renamed to 'pop(from:)' [#DeprecatedDeclaration]\n"
+        let used = Swift.Set(Rule.Rename.Site.all(in: output).map(Rule.Rename.Forwarder.Key.init))
+        let retirement = Rule.Rename.retire(text, keeping: used)
+        #expect(retirement.deleted.map(\.name) == ["front", "Cyclic"])
+        #expect(retirement.kept.map(\.name) == ["popBack"])
+        #expect(!retirement.empty)
+        #expect(
+            retirement.text == """
+                public struct Ring {
+                    public func pop(from: Int) -> Int { from }
+
+                    /// The old name.
+                    @available(*, deprecated, renamed: "pop(from:)")
+                    public func popBack(_ x: Int) -> Int { pop(from: x) }
+
+                    @available(*, deprecated, message: "use the typed form")
+                    public func old() {}
+                }
+
+                """
+        )
+    }
+
+    @Test func `a file left with only imports is empty`() {
+        let text = "import Ring\n\n@available(*, deprecated, renamed: \"Ring\")\npublic typealias Cyclic = Ring\n"
+        let retirement = Rule.Rename.retire(text, keeping: [])
+        #expect(retirement.deleted.map(\.name) == ["Cyclic"])
+        #expect(retirement.empty)
+    }
+
+    @Test func `an extension that states a conformance stays when its forwarders go`() {
+        let text = "extension Ring: Sendable {\n    @available(*, deprecated, renamed: \"pop(from:)\")\n    func popBack() {}\n}\n"
+        let retirement = Rule.Rename.retire(text, keeping: [])
+        #expect(retirement.text == "extension Ring: Sendable {\n}\n")
     }
 }

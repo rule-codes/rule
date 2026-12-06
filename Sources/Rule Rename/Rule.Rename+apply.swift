@@ -68,6 +68,9 @@ extension Rule.Rename {
             return .failure(.init(site: site, reason: "no token begins at \(site.line):\(site.column)"))
         }
         let written = token.text.replacing("`", with: "")
+        if token.tokenKind == .leftParen, old.last == "callAsFunction" {
+            return Self.callable(at: token, site: site, new: new)
+        }
         if site.rewrite, old.last == "init" {
             return Self.rewrite(initializerAt: token, site: site)
         }
@@ -118,6 +121,42 @@ extension Rule.Rename {
         }
     }
 
+    /// The edits at a use of a deprecated `callAsFunction` written as a call of the value (`serialize(pretty: true)`),
+    /// where the compiler points at `(`. A rewrite's text that starts with `callAsFunction` stays a call of the value;
+    /// one that names another member (`bytes($0)`) is written as that member's call. A rename to another name
+    /// (`apply(_:)`) writes `.apply` in front of the call; the labels follow as at any call.
+    private static func callable(
+        at token: TokenSyntax,
+        site: Rule.Rename.Site,
+        new: Name
+    ) -> Swift.Result<[Rule.Rename.Edit], Rule.Rename.Refusal> {
+        guard let call = token.parent?.as(FunctionCallExprSyntax.self), call.leftParen?.id == token.id else {
+            return .failure(.init(site: site, reason: "the `(` at \(site.line):\(site.column) opens no call"))
+        }
+        let start = token.positionAfterSkippingLeadingTrivia.utf8Offset
+        if site.rewrite {
+            switch Self.filled(site.new, call: call, old: Name(site.old), site: site) {
+            case .success(let text):
+                let spelled = text.hasPrefix("callAsFunction") ? Swift.String(text.dropFirst("callAsFunction".count)) : "." + text
+                return .success([.init(start: start, end: call.endPositionBeforeTrailingTrivia.utf8Offset, text: spelled)])
+            case .failure(let refusal):
+                return .failure(refusal)
+            }
+        }
+        var edits: [Rule.Rename.Edit] = []
+        if new.last != "callAsFunction" {
+            guard !new.base.contains(".") else {
+                return .failure(.init(site: site, reason: "a call of the value cannot be renamed to the path \(new.base)"))
+            }
+            edits.append(.init(start: start, end: start, text: "." + new.base))
+        }
+        guard let labels = new.labels, labels != Name(site.old).labels else { return .success(edits) }
+        switch Self.relabel(call, to: labels, site: site) {
+        case .success(let found): return .success(edits + found)
+        case .failure(let refusal): return .failure(refusal)
+        }
+    }
+
     /// The edit that writes a rewrite's text over the use at `token`: the name alone where no call is written
     /// (a property), else the name and its call.
     private static func rewrite(
@@ -126,14 +165,13 @@ extension Rule.Rename {
     ) -> Swift.Result<[Rule.Rename.Edit], Rule.Rename.Refusal> {
         let start = token.positionAfterSkippingLeadingTrivia.utf8Offset
         if let (node, generics) = Self.specialization(at: token) {
-            var text = site.new
-            for index in (0..<10).reversed() where text.contains("$\(index)") {
-                guard index < generics.count else {
-                    return .failure(
-                        .init(site: site, reason: "the rewrite names $\(index) and the type writes \(generics.count) generic arguments")
-                    )
-                }
-                text = text.replacing("$\(index)", with: generics[index])
+            let text: Swift.String
+            switch Self.substituted(site.new, generics) {
+            case .success(let done): text = done
+            case .failure(let missing):
+                return .failure(
+                    .init(site: site, reason: "the rewrite names $\(missing.index) and the type writes \(generics.count) generic arguments")
+                )
             }
             return .success([
                 .init(
@@ -143,23 +181,154 @@ extension Rule.Rename {
                 )
             ])
         }
-        guard let call = Self.call(around: token) else {
+        // The compiler leaves out the labels of a name that is not overloaded (`'removeFront' is deprecated`). A use
+        // whose old name has no labels and whose rewrite is not itself a call and takes no arguments is a type or a
+        // property: the call after it, if any, belongs to the value, not to the name.
+        let named = Name(site.old).labels != nil || site.new.contains("$") || site.new.hasSuffix(")")
+        guard named, let call = Self.call(around: token) else {
             guard !site.new.contains("$") else {
                 return .failure(.init(site: site, reason: "the rewrite takes arguments and no call is written there"))
             }
-            return .success([.init(start: start, end: token.endPositionBeforeTrailingTrivia.utf8Offset, text: site.new)])
+            let qualified = Self.qualified(at: token, rewrittenTo: site.new)
+            let from = qualified?.positionAfterSkippingLeadingTrivia.utf8Offset ?? start
+            return .success([.init(start: from, end: token.endPositionBeforeTrailingTrivia.utf8Offset, text: site.new)])
         }
-        var arguments = call.arguments.map { $0.expression.trimmedDescription }
-        if let closure = call.trailingClosure { arguments.append(closure.trimmedDescription) }
-        arguments.append(contentsOf: call.additionalTrailingClosures.map { $0.closure.trimmedDescription })
-        var text = site.new
-        for index in (0..<10).reversed() where text.contains("$\(index)") {
-            guard index < arguments.count else {
-                return .failure(.init(site: site, reason: "the rewrite names $\(index) and the call writes \(arguments.count) arguments"))
-            }
-            text = text.replacing("$\(index)", with: arguments[index])
+        let text: Swift.String
+        switch Self.filled(site.new, call: call, old: Name(site.old), site: site) {
+        case .success(let done): text = done
+        case .failure(let refusal): return .failure(refusal)
         }
         return .success([.init(start: start, end: call.endPositionBeforeTrailingTrivia.utf8Offset, text: text)])
+    }
+
+    /// The qualifiers in front of `token` that a rewrite to a type's path replaces: `Terminal.Mode.Screen.enable`
+    /// with the rewrite ``ECMA.`48`.Screen.alternateBufferEnter`` is written over from `Terminal` on, because the old
+    /// qualifiers name where the property was. Only a chain of type names (each starting with a capital) counts, so
+    /// a use on a value (`screen.enable`) keeps its receiver.
+    private static func qualified(at token: TokenSyntax, rewrittenTo text: Swift.String) -> Syntax? {
+        guard text.contains("."), let first = text.first, first.isUppercase || first == "`" else { return nil }
+        guard let reference = token.parent?.as(DeclReferenceExprSyntax.self),
+            let member = reference.parent?.as(MemberAccessExprSyntax.self), member.declName.id == reference.id,
+            let base = member.base
+        else { return nil }
+        var node: ExprSyntax? = base
+        while let current = node {
+            if let name = current.as(DeclReferenceExprSyntax.self) {
+                guard let letter = name.baseName.text.replacing("`", with: "").first, letter.isUppercase || letter.isNumber
+                else { return nil }
+                return Syntax(member)
+            }
+            guard let access = current.as(MemberAccessExprSyntax.self),
+                let letter = access.declName.baseName.text.replacing("`", with: "").first,
+                letter.isUppercase || letter.isNumber
+            else { return nil }
+            node = access.base
+        }
+        return nil
+    }
+
+    /// A rewrite's text with `$0`, `$1` … replaced, in one pass, by the arguments the call writes. When the call
+    /// leaves out defaulted arguments, the written ones are matched to the old name's labels in order, and an
+    /// argument of the text that is only a left-out `$n` (`palette: $5`) is dropped, so the new declaration's default
+    /// applies. A left-out `$n` inside a larger expression is refused.
+    private static func filled(
+        _ template: Swift.String,
+        call: FunctionCallExprSyntax,
+        old: Name,
+        site: Rule.Rename.Site
+    ) -> Swift.Result<Swift.String, Rule.Rename.Refusal> {
+        let written = call.arguments.map { (label: $0.label?.text ?? "_", text: $0.expression.trimmedDescription) }
+        var closures: [Swift.String] = []
+        if let closure = call.trailingClosure { closures.append(closure.trimmedDescription) }
+        closures.append(contentsOf: call.additionalTrailingClosures.map { $0.closure.trimmedDescription })
+        let count = written.count + closures.count
+        var arguments: [Swift.String?] = written.map(\.text) + closures
+        var text = template
+        if let labels = old.labels, labels.count > count {
+            guard closures.isEmpty else {
+                return .failure(
+                    .init(site: site, reason: "the call leaves out defaulted arguments and has a trailing closure")
+                )
+            }
+            guard let positions = Self.positions(of: written.map(\.label), in: labels) else {
+                return .failure(.init(site: site, reason: "the call's labels do not match \(site.old)"))
+            }
+            arguments = labels.map { _ in nil }
+            for (argument, position) in zip(written, positions) { arguments[position] = argument.text }
+            let missing = Swift.Set(arguments.indices.filter { arguments[$0] == nil })
+            text = Self.dropping(missing, from: template)
+        }
+        switch Self.substituted(text, arguments) {
+        case .success(let done): return .success(done)
+        case .failure(let missing):
+            return .failure(.init(site: site, reason: "the rewrite names $\(missing.index) and the call writes \(count) arguments"))
+        }
+    }
+
+    /// The `$n` of a rewrite that the use writes no argument for.
+    struct Missing: Swift.Error {
+        let index: Swift.Int
+    }
+
+    /// The position in `labels` of each written label, matched in order as the compiler matches them.
+    static func positions(of written: [Swift.String], in labels: [Swift.String]) -> [Swift.Int]? {
+        var positions: [Swift.Int] = []
+        var next = 0
+        for label in written {
+            while next < labels.count, labels[next] != label { next += 1 }
+            guard next < labels.count else { return nil }
+            positions.append(next)
+            next += 1
+        }
+        return positions
+    }
+
+    /// The text with each argument that is only `$n`, for `n` in `indices`, removed from its argument list.
+    private static func dropping(_ indices: Swift.Set<Swift.Int>, from template: Swift.String) -> Swift.String {
+        guard !indices.isEmpty else { return template }
+        // Only the rewrite's own call, the outermost one: `$1` inside `Cardinal($1)` is an expression, not an argument.
+        final class Dropper: SyntaxRewriter {
+            let names: Swift.Set<Swift.String>
+            var done = false
+            init(_ names: Swift.Set<Swift.String>) {
+                self.names = names
+                super.init(viewMode: .sourceAccurate)
+            }
+            override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax {
+                guard !done else { return ExprSyntax(node) }
+                done = true
+                var kept = node.arguments.filter { !names.contains($0.expression.trimmedDescription) }
+                guard kept.count != node.arguments.count else { return ExprSyntax(node) }
+                if let last = kept.indices.last { kept[last] = kept[last].with(\.trailingComma, nil) }
+                if let first = kept.first, let original = node.arguments.first, first.id != original.id {
+                    kept[kept.startIndex] = first.with(\.leadingTrivia, original.leadingTrivia)
+                }
+                return ExprSyntax(node.with(\.arguments, LabeledExprListSyntax(kept)))
+            }
+        }
+        let tree = Parser.parse(source: template)
+        return Dropper(Swift.Set(indices.map { "$\($0)" })).rewrite(Syntax(tree)).description
+    }
+
+    /// `template` with each `$n` replaced by `arguments[n]`, in one pass, so that a `$0` inside an argument (a
+    /// closure's own parameter) stays as it is. The failure is the first `n` that has no argument.
+    static func substituted(_ template: Swift.String, _ arguments: [Swift.String?]) -> Swift.Result<Swift.String, Missing> {
+        var result = ""
+        var rest = Swift.Substring(template)
+        while let dollar = rest.firstIndex(of: "$") {
+            result += rest[..<dollar]
+            let digits = rest[rest.index(after: dollar)...].prefix { $0.isASCII && $0.isNumber }
+            guard let index = Swift.Int(digits) else {
+                result.append("$")
+                rest = rest[rest.index(after: dollar)...]
+                continue
+            }
+            guard index < arguments.count, let argument = arguments[index] else { return .failure(.init(index: index)) }
+            result += argument
+            rest = rest[digits.endIndex...]
+        }
+        result += rest
+        return .success(result)
     }
 
     /// The edit that writes a rewrite's text over an initializer's call at `token`, which is the type's name
@@ -175,15 +344,10 @@ extension Rule.Rename {
         guard let dot = site.new.firstIndex(of: "."), !site.new[..<dot].contains("$") else {
             return .failure(.init(site: site, reason: "the rewrite of an initializer names no member"))
         }
-        var text = Swift.String(site.new[dot...])
-        var arguments = call.arguments.map { $0.expression.trimmedDescription }
-        if let closure = call.trailingClosure { arguments.append(closure.trimmedDescription) }
-        arguments.append(contentsOf: call.additionalTrailingClosures.map { $0.closure.trimmedDescription })
-        for index in (0..<10).reversed() where text.contains("$\(index)") {
-            guard index < arguments.count else {
-                return .failure(.init(site: site, reason: "the rewrite names $\(index) and the call writes \(arguments.count) arguments"))
-            }
-            text = text.replacing("$\(index)", with: arguments[index])
+        let text: Swift.String
+        switch Self.filled(Swift.String(site.new[dot...]), call: call, old: Name(site.old), site: site) {
+        case .success(let done): text = done
+        case .failure(let refusal): return .failure(refusal)
         }
         let start: Swift.Int
         if token.text == "init", let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
@@ -258,9 +422,36 @@ extension Rule.Rename {
         guard let call = Self.call(around: token) else {
             return .failure(.init(site: site, reason: "the new name has labels and no call is written there"))
         }
+        return Self.relabel(call, to: labels, site: site)
+    }
+
+    /// The edits that give `call` the labels `labels`. A call that leaves out defaulted arguments is matched to the
+    /// old name's labels in order, and each written argument takes the new label at its place. A new name that
+    /// moves a label to another place is refused: relabelling by place would swap the values.
+    private static func relabel(
+        _ call: FunctionCallExprSyntax,
+        to labels: [Swift.String],
+        site: Rule.Rename.Site
+    ) -> Swift.Result<[Rule.Rename.Edit], Rule.Rename.Refusal> {
         let closures = (call.trailingClosure == nil ? 0 : 1) + call.additionalTrailingClosures.count
         let arguments = Swift.Array(call.arguments)
-        guard arguments.count + closures == labels.count else {
+        let old = Name(site.old).labels
+        if let old, old.count == labels.count {
+            for (place, label) in labels.enumerated() where label != "_" && old[place] != label {
+                guard let elsewhere = old.firstIndex(of: label), elsewhere != place else { continue }
+                return .failure(
+                    .init(site: site, reason: "the new name moves the label `\(label):` to another place")
+                )
+            }
+        }
+        var targets: [Swift.String]
+        if arguments.count + closures == labels.count {
+            targets = Swift.Array(labels.prefix(arguments.count))
+        } else if closures == 0, let old, old.count == labels.count, arguments.count < labels.count,
+            let positions = Self.positions(of: arguments.map { $0.label?.text ?? "_" }, in: old)
+        {
+            targets = positions.map { labels[$0] }
+        } else {
             return .failure(
                 .init(
                     site: site,
@@ -269,7 +460,7 @@ extension Rule.Rename {
             )
         }
         var edits: [Rule.Rename.Edit] = []
-        for (argument, label) in zip(arguments, labels) {
+        for (argument, label) in zip(arguments, targets) {
             let current = argument.label?.text ?? "_"
             guard current != label else { continue }
             let expression = argument.expression.positionAfterSkippingLeadingTrivia.utf8Offset
@@ -298,6 +489,9 @@ extension Rule.Rename {
             if let call = parent.as(FunctionCallExprSyntax.self) {
                 return call.calledExpression.id == node.id ? call : nil
             }
+            // A member access is climbed only from its name: from its base, the call is the next member's.
+            if let member = parent.as(MemberAccessExprSyntax.self), member.declName.id != node.id { return nil }
+            if let member = parent.as(MemberTypeSyntax.self), member.name.id != node.id { return nil }
             guard parent.is(DeclReferenceExprSyntax.self) || parent.is(MemberAccessExprSyntax.self)
                 || parent.is(GenericSpecializationExprSyntax.self) || parent.is(GenericArgumentClauseSyntax.self)
                 || parent.is(IdentifierTypeSyntax.self) || parent.is(MemberTypeSyntax.self)

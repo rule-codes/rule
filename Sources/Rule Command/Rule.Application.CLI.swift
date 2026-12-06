@@ -12,6 +12,7 @@ extension Rule.Application {
         case shader(Rule_Model::Rule.Application.Shader)
         case compose(Rule_Model::Rule.Application.Compose)
         case rename(Rule_Model::Rule.Application.Rename)
+        case retire(Rule_Model::Rule.Application.Retire)
         case allocations(Rule_Model::Rule.Application.Allocations)
 
         public static var configuration: Command::Command.Configuration {
@@ -55,6 +56,12 @@ extension Rule.Application {
                         map: Self.rename
                     )
                     Command::Command.Subcommand.Case(
+                        "retire",
+                        help: .init(abstract: "Delete the forwarders that no build of the users warns at."),
+                        initial: { .init() },
+                        map: Self.retire
+                    )
+                    Command::Command.Subcommand.Case(
                         "allocations",
                         help: .init(abstract: "Say which Swift functions of a release build can reach a heap allocation."),
                         initial: { .init() },
@@ -81,6 +88,9 @@ extension Rule.Application {
             case .rename(var command):
                 try await command.run()
                 self = .rename(command)
+            case .retire(var command):
+                try await command.run()
+                self = .retire(command)
             case .allocations(var command):
                 try await command.run()
                 self = .allocations(command)

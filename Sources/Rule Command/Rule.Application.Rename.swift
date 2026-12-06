@@ -126,7 +126,7 @@ extension Rule.Application.Rename {
     }
 
     /// The Swift files Git tracks in a checkout, relative to it.
-    private static func tracked(in root: File.Path) throws(Rule_Model::Rule.Error) -> [Swift.String] {
+    static func tracked(in root: File.Path) throws(Rule_Model::Rule.Error) -> [Swift.String] {
         do throws(Git.Client.Error) {
             return try Git.Client().paths(at: root).filter { $0.hasSuffix(".swift") }
         } catch {
@@ -134,7 +134,7 @@ extension Rule.Application.Rename {
         }
     }
 
-    private static func resolved(_ name: Swift.String) throws(Rule_Model::Rule.Error) -> File.Path {
+    static func resolved(_ name: Swift.String) throws(Rule_Model::Rule.Error) -> File.Path {
         let path = try Self.path(name)
         do throws(File.System.Canonical.Error) {
             return try File.System.Canonical.resolve(path)
@@ -143,7 +143,7 @@ extension Rule.Application.Rename {
         }
     }
 
-    private static func path(_ name: Swift.String) throws(Rule_Model::Rule.Error) -> File.Path {
+    static func path(_ name: Swift.String) throws(Rule_Model::Rule.Error) -> File.Path {
         do throws(File.Path.Error) {
             return try File.Path(name)
         } catch {
@@ -151,7 +151,7 @@ extension Rule.Application.Rename {
         }
     }
 
-    private static func text(at path: File.Path) throws(Rule_Model::Rule.Error) -> Swift.String {
+    static func text(at path: File.Path) throws(Rule_Model::Rule.Error) -> Swift.String {
         do throws(Either<File.System.Read.Full.Error, Never>) {
             return try File(path).read.full { view in
                 var storage: [Swift.UInt8] = []
@@ -164,7 +164,7 @@ extension Rule.Application.Rename {
         }
     }
 
-    private static func write(_ text: Swift.String, to path: File.Path) throws(Rule_Model::Rule.Error) {
+    static func write(_ text: Swift.String, to path: File.Path) throws(Rule_Model::Rule.Error) {
         do throws(File.System.Write.Atomic.Error) {
             try File(path).write.atomic(contentsOf: Swift.Array(text.utf8).map(Byte.init(bitPattern:)))
         } catch {
