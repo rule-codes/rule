@@ -29,7 +29,8 @@ extension `Lint.Rule Tests`.`unnamed product trait Tests` {
             resolved: [Swift::String: Swift::String]? = nil
         ) throws {
             folder = try Lint.Source.Fixture.temporary(prefix: "unnamed-product-trait-tests-")
-            let manifest = "let package = Package(name: \"owner\", dependencies: ["
+            let manifest =
+                "let package = Package(name: \"owner\", dependencies: ["
                 + ".package(url: \"https://github.com/rule-codes/router\", branch: \"main\""
                 + (traits.map { ", traits: \($0)" } ?? "") + ")], targets: ["
                 + ".target(name: \"Owner\", dependencies: ["
@@ -37,7 +38,8 @@ extension `Lint.Rule Tests`.`unnamed product trait Tests` {
                 + ".product(name: \"Router Reply\", package: \"router\")])])"
             try Lint.Source.Fixture.write(manifest, to: folder + "/owner/Package.swift")
             let resolvedCheckout = folder + "/owner/.build/checkouts/router"
-            let upstream = "let package = Package(name: \"router\", products: ["
+            let upstream =
+                "let package = Package(name: \"router\", products: ["
                 + ".library(name: \"Router\", targets: [\"Router\"]), "
                 + ".library(name: \"Router Reply\", targets: [\"Router Reply\"])], "
                 + "traits: [.trait(name: \"Either\")], targets: ["

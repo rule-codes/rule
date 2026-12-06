@@ -10,6 +10,7 @@ extension Source.Repair.Postcondition: JSON.Serializable {
         switch value {
         case .file(let path, let digest):
             ["state": "file", "path": path.json, "digest": digest.json]
+
         case .absent(let path):
             ["state": "absent", "path": path.json]
         }
@@ -30,11 +31,13 @@ extension Source.Repair.Postcondition: JSON.Serializable {
                 path: Swift.String(json: path),
                 digest: Swift.String(json: digest)
             )
+
         case "absent":
             guard Set(object.keys) == ["state", "path"] else {
                 throw .typeMismatch(expected: "absent postcondition keys", got: "foreign keys")
             }
             return try .absent(path: Swift.String(json: path))
+
         default: throw .typeMismatch(expected: "postcondition state", got: "unknown")
         }
     }

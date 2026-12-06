@@ -2,9 +2,9 @@ public import Command
 import Console
 import Environment
 import File_System
+import Process
 public import Rule_Model
 import Rule_Shader
-import Process
 
 extension Rule.Application {
     /// `rule shader` — the generated files of the package in the current

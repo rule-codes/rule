@@ -30,7 +30,8 @@ internal final class ProductNotificationVisitor: SyntaxVisitor {
         } else if center, method == "post" {
             found.append((node.positionAfterSkippingLeadingTrivia, "`NotificationCenter` to post"))
         } else if center, ["addObserver", "notifications", "publisher"].contains(method ?? "") {
-            let name = node.arguments.first { ["forName", "named", "for"].contains($0.label?.text ?? "") }
+            let name =
+                node.arguments.first { ["forName", "named", "for"].contains($0.label?.text ?? "") }
                 ?? node.arguments.dropFirst().first { $0.label?.text == "name" }
             if !adapter || !(name.map { Self.system($0.expression) } ?? false) {
                 found.append((node.positionAfterSkippingLeadingTrivia, "`NotificationCenter` to observe"))

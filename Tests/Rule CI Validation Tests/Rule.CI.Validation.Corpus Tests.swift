@@ -4,11 +4,6 @@ import Rule_CI_Validation
 public import Rule_Model
 import Testing
 
-@testable import Rule_CI_Validation
-
-/// Every validator registered in `Rule.CI.Validation.Registry` runs
-/// against the fixture corpus copied into a private temporary root, and each
-/// scenario must meet the expectation its directory declares.
 @Suite
 struct RuleValidationCorpusTests {
     typealias Validation = Rule.CI.Validation

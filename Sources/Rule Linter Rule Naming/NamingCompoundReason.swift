@@ -1,0 +1,537 @@
+public import Lint
+internal import SwiftSyntax
+
+extension Lint.Rule {
+    public static let `compound identifier` = Lint.Rule(
+        id: "compound identifier",
+        default: .warning,
+        suppression: .next,
+        controls: [
+            .init(
+                id: "compound identifier standard library witness",
+                source: "public enum Mode { case a }\nextension Mode: CaseIterable { public static let allCases: [Mode] = [.a] }\n"
+                    + "public actor Worker { public nonisolated var unownedExecutor: UnownedSerialExecutor { e.asUnownedSerialExecutor() } }",
+                path: "Sources/Naming Core/Witness.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier public compound",
+                source: "public func openWrite() {}",
+                path: "Sources/Naming Core/Compound.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "compound identifier single token",
+                source: "public func open() {}",
+                path: "Sources/Naming Core/SingleToken.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier dependency key witness",
+                source: "extension Balance: @retroactive Dependency.Key { public static var liveValue: Client { .live }; public static let testValue: Client = liveValue }",
+                path: "Sources/Naming Core/Balance.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier dependency key name without conformance",
+                source: "extension Balance { public static var liveValue: Client { .live }; public static var testValue: Client { .live } }",
+                path: "Sources/Naming Core/Balance.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "compound identifier transferable witness",
+                source: "extension Note: Transferable { public static var transferRepresentation: some TransferRepresentation { "
+                    + "CodableRepresentation(contentType: .json) } }",
+                path: "Sources/Naming Core/Note.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier transferable name without conformance",
+                source: "extension Note { public static var transferRepresentation: Int { 0 }; public static var transferSize: Int { 0 } }",
+                path: "Sources/Naming Core/Note.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "compound identifier conformance extension witness",
+                source: "extension Ratio: FloatingPoint { public static var ulpOfOne: Ratio { .one } }",
+                path: "Sources/Naming Core/Ratio.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier marker conformance extension",
+                source: "extension Ratio: Sendable { public static var ulpOfOne: Ratio { .one }; public static var ulpOfTwo: Ratio { .one } }",
+                path: "Sources/Naming Core/Ratio.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "compound identifier package protocol requirement",
+                source: "public protocol Layout { static var maxExponent: Int { get }; static var maxMantissa: Int { get } }\n"
+                    + "public struct Wide {}\nextension Wide: Layout {}\n"
+                    + "extension Wide { public static var maxExponent: Int { 6 } }",
+                path: "Sources/Naming Core/Layout.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "compound identifier lone property",
+                source: "public struct Shape { public var boundingBox: Int { 0 } }",
+                path: "Sources/Naming Core/Shape.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier property family",
+                source: "public struct Cursor { public var readerIndex: Int { 0 }; public var writerIndex: Int { 0 } }",
+                path: "Sources/Naming Core/Cursor.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "compound identifier property repeats its type",
+                source: "public struct Plist { public var plistString: Int { 0 } }",
+                path: "Sources/Naming Core/Plist.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "compound identifier standard library name on a Swift type",
+                source: "extension Swift::Collection { public func dropFirst(_ count: Cardinal) -> SubSequence { fatalError() } }",
+                path: "Sources/Naming Core/Swift.Collection.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier standard library name on a package type",
+                source: "extension Ring { public func dropFirst(_ count: Cardinal) {} }",
+                path: "Sources/Naming Core/Ring.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "compound identifier boolean prefix",
+                source: "public var isEmpty: Bool { false }",
+                path: "Sources/Naming Core/BooleanPrefix.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            guard !namingIsPackageManifest(source.file.name.path) else { return [] }
+            let visitor = NamingCompoundVisitor(
+                source: source.file,
+                severity: severity,
+                converter: source.converter,
+                index: source.index
+            )
+            visitor.walk(source.tree)
+            return visitor.matches
+        }
+    )
+}
+
+private let namingCompoundNotReported: Swift::String =
+    "Not reported: a lone compound property, a witness of a protocol requirement, a function in an extension "
+    + "of a `Swift` type that has the name of a standard library member, the names in "
+    + "`namingCompoundSwiftNativeIdiomCitations` in this rule's source, the `@resultBuilder` methods, boolean "
+    + "prefixes (`is`/`has`/`should`/`will`/`did`/`can`/`must`), declarations below `package` visibility, test "
+    + "scaffolding, and targets the source profile declares as encoding an external standard. "
+    + "Where the name must stay for a reason the rule cannot see (one overload shared across packages, a name "
+    + "fixed by a cited outside source), suppress that one site with "
+    + "`// swift-linter:disable:next compound identifier` and a `// REASON:`."
+
+/// Why a compound name is reported.
+private enum NamingCompoundReason {
+    case function(Swift::String)
+    case leading(Swift::String, word: Swift::String, sibling: Swift::String)
+    case trailing(Swift::String, word: Swift::String, sibling: Swift::String)
+    case repeats(Swift::String, word: Swift::String, owner: Swift::String)
+}
+
+private let namingCompoundBooleanPrefixes: [Swift::String] = [
+    "is", "has", "should", "will", "did", "can", "must",
+]
+
+private let namingCompoundSwiftNativeIdiomCitations: [Swift::String: Swift::String] = [
+    "rawValue": "Swift.RawRepresentable.rawValue",
+    "customMirror": "Swift.CustomReflectable.customMirror",
+    "description": "Swift.CustomStringConvertible.description",
+    "debugDescription": "Swift.CustomDebugStringConvertible.debugDescription",
+    "hashValue": "Swift.Hashable.hashValue (deprecated but still applies)",
+    "bitPattern": "Swift.UInt32.bitPattern / Swift.UInt64.bitPattern",
+    "startIndex": "Swift.Collection.startIndex",
+    "endIndex": "Swift.Collection.endIndex",
+    "flatMap": "Swift.Optional.flatMap — canonical monadic-bind name",
+    "compactMap": "Swift.Sequence.compactMap(_:) / Swift.Optional.compactMap(_:)",
+    "forEach": "Swift.Sequence.forEach(_:)",
+    "allSatisfy": "Swift.Sequence.allSatisfy(_:)",
+    "withUnsafeBufferPointer":
+        "Swift.Array.withUnsafeBufferPointer / Swift.Span.withUnsafeBufferPointer",
+    "withUnsafeMutableBufferPointer":
+        "Swift.Array.withUnsafeMutableBufferPointer / Swift.MutableSpan.withUnsafeMutableBufferPointer",
+    "withContiguousStorageIfAvailable": "Swift.Sequence.withContiguousStorageIfAvailable",
+    "withUnsafeMutablePointerToElements": "Swift.ManagedBuffer.withUnsafeMutablePointerToElements",
+    "withUnsafeMutablePointerToHeader": "Swift.ManagedBuffer.withUnsafeMutablePointerToHeader",
+    "withUnsafeMutablePointers": "Swift.ManagedBuffer.withUnsafeMutablePointers",
+    "withCheckedContinuation": "Swift._Concurrency.withCheckedContinuation",
+    "withTaskCancellationHandler": "Swift._Concurrency.withTaskCancellationHandler",
+    "withUnsafeContinuation": "Swift._Concurrency.withUnsafeContinuation",
+    "withUnsafePointer": "Swift.withUnsafePointer(to:_:)",
+    "withUnsafeMutablePointer": "Swift.withUnsafeMutablePointer(to:_:)",
+    "withUnsafeBytes": "Swift.withUnsafeBytes(of:_:)",
+    "withUnsafeMutableBytes": "Swift.withUnsafeMutableBytes(of:_:)",
+    "withUnsafeTemporaryAllocation": "Swift.withUnsafeTemporaryAllocation(byteCount:alignment:_:)",
+    "withLock": "Synchronization.Mutex.withLock(_:) (SE-0433)",
+    "mapError": "Swift.Result.mapError(_:)",
+    "flatMapError": "Swift.Result.flatMapError(_:)",
+    "mapKeys": "Swift.Dictionary.mapValues(_:) precedent (rule.codes counterpart)",
+    "compactMapKeys": "Swift.Dictionary.compactMapValues(_:) precedent (rule.codes counterpart)",
+    "uniqued": "swift-algorithms.uniqued() — Sequence/Collection deduplication",
+    "span": "SE-0517 Span / MutableSpan — Swift.Array.span (canonical span getter)",
+    "mutableSpan":
+        "SE-0517 Span / MutableSpan — Swift.Array.mutableSpan (canonical mutable-span getter)",
+    "withSpan": "SE-0517 Span scoped-access counterpart to the allowlisted `span` getter",
+    "withMutableSpan":
+        "SE-0517 MutableSpan scoped-access counterpart to the allowlisted `mutableSpan` getter",
+    "removeAll": "Swift.Array.removeAll(keepingCapacity:)",
+    "reserveCapacity": "Swift.Array.reserveCapacity(_:)",
+    "withElement":
+        "stdlib withX scoped-borrow family — 8 declaring packages across swift-molecules",
+    "freeCapacity": "L1 container-family vocabulary — 4 declaring packages across swift-molecules",
+    "callAsFunction": "SE-0253 — compiler-recognised callable-as-function informal protocol",
+    "swapAt": "Swift.MutableCollection.swapAt(_:_:)",
+    "storeBytes": "Swift.UnsafeMutableRawPointer.storeBytes(of:toByteOffset:as:)",
+    "moveInitialize": "Swift.UnsafeMutablePointer.moveInitialize(from:count:)",
+    "quotientAndRemainder": "Swift.BinaryInteger.quotientAndRemainder(dividingBy:)",
+    "underestimatedCount": "Swift.Sequence.underestimatedCount",
+]
+
+private let namingCompoundProtocolWitnessMethodCitations: [Swift::String: (citation: Swift::String, conformanceGated: Swift::Bool)] = [
+    "encodeAtomicRepresentation": (
+        "Swift.AtomicRepresentable.encodeAtomicRepresentation(_:)", true
+    ),
+    "decodeAtomicRepresentation": (
+        "Swift.AtomicRepresentable.decodeAtomicRepresentation(_:)", true
+    ),
+    "makeIterator": ("Swift.Sequence.makeIterator()", true),
+    "makeAsyncIterator": ("Swift.AsyncSequence.makeAsyncIterator()", false),
+    "allCases": ("Swift.CaseIterable.allCases", false),
+    "appendInterpolation": ("Swift.StringInterpolationProtocol.appendInterpolation", false),
+    "appendLiteral": ("Swift.StringInterpolationProtocol.appendLiteral(_:)", false),
+    "unownedExecutor": ("Swift.Actor.unownedExecutor", false),
+    "asUnownedSerialExecutor": ("Swift.SerialExecutor.asUnownedSerialExecutor()", false),
+    "asUnownedTaskExecutor": ("Swift.TaskExecutor.asUnownedTaskExecutor()", false),
+    "customDumpMirror": ("CustomDump.CustomDumpReflectable.customDumpMirror", false),
+    "customDumpDescription": ("CustomDump.CustomDumpStringConvertible.customDumpDescription", false),
+    "errorDescription": ("Foundation.LocalizedError.errorDescription", false),
+    "failureReason": ("Foundation.LocalizedError.failureReason", false),
+    "recoverySuggestion": ("Foundation.LocalizedError.recoverySuggestion", false),
+    "underestimatedCount": ("Swift.Sequence.underestimatedCount", false),
+    "popLast": ("Swift.RangeReplaceableCollection.popLast() — drop-in stdlib vocabulary", true),
+    "removeValue": ("Swift.Dictionary.removeValue(forKey:) — drop-in stdlib vocabulary", true),
+    "removeFirst": ("Swift.RangeReplaceableCollection.removeFirst() — drop-in stdlib vocabulary", true),
+    "liveValue": ("Dependency.Key.liveValue (swift-dependency)", true),
+    "testValue": ("Dependency.Key.testValue (swift-dependency)", true),
+    "previewValue": ("Dependency.Key.previewValue (swift-dependency)", true),
+    "transferRepresentation": ("CoreTransferable.Transferable.transferRepresentation", true),
+    "displayName": ("Identity.OAuth.Provider.displayName", true),
+    "requiresTokenStorage": ("Identity.OAuth.Provider.requiresTokenStorage", true),
+    "supportsRefresh": ("Identity.OAuth.Provider.supportsRefresh", true),
+    "authorizationURL": ("Identity.OAuth.Provider.authorizationURL(state:redirectURI:)", false),
+    "exchangeCode": ("Identity.OAuth.Provider.exchangeCode(_:redirectURI:)", false),
+    "getUserInfo": ("Identity.OAuth.Provider.getUserInfo(accessToken:)", false),
+    "refreshToken": ("Identity.OAuth.Provider.refreshToken(_:)", false),
+    "nextSpan":
+        (
+            "Sequence.Iterator.`Protocol`.nextSpan(maximumCount:) — rule.codes span-based iterator primitive aligned with Swift.IteratorProtocol vocabulary",
+            true
+        ),
+    "removeAll":
+        (
+            "Swift.RangeReplaceableCollection.removeAll() / Swift.Sequence.removeAll(where:) / Sequence.`Clearable`.removeAll()",
+            true
+        ),
+    "removeLast":
+        (
+            "Swift.RangeReplaceableCollection.removeLast() / Swift.Array.removeLast() / Collection.Remove.Last.removeLast(_:) — drop-in stdlib replacement vocabulary",
+            true
+        ),
+]
+
+/// Protocols whose requirements have no compound name: an extension that adds only these holds no witness
+/// the rule must spare.
+private let namingCompoundUnnamedRequirementProtocols: Swift::Set<Swift::String> = [
+    "Sendable", "Equatable", "Hashable", "Comparable", "Codable", "Encodable", "Decodable", "BitwiseCopyable",
+    "Copyable", "Escapable", "Error", "Identifiable", "CustomStringConvertible", "CustomDebugStringConvertible",
+]
+
+internal final class NamingCompoundVisitor: SyntaxVisitor {
+    let source: Source.File
+    let severity: Diagnostic.Severity
+    let converter: SourceLocationConverter
+    let index: Lint.Source.Index
+    var matches: [Diagnostic.Record] = []
+
+    init(
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter,
+        index: Lint.Source.Index
+    ) {
+        self.source = source
+        self.severity = severity
+        self.converter = converter
+        self.index = index
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    /// A member whose name a protocol chose: it sits in an extension that adds a conformance with named
+    /// requirements, or its owner reaches a protocol of the package that requires the name. The name is
+    /// judged once, where the protocol declares it.
+    private func isWitness(_ name: Swift::String, _ node: Syntax) -> Swift::Bool {
+        var current = node.parent
+        while let candidate = current {
+            if let decl = candidate.as(ExtensionDeclSyntax.self) {
+                let conformances = Naming.Visitor.inheritanceLeaves(decl.inheritanceClause)
+                if conformances.contains(where: { !namingCompoundUnnamedRequirementProtocols.contains($0) }) {
+                    return true
+                }
+                return index.witnesses(requirement: name, on: decl.extendedType.trimmedDescription)
+            }
+            let owner: Swift::String? =
+                if let decl = candidate.as(StructDeclSyntax.self) {
+                    decl.name.text
+                } else if let decl = candidate.as(EnumDeclSyntax.self) {
+                    decl.name.text
+                } else if let decl = candidate.as(ClassDeclSyntax.self) {
+                    decl.name.text
+                } else if let decl = candidate.as(ActorDeclSyntax.self) {
+                    decl.name.text
+                } else {
+                    nil
+                }
+            if let owner { return index.witnesses(requirement: name, on: owner) }
+            if candidate.is(ProtocolDeclSyntax.self) { return false }
+            current = candidate.parent
+        }
+        return false
+    }
+
+    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        let visibility = Lint.Visibility.effective(of: Syntax(node))
+        guard visibility == .public || visibility == .package else {
+            return .visitChildren
+        }
+        if isInsideFunctionLikeContext(Syntax(node)) {
+            return .visitChildren
+        }
+        if Naming.isBackticked(node.name) {
+            return .visitChildren
+        }
+        if Naming.isTestScaffolding(Syntax(node), attributes: node.attributes) {
+            return .visitChildren
+        }
+        let name = node.name.text
+        if name == "visitPost",
+            node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.override) })
+        {
+            return .visitChildren
+        }
+        guard isCompoundIdentifier(name) else {
+            return .visitChildren
+        }
+        if Naming.Build.methods.contains(name) {
+            return .visitChildren
+        }
+        if let entry = namingCompoundProtocolWitnessMethodCitations[name] {
+            if !entry.conformanceGated {
+                return .visitChildren
+            }
+            let conformances = Naming.conformances(Syntax(node))
+            if !conformances.isEmpty {
+                return .visitChildren
+            }
+        }
+        if isWitness(name, Syntax(node)) {
+            return .visitChildren
+        }
+        if Naming.Standard.functions.contains(name), extendsSwiftType(Syntax(node)) {
+            return .visitChildren
+        }
+        emit(.function(name), at: node.name.positionAfterSkippingLeadingTrivia)
+        return .visitChildren
+    }
+
+    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+        let visibility = Lint.Visibility.effective(of: Syntax(node))
+        guard visibility == .public || visibility == .package else {
+            return .visitChildren
+        }
+        if isInsideFunctionLikeContext(Syntax(node)) {
+            return .visitChildren
+        }
+        if Naming.isTestScaffolding(Syntax(node), attributes: node.attributes) {
+            return .visitChildren
+        }
+        for binding in node.bindings {
+            guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self) else {
+                continue
+            }
+            if Naming.isBackticked(pattern.identifier) {
+                continue
+            }
+            let name = pattern.identifier.text
+            guard isCompoundIdentifier(name) else {
+                continue
+            }
+            if let entry = namingCompoundProtocolWitnessMethodCitations[name] {
+                if !entry.conformanceGated {
+                    continue
+                }
+                if !Naming.conformances(Syntax(node)).isEmpty {
+                    continue
+                }
+            }
+            if isWitness(name, Syntax(node)) {
+                continue
+            }
+            guard let reason = family(of: name, Syntax(node)) else {
+                continue
+            }
+            emit(reason, at: pattern.identifier.positionAfterSkippingLeadingTrivia)
+        }
+        return .visitChildren
+    }
+
+    /// A function in an extension of a type of the `Swift` module, written with the module's name.
+    private func extendsSwiftType(_ node: Syntax) -> Swift::Bool {
+        var current = node.parent
+        while let candidate = current {
+            if let decl = candidate.as(ExtensionDeclSyntax.self) {
+                let type = decl.extendedType.trimmedDescription
+                return type.hasPrefix("Swift::") || type.hasPrefix("Swift.")
+            }
+            current = candidate.parent
+        }
+        return false
+    }
+
+    /// What makes a compound property one of a family: another member of its type with the same leading or
+    /// trailing word, or a word of the type in the name. Nil for a lone property, which is left alone.
+    private func family(of name: Swift::String, _ node: Syntax) -> NamingCompoundReason? {
+        guard let owner = Lint.Source.Index.owner(of: node) else { return nil }
+        let words = Lint.Syntax.Identifier.words(of: name)
+        guard let leading = words.first, let trailing = words.last else { return nil }
+        let siblings = index.siblings(of: node, named: name).sorted().map {
+            (name: $0, words: Lint.Syntax.Identifier.words(of: $0))
+        }
+        if let sibling = siblings.first(where: { $0.words.first == leading }) {
+            return .leading(name, word: leading, sibling: sibling.name)
+        }
+        if let sibling = siblings.first(where: { $0.words.count > 1 && $0.words.last == trailing }) {
+            return .trailing(name, word: trailing, sibling: sibling.name)
+        }
+        let ownerWords = Swift::Set(owner.split(separator: ".").flatMap { Lint.Syntax.Identifier.words(of: Swift::String($0)) })
+        if let word = words.first(where: ownerWords.contains) {
+            return .repeats(name, word: word, owner: owner)
+        }
+        return nil
+    }
+
+    private func isInsideFunctionLikeContext(_ node: Syntax) -> Bool {
+        var current: Syntax? = node.parent
+        while let candidate = current {
+            if candidate.is(FunctionDeclSyntax.self)
+                || candidate.is(InitializerDeclSyntax.self)
+                || candidate.is(AccessorDeclSyntax.self)
+                || namingIsShorthandGetterAccessorBlock(candidate)
+                || candidate.is(ClosureExprSyntax.self)
+                || candidate.is(DeinitializerDeclSyntax.self)
+                || candidate.is(SubscriptDeclSyntax.self)
+            {
+                return true
+            }
+            if candidate.is(ExtensionDeclSyntax.self)
+                || candidate.is(StructDeclSyntax.self)
+                || candidate.is(ClassDeclSyntax.self)
+                || candidate.is(EnumDeclSyntax.self)
+                || candidate.is(ActorDeclSyntax.self)
+                || candidate.is(ProtocolDeclSyntax.self)
+            {
+                return false
+            }
+            current = candidate.parent
+        }
+        return false
+    }
+
+    private func isCompoundIdentifier(_ name: Swift::String) -> Bool {
+        guard namingCompoundSwiftNativeIdiomCitations[name] == nil else {
+            return false
+        }
+        for prefix in namingCompoundBooleanPrefixes {
+            if name.hasPrefix(prefix), name.count > prefix.count {
+                let nextIndex = name.index(name.startIndex, offsetBy: prefix.count)
+                if name[nextIndex].isUppercase {
+                    return false
+                }
+            }
+        }
+        var sawLowercase = false
+        var sawUppercaseAfterLowercase = false
+        for (offset, character) in name.enumerated() {
+            if offset == 0 {
+                guard character.isLowercase else {
+                    return false
+                }
+                sawLowercase = true
+                continue
+            }
+            if character.isUppercase, sawLowercase {
+                sawUppercaseAfterLowercase = true
+                break
+            }
+            if character.isLowercase || character.isNumber || character == "_" {
+                continue
+            }
+            return false
+        }
+        return sawUppercaseAfterLowercase
+    }
+
+    private func emit(_ reason: NamingCompoundReason, at position: AbsolutePosition) {
+        let location = converter.location(for: position)
+        matches.append(
+            Diagnostic.Record(
+                location: Source.Location(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
+                severity: severity,
+                identifier: "compound identifier",
+                message: reason.message
+            )
+        )
+    }
+}
+
+extension NamingCompoundReason {
+
+    var message: Swift::String {
+        let finding: Swift::String =
+            switch self {
+            case .function(let name):
+                "function `\(name)` has a compound name. Move the words after the first into an argument label "
+                    + "or a nested accessor: `parse(whole:)` not `parseWhole(_:)`, `remove(from: .front)` not "
+                    + "`removeFront()`, `walk.files()` not `walkFiles()`. "
+
+            case .leading(let name, let word, let sibling):
+                "property `\(name)` shares its leading word `\(word)` with `\(sibling)` of the same type. Group the "
+                    + "family under that word: a nested accessor (`rejection.first`, `rejection.second` not "
+                    + "`rejectFirst`, `rejectSecond`) or one member with an argument. "
+
+            case .trailing(let name, let word, let sibling):
+                "property `\(name)` shares its trailing word `\(word)` with `\(sibling)` of the same type. Group the "
+                    + "family under that word: a nested accessor (`failure.first`, `failure.second` not "
+                    + "`firstFailure`, `secondFailure`) or one member with an argument. "
+
+            case .repeats(let name, let word, let owner):
+                "property `\(name)` repeats `\(word)`, a word of its type `\(owner)`. Drop the repeated word. "
+            }
+        return "[compound identifier] [API-NAME-002]: " + finding + namingCompoundNotReported
+    }
+}

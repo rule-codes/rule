@@ -1,5 +1,5 @@
-internal import Rule_Linter_Rule_Manifest
 public import Lint
+internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -55,7 +55,12 @@ extension Lint.Rule {
             let location = source.converter.location(for: position)
             return [
                 Diagnostic.Record(
-                    location: Source.Location.init(fileID: source.file.name.id, filePath: filePath, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: filePath,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
                     severity: severity,
                     identifier: "test file suffix",
                     message: testingFileSuffixMessage(basename: basename)

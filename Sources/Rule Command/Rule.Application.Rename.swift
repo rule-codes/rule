@@ -4,9 +4,9 @@ import Console
 import Either
 import File_System
 import Git
+import Process
 public import Rule_Model
 import Rule_Rename
-import Process
 
 extension Rule.Application {
     /// `rule codes rename` — a lower package's renames, applied to the checkouts of the packages that use it.

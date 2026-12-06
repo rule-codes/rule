@@ -1,5 +1,5 @@
-public import Rule_Model
 public import Lint
+public import Rule_Model
 
 extension Rule.Catalog {
     /// Code a rule passes: a control of the rule that expects no finding, at the path the rule reads it at.
@@ -31,6 +31,7 @@ extension Rule.Catalog.Example {
         switch control.license {
         case .unread: break
         case .absent: facts.append("no LICENSE file")
+
         case .text(let text):
             let first = text.split(separator: "\n", omittingEmptySubsequences: true).first.map { Swift::String($0) }
             facts.append("a LICENSE file that begins: \(first?.trimmingPrefix(while: \.isWhitespace) ?? "")")

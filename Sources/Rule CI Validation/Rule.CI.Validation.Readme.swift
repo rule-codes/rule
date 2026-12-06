@@ -91,7 +91,6 @@ extension Rule.CI.Validation {
             "Pre-implementation", "Namespace-reservation", "Unnecessary", "Archived",
         ]
 
-
         /// Internal rule-ID citations — `[README-017]`,
         /// `[PLAT-ARCH-008e]` — as the retired `FORBIDDEN_RULE_ID` spelled
         /// them. The curated first segment separates an internal ID from

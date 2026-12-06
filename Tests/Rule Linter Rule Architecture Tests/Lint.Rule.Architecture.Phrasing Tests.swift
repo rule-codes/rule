@@ -1,7 +1,7 @@
-import Rule_Model
 import Lint
 import Linter_Rules_Test_Support
 import Package
+import Rule_Model
 import Testing
 
 @testable import Rule_Linter_Rule_Architecture
@@ -50,7 +50,8 @@ extension Lint.Rule {
                 }
                 """
             let named = Rule_Model::Rule.Repository.Coordinate(
-                name: "transcript-dictation", layer: .compositions
+                name: "transcript-dictation",
+                layer: .compositions
             )
             let other = Rule_Model::Rule.Repository.Coordinate(name: "picture", layer: .compositions)
             let file = "/workspace/repo/Sources/Transcript Dictation/Transcript.Dictation.swift"

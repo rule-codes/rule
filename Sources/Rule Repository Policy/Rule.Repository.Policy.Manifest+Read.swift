@@ -1,5 +1,5 @@
-public import Rule_Model
 import Package_Manager
+public import Rule_Model
 
 extension Rule.Repository.Policy.Manifest {
     /// Reads the root manifests at `root`, and the manifests of the package's graph: its path dependencies, followed
@@ -62,8 +62,10 @@ extension Rule.Repository.Policy.Manifest {
         for component in relative.split(separator: "/").map(Swift.String.init) {
             switch component {
             case ".": continue
+
             case "..":
                 if let last = components.last, last != ".." { components.removeLast() } else { components.append("..") }
+
             default: components.append(component)
             }
         }

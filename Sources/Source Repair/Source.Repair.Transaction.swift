@@ -19,6 +19,7 @@ extension Source.Repair {
                 for operation in member.plan.operations {
                     switch publish(operation, files: member.files, journal: &journal) {
                     case .success: break
+
                     case .failure(let reason):
                         return rollback(journal, after: reason)
                     }
@@ -39,8 +40,10 @@ extension Source.Repair {
                                     )
                                 )
                             }
+
                         case .failure(let reason): return rollback(journal, after: reason)
                         }
+
                     case .absent(let path):
                         guard !member.files.exists(path) else {
                             return rollback(
@@ -83,12 +86,14 @@ extension Source.Repair {
             case .rewrite(let path, let expected, let replacement):
                 switch files.read(path) {
                 case .failure(let reason): return .failure(reason)
+
                 case .success(let original):
                     guard digest(original) == expected else {
                         return .failure(.init(code: "stale-file", detail: path))
                     }
                     switch files.write(path, replacement) {
                     case .failure(let reason): return .failure(reason)
+
                     case .success:
                         journal.append(
                             (
@@ -110,6 +115,7 @@ extension Source.Repair {
                 }
                 switch files.write(path, contents) {
                 case .failure(let reason): return .failure(reason)
+
                 case .success:
                     journal.append((files, .delete(path: path, expected: digest(contents))))
                     return .success(())
@@ -121,12 +127,14 @@ extension Source.Repair {
                 }
                 switch files.read(from) {
                 case .failure(let reason): return .failure(reason)
+
                 case .success(let contents):
                     guard digest(contents) == expected else {
                         return .failure(.init(code: "stale-file", detail: from))
                     }
                     switch files.move(from, to) {
                     case .failure(let reason): return .failure(reason)
+
                     case .success:
                         journal.append((files, .move(from: to, to: from, expected: expected)))
                         return .success(())
@@ -136,12 +144,14 @@ extension Source.Repair {
             case .delete(let path, let expected):
                 switch files.read(path) {
                 case .failure(let reason): return .failure(reason)
+
                 case .success(let contents):
                     guard digest(contents) == expected else {
                         return .failure(.init(code: "stale-file", detail: path))
                     }
                     switch files.delete(path) {
                     case .failure(let reason): return .failure(reason)
+
                     case .success:
                         journal.append((files, .create(path: path, contents: contents)))
                         return .success(())
@@ -179,6 +189,7 @@ extension Source.Repair {
                 switch operation {
                 case .rewrite(let path, _, _), .create(let path, _), .delete(let path, _):
                     affected = [path]
+
                 case .move(let from, let to, _): affected = [from, to]
                 }
                 for path in affected {

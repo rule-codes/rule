@@ -14,11 +14,6 @@ extension Rule.Source.Application {
         /// An executable on this machine, copied into the tools and checked
         /// by its digest: for the linter runner, the `rule` executable.
         case local(executable: Swift.String)
-
-        /// The name the linter runner is copied into the tools under, with
-        /// its digest after it. The `rule` executable started under a name
-        /// that begins with it runs as the linter runner.
-        public static let runner = "swift-linter"
     }
 
     /// Fetches and verifies the pinned tools and renders the policy's
@@ -83,6 +78,7 @@ extension Rule.Source.Application {
             let asset = try Self.engine("swiftlint", policy: policy).executable
             swiftLintToolFile = try await acquisition.acquire(asset, executable: true, into: tools)
             swiftLint = .init(origin: .published(asset: asset.name), digest: asset.digest)
+
         case .local(let executable):
             let snapshot = try acquisition.snapshot(
                 executable: executable,
@@ -97,6 +93,7 @@ extension Rule.Source.Application {
         switch linterSelection {
         case .published:
             throw .configuration("the source policy pins no linter runner; the rule executable is the runner")
+
         case .local(let executable):
             let snapshot = try acquisition.snapshot(
                 executable: executable,
@@ -302,4 +299,12 @@ extension Rule.Source.Application {
             throw .configuration("invalid source preparation artifact name \(name): \(error)")
         }
     }
+}
+
+extension Rule.Source.Application.Executable {
+
+    /// The name the linter runner is copied into the tools under, with
+    /// its digest after it. The `rule` executable started under a name
+    /// that begins with it runs as the linter runner.
+    public static let runner = "swift-linter"
 }

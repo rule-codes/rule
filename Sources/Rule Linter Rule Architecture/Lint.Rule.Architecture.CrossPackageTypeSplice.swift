@@ -1,7 +1,7 @@
-internal import Rule_Linter_Rule_Manifest
-public import Rule_Model
 public import Lint
 internal import Package
+internal import Rule_Linter_Rule_Manifest
+public import Rule_Model
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -333,7 +333,12 @@ internal final class ArchitectureCrossPackageTypeSpliceVisitor: SyntaxVisitor {
                     let location = converter.location(for: member.token.positionAfterSkippingLeadingTrivia)
                     matches.append(
                         Diagnostic.Record(
-                            location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                            location: Source.Location(
+                                fileID: source.name.id,
+                                filePath: source.name.path,
+                                line: Text.Line.Number(UInt(location.line)),
+                                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                            ),
                             severity: severity,
                             identifier: "cross package type splice",
                             message: "[cross package type splice] [ARCH-PHRASE-002]: `\(repository.name)` declares "

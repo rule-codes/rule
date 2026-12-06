@@ -1,9 +1,9 @@
 import Byte
 import GitHub
+import Package_Manager
 import Rule_Command
 public import Rule_Model
 import Rule_Repository_Policy
-import Package_Manager
 import Testing
 
 @Suite

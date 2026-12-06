@@ -119,7 +119,12 @@ extension Lint.Rule {
             ).map { finding in
                 let location = source.converter.location(for: finding.position)
                 return Diagnostic.Record(
-                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: source.file.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
                     severity: severity,
                     identifier: "untraited partial dependency",
                     message: finding.message
@@ -205,7 +210,12 @@ extension Lint.Rule {
             }
             let location = source.converter.location(for: position)
             let finding = Diagnostic.Record(
-                location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                location: Source.Location(
+                    fileID: source.file.name.id,
+                    filePath: source.file.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
                 severity: severity,
                 identifier: "no primary target",
                 message: message
@@ -278,7 +288,12 @@ extension Lint.Rule {
             }.map { product in
                 let location = source.converter.location(for: product.position)
                 return Diagnostic.Record(
-                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: source.file.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
                     severity: severity,
                     identifier: "product name",
                     message: "[product name] [I4]: a library product that is not the primary product is named "
@@ -357,13 +372,282 @@ extension Lint.Rule {
             let findings = manifestStratumTargetFindings(graph, types: types).map { finding in
                 let location = source.converter.location(for: finding.position)
                 return Diagnostic.Record(
-                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: source.file.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
                     severity: severity,
                     identifier: "stratum target",
                     message: finding.message
                 )
             }
             return Lint.Rule.Observation(findings: findings, coverage: coverage)
+        }
+    )
+}
+
+extension Lint.Rule {
+
+    public static let `package policy revision 1` = Lint.Rule(
+        id: "package policy revision 1",
+        default: .error,
+        controls: [
+            .init(
+                id: "package policy revision 1 tools 63",
+                source: "// swift-tools-version: 6.3\nimport PackageDescription\n"
+                    + "let package = Package(name: \"Fixture\", targets: [], swiftLanguageModes: [.v6])",
+                path: "Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "package policy revision 1 tools 64",
+                source: "// swift-tools-version: 6.4\nimport PackageDescription\n"
+                    + "let package = Package(name: \"Fixture\", targets: [], swiftLanguageModes: [.v6])",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "package policy revision 1 no target settings",
+                source: "// swift-tools-version: 6.4\nimport PackageDescription\n"
+                    + "let package = Package(name: \"Fixture\", targets: [.target(name: \"Fixture\")], swiftLanguageModes: [.v6])",
+                path: "Package.swift",
+                expectation: .findings(7)
+            ),
+            .init(
+                id: "package policy revision 1 settings loop without macro exclusion",
+                source: "// swift-tools-version: 6.4\nimport PackageDescription\n"
+                    + "let package = Package(name: \"Fixture\", targets: [.target(name: \"Fixture\")], swiftLanguageModes: [.v6])\n"
+                    + "for target in package.targets where ![.system, .binary, .plugin].contains(target.type) {\n"
+                    + "    target.swiftSettings = (target.swiftSettings ?? []) + [.strictMemorySafety(), "
+                    + ".enableUpcomingFeature(\"ExistentialAny\"), .enableUpcomingFeature(\"InternalImportsByDefault\"), "
+                    + ".enableUpcomingFeature(\"MemberImportVisibility\"), .enableUpcomingFeature(\"NonisolatedNonsendingByDefault\"), "
+                    + ".enableExperimentalFeature(\"Lifetimes\"), .enableUpcomingFeature(\"InferIsolatedConformances\")]\n}",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "package policy revision 1 nested non-manifest",
+                source: "// swift-tools-version: 6.3\n",
+                path: "Tests/Fixtures/plain/Package.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+            .init(
+                id: "package policy revision 1 nested manifest",
+                source: "// swift-tools-version: 6.3\nimport PackageDescription\n"
+                    + "let package = Package(name: \"Fixture\", targets: [], swiftLanguageModes: [.v6])",
+                path: "Tests/Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "package policy revision 1 versioned manifest",
+                source: "// swift-tools-version: 6.4\nimport PackageDescription\n"
+                    + "let package = Package(name: \"Fixture\", targets: [], swiftLanguageModes: [.v6])",
+                path: "Package@swift-6.4.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
+                return Lint.Rule.Observation(
+                    findings: [],
+                    coverage: .measured,
+                    applicability: .inapplicable
+                )
+            }
+
+            let inspection = ManifestPackagePolicyInspection(source.tree)
+            if let reason = inspection.unmeasuredReason {
+                return Lint.Rule.Observation(
+                    findings: [],
+                    coverage: .unmeasured(.unsupportedSourceShape(reason))
+                )
+            }
+
+            let location = Source.Location(
+                fileID: source.file.name.id,
+                filePath: source.file.name.path,
+                line: 1,
+                column: 1
+            )
+            var findings: [Diagnostic.Record] = []
+
+            func require(_ condition: Swift::Bool, _ message: Swift::String) {
+                guard !condition else { return }
+                findings.append(
+                    Diagnostic.Record(
+                        location: location,
+                        severity: severity,
+                        identifier: "package policy revision 1",
+                        message: "[package policy revision 1]: \(message)"
+                    )
+                )
+            }
+
+            require(
+                inspection.toolsVersionIs64,
+                "the manifest must declare `swift-tools-version: 6.4`."
+            )
+            require(
+                inspection.languageModeIsV6,
+                "the package must declare `swiftLanguageModes: [.v6]`."
+            )
+            for platform in inspection.applePlatformsNotAtV27.sorted() {
+                require(
+                    false,
+                    "the declared Apple platform `\(platform)` must use minimum `.v27`."
+                )
+            }
+            if inspection.hasOrdinaryTargets {
+                for setting in inspection.missingOrdinaryTargetSettings.sorted() {
+                    require(
+                        false,
+                        "every ordinary Swift target must receive `\(setting)`."
+                    )
+                }
+            }
+
+            return Lint.Rule.Observation(findings: findings, coverage: .measured)
+        }
+    )
+}
+
+extension Lint.Rule {
+    /// The rule for a repository that is public (`public`) or not: one whose `.github/metadata.yaml` states
+    /// `visibility: private` holds no licence file, and the rule reads nothing there (rule-codes/rule#47).
+    public static func `commercial license`(public published: Swift::Bool) -> Lint.Rule {
+        guard !published else { return .`commercial license` }
+        return Lint.Rule.`commercial license`.unpublished(control: "commercial license private repository")
+    }
+
+    public static let `commercial license` = Lint.Rule(
+        id: "commercial license",
+        default: .warning,
+        controls: [
+            .init(
+                id: "commercial license present",
+                source: "let package = Package(name: \"Fixture\")",
+                path: "Package.swift",
+                expectation: .clean,
+                license: .text(agpl),
+                documents: ["README.md", "LICENSE.md", "LICENSE-COMMERCIAL.md"]
+            ),
+            .init(
+                id: "commercial license missing",
+                source: "let package = Package(name: \"Fixture\")",
+                path: "Package.swift",
+                expectation: .findings(1),
+                license: .text(agpl),
+                documents: ["README.md", "LICENSE.md"]
+            ),
+            .init(
+                id: "commercial license in a nested folder",
+                source: "let package = Package(name: \"Fixture\")",
+                path: "Package.swift",
+                expectation: .findings(1),
+                license: .text(agpl),
+                documents: ["README.md", "LICENSE.md", "Docs/LICENSE-COMMERCIAL.md"]
+            ),
+            .init(
+                id: "commercial license unread",
+                source: "let package = Package(name: \"Fixture\")",
+                path: "Package.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+            .init(
+                id: "commercial license nested manifest",
+                source: "let package = Package(name: \"Runner\")",
+                path: "Runner/Package.swift",
+                expectation: .clean,
+                applicability: .inapplicable,
+                license: .absent
+            ),
+        ],
+        observe: { source, severity in
+            guard manifestIsRootPackageManifest(source.path.underlying), source.index.license != .unread
+            else {
+                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
+            }
+            guard !source.index.documents.contains(Lint.Rule.Markdown.commercialLicense) else {
+                return Lint.Rule.Observation(findings: [], coverage: .measured)
+            }
+            let finding = Diagnostic.Record(
+                location: Source.Location(
+                    fileID: source.file.name.id,
+                    filePath: source.file.name.path,
+                    line: 1,
+                    column: 1
+                ),
+                severity: severity,
+                identifier: "commercial license",
+                message: "[commercial license]: every package carries the commercial licence beside the AGPL, in "
+                    + "`LICENSE-COMMERCIAL.md` at its root; the package has none. Copy the file from any package of "
+                    + "rule-codes."
+            )
+            return Lint.Rule.Observation(findings: [finding], coverage: .measured)
+        }
+    )
+}
+
+extension Lint.Rule {
+    /// While rule-codes/toolchain-issues#1 is open, no `.product(...)` target dependency carries
+    /// `condition: .when(traits: [...])`: SwiftPM cannot resolve a package the graph reaches with two trait sets when a
+    /// trait gates a dependency. A trait still gates its target's source with `#if`. Removed, and the conditions may
+    /// come back, when rule-codes/toolchain-issues#1 is fixed.
+    public static let `trait conditional product dependency` = Lint.Rule(
+        id: "trait conditional product dependency",
+        default: .warning,
+        controls: [
+            .init(
+                id: "trait conditional product dependency conditioned",
+                source: "let package = Package(name: \"swift-owner\", traits: [.trait(name: \"Glob\")], targets: ["
+                    + ".target(name: \"Owner Glob\", dependencies: [.product(name: \"Glob\", package: \"swift-glob\", "
+                    + "condition: .when(traits: [\"Glob\"]))])])",
+                path: "Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "trait conditional product dependency unconditional and platform conditions",
+                source: "let package = Package(name: \"swift-owner\", traits: [.trait(name: \"Glob\")], targets: ["
+                    + ".target(name: \"Owner Glob\", dependencies: [.product(name: \"Glob\", package: \"swift-glob\"), "
+                    + ".product(name: \"Darwin\", package: \"swift-darwin\", condition: .when(platforms: [.macOS]))])])",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "trait conditional product dependency outside manifest",
+                source: "let dependency = Target.Dependency.product(name: \"Glob\", package: \"swift-glob\", "
+                    + "condition: .when(traits: [\"Glob\"]))",
+                path: "Sources/Fixture/Fixture.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Rule.manifestGraphObservation(
+                source,
+                severity: severity,
+                identifier: "trait conditional product dependency"
+            ) { graph in
+                graph.targets.flatMap { target in
+                    target.edges.filter { edge in
+                        guard case .product = edge.reference else { return false }
+                        return edge.gated
+                    }.map { edge in
+                        (
+                            edge.position,
+                            "[trait conditional product dependency]: while rule-codes/toolchain-issues#1 is open, no "
+                                + "product dependency carries a trait condition. `\(target.name)` takes it under "
+                                + edge.traits.map { "`\($0)`" }.joined(separator: ", ") + "; drop the condition and "
+                                + "gate the target's source with `#if` that trait instead. SwiftPM cannot resolve a "
+                                + "package that the graph reaches with two trait sets when a trait gates a dependency."
+                        )
+                    }
+                }
+            }
         }
     )
 }

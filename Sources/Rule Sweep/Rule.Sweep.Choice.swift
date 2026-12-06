@@ -1,5 +1,5 @@
-public import Rule_Model
 public import JSON
+public import Rule_Model
 
 extension Rule.Sweep {
     /// What a sweep owes, from the heads it read and the state its platform kept after the last sweep: whether a

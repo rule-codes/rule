@@ -3,8 +3,6 @@ import Rule_CI_Validation
 public import Rule_Model
 import Testing
 
-@testable import Rule_CI_Validation
-
 @Suite
 struct CIValidationIndexTests {
     static func repository() throws -> TemporaryRepository {

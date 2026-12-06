@@ -20,12 +20,11 @@ extension Rule.Composition.Log {
             }
             switch bytes[index + 1] {
             case Swift.UInt8(ascii: "["):
-                // A control sequence ends with a byte from @ to ~.
                 index += 2
                 while index < bytes.count, !(0x40...0x7E).contains(bytes[index]) { index += 1 }
                 index += 1
+
             case Swift.UInt8(ascii: "]"):
-                // An operating system command ends with BEL or with ESC \.
                 index += 2
                 while index < bytes.count {
                     if bytes[index] == 0x07 {
@@ -38,6 +37,7 @@ extension Rule.Composition.Log {
                     }
                     index += 1
                 }
+
             default:
                 index += 2
             }

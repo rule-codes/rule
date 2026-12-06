@@ -1,6 +1,6 @@
 import Lint
-import Package
 import Linter_Rules_Test_Support
+import Package
 import SwiftParser
 import SwiftSyntax
 import Testing

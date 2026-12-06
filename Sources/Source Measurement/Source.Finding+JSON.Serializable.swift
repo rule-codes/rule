@@ -51,7 +51,12 @@ extension Source.Finding: JSON.Serializable {
         return try Self(
             rule: Source.Rule.ID(json: required("rule")),
             diagnostic: .init(
-                location: .init(fileID: Swift.String(json: required("fileID")), filePath: Swift.String?(json: required("filePath")), line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(column)))),
+                location: .init(
+                    fileID: Swift.String(json: required("fileID")),
+                    filePath: Swift.String?(json: required("filePath")),
+                    line: Text.Line.Number(UInt(line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(column)))
+                ),
                 severity: severity,
                 identifier: Swift.String(json: required("identifier")),
                 message: Swift.String(json: required("message"))

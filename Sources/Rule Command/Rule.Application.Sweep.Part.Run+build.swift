@@ -1,8 +1,8 @@
 import File_System
-import Rule_Composition
-public import Rule_Model
 import JSON
 import Process
+import Rule_Composition
+public import Rule_Model
 
 extension Rule.Application.Sweep.Part.Run {
     /// What the build gave: whether every repository left in it was built, the seconds it took, and its builds.
@@ -63,12 +63,15 @@ extension Rule.Application.Sweep.Part.Run {
             switch state {
             case "green":
                 continue
+
             case "red":
                 if detail.hasPrefix("its tests do not ") { untested.insert(name) } else { removed.insert(name) }
                 say(name, "red", detail)
+
             case "notrun":
                 complete = false
                 say(name, "notrun", detail)
+
             default:
                 removed.insert(name)
                 say(name, state, detail)

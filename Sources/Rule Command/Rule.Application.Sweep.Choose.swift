@@ -48,7 +48,12 @@ extension Rule.Application.Sweep.Choose {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.linter, name: .long(.literal("linter")), placeholder: "commit", help: .init(abstract: "The commit of rule the lint runs."))
-            Command::Command.Option<Self, Swift.String>.Many(\.only, name: .long(.literal("only")), placeholder: "repository", help: .init(abstract: "Lint this repository only, and others named so. Repeat it."))
+            Command::Command.Option<Self, Swift.String>.Many(
+                \.only,
+                name: .long(.literal("only")),
+                placeholder: "repository",
+                help: .init(abstract: "Lint this repository only, and others named so. Repeat it.")
+            )
             Command::Command.Flag(\.relint, name: .long(.literal("relint")), help: .init(abstract: "Lint every repository, also one whose head was linted."))
             Command::Command.Flag(\.unlinted, name: .long(.literal("without-lint")), help: .init(abstract: "Owe no lint."))
         }
@@ -59,7 +64,8 @@ extension Rule.Application.Sweep.Choose {
             let heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
             let state = (try? Rule.Application.Sweep.read("\(work)/last.json")) ?? .null
             let graph = "\(work)/graph.json"
-            let names = File.System.Stat.exists(at: try Rule.Application.Compose.path(graph))
+            let names =
+                File.System.Stat.exists(at: try Rule.Application.Compose.path(graph))
                 ? try Rule.Application.Sweep.graph(graph).map(\.name)
                 : heads.keys.sorted()
             let choice = Rule_Model::Rule.Sweep.Choice(

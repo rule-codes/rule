@@ -27,6 +27,7 @@ extension Source.Repair {
                 switch fileSystem.read(relative) {
                 case .success(let contents):
                     staged[relative] = .init(path: relative, contents: contents)
+
                 case .failure(let reason): throw reason
                 }
             }
@@ -72,14 +73,17 @@ extension Source.Repair {
                 }
                 switch measurement.verdict {
                 case .unmeasured(let reasons): refusals.append(contentsOf: reasons.map(Refusal.init))
+
                 case .notRequested:
                     refusals.append(.init(.init(code: "not-requested", detail: measurement.engine.token)))
+
                 case .clean:
                     guard measurement.repairs.filter({ selectedEvidence.contains($0.id) }).isEmpty
                     else {
                         refusals.append(.init(.init(code: "non-idempotent", detail: measurement.engine.token)))
                         continue
                     }
+
                 case .findings: break
                 }
                 for evidence in measurement.repairs
@@ -90,10 +94,12 @@ extension Source.Repair {
                         refusals.append(
                             .init(.init(code: "repair-selection", detail: "automatic evidence was unchanged"))
                         )
+
                     case .refused:
                         refusals.append(
                             .init(.init(code: "repair-selection", detail: "automatic evidence was refused"))
                         )
+
                     case .edits(let edits):
                         guard edits.count == 1, case .rewrite = edits[0] else {
                             refusals.append(
@@ -182,6 +188,7 @@ extension Source.Repair {
                 }
                 switch measurement.verdict {
                 case .clean: break
+
                 case .findings(let findings):
                     if findings.contains(where: {
                         selectedEvidence.contains(Self.id($0)) && $0.repair == .automatic
@@ -190,7 +197,9 @@ extension Source.Repair {
                             .init(.init(code: "postmeasurement-findings", detail: measurement.engine.token))
                         )
                     }
+
                 case .unmeasured(let reasons): refusals.append(contentsOf: reasons.map(Refusal.init))
+
                 case .notRequested:
                     refusals.append(.init(.init(code: "not-requested", detail: measurement.engine.token)))
                 }
@@ -227,6 +236,7 @@ extension Source.Repair {
                 let replacement = [UInt8](contents.utf8)
                 files[path] = .init(path: path, contents: replacement)
                 return .rewrite(path: path, expected: digest(original), replacement: replacement)
+
             case .create(let path, let contents):
                 let path = try relative(path, root: root)
                 try reserve(path, affected: &affected)
@@ -234,6 +244,7 @@ extension Source.Repair {
                 let bytes = [UInt8](contents.utf8)
                 files[path] = .init(path: path, contents: bytes)
                 return .create(path: path, contents: bytes)
+
             case .move(let from, let to):
                 let from = try relative(from, root: root)
                 let to = try relative(to, root: root)
@@ -246,6 +257,7 @@ extension Source.Repair {
                 files[from] = .init(path: from, contents: nil)
                 files[to] = .init(path: to, contents: contents)
                 return .move(from: from, to: to, expected: digest(contents))
+
             case .delete(let path):
                 let path = try relative(path, root: root)
                 try reserve(path, affected: &affected)

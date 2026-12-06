@@ -138,7 +138,6 @@ extension ManifestGraphVisitor {
         else { return }
         var edges: [ManifestGraph.Edge] = []
         for argument in node.arguments where argument.label?.text == "dependencies" {
-            // A test target's edges are read where they can be, and never make the manifest unmeasured.
             let shape = unhandledSourceShape
             defer { if kind == .test { unhandledSourceShape = shape } }
             guard let array = argument.expression.as(ArrayExprSyntax.self) else {
@@ -230,6 +229,7 @@ extension ManifestGraphVisitor {
                     let name = resolved(nameArgument.expression)
                 else { return [] }
                 return [.init(reference: .target(name), traits: traits, position: position)]
+
             case "product":
                 guard
                     let nameArgument = call.arguments.first(where: { $0.label?.text == "name" }),
@@ -238,6 +238,7 @@ extension ManifestGraphVisitor {
                 let package =
                     call.arguments.first(where: { $0.label?.text == "package" }).flatMap { resolved($0.expression) } ?? name
                 return [.init(reference: .product(name, package: package), traits: traits, position: position)]
+
             default:
                 break
             }

@@ -1,9 +1,9 @@
 public import GitHub
 public import Rule_CI_Model
 public import Rule_Model
+import Tagged
 
 import struct Swift.String
-import Tagged
 
 extension Rule.CI.Validation {
     /// The fixture corpus: `<root>/<rule-id>/{pass,fail,edge}/<scenario>/`.

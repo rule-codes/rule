@@ -128,7 +128,7 @@ internal let platformLayerImportForbiddenModules: [Swift::String: Swift::String]
 ]
 
 /// The platform stack's packages by their names without `swift-`: a folder of that name, or of that name with
-/// `swift-` before it, is one of them. 
+/// `swift-` before it, is one of them.
 internal let platformLayerImportPlatformStackPackages: Swift::Set<Swift::String> = [
     "kernel",
     "cpu",
@@ -271,7 +271,12 @@ internal final class PlatformLayerImportVisitor: SyntaxVisitor {
         let location = converter.location(for: node.path.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                location: Source.Location(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
                 severity: severity,
                 identifier: "platform layer import",
                 message: platformLayerImportMessage

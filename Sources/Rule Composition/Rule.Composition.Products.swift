@@ -1,5 +1,5 @@
-public import Rule_Model
 public import Package_Manager
+public import Rule_Model
 
 extension Rule.Composition {
     /// The two library products the composition adds to a member's package, which the root package depends on.

@@ -1,13 +1,13 @@
 import File_System
 import GitHub
+import JSON
+import Process
 import Rule_CI_Model
 import Rule_GitHub
 import Rule_Model
 import Rule_Source
 import Rule_Source_Policy
 import Rule_Source_Workspace
-import JSON
-import Process
 import Source_Report
 import Thread_Pool
 
@@ -102,6 +102,7 @@ extension Rule.CI.Command.Source.Baseline {
             switch error {
             case .left(let error):
                 throw .filesystem("cannot check out baseline \(baseline) of \(repository): \(error)")
+
             case .right(let error):
                 throw error
             }

@@ -119,12 +119,13 @@ internal final class ConcurrencyUnconditionalUncheckedSendableVisitor: SyntaxVis
         _ inheritance: InheritanceClauseSyntax?
     ) {
         var constrained = Self.constrained(whereClause)
-        let parameters: [Swift::String] = generics?.parameters.map { parameter -> Swift::String in
-            if let inherited = parameter.inheritedType, Self.mentionsSendable(inherited) {
-                constrained.insert(parameter.name.text)
-            }
-            return parameter.name.text
-        } ?? []
+        let parameters: [Swift::String] =
+            generics?.parameters.map { parameter -> Swift::String in
+                if let inherited = parameter.inheritedType, Self.mentionsSendable(inherited) {
+                    constrained.insert(parameter.name.text)
+                }
+                return parameter.name.text
+            } ?? []
         let declaration = Declaration(parameters: parameters, constrained: constrained, stored: Self.storedTypes(block))
         declarations[name] = declaration
         if let inherited = concurrencyUncheckedSendable(inheritance) {
@@ -184,17 +185,5 @@ internal final class ConcurrencyUnconditionalUncheckedSendableVisitor: SyntaxVis
                 return binding.typeAnnotation?.type
             }
         }
-    }
-}
-
-/// The protocols of the `any P` existentials in a type, not counting compositions (`any P & Sendable`).
-internal final class ConcurrencyExistentialCollector: SyntaxVisitor {
-    var protocols: [Swift::String] = []
-
-    override func visit(_ node: SomeOrAnyTypeSyntax) -> SyntaxVisitorContinueKind {
-        if node.someOrAnySpecifier.text == "any", let name = concurrencyLeafName(node.constraint) {
-            protocols.append(name)
-        }
-        return .skipChildren
     }
 }

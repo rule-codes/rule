@@ -3,14 +3,14 @@ import Console
 import Environment
 import File_System
 import GitHub
+import JSON
+import Process
 public import Rule_CI_Model
 public import Rule_Model
 import Rule_Repository_Policy
 import Rule_Source
 import Rule_Source_Policy
 import Rule_Source_Workspace
-import JSON
-import Process
 import Source_Report
 
 extension Rule.CI.Command {
@@ -156,9 +156,6 @@ extension Rule.CI.Command {
             )
             let application = Rule.Source.Application()
             let linter = try Rule.Source.Application.Executable.running()
-            // The tools are kept in one directory for every package this
-            // machine lints, as `rule codes lint` keeps them, and the
-            // package's own `.source/tools` only when there is no home.
             let local = try Rule.Source.Application.artifactDirectory(packageRoot: root)[
                 directory: File.Path.Component(unchecked: "tools")
             ]
@@ -191,8 +188,6 @@ extension Rule.CI.Command {
             if status != .unmeasured {
                 let measurer = Rule.Source.Application.measurer(of: preparation, bundle: bundle)
                 let counts = Ratchet.counts(report)
-                // The subject is the commit as Git has it, so its counts serve
-                // the next commit, whose baseline it is.
                 Record.keep(counts, of: slug, at: revision, measurer: measurer, in: tools)
                 ratchet = try await Baseline.overruns(
                     repository: slug,
