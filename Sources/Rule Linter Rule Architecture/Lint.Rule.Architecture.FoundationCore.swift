@@ -88,6 +88,18 @@ private func architectureFoundationTypeControls(
             path: "Sources/Architecture Foundation Integration/QualifiedUse.swift",
             expectation: .clean
         ),
+        .init(
+            id: "architecture foundation type extensions exemption",
+            source: "public var payload: Foundation.Data",
+            path: "Sources/Foundation Extensions/QualifiedUse.swift",
+            expectation: .clean
+        ),
+        .init(
+            id: "architecture foundation type extensions name is exact",
+            source: "public var payload: Foundation.Data",
+            path: "Sources/Foundation Extensions Core/QualifiedUse.swift",
+            expectation: .findings(1)
+        ),
     ]
     if let interface = interfaces.sorted().first {
         controls += [
@@ -178,8 +190,12 @@ private func architectureFoundationTypeIsInsideFoundationIntegrationTarget(
     guard components.count > 1 else { return false }
     return components.dropLast().contains {
         $0.hasSuffix(architectureFoundationTypeIntegrationTargetSuffix)
+            || $0 == architectureFoundationTypeExtensionsTarget
     }
 }
+
+/// The target of foundation-extensions: its purpose is to extend Foundation, as SwiftUI Extensions extends SwiftUI.
+private let architectureFoundationTypeExtensionsTarget: Swift::String = "Foundation Extensions"
 
 private let architectureFoundationTypeNonMainTargetRoots: [Swift::String] = [
     "Tests",
@@ -212,7 +228,8 @@ private let architectureFoundationTypeMessage: Swift::String =
     + "import statement, and a transitively re-exported Foundation module makes "
     + "its types nameable without any local import for the import rule to see. "
     + "Use rule.codes primitives instead; Foundation-adjacent interop belongs in "
-    + "a separately-declared `* Foundation Integration` subtarget."
+    + "a separately-declared `* Foundation Integration` subtarget, or in "
+    + "foundation-extensions' `Foundation Extensions` target."
 
 internal final class ArchitectureFoundationTypeVisitor: SyntaxVisitor {
     let source: Source.File

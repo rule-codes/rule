@@ -78,6 +78,18 @@ extension Lint.Rule {
                 path: "Sources/Foundation Foundation Integration/FoundationImport.swift",
                 expectation: .clean
             ),
+            .init(
+                id: "foundation import extensions target",
+                source: "public import Foundation",
+                path: "Sources/Foundation Extensions/FoundationImport.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "foundation import extensions name is exact",
+                source: "import Foundation",
+                path: "Sources/Foundation Extensions Core/FoundationImport.swift",
+                expectation: .findings(1)
+            ),
         ],
         observe: Lint.Rule.measured { source, severity in
             guard !foundationImportIsInsideFoundationIntegrationTarget(source.file.name.path) else {
@@ -107,8 +119,13 @@ private func foundationImportIsInsideFoundationIntegrationTarget(
 ) -> Swift::Bool {
     let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
     guard components.count > 1 else { return false }
-    return components.dropLast().contains { $0.hasSuffix(foundationIntegrationTargetSuffix) }
+    return components.dropLast().contains {
+        $0.hasSuffix(foundationIntegrationTargetSuffix) || $0 == foundationExtensionsTarget
+    }
 }
+
+/// The target of foundation-extensions: its purpose is to extend Foundation, as SwiftUI Extensions extends SwiftUI.
+private let foundationExtensionsTarget: Swift::String = "Foundation Extensions"
 
 private let foundationImportNonMainTargetRoots: [Swift::String] = [
     "Tests",
@@ -139,7 +156,8 @@ internal let foundationImportMessage: Swift::String =
     + "just primitives. Use rule.codes primitives (`Time`, "
     + "`Binary`, etc.) instead. Foundation-adjacent interop belongs in "
     + "a separately-declared `* Foundation Integration` subtarget that consumers "
-    + "opt into, never the main target. (`[PRIM-FOUND-001]` is the Layer-1 "
+    + "opt into, never the main target; foundation-extensions' `Foundation "
+    + "Extensions` target is the one exception. (`[PRIM-FOUND-001]` is the Layer-1 "
     + "specialization of this rule; it is not a primitives-only rule.)"
 
 internal final class FoundationImportVisitor: SyntaxVisitor {
