@@ -1,0 +1,144 @@
+public import Command
+import Console
+import File_System
+import JSON
+import Package_Manager
+import Process
+import Rule_Composition
+public import Rule_Model
+import Rule_Sweep
+
+extension Rule.Application.Sweep {
+    /// `rule codes sweep lint`: the repositories of one shard linted at the sweep's heads.
+    public struct Lint: Sendable, Command::Command.`Protocol` {
+        public var shard: Swift.Int
+        public var work: Swift.String
+        public var rule: Swift.String
+
+        public init(shard: Swift.Int = 1, work: Swift.String = "work", rule: Swift.String = "") {
+            self.shard = shard
+            self.work = work
+            self.rule = rule
+        }
+    }
+}
+
+extension Rule.Application.Sweep.Lint {
+    public static var configuration: Command::Command.Configuration {
+        .init(
+            name: "lint",
+            abstract: "Lint the repositories of one shard at the sweep's heads.",
+            discussion: """
+                The work directory holds lint.json ({"shards": [[names]]}) and heads.json. Each repository of the \
+                shard is fetched into <work>/lintfleet, and two checks run, both as advisory: the lint of the \
+                sources (rule codes ci -- source: swift-format, SwiftLint and rule's own linter) and the repository \
+                rules (rule codes ci -- package validate). A finding opens no issue: the record keeps each \
+                repository's counts. It writes one line for each repository to <work>/lint-<shard>.jsonl, and each \
+                check's output to <work>/lintlogs. The exit status is 0 when the lines are written, 2 when the work \
+                directory could not be read.
+                """
+        )
+    }
+
+    public static var schema: Command::Command.Schema.Definition<Self> {
+        .init {
+            Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
+            Command::Command.Option(\.rule, name: .long(.literal("rule")), placeholder: "file", help: .init(abstract: "The rule program the checks run as (default: this program)."))
+            Command::Command.Positional<Self, Swift.Int>(\.shard, name: "shard", placeholder: "shard", help: .init(abstract: "The shard, counted from 1."))
+        }
+    }
+
+    public mutating func run() async throws(Rule_Model::Rule.Error) {
+        do throws(Rule_Model::Rule.Error) {
+            try await lint()
+        } catch {
+            Console.Output.error("rule codes sweep lint: \(error)\n")
+            Process.Exit.normal(2)
+        }
+    }
+
+    private func lint() async throws(Rule_Model::Rule.Error) {
+        let work = try Rule.Application.Sweep.Part.absolute(self.work)
+        let shards = try Rule.Application.Sweep.read("\(work)/lint.json")["shards"].array ?? []
+        guard shard >= 1, shard <= shards.count else { throw .configuration("lint.json has no shard \(shard)") }
+        let names = (shards[shard - 1].array ?? []).map { Swift.String($0) }
+        let heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
+        let fleet = "\(work)/lintfleet"
+        let logs = "\(work)/lintlogs"
+        try Rule.Application.Compose.make(fleet)
+        try Rule.Application.Compose.make(logs)
+        let rule = rule.isEmpty ? (CommandLine.arguments.first ?? "rule") : rule
+        let out = "\(work)/lint-\(shard).jsonl"
+        try Rule.Application.Compose.write("", at: out)
+        var lines = ""
+        let started = Swift.ContinuousClock.now
+        for name in names {
+            let sha = heads[name] ?? ""
+            do throws(Rule_Model::Rule.Error) {
+                try await Rule.Application.Sweep.fetch(name, at: sha, into: fleet)
+            } catch {
+                try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
+                lines += Rule_Model::Rule.Sweep.Lint.unfetched(name: name, sha: sha).serialize() + "\n"
+                try Rule.Application.Compose.write(lines, at: out)
+                continue
+            }
+            let root = "\(fleet)/\(name)"
+            let repository = "\(Rule.organization)/\(name)"
+            let t0 = Swift.ContinuousClock.now
+            let source = try await Self.run(
+                [rule, "codes", "ci", "--", "source", "--repository", repository, "--revision", sha, "--root", root, "--exit-policy", "advisory"]
+            )
+            try Rule.Application.Compose.write(source.out, at: "\(logs)/\(name).source.json")
+            try Rule.Application.Compose.write(source.err, at: "\(logs)/\(name).source.txt")
+            let package = try await Self.run([rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root])
+            try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).package.txt")
+            let seconds = Swift.Int((Swift.ContinuousClock.now - t0).components.seconds)
+            let report: JSON = (try? JSON.parse(source.out)) ?? .null
+            let lint = Rule_Model::Rule.Sweep.Lint(report: report)
+            let line = lint.line(
+                name: name,
+                sha: sha,
+                source: source.code,
+                package: package.code,
+                first: Self.first(source.err),
+                packageFirst: Self.first(package.out + package.err),
+                seconds: seconds
+            )
+            lines += line.serialize() + "\n"
+            try Rule.Application.Compose.write(lines, at: out)
+            print("\(name): source \(source.code), package \(package.code), \(line["findings"].serialize()), unmeasured \(lint.unmeasured.count), \(seconds) s")
+            Rule.Application.Sweep.remove(root)
+        }
+        print("shard \(shard): \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
+    }
+
+    /// The first line that is not empty.
+    static func first(_ text: Swift.String) -> Swift.String {
+        text.split(separator: "\n").first { !$0.allSatisfy(\.isWhitespace) }.map(Swift.String.init) ?? ""
+    }
+
+    /// Runs a program and gives its exit code (128 and the signal when a signal ended it) and what it wrote on each
+    /// stream.
+    static func run(_ program: [Swift.String]) async throws(Rule_Model::Rule.Error) -> (code: Swift.Int, out: Swift.String, err: Swift.String) {
+        try await Rule.Application.Compose.blocking { () throws(Rule_Model::Rule.Error) in
+            let output: Process.Output
+            do throws(Process.Error) {
+                output = try Process.Spawn.run(
+                    .init(executable: Package.Manager.launcher, arguments: program, stdout: .pipe, stderr: .pipe)
+                )
+            } catch {
+                throw .process("cannot run \(program.prefix(5).joined(separator: " ")): \(error)")
+            }
+            let code: Swift.Int
+            switch output.status {
+            case .exited(let value): code = Swift.Int(value)
+            case .signaled(let signal), .stopped(let signal): code = 128 + Swift.Int(signal)
+            }
+            return (
+                code,
+                Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self),
+                Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
+            )
+        }
+    }
+}

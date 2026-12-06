@@ -1,0 +1,120 @@
+public import Command
+import Console
+import File_System
+import Rule_Composition
+public import Rule_Model
+import Rule_Sweep
+import JSON
+import Process
+
+extension Rule.Application.Sweep {
+    /// `rule codes sweep part`: one part of a sweep, built and tested, with one result for each repository it tests.
+    public struct Part: Sendable, Command::Command.`Protocol` {
+        public var part: Swift.String
+        public var work: Swift.String
+        public var rule: Swift.String
+        public var platform: Swift.String
+        public var configuration: Swift.String
+        public var rounds: Swift.Int
+        public var deadline: Swift.Int
+        public var untested: [Swift.String]
+        public var untraited: [Swift.String]
+        public var defaults: Swift.Bool
+        public var listing: Swift.Int
+        public var alone: Swift.Int
+        public var chunk: Swift.Int
+        public var chunkTimeout: Swift.Int
+        public var image: Swift.String
+
+        public init(
+            part: Swift.String = "",
+            work: Swift.String = "work",
+            rule: Swift.String = "",
+            platform: Swift.String = "",
+            configuration: Swift.String = "debug",
+            rounds: Swift.Int = 16,
+            deadline: Swift.Int = 18000,
+            untested: [Swift.String] = [],
+            untraited: [Swift.String] = [],
+            defaults: Swift.Bool = false,
+            listing: Swift.Int = 900,
+            alone: Swift.Int = 1800,
+            chunk: Swift.Int = 25,
+            chunkTimeout: Swift.Int = 2400,
+            image: Swift.String = ""
+        ) {
+            self.part = part
+            self.work = work
+            self.rule = rule
+            self.platform = platform
+            self.configuration = configuration
+            self.rounds = rounds
+            self.deadline = deadline
+            self.untested = untested
+            self.untraited = untraited
+            self.defaults = defaults
+            self.listing = listing
+            self.alone = alone
+            self.chunk = chunk
+            self.chunkTimeout = chunkTimeout
+            self.image = image
+        }
+    }
+}
+
+extension Rule.Application.Sweep.Part {
+    public static var configuration: Command::Command.Configuration {
+        .init(
+            name: "part",
+            abstract: "Build and test one part of a sweep, with one result for each repository it tests.",
+            discussion: """
+                The work directory holds plan.json, heads.json and graph.json. The part's members are fetched at \
+                their heads into <work>/fleet (a checkout there is kept), built with rule codes compose --build \
+                into <work>/composed, and the tests of the repositories it tests run in chunks of --chunk \
+                repositories, each read per test module from its xUnit report; a repository whose tests failed \
+                there, or gave no result, runs again alone, and that run decides. A repository whose \
+                .github/metadata.yaml names platforms: without this platform (linux, or apple elsewhere) is built \
+                and its tests are left out, and so are those of each repository --without-tests names. It writes \
+                one line for each repository the part tests to <work>/results.jsonl: name, sha, state, detail, \
+                part, platform, tests and test_seconds; <work>/timing.json; and copies of both named for the part, with \
+                <work>/toolchain-<part>.json, the swift --version line and --image. States: green, red, excepted, \
+                notbuilt (a repository it depends on does not compile) and notrun (the part ended first). The part \
+                ends at --deadline seconds after its start. The exit status is 0 when the results are written, 2 \
+                when the work directory could not be read.
+                """
+        )
+    }
+
+    public static var schema: Command::Command.Schema.Definition<Self> {
+        .init {
+            Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
+            Command::Command.Option(\.rule, name: .long(.literal("rule")), placeholder: "file", help: .init(abstract: "The rule program compose runs as (default: this program)."))
+            Command::Command.Option(\.platform, name: .long(.literal("platform")), placeholder: "name", help: .init(abstract: "The platform the results name (default: linux, macos or windows)."))
+            Command::Command.Option(\.configuration, name: .long(.literal("configuration")), placeholder: "debug|release", help: .init(abstract: "The build configuration (default: debug)."))
+            Command::Command.Option(\.rounds, name: .long(.literal("rounds")), placeholder: "count", help: .init(abstract: "The builds compose may try (default: 16)."))
+            Command::Command.Option(\.deadline, name: .long(.literal("deadline")), placeholder: "seconds", help: .init(abstract: "The seconds the part may take (default: 18000)."))
+            Command::Command.Option<Self, Swift.String>.Many(\.untested, name: .long(.literal("without-tests")), placeholder: "repository", help: .init(abstract: "An exception of the platform: build it, and leave its tests out. Repeat it."))
+            Command::Command.Option<Self, Swift.String>.Many(\.untraited, name: .long(.literal("without-traits")), placeholder: "repository", help: .init(abstract: "Turn on this repository's default traits only. Repeat it."))
+            Command::Command.Flag(\.defaults, name: .long(.literal("default-traits")), help: .init(abstract: "Turn on each repository's default traits only."))
+            Command::Command.Option(\.listing, name: .long(.literal("list-timeout")), placeholder: "seconds", help: .init(abstract: "The seconds listing the tests may take (default: 900)."))
+            Command::Command.Option(\.alone, name: .long(.literal("test-timeout")), placeholder: "seconds", help: .init(abstract: "The seconds one repository's tests may take alone (default: 1800)."))
+            Command::Command.Option(\.chunk, name: .long(.literal("chunk")), placeholder: "count", help: .init(abstract: "The repositories of one test run (default: 25)."))
+            Command::Command.Option(\.chunkTimeout, name: .long(.literal("chunk-timeout")), placeholder: "seconds", help: .init(abstract: "The seconds one test run may take (default: 2400)."))
+            Command::Command.Option(\.image, name: .long(.literal("image")), placeholder: "name", help: .init(abstract: "The image or machine the part runs on, for its toolchain line."))
+            Command::Command.Positional<Self, Swift.String>(\.part, name: "part", placeholder: "part", help: .init(abstract: "The id of the part, as plan.json names it."))
+        }
+    }
+
+    public mutating func run() async throws(Rule_Model::Rule.Error) {
+        do throws(Rule_Model::Rule.Error) {
+            guard ["debug", "release"].contains(configuration) else {
+                throw .configuration("--configuration is debug or release, not \(configuration)")
+            }
+            var run = try Rule.Application.Sweep.Part.Run(self)
+            try await run.go()
+        } catch {
+            Console.Output.error("rule codes sweep part: \(error)\n")
+            Process.Exit.normal(2)
+        }
+    }
+}

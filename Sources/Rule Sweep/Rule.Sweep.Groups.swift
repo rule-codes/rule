@@ -1,0 +1,111 @@
+public import Rule_Composition
+public import Rule_Model
+public import JSON
+
+extension Rule.Sweep {
+    /// The groups of a daily sweep (Windows or Embedded), in which each package is built on its own, from nothing.
+    ///
+    /// A package whose `platforms:` names other platforms only is excepted; a package that depends on it is not,
+    /// since such a dependency is declared for its platform only. On Embedded only the atoms are built. A group's
+    /// cost is the Swift files of each of its packages with every repository it depends on, since each builds from
+    /// nothing. There are as many groups as the cost over the budget, at least one and at most `most`; the costliest
+    /// package goes first, each to the lightest group.
+    public struct Groups: Swift.Sendable, Swift.Equatable {
+        /// The groups, `<platform>-01` and on, and a part `excepted` that holds the excepted packages.
+        public let parts: [Rule.Composition.Plan.Part]
+        /// Each excepted package, by name, with why.
+        public let excepted: [Exception]
+
+        /// - Parameters:
+        ///   - nodes: The graph of the fleet.
+        ///   - platform: `windows` or `embedded`.
+        ///   - budget: The Swift files one group may build.
+        ///   - most: The most groups.
+        ///   - tested: The packages to build; `nil` builds every one.
+        public init(
+            nodes: [Rule.Composition.Plan.Node],
+            platform: Swift.String,
+            budget: Swift.Int,
+            most: Swift.Int,
+            tested: Swift.Set<Swift.String>? = nil
+        ) {
+            var by: [Swift.String: Rule.Composition.Plan.Node] = [:]
+            for node in nodes { by[node.name] = node }
+            func closure(_ name: Swift.String) -> Swift.Set<Swift.String> {
+                var found: Swift.Set<Swift.String> = [name]
+                var queue = [name]
+                while let next = queue.popLast() {
+                    for dependency in by[next]?.dependencies ?? [] where !found.contains(dependency) {
+                        found.insert(dependency)
+                        queue.append(dependency)
+                    }
+                }
+                return found
+            }
+            let candidates = nodes
+                .filter { platform != "embedded" || $0.layer == .atoms }
+                .filter { tested?.contains($0.name) ?? true }
+                .map { node in
+                    let closure = closure(node.name)
+                    return (node: node, closure: closure, cost: closure.reduce(0) { $0 + (by[$1]?.files ?? 0) })
+                }
+            let built = candidates.filter { $0.node.runs(on: platform) }.sorted {
+                $0.cost != $1.cost ? $0.cost > $1.cost : $0.node.name < $1.node.name
+            }
+            let out = candidates.filter { !$0.node.runs(on: platform) }
+            let total = built.reduce(0) { $0 + $1.cost }
+            let count = Swift.min(Swift.max((total + budget - 1) / Swift.max(budget, 1), 1), Swift.max(most, 1))
+            var groups = Swift.Array(repeating: (tested: [Swift.String](), members: Swift.Set<Swift.String>(), files: 0), count: count)
+            for package in built {
+                var lightest = 0
+                for index in groups.indices where groups[index].files < groups[lightest].files { lightest = index }
+                groups[lightest].tested.append(package.node.name)
+                groups[lightest].members.formUnion(package.closure)
+                groups[lightest].files += package.cost
+            }
+            var parts: [Rule.Composition.Plan.Part] = []
+            for group in groups where !group.tested.isEmpty {
+                let number = parts.count + 1
+                parts.append(
+                    .init(
+                        id: "\(platform)-\(number < 10 ? "0" : "")\(number)",
+                        tested: group.tested.sorted(),
+                        members: group.members.sorted(),
+                        files: group.files
+                    )
+                )
+            }
+            if !out.isEmpty {
+                parts.append(.init(id: "excepted", tested: out.map(\.node.name).sorted(), members: [], files: 0))
+            }
+            self.parts = parts
+            self.excepted = out.map { package in
+                .init(
+                    name: package.node.name,
+                    detail: "its .github/metadata.yaml names platforms without \(platform): \(package.node.platforms.joined(separator: ", "))"
+                )
+            }
+        }
+    }
+}
+
+extension Rule.Sweep.Groups {
+    /// A package a daily sweep does not build, and why.
+    public struct Exception: Swift.Sendable, Swift.Equatable {
+        public var name: Swift.String
+        public var detail: Swift.String
+
+        public init(name: Swift.String, detail: Swift.String) {
+            self.name = name
+            self.detail = detail
+        }
+    }
+
+    /// The groups as the sweep's `plan.json` holds them: `{"parts": [...], "excepted": [{"name", "detail"}]}`.
+    public var json: JSON {
+        .object([
+            ("parts", .array(parts.map(\.json))),
+            ("excepted", .array(excepted.map { .object([("name", .string($0.name)), ("detail", .string($0.detail))]) })),
+        ])
+    }
+}

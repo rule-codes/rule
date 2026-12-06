@@ -14,6 +14,11 @@ extension Rule.Composition {
     public struct Plan: Swift.Sendable, Swift.Equatable {
         public let parts: [Part]
 
+        /// The plan of these parts.
+        public init(parts: [Part]) {
+            self.parts = parts
+        }
+
         /// - Parameters:
         ///   - nodes: Every repository the parts may hold.
         ///   - budget: The Swift files one part may hold, its dependencies included.
@@ -82,18 +87,34 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition.Plan {
-    /// A repository the plan may place: its name, its layer, its Swift files and the repositories it depends on.
+    /// A repository the plan may place: its name, its layer, its Swift files and the repositories it depends on;
+    /// for a sweep also its commit, the platforms its `.github/metadata.yaml` names with `platforms:` (none is
+    /// every platform) and the target it names with `embedded-target:`.
     public struct Node: Swift.Sendable, Swift.Equatable {
         public var name: Swift.String
         public var layer: Rule.Layer?
         public var files: Swift.Int
         public var dependencies: [Swift.String]
+        public var sha: Swift.String
+        public var platforms: [Swift.String]
+        public var target: Swift.String
 
-        public init(name: Swift.String, layer: Rule.Layer?, files: Swift.Int, dependencies: [Swift.String]) {
+        public init(
+            name: Swift.String,
+            layer: Rule.Layer?,
+            files: Swift.Int,
+            dependencies: [Swift.String],
+            sha: Swift.String = "",
+            platforms: [Swift.String] = [],
+            target: Swift.String = ""
+        ) {
             self.name = name
             self.layer = layer
             self.files = files
             self.dependencies = dependencies
+            self.sha = sha
+            self.platforms = platforms
+            self.target = target
         }
     }
 
@@ -116,20 +137,74 @@ extension Rule.Composition.Plan {
 extension Rule.Composition.Plan {
     /// The plan as the sweep reads it: `{"parts": [{"id", "tested", "members", "files"}, …]}`.
     public var json: JSON {
+        .object([("parts", .array(parts.map(\.json)))])
+    }
+
+    /// The plan a sweep's `plan.json` holds; its other members are not read.
+    public init(json: JSON) {
+        self.init(parts: (json["parts"].array ?? []).map(Part.init(json:)))
+    }
+}
+
+extension Rule.Composition.Plan.Node {
+    /// Whether the repository is built and tested on `platform`: its `platforms:` names none, or names it.
+    public func runs(on platform: Swift.String) -> Swift.Bool {
+        platforms.isEmpty || platforms.contains(platform)
+    }
+
+    /// The node as a sweep's `graph.json` holds it: `name`, `sha`, `layer`, `platforms` (separated by commas, empty
+    /// for every platform), `target`, `files` and `deps`.
+    public var json: JSON {
         .object([
-            (
-                "parts",
-                .array(
-                    parts.map { part in
-                        .object([
-                            ("id", .string(part.id)),
-                            ("tested", .array(part.tested.map(JSON.string))),
-                            ("members", .array(part.members.map(JSON.string))),
-                            ("files", .number(part.files)),
-                        ])
-                    }
-                )
-            )
+            ("name", .string(name)),
+            ("sha", .string(sha)),
+            ("layer", .string(layer?.name ?? "")),
+            ("platforms", .string(platforms.joined(separator: ","))),
+            ("target", .string(target)),
+            ("files", .number(files)),
+            ("deps", .array(dependencies.map(JSON.string))),
         ])
+    }
+
+    /// The node a line of `graph.json` describes.
+    public init(json: JSON) {
+        self.init(
+            name: Swift.String(json["name"]),
+            layer: Rule.Layer(name: Swift.String(json["layer"])),
+            files: Swift.Int(json["files"]) ?? 0,
+            dependencies: (json["deps"].array ?? []).map { Swift.String($0) },
+            sha: Swift.String(json["sha"]),
+            platforms: Self.platforms(Swift.String(json["platforms"])),
+            target: Swift.String(json["target"])
+        )
+    }
+
+    /// The platforms a `platforms:` value names: the names between its commas, without spaces or quotes.
+    public static func platforms(_ value: Swift.String) -> [Swift.String] {
+        value.split(separator: ",").map { name in
+            Swift.String(name.filter { $0 != " " && $0 != "\"" && $0 != "'" })
+        }.filter { !$0.isEmpty }
+    }
+}
+
+extension Rule.Composition.Plan.Part {
+    /// The part as the sweep's `plan.json` holds it.
+    public var json: JSON {
+        .object([
+            ("id", .string(id)),
+            ("tested", .array(tested.map(JSON.string))),
+            ("members", .array(members.map(JSON.string))),
+            ("files", .number(files)),
+        ])
+    }
+
+    /// The part a member of the plan's `parts` describes.
+    public init(json: JSON) {
+        self.init(
+            id: Swift.String(json["id"]),
+            tested: (json["tested"].array ?? []).map { Swift.String($0) },
+            members: (json["members"].array ?? []).map { Swift.String($0) },
+            files: Swift.Int(json["files"]) ?? 0
+        )
     }
 }

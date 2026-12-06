@@ -1,0 +1,123 @@
+import JSON
+import Rule_Composition
+import Rule_Model
+import Testing
+
+@testable import Rule_Sweep
+
+@Suite struct `Rule.Sweep Tests` {
+    typealias Node = Rule.Composition.Plan.Node
+
+    @Test func `the groups build the costliest package first, each in the lightest group, and except other platforms`() {
+        let nodes: [Node] = [
+            .init(name: "a", layer: .atoms, files: 30, dependencies: []),
+            .init(name: "b", layer: .atoms, files: 10, dependencies: ["a"]),
+            .init(name: "c", layer: .atoms, files: 20, dependencies: []),
+            .init(name: "d", layer: .standards, files: 5, dependencies: [], platforms: ["linux", "macos"]),
+            .init(name: "e", layer: .standards, files: 5, dependencies: ["d"]),
+        ]
+        let groups = Rule.Sweep.Groups(nodes: nodes, platform: "windows", budget: 50, most: 40)
+        #expect(
+            groups.parts == [
+                .init(id: "windows-01", tested: ["b", "e"], members: ["a", "b", "d", "e"], files: 50),
+                .init(id: "windows-02", tested: ["a", "c"], members: ["a", "c"], files: 50),
+                .init(id: "excepted", tested: ["d"], members: [], files: 0),
+            ]
+        )
+        #expect(groups.excepted == [.init(name: "d", detail: "its .github/metadata.yaml names platforms without windows: linux, macos")])
+        let embedded = Rule.Sweep.Groups(nodes: nodes, platform: "embedded", budget: 1000, most: 1, tested: ["a", "c", "e"])
+        #expect(embedded.parts == [.init(id: "embedded-01", tested: ["a", "c"], members: ["a", "c"], files: 50)])
+        #expect(
+            embedded.json.serialize()
+                == #"{"parts":[{"id":"embedded-01","tested":["a","c"],"members":["a","c"],"files":50}],"excepted":[]}"#
+        )
+    }
+
+    @Test func `the graph's node keeps its platforms, target and commit through JSON`() throws {
+        let node = Node(name: "a", layer: .standards, files: 3, dependencies: ["b"], sha: "0a", platforms: Node.platforms(" linux, 'macos'"), target: "A")
+        #expect(node.platforms == ["linux", "macos"])
+        #expect(node.runs(on: "macos") && !node.runs(on: "windows"))
+        #expect(Node(json: try JSON.parse(node.json.serialize())) == node)
+    }
+
+    @Test func `Embedded builds the regular targets that link no swift-syntax, through targets of its own package too`() throws {
+        let dump = try JSON.parse(
+            #"""
+            {"targets": [
+              {"name": "Core", "type": "regular", "path": "Sources/Core", "dependencies": [{"byName": ["Macros", null]}]},
+              {"name": "Macros", "type": "macro", "dependencies": [{"product": ["SwiftSyntaxMacros", "swift-syntax", null, null]}]},
+              {"name": "Plugin Support", "type": "regular", "dependencies": [{"product": ["SwiftSyntax", "swift-syntax", null, null]}]},
+              {"name": "Through", "type": "regular", "dependencies": [{"target": ["Plugin Support", null]}]},
+              {"name": "Core Foundation Integration", "type": "regular", "dependencies": []},
+              {"name": "Core Test Support", "type": "regular", "dependencies": []},
+              {"name": "Helpers", "type": "regular", "path": "Tests/Helpers", "dependencies": []},
+              {"name": "Core Tests", "type": "test", "dependencies": []}
+            ]}
+            """#
+        )
+        #expect(Rule.Sweep.Embedded.targets(of: dump) == ["Core"])
+        #expect(Rule.Sweep.Embedded.imports(test: "import Core\n@testable import Testing\n"))
+        #expect(Rule.Sweep.Embedded.imports(test: "public import XCTest // old\n"))
+        #expect(!Rule.Sweep.Embedded.imports(test: "import TestingSupport\n// import Testing\n"))
+    }
+
+    @Test func `the lint counts errors and warnings by tool, notes apart, and rules with their severity`() throws {
+        let report = try JSON.parse(
+            #"""
+            {"measurements": [
+              {"engine": "swift-linter", "verdict": {"state": "findings", "findings": [
+                {"severity": "warning", "rule": {"token": "forwarder"}},
+                {"severity": "warning", "rule": {"token": "forwarder"}},
+                {"severity": "note", "rule": {"token": "prose"}},
+                {"identifier": "bare"}
+              ]}},
+              {"engine": "swiftlint", "verdict": {"state": "clean"}},
+              {"engine": "swift-format", "verdict": {"state": "unmeasured", "reasons": [{"code": "tool", "detail": "not found"}]}}
+            ]}
+            """#
+        )
+        let lint = Rule.Sweep.Lint(report: report)
+        #expect(lint.findings.map(\.tool) == ["swift-linter", "swiftlint"])
+        #expect(lint.findings.map(\.count) == [3, 0])
+        #expect(lint.notes.map(\.count) == [1, 0])
+        #expect(lint.rules.map { "\($0.rule) \($0.severity) \($0.findings)" } == ["bare warning 1", "forwarder warning 2", "prose note 1"])
+        #expect(lint.unmeasured == ["swift-format"])
+        #expect(lint.reason == "swift-format: tool not found")
+        #expect(!lint.complete)
+        #expect(lint.counted == ["swift-linter bare": 1, "swift-linter forwarder": 2])
+        let line = lint.line(name: "a", sha: "0a", source: 0, package: 1, first: "", packageFirst: "README", seconds: 4)
+        #expect(line["measured"] == .bool(false))
+        #expect(line["findings"].serialize() == #"{"swift-linter":3,"swiftlint":0}"#)
+        #expect(Int(line["unmeasured"]) == 1)
+        #expect(String(line["first_unmeasured"]) == "swift-format: tool not found")
+    }
+
+    @Test func `the xUnit reading counts each module's test cases, failures and longest case`() {
+        let report = """
+            <testsuites><testsuite name="All">
+            <testcase classname="ATests.Suite" name="one" time="1.6"></testcase>
+            <testcase classname="ATests.Suite" name="two" time="0.2"><failure message="no"></failure></testcase>
+            <testcase classname="BTests" name="three" time="0.1"/>
+            </testsuite></testsuites>
+            """
+        let xunit = Rule.Sweep.XUnit(reports: [report])
+        #expect(xunit.modules["ATests"] == .init(tests: 2, failed: 1, longest: 2))
+        #expect(xunit.modules["BTests"] == .init(tests: 1, failed: 0, longest: 0))
+    }
+}
+
+extension `Rule.Sweep Tests` {
+    @Test func `a lint is owed where the head or the linter moved, and a relint owes every repository`() throws {
+        let state = try JSON.parse(#"{"heads": {"a": "1", "b": "2"}, "lint": {"a": "1 r", "b": "2 old"}}"#)
+        let choice = Rule.Sweep.Choice(heads: ["a": "1", "b": "2"], names: ["a", "b"], state: state, linter: "r")
+        #expect(!choice.moved)
+        #expect(choice.owed == ["b"])
+        #expect(choice.json.serialize() == #"{"shards":[["b"]]}"#)
+        let moved = Rule.Sweep.Choice(heads: ["a": "3", "b": "2"], names: ["a", "b"], state: state, linter: "r", relint: true)
+        #expect(moved.moved)
+        #expect(moved.owed == ["a", "b"])
+        let many = Rule.Sweep.Choice(heads: [:], names: (0..<60).map { "n\($0)" }, state: .null, linter: "r")
+        #expect(many.shards.count == 3)
+        #expect(many.shards[1].first == "n1")
+    }
+}

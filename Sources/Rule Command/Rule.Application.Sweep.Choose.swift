@@ -1,0 +1,84 @@
+public import Command
+import Console
+import File_System
+import JSON
+import Process
+import Rule_Composition
+public import Rule_Model
+import Rule_Sweep
+
+extension Rule.Application.Sweep {
+    /// `rule codes sweep choose`: whether a head moved since the last sweep, and the shards of the lint it owes.
+    public struct Choose: Sendable, Command::Command.`Protocol` {
+        public var work: Swift.String
+        public var linter: Swift.String
+        public var only: [Swift.String]
+        public var relint: Swift.Bool
+        public var unlinted: Swift.Bool
+
+        public init(work: Swift.String = "work", linter: Swift.String = "", only: [Swift.String] = [], relint: Swift.Bool = false, unlinted: Swift.Bool = false) {
+            self.work = work
+            self.linter = linter
+            self.only = only
+            self.relint = relint
+            self.unlinted = unlinted
+        }
+    }
+}
+
+extension Rule.Application.Sweep.Choose {
+    public static var configuration: Command::Command.Configuration {
+        .init(
+            name: "choose",
+            abstract: "Say whether a head moved since the last sweep, and write the shards of the lint it owes.",
+            discussion: """
+                The work directory holds heads.json and last.json, the platform's state after the last sweep (an \
+                empty or missing file is no state); graph.json, when it is there, orders and bounds the repositories \
+                to lint. A lint is owed for a repository whose head, or --linter (rule's commit), is not what its \
+                last lint read; --relint owes every repository, --only those it names (repeat it), --without-lint \
+                none. It writes <work>/lint.json ({"shards": [[names]]}) and prints five lines for a workflow's \
+                outputs: moved=true|false, owed=<count>, started=<when the last sweep started>, record=<its record> and \
+                shards=[1, …]. The exit status is 0, or 2 when the work \
+                directory could not be read.
+                """
+        )
+    }
+
+    public static var schema: Command::Command.Schema.Definition<Self> {
+        .init {
+            Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
+            Command::Command.Option(\.linter, name: .long(.literal("linter")), placeholder: "commit", help: .init(abstract: "The commit of rule the lint runs."))
+            Command::Command.Option<Self, Swift.String>.Many(\.only, name: .long(.literal("only")), placeholder: "repository", help: .init(abstract: "Lint this repository only, and others named so. Repeat it."))
+            Command::Command.Flag(\.relint, name: .long(.literal("relint")), help: .init(abstract: "Lint every repository, also one whose head was linted."))
+            Command::Command.Flag(\.unlinted, name: .long(.literal("without-lint")), help: .init(abstract: "Owe no lint."))
+        }
+    }
+
+    public mutating func run() async throws(Rule_Model::Rule.Error) {
+        do throws(Rule_Model::Rule.Error) {
+            let heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
+            let state = (try? Rule.Application.Sweep.read("\(work)/last.json")) ?? .null
+            let graph = "\(work)/graph.json"
+            let names = File.System.Stat.exists(at: try Rule.Application.Compose.path(graph))
+                ? try Rule.Application.Sweep.graph(graph).map(\.name)
+                : heads.keys.sorted()
+            let choice = Rule_Model::Rule.Sweep.Choice(
+                heads: heads,
+                names: unlinted ? [] : names,
+                state: state,
+                linter: linter,
+                only: only,
+                relint: relint
+            )
+            try Rule.Application.Compose.write(choice.json.serialize() + "\n", at: "\(work)/lint.json")
+            print("moved=\(choice.moved)")
+            print("owed=\(choice.owed.count)")
+            print("started=\(Swift.String(state["started"]))")
+            print("record=\(Swift.String(state["record"]))")
+            print("shards=[\(choice.shards.indices.map { "\($0 + 1)" }.joined(separator: ","))]")
+        } catch {
+            Console.Output.error("rule codes sweep choose: \(error)\n")
+            Process.Exit.normal(2)
+        }
+    }
+}

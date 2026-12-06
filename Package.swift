@@ -397,6 +397,23 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Rule Sweep",
+            dependencies: [
+                .target(name: "Rule Composition"),
+                .target(name: "Rule Model"),
+                .product(name: "JSON", package: "json"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Sweep Tests",
+            dependencies: [
+                .target(name: "Rule Composition"),
+                .target(name: "Rule Model"),
+                .target(name: "Rule Sweep"),
+                .product(name: "JSON", package: "json"),
+            ]
+        ),
+        .target(
             name: "Rule Rename",
             dependencies: [
                 .target(name: "Rule Model"),
@@ -429,6 +446,7 @@ let package = Package(
                 .target(name: "Rule Source"),
                 .target(name: "Rule Source Policy"),
                 .target(name: "Rule Source Workspace"),
+                .target(name: "Rule Sweep"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Report"),
                 .product(name: "Async Fanout", package: "async"),

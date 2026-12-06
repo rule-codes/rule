@@ -14,6 +14,7 @@ extension Rule.Application {
         case rename(Rule_Model::Rule.Application.Rename)
         case retire(Rule_Model::Rule.Application.Retire)
         case allocations(Rule_Model::Rule.Application.Allocations)
+        case sweep(Rule_Model::Rule.Application.Sweep)
 
         public static var configuration: Command::Command.Configuration {
             .init(
@@ -67,6 +68,12 @@ extension Rule.Application {
                         initial: { .init() },
                         map: Self.allocations
                     )
+                    Command::Command.Subcommand.Case(
+                        "sweep",
+                        help: .init(abstract: "The steps of the fleet sweep around compose and the lint."),
+                        initial: { .fetch(.init()) },
+                        map: Self.sweep
+                    )
                 }
             }
         }
@@ -94,6 +101,9 @@ extension Rule.Application {
             case .allocations(var command):
                 try await command.run()
                 self = .allocations(command)
+            case .sweep(var command):
+                try await command.run()
+                self = .sweep(command)
             }
         }
     }
