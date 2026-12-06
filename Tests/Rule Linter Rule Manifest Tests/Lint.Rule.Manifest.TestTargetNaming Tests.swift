@@ -173,3 +173,56 @@ extension `Lint.Rule Tests`.`test target naming Tests`.Integration {
         #expect(observation.findings.count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`test target naming Tests`.Integration {
+    static func repaired(_ source: Swift::String) -> Swift::String? {
+        let proposal = Lint.Rule.`test target naming`.repair(Lint.Source.parsed(from: source, file: "Package.swift"))
+        guard case .edits(let edits) = proposal, case .rewrite(_, let contents) = edits.first else { return nil }
+        return contents
+    }
+
+    @Test
+    func `a test target spelled without spaces is named after its target, its files left where they are`() {
+        let source = """
+            let package = Package(name: "Fixture", targets: [
+                .target(name: "Fixture Core"),
+                .testTarget(name: "FixtureCoreTests", dependencies: ["Fixture Core"]),
+                .target(name: "Fixture Other"),
+                .testTarget(
+                    name: "FixtureOtherTests",
+                    path: "Tests/Other"
+                ),
+            ])
+            """
+        let repaired = Self.repaired(source)
+        #expect(
+            repaired == """
+                let package = Package(name: "Fixture", targets: [
+                    .target(name: "Fixture Core"),
+                    .testTarget(name: "Fixture Core Tests", dependencies: ["Fixture Core"], path: "Tests/FixtureCoreTests"),
+                    .target(name: "Fixture Other"),
+                    .testTarget(
+                        name: "Fixture Other Tests",
+                        path: "Tests/Other"
+                    ),
+                ])
+                """
+        )
+        #expect(`Lint.Rule Tests`.`test target naming Tests`.observation(repaired ?? "").findings.isEmpty)
+    }
+
+    @Test
+    func `a test target that names no target, or two, is left`() {
+        #expect(
+            Self.repaired(
+                "let package = Package(name: \"F\", targets: [.target(name: \"F Core\"), .testTarget(name: \"FixtureTests\")])"
+            ) == nil
+        )
+        #expect(
+            Self.repaired(
+                "let package = Package(name: \"F\", targets: [.target(name: \"A B\"), .target(name: \"AB\"), "
+                    + ".testTarget(name: \"ABTests\"), .testTarget(name: \"A B Tests\")])"
+            ) == nil
+        )
+    }
+}

@@ -84,8 +84,94 @@ extension Lint.Rule {
                 ? .unmeasured(.unsupportedSourceShape("target name is not a string literal"))
                 : .measured
             return Lint.Rule.Observation(findings: findings, coverage: coverage)
+        },
+        repair: { source in
+            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
+                return .unchanged
+            }
+            let visitor = ManifestTestTargetNamingVisitor(viewMode: .sourceAccurate)
+            visitor.walk(source.tree)
+            let rewriter = ManifestTestTargetNamingRewriter(
+                subjects: visitor.targets.map(\.name),
+                tests: Swift::Set(visitor.testTargets.map(\.name))
+            )
+            let rewritten = rewriter.visit(source.tree)
+            guard rewriter.changed else { return .unchanged }
+            return .edits([.rewrite(path: source.path, contents: rewritten.description)])
         }
     )
+}
+
+/// `text` as a string literal expression; `text` holds no quote or backslash, as a target's name does not.
+private func manifestStringLiteral(_ text: Swift::String) -> ExprSyntax {
+    ExprSyntax(
+        StringLiteralExprSyntax(
+            openingQuote: .stringQuoteToken(),
+            segments: StringLiteralSegmentListSyntax([.stringSegment(StringSegmentSyntax(content: .stringSegment(text)))]),
+            closingQuote: .stringQuoteToken()
+        )
+    )
+}
+
+/// The name a test target spelled without spaces has: `FixtureCoreTests` is `Fixture Core Tests` when the package
+/// has the target `Fixture Core` and no other target spells the same without spaces.
+internal func manifestTestTargetNamingRenamed(_ name: Swift::String, subjects: [Swift::String]) -> Swift::String? {
+    guard !name.hasSuffix(" Tests"), name.hasSuffix("Tests"), !name.contains(" ") else { return nil }
+    let joined = name.dropLast("Tests".count)
+    let matches = subjects.filter { $0.contains(" ") && $0.split(separator: " ").joined() == joined }
+    guard matches.count == 1 else { return nil }
+    return matches[0] + " Tests"
+}
+
+/// Each test target named as its subject without spaces, renamed `<Subject> Tests`. Its files stay where they are:
+/// without a `path:`, the old folder is named, because a repair moves no folder that may hold resources.
+internal final class ManifestTestTargetNamingRewriter: SyntaxRewriter {
+    let subjects: [Swift::String]
+    var tests: Swift::Set<Swift::String>
+    var changed: Swift::Bool = false
+
+    init(subjects: [Swift::String], tests: Swift::Set<Swift::String>) {
+        self.subjects = subjects
+        self.tests = tests
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax {
+        let visited = super.visit(node)
+        guard let call = visited.as(FunctionCallExprSyntax.self),
+            call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "testTarget",
+            case var arguments = Swift::Array(call.arguments),
+            let index = arguments.firstIndex(where: { $0.label?.text == "name" }),
+            let literal = arguments[index].expression.as(StringLiteralExprSyntax.self),
+            let old = manifestStringLiteralText(literal),
+            let renamed = manifestTestTargetNamingRenamed(old, subjects: subjects),
+            !tests.contains(renamed)
+        else { return visited }
+        tests.insert(renamed)
+        let name = arguments[index]
+        arguments[index] = name.with(
+            \.expression,
+            manifestStringLiteral(renamed)
+                .with(\.leadingTrivia, name.expression.leadingTrivia)
+                .with(\.trailingTrivia, name.expression.trailingTrivia)
+        )
+        if !arguments.contains(where: { $0.label?.text == "path" }) {
+            // `path:` follows `name:` and `dependencies:` in `testTarget`'s parameter list.
+            let after = arguments.lastIndex(where: { $0.label?.text == "dependencies" }) ?? index
+            let separator = arguments[after].trailingComma?.trailingTrivia ?? .space
+            let path = LabeledExprSyntax(
+                leadingTrivia: arguments[after].leadingTrivia,
+                label: .identifier("path"),
+                colon: .colonToken(trailingTrivia: .space),
+                expression: manifestStringLiteral("Tests/" + old),
+                trailingComma: arguments[after].trailingComma
+            )
+            arguments[after] = arguments[after].with(\.trailingComma, .commaToken(trailingTrivia: separator))
+            arguments.insert(path, at: after + 1)
+        }
+        changed = true
+        return ExprSyntax(call.with(\.arguments, LabeledExprListSyntax(arguments)))
+    }
 }
 
 private let manifestSubjectTargetFactories: Swift::Set<Swift::String> = [
