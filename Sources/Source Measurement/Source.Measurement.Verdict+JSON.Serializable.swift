@@ -2,13 +2,10 @@ extension Source.Measurement.Verdict: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         switch value {
         case .clean: ["state": "clean".json]
-
         case .findings(let findings):
             ["state": "findings".json, "findings": findings.json]
-
         case .unmeasured(let reasons):
             ["state": "unmeasured".json, "reasons": reasons.json]
-
         case .notRequested: ["state": "not-requested".json]
         }
     }
@@ -24,7 +21,6 @@ extension Source.Measurement.Verdict: JSON.Serializable {
                 throw .typeMismatch(expected: "clean verdict keys", got: "foreign keys")
             }
             return .clean
-
         case "findings":
             guard Set(object.keys) == ["state", "findings"] else {
                 throw .typeMismatch(expected: "findings verdict keys", got: "foreign keys")
@@ -35,7 +31,6 @@ extension Source.Measurement.Verdict: JSON.Serializable {
                 throw .typeMismatch(expected: "nonempty findings", got: "empty")
             }
             return .findings(decoded)
-
         case "unmeasured":
             guard Set(object.keys) == ["state", "reasons"] else {
                 throw .typeMismatch(expected: "unmeasured verdict keys", got: "foreign keys")
@@ -46,13 +41,11 @@ extension Source.Measurement.Verdict: JSON.Serializable {
                 throw .typeMismatch(expected: "nonempty reasons", got: "empty")
             }
             return .unmeasured(decoded)
-
         case "not-requested":
             guard Set(object.keys) == ["state"] else {
                 throw .typeMismatch(expected: "not-requested verdict keys", got: "foreign keys")
             }
             return .notRequested
-
         default: throw .typeMismatch(expected: "measurement verdict", got: "unknown")
         }
     }

@@ -3,13 +3,10 @@ extension Source.Repair.Evidence.Edit: JSON.Serializable {
         switch value {
         case .rewrite(let path, let contents):
             return ["operation": "rewrite", "path": path.json, "contents": contents.json]
-
         case .create(let path, let contents):
             return ["operation": "create", "path": path.json, "contents": contents.json]
-
         case .move(let from, let to):
             return ["operation": "move", "from": from.json, "to": to.json]
-
         case .delete(let path):
             return ["operation": "delete", "path": path.json]
         }
@@ -29,25 +26,21 @@ extension Source.Repair.Evidence.Edit: JSON.Serializable {
                 throw .typeMismatch(expected: "rewrite evidence keys", got: "foreign keys")
             }
             return try .rewrite(path: string("path"), contents: string("contents"))
-
         case "create":
             guard Set(object.keys) == ["operation", "path", "contents"] else {
                 throw .typeMismatch(expected: "create evidence keys", got: "foreign keys")
             }
             return try .create(path: string("path"), contents: string("contents"))
-
         case "move":
             guard Set(object.keys) == ["operation", "from", "to"] else {
                 throw .typeMismatch(expected: "move evidence keys", got: "foreign keys")
             }
             return try .move(from: string("from"), to: string("to"))
-
         case "delete":
             guard Set(object.keys) == ["operation", "path"] else {
                 throw .typeMismatch(expected: "delete evidence keys", got: "foreign keys")
             }
             return try .delete(path: string("path"))
-
         default: throw .typeMismatch(expected: "repair operation", got: "unknown")
         }
     }

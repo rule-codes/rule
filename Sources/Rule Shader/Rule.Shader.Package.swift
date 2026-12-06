@@ -1,8 +1,8 @@
 import Byte
 public import File_System
 import Git
-import Process
 public import Rule_Model
+import Process
 import Shader_Compiler
 import W3C_WebAssembly
 

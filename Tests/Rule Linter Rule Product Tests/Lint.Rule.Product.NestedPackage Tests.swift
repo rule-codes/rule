@@ -1,6 +1,6 @@
+import Rule_Linter_Rule_Product
 import Lint
 import Linter_Rules_Test_Support
-import Rule_Linter_Rule_Product
 import Testing
 import Text
 

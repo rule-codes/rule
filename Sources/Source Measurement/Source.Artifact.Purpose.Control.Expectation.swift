@@ -7,7 +7,6 @@ extension Source.Artifact.Purpose.Control {
             switch value {
             case .clean:
                 ["status": "clean".json]
-
             case .findings(let count):
                 ["status": "findings".json, "count": count.json]
             }
@@ -23,13 +22,11 @@ extension Source.Artifact.Purpose.Control {
                     throw .typeMismatch(expected: "clean control expectation", got: "foreign keys")
                 }
                 return .clean
-
             case "findings":
                 guard Set(object.keys) == ["status", "count"], let count = object["count"] else {
                     throw .typeMismatch(expected: "finding control expectation", got: "foreign keys")
                 }
                 return try .findings(Swift.Int(json: count))
-
             default:
                 throw .typeMismatch(expected: "control expectation status", got: "unknown")
             }

@@ -1,11 +1,11 @@
 public import Command
 import Console
 import File_System
-import JSON
-import Process
 import Rule_Composition
 public import Rule_Model
 import Rule_Sweep
+import JSON
+import Process
 
 extension Rule.Application.Sweep {
     /// `rule codes sweep part`: one part of a sweep, built and tested, with one result for each repository it tests.
@@ -93,18 +93,8 @@ extension Rule.Application.Sweep.Part {
             Command::Command.Option(\.configuration, name: .long(.literal("configuration")), placeholder: "debug|release", help: .init(abstract: "The build configuration (default: debug)."))
             Command::Command.Option(\.rounds, name: .long(.literal("rounds")), placeholder: "count", help: .init(abstract: "The builds compose may try (default: 16)."))
             Command::Command.Option(\.deadline, name: .long(.literal("deadline")), placeholder: "seconds", help: .init(abstract: "The seconds the part may take (default: 18000)."))
-            Command::Command.Option<Self, Swift.String>.Many(
-                \.untested,
-                name: .long(.literal("without-tests")),
-                placeholder: "repository",
-                help: .init(abstract: "An exception of the platform: build it, and leave its tests out. Repeat it.")
-            )
-            Command::Command.Option<Self, Swift.String>.Many(
-                \.untraited,
-                name: .long(.literal("without-traits")),
-                placeholder: "repository",
-                help: .init(abstract: "Turn on this repository's default traits only. Repeat it.")
-            )
+            Command::Command.Option<Self, Swift.String>.Many(\.untested, name: .long(.literal("without-tests")), placeholder: "repository", help: .init(abstract: "An exception of the platform: build it, and leave its tests out. Repeat it."))
+            Command::Command.Option<Self, Swift.String>.Many(\.untraited, name: .long(.literal("without-traits")), placeholder: "repository", help: .init(abstract: "Turn on this repository's default traits only. Repeat it."))
             Command::Command.Flag(\.defaults, name: .long(.literal("default-traits")), help: .init(abstract: "Turn on each repository's default traits only."))
             Command::Command.Option(\.listing, name: .long(.literal("list-timeout")), placeholder: "seconds", help: .init(abstract: "The seconds listing the tests may take (default: 900)."))
             Command::Command.Option(\.alone, name: .long(.literal("test-timeout")), placeholder: "seconds", help: .init(abstract: "The seconds one repository's tests may take alone (default: 1800)."))

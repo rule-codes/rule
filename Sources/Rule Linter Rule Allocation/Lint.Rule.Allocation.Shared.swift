@@ -1,6 +1,6 @@
-internal import Lint
 internal import Rule_Linter_Rule_Manifest
 internal import Rule_Model
+internal import Lint
 internal import SwiftSyntax
 
 /// The allocation rules judge the code of atoms, molecules, standards and compositions, in the `Sources` of a
@@ -59,23 +59,22 @@ extension Lint.Rule {
         let root = "/workspace/\(repository?.name ?? "swift-package")"
         let scoped: [Lint.Rule.Control]
         if let layer = repository?.layer, allocationLayers.contains(layer) {
-            scoped =
-                controls(root) + [
-                    .init(
-                        id: .init(stringLiteral: "\(id.underlying) test target"),
-                        source: "func f(_ xs: [Int]) -> Int { xs.map { $0 }.count }",
-                        path: "\(root)/Tests/Kernel Tests/Fixture.swift",
-                        expectation: .clean,
-                        applicability: .inapplicable
-                    ),
-                    .init(
-                        id: .init(stringLiteral: "\(id.underlying) macro target"),
-                        source: "#if Syntax\nimport SwiftSyntaxMacros\n#endif\nfunc f(_ xs: [Int]) -> Int { xs.map { $0 }.count }",
-                        path: "\(root)/Sources/Kernel Macro Plugin/Derive.swift",
-                        expectation: .clean,
-                        applicability: .inapplicable
-                    ),
-                ]
+            scoped = controls(root) + [
+                .init(
+                    id: .init(stringLiteral: "\(id.underlying) test target"),
+                    source: "func f(_ xs: [Int]) -> Int { xs.map { $0 }.count }",
+                    path: "\(root)/Tests/Kernel Tests/Fixture.swift",
+                    expectation: .clean,
+                    applicability: .inapplicable
+                ),
+                .init(
+                    id: .init(stringLiteral: "\(id.underlying) macro target"),
+                    source: "#if Syntax\nimport SwiftSyntaxMacros\n#endif\nfunc f(_ xs: [Int]) -> Int { xs.map { $0 }.count }",
+                    path: "\(root)/Sources/Kernel Macro Plugin/Derive.swift",
+                    expectation: .clean,
+                    applicability: .inapplicable
+                ),
+            ]
         } else {
             scoped = [
                 .init(
@@ -131,7 +130,7 @@ internal class AllocationVisitor: SyntaxVisitor {
         let location = converter.location(for: position)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
+                location: Source.Location.init(
                     fileID: source.name.id,
                     filePath: source.name.path,
                     line: Text.Line.Number(UInt(location.line)),

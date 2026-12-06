@@ -31,10 +31,8 @@ internal final class ProductAmbientInputVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        let clocks = [
-            "Date", "Foundation.Date", "ContinuousClock", "SuspendingClock", "ContinuousClock.Instant",
-            "SuspendingClock.Instant",
-        ]
+        let clocks = ["Date", "Foundation.Date", "ContinuousClock", "SuspendingClock", "ContinuousClock.Instant",
+            "SuspendingClock.Instant"]
         if node.declName.baseName.text == "now", let base = node.base?.trimmedDescription, clocks.contains(base) {
             found.append((node.positionAfterSkippingLeadingTrivia, base + ".now"))
         }

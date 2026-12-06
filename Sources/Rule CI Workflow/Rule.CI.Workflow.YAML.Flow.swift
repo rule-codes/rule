@@ -52,11 +52,9 @@ extension Rule.CI.Workflow.YAML {
                 skipSpaces()
                 switch peek() {
                 case ",": index += 1
-
                 case "]":
                     index += 1
                     return .sequence(elements)
-
                 default:
                     throw Error.unsupported(line: line, construct: "an unterminated flow sequence")
                 }
@@ -82,11 +80,9 @@ extension Rule.CI.Workflow.YAML {
                 skipSpaces()
                 switch peek() {
                 case ",": index += 1
-
                 case "}":
                     index += 1
                     return .mapping(Mapping(entries))
-
                 default:
                     throw Error.unsupported(line: line, construct: "an unterminated flow mapping")
                 }

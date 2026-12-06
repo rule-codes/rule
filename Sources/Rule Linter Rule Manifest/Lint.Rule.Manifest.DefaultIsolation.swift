@@ -42,12 +42,7 @@ extension Lint.Rule {
             let findings = visitor.settings.filter { visitor.reachesLibrary($0) }.map { setting in
                 let location = source.converter.location(for: setting.positionAfterSkippingLeadingTrivia)
                 return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "default isolation",
                     message: "[default isolation]: `.defaultIsolation(MainActor.self)` makes every declaration of a "
@@ -71,10 +66,8 @@ internal final class ManifestDefaultIsolationVisitor: SyntaxVisitor {
         switch member.declName.baseName.text {
         case "defaultIsolation" where node.arguments.first?.expression.trimmedDescription == "MainActor.self":
             settings.append(node)
-
         case "target":
             libraryTargets.append(node)
-
         default:
             break
         }

@@ -1,5 +1,5 @@
-public import Package_Manager
 public import Rule_Model
+public import Package_Manager
 
 extension Rule.Composition {
     /// A member the composition leaves out, and the result it gets: `excepted` when another member declares one of

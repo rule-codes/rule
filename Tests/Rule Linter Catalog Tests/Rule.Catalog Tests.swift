@@ -1,10 +1,10 @@
 import GitHub
-import Lint
-import Linter_Primitives_Rules
-import Linter_Rule_Rules
-import Linter_Standards_Rules
 import Rule_Linter_Rule_Naming
 import Rule_Model
+import Lint
+import Linter_Rule_Rules
+import Linter_Primitives_Rules
+import Linter_Standards_Rules
 import Testing
 
 @testable import Rule_Linter_Catalog

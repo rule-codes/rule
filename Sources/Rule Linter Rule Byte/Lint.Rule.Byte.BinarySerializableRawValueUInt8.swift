@@ -139,12 +139,7 @@ internal final class ByteBinarySerializableRawValueUInt8Visitor: SyntaxVisitor {
             let location = converter.location(for: entry.position)
             matches.append(
                 Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                    location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "binary serializable rawvalue uint8",
                     message: byteBinarySerializableRawValueUInt8Message

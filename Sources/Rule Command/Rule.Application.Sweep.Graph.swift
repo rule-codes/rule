@@ -1,12 +1,12 @@
-import Async_Fanout
 public import Command
+import Async_Fanout
 import Console
 import File_System
-import JSON
-import Process
 import Rule_Composition
 public import Rule_Model
 import Rule_Repository_Policy
+import JSON
+import Process
 
 extension Rule.Application.Sweep {
     /// `rule codes sweep graph`: the graph of the fetched fleet.

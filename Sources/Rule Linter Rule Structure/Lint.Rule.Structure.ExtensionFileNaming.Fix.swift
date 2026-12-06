@@ -235,10 +235,8 @@ internal func structureExtensionFileNamingDiscriminator(_ extensions: [Extension
             switch requirement.requirement {
             case .conformanceRequirement(let conformance):
                 return conformance.leftType.trimmedDescription + " is " + conformance.rightType.trimmedDescription
-
             case .sameTypeRequirement(let same):
                 return same.leftType.trimmedDescription + " is " + same.rightType.trimmedDescription
-
             default:
                 return "\u{0}"
             }

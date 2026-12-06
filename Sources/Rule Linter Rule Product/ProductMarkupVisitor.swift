@@ -85,13 +85,11 @@ internal final class ProductMarkupVisitor: SyntaxVisitor {
             switch characters[end] {
             case "/": return true
             case ">": if closing || text.contains("</" + name + ">") { return true }
-
             case " ":
                 let rest = characters[end...].prefix { $0 != ">" && $0 != "<" }
                 if rest.contains("="), end + rest.count < characters.count, characters[end + rest.count] == ">" {
                     return true
                 }
-
             default: continue
             }
         }

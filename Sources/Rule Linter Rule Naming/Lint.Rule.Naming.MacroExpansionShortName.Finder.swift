@@ -30,8 +30,7 @@ private func namingMacroExpansionShortNameIsMessage(_ node: StringLiteralExprSyn
         if candidate.is(ThrowStmtSyntax.self) { return true }
         if let argument = candidate.as(LabeledExprSyntax.self), argument.label?.text == "message" { return true }
         if let call = candidate.as(FunctionCallExprSyntax.self) {
-            let callee =
-                call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+            let callee = call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
                 ?? call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
                 ?? ""
             if ["Message", "Diagnostic", "Error"].contains(where: { callee.hasSuffix($0) }) { return true }
@@ -52,7 +51,6 @@ private func namingMacroExpansionShortNameGeneratedSource(
                 text.content.text,
                 delimiter: node.openingPounds?.text ?? ""
             )
-
         case .expressionSegment:
             source += "__macro_interpolation__"
         }
@@ -85,7 +83,6 @@ private func namingMacroExpansionShortNameUnescaped(
         case "r": result += "\r"
         case "0": result += "\0"
         case "\\", "\"", "'": result.append(next)
-
         case "u":
             guard rest.first == "{", let close = rest.firstIndex(of: "}"),
                 let value = Swift::UInt32(rest[rest.index(after: rest.startIndex)..<close], radix: 16),
@@ -96,7 +93,6 @@ private func namingMacroExpansionShortNameUnescaped(
             }
             result.unicodeScalars.append(scalar)
             rest = rest[rest.index(after: close)...]
-
         default:
             result += " "
         }

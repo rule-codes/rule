@@ -1,6 +1,6 @@
+import Rule_Model
 import Lint
 import Linter_Rules_Test_Support
-import Rule_Model
 import Testing
 
 @testable import Rule_Linter_Rule_Architecture

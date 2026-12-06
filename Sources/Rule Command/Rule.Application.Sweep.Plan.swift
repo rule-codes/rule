@@ -1,9 +1,9 @@
 public import Command
 import Console
-import JSON
-import Process
 import Rule_Composition
 public import Rule_Model
+import JSON
+import Process
 
 extension Rule.Application.Sweep {
     /// `rule codes sweep plan`: the parts of a sweep, from its graph.

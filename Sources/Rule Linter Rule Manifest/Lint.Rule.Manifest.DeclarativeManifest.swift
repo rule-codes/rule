@@ -117,12 +117,7 @@ internal final class ManifestDeclarativeVisitor: SyntaxVisitor {
         let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "declarative manifest",
                 message: "[declarative manifest]: \(construct) makes Package.swift a program, which neither SwiftPM's "
@@ -184,10 +179,8 @@ private func manifestDeclarativeKind(_ item: CodeBlockItemSyntax.Item) -> Swift:
         case "Target.Dependency", "PackageDescription.Target.Dependency":
             return "an `extension Target.Dependency` whose members stand in for dependencies (write each one out as "
                 + "`.product(name: \"…\", package: \"…\")` or `.target(name: \"…\")`)"
-
         case "String", "Swift.String":
             return "an `extension String` whose constants stand in for names (write each name as a string literal)"
-
         default:
             return "an extension"
         }

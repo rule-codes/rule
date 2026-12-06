@@ -69,6 +69,7 @@ extension Rule.Source.Iteration {
         }) {
             return nil
         }
+        // A `try` stays where the sequence itself may throw; it is dropped where only the closure's calls could.
         if expression.is(TryExprSyntax.self), Calls(viewMode: .sourceAccurate).found(in: Syntax(base)) {
             return nil
         }
@@ -85,7 +86,6 @@ extension Rule.Source.Iteration {
             switch parameters {
             case .simpleInput(let list):
                 names = list.map(\.name.text)
-
             case .parameterClause(let clause):
                 for parameter in clause.parameters {
                     guard parameter.type == nil, parameter.secondName == nil, parameter.ellipsis == nil else {

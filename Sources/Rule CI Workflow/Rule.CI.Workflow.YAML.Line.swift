@@ -92,7 +92,6 @@ extension Rule.CI.Workflow.YAML {
                 case "\"", "'": quote = character
                 case "[", "{": depth += 1
                 case "]", "}": depth -= 1
-
                 case ":" where depth == 0:
                     let next = index + 1
                     guard next == characters.count || characters[next] == " " else { continue }
@@ -100,7 +99,6 @@ extension Rule.CI.Workflow.YAML {
                     guard !key.isEmpty else { return nil }
                     let value = String(characters[next...]).drop(while: { $0 == " " })
                     return (key, value.description.trimmedTrailing())
-
                 default: continue
                 }
             }
@@ -128,7 +126,6 @@ extension Rule.CI.Workflow.YAML {
                     }
                 }
                 return result
-
             case "\"":
                 var result = ""
                 var escaped = false
@@ -149,7 +146,6 @@ extension Rule.CI.Workflow.YAML {
                     }
                 }
                 return result
-
             default:
                 return nil
             }

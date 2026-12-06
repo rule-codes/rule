@@ -1,5 +1,5 @@
-public import Lint
 internal import Rule_Linter_Rule_Manifest
+public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -87,7 +87,7 @@ internal func productIsolationFindings(
     for target in graph.targets where target.kind != .macro && target.kind != .other {
         let own = settings.targets[target.name] ?? ProductSettingsVisitor.Settings()
         let interface = leaf && productIsInterfaceTarget(target.name)
-        if own.mainActor || settings.global.mainActor, !interface {
+        if (own.mainActor || settings.global.mainActor), !interface {
             findings.append(
                 (
                     target.position,

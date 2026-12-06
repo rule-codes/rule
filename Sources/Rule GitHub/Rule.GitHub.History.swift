@@ -1,6 +1,6 @@
 public import GitHub
-import JSON
 public import Rule_Model
+import JSON
 
 import struct Swift.String
 

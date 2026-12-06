@@ -52,12 +52,7 @@ extension Lint.Rule {
             return Lint.Rule.Observation(
                 findings: [
                     Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.file.name.id,
-                            filePath: source.file.name.path,
-                            line: Text.Line.Number(UInt(line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(1)))
-                        ),
+                        location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(1)))),
                         severity: severity,
                         identifier: "canonical settings tail",
                         message: "[canonical settings tail] [PACKAGE-SETTINGS-TAIL]: \(reason); "
@@ -121,7 +116,6 @@ internal func manifestCanonicalSettingsTailRewrite(_ text: Swift::String) -> Swi
         switch text[index] {
         case "{":
             depth += 1
-
         case "}":
             depth -= 1
             if depth == 0 {
@@ -129,7 +123,6 @@ internal func manifestCanonicalSettingsTailRewrite(_ text: Swift::String) -> Swi
                     ? Swift::String(text[..<head.lowerBound]) + manifestCanonicalSettingsTail
                     : nil
             }
-
         default:
             break
         }

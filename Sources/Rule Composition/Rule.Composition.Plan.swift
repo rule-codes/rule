@@ -1,5 +1,5 @@
-public import JSON
 public import Rule_Model
+public import JSON
 
 extension Rule.Composition {
     /// The parts a fleet is split into so that each composition fits a machine's memory: what the fleet sweep

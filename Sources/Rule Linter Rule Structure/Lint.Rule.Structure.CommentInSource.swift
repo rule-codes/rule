@@ -157,12 +157,7 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
             let location = converter.location(for: position)
             matches.append(
                 Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                    location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "comment in source",
                     message: structureCommentInSourceMessage
@@ -190,11 +185,9 @@ internal final class StructureCommentInSourceRewriter: SyntaxRewriter {
                 case .newlines(let count):
                     if count > 1 { pieces.append(.newlines(count - 1)) }
                     continue
-
                 case .carriageReturnLineFeeds(let count):
                     if count > 1 { pieces.append(.carriageReturnLineFeeds(count - 1)) }
                     continue
-
                 default:
                     break
                 }
@@ -239,7 +232,6 @@ internal func structureCommentInSourceAdmittedIndices(_ trivia: Trivia) -> Swift
         switch piece {
         case .docLineComment, .docBlockComment:
             admitted.insert(index)
-
         case .lineComment(let text):
             if structureCommentInSourceIsMarker(text) {
                 admitted.insert(index)
@@ -253,7 +245,6 @@ internal func structureCommentInSourceAdmittedIndices(_ trivia: Trivia) -> Swift
             } else if admitted.contains(previous), !structureCommentInSourceIsDirective(text) {
                 admitted.insert(index)
             }
-
         default:
             continue
         }

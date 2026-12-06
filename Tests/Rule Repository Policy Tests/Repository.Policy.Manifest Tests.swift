@@ -1,8 +1,8 @@
 import Foundation
 import GitHub
-import Package_Manager
 import Rule_Model
 import Rule_Repository_Policy
+import Package_Manager
 import Testing
 
 @Suite
@@ -74,16 +74,16 @@ struct `Repository Policy Manifest Tests` {
     func `a path dependency's manifest is followed`() throws {
         let root = try Self.checkout([
             "Package.swift": """
-            // swift-tools-version: 6.0
-            import PackageDescription
-            let package = Package(
-                name: "fixture-app",
-                dependencies: [
-                    .package(name: "fixture", path: "Root"),
-                    .package(url: "https://github.com/rule-codes/geometry", branch: "main"),
-                ]
-            )
-            """
+                // swift-tools-version: 6.0
+                import PackageDescription
+                let package = Package(
+                    name: "fixture-app",
+                    dependencies: [
+                        .package(name: "fixture", path: "Root"),
+                        .package(url: "https://github.com/rule-codes/geometry", branch: "main"),
+                    ]
+                )
+                """
         ])
         defer { try? FileManager.default.removeItem(at: root) }
         let dependency = root.appending(path: "Root")

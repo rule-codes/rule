@@ -82,13 +82,10 @@ extension Rule.Source.Application {
                 switch engine.token {
                 case "swift-format":
                     rules = [.init(engine: engine, token: "format")]
-
                 case "swiftlint":
                     rules = policy.swiftLintRules
-
                 case "swift-linter":
                     rules = owner.rules(for: bundle)
-
                 default:
                     rules = []
                 }
@@ -226,7 +223,6 @@ extension Rule.Source.Application {
                         switch $0.token {
                         case "swift-format", "swiftlint":
                             .transitionalExternal
-
                         default:
                             .required
                         }

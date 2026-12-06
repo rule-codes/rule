@@ -57,14 +57,12 @@ extension Rule.Rename.Forwarder {
             switch argument.argument {
             case .token(let token):
                 if token.text == "deprecated" { deprecated = true }
-
             case .availabilityLabeledArgument(let labeled):
                 let value = Self.literal(labeled.value.trimmedDescription)
                 if labeled.label.text == "renamed" { found = (value, false) }
                 if labeled.label.text == "message", value.hasPrefix("rewrite: ") {
                     found = (Swift.String(value.dropFirst("rewrite: ".count)), true)
                 }
-
             default:
                 break
             }

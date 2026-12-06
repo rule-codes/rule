@@ -1,10 +1,10 @@
 public import Command
 import Console
-import JSON
-import Process
 import Rule_Composition
 public import Rule_Model
 import Rule_Sweep
+import JSON
+import Process
 
 extension Rule.Application.Sweep {
     /// `rule codes sweep groups`: the groups of a daily sweep, from its graph.

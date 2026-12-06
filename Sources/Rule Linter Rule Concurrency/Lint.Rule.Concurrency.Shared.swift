@@ -23,12 +23,7 @@ internal func concurrencyRecord(
 ) -> Diagnostic.Record {
     let location = source.converter.location(for: position)
     return Diagnostic.Record(
-        location: Source.Location(
-            fileID: source.file.name.id,
-            filePath: source.file.name.path,
-            line: Text.Line.Number(UInt(location.line)),
-            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-        ),
+        location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
         severity: severity,
         identifier: identifier,
         message: message

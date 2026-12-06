@@ -1,7 +1,7 @@
-internal import Lint
-internal import Package
 internal import Rule_Linter_Rule_Manifest
 internal import Rule_Model
+internal import Lint
+internal import Package
 internal import SwiftSyntax
 
 /// Whether `declaration` is at the path `repository`'s name claims, read whole from its first component:

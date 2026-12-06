@@ -1,5 +1,5 @@
-public import Package_Manager
 public import Rule_Model
+public import Package_Manager
 
 extension Rule.Composition {
     /// Members that reach each other through their dependencies: a strongly connected component of the package

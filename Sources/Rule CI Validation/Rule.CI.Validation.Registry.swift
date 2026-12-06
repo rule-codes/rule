@@ -16,7 +16,7 @@ extension Rule.CI.Validation {
     /// conflict resolution mechanical.
     public enum Registry {
         public static let validators: [any Validator] = [
-            Readme()
+            Readme(),
         ]
 
         /// The validator authoritative for a rule, or `nil` when the rule

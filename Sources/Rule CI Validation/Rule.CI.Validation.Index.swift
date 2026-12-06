@@ -1,7 +1,7 @@
 import Environment
-import Process
 public import Rule_CI_Model
 public import Rule_Model
+import Process
 
 import struct Swift.String
 

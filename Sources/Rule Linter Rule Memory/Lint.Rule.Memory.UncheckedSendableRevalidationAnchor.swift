@@ -162,12 +162,7 @@ internal final class MemoryUncheckedSendableRevalidationAnchorVisitor: SyntaxVis
         }
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "unchecked sendable revalidation anchor",
                 message: memoryUncheckedSendableRevalidationAnchorMessage + missingList

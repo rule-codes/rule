@@ -178,7 +178,6 @@ extension Source.Report {
                 switch measured.expectation {
                 case .clean:
                     expectedFindings = 0
-
                 case .findings(let count):
                     guard count > 0 else { throw .commitment }
                     expectedFindings = count
@@ -188,12 +187,10 @@ extension Source.Report {
                     guard measured.actualFindings == expectedFindings else {
                         throw .coverage(control.identity)
                     }
-
                 case .findings(let reasons):
                     guard measured.actualFindings != expectedFindings, !reasons.isEmpty else {
                         throw .coverage(control.identity)
                     }
-
                 case .unmeasured:
                     throw .coverage(control.identity)
                 }
@@ -293,12 +290,10 @@ extension Source.Report {
                             guard measured.actual == measured.expected else {
                                 throw .artifacts(subject.identity)
                             }
-
                         case .findings:
                             guard measured.actual != measured.expected else {
                                 throw .artifacts(subject.identity)
                             }
-
                         case .unmeasured:
                             break
                         }
@@ -343,6 +338,8 @@ extension Source.Report.Complete {
             measurement.observations.count == files.count * rules.count,
             Set(observationKeys).count == observationKeys.count
         else { throw .coverage(measurement.subject.identity) }
+        // The keys are unique and there are files × rules of them, so each
+        // file and rule has exactly one observation when its key is present.
         var observed: [Swift.String: Source.Rule.Observation] = [:]
         observed.reserveCapacity(observationKeys.count)
         for (key, observation) in zip(observationKeys, measurement.observations) {
@@ -405,7 +402,6 @@ extension Source.Report.Complete {
                         }
                     )
             else { throw .coverage(measurement.subject.identity) }
-
         case .findings(let findings):
             let findingIdentities = findings.map(Self.identity)
             guard !findings.isEmpty,
@@ -424,13 +420,11 @@ extension Source.Report.Complete {
                         }
                     )
             else { throw .coverage(measurement.subject.identity) }
-
         case .unmeasured(let reasons):
             guard !reasons.isEmpty,
                 reasons.allSatisfy({ !$0.code.isEmpty && !$0.detail.isEmpty })
             else { throw .coverage(measurement.subject.identity) }
             throw .coverage(measurement.subject.identity)
-
         case .notRequested:
             throw .coverage(measurement.subject.identity)
         }
@@ -471,13 +465,10 @@ extension Source.Report.Complete {
         switch (lhs, rhs) {
         case (.clean, .clean):
             true
-
         case (.findings(let left), .findings(let right)):
             left == right
-
         case (.unmeasured(let left), .unmeasured(let right)):
             left == right
-
         default:
             false
         }

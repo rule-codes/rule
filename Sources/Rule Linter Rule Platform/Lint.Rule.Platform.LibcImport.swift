@@ -1,6 +1,6 @@
-public import Lint
 internal import Rule_Linter_Rule_Manifest
 public import Rule_Model
+public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -118,12 +118,7 @@ internal final class PlatformLibcImportVisitor: SyntaxVisitor {
         let location = converter.location(for: node.path.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
+                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "libc import in composition",
                 message: "[libc import in composition] [PLAT-ARCH-009]: a compositions package imports "

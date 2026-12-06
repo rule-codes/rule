@@ -1,5 +1,5 @@
-public import JSON
 public import Rule_Model
+public import JSON
 
 extension Rule.Sweep {
     /// The counts of one lint report, as `rule codes ci -- source` writes it: one measurement for each tool, each
@@ -51,11 +51,10 @@ extension Rule.Sweep {
             }.sorted { ($0.tool, $0.rule, $0.severity) < ($1.tool, $1.rule, $1.severity) }
             self.unmeasured = Swift.Set(unmeasured.map { Swift.String($0["engine"]) }).sorted()
             self.measurements = measurements.count
-            self.reason =
-                unmeasured.first.map { measurement in
-                    let reason = measurement["verdict"]["reasons"].array?.first ?? .null
-                    return "\(Swift.String(measurement["engine"])): \(Swift.String(reason["code"])) \(Swift.String(reason["detail"]))"
-                } ?? ""
+            self.reason = unmeasured.first.map { measurement in
+                let reason = measurement["verdict"]["reasons"].array?.first ?? .null
+                return "\(Swift.String(measurement["engine"])): \(Swift.String(reason["code"])) \(Swift.String(reason["detail"]))"
+            } ?? ""
         }
 
         public static func == (lhs: Self, rhs: Self) -> Swift.Bool {

@@ -34,24 +34,12 @@ extension `Lint.Rule Tests`.`platform framework import Tests`.Unit {
 
     @Test
     func `an adapter target named for its framework is clean`() {
-        #expect(
-            `Lint.Rule Tests`.`platform framework import Tests`.findings(
-                "import UIKit",
-                file: "Sources/Picture UIKit/UIImage+Picture.swift"
-            ).isEmpty
-        )
-        #expect(
-            `Lint.Rule Tests`.`platform framework import Tests`.findings(
-                "import AVFoundation",
-                file: "Sources/Sound AV Foundation/Reader.swift"
-            ).isEmpty
-        )
-        #expect(
-            `Lint.Rule Tests`.`platform framework import Tests`.findings(
-                "import CloudKit",
-                file: "Sources/Store Cloud/Sync.swift"
-            ).isEmpty
-        )
+        #expect(`Lint.Rule Tests`.`platform framework import Tests`.findings(
+            "import UIKit", file: "Sources/Picture UIKit/UIImage+Picture.swift").isEmpty)
+        #expect(`Lint.Rule Tests`.`platform framework import Tests`.findings(
+            "import AVFoundation", file: "Sources/Sound AV Foundation/Reader.swift").isEmpty)
+        #expect(`Lint.Rule Tests`.`platform framework import Tests`.findings(
+            "import CloudKit", file: "Sources/Store Cloud/Sync.swift").isEmpty)
     }
 }
 
@@ -68,19 +56,13 @@ extension `Lint.Rule Tests`.`platform framework import Tests`.`Edge Case` {
     @Test
     func `a short stem does not name the framework`() {
         let findings = `Lint.Rule Tests`.`platform framework import Tests`.findings(
-            "import UIKit",
-            file: "Sources/Picture UI/View.swift"
-        )
+            "import UIKit", file: "Sources/Picture UI/View.swift")
         #expect(findings.count == 1)
     }
 
     @Test
     func `Foundation and rule codes modules are not platform frameworks`() {
-        #expect(
-            `Lint.Rule Tests`.`platform framework import Tests`.findings(
-                "import Foundation\nimport Kernel",
-                file: "Sources/Picture/Picture.swift"
-            ).isEmpty
-        )
+        #expect(`Lint.Rule Tests`.`platform framework import Tests`.findings(
+            "import Foundation\nimport Kernel", file: "Sources/Picture/Picture.swift").isEmpty)
     }
 }

@@ -1,7 +1,7 @@
 public import Command
 import Console
-import Process
 public import Rule_Model
+import Process
 
 extension Rule.Application.Sweep {
     /// `rule codes sweep fetch`: repositories of the organization at the sweep's heads, one commit deep.

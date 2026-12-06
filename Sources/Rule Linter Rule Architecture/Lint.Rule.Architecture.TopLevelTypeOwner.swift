@@ -1,7 +1,7 @@
-public import Lint
-internal import Package
 internal import Rule_Linter_Rule_Manifest
 public import Rule_Model
+public import Lint
+internal import Package
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -237,12 +237,7 @@ internal final class ArchitectureTopLevelTypeOwnerVisitor: SyntaxVisitor {
             let location = converter.location(for: declared.name.positionAfterSkippingLeadingTrivia)
             matches.append(
                 Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                    location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "top level type owner",
                     message: "[top level type owner] [ARCH-ONE-TYPE]: a public top-level type `X` is declared only "

@@ -1,12 +1,23 @@
 import Foundation
 import GitHub
-import Process
 import Rule_CI_Model
 import Rule_CI_Validation
 public import Rule_Model
+import Process
 
 import struct Swift.String
 
+@testable import Rule_CI_Validation
+
+/// A throwaway repository-shaped directory a validator can be asked
+/// about.
+///
+/// The fixture corpus under `.github/scripts/tests/fixtures/` is the
+/// contract's shared corpus and is **data** — it is read, never written.
+/// A control that needs a shape the corpus does not carry (a baseline
+/// ledger, a deliberately unpinned reference) builds it here instead of
+/// adding to the corpus, so the differential gate keeps comparing two
+/// implementations over identical bytes.
 struct TemporaryRepository: ~Copyable {
     let repository: GitHub::GitHub.Repository.Slug
     let root: String

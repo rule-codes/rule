@@ -82,11 +82,9 @@ extension Source {
                 reported = findings
                 let kept = findings.filter { governed($0.diagnostic.location.file.path) }
                 verdict = kept.isEmpty ? .clean : .findings(kept)
-
             case .clean:
                 reported = []
                 verdict = .clean
-
             case .unmeasured, .notRequested:
                 reported = nil
                 verdict = measurement.verdict
@@ -237,24 +235,5 @@ extension Source {
             }
             return planned.sorted { $0.engine.token < $1.engine.token }
         }
-    }
-}
-
-extension Source.Execution {
-    /// The complete transitional source-measurement engine set.
-    ///
-    /// - Parameter generated: the paths, as a subject lists them, of its
-    ///   files that say they are generated; swift-linter does not read them.
-    public init(
-        process: Source.Engine.Process,
-        generated: @escaping @Sendable (Source.Subject) -> Swift.Set<Swift.String>
-    ) throws(Error) {
-        try self.init(
-            drivers: [
-                .swiftFormat(process: process),
-                .swiftLint(process: process),
-                .linter(process: process, generated: generated),
-            ]
-        )
     }
 }

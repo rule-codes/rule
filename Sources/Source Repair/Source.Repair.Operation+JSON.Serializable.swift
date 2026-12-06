@@ -8,14 +8,12 @@ extension Source.Repair.Operation: JSON.Serializable {
                 "expected": expected.json,
                 "replacement": replacement.map(Swift.Int.init).json,
             ]
-
         case .create(let path, let contents):
             [
                 "kind": "create".json,
                 "path": path.json,
                 "contents": contents.map(Swift.Int.init).json,
             ]
-
         case .move(let from, let to, let expected):
             [
                 "kind": "move".json,
@@ -23,7 +21,6 @@ extension Source.Repair.Operation: JSON.Serializable {
                 "to": to.json,
                 "expected": expected.json,
             ]
-
         case .delete(let path, let expected):
             ["kind": "delete".json, "path": path.json, "expected": expected.json]
         }
@@ -59,7 +56,6 @@ extension Source.Repair.Operation: JSON.Serializable {
                 expected: Swift.String(json: required("expected")),
                 replacement: bytes("replacement")
             )
-
         case "create":
             guard Set(object.keys) == ["kind", "path", "contents"] else {
                 throw .typeMismatch(expected: "create operation keys", got: "foreign keys")
@@ -68,7 +64,6 @@ extension Source.Repair.Operation: JSON.Serializable {
                 path: Swift.String(json: required("path")),
                 contents: bytes("contents")
             )
-
         case "move":
             guard Set(object.keys) == ["kind", "from", "to", "expected"] else {
                 throw .typeMismatch(expected: "move operation keys", got: "foreign keys")
@@ -78,7 +73,6 @@ extension Source.Repair.Operation: JSON.Serializable {
                 to: Swift.String(json: required("to")),
                 expected: Swift.String(json: required("expected"))
             )
-
         case "delete":
             guard Set(object.keys) == ["kind", "path", "expected"] else {
                 throw .typeMismatch(expected: "delete operation keys", got: "foreign keys")
@@ -87,7 +81,6 @@ extension Source.Repair.Operation: JSON.Serializable {
                 path: Swift.String(json: required("path")),
                 expected: Swift.String(json: required("expected"))
             )
-
         default:
             throw .typeMismatch(expected: "repair operation", got: "unknown")
         }

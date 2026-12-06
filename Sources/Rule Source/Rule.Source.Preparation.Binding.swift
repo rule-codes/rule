@@ -1,5 +1,5 @@
-public import JSON
 public import Rule_Model
+public import JSON
 public import Source_Repair
 
 extension Rule.Source.Preparation {
@@ -23,7 +23,6 @@ extension Rule.Source.Preparation {
                     throw .typeMismatch(expected: "package source binding", got: "other")
                 }
                 return try .package(Source_Repair::Source.Subject.Binding(json: subject))
-
             default:
                 throw .typeMismatch(expected: "package source binding", got: "other")
             }

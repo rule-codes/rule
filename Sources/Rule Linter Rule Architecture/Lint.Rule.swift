@@ -1,7 +1,7 @@
-public import Lint
-internal import Package
 internal import Rule_Linter_Rule_Manifest
 public import Rule_Model
+public import Lint
+internal import Package
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -77,12 +77,7 @@ extension Lint.Rule {
             guard empty else { return Lint.Rule.Observation(findings: [], coverage: .measured) }
             let location = source.converter.location(for: AbsolutePosition(utf8Offset: 0))
             let finding = Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.file.name.id,
-                    filePath: source.file.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
+                location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                 severity: severity,
                 identifier: "empty target",
                 message: "[empty target]: a regular target that declares nothing is no target: its sources hold only "
@@ -176,12 +171,7 @@ extension Lint.Rule {
                 let path = declaration.path.joined(separator: ".")
                 findings.append(
                     Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.file.name.id,
-                            filePath: source.file.name.path,
-                            line: Text.Line.Number(UInt(location.line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                        ),
+                        location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                         severity: severity,
                         identifier: "duplicate type path",
                         message: "[duplicate type path]: one package declares a public type path once, a path in a "
@@ -233,12 +223,7 @@ extension Lint.Rule {
                 }
                 let location = source.converter.location(for: declaration.position)
                 let finding = Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
                     severity: severity,
                     identifier: "claimed path owner",
                     message: "[claimed path owner] [ARCH-ONE-TYPE]: a package owns at least one declaration, a type, a typealias "

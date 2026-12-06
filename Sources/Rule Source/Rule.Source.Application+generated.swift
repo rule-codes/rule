@@ -1,6 +1,6 @@
+public import Rule_Model
 import Byte
 import File_System
-public import Rule_Model
 public import Source_Linter
 public import Source_Measurement
 

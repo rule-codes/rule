@@ -147,7 +147,6 @@ extension Rule.Source.Acquisition {
                 throw .configuration("Xcode selection supplied for a release source asset")
             }
             try await download(asset: asset, base: base, to: staging, under: directory)
-
         case .releaseArchive(let base, let archive, let digest, let member):
             guard xcodeApplication == nil else {
                 throw .configuration("Xcode selection supplied for an archive source asset")
@@ -161,7 +160,6 @@ extension Rule.Source.Acquisition {
                 to: staging,
                 under: directory
             )
-
         case .xcode(let application, let version, let relativePath):
             try await copyXcode(
                 application: xcodeApplication ?? application,
@@ -170,7 +168,6 @@ extension Rule.Source.Acquisition {
                 to: staging,
                 under: directory
             )
-
         case .toolchain:
             throw .configuration("a toolchain source asset is run in place, not staged")
         }

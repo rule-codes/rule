@@ -7,7 +7,6 @@ extension Source.Artifact {
             switch value {
             case .authored:
                 ["status": "authored".json]
-
             case .generated(let binding):
                 ["status": "generated".json, "binding": binding.json]
             }
@@ -24,7 +23,6 @@ extension Source.Artifact {
                     throw .typeMismatch(expected: "authored provenance", got: "foreign keys")
                 }
                 return .authored
-
             case "generated":
                 guard Set(object.keys) == ["status", "binding"],
                     let binding = object["binding"]
@@ -32,7 +30,6 @@ extension Source.Artifact {
                     throw .typeMismatch(expected: "generated provenance", got: "foreign keys")
                 }
                 return try .generated(Generated(json: binding))
-
             default:
                 throw .typeMismatch(expected: "authored or generated", got: "other status")
             }

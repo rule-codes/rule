@@ -1,9 +1,9 @@
 internal import Byte
 import File_System
-internal import JSON
 internal import Rule_Model
 import Rule_Source_Policy
 internal import Rule_Source_Profile
+internal import JSON
 import Source_Measurement
 internal import Source_Profile
 

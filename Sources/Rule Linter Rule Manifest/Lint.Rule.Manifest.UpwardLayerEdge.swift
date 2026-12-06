@@ -1,7 +1,7 @@
+internal import Rule_Repository_Policy
+public import Rule_Model
 public import Lint
 internal import Linter_Rule_Scope
-public import Rule_Model
-internal import Rule_Repository_Policy
 internal import SwiftSyntax
 
 extension Lint.Rule {
