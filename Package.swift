@@ -576,6 +576,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Idiom",
         dependencies: [
             .product(name: "Lint", package: "lint"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),

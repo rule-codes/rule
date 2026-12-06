@@ -58,9 +58,7 @@ extension Rule.Source.Application {
     /// back and named in the result.
     /// A file where a finding of the rule is suppressed keeps that rule's
     /// findings: a person excused them. The rounds end when nothing is
-    /// proposed, when a state repeats, or after `rounds`. Each `forEach`
-    /// statement that `Rule.Source.Iteration` can rewrite becomes a `for`
-    /// loop, as swift-format asks and does not do. SwiftLint then
+    /// proposed, when a state repeats, or after `rounds`. SwiftLint then
     /// corrects the copy with `--fix`, for the rules of the policy but
     /// those in `uncorrected`.
     ///
@@ -267,15 +265,6 @@ extension Rule.Source.Application {
                 )
             }
             if pending.isEmpty { break }
-        }
-
-        for path in governed {
-            guard let contents = state[path],
-                let rewritten = Rule.Source.Iteration.rewritten(Swift.String(decoding: contents, as: Swift.UTF8.self))
-            else { continue }
-            let bytes = Swift.Array(rewritten.utf8)
-            try Self.stage(bytes, at: path, in: staged)
-            state[path] = bytes
         }
 
         if let engine = profile.engines.first(where: { $0.id == swiftLint }), !governed.isEmpty {

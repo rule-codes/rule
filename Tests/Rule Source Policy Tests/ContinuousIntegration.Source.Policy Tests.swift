@@ -181,11 +181,12 @@ struct `Rule source policy` {
         for judgmentOrDocumentation in [
             "UseEarlyExits", "UseTripleSlashForDocumentationComments",
             "AvoidRetroactiveConformances", "NoAssignmentInExpressions", "NoPlaygroundLiterals",
-            "ReplaceForEachWithForLoop",
         ] {
             #expect(measure[judgmentOrDocumentation] == true)
             #expect(repair[judgmentOrDocumentation] == false)
         }
+        #expect(measure["ReplaceForEachWithForLoop"] == false)
+        #expect(repair["ReplaceForEachWithForLoop"] == false)
     }
 
     @Test

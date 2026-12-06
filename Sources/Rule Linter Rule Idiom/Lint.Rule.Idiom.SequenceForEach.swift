@@ -1,24 +1,158 @@
-public import Rule_Model
+public import Lint
 internal import SwiftParser
 internal import SwiftSyntax
 
-extension Rule.Source {
-    /// The rewrite of a statement `sequence.forEach { element in … }` as the loop
-    /// `for element in sequence { … }`, which swift-format asks for
-    /// (`ReplaceForEachWithForLoop`) and does not make itself.
-    ///
-    /// Only a call that is a statement of its own is rewritten, with one closure and nothing else: its parameters
-    /// become the loop's pattern, `$0` becomes a name the closure does not use, and a `return` of the closure
-    /// becomes `continue`. A call is left as it is when the rewrite could change what the code means or would not
-    /// parse: an optional chain, `await`, a capture list or typed parameters, `$1`, a `return` with a value or
-    /// inside a loop of the closure, or a `swift-format-ignore` comment before it. A file that says a program writes
-    /// it is not touched.
-    public enum Iteration {}
+extension Lint.Rule {
+    public static let `standard sequence forEach` = Lint.Rule(
+        id: "standard sequence forEach",
+        default: .warning,
+        controls: [
+            .init(
+                id: "standard sequence forEach range",
+                source: "func scan(count: Int) { (0..<count).forEach { use($0) } }",
+                path: "Sources/Idiom Core/RangeForEach.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "standard sequence forEach zip",
+                source: "func scan(a: [Int], b: [Int]) { zip(a, b).forEach { x, y in use(x, y) } }",
+                path: "Sources/Idiom Core/ZipForEach.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "standard sequence forEach own container",
+                source: "func scan(header: Header) { header.bitmap.ones.forEach { use($0) } }",
+                path: "Sources/Idiom Core/OwnForEach.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "standard sequence forEach loop",
+                source: "func scan(count: Int) { for index in 0..<count { use(index) } }",
+                path: "Sources/Idiom Core/RangeLoop.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            let visitor = IdiomSequenceForEachVisitor(
+                source: source.file,
+                severity: severity,
+                converter: source.converter
+            )
+            visitor.walk(source.tree)
+            return visitor.matches
+        },
+        repair: { source in
+            guard let rewritten = IdiomSequenceForEach.rewritten(source.tree.description) else { return .unchanged }
+            return .edits([.rewrite(path: source.path, contents: rewritten)])
+        }
+    )
 }
 
-extension Rule.Source.Iteration {
+@usableFromInline
+internal let idiomSequenceForEachMessage: Swift::String =
+    "[standard sequence forEach]: `forEach` over a sequence of the standard library (a range, a literal, `zip`, "
+    + "`stride`, `enumerated()` and their chains) is a `for` loop: write `for element in sequence { … }`. A call "
+    + "to a `forEach` the fleet declares, on a borrowed, noncopyable or non-escapable container, is not reported."
+
+/// Whether `expression` is certainly a sequence of the standard library: a range, an array, dictionary or string
+/// literal, `zip(…)` or `stride(…)`, `enumerated()` of anything, or a standard chain (`reversed()`, `map`, `filter`,
+/// `lazy`, `indices` and the like) on one of these. A receiver whose type the syntax does not show is not.
+internal func idiomStandardSequence(_ expression: ExprSyntax) -> Swift::Bool {
+    if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
+        let only = tuple.elements.first, only.label == nil
+    {
+        return idiomStandardSequence(only.expression)
+    }
+    if expression.is(ArrayExprSyntax.self) || expression.is(DictionaryExprSyntax.self)
+        || expression.is(StringLiteralExprSyntax.self)
+    {
+        return true
+    }
+    if let sequence = expression.as(SequenceExprSyntax.self) {
+        let elements = Swift::Array(sequence.elements)
+        if elements.count == 3, let binary = elements[1].as(BinaryOperatorExprSyntax.self) {
+            return ["..<", "..."].contains(binary.operator.text)
+        }
+        return false
+    }
+    if let infix = expression.as(InfixOperatorExprSyntax.self),
+        let binary = infix.operator.as(BinaryOperatorExprSyntax.self)
+    {
+        return ["..<", "..."].contains(binary.operator.text)
+    }
+    if let call = expression.as(FunctionCallExprSyntax.self) {
+        if let function = call.calledExpression.as(DeclReferenceExprSyntax.self) {
+            return ["zip", "stride"].contains(function.baseName.text)
+        }
+        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base else {
+            return false
+        }
+        let name = member.declName.baseName.text
+        if name == "enumerated" { return true }
+        return idiomStandardChain.contains(name) && idiomStandardSequence(base)
+    }
+    if let member = expression.as(MemberAccessExprSyntax.self), let base = member.base {
+        return idiomStandardChain.contains(member.declName.baseName.text) && idiomStandardSequence(base)
+    }
+    return false
+}
+
+/// The members of a standard sequence that give a standard sequence again.
+private let idiomStandardChain: Swift::Set<Swift::String> = [
+    "reversed", "map", "filter", "compactMap", "flatMap", "sorted", "shuffled", "prefix", "suffix", "dropFirst",
+    "dropLast", "lazy", "indices", "keys", "values", "joined", "split", "enumerated",
+]
+
+/// Each `forEach` statement over a standard sequence that the repair can rewrite.
+internal final class IdiomSequenceForEachVisitor: SyntaxVisitor {
+    let source: Source.File
+    let severity: Diagnostic.Severity
+    let converter: SourceLocationConverter
+    var matches: [Diagnostic.Record] = []
+
+    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
+        self.source = source
+        self.severity = severity
+        self.converter = converter
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: CodeBlockItemSyntax) -> SyntaxVisitorContinueKind {
+        guard case .expr(let expression) = node.item, IdiomSequenceForEach.loop(for: expression) != nil else {
+            return .visitChildren
+        }
+        let location = converter.location(for: expression.positionAfterSkippingLeadingTrivia)
+        matches.append(
+            Diagnostic.Record(
+                location: Source.Location.init(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
+                severity: severity,
+                identifier: "standard sequence forEach",
+                message: idiomSequenceForEachMessage
+            )
+        )
+        return .visitChildren
+    }
+}
+
+/// The rewrite of a statement `sequence.forEach { element in … }` over a standard sequence as the loop
+/// `for element in sequence { … }`.
+///
+/// Only a call that is a statement of its own is rewritten, with one closure and nothing else: its parameters
+/// become the loop's pattern, `$0` becomes a name the closure does not use, and a `return` of the closure
+/// becomes `continue`. A call is left as it is when the rewrite could change what the code means or would not
+/// parse: a receiver that is not certainly a standard sequence, an optional chain, `await`, a capture list or typed
+/// parameters, `$1`, a `return` with a value or inside a loop of the closure, or a `swift-format-ignore` comment
+/// before it. A file that says a program writes it is not touched.
+internal enum IdiomSequenceForEach {}
+
+extension IdiomSequenceForEach {
     /// `text` with each such call rewritten, or `nil` when no call is or the result would not parse.
-    public static func rewritten(_ text: Swift.String) -> Swift.String? {
+    static func rewritten(_ text: Swift::String) -> Swift::String? {
         guard !text.hasPrefix("// swift-format-ignore-file") else { return nil }
         let tree = Parser.parse(source: text)
         guard !tree.hasError else { return nil }
@@ -31,14 +165,14 @@ extension Rule.Source.Iteration {
     }
 }
 
-extension Rule.Source.Iteration {
+extension IdiomSequenceForEach {
     private final class Rewriter: SyntaxRewriter {
         var changed = false
 
         override func visit(_ node: CodeBlockItemSyntax) -> CodeBlockItemSyntax {
             let visited = super.visit(node)
             guard case .expr(let expression) = visited.item,
-                let loop = Rule.Source.Iteration.loop(for: expression)
+                let loop = IdiomSequenceForEach.loop(for: expression)
             else { return visited }
             changed = true
             return visited.with(\.item, .stmt(StmtSyntax(loop)))
@@ -46,7 +180,7 @@ extension Rule.Source.Iteration {
     }
 
     /// The loop that does what `expression` does, when it is a `forEach` call the rewrite takes.
-    private static func loop(for expression: ExprSyntax) -> ForStmtSyntax? {
+    static func loop(for expression: ExprSyntax) -> ForStmtSyntax? {
         var call = expression.as(FunctionCallExprSyntax.self)
         var dropped: Trivia = []
         if call == nil, let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil {
@@ -74,15 +208,16 @@ extension Rule.Source.Iteration {
             return nil
         }
         guard !Chains(viewMode: .sourceAccurate).found(in: Syntax(base)) else { return nil }
+        guard idiomStandardSequence(base) else { return nil }
 
         let statements = closure.statements
-        var pattern: Swift.String
+        var pattern: Swift::String
         var body = statements
         if let signature = closure.signature {
             guard signature.capture == nil, signature.attributes.isEmpty, signature.effectSpecifiers == nil,
                 signature.returnClause == nil, let parameters = signature.parameterClause
             else { return nil }
-            var names: [Swift.String] = []
+            var names: [Swift::String] = []
             switch parameters {
             case .simpleInput(let list):
                 names = list.map(\.name.text)
@@ -116,7 +251,13 @@ extension Rule.Source.Iteration {
         guard returns.refused == false else { return nil }
         body = Continuer().rewrite(Syntax(body)).as(CodeBlockItemListSyntax.self) ?? body
 
-        var sequence = base.trimmed.description
+        var unwrapped = base
+        if let tuple = base.as(TupleExprSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first,
+            only.label == nil
+        {
+            unwrapped = only.expression
+        }
+        var sequence = unwrapped.trimmed.description
         if sequence.contains("{") { sequence = "(" + sequence + ")" }
         var opening = closure.leftBrace
         if closure.signature != nil, body.first?.leadingTrivia.contains(where: \.isNewline) == true {
@@ -131,11 +272,11 @@ extension Rule.Source.Iteration {
     }
 }
 
-extension Rule.Source.Iteration {
+extension IdiomSequenceForEach {
     /// Whether a function call or a subscript is in the syntax.
     private final class Calls: SyntaxVisitor {
         var seen = false
-        func found(in node: Syntax) -> Swift.Bool {
+        func found(in node: Syntax) -> Swift::Bool {
             walk(node)
             return seen
         }
@@ -152,7 +293,7 @@ extension Rule.Source.Iteration {
     /// Whether an optional chain is in the syntax.
     private final class Chains: SyntaxVisitor {
         var seen = false
-        func found(in node: Syntax) -> Swift.Bool {
+        func found(in node: Syntax) -> Swift::Bool {
             walk(node)
             return seen
         }
@@ -164,9 +305,9 @@ extension Rule.Source.Iteration {
 
     /// Whether one of `names`, as closure arguments of the closure itself, is used; a nested closure's are its own.
     private final class Anonymous: SyntaxVisitor {
-        var names: Swift.Set<Swift.String> = []
+        var names: Swift::Set<Swift::String> = []
         var seen = false
-        func found(in node: Syntax, names: Swift.Set<Swift.String>) -> Swift.Bool {
+        func found(in node: Syntax, names: Swift::Set<Swift::String>) -> Swift::Bool {
             self.names = names
             seen = false
             walk(node)
@@ -181,8 +322,8 @@ extension Rule.Source.Iteration {
 
     /// Every identifier the syntax names.
     private final class Identifiers: SyntaxVisitor {
-        var names: Swift.Set<Swift.String> = []
-        func all(in node: Syntax) -> Swift.Set<Swift.String> {
+        var names: Swift::Set<Swift::String> = []
+        func all(in node: Syntax) -> Swift::Set<Swift::String> {
             walk(node)
             return names
         }
@@ -194,8 +335,8 @@ extension Rule.Source.Iteration {
 
     /// `$0` of the closure itself renamed `name`.
     private final class Renamer: SyntaxRewriter {
-        let name: Swift.String
-        init(name: Swift.String) {
+        let name: Swift::String
+        init(name: Swift::String) {
             self.name = name
             super.init(viewMode: .sourceAccurate)
         }

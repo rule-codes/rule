@@ -29,7 +29,7 @@ extension Rule.Source.Policy {
         ("OneVariableDeclarationPerLine", true),
         ("OnlyOneTrailingClosureArgument", false),
         ("OrderedImports", true),
-        ("ReplaceForEachWithForLoop", true),
+        ("ReplaceForEachWithForLoop", false),
         ("ReturnVoidInsteadOfEmptyTuple", true),
         ("UseEarlyExits", true),
         ("UseLetInEveryBoundCaseVariable", true),
