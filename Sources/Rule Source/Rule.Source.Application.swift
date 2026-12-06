@@ -9,7 +9,7 @@ public import Source_Measurement
 internal import Source_Profile
 import Source_Repair
 import Source_Swift_Format
-import Thread_Pool
+import Thread
 
 extension Rule.Source.Application {
     /// Applies what `Source.Repair` can to `subject`: the rewrite `swift-format`

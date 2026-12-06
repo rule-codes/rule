@@ -5,7 +5,7 @@ public import Rule_Source_Policy
 internal import Rule_Source_Profile
 public import Source_Profile
 public import Source_Repair
-import Thread_Pool
+import Thread
 
 extension Rule.Source.Application {
     public enum Executable: Sendable, Equatable {

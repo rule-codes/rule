@@ -11,7 +11,7 @@ import JSON
 import Kernel
 import Package_Manager
 import Process
-import Thread_Pool
+import Thread
 
 extension Rule.Application {
     /// `rule codes compose` — one package over a list of repositories, so that one `swift build` builds all of

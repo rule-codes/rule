@@ -2,7 +2,7 @@ import File_System
 import Rule_Model
 import Rule_Source_Policy
 import Source_Profile
-import Thread_Pool
+import Thread
 
 extension Rule.Source.Acquisition {
     func snapshot(

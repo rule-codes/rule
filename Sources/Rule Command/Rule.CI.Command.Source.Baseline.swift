@@ -9,7 +9,7 @@ import Rule_Source_Workspace
 import JSON
 import Process
 import Source_Report
-import Thread_Pool
+import Thread
 
 extension Rule.CI.Command.Source {
     /// The commit a measured commit is compared with, and its counts.

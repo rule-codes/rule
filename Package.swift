@@ -286,7 +286,7 @@ let package = Package(
                 .target(name: "Source SwiftLint"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
-                .product(name: "Thread Pool", package: "thread"),
+                .product(name: "Thread", package: "thread"),
             ]
         ),
         .testTarget(
@@ -465,7 +465,7 @@ let package = Package(
                 .product(name: "Object Code", package: "object-code"),
                 .product(name: "Package Manager", package: "package-manager"),
                 .product(name: "Process", package: "process"),
-                .product(name: "Thread Pool", package: "thread"),
+                .product(name: "Thread", package: "thread"),
             ]
         ),
         .executableTarget(

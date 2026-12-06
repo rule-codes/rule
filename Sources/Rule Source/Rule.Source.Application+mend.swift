@@ -10,7 +10,7 @@ import Source_Linter
 public import Source_Measurement
 internal import Source_Profile
 import Source_Repair
-import Thread_Pool
+import Thread
 
 extension Rule.Source.Application {
     /// The SwiftLint rules whose own correction is not applied.

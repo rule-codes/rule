@@ -15,7 +15,7 @@ import JSON
 import Process
 import Source_Measurement
 import Source_Report
-import Thread_Pool
+import Thread
 
 extension Rule.Application {
     /// `rule codes lint` — the source lint of the package in the current
