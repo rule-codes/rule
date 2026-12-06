@@ -4,7 +4,7 @@ internal import SwiftSyntax
 extension Lint.Rule {
     public static let `unchecked call site` = Lint.Rule(
         id: "unchecked call site",
-        default: .warning,
+        default: .error,
         suppression: .next,
         controls: [
             .init(
@@ -76,15 +76,10 @@ internal let uncheckedCallSiteMessage: Swift::String =
     + "initializer's body that constructs that extension's own type. "
     + "Nor does a call that builds its own enclosing type's value anywhere in that "
     + "type's declaration or extensions: the type validates its parts itself. "
-    + "**Accept-as-warning** disposition (rule fires legitimately, leave the "
-    + "warning): a bottom-out spelled some other way — a private same-package "
-    + "factory function outside the type, or an init constructing a sibling type. Whether such a site is the sanctioned "
-    + "bottom-out is package-level knowledge, not syntax; the warning is the "
-    + "review signal. If this site is the typed-system "
-    + "bottom-out outside the recognized shape, "
-    + "escalate to supervisor and apply "
-    + "`// swift-linter:disable:next unchecked call site` with a "
-    + "`// REASON: <citation>` continuation."
+    + "The code changes: a bottom-out spelled some other way — a private same-package factory function "
+    + "outside the type, or an init constructing a sibling type — moves into the declaration or an extension of "
+    + "the type it constructs, where the construction is that type's own; anywhere else, use `.retag()` or "
+    + "`.map()`."
 
 internal func uncheckedIsExtensionInitBottomOut(
     call: FunctionCallExprSyntax,

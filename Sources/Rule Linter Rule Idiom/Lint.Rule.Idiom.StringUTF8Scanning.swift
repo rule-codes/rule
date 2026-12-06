@@ -4,7 +4,7 @@ internal import SwiftSyntax
 extension Lint.Rule {
     public static let `string utf8 scanning` = Lint.Rule(
         id: "string utf8 scanning",
-        default: .warning,
+        default: .error,
         suppression: .next,
         controls: [
             .init(
@@ -30,6 +30,23 @@ extension Lint.Rule {
                 source: "func printable(_ text: String) -> Bool { text.unicodeScalars.allSatisfy { $0.properties.generalCategory != .control } }",
                 path: "Sources/String Core/Printable.swift",
                 expectation: .clean
+            ),
+            .init(
+                id: "string utf8 scanning code point ranges",
+                source: "func encode(_ input: String) -> [Unicode.Scalar] { Array(input.unicodeScalars).filter { $0.value < 0x80 } }\n"
+                    + "func controls(_ text: String) -> Bool { for scalar in text.unicodeScalars { "
+                    + "if scalar.value <= 0x1F { return true } }; return false }\n"
+                    + "func valid(_ text: String, allowing allowed: (Unicode.Scalar) -> Bool) -> Bool { "
+                    + "var scalars = text.unicodeScalars.makeIterator(); while let scalar = scalars.next() { "
+                    + "guard allowed(scalar) else { return false } }; return true }",
+                path: "Sources/String Core/CodePoints.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "string utf8 scanning value beside a byte search",
+                source: "func scan(content: String) -> Int { _ = content.unicodeScalars.firstIndex(of: \"x\"); return count.value }",
+                path: "Sources/String Core/Count.swift",
+                expectation: .findings(1)
             ),
             .init(
                 id: "string utf8 scanning Foundation",
@@ -60,19 +77,11 @@ internal let idiomStringUTF8ScanningMessage: Swift::String =
     + "Use `.utf8` — byte-literal matching is O(n), no Unicode table "
     + "dependency, and the correct semantics for newline discovery, "
     + "substring search, percent decoding, path component splitting. "
-    + "**Accept-as-warning** disposition (rule fires legitimately, leave the "
-    + "warning): a specification whose algorithm is DEFINED over Unicode "
-    + "scalars / code points rather than bytes — e.g. RFC 3492 Punycode, "
-    + "whose encoding is specified in code points, or a Unicode "
-    + "normalization / case-mapping algorithm. `.unicodeScalars` is the "
-    + "correct view there; the warning is the review signal, not a defect. "
-    + "A read whose `for` loop body or closure predicate consults the "
-    + "scalar's `properties` (general category, case mapping) is that "
-    + "case and does NOT fire. "
-    + "Suppress a confirmed non-`String` receiver, or a spec-mandated "
-    + "scalar algorithm you have reviewed, with a "
-    + "`// swift-linter:disable:next string utf8 scanning` and `// REASON:` "
-    + "continuation naming the specification section."
+    + "An algorithm DEFINED over Unicode scalars / code points rather than bytes — e.g. RFC 3492 Punycode, "
+    + "or a Unicode normalization / case-mapping algorithm — is not reported: the declaration that reads the "
+    + "scalars names `Unicode.Scalar` in its signature, compares a scalar's `value` with a number, or consults "
+    + "its `properties`. "
+    + "The code changes: scan `.utf8`; a code-point algorithm takes or returns `Unicode.Scalar` values."
 
 private let idiomFoundationModuleFamily: Swift::Set<Swift::String> = [
     "Foundation",
@@ -116,7 +125,7 @@ internal final class IdiomStringUTF8ScanningVisitor: SyntaxVisitor {
         {
             return .visitChildren
         }
-        if idiomScalarReadConsultsProperties(node) {
+        if idiomScalarReadConsultsProperties(node) || idiomDeclarationWorksInCodePoints(Syntax(node)) {
             return .visitChildren
         }
         let location = converter.location(
@@ -157,5 +166,62 @@ internal func idiomScalarReadConsultsProperties(_ node: MemberAccessExprSyntax) 
             token.tokenKind == .identifier("properties")
                 && token.parent?.parent?.is(MemberAccessExprSyntax.self) == true
         }
+    }
+}
+
+/// The function-like declaration around `node` works in code points: its signature names `Unicode.Scalar`, or its
+/// body compares a scalar's `value` with a number or consults a scalar's `properties`.
+internal func idiomDeclarationWorksInCodePoints(_ node: Syntax) -> Swift::Bool {
+    var current: Syntax? = node.parent
+    var declaration: Syntax?
+    var signature: Syntax?
+    while let candidate = current {
+        if let function = candidate.as(FunctionDeclSyntax.self) {
+            declaration = candidate
+            signature = Syntax(function.signature)
+            break
+        }
+        if let initializer = candidate.as(InitializerDeclSyntax.self) {
+            declaration = candidate
+            signature = Syntax(initializer.signature)
+            break
+        }
+        if let subscriptDecl = candidate.as(SubscriptDeclSyntax.self) {
+            declaration = candidate
+            signature = Syntax(subscriptDecl.parameterClause)
+            break
+        }
+        if candidate.is(AccessorDeclSyntax.self) || candidate.is(AccessorBlockSyntax.self)
+            || candidate.is(DeinitializerDeclSyntax.self)
+        {
+            declaration = candidate
+            break
+        }
+        current = candidate.parent
+    }
+    guard let declaration else { return false }
+    if let signature, signature.trimmedDescription.contains("Unicode.Scalar") { return true }
+    return declaration.tokens(viewMode: .sourceAccurate).contains { token in
+        guard token.parent?.parent?.is(MemberAccessExprSyntax.self) == true else { return false }
+        if token.tokenKind == .identifier("properties") { return true }
+        guard token.tokenKind == .identifier("value") else { return false }
+        var around: Syntax? = token.parent?.parent?.parent
+        while let candidate = around, !candidate.is(CodeBlockItemSyntax.self), !candidate.is(ConditionElementSyntax.self) {
+            if let sequence = candidate.as(SequenceExprSyntax.self) {
+                return sequence.elements.contains { $0.is(IntegerLiteralExprSyntax.self) }
+                    || sequence.tokens(viewMode: .sourceAccurate).contains {
+                        if case .integerLiteral = $0.tokenKind { return true }
+                        return false
+                    }
+            }
+            if let call = candidate.as(FunctionCallExprSyntax.self) {
+                return call.calledExpression.tokens(viewMode: .sourceAccurate).contains {
+                    if case .integerLiteral = $0.tokenKind { return true }
+                    return false
+                }
+            }
+            around = candidate.parent
+        }
+        return false
     }
 }

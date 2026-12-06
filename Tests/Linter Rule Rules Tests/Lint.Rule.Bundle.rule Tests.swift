@@ -376,6 +376,11 @@ extension `Lint Rule Bundle rule Tests`.`Severity` {
         #expect(`Lint Rule Bundle rule Tests`.effectiveSeverity(of: id) == .error)
     }
 
+    @Test(arguments: ["raw value access", "string utf8 scanning", "unchecked call site"])
+    func `rules whose findings the code meets are errors`(id: Swift::String) {
+        #expect(`Lint Rule Bundle rule Tests`.effectiveSeverity(of: id) == .error)
+    }
+
     @Test
     func `lifecycle typealias review stays a note`() {
         #expect(`Lint Rule Bundle rule Tests`.effectiveSeverity(of: "lifecycle typealias review") == .note)
