@@ -278,6 +278,24 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Round Trip` {
     }
 
     @Test
+    func `in a file under nested compiler conditions the extension goes inside the innermost block`() {
+        let source = """
+            #if CloudKit
+                #if canImport(CloudKit)
+                    struct Foo {
+                        var x = 1
+                        func doubled() -> Int { x * 2 }
+                    }
+                #endif
+            #endif
+            """
+        `Lint.Rule Tests`.`minimal type body fix Tests`.roundTrips(source)
+        let output = `Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source)
+        #expect(output?.hasSuffix("}\n    #endif\n#endif") == true)
+        #expect(output?.contains("extension Foo {") == true)
+    }
+
+    @Test
     func `the extension of a type in an @available extension states that availability`() {
         let source = """
             @available(macOS 15, *)

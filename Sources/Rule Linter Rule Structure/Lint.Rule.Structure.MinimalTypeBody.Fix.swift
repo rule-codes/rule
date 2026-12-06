@@ -15,12 +15,18 @@ internal func structureMinimalTypeBodyFixed(
 }
 
 /// Whether `block` is a top-level `#if` with one branch of statements: the form of a file that is under one compiler
-/// condition as a whole. An extension made for a type in it goes to the end of that branch.
+/// condition as a whole, or under several nested so (`#if Trait` around `#if canImport(…)`). An extension made for a
+/// type in it goes to the end of the innermost branch, under every condition.
 internal func structureMinimalTypeBodyIsFileCondition(_ block: IfConfigDeclSyntax) -> Swift::Bool {
     guard block.clauses.count == 1, let clause = block.clauses.first, clause.condition != nil,
         case .statements? = clause.elements
     else { return false }
-    return block.parent?.parent?.parent?.is(SourceFileSyntax.self) == true
+    let container = block.parent?.parent?.parent
+    if container?.is(SourceFileSyntax.self) == true { return true }
+    guard container?.is(IfConfigClauseSyntax.self) == true,
+        let outer = container?.parent?.parent?.as(IfConfigDeclSyntax.self)
+    else { return false }
+    return structureMinimalTypeBodyIsFileCondition(outer)
 }
 
 internal func structureMinimalTypeBodyIsFixEligible(_ node: Syntax) -> Swift::Bool {
