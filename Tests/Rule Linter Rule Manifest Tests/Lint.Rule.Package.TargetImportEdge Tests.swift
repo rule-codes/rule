@@ -293,6 +293,30 @@ extension `target import edge Tests`.Exemption {
     }
 
     @Test
+    func `each C library module is exempt`() throws {
+        let fixture = try `target import edge Tests`.Fixture(
+            manifest: `target import edge Tests`.manifest(
+                targets: """
+                    .target(name: "A"),
+                    """
+            ),
+            files: [
+                "Sources/A/File.swift": """
+                #if canImport(Glibc)
+                    internal import Glibc
+                #elseif canImport(Musl)
+                    internal import Musl
+                #elseif canImport(Bionic)
+                    internal import Bionic
+                #endif
+                """
+            ]
+        )
+        defer { fixture.tearDown() }
+        #expect(try fixture.findings().isEmpty)
+    }
+
+    @Test
     func `SDK frameworks and Foundation's Linux modules are exempt`() throws {
         let fixture = try `target import edge Tests`.Fixture(
             manifest: `target import edge Tests`.manifest(

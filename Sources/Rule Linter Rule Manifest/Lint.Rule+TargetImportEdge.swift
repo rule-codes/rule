@@ -33,7 +33,7 @@ extension Lint.Rule {
 
 package let packageTargetImportEdgeToolchainModules: Swift::Set<Swift::String> = [
     "Swift", "Testing", "XCTest", "Foundation", "FoundationEssentials",
-    "Dispatch", "os", "Darwin", "Glibc", "Musl", "WinSDK", "Android",
+    "Dispatch", "os", "Darwin", "Glibc", "Musl", "Bionic", "WinSDK", "Android",
     "Observation", "Synchronization", "Builtin", "CRT", "ucrt",
     "SwiftShims", "DistributedActors", "Distributed", "RegexBuilder",
     "StringProcessing", "CoreFoundation", "ObjectiveC", "simd", "Accelerate",
