@@ -12,11 +12,13 @@ extension Rule.Application {
         public var build: Swift.String
         public var lines: Swift.Bool
         public var all: Swift.Bool
+        public var check: Swift.Bool
 
-        public init(build: Swift.String = ".build", lines: Swift.Bool = false, all: Swift.Bool = false) {
+        public init(build: Swift.String = ".build", lines: Swift.Bool = false, all: Swift.Bool = false, check: Swift.Bool = false) {
             self.build = build
             self.lines = lines
             self.all = all
+            self.check = check
         }
     }
 }
@@ -34,6 +36,13 @@ extension Rule.Application.Allocations {
                 call; --lines adds each function that can allocate with the source lines of those calls, and --all \
                 prints the count of every package of the build. The verdicts are rule-codes/object-code's. The exit \
                 status is 0, or 2 when the objects could not be read.
+
+                --check is the no-allocations check of a package instead (rule-codes/Issues#113): it finds the \
+                counted suites under Tests (a file guarded by `!DEBUG` that calls `Allocation.Count.measure`), \
+                builds the tests in release, runs those suites with swift-testing's error backtraces off, and \
+                passes when counted tests ran and every count held. Its exit status is 0 on a pass, 1 on a fail \
+                (no counted suite, a failed build, a failed count, or no counted test ran) and 2 when it could not \
+                run.
                 """
         )
     }
@@ -56,12 +65,23 @@ extension Rule.Application.Allocations {
                 name: .long(.literal("all")),
                 help: .init(abstract: "Print the count of every package of the build.")
             )
+            Command::Command.Flag(
+                \.check,
+                name: .long(.literal("check")),
+                help: .init(abstract: "Run the package's counted suites in a release build, and pass when every count held.")
+            )
         }
     }
 
     public mutating func run() async throws(Rule_Model::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule_Model::Rule.Error) {
+            if check {
+                let verdict = try await verdict()
+                print(verdict.line)
+                if case .pass = verdict { code = 0 } else { code = 1 }
+                Process.Exit.normal(code)
+            }
             try report()
             code = 0
         } catch {
