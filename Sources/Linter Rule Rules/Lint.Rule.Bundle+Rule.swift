@@ -19,7 +19,7 @@ internal import Rule_Linter_Rule_Throws
 internal import Rule_Linter_Rule_Try
 internal import Rule_Linter_Rule_Unchecked
 public import Lint
-internal import Linter_Rules
+internal import Linter_Rule
 
 extension Lint.Rule.Bundle {
     public static let rule: [Lint.Rule.Configuration] =

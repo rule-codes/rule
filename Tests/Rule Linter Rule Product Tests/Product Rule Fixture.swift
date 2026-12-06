@@ -1,5 +1,5 @@
 import Lint
-import Linter_Rules_Test_Support
+import Linter_Rule_Test_Support
 
 extension Lint.Rule {
     /// The findings of this rule on `source` at `path`.
