@@ -209,3 +209,30 @@ extension `Lint.Rule Tests`.`zero or one literal Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 }
+
+extension `Lint.Rule Tests`.`zero or one literal Tests`.Integration {
+    static func repaired(_ source: Swift::String) -> Swift::String? {
+        let proposal = Lint.Rule.`zero or one literal`.repair(Lint.Source.parsed(from: source, file: "test.swift"))
+        guard case .edits(let edits) = proposal, case .rewrite(_, let contents) = edits.first else { return nil }
+        return contents
+    }
+
+    @Test
+    func `the repair writes the accessor on the type the call spelled`() {
+        #expect(
+            Self.repaired("let a = Cardinal(0)\nlet b = f(Cardinal.init(1), Cardinal(2))\n")
+                == "let a = Cardinal.zero\nlet b = f(Cardinal.one, Cardinal(2))\n"
+        )
+        #expect(
+            Self.repaired("let c = Cardinal_Primitives.Cardinal(1) + n\n")
+                == "let c = Cardinal_Primitives.Cardinal.one + n\n"
+        )
+        let repaired = Self.repaired("let a = Cardinal(0)\n") ?? ""
+        #expect(`Lint.Rule Tests`.`zero or one literal Tests`.findings(in: repaired).isEmpty)
+    }
+
+    @Test
+    func `the repair leaves every other call alone`() {
+        #expect(Self.repaired("let a = Cardinal(2)\nlet b = Ordinal(0)\nlet c = Cardinal(count: 0)\n") == nil)
+    }
+}

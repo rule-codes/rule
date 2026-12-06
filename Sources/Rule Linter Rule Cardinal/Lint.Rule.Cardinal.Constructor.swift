@@ -35,8 +35,40 @@ extension Lint.Rule {
             )
             visitor.walk(source.tree)
             return visitor.matches
+        },
+        repair: { source in
+            if Lint.Brand.owned(["Cardinal"], in: source) { return .unchanged }
+            let rewriter = CardinalConstructorRewriter(viewMode: .sourceAccurate)
+            let rewritten = rewriter.visit(source.tree)
+            guard rewriter.changed else { return .unchanged }
+            return .edits([.rewrite(path: source.path, contents: rewritten.description)])
         }
     )
+}
+
+/// Each `Cardinal(0)` and `Cardinal(1)` as `Cardinal.zero` and `Cardinal.one`, the type spelled as the call spelled it:
+/// the type stays written, so what the expression's type is inferred to be does not change.
+internal final class CardinalConstructorRewriter: SyntaxRewriter {
+    var changed: Swift::Bool = false
+
+    override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax {
+        let visited = super.visit(node)
+        guard let call = visited.as(FunctionCallExprSyntax.self),
+            let accessor = CardinalConstructorVisitor.accessor(of: call)
+        else { return visited }
+        var type = call.calledExpression
+        if let member = type.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "init",
+            let base = member.base
+        {
+            type = base
+        }
+        changed = true
+        return ExprSyntax(
+            MemberAccessExprSyntax(base: type.trimmed, name: .identifier(accessor))
+                .with(\.leadingTrivia, call.leadingTrivia)
+                .with(\.trailingTrivia, call.trailingTrivia)
+        )
+    }
 }
 
 @usableFromInline
@@ -61,20 +93,21 @@ internal final class CardinalConstructorVisitor: SyntaxVisitor {
         super.init(viewMode: .sourceAccurate)
     }
 
+    /// `zero` or `one` for a call `Cardinal(0)` or `Cardinal(1)`; `nil` for any other call.
+    static func accessor(of node: FunctionCallExprSyntax) -> Swift::String? {
+        guard calleeTypeName(node.calledExpression) == "Cardinal", node.trailingClosure == nil,
+            node.arguments.count == 1, let argument = node.arguments.first, argument.label == nil,
+            let literal = argument.expression.as(IntegerLiteralExprSyntax.self)
+        else { return nil }
+        switch literal.literal.text {
+        case "0": return "zero"
+        case "1": return "one"
+        default: return nil
+        }
+    }
+
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard Self.calleeTypeName(node.calledExpression) == "Cardinal" else {
-            return .visitChildren
-        }
-        guard node.arguments.count == 1, let arg = node.arguments.first else {
-            return .visitChildren
-        }
-        guard arg.label == nil else { return .visitChildren }
-        guard let lit = arg.expression.as(IntegerLiteralExprSyntax.self) else {
-            return .visitChildren
-        }
-        guard lit.literal.text == "0" || lit.literal.text == "1" else {
-            return .visitChildren
-        }
+        guard Self.accessor(of: node) != nil else { return .visitChildren }
         guard let token = node.calledExpression.firstToken(viewMode: .sourceAccurate) else {
             return .visitChildren
         }
