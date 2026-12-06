@@ -39,6 +39,11 @@ extension `Rule.Repository.Policy.Deviation metadata` {
         #expect(Rule.Layer(name: deviation.layer) == .molecules)
     }
 
+    @Test func `a repository states its ci, and a comment after it is not read`() {
+        let deviation = Rule.Repository.Policy.Deviation(metadata: "ci: per-issue # its own workflow runs the issues\n")
+        #expect(deviation.ci == "per-issue")
+    }
+
     @Test func `an absent layer reads as empty and names no layer`() {
         let deviation = Rule.Repository.Policy.Deviation(metadata: "platforms: linux\n")
         #expect(deviation.layer == "")

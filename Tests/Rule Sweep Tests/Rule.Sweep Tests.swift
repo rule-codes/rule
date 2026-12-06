@@ -113,6 +113,14 @@ import Testing
         #expect(String(line["first_unmeasured"]) == "swift-format: tool not found")
     }
 
+    @Test func `an excepted repository is unmeasured with why, and keeps the status of its repository rules`() {
+        let line = Rule.Sweep.Lint.excepted(name: "issues", sha: "0a", detail: "excepted: per-issue", package: 1, packageFirst: "x")
+        #expect(line["measured"] == .bool(false))
+        #expect(line["findings"].isNull)
+        #expect(line["first_unmeasured"] == .string("excepted: per-issue"))
+        #expect(line["package_status"] == .number(1))
+    }
+
     @Test func `the xUnit reading counts each module's test cases, failures and longest case`() {
         let report = """
             <testsuites><testsuite name="All">

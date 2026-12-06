@@ -6,6 +6,7 @@ import Package_Manager
 import Process
 import Rule_Composition
 public import Rule_Model
+import Rule_Repository_Policy
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
@@ -84,6 +85,19 @@ extension Rule.Application.Sweep.Lint {
             }
             let root = "\(fleet)/\(name)"
             let repository = "\(Rule.organization)/\(name)"
+            if Rule_Model::Rule.Repository.Policy.Deviation.read(root: root).ci == "per-issue" {
+                let package = try await Self.run([rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root])
+                try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).package.txt")
+                let detail = "excepted: its metadata states ci: per-issue, reproducers its own workflow runs one by one"
+                let line = Rule_Model::Rule.Sweep.Lint.excepted(
+                    name: name, sha: sha, detail: detail, package: package.code, packageFirst: Self.first(package.out + package.err)
+                )
+                lines += line.serialize() + "\n"
+                try Rule.Application.Compose.write(lines, at: out)
+                print("\(name): \(detail); package \(package.code)")
+                Rule.Application.Sweep.remove(root)
+                continue
+            }
             let t0 = Swift.ContinuousClock.now
             let source = try await Self.run(
                 [rule, "codes", "ci", "--", "source", "--repository", repository, "--revision", sha, "--root", root, "--exit-policy", "advisory"]

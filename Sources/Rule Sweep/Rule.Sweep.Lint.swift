@@ -147,6 +147,22 @@ extension Rule.Sweep.Lint {
         ])
     }
 
+    /// The line for a repository whose source the sweep does not lint, in the shape `census record` reads: every tool
+    /// unmeasured, with why, and the exit status of the repository rules, which still run.
+    public static func excepted(
+        name: Swift.String,
+        sha: Swift.String,
+        detail: Swift.String,
+        package: Swift.Int,
+        packageFirst: Swift.String
+    ) -> JSON {
+        .object([
+            ("name", .string(name)), ("sha", .string(sha)), ("measured", .bool(false)), ("detail", .string(detail)),
+            ("first_unmeasured", .string(detail)), ("package_status", .number(package)),
+            ("package_first", .string(Swift.String(packageFirst.prefix(300)))),
+        ])
+    }
+
     /// The line for a repository that could not be fetched.
     public static func unfetched(name: Swift.String, sha: Swift.String) -> JSON {
         .object([("name", .string(name)), ("sha", .string(sha)), ("measured", .bool(false)), ("detail", .string("not fetched"))])

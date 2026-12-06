@@ -15,6 +15,9 @@ extension Rule.Repository.Policy {
         /// `visibility:` as written; empty when absent. A repository that is not public states `visibility: private`,
         /// and the licence rules read nothing there (rule-codes/rule#47).
         public let visibility: Swift.String
+        /// `ci:` as written; empty when absent. A repository of reproducers that its own workflow runs one by one
+        /// states `ci: per-issue`: it is not one package, and the sweep does not lint its source.
+        public let ci: Swift.String
 
         public init(
             platforms: Swift.String = "",
@@ -22,7 +25,8 @@ extension Rule.Repository.Policy {
             timeout: Swift.String = "",
             layer: Swift.String = "",
             kind: Swift.String = "",
-            visibility: Swift.String = ""
+            visibility: Swift.String = "",
+            ci: Swift.String = ""
         ) {
             self.platforms = platforms
             self.embeddedTarget = embeddedTarget
@@ -30,6 +34,7 @@ extension Rule.Repository.Policy {
             self.layer = layer
             self.kind = kind
             self.visibility = visibility
+            self.ci = ci
         }
 
         /// Whether the repository is public: it does not state `visibility: private`.
@@ -63,7 +68,8 @@ extension Rule.Repository.Policy.Deviation {
             timeout: values["timeout-minutes"] ?? "",
             layer: values["layer"] ?? "",
             kind: values["class"] ?? "",
-            visibility: values["visibility"] ?? ""
+            visibility: values["visibility"] ?? "",
+            ci: values["ci"] ?? ""
         )
     }
 }
