@@ -90,6 +90,20 @@ private func architectureTopLevelTypeOwnerControls(
             expectation: .clean
         ),
         .init(
+            id: "top level type owner typealias of its own able protocol",
+            source: "public enum \(owner) { public protocol `Protocol` {} }\n"
+                + "public typealias \(owner)able = \(owner).`Protocol`",
+            path: "\(root)/Sources/\(target)/\(owner).swift",
+            expectation: .clean
+        ),
+        .init(
+            id: "top level type owner typealias of its own protocol by another name",
+            source: "public enum \(owner) { public protocol `Protocol` {} }\n"
+                + "public typealias Zebraable = \(owner).`Protocol`",
+            path: "\(root)/Sources/\(target)/\(owner).swift",
+            expectation: .findings(1)
+        ),
+        .init(
             id: "top level type owner internal type",
             source: "struct Zebra {}",
             path: "\(root)/Sources/\(target)/Zebra.swift",
@@ -149,26 +163,45 @@ private func architectureTopLevelTypeOwnerAllows(
     return false
 }
 
+/// The names of `type` from the outermost in, without backticks: `Initialization.Protocol` for
+/// ``Initialization.`Protocol` ``; `nil` when `type` is not a plain path of names.
+private func architectureTopLevelTypeOwnerPath(of type: TypeSyntax) -> [Swift::String]? {
+    var path: [Swift::String] = []
+    var current: TypeSyntax? = type
+    while let node = current {
+        if let member = node.as(MemberTypeSyntax.self) {
+            path.insert(member.name.text.filter { $0 != "`" }, at: 0)
+            current = member.baseType
+        } else if let identifier = node.as(IdentifierTypeSyntax.self) {
+            path.insert(identifier.name.text.filter { $0 != "`" }, at: 0)
+            current = nil
+        } else {
+            return nil
+        }
+    }
+    return path
+}
+
 /// Whether `type`, the value of a typealias, is the package's own type: `typealias DNS = DomainNameSystem` in the
 /// package named for `DomainNameSystem` re-exports its own path.
 private func architectureTopLevelTypeOwnerReexportsOwnPath(
     _ type: TypeSyntax,
     package: Swift::String
 ) -> Swift::Bool {
-    var path: [Swift::String] = []
-    var current: TypeSyntax? = type
-    while let node = current {
-        if let member = node.as(MemberTypeSyntax.self) {
-            path.insert(member.name.text, at: 0)
-            current = member.baseType
-        } else if let identifier = node.as(IdentifierTypeSyntax.self) {
-            path.insert(identifier.name.text, at: 0)
-            current = nil
-        } else {
-            return false
-        }
-    }
+    guard let path = architectureTopLevelTypeOwnerPath(of: type) else { return false }
     return Package.Concept(type: path) == manifestConcept(of: Package.Name(_unchecked: package))
+}
+
+/// Whether `type`, the value of a typealias, is the nested `Protocol` of the package's own type: a typealias of it
+/// names a protocol, and is judged as the protocol it names (`typealias Initiable = Initialization.Protocol`).
+private func architectureTopLevelTypeOwnerNamesOwnProtocol(
+    _ type: TypeSyntax,
+    package: Swift::String
+) -> Swift::Bool {
+    guard let path = architectureTopLevelTypeOwnerPath(of: type), path.count > 1, path.last == "Protocol" else {
+        return false
+    }
+    return Package.Concept(type: Swift::Array(path.dropLast())) == manifestConcept(of: Package.Name(_unchecked: package))
 }
 
 internal final class ArchitectureTopLevelTypeOwnerVisitor: SyntaxVisitor {
@@ -221,7 +254,10 @@ internal final class ArchitectureTopLevelTypeOwnerVisitor: SyntaxVisitor {
                 } else if let node = decl.as(TypeAliasDeclSyntax.self),
                     !architectureTopLevelTypeOwnerReexportsOwnPath(node.initializer.value, package: package)
                 {
-                    (node.name, node.modifiers, false)
+                    (
+                        node.name, node.modifiers,
+                        architectureTopLevelTypeOwnerNamesOwnProtocol(node.initializer.value, package: package)
+                    )
                 } else {
                     nil
                 }

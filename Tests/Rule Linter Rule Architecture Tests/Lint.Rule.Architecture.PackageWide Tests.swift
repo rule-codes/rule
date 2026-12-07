@@ -230,6 +230,22 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
     }
 
     @Test
+    func `a top-level typealias of the package's nested protocol is allowed under its -able name`() {
+        let initialization = Rule.Repository.Coordinate(name: "initialization", layer: .atoms)
+        let file = "/workspace/initialization/Sources/Initialization/Initiable.swift"
+        let rule = Lint.Rule.`top level type owner`(in: initialization)
+        let allowed = "public typealias Initiable = Initialization.`Protocol`"
+        #expect(rule.observe(Lint.Source.parsed(from: allowed, file: file), .warning).findings.isEmpty)
+        let elsewhere = "public typealias Zebraable = Initialization.`Protocol`"
+        #expect(rule.observe(Lint.Source.parsed(from: elsewhere, file: file), .warning).findings.count == 1)
+        let foreign = "public typealias Initiable = Zebra.`Protocol`"
+        #expect(rule.observe(Lint.Source.parsed(from: foreign, file: file), .warning).findings.count == 1)
+        for outcome in rule.outcomes() {
+            #expect(outcome.holds, "\(initialization.name): \(outcome)")
+        }
+    }
+
+    @Test
     func `a package named for a publisher's domain declares the publisher's namespace`() {
         let vendor = Rule.Repository.Coordinate(name: "openai-com-chat-completions", layer: .standards)
         let file = "/workspace/openai-com-chat-completions/Sources/OpenAI Chat Completions/OpenAI.swift"
