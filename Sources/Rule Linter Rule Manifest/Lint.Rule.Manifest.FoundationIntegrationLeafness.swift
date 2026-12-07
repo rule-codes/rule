@@ -278,7 +278,12 @@ internal final class ManifestFoundationIntegrationLeafnessVisitor: SyntaxVisitor
             let location = converter.location(for: target.position)
             matches.append(
                 Diagnostic.Record(
-                    location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                    location: Source.Location(
+                        fileID: source.name.id,
+                        filePath: source.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
                     severity: severity,
                     identifier: "foundation integration leaf target",
                     message: manifestFoundationIntegrationLeafnessMessage
@@ -323,8 +328,10 @@ private func manifestFoundationIntegrationDependency(
                 )
             else { return (false, nil) }
             return (true, name)
+
         case "product", "plugin":
             return (true, nil)
+
         default:
             break
         }

@@ -90,7 +90,11 @@ extension Rule.Application.Sweep.Lint {
                 try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).package.txt")
                 let detail = "excepted: its metadata states ci: per-issue, reproducers its own workflow runs one by one"
                 let line = Rule_Model::Rule.Sweep.Lint.excepted(
-                    name: name, sha: sha, detail: detail, package: package.code, packageFirst: Self.first(package.out + package.err)
+                    name: name,
+                    sha: sha,
+                    detail: detail,
+                    package: package.code,
+                    packageFirst: Self.first(package.out + package.err)
                 )
                 lines += line.serialize() + "\n"
                 try Rule.Application.Compose.write(lines, at: out)

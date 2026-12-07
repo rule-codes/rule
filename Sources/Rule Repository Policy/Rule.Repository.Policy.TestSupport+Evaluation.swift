@@ -1,5 +1,5 @@
-public import Rule_Model
 public import Package_Manager
+public import Rule_Model
 
 extension Rule.Repository.Policy.TestSupport {
     public static func findings(

@@ -177,6 +177,7 @@ extension Rule.Source.Application {
             switch measurement.verdict {
             case .clean, .notRequested: findings = []
             case .findings(let found): findings = found
+
             case .unmeasured(let reasons):
                 throw .process("swift-linter did not measure the staged repair: \(Self.reasons(reasons))")
             }
@@ -240,6 +241,7 @@ extension Rule.Source.Application {
                     refused.insert(identity)
                     declined[file] = "the repair of '\(evidence.rule.token)' cannot be applied: \(reason)"
                     continue
+
                 case .success(let staged): changes = staged
                 }
                 guard touched.isDisjoint(with: changes.keys) else { continue }

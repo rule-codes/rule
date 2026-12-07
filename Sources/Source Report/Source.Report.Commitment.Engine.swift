@@ -10,7 +10,7 @@ extension Source.Report.Commitment {
             controlPolicy: ControlPolicy = .required
         ) {
             self.id = id
-            self.artifactKinds = artifactKinds.sorted { $0.rawValue < $1.rawValue }
+            self.artifactKinds = artifactKinds.sorted()
             self.controlPolicy = controlPolicy
         }
 

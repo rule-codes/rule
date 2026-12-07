@@ -91,7 +91,6 @@ extension Rule.CI.Validation {
             "Pre-implementation", "Namespace-reservation", "Unnecessary", "Archived",
         ]
 
-
         /// Internal rule-ID citations — `[README-017]`,
         /// `[PLAT-ARCH-008e]` — as the retired `FORBIDDEN_RULE_ID` spelled
         /// them. The curated first segment separates an internal ID from
@@ -254,9 +253,19 @@ extension Rule.CI.Validation.Readme {
         return lines
     }
 
-    /// The first `limit` code points, as Python's `[:n]` slices.
+    /// The first `limit` code points, as Python's `[:n]` slices: a code point starts at every UTF-8 byte that is
+    /// not a continuation byte (10xxxxxx).
     static func prefix(_ text: some StringProtocol, _ limit: Int) -> String {
-        String(String.UnicodeScalarView(text.unicodeScalars.prefix(limit)))
+        var starts = 0
+        var end = text.utf8.endIndex
+        for index in text.utf8.indices where text.utf8[index] & 0xC0 != 0x80 {
+            if starts == limit {
+                end = index
+                break
+            }
+            starts += 1
+        }
+        return String(decoding: text.utf8[..<end], as: UTF8.self)
     }
 
     static func universal(

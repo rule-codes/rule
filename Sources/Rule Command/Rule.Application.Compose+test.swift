@@ -1,12 +1,12 @@
 import Either
 import File_System
 import Git
-import Rule_Composition
-public import Rule_Model
 import JSON
 import Kernel
 import Package_Manager
 import Process
+import Rule_Composition
+public import Rule_Model
 
 extension Rule.Application.Compose {
     /// The platform a result names when `--platform` names none.
@@ -39,7 +39,12 @@ extension Rule.Application.Compose {
         func say(_ member: Rule_Model::Rule.Composition.Member, _ state: Rule_Model::Rule.Composition.Result.State, _ detail: Swift.String, tests: Swift.Int? = nil) {
             guard results["\(member.name)"] == nil, tested.isEmpty || tested.contains("\(member.name)") else { return }
             results["\(member.name)"] = .init(
-                name: member.name, sha: Self.sha(of: member), platform: platform, state: state, detail: detail, tests: tests
+                name: member.name,
+                sha: Self.sha(of: member),
+                platform: platform,
+                state: state,
+                detail: detail,
+                tests: tests
             )
         }
         func ordered() -> [Rule_Model::Rule.Composition.Result] {
@@ -67,8 +72,10 @@ extension Rule.Application.Compose {
             switch run.status {
             case .exited(code: 0) where !Rule_Model::Rule.Composition.Log.failed(in: run.text):
                 say(member, .green, "its tests pass", tests: count)
+
             case .signaled(signal: 9):
                 say(member, .red, "its tests did not end within \(seconds) s", tests: count)
+
             default:
                 let failure = Rule_Model::Rule.Composition.Log.failure(in: run.text) ?? "swift test ended with \(run.status)"
                 say(member, .red, "a test fails: \(failure)", tests: count)
@@ -289,7 +296,7 @@ extension Rule.Application.Compose {
     /// The commit of a member's checkout, or empty when it is not a Git checkout.
     static func sha(of member: Rule_Model::Rule.Composition.Member) -> Swift.String {
         do throws(Git.Client.Error) {
-            return try Git.Client().head(at: member.checkout.path).rawValue
+            return try Git.Client().head(at: member.checkout.path).description
         } catch {
             return ""
         }

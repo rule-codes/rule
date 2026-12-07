@@ -1,10 +1,10 @@
 import Async_Fanout
 import File_System
 import Git
+import JSON
 import Rule_Composition
 public import Rule_Model
 import Rule_Sweep
-import JSON
 
 extension Rule.Application.Sweep {
     /// The JSON a file of the work directory holds.

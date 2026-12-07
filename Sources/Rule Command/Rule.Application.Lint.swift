@@ -3,16 +3,16 @@ import Console
 import Diagnostic
 import Environment
 import File_System
-import GitHub
 import Git
+import GitHub
+import JSON
+import Process
 import Rule_CI_Model
 public import Rule_Model
 import Rule_Repository_Policy
 import Rule_Source
 import Rule_Source_Policy
 import Rule_Source_Workspace
-import JSON
-import Process
 import Source_Measurement
 import Source_Report
 import Thread
@@ -129,7 +129,7 @@ extension Rule.Application.Lint {
         let uncommitted: Swift.Bool
         do throws(Git.Client.Error) {
             remote = try git.remote("origin", at: root)
-            revision = try git.head(at: root).rawValue
+            revision = try git.head(at: root).description
             uncommitted = try !git.status(at: root).isEmpty
         } catch {
             throw .repository("cannot read the Git checkout at \(root): \(error)")

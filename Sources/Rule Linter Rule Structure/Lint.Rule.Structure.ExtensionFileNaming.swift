@@ -1,5 +1,5 @@
-internal import Rule_Linter_Rule_Manifest
 public import Lint
+internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -142,7 +142,12 @@ private func structureExtensionFileNamingFindings(
     func record(_ message: Swift::String) -> [Diagnostic.Record] {
         [
             Diagnostic.Record(
-                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                location: Source.Location(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
                 severity: severity,
                 identifier: "extension file naming",
                 message: message
@@ -153,16 +158,21 @@ private func structureExtensionFileNamingFindings(
     switch structureExtensionFileNamingVerdict(basename: basename, extensions: collector.extensions) {
     case .lawful:
         return []
+
     case .mixed(let bases):
         return record(structureExtensionFileNamingMixedBaseMessage(basename: basename, bases: bases))
+
     case .standardConformance(let base):
         return record(structureExtensionFileNamingStdlibConformanceMessage(basename: basename, base: base))
+
     case .conformance(let base, let conformance):
         return record(
             structureExtensionFileNamingConformanceMessage(basename: basename, base: base, conformance: conformance)
         )
+
     case .discriminator(let base):
         return record(structureExtensionFileNamingWhereMessage(basename: basename, base: base))
+
     case .ownFile(let base):
         return record(structureExtensionFileNamingOwnFileMessage(basename: basename, base: base))
     }

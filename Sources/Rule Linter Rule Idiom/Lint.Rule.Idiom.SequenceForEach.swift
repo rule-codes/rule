@@ -124,7 +124,7 @@ internal final class IdiomSequenceForEachVisitor: SyntaxVisitor {
         let location = converter.location(for: expression.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location.init(
+                location: Source.Location(
                     fileID: source.name.id,
                     filePath: source.name.path,
                     line: Text.Line.Number(UInt(location.line)),
@@ -221,6 +221,7 @@ extension IdiomSequenceForEach {
             switch parameters {
             case .simpleInput(let list):
                 names = list.map(\.name.text)
+
             case .parameterClause(let clause):
                 for parameter in clause.parameters {
                     guard parameter.type == nil, parameter.secondName == nil, parameter.ellipsis == nil else {

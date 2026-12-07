@@ -1,6 +1,6 @@
 public import GitHub
-public import Rule_Model
 public import Package_Manager
+public import Rule_Model
 
 extension Rule.Repository.Policy.Manifest {
     /// Source-control dependency facts across every root manifest, in

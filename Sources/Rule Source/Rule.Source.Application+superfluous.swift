@@ -54,6 +54,7 @@ extension Rule.Source.Application {
             switch edit {
             case .kept(let line):
                 lines[index] = line
+
             case .gone(let line, let region):
                 if let line {
                     lines[index] = line
@@ -73,6 +74,7 @@ extension Rule.Source.Application {
                     else { continue }
                     switch enable {
                     case .kept(let line): lines[later] = line
+
                     case .gone(let line, _):
                         if let line { lines[later] = line } else { removed.insert(later) }
                     }

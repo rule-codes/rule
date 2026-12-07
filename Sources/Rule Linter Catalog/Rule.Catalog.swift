@@ -1,5 +1,5 @@
-public import Rule_Model
 public import Lint
+public import Rule_Model
 
 extension Rule {
     /// The catalog of lint rules a writer reads before the lint runs: every enabled rule of a bundle, with the sentence the rule gives a
@@ -116,6 +116,7 @@ extension Rule.Catalog {
         case (_, .manifest): return "Package.swift"
         case (.manifest, .source): return "Sources/Control/Control.swift"
         case (.manifest, .test): return "Tests/Control Tests/Control Tests.swift"
+
         default:
             let from: Swift::Substring = kind == .test ? "Sources" : "Tests"
             let to: Swift::Substring = kind == .test ? "Tests" : "Sources"

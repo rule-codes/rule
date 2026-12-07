@@ -34,6 +34,7 @@ extension Lint.Rule {
             switch recognition {
             case .absent:
                 return Lint.Rule.Observation(findings: [], coverage: .measured)
+
             case .complete(let header):
                 return Lint.Rule.Observation(
                     findings: [
@@ -45,6 +46,7 @@ extension Lint.Rule {
                     ],
                     coverage: .measured
                 )
+
             case .refused(let refusal):
                 return Lint.Rule.Observation(
                     findings: [
@@ -62,12 +64,14 @@ extension Lint.Rule {
             switch Lint.License.Header.recognize(in: source.tree.description) {
             case .absent:
                 .unchanged
+
             case .complete(let header):
                 if let contents = header.removing(from: source.tree.description) {
                     .edits([.rewrite(path: source.path, contents: contents)])
                 } else {
                     .refused(.ambiguousRepair("recognized header could not be removed"))
                 }
+
             case .refused(let refusal):
                 .refused(.ambiguousRepair("ambiguous leading license block: \(refusal)"))
             }
@@ -82,7 +86,7 @@ private func forbiddenLicenseHeaderFinding(
     detail: Swift::String = "remove the complete leading license block"
 ) -> Diagnostic.Record {
     Diagnostic.Record(
-        location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(1)))),
+        location: Source.Location(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(1)))),
         severity: severity,
         identifier: "forbidden license header",
         message: "[forbidden license header]: Rule Swift source headers are forbidden; \(detail)"

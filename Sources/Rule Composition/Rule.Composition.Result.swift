@@ -1,6 +1,6 @@
-public import Rule_Model
 public import JSON
 public import Package_Manager
+public import Rule_Model
 
 extension Rule.Composition {
     /// What a run of the composition found for one member: one line of JSON in `results.jsonl`.
@@ -42,7 +42,7 @@ extension Rule.Composition.Result: JSON.Serializable {
             ("platform", .string(value.platform)),
             ("state", .string(value.state.rawValue)),
             ("detail", .string(value.detail)),
-            ("tests", value.tests.map { .number($0) } ?? nil),
+            ("tests", value.tests.map { JSON.number($0) } ?? .null),
         ])
     }
 

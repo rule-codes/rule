@@ -67,7 +67,7 @@ internal final class NamingASCIIIdentifierVisitor: SyntaxVisitor {
 
     override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
         guard case .identifier = token.tokenKind,
-            !token.text.unicodeScalars.allSatisfy(\.isASCII),
+            !token.text.utf8.allSatisfy({ $0 < 0x80 }),
             declares(token)
         else {
             return .visitChildren
@@ -75,7 +75,12 @@ internal final class NamingASCIIIdentifierVisitor: SyntaxVisitor {
         let location = converter.location(for: token.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                location: Source.Location(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
                 severity: severity,
                 identifier: "ascii identifier",
                 message: namingASCIIIdentifierMessage

@@ -1,11 +1,11 @@
-import Rule_Linter_Rule_Naming
-import Rule_Linter_Rule_RawValue
-import Rule_Linter_Rule_Structure
-import Rule_Linter_Rule_Testing
 import Lint
 import Linter_Rule_Rules
 import Linter_Rule_Test_Support
 import Linter_Standards_Rules
+import Rule_Linter_Rule_Naming
+import Rule_Linter_Rule_RawValue
+import Rule_Linter_Rule_Structure
+import Rule_Linter_Rule_Testing
 import Testing
 
 enum `Lint.Rule.Bundle Tests` {}
@@ -92,7 +92,10 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
 }
 
 extension `Lint.Rule.Bundle Tests`.`standards Tests` {
-    static func rule(_ id: Lint.Rule.ID, in bundle: [Lint.Rule.Configuration] = Lint.Rule.Bundle.standards)
+    static func rule(
+        _ id: Lint.Rule.ID,
+        in bundle: [Lint.Rule.Configuration] = Lint.Rule.Bundle.standards
+    )
         -> Lint.Rule?
     {
         bundle.first { $0.rule.id == id }?.rule
@@ -204,10 +207,12 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
             "extension Kernel { public static func close(_ descriptor: Int) { _ = Glibc.close(Int32(descriptor)) } }"
         #expect(Self.findings(Lint.Rule.`int public parameter`.id, passed) == 0)
         #expect(Self.findings(Lint.Rule.`int public parameter`.id, passed, in: Lint.Rule.Bundle.rule) == 1)
-        let kept = "extension Kernel { public static func close(_ descriptor: Int, _ count: Int) "
+        let kept =
+            "extension Kernel { public static func close(_ descriptor: Int, _ count: Int) "
             + "{ _ = Glibc.close(Int32(descriptor)) } }"
         #expect(Self.findings(Lint.Rule.`int public parameter`.id, kept) == 1)
-        let result = "extension Kernel { public static func close(_ descriptor: Int) -> Int "
+        let result =
+            "extension Kernel { public static func close(_ descriptor: Int) -> Int "
             + "{ Int(Glibc.close(Int32(descriptor))) } }"
         #expect(Self.findings(Lint.Rule.`int public parameter`.id, result) == 1)
     }

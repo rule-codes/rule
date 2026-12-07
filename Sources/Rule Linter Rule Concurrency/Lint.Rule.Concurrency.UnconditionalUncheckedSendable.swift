@@ -119,12 +119,13 @@ internal final class ConcurrencyUnconditionalUncheckedSendableVisitor: SyntaxVis
         _ inheritance: InheritanceClauseSyntax?
     ) {
         var constrained = Self.constrained(whereClause)
-        let parameters: [Swift::String] = generics?.parameters.map { parameter -> Swift::String in
-            if let inherited = parameter.inheritedType, Self.mentionsSendable(inherited) {
-                constrained.insert(parameter.name.text)
-            }
-            return parameter.name.text
-        } ?? []
+        let parameters: [Swift::String] =
+            generics?.parameters.map { parameter -> Swift::String in
+                if let inherited = parameter.inheritedType, Self.mentionsSendable(inherited) {
+                    constrained.insert(parameter.name.text)
+                }
+                return parameter.name.text
+            } ?? []
         let declaration = Declaration(parameters: parameters, constrained: constrained, stored: Self.storedTypes(block))
         declarations[name] = declaration
         if let inherited = concurrencyUncheckedSendable(inheritance) {

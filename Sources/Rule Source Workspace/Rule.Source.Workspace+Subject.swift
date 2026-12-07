@@ -1,11 +1,11 @@
 internal import Byte
 internal import FIPS_180_4
 import File_System
-public import GitHub
 public import Git
+public import GitHub
+internal import Package_Manager_Model
 public import Rule_Model
 internal import Rule_Source_Policy
-internal import Package_Manager_Model
 public import Source_Measurement
 
 extension Rule.Source.Workspace {
@@ -24,7 +24,7 @@ extension Rule.Source.Workspace {
         let head: Swift.String
         let dirty: Swift.Bool
         do throws(Git.Client.Error) {
-            head = try git.head(at: directory).rawValue
+            head = try git.head(at: directory).description
             dirty = try !git.status(at: directory).isEmpty
         } catch {
             throw .filesystem("cannot bind source package (repository): \(error)")

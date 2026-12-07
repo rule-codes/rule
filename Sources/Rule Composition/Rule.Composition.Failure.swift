@@ -1,6 +1,6 @@
 import File_System
-public import Rule_Model
 public import Package_Manager
+public import Rule_Model
 
 extension Rule.Composition {
     /// The first error the compiler gives in one member's files.

@@ -53,17 +53,38 @@ private final class NamingDeclaredNames: SyntaxVisitor {
         counts[Lint.Syntax.Identifier.unescaped(token.text), default: 0] += 1
     }
 
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind { count(node.name); return .visitChildren }
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind { count(node.name); return .visitChildren }
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind { count(node.name); return .visitChildren }
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind { count(node.name); return .visitChildren }
-    override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind { count(node.name); return .visitChildren }
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind { count(node.name); return .visitChildren }
+    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+        count(node.name)
+        return .visitChildren
+    }
+    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
+        count(node.name)
+        return .visitChildren
+    }
+    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
+        count(node.name)
+        return .visitChildren
+    }
+    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
+        count(node.name)
+        return .visitChildren
+    }
+    override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
+        count(node.name)
+        return .visitChildren
+    }
+    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
+        count(node.name)
+        return .visitChildren
+    }
     override func visit(_ node: AssociatedTypeDeclSyntax) -> SyntaxVisitorContinueKind {
         count(node.name)
         return .visitChildren
     }
-    override func visit(_ node: GenericParameterSyntax) -> SyntaxVisitorContinueKind { count(node.name); return .visitChildren }
+    override func visit(_ node: GenericParameterSyntax) -> SyntaxVisitorContinueKind {
+        count(node.name)
+        return .visitChildren
+    }
 }
 
 /// Each unqualified use of an alias spelled as its canonical type; the aliases themselves go when `removing`.

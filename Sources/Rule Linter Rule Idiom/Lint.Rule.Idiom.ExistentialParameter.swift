@@ -137,7 +137,12 @@ internal final class IdiomExistentialParameterVisitor: SyntaxVisitor {
             let location = converter.location(for: position)
             matches.append(
                 Diagnostic.Record(
-                    location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                    location: Source.Location(
+                        fileID: source.name.id,
+                        filePath: source.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
                     severity: severity,
                     identifier: "existential parameter",
                     message: topLevel ? idiomExistentialParameterMessage : idiomExistentialParameterNestedMessage
@@ -198,9 +203,11 @@ internal enum IdiomExistentialParameterCodableWitness {
         case let function? where function.as(FunctionDeclSyntax.self)?.name.text == "encode":
             label == "to" && ["Encoder", "Swift.Encoder", "Swift::Encoder"].contains(constraint)
                 && Self.conforms(function, to: "Encodable", index: index)
+
         case let initializer? where initializer.is(InitializerDeclSyntax.self):
             label == "from" && ["Decoder", "Swift.Decoder", "Swift::Decoder"].contains(constraint)
                 && Self.conforms(initializer, to: "Decodable", index: index)
+
         default:
             false
         }

@@ -80,9 +80,10 @@ internal final class ConcurrencyLockDeclarationCollector: SyntaxVisitor {
     private static let lockNames: Swift::Set<Swift::String> = ["Lock", "Mutex"]
 
     override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        let sendable = node.inheritanceClause?.inheritedTypes.contains { inherited in
-            concurrencyLeafName(inherited.type) == "Sendable"
-        } ?? false
+        let sendable =
+            node.inheritanceClause?.inheritedTypes.contains { inherited in
+                concurrencyLeafName(inherited.type) == "Sendable"
+            } ?? false
         classes[node.name.text] = (classes[node.name.text] ?? false) || sendable
         return .visitChildren
     }
@@ -179,6 +180,7 @@ internal final class ConcurrencyLockValueEscapeVisitor: SyntaxVisitor {
             case .simpleInput(let list):
                 guard let first = list.first else { return [] }
                 parameter = first.name.text
+
             case .parameterClause(let clause):
                 guard let first = clause.parameters.first else { return [] }
                 parameter = (first.secondName ?? first.firstName).text

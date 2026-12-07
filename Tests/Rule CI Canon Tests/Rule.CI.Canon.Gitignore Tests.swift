@@ -1,10 +1,10 @@
 import GitHub
 import Rule_CI_Model
 public import Rule_Model
+import Tagged
 import Testing
 
 @testable import Rule_CI_Canon
-import Tagged
 
 @Suite
 struct CICanonGitignoreTests {

@@ -1,6 +1,6 @@
 import File_System
-import GitHub
 import Git
+import GitHub
 import Rule_Model
 import Rule_Source_Workspace
 import Source_Measurement

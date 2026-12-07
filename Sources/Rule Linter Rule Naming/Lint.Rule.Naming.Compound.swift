@@ -146,14 +146,17 @@ private enum NamingCompoundReason {
                 "function `\(name)` has a compound name. Move the words after the first into an argument label "
                     + "or a nested accessor: `parse(whole:)` not `parseWhole(_:)`, `remove(from: .front)` not "
                     + "`removeFront()`, `walk.files()` not `walkFiles()`. "
+
             case .leading(let name, let word, let sibling):
                 "property `\(name)` shares its leading word `\(word)` with `\(sibling)` of the same type. Group the "
                     + "family under that word: a nested accessor (`rejection.first`, `rejection.second` not "
                     + "`rejectFirst`, `rejectSecond`) or one member with an argument. "
+
             case .trailing(let name, let word, let sibling):
                 "property `\(name)` shares its trailing word `\(word)` with `\(sibling)` of the same type. Group the "
                     + "family under that word: a nested accessor (`failure.first`, `failure.second` not "
                     + "`firstFailure`, `secondFailure`) or one member with an argument. "
+
             case .repeats(let name, let word, let owner):
                 "property `\(name)` repeats `\(word)`, a word of its type `\(owner)`. Drop the repeated word. "
             }
@@ -516,7 +519,12 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         let location = converter.location(for: position)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                location: Source.Location(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
                 severity: severity,
                 identifier: "compound identifier",
                 message: reason.message

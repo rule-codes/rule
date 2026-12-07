@@ -1,5 +1,5 @@
-internal import Rule_Linter_Rule_Manifest
 public import Lint
+internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -126,7 +126,12 @@ private func structureFileNameNestedPathFindings(
     let location = converter.location(for: mismatch.position)
     return [
         Diagnostic.Record(
-            location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
             severity: severity,
             identifier: "file name nested path",
             message: structureFileNameNestedPathMessage(

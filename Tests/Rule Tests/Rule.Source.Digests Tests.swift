@@ -16,8 +16,14 @@ func `a file that has not changed is not hashed again`() throws {
 
     let digests = Rule.Source.Digests()
     var hashed = 0
-    let first = digests.digest(of: file) { () -> Source.Profile.Digest in hashed += 1; return digest("a") }
-    let second = digests.digest(of: file) { () -> Source.Profile.Digest in hashed += 1; return digest("b") }
+    let first = digests.digest(of: file) { () -> Source.Profile.Digest in
+        hashed += 1
+        return digest("a")
+    }
+    let second = digests.digest(of: file) { () -> Source.Profile.Digest in
+        hashed += 1
+        return digest("b")
+    }
     #expect(first == digest("a"))
     #expect(second == digest("a"))
     #expect(hashed == 1)
@@ -54,7 +60,10 @@ func `the digests a run keeps in a tools directory serve the next run`() throws 
     let later = Rule.Source.Digests()
     later.keep(in: tools)
     var hashed = false
-    let kept = later.digest(of: file) { () -> Source.Profile.Digest in hashed = true; return digest("b") }
+    let kept = later.digest(of: file) { () -> Source.Profile.Digest in
+        hashed = true
+        return digest("b")
+    }
     #expect(kept == digest("a"))
     #expect(!hashed)
 }

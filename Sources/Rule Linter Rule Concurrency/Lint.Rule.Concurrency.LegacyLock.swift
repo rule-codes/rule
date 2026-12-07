@@ -176,9 +176,11 @@ internal final class ConcurrencyLegacyLockVisitor: SyntaxVisitor {
         switch name {
         case "OSAllocatedUnfairLock":
             return first?.label?.text == "uncheckedState"
+
         case "DispatchSemaphore":
             return first?.label?.text == "value"
                 && first?.expression.as(IntegerLiteralExprSyntax.self)?.literal.text == "1"
+
         default:
             return false
         }

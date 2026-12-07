@@ -119,7 +119,12 @@ extension Lint.Rule {
             ).map { finding in
                 let location = source.converter.location(for: finding.position)
                 return Diagnostic.Record(
-                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: source.file.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
                     severity: severity,
                     identifier: "untraited partial dependency",
                     message: finding.message
@@ -205,7 +210,12 @@ extension Lint.Rule {
             }
             let location = source.converter.location(for: position)
             let finding = Diagnostic.Record(
-                location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                location: Source.Location(
+                    fileID: source.file.name.id,
+                    filePath: source.file.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
                 severity: severity,
                 identifier: "no primary target",
                 message: message
@@ -278,7 +288,12 @@ extension Lint.Rule {
             }.map { product in
                 let location = source.converter.location(for: product.position)
                 return Diagnostic.Record(
-                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: source.file.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
                     severity: severity,
                     identifier: "product name",
                     message: "[product name] [I4]: a library product that is not the primary product is named "
@@ -357,7 +372,12 @@ extension Lint.Rule {
             let findings = manifestStratumTargetFindings(graph, types: types).map { finding in
                 let location = source.converter.location(for: finding.position)
                 return Diagnostic.Record(
-                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: source.file.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
                     severity: severity,
                     identifier: "stratum target",
                     message: finding.message

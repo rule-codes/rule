@@ -24,6 +24,7 @@ extension Rule.Composition.Log {
                 index += 2
                 while index < bytes.count, !(0x40...0x7E).contains(bytes[index]) { index += 1 }
                 index += 1
+
             case Swift.UInt8(ascii: "]"):
                 // An operating system command ends with BEL or with ESC \.
                 index += 2
@@ -38,6 +39,7 @@ extension Rule.Composition.Log {
                     }
                     index += 1
                 }
+
             default:
                 index += 2
             }

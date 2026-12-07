@@ -163,8 +163,11 @@ extension `Rule.Sweep Tests` {
         #expect(Swift.String(red["detail"]) == "1 calls counted, 1 over, 1 not counted")
         #expect(red["lines"].array?.count == 2)
         let excepted = Rule.Sweep.Checks.allocations(
-            name: "kit", sha: "1", status: 0,
-            output: #"{"package":"kit","state":"excepted","counted":0,"over":0,"not counted":0}"#, error: ""
+            name: "kit",
+            sha: "1",
+            status: 0,
+            output: #"{"package":"kit","state":"excepted","counted":0,"over":0,"not counted":0}"#,
+            error: ""
         )
         #expect(Swift.String(excepted["state"]) == "excepted")
         let stopped = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 2, output: "", error: "\nPackage.swift names no package\n")

@@ -68,7 +68,12 @@ internal final class ThrowsDoCatchTypedThrowVisitor: SyntaxVisitor {
         let location = converter.location(for: node.doKeyword.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                location: Source.Location(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
                 severity: severity,
                 identifier: "do throws for typed catch with throw",
                 message: throwsDoCatchTypedThrowMessage

@@ -1,6 +1,6 @@
 public import File_System
-public import Rule_Model
 public import Package_Manager
+public import Rule_Model
 
 extension Rule.Composition {
     /// A package of the composition: a checkout and what its manifest declares.
@@ -59,6 +59,7 @@ extension Rule.Composition.Member {
             switch error {
             case .command(_, let stderr):
                 throw .process("cannot read the manifest of \(root):\n\(Swift.String(decoding: stderr, as: Swift.UTF8.self))")
+
             default:
                 throw .process("cannot read the manifest of \(root): \(error)")
             }

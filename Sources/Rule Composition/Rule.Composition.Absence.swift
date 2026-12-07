@@ -1,5 +1,5 @@
-public import Rule_Model
 public import Package_Manager
+public import Rule_Model
 
 extension Rule.Composition {
     /// A repository of the organization that a member takes from its address and that is not a member.

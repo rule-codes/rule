@@ -1,7 +1,7 @@
 public import Byte
 import File_System
-public import Rule_Model
 import Process
+public import Rule_Model
 
 import struct Swift.String
 

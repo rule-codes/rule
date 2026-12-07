@@ -1,8 +1,8 @@
 import Byte
 public import File_System
 import Git
-public import Rule_Model
 import Process
+public import Rule_Model
 import Shader_Compiler
 import W3C_WebAssembly
 
@@ -67,7 +67,7 @@ extension Rule.Shader.Package {
             case .wgsl: return file.contents(try Shader_Compiler::Shader.Compiler.wgsl(module).mapValues(\.text))
             }
         } catch {
-            throw .configuration("\(file.target) has no text in \(file.language.rawValue): \(error)")
+            throw .configuration("\(file.target) has no text in \(file.language): \(error)")
         }
     }
 

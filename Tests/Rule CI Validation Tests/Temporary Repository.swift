@@ -1,9 +1,8 @@
 import Foundation
 import GitHub
-import Rule_CI_Model
-import Rule_CI_Validation
-public import Rule_Model
 import Process
+import Rule_CI_Model
+public import Rule_Model
 
 import struct Swift.String
 

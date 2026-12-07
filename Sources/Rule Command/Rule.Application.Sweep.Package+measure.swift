@@ -49,6 +49,7 @@ extension Rule.Application.Sweep.Package.Run {
                 return false
             }
             return true
+
         default:
             let toolset = "\(work)/embedded-toolset.json"
             try Rule.Application.Compose.write(
@@ -142,7 +143,7 @@ extension Rule.Application.Sweep.Package.Run {
         guard File(try Rule.Application.Compose.path(checkouts)).stat.isDirectory else { return nil }
         for name in try Rule.Application.Sweep.Graph.entries(of: checkouts).sorted() {
             guard let want = heads[name] else { continue }
-            let got = (try? Git.Client().head(at: try Rule.Application.Compose.path("\(checkouts)/\(name)")))?.rawValue ?? ""
+            let got = (try? Git.Client().head(at: try Rule.Application.Compose.path("\(checkouts)/\(name)")))?.description ?? ""
             if got != want { return "\(name) is at \(got.prefix(7)), not \(want.prefix(7))" }
         }
         return nil

@@ -1,8 +1,8 @@
 import GitHub
 public import Rule_Model
 import Rule_Repository_Policy
-import Testing
 import Tagged
+import Testing
 
 enum `Rule.Repository.Policy.Prose Tests` {}
 

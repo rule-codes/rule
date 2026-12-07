@@ -16,7 +16,7 @@ extension Rule.CI.Validation {
     /// conflict resolution mechanical.
     public enum Registry {
         public static let validators: [any Validator] = [
-            Readme(),
+            Readme()
         ]
 
         /// The validator authoritative for a rule, or `nil` when the rule
@@ -40,7 +40,7 @@ extension Rule.CI.Validation {
         // swift-linter:disable:next raw concept
         // REASON: a fixture directory's name, the rule identifier lower-cased and matched case-insensitively against Rule.rawValue: a name, not a location, so File.Directory and File.Path misdescribe it.
         public static func rule(forCorpusDirectory directory: String) -> Rule? {
-            rules.first { $0.rawValue.lowercased() == directory.lowercased() }
+            rules.first { $0.description.lowercased() == directory.lowercased() }
         }
 
     }

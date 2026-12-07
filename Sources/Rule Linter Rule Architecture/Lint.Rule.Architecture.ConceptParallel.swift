@@ -74,7 +74,12 @@ extension Lint.Rule {
             return visitor.sites.map { site in
                 let location = source.converter.location(for: site.position)
                 return Diagnostic.Record(
-                    location: Source.Location.init(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: source.file.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
                     severity: severity,
                     identifier: "concept parallel",
                     message: "[concept parallel]: `\(site.name)` belongs to the target `\(site.owner)`. Fix: use the owner "

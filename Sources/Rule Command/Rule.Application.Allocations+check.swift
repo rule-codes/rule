@@ -22,8 +22,10 @@ extension Rule.Application.Allocations.Verdict {
     var line: Swift.String {
         switch self {
         case .pass(let tests): "pass: \(tests) counted tests ran in a release build and held"
+
         case .noSuite:
             "fail: no counted suite (a test file guarded by `!DEBUG` that calls `Allocation.Count.measure`)"
+
         case .buildFails: "fail: the release test build fails"
         case .testsFail: "fail: a counted test failed in the release build"
         case .notRun: "fail: no counted test ran in the release build"
@@ -74,7 +76,9 @@ extension Rule.Application.Allocations {
     }
 
     /// The names of the suites in counted test files under `directory`: each file's `struct` that holds the counts.
-    private static func countedSuites(under directory: Swift.String) throws(Rule_Model::Rule.Error)
+    private static func countedSuites(
+        under directory: Swift.String
+    ) throws(Rule_Model::Rule.Error)
         -> [Swift.String]
     {
         let root = try Rule.Application.Compose.path(directory)
@@ -94,7 +98,9 @@ extension Rule.Application.Allocations {
             do throws(Either<File.System.Read.Full.Error, Never>) {
                 text = try File(path).read.full { view in
                     Swift.String(
-                        decoding: view.indices.map { Swift.UInt8(bitPattern: view[$0]) }, as: Swift.UTF8.self)
+                        decoding: view.indices.map { Swift.UInt8(bitPattern: view[$0]) },
+                        as: Swift.UTF8.self
+                    )
                 }
             } catch {
                 throw .filesystem("cannot read \(path): \(error)")

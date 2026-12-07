@@ -1,11 +1,11 @@
+public import Lint
+internal import Package
 internal import Rule_Linter_Rule_Allocation
 internal import Rule_Linter_Rule_Architecture
 internal import Rule_Linter_Rule_Manifest
 internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Platform
 public import Rule_Model
-public import Lint
-internal import Package
 
 extension Array where Element == Lint.Rule.Configuration {
     /// These rules for `repository`, and for a repository that is public (`published`) or not. `compound type name` and

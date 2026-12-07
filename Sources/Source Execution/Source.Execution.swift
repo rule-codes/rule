@@ -82,9 +82,11 @@ extension Source {
                 reported = findings
                 let kept = findings.filter { governed($0.diagnostic.location.file.path) }
                 verdict = kept.isEmpty ? .clean : .findings(kept)
+
             case .clean:
                 reported = []
                 verdict = .clean
+
             case .unmeasured, .notRequested:
                 reported = nil
                 verdict = measurement.verdict

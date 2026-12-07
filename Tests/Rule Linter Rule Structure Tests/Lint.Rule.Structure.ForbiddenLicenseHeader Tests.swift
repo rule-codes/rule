@@ -1,7 +1,7 @@
 import Lint
 import Linter_Rule_Structure
-import Linter_Rule_Testing
 import Linter_Rule_Test_Support
+import Linter_Rule_Testing
 import Testing
 
 @testable import Rule_Linter_Rule_Structure

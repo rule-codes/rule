@@ -1,6 +1,6 @@
+public import JSON
 public import Rule_Composition
 public import Rule_Model
-public import JSON
 
 extension Rule.Sweep {
     /// The groups of a daily sweep (Windows or Embedded), in which each package is built on its own, from nothing.
@@ -44,7 +44,8 @@ extension Rule.Sweep {
                 }
                 return found
             }
-            let candidates = nodes
+            let candidates =
+                nodes
                 .filter { tested?.contains($0.name) ?? true }
                 .map { node in
                     let closure = closure(node.name)

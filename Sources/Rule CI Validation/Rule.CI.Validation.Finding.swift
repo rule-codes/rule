@@ -30,7 +30,7 @@ extension Rule.CI.Validation {
             for character in message {
                 flattened.append(character == "\t" || character == "\n" ? " " : character)
             }
-            return "\(repository)\t\(rule.rawValue)\t\(flattened)"
+            return "\(repository)\t\(rule)\t\(flattened)"
         }
 
         /// Sorted order is TSV-lexicographic, so a differential run can

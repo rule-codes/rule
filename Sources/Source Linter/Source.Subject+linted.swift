@@ -48,12 +48,14 @@ extension Source.Subject {
             switch byte {
             case Swift.UInt8(ascii: " "), Swift.UInt8(ascii: "\t"), newline, carriageReturn, 0x0B, 0x0C:
                 index += 1
+
             case slash where index + 1 < bytes.count && bytes[index + 1] == slash:
                 let start = index
                 while index < bytes.count, bytes[index] != newline, bytes[index] != carriageReturn {
                     index += 1
                 }
                 if bytes[start..<index].elementsEqual(directive) { return true }
+
             case slash where index + 1 < bytes.count && bytes[index + 1] == star:
                 index += 2
                 var depth = 1
@@ -68,6 +70,7 @@ extension Source.Subject {
                         index += 1
                     }
                 }
+
             default:
                 return false
             }

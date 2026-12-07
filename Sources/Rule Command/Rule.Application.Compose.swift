@@ -5,12 +5,12 @@ import Console
 import Either
 import File_System
 import Git
-import Rule_Composition
-public import Rule_Model
 import JSON
 import Kernel
 import Package_Manager
 import Process
+import Rule_Composition
+public import Rule_Model
 import Thread
 
 extension Rule.Application {
@@ -288,6 +288,7 @@ extension Rule.Application.Compose {
                 member.traited = !untraited.contains("\(member.name)")
                 member.launched = !unlaunched.contains("\(member.name)")
                 members.append(member)
+
             case .failure(let error): throw error
             }
         }

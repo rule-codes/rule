@@ -1,9 +1,9 @@
 import Environment
 import File_System
-import Rule_Model
-import Rule_Source
 import Kernel
 import Process
+import Rule_Model
+import Rule_Source
 
 extension Rule.Source.Application.Executable {
     /// The linter runner: this `rule` executable itself, built from source

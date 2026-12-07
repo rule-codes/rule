@@ -29,7 +29,7 @@ extension Source.Profile {
             self.configuration = configuration
             self.configurationPath = configurationPath
             self.environment = environment
-            self.artifactKinds = artifactKinds.sorted { $0.rawValue < $1.rawValue }
+            self.artifactKinds = artifactKinds.sorted()
             self.rules = rules.sorted {
                 ($0.engine.token, $0.token) < ($1.engine.token, $1.token)
             }

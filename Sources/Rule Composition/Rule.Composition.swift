@@ -1,6 +1,6 @@
 public import File_System
-public import Rule_Model
 public import Package_Manager
+public import Rule_Model
 
 extension Rule {
     /// One package over many checkouts, so that one `swift build` builds all of them and one `swift test` runs all

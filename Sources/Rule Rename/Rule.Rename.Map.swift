@@ -45,12 +45,14 @@ extension Rule.Rename.Map {
             switch kind {
             case "product": products[old] = new
             case "module": modules[old] = new
+
             case "trait":
                 let words = old.split(separator: " ", maxSplits: 1).map(Swift.String.init)
                 guard words.count == 2 else {
                     throw .configuration("line \(index + 1): a trait line is `trait: <package> <old> => <new>`")
                 }
                 traits[words[0], default: [:]][words[1].trimmed] = new
+
             default: throw .configuration("line \(index + 1): the kind is `product`, `module` or `trait`, not `\(kind)`")
             }
         }
@@ -127,10 +129,12 @@ extension Rule.Rename.Map {
         for token in tree.tokens(viewMode: .sourceAccurate) {
             guard let new = modules[token.text] else { continue }
             let next = token.nextToken(viewMode: .sourceAccurate)
-            let imported = token.parent?.is(ImportPathComponentSyntax.self) == true
+            let imported =
+                token.parent?.is(ImportPathComponentSyntax.self) == true
                 && token.parent?.previousToken(viewMode: .sourceAccurate)?.tokenKind != .period
             let selected = next?.tokenKind == .colonColon
-            let qualified = next?.tokenKind == .period && token.text.contains("_")
+            let qualified =
+                next?.tokenKind == .period && token.text.contains("_")
                 && token.previousToken(viewMode: .sourceAccurate)?.tokenKind != .period
             guard imported || selected || qualified else { continue }
             edits.append(

@@ -25,11 +25,6 @@ extension Naming.Witness {
     internal struct Contract: Sendable {
         let refines: [Swift::String]
         let requirements: Swift::Set<Swift::String>
-
-        init(refines: [Swift::String], requirements: Swift::Set<Swift::String>) {
-            self.refines = refines
-            self.requirements = requirements
-        }
     }
 
     /// The head of each witness in the file `source`, from its first token to its body, member block or accessors.
@@ -57,8 +52,14 @@ extension Naming.Witness {
         var out = ""
         var depth = 0
         for character in text where character != "`" && !character.isWhitespace {
-            if character == "<" { depth += 1; continue }
-            if character == ">" { depth -= 1; continue }
+            if character == "<" {
+                depth += 1
+                continue
+            }
+            if character == ">" {
+                depth -= 1
+                continue
+            }
             if depth == 0 { out.append(character) }
         }
         return out.split(separator: ".").map { component in

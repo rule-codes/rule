@@ -1,5 +1,5 @@
-public import Rule_Model
 public import JSON
+public import Rule_Model
 
 extension Rule.Sweep {
     /// The two checks of one repository at the sweep's head, in the shape `census record` reads from
@@ -43,11 +43,12 @@ extension Rule.Sweep.Checks {
     /// The line of the check `validate`: green when the repository rules passed (exit status 0), red when they found
     /// something (1), notrun otherwise; its detail is the first line the rules printed.
     public static func validate(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String) -> JSON {
-        let state = switch status {
-        case 0: "green"
-        case 1: "red"
-        default: "notrun"
-        }
+        let state =
+            switch status {
+            case 0: "green"
+            case 1: "red"
+            default: "notrun"
+            }
         let detail = first(output).isEmpty && state == "notrun" ? "rule codes ci -- package validate ended with \(status)" : first(output)
         return .object([("name", .string(name)), ("sha", .string(sha)), ("state", .string(state)), ("detail", .string(detail))])
     }

@@ -1,7 +1,7 @@
 import File_System
-import Rule_Model
 import JSON
 import Package_Manager
+import Rule_Model
 import Testing
 
 @testable import Rule_Composition
@@ -244,11 +244,14 @@ extension `Rule.Composition Tests`.Test.Unit {
         #expect(
             composition.failures(in: output, root: "/fleet/composed") == [
                 .init(
-                    member: "optics", inTests: true,
-                    message: "the compiler crashed on optics/Tests/Lens Tests/Lens.swift: Assertion failed: (F && \"cannot deserialize shared function\"), function deserializeAndPushToWorklist at Linker.cpp:88."
+                    member: "optics",
+                    inTests: true,
+                    message:
+                        "the compiler crashed on optics/Tests/Lens Tests/Lens.swift: Assertion failed: (F && \"cannot deserialize shared function\"), function deserializeAndPushToWorklist at Linker.cpp:88."
                 ),
                 .init(
-                    member: "prisms", inTests: false,
+                    member: "prisms",
+                    inTests: false,
                     message: "the compiler crashed on prisms/Sources/Prism Kit/Prism.swift: Program crashed: Aborted at 0x00007c4ff8cf3a8d ***"
                 ),
             ]

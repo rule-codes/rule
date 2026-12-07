@@ -1,9 +1,9 @@
 import File_System
+import JSON
+import Process
 import Rule_Composition
 public import Rule_Model
 import Rule_Sweep
-import JSON
-import Process
 
 extension Rule.Application.Sweep.Part {
     /// One run of a part: what it read from the work directory, and the results it has given so far.

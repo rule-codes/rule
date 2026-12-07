@@ -1,5 +1,5 @@
-public import Rule_Model
 public import File_System
+public import Rule_Model
 public import Source_Profile
 import Synchronization
 
@@ -82,8 +82,8 @@ extension Rule.Source {
             let modification = info.times.modification
             let change = info.times.change
             return [
-                "\(info.device.rawValue)",
-                "\(info.inode.rawValue)",
+                "\(info.device)",
+                "\(info.inode)",
                 "\(info.size)",
                 "\(modification.seconds).\(modification.nanoseconds)",
                 "\(change.seconds).\(change.nanoseconds)",

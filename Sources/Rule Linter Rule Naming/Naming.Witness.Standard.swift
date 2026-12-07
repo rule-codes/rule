@@ -6,7 +6,7 @@ extension Naming.Witness {
         "Actor": Contract(
             refines: ["AnyObject", "Sendable"],
             requirements: [
-                "unownedExecutor",
+                "unownedExecutor"
             ]
         ),
         "AdditiveArithmetic": Contract(
@@ -147,7 +147,7 @@ extension Naming.Witness {
         "CVarArg": Contract(
             refines: [],
             requirements: [
-                "_cVarArgEncoding",
+                "_cVarArgEncoding"
             ]
         ),
         "CaseIterable": Contract(
@@ -240,7 +240,7 @@ extension Naming.Witness {
         "CustomDebugStringConvertible": Contract(
             refines: [],
             requirements: [
-                "debugDescription",
+                "debugDescription"
             ]
         ),
         "CustomLeafReflectable": Contract(
@@ -252,25 +252,25 @@ extension Naming.Witness {
         "CustomPlaygroundDisplayConvertible": Contract(
             refines: [],
             requirements: [
-                "playgroundDescription",
+                "playgroundDescription"
             ]
         ),
         "CustomReflectable": Contract(
             refines: [],
             requirements: [
-                "customMirror",
+                "customMirror"
             ]
         ),
         "CustomStringConvertible": Contract(
             refines: [],
             requirements: [
-                "description",
+                "description"
             ]
         ),
         "Decodable": Contract(
             refines: [],
             requirements: [
-                "init(from:)",
+                "init(from:)"
             ]
         ),
         "Decoder": Contract(
@@ -295,7 +295,7 @@ extension Naming.Witness {
         "Encodable": Contract(
             refines: [],
             requirements: [
-                "encode(to:)",
+                "encode(to:)"
             ]
         ),
         "Encoder": Contract(
@@ -311,7 +311,7 @@ extension Naming.Witness {
         "Equatable": Contract(
             refines: [],
             requirements: [
-                "==(_:_:)",
+                "==(_:_:)"
             ]
         ),
         "Error": Contract(
@@ -331,7 +331,7 @@ extension Naming.Witness {
         "Executor": Contract(
             refines: ["AnyObject", "Sendable"],
             requirements: [
-                "enqueue(_:)",
+                "enqueue(_:)"
             ]
         ),
         "ExpressibleByArrayLiteral": Contract(
@@ -380,7 +380,7 @@ extension Naming.Witness {
         "ExpressibleByNilLiteral": Contract(
             refines: [],
             requirements: [
-                "init(nilLiteral:)",
+                "init(nilLiteral:)"
             ]
         ),
         "ExpressibleByStringInterpolation": Contract(
@@ -590,7 +590,7 @@ extension Naming.Witness {
         "LosslessStringConvertible": Contract(
             refines: ["CustomStringConvertible"],
             requirements: [
-                "init(_:)",
+                "init(_:)"
             ]
         ),
         "MirrorPath": Contract(
@@ -652,7 +652,7 @@ extension Naming.Witness {
         "RandomNumberGenerator": Contract(
             refines: [],
             requirements: [
-                "next()",
+                "next()"
             ]
         ),
         "RangeExpression": Contract(
@@ -698,7 +698,7 @@ extension Naming.Witness {
         "SIMD": Contract(
             refines: ["CustomStringConvertible", "Decodable", "Encodable", "ExpressibleByArrayLiteral", "Hashable", "SIMDStorage"],
             requirements: [
-                "MaskStorage",
+                "MaskStorage"
             ]
         ),
         "SIMDScalar": Contract(
@@ -869,7 +869,7 @@ extension Naming.Witness {
         "TextOutputStreamable": Contract(
             refines: [],
             requirements: [
-                "write(to:)",
+                "write(to:)"
             ]
         ),
         "UnicodeCodec": Contract(
@@ -925,7 +925,7 @@ extension Naming.Witness {
         "_AnyCollectionProtocol": Contract(
             refines: ["Collection"],
             requirements: [
-                "_boxID",
+                "_boxID"
             ]
         ),
         "_AnyHashableBox": Contract(
@@ -996,13 +996,13 @@ extension Naming.Witness {
         "_CVarArgAligned": Contract(
             refines: ["CVarArg"],
             requirements: [
-                "_cVarArgAlignment",
+                "_cVarArgAlignment"
             ]
         ),
         "_CVarArgObject": Contract(
             refines: ["CVarArg"],
             requirements: [
-                "_cVarArgObject",
+                "_cVarArgObject"
             ]
         ),
         "_CVarArgPassedAsDouble": Contract(
@@ -1014,7 +1014,7 @@ extension Naming.Witness {
         "_CustomPlaygroundQuickLookable": Contract(
             refines: [],
             requirements: [
-                "customPlaygroundQuickLook",
+                "customPlaygroundQuickLook"
             ]
         ),
         "_DestructorSafeContainer": Contract(
@@ -1026,55 +1026,55 @@ extension Naming.Witness {
         "_ExpressibleByBuiltinBooleanLiteral": Contract(
             refines: [],
             requirements: [
-                "init(_builtinBooleanLiteral:)",
+                "init(_builtinBooleanLiteral:)"
             ]
         ),
         "_ExpressibleByBuiltinExtendedGraphemeClusterLiteral": Contract(
             refines: ["_ExpressibleByBuiltinUnicodeScalarLiteral"],
             requirements: [
-                "init(_builtinExtendedGraphemeClusterLiteral:utf8CodeUnitCount:isASCII:)",
+                "init(_builtinExtendedGraphemeClusterLiteral:utf8CodeUnitCount:isASCII:)"
             ]
         ),
         "_ExpressibleByBuiltinFloatLiteral": Contract(
             refines: [],
             requirements: [
-                "init(_builtinFloatLiteral:)",
+                "init(_builtinFloatLiteral:)"
             ]
         ),
         "_ExpressibleByBuiltinIntegerLiteral": Contract(
             refines: [],
             requirements: [
-                "init(_builtinIntegerLiteral:)",
+                "init(_builtinIntegerLiteral:)"
             ]
         ),
         "_ExpressibleByBuiltinStringLiteral": Contract(
             refines: ["_ExpressibleByBuiltinExtendedGraphemeClusterLiteral"],
             requirements: [
-                "init(_builtinStringLiteral:utf8CodeUnitCount:isASCII:)",
+                "init(_builtinStringLiteral:utf8CodeUnitCount:isASCII:)"
             ]
         ),
         "_ExpressibleByBuiltinUnicodeScalarLiteral": Contract(
             refines: [],
             requirements: [
-                "init(_builtinUnicodeScalarLiteral:)",
+                "init(_builtinUnicodeScalarLiteral:)"
             ]
         ),
         "_ExpressibleByColorLiteral": Contract(
             refines: [],
             requirements: [
-                "init(_colorLiteralRed:green:blue:alpha:)",
+                "init(_colorLiteralRed:green:blue:alpha:)"
             ]
         ),
         "_ExpressibleByFileReferenceLiteral": Contract(
             refines: [],
             requirements: [
-                "init(fileReferenceLiteralResourceName:)",
+                "init(fileReferenceLiteralResourceName:)"
             ]
         ),
         "_ExpressibleByImageLiteral": Contract(
             refines: [],
             requirements: [
-                "init(imageLiteralResourceName:)",
+                "init(imageLiteralResourceName:)"
             ]
         ),
         "_HasContiguousBytes": Contract(
@@ -1087,7 +1087,7 @@ extension Naming.Witness {
         "_HasCustomAnyHashableRepresentation": Contract(
             refines: [],
             requirements: [
-                "_toCustomAnyHashable()",
+                "_toCustomAnyHashable()"
             ]
         ),
         "_HashTableDelegate": Contract(
@@ -1171,7 +1171,7 @@ extension Naming.Witness {
         "__DefaultCustomPlaygroundQuickLookable": Contract(
             refines: [],
             requirements: [
-                "_defaultCustomPlaygroundQuickLook",
+                "_defaultCustomPlaygroundQuickLook"
             ]
         ),
     ]

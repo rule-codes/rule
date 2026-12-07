@@ -1,7 +1,7 @@
-import Rule_Model
 import Lint
 import Linter_Rule_Scope
 import Linter_Rule_Test_Support
+import Rule_Model
 import Testing
 
 @testable import Rule_Linter_Rule_Manifest
@@ -27,7 +27,8 @@ extension `Lint.Rule Tests`.`upward layer edge Tests` {
             siblings: [Swift::String: Swift::String] = [:]
         ) throws {
             folder = try Lint.Source.Fixture.temporary(prefix: "upward-layer-edge-tests-")
-            let manifest = "let package = Package(name: \"owner\", dependencies: ["
+            let manifest =
+                "let package = Package(name: \"owner\", dependencies: ["
                 + urls.map { ".package(url: \"\($0)\", branch: \"main\")" }.joined(separator: ", ")
                 + "])"
             try Lint.Source.Fixture.write(manifest, to: folder + "/owner/Package.swift")

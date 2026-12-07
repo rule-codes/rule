@@ -230,6 +230,7 @@ extension ManifestGraphVisitor {
                     let name = resolved(nameArgument.expression)
                 else { return [] }
                 return [.init(reference: .target(name), traits: traits, position: position)]
+
             case "product":
                 guard
                     let nameArgument = call.arguments.first(where: { $0.label?.text == "name" }),
@@ -238,6 +239,7 @@ extension ManifestGraphVisitor {
                 let package =
                     call.arguments.first(where: { $0.label?.text == "package" }).flatMap { resolved($0.expression) } ?? name
                 return [.init(reference: .product(name, package: package), traits: traits, position: position)]
+
             default:
                 break
             }

@@ -8,7 +8,8 @@ internal final class ProductSettingsVisitor: SyntaxVisitor {
     var languageModeSix = false
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        let callee = node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+        let callee =
+            node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
             ?? node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
         if callee == "Package", let modes = node.arguments.first(where: { $0.label?.text == "swiftLanguageModes" }) {
             languageModeSix = modes.expression.trimmedDescription.contains(".v6")
@@ -45,7 +46,8 @@ extension ProductSettingsVisitor {
 
 extension ProductSettingsVisitor.Settings {
     init(_ node: some SyntaxProtocol) {
-        for call in node.tokens(viewMode: .sourceAccurate) where call.tokenKind == .identifier("enableUpcomingFeature")
+        for call in node.tokens(viewMode: .sourceAccurate)
+        where call.tokenKind == .identifier("enableUpcomingFeature")
             || call.tokenKind == .identifier("enableExperimentalFeature")
         {
             guard let parent = call.parent?.parent?.parent?.as(FunctionCallExprSyntax.self),

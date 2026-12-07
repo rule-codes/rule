@@ -7,10 +7,5 @@ extension Rule.Counted {
         public let arity: Swift.Int
         /// Its result type as written; `Void` or `()` for none.
         public let result: Swift.String
-
-        init(arity: Swift.Int, result: Swift.String) {
-            self.arity = arity
-            self.result = result
-        }
     }
 }

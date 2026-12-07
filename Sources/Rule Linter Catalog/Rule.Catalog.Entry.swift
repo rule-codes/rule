@@ -1,6 +1,6 @@
 internal import Byte
-public import Rule_Model
 public import Lint
+public import Rule_Model
 internal import SwiftParser
 internal import SwiftSyntax
 

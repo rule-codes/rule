@@ -14,3 +14,7 @@ extension Source.Artifact {
         }
     }
 }
+
+extension Source.Artifact.Kind: Comparable {
+    public static func < (lhs: Self, rhs: Self) -> Swift.Bool { lhs.rawValue < rhs.rawValue }
+}

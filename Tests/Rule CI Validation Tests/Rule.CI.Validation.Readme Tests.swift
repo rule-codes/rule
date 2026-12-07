@@ -1,11 +1,10 @@
 import GitHub
 import Rule_CI_Model
-import Rule_CI_Validation
 public import Rule_Model
+import Tagged
 import Testing
 
 @testable import Rule_CI_Validation
-import Tagged
 
 /// The family-routing behaviour of `Rule.CI.Validation.Readme` that the
 /// fixture corpus (readme-017/026/160) does not carry: exemption,

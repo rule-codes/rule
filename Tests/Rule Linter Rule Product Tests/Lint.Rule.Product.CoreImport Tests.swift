@@ -1,5 +1,5 @@
-import Rule_Linter_Rule_Product
 import Lint
+import Rule_Linter_Rule_Product
 import Testing
 import Text
 

@@ -66,7 +66,12 @@ extension Rule.Application.Sweep.Package {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.deadline, name: .long(.literal("deadline")), placeholder: "seconds", help: .init(abstract: "The seconds the group may take (default: 19200)."))
-            Command::Command.Option<Self, Swift.String>.Many(\.flags, name: .long(.literal("flag")), placeholder: "flag", help: .init(abstract: "One more flag for swift build and swift test. Repeat it."))
+            Command::Command.Option<Self, Swift.String>.Many(
+                \.flags,
+                name: .long(.literal("flag")),
+                placeholder: "flag",
+                help: .init(abstract: "One more flag for swift build and swift test. Repeat it.")
+            )
             Command::Command.Option(\.scratch, name: .long(.literal("scratch")), placeholder: "directory", help: .init(abstract: "The build folder (default: <work>/scratch)."))
             Command::Command.Option(\.image, name: .long(.literal("image")), placeholder: "name", help: .init(abstract: "The image or machine the group runs on, for its toolchain line."))
             Command::Command.Positional<Self, Swift.String>(\.platform, name: "platform", placeholder: "windows|embedded", help: .init(abstract: "The platform of the sweep."))

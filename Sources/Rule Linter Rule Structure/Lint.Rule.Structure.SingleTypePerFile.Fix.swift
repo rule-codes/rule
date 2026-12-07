@@ -156,7 +156,8 @@ internal func structureSingleTypePerFileRepair(
             destination[index] = index
             continue
         }
-        let owner = units
+        let owner =
+            units
             .filter { own == chunks[$0].path || own.hasPrefix((chunks[$0].path ?? "") + ".") }
             .max { (chunks[$0].path ?? "").count < (chunks[$1].path ?? "").count }
         if let owner { destination[index] = owner }
@@ -242,9 +243,11 @@ private struct StructureSplitChunk {
         for token in node.tokens(viewMode: .sourceAccurate) {
             switch token.tokenKind {
             case .keyword(.public), .keyword(.open), .keyword(.package): exposed = true
+
             case .identifier("usableFromInline"), .identifier("inlinable"), .identifier("_alwaysEmitIntoClient"),
                 .identifier("backDeployed"), .identifier("_spi"):
                 if token.previousToken(viewMode: .sourceAccurate)?.tokenKind == .atSign { exposed = true }
+
             default: break
             }
             if case .identifier(let name) = token.tokenKind { names.insert(Lint.Syntax.Identifier.unescaped(name)) }

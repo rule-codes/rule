@@ -83,24 +83,31 @@ extension Rule.Application {
             case .lint(var command):
                 try await command.run()
                 self = .lint(command)
+
             case .ci(var command):
                 try await command.run()
                 self = .ci(command)
+
             case .shader(var command):
                 try await command.run()
                 self = .shader(command)
+
             case .compose(var command):
                 try await command.run()
                 self = .compose(command)
+
             case .rename(var command):
                 try await command.run()
                 self = .rename(command)
+
             case .retire(var command):
                 try await command.run()
                 self = .retire(command)
+
             case .allocations(var command):
                 try await command.run()
                 self = .allocations(command)
+
             case .sweep(var command):
                 try await command.run()
                 self = .sweep(command)

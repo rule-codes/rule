@@ -127,6 +127,7 @@ private func sourceLinterMeasurement(
                 throw .init(code: "coverage-shape", detail: "measured coverage carried a reason")
             }
             coverage = .measured
+
         case "unmeasured":
             guard let reasonJSON = coverageObject["reason"] else {
                 throw .init(code: "coverage-shape", detail: "unmeasured coverage omitted reason")
@@ -134,6 +135,7 @@ private func sourceLinterMeasurement(
             let reason = try sourceLinterReason(reasonJSON)
             coverage = .unmeasured(reason)
             unmeasured.append(reason)
+
         default:
             throw .init(code: "coverage-shape", detail: "unknown coverage status")
         }
@@ -303,6 +305,7 @@ private func sourceLinterControls(
             }
             expectation = .clean
             expectedFindings = 0
+
         case "findings":
             let count = try sourceLinterInt(expectationObject["count"])
             guard count > 0 else {
@@ -310,6 +313,7 @@ private func sourceLinterControls(
             }
             expectation = .findings(count)
             expectedFindings = count
+
         default:
             throw .init(code: "control-expectation", detail: "unknown status")
         }
@@ -332,11 +336,13 @@ private func sourceLinterControls(
                 : .findings([
                     .init(code: "control-count", detail: "expected \(expectedFindings), received \(actual)")
                 ])
+
         case "unmeasured":
             guard let reason = coverageObject["reason"] else {
                 throw .init(code: "control-coverage", detail: "unmeasured control omitted reason")
             }
             verdict = .unmeasured([try sourceLinterReason(reason)])
+
         default:
             throw .init(code: "control-coverage", detail: "unknown status")
         }
@@ -388,11 +394,13 @@ private func sourceLinterRepairs(
                 throw .init(code: "repair-shape", detail: "unchanged carried extra evidence")
             }
             disposition = .unchanged
+
         case "refused":
             guard let reason = proposal["reason"], proposal["edits"] == nil else {
                 throw .init(code: "repair-shape", detail: "refusal omitted reason")
             }
             disposition = .refused(try sourceLinterReason(reason))
+
         case "edits":
             guard let edits = proposal["edits"], proposal["reason"] == nil else {
                 throw .init(code: "repair-shape", detail: "edits disposition omitted edits")
@@ -402,6 +410,7 @@ private func sourceLinterRepairs(
                 throw .init(code: "repair-shape", detail: "edits disposition was empty")
             }
             disposition = .edits(parsed)
+
         default: throw .init(code: "repair-shape", detail: "unknown disposition")
         }
         evidence.append(
@@ -426,10 +435,13 @@ private func sourceLinterEdit(_ value: JSON) throws(Source.Reason) -> Source.Rep
     switch operation {
     case "rewrite", "create":
         object = try sourceLinterObject(value, required: ["operation", "path", "contents"])
+
     case "move":
         object = try sourceLinterObject(value, required: ["operation", "from", "to"])
+
     case "delete":
         object = try sourceLinterObject(value, required: ["operation", "path"])
+
     default:
         throw .init(code: "repair-edit", detail: "unknown edit operation")
     }
@@ -439,16 +451,19 @@ private func sourceLinterEdit(_ value: JSON) throws(Source.Reason) -> Source.Rep
             path: sourceLinterString(object["path"]),
             contents: sourceLinterString(object["contents"])
         )
+
     case "create":
         return try .create(
             path: sourceLinterString(object["path"]),
             contents: sourceLinterString(object["contents"])
         )
+
     case "move":
         return try .move(
             from: sourceLinterString(object["from"]),
             to: sourceLinterString(object["to"])
         )
+
     case "delete": return try .delete(path: sourceLinterString(object["path"]))
     default: preconditionFailure("operation was validated")
     }
@@ -516,7 +531,9 @@ private func sourceLinterCapability(
     switch disposition {
     case .unchanged:
         .unavailable(.init(code: "unchanged", detail: "rule proposed no edit"))
+
     case .refused(let reason): .unavailable(reason)
+
     case .edits(let edits):
         if edits.count == 1, case .rewrite = edits[0] { .automatic } else { .transactional }
     }

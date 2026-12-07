@@ -25,6 +25,7 @@ extension Rule.Rename {
             case .success(let found):
                 edits.append(contentsOf: found)
                 applied.append(site)
+
             case .failure(let refusal):
                 refused.append(refusal)
             }
@@ -116,6 +117,7 @@ extension Rule.Rename {
         switch Self.relabel(at: token, to: labels, site: site) {
         case .success(let found):
             return .success(edits + found)
+
         case .failure(let refusal):
             return .failure(refusal)
         }
@@ -139,6 +141,7 @@ extension Rule.Rename {
             case .success(let text):
                 let spelled = text.hasPrefix("callAsFunction") ? Swift.String(text.dropFirst("callAsFunction".count)) : "." + text
                 return .success([.init(start: start, end: call.endPositionBeforeTrailingTrivia.utf8Offset, text: spelled)])
+
             case .failure(let refusal):
                 return .failure(refusal)
             }
@@ -168,6 +171,7 @@ extension Rule.Rename {
             let text: Swift.String
             switch Self.substituted(site.new, generics) {
             case .success(let done): text = done
+
             case .failure(let missing):
                 return .failure(
                     .init(site: site, reason: "the rewrite names $\(missing.index) and the type writes \(generics.count) generic arguments")
@@ -260,6 +264,7 @@ extension Rule.Rename {
         }
         switch Self.substituted(text, arguments) {
         case .success(let done): return .success(done)
+
         case .failure(let missing):
             return .failure(.init(site: site, reason: "the rewrite names $\(missing.index) and the call writes \(count) arguments"))
         }
@@ -492,10 +497,11 @@ extension Rule.Rename {
             // A member access is climbed only from its name: from its base, the call is the next member's.
             if let member = parent.as(MemberAccessExprSyntax.self), member.declName.id != node.id { return nil }
             if let member = parent.as(MemberTypeSyntax.self), member.name.id != node.id { return nil }
-            guard parent.is(DeclReferenceExprSyntax.self) || parent.is(MemberAccessExprSyntax.self)
-                || parent.is(GenericSpecializationExprSyntax.self) || parent.is(GenericArgumentClauseSyntax.self)
-                || parent.is(IdentifierTypeSyntax.self) || parent.is(MemberTypeSyntax.self)
-                || parent.is(TypeExprSyntax.self)
+            guard
+                parent.is(DeclReferenceExprSyntax.self) || parent.is(MemberAccessExprSyntax.self)
+                    || parent.is(GenericSpecializationExprSyntax.self) || parent.is(GenericArgumentClauseSyntax.self)
+                    || parent.is(IdentifierTypeSyntax.self) || parent.is(MemberTypeSyntax.self)
+                    || parent.is(TypeExprSyntax.self)
             else { return nil }
             node = parent
         }

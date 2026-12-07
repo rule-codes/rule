@@ -1,9 +1,9 @@
 import File_System
+import JSON
+import Process
 import Rule_Composition
 public import Rule_Model
 import Rule_Sweep
-import JSON
-import Process
 
 extension Rule.Application.Sweep.Part.Run {
     /// One run for each chunk of the repositories still to test, read per test module from its xUnit report; a
@@ -24,10 +24,12 @@ extension Rule.Application.Sweep.Part.Run {
             return
         }
         let listed = listing.text.split(separator: "\n").map(Swift.String.init)
-        let modules = Swift.Set(listed.compactMap { line -> Swift.String? in
-            let module = line.prefix { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }
-            return !module.isEmpty && line.dropFirst(module.count).hasPrefix(".") ? Swift.String(module) : nil
-        })
+        let modules = Swift.Set(
+            listed.compactMap { line -> Swift.String? in
+                let module = line.prefix { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }
+                return !module.isEmpty && line.dropFirst(module.count).hasPrefix(".") ? Swift.String(module) : nil
+            }
+        )
         var map: [(name: Swift.String, modules: [Swift.String])] = []
         for name in plan.tested where !done.contains(name) && !removed.contains(name) {
             if offplatform.contains(name) {
@@ -141,11 +143,14 @@ extension Rule.Application.Sweep.Part.Run {
         switch run.status {
         case .exited(code: 0) where !Rule_Model::Rule.Composition.Log.failed(in: run.text):
             say(name, "green", "its tests pass", tests: count, seconds: seconds)
+
         case .signaled:
             say(name, "red", "a test fails: its tests did not end within \(command.alone) s", tests: count, seconds: seconds)
+
         default:
             let last = Rule_Model::Rule.Composition.Log.plain(run.text).split(separator: "\n").last.map { Swift.String($0.prefix(400)) } ?? ""
-            let first = Rule_Model::Rule.Composition.Log.failure(in: run.text).map(Rule.Application.Sweep.Part.shortened)
+            let first =
+                Rule_Model::Rule.Composition.Log.failure(in: run.text).map(Rule.Application.Sweep.Part.shortened)
                 ?? "swift test ended with \(run.status): \(last)"
             say(name, "red", "a test fails: \(first)", tests: count, seconds: seconds)
         }

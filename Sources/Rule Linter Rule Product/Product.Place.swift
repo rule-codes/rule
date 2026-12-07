@@ -1,6 +1,6 @@
-internal import Rule_Linter_Rule_Manifest
 package import Lint
 internal import Linter_Rule_Scope
+internal import Rule_Linter_Rule_Manifest
 
 /// Where a source file sits in a product: its target, whether that target is a test target, whether its package is a
 /// leaf (a package nested in the product's repository), and the target's role.

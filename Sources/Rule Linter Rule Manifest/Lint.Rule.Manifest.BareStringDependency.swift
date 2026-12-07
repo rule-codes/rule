@@ -248,7 +248,12 @@ internal final class ManifestBareStringDependencyVisitor: SyntaxVisitor {
         let location = converter.location(for: position)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                location: Source.Location(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
                 severity: severity,
                 identifier: "bare string dependency",
                 message: manifestBareStringDependencyMessage
@@ -273,8 +278,10 @@ private func manifestBareStringDependencyClassification(
         switch member.declName.baseName.text {
         case "byName":
             return (true, true)
+
         case "target", "product", "plugin":
             return (true, false)
+
         default:
             break
         }

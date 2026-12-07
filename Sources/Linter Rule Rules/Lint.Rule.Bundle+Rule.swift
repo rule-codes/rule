@@ -1,3 +1,5 @@
+public import Lint
+internal import Linter_Rule
 internal import Rule_Linter_Rule_Allocation
 internal import Rule_Linter_Rule_Architecture
 internal import Rule_Linter_Rule_Byte
@@ -18,8 +20,6 @@ internal import Rule_Linter_Rule_Testing
 internal import Rule_Linter_Rule_Throws
 internal import Rule_Linter_Rule_Try
 internal import Rule_Linter_Rule_Unchecked
-public import Lint
-internal import Linter_Rule
 
 extension Lint.Rule.Bundle {
     public static let rule: [Lint.Rule.Configuration] =

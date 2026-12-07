@@ -8,7 +8,7 @@ extension Source.Report.Commitment {
             artifactKinds: [Source.Artifact.Kind]
         ) {
             self.id = id
-            self.artifactKinds = artifactKinds.sorted { $0.rawValue < $1.rawValue }
+            self.artifactKinds = artifactKinds.sorted()
         }
 
         public static func serialize(_ value: Self) -> JSON {

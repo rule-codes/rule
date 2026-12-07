@@ -83,6 +83,7 @@ extension Rule.Source.Application {
             let asset = try Self.engine("swiftlint", policy: policy).executable
             swiftLintToolFile = try await acquisition.acquire(asset, executable: true, into: tools)
             swiftLint = .init(origin: .published(asset: asset.name), digest: asset.digest)
+
         case .local(let executable):
             let snapshot = try acquisition.snapshot(
                 executable: executable,
@@ -97,6 +98,7 @@ extension Rule.Source.Application {
         switch linterSelection {
         case .published:
             throw .configuration("the source policy pins no linter runner; the rule executable is the runner")
+
         case .local(let executable):
             let snapshot = try acquisition.snapshot(
                 executable: executable,

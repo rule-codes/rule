@@ -1,16 +1,16 @@
 import Console
 import Environment
 import GitHub
-import Rule_Linter_Catalog
-import Rule_Model
-import Rule_Source
-import Rule_Repository_Policy
 import Linter
-import Linter_Rule_Rules
 import Linter_Primitives_Rules
 import Linter_Product_Rules
+import Linter_Rule_Rules
 import Linter_Standards_Rules
 import Process
+import Rule_Linter_Catalog
+import Rule_Model
+import Rule_Repository_Policy
+import Rule_Source
 
 /// `rule` as the linter runner: what the lint starts as its swift-linter
 /// engine, with the bundles this executable bakes.

@@ -3,14 +3,14 @@ import Console
 import Environment
 import File_System
 import GitHub
+import JSON
+import Process
 public import Rule_CI_Model
 public import Rule_Model
 import Rule_Repository_Policy
 import Rule_Source
 import Rule_Source_Policy
 import Rule_Source_Workspace
-import JSON
-import Process
 import Source_Report
 
 extension Rule.CI.Command {

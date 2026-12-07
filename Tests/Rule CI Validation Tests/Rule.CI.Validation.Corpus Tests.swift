@@ -1,6 +1,5 @@
 import GitHub
 import Rule_CI_Model
-import Rule_CI_Validation
 public import Rule_Model
 import Testing
 

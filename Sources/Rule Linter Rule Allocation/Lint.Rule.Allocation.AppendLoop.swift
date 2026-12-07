@@ -113,11 +113,20 @@ private final class AllocationArrayUseFinder: SyntaxVisitor {
         super.init(viewMode: .sourceAccurate)
     }
 
-    override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind { loops += 1; return .visitChildren }
+    override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
+        loops += 1
+        return .visitChildren
+    }
     override func visitPost(_ node: ForStmtSyntax) { loops -= 1 }
-    override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind { loops += 1; return .visitChildren }
+    override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind {
+        loops += 1
+        return .visitChildren
+    }
     override func visitPost(_ node: WhileStmtSyntax) { loops -= 1 }
-    override func visit(_ node: RepeatStmtSyntax) -> SyntaxVisitorContinueKind { loops += 1; return .visitChildren }
+    override func visit(_ node: RepeatStmtSyntax) -> SyntaxVisitorContinueKind {
+        loops += 1
+        return .visitChildren
+    }
     override func visitPost(_ node: RepeatStmtSyntax) { loops -= 1 }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
@@ -127,8 +136,10 @@ private final class AllocationArrayUseFinder: SyntaxVisitor {
         switch member.declName.baseName.text {
         case "append":
             if loops > 0 { appendsInLoop = true }
+
         case "reserveCapacity":
             reserves = true
+
         default:
             break
         }

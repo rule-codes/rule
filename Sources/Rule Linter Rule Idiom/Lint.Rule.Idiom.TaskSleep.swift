@@ -126,15 +126,22 @@ internal final class IdiomTaskSleepVisitor: SyntaxVisitor {
         switch member.declName.baseName.text {
         case "sleep" where sleeps && (base == "Task" || base == "Thread"):
             message = idiomTaskSleepMessage
+
         case "yield" where base == "Task" && !(sleeps && implementsYieldingProtocol(Syntax(node))):
             message = idiomTaskYieldMessage
+
         default:
             return .visitChildren
         }
         let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(
-                location: Source.Location.init(fileID: source.name.id, filePath: source.name.path, line: Text.Line.Number(UInt(location.line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))),
+                location: Source.Location(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
                 severity: severity,
                 identifier: "task sleep",
                 message: message
@@ -163,9 +170,10 @@ internal final class IdiomTaskSleepVisitor: SyntaxVisitor {
                     nil
                 }
             if let declared {
-                let written = declared.clause?.inheritedTypes.map { inherited in
-                    inherited.type.trimmedDescription.split(separator: ".").last.map(Swift::String.init) ?? ""
-                } ?? []
+                let written =
+                    declared.clause?.inheritedTypes.map { inherited in
+                        inherited.type.trimmedDescription.split(separator: ".").last.map(Swift::String.init) ?? ""
+                    } ?? []
                 let conformances = Swift::Set(written).union(index.protocols(reachableFrom: declared.name))
                 if !conformances.isDisjoint(with: idiomYieldingProtocols) { return true }
             }

@@ -86,27 +86,35 @@ extension Rule.Application {
             case .fetch(var command):
                 try await command.run()
                 self = .fetch(command)
+
             case .graph(var command):
                 try await command.run()
                 self = .graph(command)
+
             case .plan(var command):
                 try await command.run()
                 self = .plan(command)
+
             case .groups(var command):
                 try await command.run()
                 self = .groups(command)
+
             case .part(var command):
                 try await command.run()
                 self = .part(command)
+
             case .lint(var command):
                 try await command.run()
                 self = .lint(command)
+
             case .checks(var command):
                 try await command.run()
                 self = .checks(command)
+
             case .choose(var command):
                 try await command.run()
                 self = .choose(command)
+
             case .package(var command):
                 try await command.run()
                 self = .package(command)

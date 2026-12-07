@@ -1,9 +1,9 @@
 public import GitHub
 public import Rule_CI_Model
 public import Rule_Model
+import Tagged
 
 import struct Swift.String
-import Tagged
 
 extension Rule.CI.Validation {
     /// The fixture corpus: `<root>/<rule-id>/{pass,fail,edge}/<scenario>/`.
@@ -83,8 +83,8 @@ extension Rule.CI.Validation {
         // REASON: a fixture directory's name, the rule identifier lower-cased: a name, not a location, so File.Directory and File.Path misdescribe it, and Rule holds the registered spelling, not this one.
         public func scenarios(in directory: String) throws(EnvironmentDefect) -> [Scenario] {
             var scenarios: [Scenario] = []
-            for expectation in Expectation.allCases.sorted(by: { $0.rawValue < $1.rawValue }) {
-                let path = "\(root)/\(directory)/\(expectation.rawValue)"
+            for expectation in Expectation.allCases.sorted(by: { $0.directory < $1.directory }) {
+                let path = "\(root)/\(directory)/\(expectation.directory)"
                 guard isDirectory(path) else { continue }
                 let names = (Rule_Model::Rule.CI.Validation.names(at: path)) ?? []
                 for name in names.sorted() where isDirectory("\(path)/\(name)") {
@@ -105,4 +105,9 @@ extension Rule.CI.Validation {
             Rule_Model::Rule.CI.Validation.isDirectory(path)
         }
     }
+}
+
+extension Rule.CI.Validation.Corpus.Expectation {
+    /// The scenario directory's name: `pass`, `fail` or `edge`.
+    var directory: String { rawValue }
 }

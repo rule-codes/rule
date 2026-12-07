@@ -1,6 +1,6 @@
 public import File_System
-public import Rule_Model
 public import JSON
+public import Rule_Model
 public import Source_Profile
 
 extension Rule.Source {
@@ -172,6 +172,7 @@ extension Rule.Source.Preparation.Tool {
             switch value {
             case .published(let asset):
                 ["kind": "published".json, "asset": asset.json]
+
             case .local:
                 ["kind": "local".json]
             }
@@ -187,11 +188,13 @@ extension Rule.Source.Preparation.Tool {
                     throw .typeMismatch(expected: "published source tool origin", got: "other")
                 }
                 return try .published(asset: Swift.String(json: asset))
+
             case "local":
                 guard Set(object.keys) == ["kind"] else {
                     throw .typeMismatch(expected: "local source tool origin", got: "other")
                 }
                 return .local
+
             default:
                 throw .typeMismatch(expected: "published or local source tool origin", got: "other")
             }
