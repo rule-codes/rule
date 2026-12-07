@@ -12,11 +12,12 @@ extension Rule.Application {
         case groups(Groups)
         case part(Part)
         case lint(Lint)
+        case checks(Checks)
         case choose(Choose)
         case package(Package)
 
         public static var configuration: Command::Command.Configuration {
-            .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, choose and package.")
+            .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, choose and package.")
         }
 
         public static var schema: Command::Command.Schema.Definition<Self> {
@@ -59,6 +60,12 @@ extension Rule.Application {
                         map: Self.lint
                     )
                     Command::Command.Subcommand.Case(
+                        "checks",
+                        help: .init(abstract: "Run the two checks, allocations and validate, of the repositories of one shard at the sweep's heads."),
+                        initial: { .init() },
+                        map: Self.checks
+                    )
+                    Command::Command.Subcommand.Case(
                         "choose",
                         help: .init(abstract: "Say whether a head moved since the last sweep, and write the shards of the lint it owes."),
                         initial: { .init() },
@@ -94,6 +101,9 @@ extension Rule.Application {
             case .lint(var command):
                 try await command.run()
                 self = .lint(command)
+            case .checks(var command):
+                try await command.run()
+                self = .checks(command)
             case .choose(var command):
                 try await command.run()
                 self = .choose(command)

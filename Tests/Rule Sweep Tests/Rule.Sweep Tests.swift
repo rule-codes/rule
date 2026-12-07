@@ -150,3 +150,29 @@ extension `Rule.Sweep Tests` {
         #expect(many.shards[1].first == "n1")
     }
 }
+
+extension `Rule.Sweep Tests` {
+    @Test func `the checks keep the count's lines and state, and a count that could not run is notrun`() throws {
+        let output = """
+            {"target":"Kit","call":"Kit.name()","count":2,"expected":1,"verdict":"over","written":"generated"}
+            {"target":"Kit","declaration":"Kit.run(_:)","reason":"takes inout"}
+            {"package":"kit","state":"red","counted":1,"over":1,"not counted":1}
+            """
+        let red = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 1, output: output, error: "")
+        #expect(Swift.String(red["state"]) == "red")
+        #expect(Swift.String(red["detail"]) == "1 calls counted, 1 over, 1 not counted")
+        #expect(red["lines"].array?.count == 2)
+        let excepted = Rule.Sweep.Checks.allocations(
+            name: "kit", sha: "1", status: 0,
+            output: #"{"package":"kit","state":"excepted","counted":0,"over":0,"not counted":0}"#, error: ""
+        )
+        #expect(Swift.String(excepted["state"]) == "excepted")
+        let stopped = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 2, output: "", error: "\nPackage.swift names no package\n")
+        #expect(Swift.String(stopped["state"]) == "notrun")
+        #expect(Swift.String(stopped["detail"]) == "Package.swift names no package")
+        #expect(Swift.String(Rule.Sweep.Checks.validate(name: "kit", sha: "1", status: 0, output: "")["state"]) == "green")
+        #expect(Swift.String(Rule.Sweep.Checks.validate(name: "kit", sha: "1", status: 1, output: "a finding\n")["detail"]) == "a finding")
+        #expect(Swift.String(Rule.Sweep.Checks.validate(name: "kit", sha: "1", status: 2, output: "")["state"]) == "notrun")
+        #expect(Rule.Sweep.Choice.shards((0..<30).map { "n\($0)" }).count == 2)
+    }
+}

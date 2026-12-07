@@ -41,8 +41,13 @@ extension Rule.Sweep {
                 (only.isEmpty || only.contains(name)) && linted[name] != "\(heads[name] ?? "") \(linter)"
             }
             self.owed = owed
-            let count = Swift.min((owed.count + 24) / 25, 24)
-            self.shards = (0..<count).map { shard in owed.enumerated().filter { $0.offset % count == shard }.map(\.element) }
+            self.shards = Self.shards(owed)
+        }
+
+        /// `names` in at most 24 shards of about 25, the n-th name in shard n modulo the count.
+        public static func shards(_ names: [Swift.String]) -> [[Swift.String]] {
+            let count = Swift.min((names.count + 24) / 25, 24)
+            return (0..<count).map { shard in names.enumerated().filter { $0.offset % count == shard }.map(\.element) }
         }
 
         /// The shards as the sweep's `lint.json` holds them: `{"shards": [[names]]}`.
