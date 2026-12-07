@@ -7,13 +7,6 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Standard {
-    /// A concrete type a generic parameter can be given. `Element` in `Array<Element>` is chosen in turn.
-    struct Candidate {
-        let spelled: Swift.String
-        let protocols: Swift.Set<Swift.String>
-        let associated: [Swift.String: Swift.String]
-    }
-
     static let common: Swift.Set<Swift.String> = [
         "Copyable", "Escapable", "Sendable", "SendableMetatype", "Equatable", "Hashable", "Codable", "Encodable",
         "Decodable", "CustomStringConvertible", "CustomDebugStringConvertible", "CustomReflectable",
@@ -79,6 +72,11 @@ extension Rule.Counted.Standard {
             associated: ["Element": "Character", "SubSequence": "Substring", "Index": "String.Index", "Iterator": "String.Iterator"]
         ),
         .init(
+            spelled: "CancellationError",
+            protocols: ["Copyable", "Escapable", "Sendable", "SendableMetatype", "Error", "Equatable", "Hashable"],
+            associated: [:]
+        ),
+        .init(
             spelled: "Never",
             protocols: [
                 "Copyable", "Escapable", "Sendable", "SendableMetatype", "Error", "Equatable", "Hashable", "Comparable",
@@ -109,7 +107,7 @@ extension Rule.Counted.Standard {
         "Int": "1", "Int8": "1", "Int16": "1", "Int32": "1", "Int64": "1", "Int128": "1",
         "UInt": "1", "UInt8": "1", "UInt16": "1", "UInt32": "1", "UInt64": "1", "UInt128": "1",
         "Double": "1.5", "Float": "1.5", "Bool": "true", "Void": "()", "()": "()",
-        "String": "\"a\"", "Substring": "\"a\"", "Character": "\"a\"", "StaticString": "\"a\"", "Unicode.Scalar": "\"a\"",
+        "String": "\"a\"", "Substring": "\"a\"", "Character": "\"a\"", "StaticString": "\"a\"", "Unicode.Scalar": "\"a\"", "CancellationError": "CancellationError()",
         "[UInt8]": "[1, 2, 3]", "[Int]": "[1, 2, 3]", "[String]": "[\"a\", \"b\"]",
     ]
 }

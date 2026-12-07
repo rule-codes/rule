@@ -15,7 +15,8 @@ extension Rule.Counted {
         return reader.found
     }
 
-    /// The generic types one source file declares, by their full name without `Swift.`.
+    /// The types one source file declares, by their full name without module qualifiers, with their generic
+    /// parameters.
     public static func shapes(in text: Swift.String) -> [Swift.String: Shape] {
         let reader = Reader(viewMode: .sourceAccurate)
         reader.walk(Parser.parse(source: text))
@@ -59,9 +60,7 @@ private final class Reader: SyntaxVisitor {
         let (parameters, own) = Self.generics(generics)
         let requirements = own + Self.requirements(clause)
         scopes.append(.init(name: name, open: visible && enclosing, defaultPublic: false, requirements: requirements, isClass: isClass))
-        if !parameters.isEmpty, let owner {
-            shapes[Rule.Counted.normalized(owner)] = .init(parameters: parameters, requirements: requirements)
-        }
+        if let owner { shapes[Rule.Counted.unqualified(owner)] = .init(parameters: parameters, requirements: requirements) }
     }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {

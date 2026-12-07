@@ -211,7 +211,7 @@ struct `Rule.Counted Tests` {
         #expect(bytes?.type == "Array<UInt8>")
         #expect(calls["Swift.Array.Builder.buildBlock()"] == "Swift.Array<Int>.Builder.buildBlock()")
         #expect(plan.calls.first { $0.declaration == "Swift.Array.Builder.buildBlock()" }?.expected == 1)
-        #expect(calls["Transform.init(_:)"] == "Transform<Int, Never>({ _ in Self.value1 })")
+        #expect(calls["Transform.init(_:)"] == "Transform<Int, CancellationError>({ _ in Self.value1 })")
         #expect(calls["first(of:)"]?.hasPrefix("(first(of: Self.") == true)
         #expect(calls["first(of:)"]?.hasSuffix(" as Int?)") == true)
         #expect(calls["pick(_:or:)"]?.hasPrefix("(pick(Self.") == true)
@@ -267,8 +267,9 @@ struct `Rule.Counted Tests` {
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
         let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
         let line = suite.owners.first { $0.value == plan.calls.first?.test }?.key ?? 0
-        let output = "\u{1B}[1m/x/Tests/Kit Allocations/Kit Allocations.swift:\(line):62: \u{1B}[0m\u{1B}[0;1;31merror: \u{1B}[0m\u{1B}[1mgeneric parameter 'Element' could not be inferred\n"
-            + "error: Build failed\n"
+        let place = "\u{1B}[1m/x/Tests/Kit Allocations/Kit Allocations.swift:\(line):62: \u{1B}[0m"
+        let message = "\u{1B}[0;1;31merror: \u{1B}[0m\u{1B}[1mgeneric parameter 'Element' could not be inferred\n"
+        let output = place + message + "error: Build failed\n"
         let outcome = Rule.Counted.Outcome.build(output, file: "Kit Allocations.swift", suite: suite)
         #expect(outcome.failed == [plan.calls.first?.test ?? ""])
         #expect(
@@ -277,5 +278,38 @@ struct `Rule.Counted Tests` {
             ]
         )
         #expect(Rule.Counted.Outcome.errors("Building for production...\nsomething went wrong\n") == ["Building for production...", "something went wrong"])
+    }
+
+    @Test
+    func `a type named with a module selector is one type, and a package's Error is not the protocol`() {
+        let source = """
+            public struct Error: Swift::Error {
+                public let code: Code
+                public init(code: Code) { self.code = code }
+            }
+
+            extension Error::Error {
+                public enum Code: Sendable {
+                    case posix(Int32)
+                }
+            }
+
+            extension Error.Code {
+                public var isPosix: Bool { true }
+            }
+
+            extension Error::Error {
+                public var described: Swift::String { "" }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), shapes: Rule.Counted.shapes(in: source))
+        let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expression) })
+        let values = Dictionary(uniqueKeysWithValues: plan.values.map { ($0.name, $0) })
+        #expect(plan.refusals.isEmpty)
+        #expect(calls["Error.Code.isPosix"] != nil)
+        let receiver = plan.calls.first { $0.declaration == "Error::Error.described" }?.uses.first.flatMap { values[$0] }
+        #expect(receiver?.expression.hasPrefix("Error::Error(code: Self.") == true)
+        let code = receiver?.uses.first.flatMap { values[$0] }
+        #expect(code?.expression.hasPrefix("Error::Error.Code.posix(Self.") == true)
     }
 }

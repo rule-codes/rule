@@ -26,6 +26,29 @@ extension Rule.Counted {
     static func normalized(_ type: Swift.String) -> Swift.String {
         type.replacing("Swift::", with: "").replacing("Swift.", with: "")
     }
+
+    /// A type as written, without `Swift.` and without any module selector such as `Error::`.
+    static func unqualified(_ type: Swift.String) -> Swift.String {
+        var result = ""
+        var word = ""
+        var index = type.startIndex
+        while index < type.endIndex {
+            let character = type[index]
+            if character.isLetter || character.isNumber || character == "_" {
+                word.append(character)
+            } else if character == ":", type[index...].hasPrefix("::") {
+                word = ""
+                index = type.index(index, offsetBy: 2)
+                continue
+            } else {
+                result += word
+                word = ""
+                result.append(character)
+            }
+            index = type.index(after: index)
+        }
+        return normalized(result + word)
+    }
 }
 
 /// Why a declaration's generic parameters cannot be given concrete types.
@@ -78,7 +101,10 @@ extension Planner {
                 refusals.append(refusal)
 
             case .success(let (expression, uses, expected)):
-                guard expressions.insert(expression).inserted else { continue }
+                guard expressions.insert(expression).inserted else {
+                    refusals.append(.init(declaration: declaration.spelled, reason: "its call is the same as another declaration's"))
+                    continue
+                }
                 let base =
                     declaration.spelled.replacing("`", with: "")
                     + (expected == 0 ? " makes no allocation" : " makes at most one allocation")
@@ -186,14 +212,18 @@ extension Planner {
     }
 }
 
-// MARK: - Generic parameters
-
 extension Planner {
     /// The generic parameters of the owner, component by component, and what the owner's declaration requires of
     /// them; for a standard protocol, the one parameter `Self`.
-    func frame(of owner: Swift.String) -> (components: [(name: Swift.String, parameters: [Swift.String], given: [Swift.String])], requirements: [Rule.Counted.Requirement], protocolName: Swift.String?) {
-        let normalized = Rule.Counted.normalized(owner)
-        if Rule.Counted.Standard.protocols.contains(normalized) {
+    func frame(
+        of owner: Swift.String
+    ) -> (
+        components: [(name: Swift.String, parameters: [Swift.String], given: [Swift.String])],
+        requirements: [Rule.Counted.Requirement],
+        protocolName: Swift.String?
+    ) {
+        let normalized = Rule.Counted.unqualified(owner)
+        if Rule.Counted.Standard.protocols.contains(normalized), shapes[normalized] == nil {
             return (components: [], requirements: [.init(subject: "Self", protocols: [normalized])], protocolName: normalized)
         }
         var components: [(name: Swift.String, parameters: [Swift.String], given: [Swift.String])] = []
@@ -221,9 +251,16 @@ extension Planner {
         let frame = frame(of: owner)
         let ownerParameters = frame.protocolName == nil ? frame.components.flatMap(\.parameters) : ["Self"]
         let parameters = ownerParameters + declaration.generics
-        let requirements = frame.requirements + declaration.requirements.map { requirement in
-            .init(subject: Planner.subject(requirement.subject, parameters: parameters, protocol: frame.protocolName != nil), protocols: requirement.protocols, same: requirement.same)
-        }
+        let isProtocol = frame.protocolName != nil
+        let requirements =
+            frame.requirements
+            + declaration.requirements.map { requirement in
+                Rule.Counted.Requirement(
+                    subject: Planner.subject(requirement.subject, parameters: parameters, protocol: isProtocol),
+                    protocols: requirement.protocols,
+                    same: requirement.same
+                )
+            }
         var binding: Binding
         switch solve(parameters: parameters, requirements: requirements) {
         case .success(let solved): binding = solved
@@ -355,9 +392,9 @@ extension Planner {
 
     /// A declaration's type with its generic parameters, their associated types and its owner written concretely.
     static func rewrite(_ type: Swift.String, declaration: Rule.Counted.Declaration, binding: Binding) -> Swift.String {
-        let owner = declaration.owner.map(Rule.Counted.normalized)
+        let owner = declaration.owner.map(Rule.Counted.unqualified)
         return substitute(type) { path in
-            let normalized = Rule.Counted.normalized(path)
+            let normalized = Rule.Counted.unqualified(path)
             if let owner, let concrete = binding.owner {
                 if normalized == owner { return concrete }
                 if normalized.hasPrefix("\(owner).") {
@@ -377,8 +414,6 @@ extension Planner {
         }
     }
 }
-
-// MARK: - Values
 
 extension Planner {
     /// The full name of the package's own type a type as written names: itself, or the one owner it ends.
@@ -515,12 +550,10 @@ extension Planner {
     }
 }
 
-// MARK: - Spelling
-
 extension Planner {
     /// A type's normalized name without any generic arguments: `Swift.Array<Int>.Builder` is `Array.Builder`.
     static func key(of type: Swift.String) -> Swift.String {
-        stripped(Rule.Counted.normalized(type)).0
+        stripped(Rule.Counted.unqualified(type)).0
     }
 
     /// A type without its generic argument lists, and the arguments of all of them, in order.
@@ -605,11 +638,16 @@ extension Planner {
     /// The type with each dotted name replaced where `replace` gives a replacement; a name followed by its own
     /// generic arguments is kept.
     static func substitute(_ type: Swift.String, _ replace: (Swift.String) -> Swift.String?) -> Swift.String {
+        let characters = Swift.Array(type) + [" "]
         var result = ""
         var path = ""
-        for character in type + " " {
-            if character.isLetter || character.isNumber || character == "_" || character == "`" || character == "." {
-                path.append(character)
+        var index = 0
+        while index < characters.count {
+            let character = characters[index]
+            let selector = character == ":" && index + 1 < characters.count && characters[index + 1] == ":" && !path.isEmpty
+            if character.isLetter || character.isNumber || character == "_" || character == "`" || character == "." || selector {
+                path += selector ? "::" : Swift.String(character)
+                index += selector ? 2 : 1
                 continue
             }
             if !path.isEmpty {
@@ -617,6 +655,7 @@ extension Planner {
                 path = ""
             }
             result.append(character)
+            index += 1
         }
         return Swift.String(result.dropLast())
     }
