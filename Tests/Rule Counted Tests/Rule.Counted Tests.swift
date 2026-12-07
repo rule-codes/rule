@@ -469,6 +469,11 @@ struct `Rule.Counted Tests` {
             extension Logic.`Protocol` {
                 public var known: Bool { true }
             }
+            public enum Seek {}
+            extension Seek { public typealias `Protocol` = _SeekProtocol }
+            public protocol _SeekProtocol {}
+            extension Swift.String: Seek.`Protocol` {}
+            public func seek<T: Seek.`Protocol`>(_ value: T) -> Int { 0 }
             """
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
         let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expression) })
@@ -476,6 +481,9 @@ struct `Rule.Counted Tests` {
         #expect(calls["Logic.both(_:_:)"]?.hasSuffix(" as Optional<Bool>)") == true)
         #expect(calls["Logic.make(_:)"]?.hasPrefix("(Logic.make(Self.") == true)
         #expect(calls["Logic.`Protocol`.known"] != nil)
+        #expect(calls["seek(_:)"]?.hasPrefix("(seek(Self.") == true)
+        let argument = plan.calls.first { $0.declaration == "seek(_:)" }?.uses.first.flatMap { name in plan.values.first { $0.name == name } }
+        #expect(argument?.type == "String")
         #expect(plan.refusals.isEmpty)
     }
 

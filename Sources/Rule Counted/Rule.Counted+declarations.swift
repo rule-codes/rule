@@ -25,7 +25,7 @@ extension Rule.Counted {
     public static func types(in text: Swift.String) -> Types {
         let reader = Reader(viewMode: .sourceAccurate)
         reader.walk(Parser.parse(source: text))
-        return .init(shapes: reader.shapes, protocols: reader.protocols, conformances: reader.conformances)
+        return .init(shapes: reader.shapes, protocols: reader.protocols, conformances: reader.conformances, aliases: reader.aliases)
     }
 
     /// The modules a source file imports where its users see them: `public`, `@_exported` or unmarked imports.
@@ -76,6 +76,7 @@ private final class Reader: SyntaxVisitor {
     var shapes: [Swift.String: Rule.Counted.Shape] = [:]
     var protocols: [Swift.String: [Swift.String]] = [:]
     var conformances: [Rule.Counted.Conformance] = []
+    var aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)] = [:]
     var functionDepth = 0
 
     var owner: Swift.String? {
@@ -192,6 +193,14 @@ private final class Reader: SyntaxVisitor {
         let name = (owner.map { "\($0)." } ?? "") + node.name.text
         let inherited = node.inheritanceClause.map { $0.inheritedTypes.flatMap { Self.protocols($0.type.trimmedDescription) } } ?? []
         protocols[Rule.Counted.plain(name)] = inherited
+        return .skipChildren
+    }
+
+    /// A type alias is kept, so a protocol named through one (`Checkpoint.Protocol`) is found.
+    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
+        guard functionDepth == 0 else { return .skipChildren }
+        let name = (owner.map { "\($0)." } ?? "") + node.name.text
+        aliases[Rule.Counted.plain(name)] = (node.initializer.value.trimmedDescription, owner)
         return .skipChildren
     }
 

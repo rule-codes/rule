@@ -559,6 +559,9 @@ extension Planner {
         while true {
             let full = (path + [plain]).joined(separator: ".")
             if types.protocols[full] != nil { return full }
+            if let alias = types.aliases[full], Rule.Counted.plain(alias.type) != full {
+                return resolve(protocol: alias.type, from: alias.scope)
+            }
             if path.isEmpty { return nil }
             path.removeLast()
         }
