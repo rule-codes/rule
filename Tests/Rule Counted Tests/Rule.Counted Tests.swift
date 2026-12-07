@@ -56,6 +56,29 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a declaration only Embedded Swift builds is not read`() {
+        let source = """
+            public struct Kit<Value> {
+                #if !hasFeature(Embedded)
+                    public init(value: Value, flag: Bool) {}
+                #else
+                    public init(value: Value) {}
+                #endif
+                #if hasFeature(Embedded)
+                    public var embedded: Int { 0 }
+                #elseif os(Linux)
+                    public var linux: Int { 0 }
+                #endif
+            }
+            """
+        let spelled = Rule.Counted.declarations(in: source).map(\.spelled)
+        #expect(spelled.contains("Kit.init(value:flag:)"))
+        #expect(!spelled.contains("Kit.init(value:)"))
+        #expect(!spelled.contains("Kit.embedded"))
+        #expect(spelled.contains("Kit.linux"))
+    }
+
+    @Test
     func `calls are written with values built outside the count`() {
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
         let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0) })
