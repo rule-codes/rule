@@ -689,6 +689,23 @@ extension Planner {
         if let literal = Rule.Counted.Standard.literals[normalized] {
             return made(normalized, type: written, expression: literal, uses: [])
         }
+        if normalized.hasPrefix("("), normalized.hasSuffix(")"), !normalized.contains("->") {
+            // A tuple, its elements labelled or not: `(Int, Int)`, `(first: Int, second: String)`.
+            let parts = Planner.split(Swift.String(written.dropFirst().dropLast()), on: ",")
+            guard parts.count > 1 else { return nil }
+            var names: [Swift.String] = []
+            var elements: [Swift.String] = []
+            var types: [Swift.String] = []
+            for part in parts {
+                let labelled = Planner.split(part, on: ":")
+                let label = labelled.count == 2 ? "\(labelled[0]): " : ""
+                guard let name = value(of: labelled.last ?? part, depth: depth + 1) else { return nil }
+                names.append(name)
+                elements.append("\(label)Self.\(name)")
+                types.append("\(label)\(typeOf(name))")
+            }
+            return made(normalized, type: "(\(types.joined(separator: ", ")))", expression: "(\(elements.joined(separator: ", ")))", uses: names)
+        }
         if normalized.hasPrefix("["), normalized.hasSuffix("]") {
             let inside = Swift.String(written.dropFirst().dropLast())
             let parts = Planner.split(inside, on: ":")

@@ -273,12 +273,16 @@ struct `Rule.Counted Tests` {
                 _ f: Bool?,
                 _ g: Swift.Dictionary<Int, [UInt8]>,
                 _ h: Int.Type,
-                _ i: Void
+                _ i: Void,
+                _ j: (Int, String),
+                _ k: (first: Bool, second: Int)
             ) -> Int { 0 }
             """
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
         let expressions = Dictionary(plan.values.map { ($0.type, $0.expression) }, uniquingKeysWith: { first, _ in first })
-        #expect(plan.calls.map(\.declaration) == ["take(_:_:_:_:_:_:_:_:_:)"])
+        #expect(plan.calls.map(\.declaration) == ["take(_:_:_:_:_:_:_:_:_:_:_:)"])
+        #expect(expressions["(Int, String)"]?.hasPrefix("(Self.") == true)
+        #expect(expressions["(first: Bool, second: Int)"]?.hasPrefix("(first: Self.") == true)
         #expect(expressions["Set<Int>"]?.hasPrefix("[Self.") == true)
         #expect(expressions["[String: Int]"]?.contains(": Self.") == true)
         #expect(expressions["Range<Int>"]?.contains("..<") == true)
