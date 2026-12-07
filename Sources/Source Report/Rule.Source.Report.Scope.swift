@@ -7,7 +7,7 @@ extension Rule.Source.Report {
 
 extension Rule.Source.Report.Scope {
 
-    public static func serialize(_ scope: Self) -> JSON { scope.rawValue.json }
+    public static func serialize(_ scope: Rule.Source.Report.Scope) -> JSON { scope.rawValue.json }
 
     public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
         let value = try Swift.String(json: json)

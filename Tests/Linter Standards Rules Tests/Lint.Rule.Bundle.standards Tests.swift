@@ -3,7 +3,7 @@ import Linter_Rule_Rules
 import Linter_Rule_Test_Support
 import Linter_Standards_Rules
 import Rule_Linter_Rule_Naming
-import Rule_Linter_Rule_RawValue
+import Rule_Linter_Rule_Raw_Value
 import Rule_Linter_Rule_Structure
 import Rule_Linter_Rule_Testing
 import Testing

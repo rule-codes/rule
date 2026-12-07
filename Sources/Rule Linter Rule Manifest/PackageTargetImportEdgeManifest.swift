@@ -1,5 +1,5 @@
 package struct PackageTargetImportEdgeManifest {
-    package var targets: [PackageTargetImportEdgeTarget] = []
+    package var targets: [Manifest.Target] = []
 
     package var products: [Swift::String: Swift::Set<Swift::String>] = [:]
 

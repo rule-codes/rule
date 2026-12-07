@@ -1,15 +1,83 @@
-import Byte
-import FIPS_180_4
 public import File_System
+import JSON
+import Process
 public import Rule_Model
-public import Rule_Source_Policy
-internal import Rule_Source_Profile
+import Rule_Source_Profile
+import Rule_Source_Workspace
 import Source_Execution
 public import Source_Measurement
-internal import Source_Profile
+public import Source_Profile
 import Source_Repair
+public import Source_Report
+import Byte
+import FIPS_180_4
+public import Rule_Source_Policy
 import Source_Swift_Format
 import Thread
+import Source_Linter
+import Async_Fanout
+
+extension Rule.Source {
+    /// The executable source-quality capability. It deliberately has no build
+    /// coordinator dependency: measuring source is independent of compiling it.
+    public struct Application: Sendable {
+        public let process: Rule_Model::Rule.Source.Engine.Process
+
+        /// An application whose engines run through `process`, for a caller
+        /// that stands in for the tools.
+        init(process: Rule_Model::Rule.Source.Engine.Process) {
+            self.process = process
+        }
+
+        public init(timeout: Swift.Duration = .seconds(300)) {
+            self.process = .init { executable, arguments, directory, environment in
+                let workingDirectory: File.Path
+                do throws(File.Path.Error) {
+                    workingDirectory = try File.Path(directory)
+                } catch {
+                    return .init(
+                        status: 127,
+                        output: "",
+                        diagnostics: "cannot execute \(executable): \(error)"
+                    )
+                }
+                do throws(Process.Error) {
+                    let output = try Process.Spawn.run(
+                        .init(
+                            executable: executable,
+                            arguments: arguments,
+                            environment: environment.isEmpty ? nil : environment,
+                            stdin: .inherit,
+                            stdout: .pipe,
+                            stderr: .pipe,
+                            directory: workingDirectory,
+                            timeout: timeout
+                        )
+                    )
+                    let status: Swift.Int32
+                    switch output.status {
+                    case .exited(let code): status = code
+                    case .signaled(let signal), .stopped(let signal): status = 128 + signal
+                    }
+                    return .init(
+                        status: status,
+                        output: Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self),
+                        diagnostics: Swift.String(
+                            decoding: output.stderr ?? [],
+                            as: Swift.UTF8.self
+                        )
+                    )
+                } catch {
+                    return .init(
+                        status: 127,
+                        output: "",
+                        diagnostics: "cannot execute \(executable): \(error)"
+                    )
+                }
+            }
+        }
+    }
+}
 
 extension Rule.Source.Application {
     /// Applies what `Source.Repair` can to `subject`: the rewrite `swift-format`
@@ -496,5 +564,533 @@ extension Rule.Source.Application {
             )
         }
         return result.output
+    }
+}
+
+extension Rule.Source.Application {
+    static let configurationSubject = "control:source-profile"
+
+    static func configuration(
+        policy: Rule.Source.Policy,
+        preparation: Rule.Source.Preparation
+    ) throws(Rule.Error) -> (
+        subject: Rule.Source.Subject,
+        evidence: [Rule.Source.Artifact.Evidence]
+    ) {
+        let directory = preparation.directory
+        let declared: [(artifact: Rule.Source.Policy.Document, path: Swift.String)] =
+            [
+                (policy.swiftFormat, policy.swiftFormat.path),
+                (policy.swiftLint, policy.swiftLint.path),
+            ]
+            + policy.bundles.map { bundle in
+                let artifact = policy.linter(
+                    bundle: bundle,
+                    rules: bundle.rules
+                )
+                return (
+                    artifact,
+                    "\(bundle.token)-\(artifact.path)"
+                )
+            }
+        var artifacts: [Rule.Source.Artifact] = []
+        var evidence: [Rule.Source.Artifact.Evidence] = []
+        for entry in declared {
+            let declaration = entry.artifact
+            let path = entry.path
+            let component: File.Path.Component
+            do throws(File.Path.Component.Error) { component = try .init(path) } catch {
+                throw .configuration("invalid source configuration artifact path \(path): \(error)")
+            }
+            let file = directory[file: component]
+            let actual: Rule.Source.Profile.Digest
+            let readReason: Rule.Source.Reason?
+            do throws(Rule.Error) {
+                actual = try Self.digest(file: file.path.description)
+                readReason = nil
+            } catch {
+                actual = .init("unreadable")
+                readReason = .init(code: "configuration-read", detail: "\(error)")
+            }
+            let artifact = Rule.Source.Artifact(
+                path: path,
+                kind: .configuration,
+                purpose: .generatedPolicy,
+                provenance: .generated(
+                    .init(
+                        owner: .init(Self.configurationSubject),
+                        input: "Rule.Source.Policy",
+                        revision: policy.revision,
+                        digest: .init(declaration.digest.hex)
+                    )
+                ),
+                digest: .init(actual.hex)
+            )
+            let schema = Self.schema(file: file, expected: declaration.schema)
+            let expected = Rule.Source.Artifact.Identity(
+                digest: .init(declaration.digest.hex),
+                schema: .init(declaration.schema)
+            )
+            let measured = Rule.Source.Artifact.Identity(
+                digest: .init(actual.hex),
+                schema: .init(schema.token)
+            )
+            let verdict: Rule.Source.Artifact.Verdict =
+                if let reason = readReason ?? schema.reason {
+                    .unmeasured([reason])
+                } else if measured == expected {
+                    .clean
+                } else {
+                    .findings([
+                        .init(code: "configuration-identity", detail: path)
+                    ])
+                }
+            artifacts.append(artifact)
+            evidence.append(
+                .init(
+                    subject: Self.configurationSubject,
+                    artifact: artifact,
+                    predicate: policy.configuration.predicate,
+                    actual: measured,
+                    expected: expected,
+                    verdict: verdict
+                )
+            )
+        }
+        return (
+            subject: .init(
+                identity: Self.configurationSubject,
+                root: preparation.directory.path.string,
+                artifacts: artifacts
+            ),
+            evidence: evidence
+        )
+    }
+
+    private static func schema(
+        file: File,
+        expected: Swift.String
+    ) -> (token: Swift.String, reason: Rule.Source.Reason?) {
+        let contents: Swift.String
+        do throws(Either<File.System.Read.Full.Error, Never>) {
+            contents = try file.read.full { bytes in
+                var storage: [Byte] = []
+                storage.reserveCapacity(bytes.count)
+                for index in bytes.indices { storage.append(bytes[index]) }
+                return Swift.String(decoding: storage, as: Swift.UTF8.self)
+            }
+        } catch {
+            return ("unreadable", .init(code: "configuration-read", detail: file.description))
+        }
+        if expected.hasPrefix("swiftlint:") {
+            return (expected, nil)
+        }
+        let document: JSON
+        do throws(JSON.Error) { document = try JSON.parse(contents) } catch {
+            return ("malformed", .init(code: "configuration-schema", detail: "\(error)"))
+        }
+        guard let object = document.dictionary else {
+            return ("malformed", .init(code: "configuration-schema", detail: file.description))
+        }
+        let prefix: Swift.String
+        let key: Swift.String
+        if expected.hasPrefix("swift-format:") {
+            prefix = "swift-format:"
+            key = "version"
+        } else {
+            prefix = "swift-linter-profile:"
+            key = "schema"
+        }
+        guard let value = object[key] else {
+            return ("malformed", .init(code: "configuration-schema", detail: file.description))
+        }
+        let version: Swift.Int
+        do throws(JSON.Error) { version = try Swift.Int(json: value) } catch {
+            return ("malformed", .init(code: "configuration-schema", detail: "\(error)"))
+        }
+        return (prefix + version.description, nil)
+    }
+}
+
+extension Rule.Source.Application {
+    /// The Swift paths of `subject`, as it lists them, whose files say that a
+    /// program writes them (`// swift-format-ignore-file` before the first
+    /// token). swift-linter does not read them, so its measurement and its
+    /// requirement leave them out. A file that cannot be read is not counted
+    /// as generated: the linter then reads it or the measurement fails.
+    public static func generated(in subject: Rule_Model::Rule.Source.Subject) -> Swift.Set<Swift.String> {
+        var generated: Swift.Set<Swift.String> = []
+        for path in subject.paths(of: .swift) {
+            let absolute =
+                path.hasPrefix("/")
+                ? path
+                : (subject.root.hasSuffix("/") ? subject.root + path : subject.root + "/" + path)
+            let parsed: File.Path
+            do { parsed = try File.Path(absolute) } catch { continue }
+            let bytes: [Swift.UInt8]
+            do throws(Either<File.System.Read.Full.Error, Never>) {
+                bytes = try File.System.Read.Full.read(from: parsed) { span in
+                    var result: [Swift.UInt8] = []
+                    result.reserveCapacity(span.count)
+                    for index in span.indices { result.append(Swift.UInt8(bitPattern: span[index])) }
+                    return result
+                }
+            } catch { continue }
+            if Rule_Model::Rule.Source.Subject.isGenerated(bytes) { generated.insert(path) }
+        }
+        return generated
+    }
+}
+
+extension Rule.Source.Application {
+    public static func bundle(
+        _ token: Swift.String
+    ) throws(Rule.Error)
+        -> Rule.Source.Bundle
+    {
+        guard let bundle = Rule.Source.Bundle(rawValue: token) else {
+            throw .configuration("invalid source bundle \(token)")
+        }
+        return bundle
+    }
+
+    public func measure(
+        subject: Rule_Model::Rule.Source.Subject,
+        bundle: Rule.Source.Bundle,
+        engines: Set<Rule_Model::Rule.Source.Engine.ID>? = nil,
+        jobs: Swift.Int? = nil,
+        preparation: Rule.Source.Preparation
+    ) async throws(Rule.Error) -> Rule_Model::Rule.Source.Report {
+        let scope: Rule_Model::Rule.Source.Report.Scope = engines == nil ? .workspace : .partial
+        guard preparation.binding == .package(subject.binding) else {
+            return Self.unmeasuredReport(
+                scope: scope,
+                reason: .init(code: "stale-subject", detail: subject.identity)
+            )
+        }
+        return try await measure(
+            entries: [(bundle: bundle, subject: subject)],
+            scope: scope,
+            engines: engines,
+            jobs: jobs,
+            references: [],
+            preparation: preparation
+        )
+    }
+
+    private func measure(
+        entries: [(bundle: Rule.Source.Bundle, subject: Rule_Model::Rule.Source.Subject)],
+        scope: Rule_Model::Rule.Source.Report.Scope,
+        engines: Set<Rule_Model::Rule.Source.Engine.ID>?,
+        jobs: Swift.Int?,
+        references: [Rule_Model::Rule.Source.Reason],
+        preparation: Rule.Source.Preparation
+    ) async throws(Rule.Error) -> Rule_Model::Rule.Source.Report {
+        let policy = Rule.Source.Policy.current
+        if let reason = Self.staleness(of: preparation) {
+            return Self.unmeasuredReport(scope: scope, reason: reason)
+        }
+
+        let execution: Rule_Model::Rule.Source.Execution
+        do throws(Rule_Model::Rule.Source.Execution.Error) {
+            execution = try .init(process: process, generated: { Self.generated(in: $0) })
+        } catch {
+            throw .configuration("cannot register source engines: \(error)")
+        }
+        var subjects = entries.map(\.subject)
+        let configuration = try Self.configuration(policy: policy, preparation: preparation)
+        subjects.append(configuration.subject)
+        var requirements: [Rule_Model::Rule.Source.Report.Commitment.Requirement] = []
+        for entry in entries {
+            let bundle = entry.bundle
+            let artifacts = entry.subject.governed.paths(of: .swift)
+            let linted = entry.subject.governed.linted(generated: Self.generated(in: entry.subject))
+            for engine in policy.requiredEngines where engines?.contains(engine) ?? true {
+                let rules: [Rule_Model::Rule.Source.Rule.ID]
+                switch engine.token {
+                case "swift-format":
+                    rules = [.init(engine: engine, token: "format")]
+
+                case "swiftlint":
+                    rules = policy.swiftLintRules
+
+                case "swift-linter":
+                    rules = bundle.rules
+
+                default:
+                    rules = []
+                }
+                requirements.append(
+                    .init(
+                        subject: entry.subject.identity,
+                        engine: engine,
+                        artifacts: engine.token == "swift-linter" ? linted : artifacts,
+                        rules: rules
+                    )
+                )
+            }
+        }
+        let measuredBySubject: [[Rule_Model::Rule.Source.Measurement]] = await Async.Fanout(
+            jobs: jobs ?? 1
+        ).map(entries) { entry in
+            let subject = entry.subject
+            let bundle = entry.bundle
+            let rules = bundle.rules
+            let linterConfiguration =
+                preparation.location(of: "\(bundle.rawValue)-source-linter-profile.json")
+            let linterArtifact = policy.linter(bundle: bundle, rules: rules)
+            guard preparation.verifiedProfiles.contains(bundle.rawValue) else {
+                return policy.requiredEngines.map {
+                    .init(
+                        engine: $0,
+                        subject: subject,
+                        activeRules: [],
+                        applicableRules: [],
+                        files: subject.governed.paths(of: .swift),
+                        verdict: .unmeasured([
+                            .init(code: "unverified-profile", detail: bundle.rawValue)
+                        ])
+                    )
+                }
+            }
+            guard Self.matches(file: linterConfiguration, digest: linterArtifact.digest) else {
+                return policy.requiredEngines.map {
+                    .init(
+                        engine: $0,
+                        subject: subject,
+                        activeRules: [],
+                        applicableRules: [],
+                        files: subject.governed.paths(of: .swift),
+                        verdict: .unmeasured([
+                            .init(code: "stale-configuration", detail: linterConfiguration)
+                        ])
+                    )
+                }
+            }
+            let profile = policy.profile(
+                swiftFormat: (executable: preparation.swiftFormatExecutable, tool: preparation.swiftFormatTool, configurationPath: preparation.location(of: ".swift-format")),
+                swiftLint: (executable: preparation.swiftLintExecutable, tool: preparation.swiftLintTool, configurationPath: preparation.location(of: ".swiftlint.yml")),
+                linter: (executable: preparation.linterExecutable, tool: preparation.linterTool, configurationPath: linterConfiguration),
+                bundle: bundle,
+                linterRules: rules,
+                repository: subject.repository.flatMap { Rule.Repository.Coordinate($0) },
+                linterEnvironment: Self.runtime(swiftFormat: preparation.swiftFormatExecutable)
+            )
+            guard preparation.profiles[bundle.rawValue] == profile.digest else {
+                return profile.engines.map {
+                    .init(
+                        engine: $0.id,
+                        subject: subject,
+                        activeRules: $0.rules,
+                        applicableRules: [],
+                        files: subject.governed.paths(of: .swift),
+                        verdict: .unmeasured([.init(code: "stale-profile", detail: bundle.rawValue)]
+                        )
+                    )
+                }
+            }
+            let sources = Self.files(root: subject.root)
+            let root = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
+            let measured = await execution.measure(subject, profile: profile, engines: engines)
+                .map { measurement in
+                    guard measurement.engine.token == "swift-format" else { return measurement }
+                    return measurement.admittingRetroactiveRefinements { path in
+                        let relative = path.hasPrefix(root) ? Swift.String(path.dropFirst(root.count)) : path
+                        guard case .success(let bytes) = sources.read(relative) else { return nil }
+                        return Swift.String(decoding: bytes, as: Swift.UTF8.self)
+                    }
+                }
+                .map { measurement in
+                    measurement.demotingFindings { finding in
+                        policy.reportsAsWarning(
+                            identifier: finding.diagnostic.identifier,
+                            path: finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id,
+                            root: subject.root
+                        )
+                    }
+                }
+            let current: Rule_Model::Rule.Source.Subject
+            do throws(Rule.Error) {
+                current = try Rule.Source.Workspace.subject(
+                    identity: subject.identity,
+                    root: subject.root
+                )
+            } catch {
+                return profile.engines.map {
+                    .init(
+                        engine: $0.id,
+                        subject: subject,
+                        activeRules: $0.rules,
+                        applicableRules: [],
+                        files: subject.governed.paths(of: .swift),
+                        verdict: .unmeasured([
+                            .init(code: "source-changed", detail: "\(error)")
+                        ])
+                    )
+                }
+            }
+            guard current == subject else {
+                return profile.engines.map {
+                    .init(
+                        engine: $0.id,
+                        subject: subject,
+                        activeRules: $0.rules,
+                        applicableRules: [],
+                        files: subject.governed.paths(of: .swift),
+                        verdict: .unmeasured([
+                            .init(code: "source-changed", detail: subject.identity)
+                        ])
+                    )
+                }
+            }
+            return measured
+        }
+        let measurements = measuredBySubject.flatMap { $0 }
+        var controlIdentities: Swift.Set<Swift.String> = []
+        let controlEvidence = measurements.flatMap(\.controls).filter {
+            controlIdentities.insert($0.identity).inserted
+        }
+        let profileBytes = preparation.profiles.keys.sorted()
+            .compactMap { preparation.profiles[$0]?.hex }
+            .joined(separator: ":").utf8.map(Byte.init(_:))
+        let digest = Rule_Model::Rule.Source.Profile.Digest(NIST.FIPS.`180`.`4`.SHA256.digest(profileBytes).hex)
+        return .init(
+            scope: scope,
+            profile: digest,
+            commitment: .init(
+                subjects: subjects,
+                engines: policy.requiredEngines.map {
+                    let controlPolicy: Rule_Model::Rule.Source.Report.Commitment.Engine.Controls =
+                        switch $0.token {
+                        case "swift-format", "swiftlint":
+                            .transitionalExternal
+
+                        default:
+                            .required
+                        }
+                    return .init(
+                        id: $0,
+                        artifactKinds: [.swift],
+                        controlPolicy: controlPolicy
+                    )
+                } + [
+                    .init(id: policy.configuration.engine, artifactKinds: [.configuration])
+                ],
+                rules: Swift.Set(
+                    requirements.flatMap(\.rules) + [policy.configuration.predicate]
+                ).map { rule in
+                    .init(
+                        id: rule,
+                        controls: controlEvidence.filter { $0.rule == rule }.map(\.identity)
+                    )
+                },
+                requirements: requirements,
+                predicates: [
+                    .init(
+                        id: policy.configuration.predicate,
+                        artifactKinds: [.configuration]
+                    )
+                ],
+                predicateRequirements: [
+                    .init(
+                        subject: configuration.subject.identity,
+                        artifacts: configuration.subject.artifacts.map { $0.path },
+                        predicates: [policy.configuration.predicate]
+                    )
+                ]
+            ),
+            subjects: subjects,
+            references: references,
+            measurements: measurements,
+            artifactEvidence: configuration.evidence,
+            controlEvidence: controlEvidence
+        )
+    }
+
+    /// Why `preparation` can no longer back a measurement under the current
+    /// policy, or `nil` when it still can.
+    ///
+    /// The one place a preparation is judged current: measurement refuses on
+    /// it before running any engine.
+    public static func staleness(
+        of preparation: Rule.Source.Preparation
+    ) -> Rule_Model::Rule.Source.Reason? {
+        let policy = Rule.Source.Policy.current
+        guard preparation.policyRevision == policy.revision else {
+            return .init(code: "stale-profile", detail: preparation.policyRevision)
+        }
+        guard
+            Self.matches(
+                file: preparation.swiftFormatExecutable,
+                digest: preparation.swiftFormatTool
+            ),
+            Self.matches(
+                file: preparation.swiftLintExecutable,
+                digest: preparation.swiftLintTool
+            ),
+            Self.matches(file: preparation.linterExecutable, digest: preparation.linterTool)
+        else {
+            return .init(code: "stale-tool", detail: preparation.directory.description)
+        }
+        guard
+            Self.matches(
+                file: preparation.location(of: ".swift-format"),
+                digest: policy.swiftFormat.digest
+            ),
+            Self.matches(
+                file: preparation.location(of: ".swiftlint.yml"),
+                digest: policy.swiftLint.digest
+            )
+        else {
+            return .init(code: "stale-configuration", detail: ".swift-format")
+        }
+        return nil
+    }
+
+    private static func unmeasuredReport(
+        scope: Rule_Model::Rule.Source.Report.Scope,
+        reason: Rule_Model::Rule.Source.Reason
+    ) -> Rule_Model::Rule.Source.Report {
+        .init(
+            scope: scope,
+            profile: .init("stale"),
+            commitment: .init(
+                subjects: [],
+                engines: [],
+                rules: [],
+                requirements: [],
+                predicates: [],
+                predicateRequirements: []
+            ),
+            subjects: [],
+            references: [reason],
+            measurements: [],
+            artifactEvidence: [],
+            controlEvidence: []
+        )
+    }
+}
+
+extension Rule.Source.Application {
+    /// What a measurement with `preparation` of a package in `bundle`
+    /// depends on besides the package's own files, as one SHA-256 digest:
+    /// the policy revision, the digests of the three tools, and the rules
+    /// of the bundle's linter profile. Two measurements of the same commit
+    /// with the same measurer give the same counts, wherever the checkout is.
+    public static func measurer(
+        of preparation: Rule.Source.Preparation,
+        bundle: Rule.Source.Bundle
+    ) -> Swift.String {
+        let policy = Rule.Source.Policy.current
+        let rules = bundle.rules
+        let text = [
+            preparation.policyRevision,
+            preparation.swiftFormatTool.hex,
+            preparation.swiftLintTool.hex,
+            preparation.linterTool.hex,
+            bundle.rawValue,
+            policy.linter(bundle: bundle, rules: rules).digest.hex,
+        ].joined(separator: "\u{0}")
+        return NIST.FIPS.`180`.`4`.SHA256.digest(Swift.Array(text.utf8).map(Byte.init(_:))).hex
     }
 }

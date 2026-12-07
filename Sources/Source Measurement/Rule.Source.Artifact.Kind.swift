@@ -11,7 +11,7 @@ extension Rule.Source.Artifact.Kind: Comparable {
 
 extension Rule.Source.Artifact.Kind {
 
-    public static func serialize(_ kind: Self) -> JSON { kind.rawValue.json }
+    public static func serialize(_ kind: Rule.Source.Artifact.Kind) -> JSON { kind.rawValue.json }
 
     public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
         let value = try Swift.String(json: json)

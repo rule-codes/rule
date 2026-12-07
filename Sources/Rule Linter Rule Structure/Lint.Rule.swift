@@ -1,6 +1,8 @@
 public import Lint
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
+internal import Cardinal
+internal import Linter_Rule_Structure
 
 extension Lint.Rule {
     public static let `file name nested path` = Lint.Rule(
@@ -276,3 +278,317 @@ internal func position(of node: DeclSyntax) -> AbsolutePosition {
     if let d = node.as(ProtocolDeclSyntax.self) { return d.name.positionAfterSkippingLeadingTrivia }
     return node.positionAfterSkippingLeadingTrivia
 }
+
+extension Lint.Rule {
+
+    public static let `forbidden license header` = Lint.Rule(
+        id: "forbidden license header",
+        default: .error,
+        controls: [
+            .init(
+                id: "forbidden license header complete",
+                source: "// Copyright (c) 2026 Example\n"
+                    + "// Licensed under Apache License v2.0\n\nstruct Value {}",
+                path: "Sources/Structure Core/Value.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "forbidden license header ordinary comment",
+                source: "// Implementation note\nstruct Value {}",
+                path: "Sources/Structure Core/Value.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "forbidden license header partial",
+                source: "// Licensed under Apache License v2.0\nstruct Value {}",
+                path: "Sources/Structure Core/Value.swift",
+                expectation: .findings(1)
+            ),
+        ],
+        observe: { source, severity in
+            let recognition = Lint.License.Header.recognize(in: source.tree.description)
+            switch recognition {
+            case .absent:
+                return Lint.Rule.Observation(findings: [], coverage: .measured)
+
+            case .complete(let header):
+                return Lint.Rule.Observation(
+                    findings: [
+                        forbiddenLicenseHeaderFinding(
+                            source: source,
+                            severity: severity,
+                            line: Swift::Int(clamping: header.start) + 1
+                        )
+                    ],
+                    coverage: .measured
+                )
+
+            case .refused(let refusal):
+                return Lint.Rule.Observation(
+                    findings: [
+                        forbiddenLicenseHeaderFinding(
+                            source: source,
+                            severity: severity,
+                            detail: "ambiguous leading license block: \(refusal)"
+                        )
+                    ],
+                    coverage: .measured
+                )
+            }
+        },
+        repair: { source in
+            switch Lint.License.Header.recognize(in: source.tree.description) {
+            case .absent:
+                .unchanged
+
+            case .complete(let header):
+                if let contents = header.removing(from: source.tree.description) {
+                    .edits([.rewrite(path: source.path, contents: contents)])
+                } else {
+                    .refused(.ambiguousRepair("recognized header could not be removed"))
+                }
+
+            case .refused(let refusal):
+                .refused(.ambiguousRepair("ambiguous leading license block: \(refusal)"))
+            }
+        }
+    )
+}
+
+private func forbiddenLicenseHeaderFinding(
+    source: borrowing Lint.Source.Parsed,
+    severity: Diagnostic.Severity,
+    line: Swift::Int = 1,
+    detail: Swift::String = "remove the complete leading license block"
+) -> Diagnostic.Record {
+    Diagnostic.Record(
+        location: Source.Location(fileID: source.file.name.id, filePath: source.file.name.path, line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(1)))),
+        severity: severity,
+        identifier: "forbidden license header",
+        message: "[forbidden license header]: Rule Swift source headers are forbidden; \(detail)"
+    )
+}
+
+extension Lint.Rule {
+
+    public static let `suppression reason required` = Lint.Rule(
+        id: "suppression reason required",
+        default: .error,
+        controls: [
+            .init(
+                id: "suppression reason required missing reason",
+                source: """
+                    // swift-linter:disable:next malformed suppression directive
+                    let value = compute()
+                    """,
+                path: "Controls/SuppressionReasonRequired.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "suppression reason required reason given",
+                source: """
+                    // swift-linter:disable:next malformed suppression directive
+                    // REASON: the directive below is the subject of this file.
+                    let value = compute()
+                    """,
+                path: "Controls/SuppressionReasonGiven.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            reasonless(
+                tree: source.tree,
+                file: source.file,
+                converter: source.converter,
+                severity: severity
+            )
+        }
+    )
+}
+
+@usableFromInline
+internal let `suppression reason required message`: Swift::String =
+    "[suppression reason required] [LINT-SUPPRESS-002]: every "
+    + "`swift-linter:disable:next` or `swift-linter:disable:line` directive "
+    + "must have an immediately associated `// REASON:` continuation with "
+    + "non-whitespace prose."
+
+private let suppressionReasonRequiredPrefixes = [
+    "// swift-linter:disable:next ",
+    "// swift-linter:disable:line ",
+]
+
+internal func reasonless(
+    tree: SourceFileSyntax,
+    file: Source.File,
+    converter: SourceLocationConverter,
+    severity: Diagnostic.Severity
+) -> [Diagnostic.Record] {
+    var comments: [(text: Swift::String, position: AbsolutePosition, line: Swift::Int)] = []
+
+    for token in tree.tokens(viewMode: .sourceAccurate) {
+        suppressionReasonRequiredCollect(
+            token.leadingTrivia,
+            tokenStartPosition: token.position,
+            converter: converter,
+            into: &comments
+        )
+        suppressionReasonRequiredCollect(
+            token.trailingTrivia,
+            tokenStartPosition: token.endPositionBeforeTrailingTrivia,
+            converter: converter,
+            into: &comments
+        )
+    }
+
+    var findings: [Diagnostic.Record] = []
+    let lines = tree.description.split(separator: "\n", omittingEmptySubsequences: false)
+
+    for comment in comments
+    where suppressionReasonRequiredPrefixes.contains(where: comment.text.hasPrefix) {
+        guard let prefix = suppressionReasonRequiredPrefixes.first(where: comment.text.hasPrefix),
+            comment.text.dropFirst(prefix.count).contains(where: { !$0.isWhitespace })
+        else { continue }
+
+        guard comment.line < lines.count else {
+            findings.append(
+                suppressionReasonRequiredFinding(
+                    for: comment,
+                    file: file,
+                    converter: converter,
+                    severity: severity
+                )
+            )
+            continue
+        }
+
+        let continuation = lines[comment.line].drop(while: { $0 == " " || $0 == "\t" })
+        let reasonPrefix = "// REASON:"
+        guard continuation.hasPrefix(reasonPrefix),
+            continuation.dropFirst(reasonPrefix.count).contains(where: { !$0.isWhitespace })
+        else {
+            findings.append(
+                suppressionReasonRequiredFinding(
+                    for: comment,
+                    file: file,
+                    converter: converter,
+                    severity: severity
+                )
+            )
+            continue
+        }
+    }
+    return findings
+}
+
+private func suppressionReasonRequiredCollect(
+    _ trivia: Trivia,
+    tokenStartPosition: AbsolutePosition,
+    converter: SourceLocationConverter,
+    into comments: inout [(text: Swift::String, position: AbsolutePosition, line: Swift::Int)]
+) {
+    var cursor = tokenStartPosition
+    for piece in trivia {
+        let position = cursor
+        defer { cursor = cursor.advanced(by: piece.sourceLength.utf8Length) }
+        guard case .lineComment(let text) = piece else { continue }
+        comments.append(
+            (text, position, converter.location(for: position).line)
+        )
+    }
+}
+
+private func suppressionReasonRequiredFinding(
+    for comment: (text: Swift::String, position: AbsolutePosition, line: Swift::Int),
+    file: Source.File,
+    converter: SourceLocationConverter,
+    severity: Diagnostic.Severity
+) -> Diagnostic.Record {
+    let location = converter.location(for: comment.position)
+    return Diagnostic.Record(
+        location: Source.Location(
+            fileID: file.name.id,
+            filePath: file.name.path,
+            line: Text.Line.Number(UInt(location.line)),
+            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+        ),
+        severity: severity,
+        identifier: "suppression reason required",
+        message: `suppression reason required message`
+    )
+}
+
+extension Lint.Rule {
+    /// A name under `Sources/` or `Tests/` that Git on Windows cannot check out.
+    ///
+    /// Windows refuses a name with any of `< > : " | ? *`, a name that ends in a space or a dot, and a reserved
+    /// device name (CON, PRN, AUX, NUL, COM1–9, LPT1–9) with or without an extension, whatever its case.
+    public static let `windows path name` = Lint.Rule(
+        id: "windows path name",
+        default: .error,
+        controls: [
+            .init(
+                id: "windows path name ordinary",
+                source: "struct Value {}",
+                path: "Sources/Structure Core/Value.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "windows path name colon",
+                source: "extension Array where Element: Comparable {}",
+                path: "Sources/Structure Core/Array where Element: Comparable.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "windows path name device",
+                source: "struct Value {}",
+                path: "Tests/Structure Tests/aux.swift",
+                expectation: .findings(1)
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            let path = source.file.name.path
+            guard let refusal = windowsPathNameRefusal(path) else { return [] }
+            return [
+                Diagnostic.Record(
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: path,
+                        line: Text.Line.Number(UInt(1)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(1)))
+                    ),
+                    severity: severity,
+                    identifier: "windows path name",
+                    message: "`\(path)` cannot be checked out by Git on Windows: \(refusal); rename it."
+                )
+            ]
+        }
+    )
+}
+
+/// Why Windows refuses a component of `path` under `Sources/` or `Tests/`, or `nil` when it refuses none.
+internal func windowsPathNameRefusal(_ path: Swift::String) -> Swift::String? {
+    let components = path.split(separator: "/", omittingEmptySubsequences: true)
+    guard let root = components.firstIndex(where: { $0 == "Sources" || $0 == "Tests" }) else { return nil }
+    for component in components[root...] {
+        if let refusal = windowsComponentRefusal(component) { return refusal }
+    }
+    return nil
+}
+
+private func windowsComponentRefusal(_ component: Swift::Substring) -> Swift::String? {
+    if let character = component.first(where: { "<>:\"|?*".contains($0) }) {
+        return "`\(component)` has `\(character)`"
+    }
+    if component.hasSuffix(" ") { return "`\(component)` ends in a space" }
+    if component.hasSuffix(".") { return "`\(component)` ends in a dot" }
+    let stem = component.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)[0].uppercased()
+    if windowsDeviceNames.contains(stem) {
+        return "`\(component)` is the reserved device name \(stem)"
+    }
+    return nil
+}
+
+private let windowsDeviceNames: Swift::Set<Swift::String> = Swift::Set(
+    ["CON", "PRN", "AUX", "NUL"] + (1...9).flatMap { ["COM\($0)", "LPT\($0)"] }
+)

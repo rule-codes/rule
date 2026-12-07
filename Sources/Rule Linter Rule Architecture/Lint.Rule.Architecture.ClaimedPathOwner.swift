@@ -18,7 +18,7 @@ internal import SwiftSyntax
 /// the rest of its name: `linter-rule` claims `Lint.Rule`. The root's own package declares that path, so a
 /// declaration at it or nested below it is the claim.
 internal func architectureClaims(
-    _ declaration: ManifestSourceFacts.Declaration,
+    _ declaration: Manifest.Facts.Declaration,
     repository: Rule.Repository.Coordinate,
     extendsStandard: Swift::Bool = false
 ) -> Swift::Bool {

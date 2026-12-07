@@ -79,7 +79,7 @@ extension Lint.Rule {
 }
 
 internal func productNestedPackageFindings(
-    _ graph: ManifestGraph,
+    _ graph: Manifest.Graph,
     folder: Swift::String?
 ) -> [(position: AbsolutePosition, message: Swift::String)] {
     let statement =
@@ -110,11 +110,11 @@ internal func productNestedPackageFindings(
     let repository = graph.dependencies.first { $0.path == ".." }?.name
     var wanted: [Swift::String] = []
     if let repository {
-        wanted = ["-app", "-server", "-film", "-cli"].map { repository.replacingDots() + $0 }
+        wanted = ["-app", "-server", "-film", "-cli"].map { Swift::String(repository.map { $0 == "." ? "-" : $0 }) + $0 }
     }
     if (folder.map { name != $0 } ?? false) || suffix == nil || (!wanted.isEmpty && !wanted.contains(name)) {
         let expected =
-            repository.map { "`\($0.replacingDots())-app`, `-server`, `-film` or `-cli`" }
+            repository.map { "`\(Swift::String($0.map { $0 == "." ? "-" : $0 }))-app`, `-server`, `-film` or `-cli`" }
             ?? "the repository's name plus `-app`, `-server`, `-film` or `-cli`"
         findings.append(
             (
@@ -139,7 +139,7 @@ private func productRepositoryRoot(_ source: borrowing Lint.Source.Parsed) -> Sw
 
 /// The findings for the dependencies of a leaf that depend on its root, read from their checkouts.
 internal func productNestedPackageDependentFindings(
-    _ graph: ManifestGraph,
+    _ graph: Manifest.Graph,
     root: Swift::String?,
     leaf: Swift::String?
 ) -> [(position: AbsolutePosition, message: Swift::String)] {
@@ -158,11 +158,5 @@ internal func productNestedPackageDependentFindings(
                 + "`\(dependency.identity)` depends on `\(repository)`; compose the two in a host repository "
                 + "(`<organisation>-host`), which links both roots."
         )
-    }
-}
-
-extension Swift::String {
-    fileprivate func replacingDots() -> Swift::String {
-        Swift::String(map { $0 == "." ? "-" : $0 })
     }
 }

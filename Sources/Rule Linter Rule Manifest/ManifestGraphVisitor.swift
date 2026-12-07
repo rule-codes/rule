@@ -1,7 +1,7 @@
 internal import Lint
 internal import SwiftSyntax
 
-private let manifestGraphTargetFactories: [Swift::String: ManifestGraph.Kind] = [
+private let manifestGraphTargetFactories: [Swift::String: Manifest.Graph.Kind] = [
     "target": .regular,
     "macro": .macro,
     "executableTarget": .executable,
@@ -12,7 +12,7 @@ private let manifestGraphTargetFactories: [Swift::String: ManifestGraph.Kind] = 
 ]
 
 internal final class ManifestGraphVisitor: SyntaxVisitor {
-    var graph = ManifestGraph()
+    var graph = Manifest.Graph()
     var unhandledSourceShape: Swift::String?
     private var stringStaticAccessorBodies: [Swift::String: ExprSyntax] = [:]
     private var stringInstanceAccessorBodies: [Swift::String: ExprSyntax] = [:]
@@ -120,7 +120,7 @@ extension ManifestGraphVisitor {
                 ?? "computed product targets '\(targetsArgument.expression.trimmedDescription)'"
             return
         }
-        let product = ManifestGraph.Product(
+        let product = Manifest.Graph.Product(
             name: name,
             targets: array.elements.compactMap { resolved($0.expression) },
             position: nameArgument.expression.positionAfterSkippingLeadingTrivia,
@@ -132,11 +132,11 @@ extension ManifestGraphVisitor {
         if executable { graph.executables.append(product) } else { graph.products.append(product) }
     }
 
-    private func recordTarget(_ node: FunctionCallExprSyntax, kind: ManifestGraph.Kind) {
+    private func recordTarget(_ node: FunctionCallExprSyntax, kind: Manifest.Graph.Kind) {
         guard let nameArgument = node.arguments.first(where: { $0.label?.text == "name" }),
             let name = resolved(nameArgument.expression)
         else { return }
-        var edges: [ManifestGraph.Edge] = []
+        var edges: [Manifest.Graph.Edge] = []
         for argument in node.arguments where argument.label?.text == "dependencies" {
             let shape = unhandledSourceShape
             defer { if kind == .test { unhandledSourceShape = shape } }
@@ -208,7 +208,7 @@ extension ManifestGraphVisitor {
         node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
     }
 
-    private func edges(_ expression: ExprSyntax, visited: Swift::Set<Swift::String>) -> [ManifestGraph.Edge] {
+    private func edges(_ expression: ExprSyntax, visited: Swift::Set<Swift::String>) -> [Manifest.Graph.Edge] {
         let position = expression.positionAfterSkippingLeadingTrivia
         if let literal = expression.as(StringLiteralExprSyntax.self) {
             guard let text = manifestStringLiteralText(literal) else {

@@ -1,7 +1,7 @@
 public import Lint
 internal import Linter_Rule_Rules
 internal import Rule_Linter_Rule_Naming
-internal import Rule_Linter_Rule_RawValue
+internal import Rule_Linter_Rule_Raw_Value
 internal import Rule_Linter_Rule_Structure
 
 extension Lint.Rule.Bundle {

@@ -14,7 +14,7 @@ internal import Rule_Linter_Rule_Manifest
 internal import Rule_Linter_Rule_Memory
 internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Platform
-internal import Rule_Linter_Rule_RawValue
+internal import Rule_Linter_Rule_Raw_Value
 internal import Rule_Linter_Rule_Structure
 internal import Rule_Linter_Rule_Testing
 internal import Rule_Linter_Rule_Throws

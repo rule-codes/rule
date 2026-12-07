@@ -29,7 +29,7 @@ internal func manifestTargetSourceGate(
 /// identifiers that gate a target's whole source. A target is glue to its one peer only when no other target outside
 /// its macro group takes that peer: targets that share a peer cannot all be named for it under one trait each.
 internal func manifestUntraitedPartialDependencyFindings(
-    _ graph: ManifestGraph,
+    _ graph: Manifest.Graph,
     gate: (Swift::String) -> Swift::Set<Swift::String>?
 ) -> [(position: AbsolutePosition, message: Swift::String)] {
     guard let primary = graph.primaryTarget else { return [] }
@@ -48,7 +48,7 @@ internal func manifestUntraitedPartialDependencyFindings(
     }
     for target in graph.targets where target.kind == .regular || target.kind == .macro {
         guard !closure.contains(target.name) else { continue }
-        var foreign: [(package: Swift::String, product: Swift::String, edge: ManifestGraph.Edge)] = []
+        var foreign: [(package: Swift::String, product: Swift::String, edge: Manifest.Graph.Edge)] = []
         for edge in target.edges {
             guard case .product(let product, let package) = edge.reference, !reached.contains(package) else { continue }
             foreign.append((package, product, edge))

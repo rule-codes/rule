@@ -7,7 +7,7 @@ package func manifestIsRootManifest(_ source: borrowing Lint.Source.Parsed) -> S
     !ManifestPackageSources.relative(source).contains("/")
 }
 
-internal func manifestNoPrimaryTargetMessage(_ graph: ManifestGraph, package: Swift::String) -> Swift::String? {
+internal func manifestNoPrimaryTargetMessage(_ graph: Manifest.Graph, package: Swift::String) -> Swift::String? {
     let statement =
         "[no primary target] [I4]: a library's root package has a regular target whose name claims the concept the "
         + "package's name claims, and a library product of that name."

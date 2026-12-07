@@ -27,6 +27,6 @@ package func productIsTestSupport(_ name: Swift::String) -> Swift::Bool {
 
 /// Whether a manifest is a leaf's: nested in a folder of the linted repository, or naming its root by
 /// `path: ".."`, as a leaf does when it is linted on its own and its manifest is the linted package's.
-internal func productManifestIsLeaf(nested: Swift::Bool, _ graph: ManifestGraph) -> Swift::Bool {
+internal func productManifestIsLeaf(nested: Swift::Bool, _ graph: Manifest.Graph) -> Swift::Bool {
     nested || graph.dependencies.contains { $0.path == ".." }
 }

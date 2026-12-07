@@ -7,7 +7,7 @@ internal let manifestStratumWords: [Swift::String] = ["Primitive", "Core", "Shar
 /// The findings of `stratum target` in `graph`. `types` gives, for the concept of each public type or typealias the
 /// package declares, the targets that declare it.
 internal func manifestStratumTargetFindings(
-    _ graph: ManifestGraph,
+    _ graph: Manifest.Graph,
     types: [Package.Concept: [Swift::String]]
 ) -> [(position: AbsolutePosition, message: Swift::String)] {
     let statement =

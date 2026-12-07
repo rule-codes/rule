@@ -7,7 +7,7 @@ extension Rule.Source.Report.Commitment.Engine {
 
 extension Rule.Source.Report.Commitment.Engine.Controls {
 
-    public static func serialize(_ controls: Self) -> JSON { controls.rawValue.json }
+    public static func serialize(_ controls: Rule.Source.Report.Commitment.Engine.Controls) -> JSON { controls.rawValue.json }
 
     public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
         let token = try Swift.String(json: json)

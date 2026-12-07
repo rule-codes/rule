@@ -691,7 +691,7 @@ let linterRuleTargets: [Target] = [
         ]
     ),
     .target(
-        name: "Rule Linter Rule RawValue",
+        name: "Rule Linter Rule Raw Value",
         dependencies: [
             .product(name: "Lint", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -728,7 +728,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Throws"),
             .target(name: "Rule Linter Rule Try"),
             .target(name: "Rule Linter Rule Unchecked"),
-            .target(name: "Rule Linter Rule RawValue"),
+            .target(name: "Rule Linter Rule Raw Value"),
             .target(name: "Rule Linter Rule Cardinal"),
             .product(name: "Linter Rule", package: "linter-rule"),
             .product(name: "Package", package: "package"),
@@ -895,9 +895,9 @@ let linterRuleTargets: [Target] = [
         ]
     ),
     .testTarget(
-        name: "Rule Linter Rule RawValue Tests",
+        name: "Rule Linter Rule Raw Value Tests",
         dependencies: [
-            .target(name: "Rule Linter Rule RawValue"),
+            .target(name: "Rule Linter Rule Raw Value"),
             .product(name: "Linter Rule Test Support", package: "linter-rule"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
@@ -993,7 +993,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Linter Rule Rules"),
             .target(name: "Rule Linter Rule Naming"),
-            .target(name: "Rule Linter Rule RawValue"),
+            .target(name: "Rule Linter Rule Raw Value"),
             .target(name: "Rule Linter Rule Structure"),
         ]
     ),
@@ -1005,7 +1005,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Linter Rule Rules"),
             .target(name: "Rule Linter Rule Naming"),
-            .target(name: "Rule Linter Rule RawValue"),
+            .target(name: "Rule Linter Rule Raw Value"),
             .target(name: "Rule Linter Rule Structure"),
             .target(name: "Rule Linter Rule Testing"),
         ]

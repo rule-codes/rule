@@ -7,16 +7,16 @@ internal import Synchronization
 /// The facts of every source file of a package on disk, read once per package root: its manifest's graph, and for
 /// each target that is not a test target the files of its folder, by their path relative to the root.
 package struct ManifestPackageSources: Sendable {
-    package let graph: ManifestGraph
+    package let graph: Manifest.Graph
     /// The files each target that is not a test target owns, sorted, relative to the root.
     package let files: [Swift::String: [Swift::String]]
-    package let facts: [Swift::String: ManifestSourceFacts]
+    package let facts: [Swift::String: Manifest.Facts]
     /// The target that owns each file: of two targets whose folders hold it, the one with the deeper folder.
     private let owners: [Swift::String: Swift::String]
     /// Every file of a target that is not a test target, sorted, once.
     package let paths: [Swift::String]
 
-    private init(graph: ManifestGraph, files: [Swift::String: [Swift::String]], facts: [Swift::String: ManifestSourceFacts]) {
+    private init(graph: Manifest.Graph, files: [Swift::String: [Swift::String]], facts: [Swift::String: Manifest.Facts]) {
         self.graph = graph
         self.facts = facts
         var owners: [Swift::String: Swift::String] = [:]
@@ -51,9 +51,9 @@ extension ManifestPackageSources {
     package static func of(root: Swift::String) -> Self? {
         if let hit = cache.withLock({ $0[root] }) { return hit }
         guard let text = Lint.Scope.File.text(at: root + "/Package.swift") else { return nil }
-        let graph = ManifestGraph(tree: Parser.parse(source: text))
+        let graph = Manifest.Graph(tree: Parser.parse(source: text))
         var files: [Swift::String: [Swift::String]] = [:]
-        var facts: [Swift::String: ManifestSourceFacts] = [:]
+        var facts: [Swift::String: Manifest.Facts] = [:]
         for target in graph.targets where target.kind != .test && target.kind != .other {
             let directory: File.Directory
             do { directory = try File.Directory(validating: root + "/" + target.directory) } catch { continue }
@@ -63,7 +63,7 @@ extension ManifestPackageSources {
             files[target.name] = paths
             for path in paths where facts[path] == nil {
                 guard let text = Lint.Scope.File.text(at: root + "/" + path) else { continue }
-                facts[path] = ManifestSourceFacts(tree: Parser.parse(source: text))
+                facts[path] = Manifest.Facts(tree: Parser.parse(source: text))
             }
         }
         let sources = Self(graph: graph, files: files, facts: facts)
@@ -72,9 +72,9 @@ extension ManifestPackageSources {
     }
 
     /// The graph of the manifest at `root`, read without the package's sources: for a checkout of a dependency.
-    package static func graph(root: Swift::String) -> ManifestGraph? {
+    package static func graph(root: Swift::String) -> Manifest.Graph? {
         if let hit = cache.withLock({ $0[root] }) { return hit.graph }
-        return Lint.Scope.File.text(at: root + "/Package.swift").map { ManifestGraph(tree: Parser.parse(source: $0)) }
+        return Lint.Scope.File.text(at: root + "/Package.swift").map { Manifest.Graph(tree: Parser.parse(source: $0)) }
     }
 
     /// The path of `source` relative to its package root, written with `/` and without `.` components.
@@ -84,7 +84,7 @@ extension ManifestPackageSources {
     }
 
     /// The target whose folder holds `path`, relative to the root.
-    package func target(containing path: Swift::String) -> ManifestGraph.Target? {
+    package func target(containing path: Swift::String) -> Manifest.Graph.Target? {
         owners[path].flatMap(graph.target(named:))
     }
 }

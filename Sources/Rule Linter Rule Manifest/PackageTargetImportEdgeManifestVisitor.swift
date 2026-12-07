@@ -29,7 +29,7 @@ package final class PackageTargetImportEdgeManifestVisitor: SyntaxVisitor {
 
     private func dependency(
         from expression: ExprSyntax
-    ) -> PackageTargetImportEdgeTarget.Dependency? {
+    ) -> Manifest.Target.Dependency? {
         if let name = stringLiteralValue(expression) {
             return .byName(name)
         }
@@ -81,7 +81,7 @@ package final class PackageTargetImportEdgeManifestVisitor: SyntaxVisitor {
             guard let nameExpression = argument(node, labeled: "name"),
                 let name = stringLiteralValue(nameExpression)
             else { break }
-            var target = PackageTargetImportEdgeTarget()
+            var target = Manifest.Target()
             target.name = name
             target.namePosition = nameExpression.positionAfterSkippingLeadingTrivia
             switch member.declName.baseName.text {

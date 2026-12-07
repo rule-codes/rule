@@ -71,7 +71,7 @@ extension Lint.Rule {
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                empty = ManifestSourceFacts(tree: source.tree).empty
+                empty = Manifest.Facts(tree: source.tree).empty
                 target = owner
             }
             guard empty else { return Lint.Rule.Observation(findings: [], coverage: .measured) }
@@ -169,7 +169,7 @@ extension Lint.Rule {
                 }
             }
             var findings: [Diagnostic.Record] = []
-            for declaration in ManifestSourceFacts(tree: source.tree).declarations
+            for declaration in Manifest.Facts(tree: source.tree).declarations
             where declaration.isPublic && declaration.kind != .macro {
                 guard !seen.insert(declaration.key).inserted else { continue }
                 let location = source.converter.location(for: declaration.position)
@@ -215,7 +215,7 @@ extension Lint.Rule {
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                let own = ManifestSourceFacts(tree: source.tree).declarations.filter(\.isPublic)
+                let own = Manifest.Facts(tree: source.tree).declarations.filter(\.isPublic)
                 let imported = source.tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self)?.path.trimmedDescription }
                 let extendsStandard = architectureImportsItsStandard(
                     source.index.imports.values.joined().map(\.module) + imported,
