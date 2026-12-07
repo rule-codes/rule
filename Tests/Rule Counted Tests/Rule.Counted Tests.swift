@@ -474,6 +474,9 @@ struct `Rule.Counted Tests` {
             public protocol _SeekProtocol {}
             extension Swift.String: Seek.`Protocol` {}
             public func seek<T: Seek.`Protocol`>(_ value: T) -> Int { 0 }
+            public protocol Initiable { init() }
+            extension Swift::Array: Initiable {}
+            public func fresh<T: Initiable>(_ type: T.Type) -> Int { 0 }
             """
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
         let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expression) })
@@ -484,6 +487,9 @@ struct `Rule.Counted Tests` {
         #expect(calls["seek(_:)"]?.hasPrefix("(seek(Self.") == true)
         let argument = plan.calls.first { $0.declaration == "seek(_:)" }?.uses.first.flatMap { name in plan.values.first { $0.name == name } }
         #expect(argument?.type == "String")
+        #expect(calls["fresh(_:)"]?.contains("fresh(Self.") == true)
+        let type = plan.calls.first { $0.declaration == "fresh(_:)" }?.uses.first.flatMap { name in plan.values.first { $0.name == name } }
+        #expect(type?.expression == "Array<Int>.self")
         #expect(plan.refusals.isEmpty)
     }
 

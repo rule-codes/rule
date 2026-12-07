@@ -597,10 +597,20 @@ extension Planner {
         for conformance in types.conformances {
             let base = Planner.key(of: conformance.type)
             let parameters = shapes[base]?.parameters ?? Rule.Counted.Standard.generics[base]?.parameters ?? []
+            // Each generic parameter is given the type a same-type requirement names, or else the first standard
+            // candidate that meets what the type and the conformance require of it.
+            let required = (shapes[base]?.requirements ?? Rule.Counted.Standard.generics[base]?.requirements ?? []) + conformance.requirements
             var arguments: [Swift.String] = []
             for parameter in parameters {
-                guard let same = conformance.requirements.first(where: { Rule.Counted.normalized($0.subject) == parameter })?.same else { break }
-                arguments.append(Rule.Counted.normalized(same))
+                let own = required.filter { Rule.Counted.normalized($0.subject) == parameter }
+                if let same = own.compactMap(\.same).first {
+                    arguments.append(Rule.Counted.normalized(same))
+                    continue
+                }
+                let wanted = Swift.Set(own.flatMap(\.protocols).map(Rule.Counted.normalized))
+                guard let chosen = Rule.Counted.Standard.candidates.first(where: { !$0.spelled.contains("<") && wanted.isSubset(of: $0.protocols) })
+                else { break }
+                arguments.append(chosen.spelled)
             }
             guard arguments.count == parameters.count else { continue }
             let spelled = arguments.isEmpty ? conformance.type : "\(base)<\(arguments.joined(separator: ", "))>"
@@ -629,6 +639,11 @@ extension Planner {
     static func rewrite(_ type: Swift.String, declaration: Rule.Counted.Declaration, binding: Binding) -> Swift.String {
         let owner = declaration.owner.map(Rule.Counted.unqualified)
         return substitute(type) { path in
+            // A metatype, `T.Type`, is the metatype of what `T` is given.
+            if path.hasSuffix(".Type"), path.count > 5 {
+                let base = Swift.String(path.dropLast(5))
+                return "\(rewrite(base, declaration: declaration, binding: binding)).Type"
+            }
             let normalized = Rule.Counted.unqualified(path)
             if let owner, let concrete = binding.owner {
                 if normalized == owner { return concrete }
