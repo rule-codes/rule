@@ -312,4 +312,30 @@ struct `Rule.Counted Tests` {
         let code = receiver?.uses.first.flatMap { values[$0] }
         #expect(code?.expression.hasPrefix("Error::Error.Code.posix(Self.") == true)
     }
+
+    @Test
+    func `a tuple expects each new collection it returns, an optional or a Result what it holds`() {
+        let source = """
+            public enum Shapes {
+                public static func all() -> Result<[Int], Never> { .success([]) }
+                public static func one() -> Swift.Result<Int, Never> { .success(0) }
+                public static func split() -> (satisfying: Set<Int>, failing: Set<Int>) { ([], []) }
+                public static func named() -> (String, Int) { ("", 0) }
+                public static func some() -> [Int]? { nil }
+                public static func text() -> Optional<String> { nil }
+                public static func pair() -> (first: (Int) -> Int, second: [Int]) { ({ $0 }, []) }
+                public static func unreachable(first: Never) -> [Int] {}
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
+        let expected = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expected) })
+        #expect(expected["Shapes.all()"] == 1)
+        #expect(expected["Shapes.one()"] == 0)
+        #expect(expected["Shapes.split()"] == 2)
+        #expect(expected["Shapes.named()"] == 1)
+        #expect(expected["Shapes.some()"] == 1)
+        #expect(expected["Shapes.text()"] == 1)
+        #expect(expected["Shapes.pair()"] == 1)
+        #expect(!Rule.Counted.declarations(in: source).map(\.spelled).contains("Shapes.unreachable(first:)"))
+    }
 }

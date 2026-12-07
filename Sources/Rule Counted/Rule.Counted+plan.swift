@@ -8,8 +8,9 @@ extension Rule.Counted {
         return planner.plan()
     }
 
-    /// The count a call is expected to make: one when it returns a new string, collection or class instance, the
-    /// result its caller asked for, and none otherwise.
+    /// The count a call is expected to make: one for each new string, collection or class instance it returns, the
+    /// result its caller asked for, and none otherwise. A tuple returns each of its parts, and an optional or a
+    /// `Result` what it holds on success.
     static func expected(_ declaration: Declaration) -> Swift.Int {
         expected(kind: declaration.kind, isOfClass: declaration.isOfClass, result: declaration.result)
     }
@@ -17,9 +18,65 @@ extension Rule.Counted {
     static func expected(kind: Declaration.Kind, isOfClass: Swift.Bool, result: Swift.String?) -> Swift.Int {
         if kind == .initializer { return isOfClass ? 1 : 0 }
         guard let result = result.map(Self.normalized) else { return 0 }
-        if result == "String" || result.hasPrefix("[") { return 1 }
-        for prefix in ["Array<", "ContiguousArray<", "Set<", "Dictionary<"] where result.hasPrefix(prefix) { return 1 }
+        return made(result)
+    }
+
+    /// How many new strings and collections a value of `type`, as written, holds at its top.
+    static func made(_ type: Swift.String) -> Swift.Int {
+        let type = type.trimmingPrefix(while: \.isWhitespace)
+        let trimmed = Swift.String(type.reversed().drop(while: \.isWhitespace).reversed())
+        if trimmed == "String" || trimmed.hasPrefix("[") { return 1 }
+        for prefix in ["Array<", "ContiguousArray<", "Set<", "Dictionary<"] where trimmed.hasPrefix(prefix) { return 1 }
+        if trimmed.hasSuffix("?") { return made(Swift.String(trimmed.dropLast())) }
+        for (open, close) in [("Optional<", ">"), ("Result<", ">"), ("(", ")")] {
+            guard trimmed.hasPrefix(open), trimmed.hasSuffix(close),
+                let parts = Self.parts(Swift.String(trimmed.dropFirst(open.count).dropLast()))
+            else { continue }
+            return open == "(" ? parts.reduce(0) { $0 + made(Self.unlabeled($1)) } : parts.first.map(made) ?? 0
+        }
         return 0
+    }
+
+    /// The parts of a list of types separated by commas outside brackets, or nil where a bracket closes that was
+    /// not opened in it: `Int) -> (Int` is not a list.
+    static func parts(_ list: Swift.String) -> [Swift.String]? {
+        var parts: [Swift.String] = []
+        var part = ""
+        var depth = 0
+        var previous: Character?
+        for character in list {
+            defer { previous = character }
+            switch character {
+            case ">" where previous == "-":
+                break
+
+            case "<", "[", "(":
+                depth += 1
+
+            case ">", "]", ")":
+                guard depth > 0 else { return nil }
+                depth -= 1
+
+            case "," where depth == 0:
+                parts.append(part)
+                part = ""
+                continue
+
+            default:
+                break
+            }
+            part.append(character)
+        }
+        parts.append(part)
+        return depth == 0 ? parts : nil
+    }
+
+    /// A tuple's part without its label: `name: Set<Int>` as `Set<Int>`.
+    static func unlabeled(_ part: Swift.String) -> Swift.String {
+        let label = part.trimmingPrefix(while: \.isWhitespace).prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+        let rest = part.trimmingPrefix(while: \.isWhitespace).dropFirst(label.count)
+        guard !label.isEmpty, rest.first == ":" else { return part }
+        return Swift.String(rest.dropFirst())
     }
 
     /// A type as written, without the `Swift.` or `Swift::` qualifier.

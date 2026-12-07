@@ -134,12 +134,15 @@ private final class Reader: SyntaxVisitor {
         if refusal == nil, Self.has(node.modifiers, "mutating") || Self.has(node.modifiers, "consuming") { refusal = "mutating or consuming" }
         if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
         let result = node.signature.returnClause.map { resolved(Self.cleaned($0.type).trimmedDescription) }
+        let parameters = parameters(node.signature.parameterClause)
+        // A function that takes a `Never` can never be called: it is no public call.
+        guard !parameters.contains(where: { Rule.Counted.normalized($0.type) == "Never" }) else { return .skipChildren }
         found.append(
             .init(
                 kind: kind,
                 owner: owner,
                 name: name,
-                parameters: parameters(node.signature.parameterClause),
+                parameters: parameters,
                 result: result,
                 throwing: node.signature.effectSpecifiers?.throwsClause != nil,
                 generics: generics,
