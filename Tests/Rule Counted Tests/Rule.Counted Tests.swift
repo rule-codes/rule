@@ -481,6 +481,11 @@ struct `Rule.Counted Tests` {
             public protocol Initiable { init() }
             extension Swift::Array: Initiable {}
             public func fresh<T: Initiable>(_ type: T.Type) -> Int { 0 }
+            public protocol Making<Element> { associatedtype Element }
+            public struct Witness<Element>: Making {
+                public init(make: @escaping () -> Element) {}
+                public init<Source: Making>(source: Source) where Source.Element == Element {}
+            }
             """
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
         let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expression) })
@@ -494,6 +499,7 @@ struct `Rule.Counted Tests` {
         #expect(calls["fresh(_:)"]?.contains("fresh(Self.") == true)
         let type = plan.calls.first { $0.declaration == "fresh(_:)" }?.uses.first.flatMap { name in plan.values.first { $0.name == name } }
         #expect(type?.expression == "Array<Int>.self")
+        #expect(calls["Witness.init(source:)"]?.contains("Witness<Int>(source: Self.") == true)
         #expect(plan.refusals.isEmpty)
     }
 

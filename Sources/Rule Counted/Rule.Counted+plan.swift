@@ -593,6 +593,9 @@ extension Planner {
     /// parameter given by the conformance's same-type requirements, with the protocols it conforms to.
     var conformers: [Rule.Counted.Standard.Candidate] {
         var protocols: [Swift.String: Swift.Set<Swift.String>] = [:]
+        // A generic conformer's parameters stand for the associated types of the same name
+        // (`Witness<Element, Failure>` for `Protocol<Element, Failure>`).
+        var associated: [Swift.String: [Swift.String: Swift.String]] = [:]
         var order: [Swift.String] = []
         for conformance in types.conformances {
             let base = Planner.key(of: conformance.type)
@@ -627,11 +630,12 @@ extension Planner {
                 conformed.formUnion(standard.protocols.intersection(Rule.Counted.Standard.common))
             }
             if protocols[spelled] == nil { order.append(spelled) }
+            associated[spelled, default: [:]].merge(zip(parameters, arguments)) { first, _ in first }
             protocols[spelled, default: []].formUnion(conformed)
         }
         return order.compactMap { spelled in
             guard let conformed = protocols[spelled], conformed.contains(where: { types.protocols[$0] != nil }) else { return nil }
-            return .init(spelled: spelled, protocols: conformed, associated: [:])
+            return .init(spelled: spelled, protocols: conformed, associated: associated[spelled] ?? [:])
         }
     }
 
