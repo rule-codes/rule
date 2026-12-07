@@ -1,4 +1,5 @@
 import Command
+import File_System
 import Rule_Counted
 import Rule_Model
 import Testing
@@ -122,4 +123,16 @@ func `--count copies hand-written counted calls with their folders, beside the g
     #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Written/Nested/Kit.run.swift")) == "// nested\n")
     #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Written/Kit Allocations.swift")) == "// hand\n")
     #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Kit Allocations.swift")) == "// generated\n")
+}
+
+@Test
+func `a scratch package is placed without the pins of an earlier run`() throws {
+    let scratch = "/tmp/rule-allocations-pins-\(Swift.UInt.random(in: 0...Swift.UInt.max))"
+    defer { Rule.Application.Sweep.remove(scratch) }
+    try Rule.Application.Allocations.create(scratch)
+    let pins = try Rule.Application.Compose.path("\(scratch)/Package.resolved")
+    try Rule.Application.Rename.write("{}", to: pins)
+    try Rule.Application.Allocations.place([], package: "kit", scratch: scratch)
+    #expect(!File(pins).stat.isFile)
+    #expect(File(try Rule.Application.Compose.path("\(scratch)/Tests")).stat.isDirectory)
 }

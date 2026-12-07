@@ -202,11 +202,14 @@ extension Rule.Application.Allocations {
 
     /// Writes the scratch package's manifest and, for each library, its generated suite and its hand-written
     /// counted calls; test targets left from an earlier package are removed, so one scratch directory can serve
-    /// many packages and keep its build.
-    private static func place(_ countings: [Counting], package: Swift.String, scratch: Swift.String) throws(Rule_Model::Rule.Error) {
+    /// many packages and keep its build; the pins of an earlier run are removed, so the pushed heads are counted.
+    static func place(_ countings: [Counting], package: Swift.String, scratch: Swift.String) throws(Rule_Model::Rule.Error) {
         let libraries = countings.map(\.library)
         let manifest = Rule_Model::Rule.Counted.Scratch.manifest(package: package, libraries: libraries)
         Rule.Application.Sweep.remove("\(scratch)/Tests")
+        // The pins of an earlier run would hold the counted package at an older head: every dependency is resolved
+        // afresh, at its pushed main.
+        Rule.Application.Sweep.remove("\(scratch)/Package.resolved")
         try Self.create("\(scratch)/Tests")
         try Rule.Application.Rename.write(manifest, to: Rule.Application.Compose.path("\(scratch)/Package.swift"))
         for counting in countings {
