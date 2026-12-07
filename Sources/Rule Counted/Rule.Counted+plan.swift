@@ -19,7 +19,7 @@ extension Rule.Counted {
     /// The count a call is expected to make: one when it returns a new string, collection or class instance, the
     /// result its caller asked for, and none otherwise.
     static func expected(_ declaration: Declaration) -> Swift.Int {
-        if declaration.kind == .initializer { return declaration.ownerIsClass ? 1 : 0 }
+        if declaration.kind == .initializer { return declaration.isOfClass ? 1 : 0 }
         guard let result = declaration.result.map(Self.normalized) else { return 0 }
         if result == "String" || result.hasPrefix("[") { return 1 }
         for prefix in ["Array<", "ContiguousArray<", "Set<", "Dictionary<"] where result.hasPrefix(prefix) { return 1 }
@@ -44,6 +44,9 @@ private struct Planner {
         self.declarations = declarations
         self.owners = Swift.Set(declarations.compactMap(\.owner))
     }
+}
+
+extension Planner {
 
     mutating func plan() -> Rule.Counted.Plan {
         var calls: [Rule.Counted.Plan.Call] = []
@@ -62,7 +65,8 @@ private struct Planner {
             case .success(let (expression, uses)):
                 guard expressions.insert(expression).inserted else { continue }
                 let expected = Rule.Counted.expected(declaration)
-                let base = declaration.spelled.replacing("`", with: "")
+                let base =
+                    declaration.spelled.replacing("`", with: "")
                     + (expected == 0 ? " makes no allocation" : " makes at most one allocation")
                 var test = base
                 var index = 2

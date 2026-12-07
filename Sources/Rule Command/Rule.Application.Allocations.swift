@@ -16,7 +16,10 @@ extension Rule.Application {
         public var count: Swift.Bool
 
         public init(
-            build: Swift.String = ".build", lines: Swift.Bool = false, all: Swift.Bool = false, check: Swift.Bool = false,
+            build: Swift.String = ".build",
+            lines: Swift.Bool = false,
+            all: Swift.Bool = false,
+            check: Swift.Bool = false,
             count: Swift.Bool = false
         ) {
             self.build = build
