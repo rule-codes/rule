@@ -318,6 +318,7 @@ struct `Rule.Counted Tests` {
         let output = place + message + "error: Build failed\n"
         let outcome = Rule.Counted.Outcome.build(output, file: "Kit Allocations.swift", suite: suite)
         #expect(outcome.failed == [plan.calls.first?.test ?? ""])
+        #expect(outcome.messages[plan.calls.first?.test ?? ""] == "generic parameter 'Element' could not be inferred")
         #expect(
             Rule.Counted.Outcome.errors(output) == [
                 "/x/Tests/Kit Allocations/Kit Allocations.swift:\(line):62: error: generic parameter 'Element' could not be inferred"
@@ -449,8 +450,9 @@ struct `Rule.Counted Tests` {
         let collection = plan.calls.first { $0.declaration == "Swift.Collection.trimmed(_:)" }
         let receiver = collection?.uses.first.flatMap { name in plan.values.first { $0.name == name } }
         #expect(receiver?.type == "Set<Int>")
-        let refused = plan.refusals.filter { $0.declaration == "Either.other" }.map(\.reason)
-        #expect(refused == ["its call is the same as another declaration's: Either.other; no standard type tells them apart"])
+        let refused = plan.refusals.filter { $0.declaration == "Either.other" }
+        #expect(refused.map(\.reason) == ["its call is the same as another declaration's, and no standard type tells them apart"])
+        #expect(refused.map(\.detail) == ["Either.other"])
     }
 
     @Test

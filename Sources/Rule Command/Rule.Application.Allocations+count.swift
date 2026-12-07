@@ -34,7 +34,8 @@ extension Rule.Application.Allocations {
             }
             // A declaration a hand-written call names is counted by that call alone.
             var plan = Rule_Model::Rule.Counted.plan(declarations, types: types)
-            plan = plan.removing(values: [], calls: Swift.Set(plan.calls.filter { recorded.contains($0.declaration) }.map(\.test)))
+            let byHand = plan.calls.filter { recorded.contains($0.declaration) }
+            plan = plan.removing(values: [], calls: Swift.Set(byHand.map(\.test)))
             var counting = Counting(
                 library: library,
                 plan: plan,
@@ -42,6 +43,7 @@ extension Rule.Application.Allocations {
                 written: written
             )
             counting.imports = imports.sorted()
+            counting.byHand = Swift.Array(Swift.Set(byHand.map(\.declaration))).sorted()
             countings.append(counting)
         }
         guard !Self.excepted(countings) else {

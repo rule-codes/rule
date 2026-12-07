@@ -182,7 +182,7 @@ extension Planner {
             if case .success(let written) = outcome, let other = expressions[written.key] {
                 outcome = distinct(declaration, from: other)
                 if case .success(let again) = outcome, expressions[again.key] != nil {
-                    outcome = .failure(.init(declaration: declaration.spelled, reason: "its call is the same as another declaration's: \(other.spelled)"))
+                    outcome = .failure(Planner.same(declaration, as: other))
                 }
             }
             switch outcome {
@@ -224,10 +224,7 @@ extension Planner {
         _ declaration: Rule.Counted.Declaration,
         from other: Rule.Counted.Declaration
     ) -> Swift.Result<Written, Rule.Counted.Refusal> {
-        let refusal = Rule.Counted.Refusal(
-            declaration: declaration.spelled,
-            reason: "its call is the same as another declaration's: \(other.spelled); no standard type tells them apart"
-        )
+        let refusal = Planner.same(declaration, as: other)
         guard let mine = declaration.owner.flatMap({ frame(of: $0).protocolName }),
             let theirs = other.owner.flatMap({ frame(of: $0).protocolName }), mine != theirs
         else { return .failure(refusal) }
@@ -236,6 +233,15 @@ extension Planner {
         defer { excluded = saved }
         guard case .success(let written) = call(for: declaration) else { return .failure(refusal) }
         return .success(written)
+    }
+
+    /// The refusal of a declaration whose call is the same as `other`'s, which the detail names.
+    static func same(_ declaration: Rule.Counted.Declaration, as other: Rule.Counted.Declaration) -> Rule.Counted.Refusal {
+        .init(
+            declaration: declaration.spelled,
+            reason: "its call is the same as another declaration's, and no standard type tells them apart",
+            detail: other.spelled
+        )
     }
 
     mutating func call(for declaration: Rule.Counted.Declaration) -> Swift.Result<Written, Rule.Counted.Refusal> {

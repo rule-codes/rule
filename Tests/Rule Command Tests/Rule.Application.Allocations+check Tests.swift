@@ -88,6 +88,12 @@ func `--count excepts a package with no public call, and a hand-written call cov
     let listed = Rule_Model::Rule.Counted.declarations(in: "public enum Kit { public static func size() -> Int { 0 } }")
     let unrun = Rule.Application.Allocations.Counting(library: library, plan: Rule_Model::Rule.Counted.plan(listed), declared: 1, written: [])
     #expect(unrun.uncounted.map(\.reason) == ["its call printed no count"])
+
+    var silent = Rule.Application.Allocations.Counting(library: library, plan: .init(values: [], calls: [], refusals: []), declared: 1, written: ["/kit/x.swift"])
+    silent.byHand = ["Kit.size()"]
+    #expect(silent.uncounted.map(\.reason) == ["its hand-written call printed no count"])
+    silent.counts = ["Kit.size()": 0]
+    #expect(silent.uncounted.isEmpty)
 }
 
 @Test

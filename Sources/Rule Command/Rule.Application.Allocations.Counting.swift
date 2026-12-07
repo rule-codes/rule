@@ -10,6 +10,8 @@ extension Rule.Application.Allocations {
         let declared: Swift.Int
         /// The hand-written counted calls under Tests/Allocations/<target>, by path.
         let written: [Swift.String]
+        /// The declarations hand-written calls name, whose generated calls were not written.
+        var byHand: [Swift.String] = []
         /// The modules the target's sources import publicly, which its suite imports.
         var imports: [Swift.String] = []
         /// The calls the compiler refused, and the calls whose run stopped the test process.
@@ -56,10 +58,9 @@ extension Rule.Application.Allocations.Counting {
     var uncounted: [(declaration: Swift.String, reason: Swift.String, message: Swift.String?)] {
         let named = Swift.Set(counts.keys)
         var uncounted: [(declaration: Swift.String, reason: Swift.String, message: Swift.String?)] =
-            plan.refusals.filter { !named.contains($0.declaration) }.map { ($0.declaration, $0.reason, nil) }
-        uncounted += refused.filter { !named.contains($0.declaration) }.map {
-            ($0.declaration, Rule_Model::Rule.Counted.Outcome.reason(compiler: $0.message), $0.message)
-        }
+            plan.refusals.filter { !named.contains($0.declaration) }.map { ($0.declaration, $0.reason, $0.detail) }
+        uncounted += refused.filter { !named.contains($0.declaration) }.map { ($0.declaration, "the compiler refused its call", $0.message) }
+        uncounted += byHand.filter { !named.contains($0) }.map { ($0, "its hand-written call printed no count", nil) }
         uncounted += stopped.filter { !named.contains($0) }.map { ($0, "its call stopped the run", nil) }
         uncounted += plan.calls.filter { counts[$0.test] == nil && !named.contains($0.declaration) }.map {
             ($0.declaration, "its call printed no count", nil)

@@ -21,12 +21,6 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Outcome {
-    /// What a person must write for a call the compiler refused with `message`: a fixed reason, so reasons can be
-    /// tallied; the message itself goes with it.
-    public static func reason(compiler message: Swift.String) -> Swift.String {
-        "the compiler refused its call"
-    }
-
     /// The errors of `swift build` in `output` for the suite at a path ending in `file`.
     // swift-linter:disable:next raw concept
     // REASON: the last component of a path the compiler printed, matched as text; it is never opened.
