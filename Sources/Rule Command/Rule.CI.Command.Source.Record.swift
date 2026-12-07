@@ -91,7 +91,7 @@ extension Rule.CI.Command.Source.Record {
     /// The counts `text` records, or `nil` when it is not a record.
     static func parse(_ text: Swift.String) -> [Swift.String: Swift.Int]? {
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-        guard lines.first == "counts", lines.last == "" else { return nil }
+        guard lines.first == "counts", lines.last?.isEmpty == true else { return nil }
         lines.removeFirst()
         lines.removeLast()
         var counts: [Swift.String: Swift.Int] = [:]

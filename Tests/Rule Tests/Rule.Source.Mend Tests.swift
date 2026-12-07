@@ -32,23 +32,23 @@ private final class MendedRuns: Swift.Sendable {
 
 private struct Mended {
     let root: Swift.String
-    let subject: Source.Subject
+    let subject: Rule.Source.Subject
     let paths: [Swift.String]
     let preparation: Rule.Source.Preparation
     let runs = MendedRuns()
 
     init(files: [Swift.String: Swift.String]) throws(Rule.Error) {
-        root = MainFixtureFiles.resolvedTemporaryPath("mend-\(MainFixtureFiles.uniqueName())")
-        let directory = MainFixtureFiles.join(root, ".source")
-        #expect(MainFixtureFiles.makeDirectory(MainFixtureFiles.join(root, "Sources")))
-        #expect(MainFixtureFiles.makeDirectory(directory))
+        root = Fixture.resolvedTemporaryPath("mend-\(Fixture.uniqueName())")
+        let directory = Fixture.join(root, ".source")
+        #expect(Fixture.makeDirectory(Fixture.join(root, "Sources")))
+        #expect(Fixture.makeDirectory(directory))
         func write(_ text: Swift.String, _ path: Swift.String) {
-            #expect(MainFixtureFiles.makeDirectory(MainFixtureFiles.parent(of: path)))
-            #expect(MainFixtureFiles.createFile(path, contents: Swift.Array(text.utf8)))
+            #expect(Fixture.makeDirectory(Fixture.parent(of: path)))
+            #expect(Fixture.createFile(path, contents: Swift.Array(text.utf8)))
         }
-        write("// swift-tools-version: 6.4\n", MainFixtureFiles.join(root, "Package.swift"))
-        write("# Example\n", MainFixtureFiles.join(root, "README.md"))
-        for (path, text) in files { write(text, MainFixtureFiles.join(root, path)) }
+        write("// swift-tools-version: 6.4\n", Fixture.join(root, "Package.swift"))
+        write("# Example\n", Fixture.join(root, "README.md"))
+        for (path, text) in files { write(text, Fixture.join(root, path)) }
         paths = (["Package.swift", "README.md"] + files.keys).sorted()
         subject = try Rule.Source.Workspace.subject(
             identity: "rule-codes/example@\(Swift.String(repeating: "a", count: 40))",
@@ -56,11 +56,11 @@ private struct Mended {
             paths: paths
         )
         let policy = Rule.Source.Policy.current
-        write(policy.swiftFormat.contents, MainFixtureFiles.join(directory, ".swift-format"))
-        write(policy.swiftFormatRepair.contents, MainFixtureFiles.join(directory, ".swift-format-repair"))
-        write(policy.swiftLint.contents, MainFixtureFiles.join(directory, ".swiftlint.yml"))
-        func tool(_ name: Swift.String) throws(Rule.Error) -> (path: Swift.String, digest: Source.Profile.Digest) {
-            let path = MainFixtureFiles.join(directory, name)
+        write(policy.swiftFormat.contents, Fixture.join(directory, ".swift-format"))
+        write(policy.swiftFormatRepair.contents, Fixture.join(directory, ".swift-format-repair"))
+        write(policy.swiftLint.contents, Fixture.join(directory, ".swiftlint.yml"))
+        func tool(_ name: Swift.String) throws(Rule.Error) -> (path: Swift.String, digest: Rule.Source.Profile.Digest) {
+            let path = Fixture.join(directory, name)
             write("stand-in for \(name)", path)
             return (path, try Rule.Source.Application.digest(file: path))
         }
@@ -89,12 +89,12 @@ private struct Mended {
     }
 
     func text(_ path: Swift.String) -> Swift.String? {
-        MainFixtureFiles.readBytesIfPresent(MainFixtureFiles.join(root, path)).map {
+        Fixture.readBytesIfPresent(Fixture.join(root, path)).map {
             Swift.String(decoding: $0, as: Swift.UTF8.self)
         }
     }
 
-    func remove() { MainFixtureFiles.discard(root) }
+    func remove() { Fixture.discard(root) }
 
     func mend(rounds: Swift.Int = 24) async throws(Rule.Error) -> Rule.Source.Repaired {
         try await Rule.Source.Application(process: process).mend(
@@ -106,7 +106,7 @@ private struct Mended {
         )
     }
 
-    var process: Source.Engine.Process {
+    var process: Rule.Source.Engine.Process {
         .init { [self] executable, arguments, directory, _ in
             if executable == preparation.swiftLintExecutable {
                 guard arguments.contains("--fix") else {
@@ -118,11 +118,11 @@ private struct Mended {
                     }
                 }
                 for file in arguments where file.hasSuffix(".swift") {
-                    guard let bytes = MainFixtureFiles.readBytesIfPresent(file) else { continue }
+                    guard let bytes = Fixture.readBytesIfPresent(file) else { continue }
                     let text = Swift.String(decoding: bytes, as: Swift.UTF8.self)
                     guard text.contains("LOOSE") else { continue }
-                    let fixed = MainFixtureFiles.replacingAll("LOOSE", with: "TIGHT", in: text)
-                    #expect(MainFixtureFiles.createFile(file, contents: Swift.Array(fixed.utf8)))
+                    let fixed = Fixture.replacingAll("LOOSE", with: "TIGHT", in: text)
+                    #expect(Fixture.createFile(file, contents: Swift.Array(fixed.utf8)))
                 }
                 return .init(status: 0, output: "", diagnostics: "")
             }
@@ -135,13 +135,13 @@ private struct Mended {
     }
 
     private static func sources(under root: Swift.String, _ relative: Swift.String = "") -> [Swift.String] {
-        let directory = relative.isEmpty ? root : MainFixtureFiles.join(root, relative)
+        let directory = relative.isEmpty ? root : Fixture.join(root, relative)
         var found: [Swift.String] = []
         let names: [Swift.String]
-        do { names = try MainFixtureFiles.contents(ofDirectory: directory) } catch { names = [] }
+        do { names = try Fixture.contents(ofDirectory: directory) } catch { names = [] }
         for name in names {
             let path = relative.isEmpty ? name : relative + "/" + name
-            if MainFixtureFiles.isDirectory(MainFixtureFiles.join(root, path)) {
+            if Fixture.isDirectory(Fixture.join(root, path)) {
                 found += sources(under: root, path)
             } else if name.hasSuffix(".swift") {
                 found.append(path)
@@ -165,11 +165,11 @@ private struct Mended {
 
     /// The runner's structured report of the package at `root`.
     private static func report(of root: Swift.String) -> Swift.String {
-        let rules = Rule.Source.Profile(policy: .current).rules(for: .primitives).map(\.token)
+        let rules = Rule.Source.Bundle.primitives.rules.map(\.token)
         let first = rules[0]
         let second = rules[1]
         let relative = sources(under: root).sorted().filter { path in
-            let bytes = MainFixtureFiles.readBytesIfPresent(root + "/" + path) ?? []
+            let bytes = Fixture.readBytesIfPresent(root + "/" + path) ?? []
             return !Swift.String(decoding: bytes, as: Swift.UTF8.self).hasPrefix("// swift-format-ignore-file")
         }
         var findings: [Swift.String] = []
@@ -188,10 +188,10 @@ private struct Mended {
         for path in relative {
             let file = root + "/" + path
             let text = Swift.String(
-                decoding: MainFixtureFiles.readBytesIfPresent(file) ?? [],
+                decoding: Fixture.readBytesIfPresent(file) ?? [],
                 as: Swift.UTF8.self
             )
-            let lines = MainFixtureFiles.components(of: text, separatedBy: "\n")
+            let lines = Fixture.components(of: text, separatedBy: "\n")
             let marked = lines.filter { $0.contains("BAD") || $0.contains("STUCK") || $0.contains("TRADE") }
             if lines.contains("OTHER") {
                 findings.append(finding(second, file))
@@ -205,13 +205,13 @@ private struct Mended {
                         findings.append(finding(first, file))
                     }
                 }
-                let fixed = MainFixtureFiles.replacingAll(
+                let fixed = Fixture.replacingAll(
                     "STUCK",
                     with: "STUCK ",
-                    in: MainFixtureFiles.replacingAll(
+                    in: Fixture.replacingAll(
                         "TRADE",
                         with: "OTHER",
-                        in: MainFixtureFiles.replacingAll("BAD", with: "GOOD", in: text)
+                        in: Fixture.replacingAll("BAD", with: "GOOD", in: text)
                     )
                 )
                 proposals.append(
@@ -301,7 +301,7 @@ func `mend applies a rewrite, a rename and a split, and SwiftLint's correction, 
     #expect(package.text("Sources/L.swift") == "let l = \"TIGHT\"\n")
     #expect(package.text("Sources/Clean.swift") == "let clean = 1\n")
     #expect(package.text("README.md") == "# Example\n")
-    #expect(!MainFixtureFiles.exists(MainFixtureFiles.join(package.root, ".source/repair")))
+    #expect(!Fixture.exists(Fixture.join(package.root, ".source/repair")))
     package.remove()
 }
 
@@ -424,7 +424,7 @@ func `an edit is refused when it lands on a file, leaves the package, or names n
         "Sources/B.swift": Swift.Array("b".utf8),
     ]
     func changes(
-        _ edits: [Source.Repair.Evidence.Edit]
+        _ edits: [Rule.Source.Repair.Evidence.Edit]
     ) -> Result<[Swift.String: [Swift.UInt8]?], Rule.Source.Repaired.Refusal> {
         Rule.Source.Application.changes(of: edits, prefix: "/scratch/", in: state)
     }

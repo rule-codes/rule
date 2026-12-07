@@ -8,7 +8,8 @@ extension Rule.Repository.Policy {
     /// The UTF-8 text of the file at `path`, or `nil` when the path is
     /// invalid, missing, or unreadable.
     static func text(at path: Swift.String) -> Swift.String? {
-        guard let filePath = try? File.Path(path) else { return nil }
+        let filePath: File.Path
+        do { filePath = try File.Path(path) } catch { return nil }
         do throws(Either<File.System.Read.Full.Error, Never>) {
             return try File(filePath).read.full { view in
                 var storage = [Byte]()
@@ -26,16 +27,17 @@ extension Rule.Repository.Policy {
     /// The entry names of the directory at `path`, or `nil` when the
     /// path is invalid, missing, or not a directory.
     static func names(at path: Swift.String) -> [Swift.String]? {
-        guard let filePath = try? File.Path(path) else { return nil }
-        guard let entries = try? File.Directory.Contents.list(at: .init(filePath)) else {
-            return nil
-        }
+        let filePath: File.Path
+        do { filePath = try File.Path(path) } catch { return nil }
+        let entries: [File.Directory.Entry]
+        do { entries = try File.Directory.Contents.list(at: .init(filePath)) } catch { return nil }
         return entries.map { Swift.String(lossy: $0.name) }
     }
 
     /// Whether a directory exists at `path`.
     static func isDirectory(at path: Swift.String) -> Swift.Bool {
-        guard let filePath = try? File.Path(path) else { return false }
+        let filePath: File.Path
+        do { filePath = try File.Path(path) } catch { return false }
         return File(filePath).stat.isDirectory
     }
 }

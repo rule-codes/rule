@@ -8,23 +8,23 @@ private func bytes(_ text: Swift.String) -> [Swift.UInt8] { Swift.Array(text.utf
 
 @Test
 func `a file whose leading comments carry the swift-format directive is generated`() {
-    #expect(Source.Subject.isGenerated(bytes("// swift-format-ignore-file\nenum A {}\n")))
-    #expect(Source.Subject.isGenerated(bytes("// swift-format-ignore-file\r\n// swiftlint:disable all\n\nimport B\n")))
-    #expect(Source.Subject.isGenerated(bytes("// Generated.\n/* by a tool */\n\n// swift-format-ignore-file\nenum A {}\n")))
-    #expect(Source.Subject.isGenerated(bytes("\u{FEFF}// swift-format-ignore-file\n")))
-    #expect(Source.Subject.isGenerated(bytes("// swift-format-ignore-file")))
+    #expect(Rule.Source.Subject.isGenerated(bytes("// swift-format-ignore-file\nenum A {}\n")))
+    #expect(Rule.Source.Subject.isGenerated(bytes("// swift-format-ignore-file\r\n// swiftlint:disable all\n\nimport B\n")))
+    #expect(Rule.Source.Subject.isGenerated(bytes("// Generated.\n/* by a tool */\n\n// swift-format-ignore-file\nenum A {}\n")))
+    #expect(Rule.Source.Subject.isGenerated(bytes("\u{FEFF}// swift-format-ignore-file\n")))
+    #expect(Rule.Source.Subject.isGenerated(bytes("// swift-format-ignore-file")))
 }
 
 @Test
 func `a file without the directive before its first token is not generated`() {
-    #expect(!Source.Subject.isGenerated(bytes("enum A {}\n// swift-format-ignore-file\n")))
-    #expect(!Source.Subject.isGenerated(bytes("/// swift-format-ignore-file\nenum A {}\n")))
-    #expect(!Source.Subject.isGenerated(bytes("// swift-format-ignore-file: reason\nenum A {}\n")))
-    #expect(!Source.Subject.isGenerated(bytes("/* // swift-format-ignore-file */\nenum A {}\n")))
-    #expect(!Source.Subject.isGenerated(bytes("")))
+    #expect(!Rule.Source.Subject.isGenerated(bytes("enum A {}\n// swift-format-ignore-file\n")))
+    #expect(!Rule.Source.Subject.isGenerated(bytes("/// swift-format-ignore-file\nenum A {}\n")))
+    #expect(!Rule.Source.Subject.isGenerated(bytes("// swift-format-ignore-file: reason\nenum A {}\n")))
+    #expect(!Rule.Source.Subject.isGenerated(bytes("/* // swift-format-ignore-file */\nenum A {}\n")))
+    #expect(!Rule.Source.Subject.isGenerated(bytes("")))
 }
 
-private func subject(_ paths: [Swift.String], root: Swift.String = "/repo") -> Source.Subject {
+private func subject(_ paths: [Swift.String], root: Swift.String = "/repo") -> Rule.Source.Subject {
     .init(
         identity: "rule-codes/example@0123456789abcdef0123456789abcdef01234567",
         root: root,
@@ -73,12 +73,12 @@ private func report(files: [Swift.String], rule: Swift.String) -> Swift.String {
 
 @Test
 func `a generated file the linter did not read is not a file mismatch`() {
-    let engine = Source.Engine.ID("swift-linter")
-    let rule = Source.Rule.ID(engine: engine, token: "comment in source")
+    let engine = Rule.Source.Engine.ID("swift-linter")
+    let rule = Rule.Source.Rule.ID(engine: engine, token: "comment in source")
     let subject = subject(["Package.swift", "Sources/A/A.swift", "Sources/A/Policy.swift"])
     let output = report(files: ["/repo/Package.swift", "/repo/Sources/A/A.swift"], rule: rule.token)
 
-    let measured = Source.Measurement.linter(
+    let measured = Rule.Source.Measurement.linter(
         engine: engine,
         subject: subject,
         rules: [rule],
@@ -93,7 +93,7 @@ func `a generated file the linter did not read is not a file mismatch`() {
         return
     }
 
-    let mismatched = Source.Measurement.linter(
+    let mismatched = Rule.Source.Measurement.linter(
         engine: engine,
         subject: subject,
         rules: [rule],
@@ -110,17 +110,17 @@ func `a generated file the linter did not read is not a file mismatch`() {
 
 @Test
 func `the generated files of a subject are read from its checkout`() throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    defer { try? Fixture.remove(root) }
     let files = [
         "Package.swift": "// swift-tools-version: 6.4\nimport PackageDescription\n",
         "Sources/A/A.swift": "enum A {}\n",
         "Sources/A/Policy.swift": "// swift-format-ignore-file\n// swiftlint:disable all\n\nenum Policy {}\n",
     ]
     for (path, contents) in files {
-        let file = MainFixtureFiles.join(root, path)
-        try MainFixtureFiles.createDirectory(Swift.String(file[..<file.lastIndex(of: "/")!]))
-        try MainFixtureFiles.write(bytes: Swift.Array(contents.utf8), to: file)
+        let file = Fixture.join(root, path)
+        try Fixture.createDirectory(Swift.String(file[..<file.lastIndex(of: "/")!]))
+        try Fixture.write(bytes: Swift.Array(contents.utf8), to: file)
     }
     let generated = Rule.Source.Application.generated(in: subject(files.keys.sorted(), root: root))
     #expect(generated == ["Sources/A/Policy.swift"])

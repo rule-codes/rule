@@ -1,4 +1,4 @@
-extension Source.Profile {
+extension Rule.Source.Profile {
     public struct Digest: Hashable, Sendable, JSON.Serializable {
         public let hex: Swift.String
 

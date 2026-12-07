@@ -7,7 +7,7 @@ extension Rule.Source.Policy.Asset {
         case releaseArchive(
             base: Swift.String,
             archive: Swift.String,
-            digest: Source_Profile::Source.Profile.Digest,
+            digest: Rule_Model::Rule.Source.Profile.Digest,
             member: Swift.String
         )
         case xcode(

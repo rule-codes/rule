@@ -43,7 +43,7 @@ internal let allocationUTF8CopyMessage: Swift::String =
     "[array of utf8 view] [rule-codes/Issues#106]: copying a string's UTF-8 view into an array is an "
     + "allocation. Iterate `utf8` itself, or read its `span`."
 
-internal final class AllocationUTF8CopyVisitor: AllocationVisitor {
+private final class AllocationUTF8CopyVisitor: AllocationVisitor {
     init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
         super.init(
             source: source,

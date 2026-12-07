@@ -1,4 +1,4 @@
-extension Source {
+extension Rule.Source {
     public struct Profile: Equatable, Sendable, JSON.Serializable {
         public static let schema = 2
 

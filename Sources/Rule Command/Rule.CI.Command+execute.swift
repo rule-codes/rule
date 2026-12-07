@@ -75,7 +75,8 @@ extension Rule.CI.Command {
     /// The bytes of the file at `path`, or `nil` when the path is
     /// invalid, missing, or unreadable.
     static func contents(atPath path: Swift.String) -> [Byte]? {
-        guard let filePath = try? File.Path(path) else { return nil }
+        let filePath: File.Path
+        do { filePath = try File.Path(path) } catch { return nil }
         do throws(Either<File.System.Read.Full.Error, Never>) {
             return try File(filePath).read.full { view in
                 var storage = [Byte]()

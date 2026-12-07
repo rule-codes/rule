@@ -12,7 +12,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct Negative {}
     }
 }
 
@@ -141,7 +140,7 @@ extension `Lint.Rule Tests`.`protocol sentinel under generic front door Tests`.`
     }
 }
 
-extension `Lint.Rule Tests`.`protocol sentinel under generic front door Tests`.Negative {
+extension `Lint.Rule Tests`.`protocol sentinel under generic front door Tests`.Unit {
     @Test
     func
         `bare non-generic namespace with directly-nested Protocol is NOT flagged - Store precedent`()

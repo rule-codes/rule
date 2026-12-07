@@ -6,71 +6,73 @@ import Rule_Model
 import Rule_Repository_Policy
 import Testing
 
-@Suite
-struct `Repository Policy BranchPin Tests` {
-    @Test
-    func `only a repository of rule-codes has a coordinate`() {
-        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.description == "rule-codes/buffer")
-        #expect(Rule.Repository.Coordinate(.init(owner: "swift-atoms", name: "swift-bool")) == nil)
-        #expect(Rule.Repository.Coordinate(.init(owner: "apple", name: "swift-syntax")) == nil)
-        #expect(Rule.Repository.Coordinate.bundle(of: nil, layer: nil) == "rule")
-        #expect(Rule.Repository.Coordinate.bundle(of: .init(owner: "swift-ietf", name: "swift-rfc-3986"), layer: .standards) == "rule")
-    }
+extension Rule.Repository.Policy.Branch {
+    @Suite
+    struct Test {
+        @Test
+        func `only a repository of rule-codes has a coordinate`() {
+            #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.description == "rule-codes/buffer")
+            #expect(Rule.Repository.Coordinate(.init(owner: "swift-atoms", name: "swift-bool")) == nil)
+            #expect(Rule.Repository.Coordinate(.init(owner: "apple", name: "swift-syntax")) == nil)
+            #expect(Rule.Repository.Coordinate.bundle(of: nil, layer: nil) == "rule")
+            #expect(Rule.Repository.Coordinate.bundle(of: .init(owner: "swift-ietf", name: "swift-rfc-3986"), layer: .standards) == "rule")
+        }
 
-    @Test
-    func `repository deviations come from its metadata`() {
-        let deviation = Rule.Repository.Policy.Deviation(
-            metadata: """
-                description: "A kernel"
-                platforms: apple,linux  # no Windows API
-                embedded-target: 'Kernel'
-                settings:
-                  platforms: ignored
-                """
-        )
-        #expect(deviation == .init(platforms: "apple,linux", embeddedTarget: "Kernel"))
-        #expect(Rule.Repository.Policy.Deviation(metadata: "description: x\n") == .init())
-        #expect(Rule.Repository.Policy.Deviation.read(root: "/nonexistent") == .init())
-    }
+        @Test
+        func `repository deviations come from its metadata`() {
+            let deviation = Rule.Repository.Policy.Deviation(
+                metadata: """
+                    description: "A kernel"
+                    platforms: apple,linux  # no Windows API
+                    embedded-target: 'Kernel'
+                    settings:
+                      platforms: ignored
+                    """
+            )
+            #expect(deviation == .init(platforms: "apple,linux", embeddedTarget: "Kernel"))
+            #expect(Rule.Repository.Policy.Deviation(metadata: "description: x\n") == .init())
+            #expect(Rule.Repository.Policy.Deviation.read(root: "/nonexistent") == .init())
+        }
 
-    @Test
-    func `only non-main Rule branches refuse`() {
-        let dependencies: [Package.Manifest.Dependency.Repository] = [
-            .init(
-                url: Package.Manifest.Dependency.Location("https://github.com/swift-foundations/swift-alpha.git")!,
-                branch: "feature/x",
-                document: "Package.swift"
-            ),
-            .init(
-                url: Package.Manifest.Dependency.Location("https://github.com/swift-foundations/swift-beta.git")!,
-                branch: "main",
-                document: "Package.swift"
-            ),
-            .init(
-                url: Package.Manifest.Dependency.Location("https://github.com/elsewhere/swift-gamma.git")!,
-                branch: "feature/x",
-                document: "Package.swift"
-            ),
-        ]
-
-        let findings = Rule.Repository.Policy.BranchPin.findings(
-            in: dependencies,
-            organizations: ["swift-foundations"]
-        )
-
-        #expect(
-            findings == [
+        @Test
+        func `only non-main Rule branches refuse`() {
+            let dependencies: [Package.Manifest.Dependency.Repository] = [
                 .init(
-                    document: "Package.swift",
                     url: Package.Manifest.Dependency.Location("https://github.com/swift-foundations/swift-alpha.git")!,
-                    branch: "feature/x"
-                )
+                    branch: "feature/x",
+                    document: "Package.swift"
+                ),
+                .init(
+                    url: Package.Manifest.Dependency.Location("https://github.com/swift-foundations/swift-beta.git")!,
+                    branch: "main",
+                    document: "Package.swift"
+                ),
+                .init(
+                    url: Package.Manifest.Dependency.Location("https://github.com/elsewhere/swift-gamma.git")!,
+                    branch: "feature/x",
+                    document: "Package.swift"
+                ),
             ]
-        )
+
+            let findings = Rule.Repository.Policy.Branch.findings(
+                in: dependencies,
+                organizations: ["swift-foundations"]
+            )
+
+            #expect(
+                findings == [
+                    .init(
+                        document: "Package.swift",
+                        url: Package.Manifest.Dependency.Location("https://github.com/swift-foundations/swift-alpha.git")!,
+                        branch: "feature/x"
+                    )
+                ]
+            )
+        }
     }
 }
 
-extension `Repository Policy BranchPin Tests` {
+extension Rule.Repository.Policy.Branch.Test {
     @Test
     func `a repository in rule-codes lints under the layer it states`() {
         #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"), layer: .molecules)?.layer == .molecules)

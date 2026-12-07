@@ -206,7 +206,9 @@ extension Rule.Application.Sweep {
             } catch {
                 last = "\(error)"
             }
-            if attempt < 4 { try? await clock.sleep(for: .seconds(attempt * 5)) }
+            if attempt < 4 {
+                do { try await clock.sleep(for: .seconds(attempt * 5)) } catch {}
+            }
         }
         remove(root)
         throw .repository("cannot fetch \(Rule.organization)/\(name) at \(sha): \(last)")
@@ -223,8 +225,10 @@ extension Rule.Application.Sweep {
 
     /// Removes a file or directory with what it holds, when it is there.
     static func remove(_ text: Swift.String) {
-        guard let path = try? Rule.Application.Compose.path(text), File.System.Stat.exists(at: path) else { return }
-        try? File.System.Delete.delete(at: path, contents: .deleted)
+        let path: File.Path
+        do { path = try Rule.Application.Compose.path(text) } catch { return }
+        guard File.System.Stat.exists(at: path) else { return }
+        do { try File.System.Delete.delete(at: path, contents: .deleted) } catch {}
     }
 }
 

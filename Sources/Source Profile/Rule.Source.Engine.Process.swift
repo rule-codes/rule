@@ -1,4 +1,4 @@
-extension Source.Engine {
+extension Rule.Source.Engine {
     public struct Process: Sendable {
         public let run:
             @Sendable (

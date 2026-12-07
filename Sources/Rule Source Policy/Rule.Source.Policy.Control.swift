@@ -15,15 +15,15 @@ extension Rule.Source.Policy {
     /// reports exactly `findings` findings in it. A fixture that stops
     /// tripping its rule, or trips it a different number of times, is a
     /// failed control, never a silently clean file.
-    public struct NegativeControl: Hashable, Sendable {
+    public struct Control: Hashable, Sendable {
         /// The owning repository, `owner/name`.
         public let repository: GitHub::GitHub.Repository.Slug
-        /// The fixture's path relative to the repository root.
         // swift-linter:disable:next raw concept
         // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
+        /// The fixture's path relative to the repository root.
         public let path: Swift.String
         /// The rule the fixture violates.
-        public let rule: Source.Rule.ID
+        public let rule: Rule.Source.Rule.ID
         /// How many findings of `rule` the fixture must produce; at least one.
         public let findings: Swift.Int
 
@@ -32,7 +32,7 @@ extension Rule.Source.Policy {
             // swift-linter:disable:next raw concept
             // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
             path: Swift.String,
-            rule: Source.Rule.ID,
+            rule: Rule.Source.Rule.ID,
             findings: Swift.Int = 1
         ) {
             precondition(findings > 0, "a negative control must expect at least one finding")
@@ -49,8 +49,8 @@ extension Rule.Source.Policy {
     /// The negative controls declared for `repository`, keyed by path.
     public func negativeControls(
         for repository: GitHub::GitHub.Repository.Slug
-    ) -> [Swift.String: NegativeControl] {
-        var controls: [Swift.String: NegativeControl] = [:]
+    ) -> [Swift.String: Control] {
+        var controls: [Swift.String: Control] = [:]
         for control in negativeControls where control.repository == repository {
             controls[control.path] = control
         }

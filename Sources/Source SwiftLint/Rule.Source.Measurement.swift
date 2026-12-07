@@ -1,10 +1,10 @@
 internal import JSON
 
-extension Source.Measurement {
+extension Rule.Source.Measurement {
     public static func swiftLint(
-        engine: Source.Engine.ID,
-        subject: Source.Subject,
-        rules: [Source.Rule.ID],
+        engine: Rule_Model::Rule.Source.Engine.ID,
+        subject: Rule_Model::Rule.Source.Subject,
+        rules: [Rule_Model::Rule.Source.Rule.ID],
         status: Swift.Int32,
         output: Swift.String,
         diagnostics: Swift.String
@@ -54,7 +54,7 @@ extension Source.Measurement {
                 detail: diagnostics
             )
         }
-        do throws(Source.Reason) {
+        do throws(Rule_Model::Rule.Source.Reason) {
             return try sourceSwiftLintMeasurement(
                 engine: engine,
                 subject: subject,
@@ -77,13 +77,13 @@ extension Source.Measurement {
 }
 
 private func sourceSwiftLintMeasurement(
-    engine: Source.Engine.ID,
-    subject: Source.Subject,
-    rules: [Source.Rule.ID],
+    engine: Rule_Model::Rule.Source.Engine.ID,
+    subject: Rule_Model::Rule.Source.Subject,
+    rules: [Rule_Model::Rule.Source.Rule.ID],
     files: [Swift.String],
     status: Swift.Int32,
     output: Swift.String
-) throws(Source.Reason) -> Source.Measurement {
+) throws(Rule_Model::Rule.Source.Reason) -> Rule_Model::Rule.Source.Measurement {
     let document: JSON
     do throws(JSON.Error) {
         document = try JSON.parse(output)
@@ -95,7 +95,7 @@ private func sourceSwiftLintMeasurement(
     }
 
     let ruleTokens = Swift.Set(rules.map(\.token))
-    var findings: [Source.Finding] = []
+    var findings: [Rule_Model::Rule.Source.Finding] = []
     findings.reserveCapacity(records.count)
     for record in records {
         guard let object = record.dictionary else {
@@ -183,7 +183,7 @@ private func sourceSwiftLintMeasurement(
     }
     let observations = files.flatMap { file in
         rules.map { rule in
-            Source.Rule.Observation(
+            Rule_Model::Rule.Source.Rule.Observation(
                 file: file,
                 rule: rule,
                 applicable: true,
@@ -198,7 +198,7 @@ private func sourceSwiftLintMeasurement(
         applicableRules: rules,
         files: files,
         observations: observations,
-        repairs: Source.Repair.Evidence.refusals(for: findings),
+        repairs: Rule_Model::Rule.Source.Repair.Evidence.refusals(for: findings),
         verdict: findings.isEmpty ? .clean : .findings(findings)
     )
 }
@@ -206,7 +206,7 @@ private func sourceSwiftLintMeasurement(
 private func sourceSwiftLintString(
     _ json: JSON,
     field: Swift.String
-) throws(Source.Reason) -> Swift.String {
+) throws(Rule_Model::Rule.Source.Reason) -> Swift.String {
     do throws(JSON.Error) {
         return try Swift.String(json: json)
     } catch {
@@ -217,7 +217,7 @@ private func sourceSwiftLintString(
 private func sourceSwiftLintInt(
     _ json: JSON,
     field: Swift.String
-) throws(Source.Reason) -> Swift.Int {
+) throws(Rule_Model::Rule.Source.Reason) -> Swift.Int {
     do throws(JSON.Error) {
         return try Swift.Int(json: json)
     } catch {
@@ -226,13 +226,13 @@ private func sourceSwiftLintInt(
 }
 
 private func sourceSwiftLintUnmeasured(
-    engine: Source.Engine.ID,
-    subject: Source.Subject,
-    rules: [Source.Rule.ID],
+    engine: Rule_Model::Rule.Source.Engine.ID,
+    subject: Rule_Model::Rule.Source.Subject,
+    rules: [Rule_Model::Rule.Source.Rule.ID],
     files: [Swift.String],
     code: Swift.String,
     detail: Swift.String
-) -> Source.Measurement {
+) -> Rule_Model::Rule.Source.Measurement {
     .init(
         engine: engine,
         subject: subject,

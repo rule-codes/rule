@@ -189,7 +189,8 @@ extension Rule.Application.Sweep.Package.Run {
                     return false
                 }
                 let text = dump.text.drop { $0 != "{" }
-                let json: JSON = (try? JSON.parse(Swift.String(text))) ?? .null
+                var json: JSON = .null
+                do { json = try JSON.parse(Swift.String(text)) } catch {}
                 for target in Rule_Model::Rule.Sweep.Embedded.targets(of: json) {
                     let declared = (json["targets"].array ?? []).first { Swift.String($0["name"]) == target }
                     let path = declared.map { Swift.String($0["path"]) }.flatMap { $0.isEmpty ? nil : $0 } ?? "Sources/\(target)"
@@ -265,7 +266,8 @@ extension Rule.Application.Sweep.Package.Run {
         guard File(try Rule.Application.Compose.path(checkouts)).stat.isDirectory else { return nil }
         for name in try Rule.Application.Sweep.Graph.entries(of: checkouts).sorted() {
             guard let want = heads[name] else { continue }
-            let got = (try? Git.Client().head(at: try Rule.Application.Compose.path("\(checkouts)/\(name)")))?.description ?? ""
+            var got = ""
+            do { got = try Git.Client().head(at: try Rule.Application.Compose.path("\(checkouts)/\(name)")).description } catch {}
             if got != want { return "\(name) is at \(got.prefix(7)), not \(want.prefix(7))" }
         }
         return nil
@@ -317,12 +319,15 @@ extension Rule.Application.Sweep.Package.Run {
         guard File(path).stat.isDirectory else { return false }
         var found = false
         var files: [Swift.String] = []
-        try? File.Directory(path).walk.files { file in
-            if "\(file.path)".hasSuffix(".swift") { files.append("\(file.path)") }
-            return .continue
-        }
+        do {
+            try File.Directory(path).walk.files { file in
+                if "\(file.path)".hasSuffix(".swift") { files.append("\(file.path)") }
+                return .continue
+            }
+        } catch {}
         for file in files where !found {
-            let text = (try? Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path(file))) ?? ""
+            var text = ""
+            do { text = try Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path(file)) } catch {}
             found = Rule_Model::Rule.Sweep.Embedded.imports(test: text)
         }
         return found

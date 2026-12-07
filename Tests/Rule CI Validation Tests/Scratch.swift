@@ -17,17 +17,19 @@ import struct Swift.String
 /// ledger, a deliberately unpinned reference) builds it here instead of
 /// adding to the corpus, so the differential gate keeps comparing two
 /// implementations over identical bytes.
-struct TemporaryRepository: ~Copyable {
+struct Scratch: ~Copyable {
     let repository: GitHub::GitHub.Repository.Slug
     let root: String
 
     init(repository: GitHub::GitHub.Repository.Slug = .init(owner: "swift-institute-test", name: "fixture")) {
         self.repository = repository
         self.root = NSTemporaryDirectory() + "rule-ci-tests/" + UUID().uuidString
-        try? FileManager.default.createDirectory(
-            atPath: root,
-            withIntermediateDirectories: true
-        )
+        do {
+            try FileManager.default.createDirectory(
+                atPath: root,
+                withIntermediateDirectories: true
+            )
+        } catch {}
     }
 
     var subject: Rule.CI.Validation.Subject {
@@ -45,15 +47,17 @@ struct TemporaryRepository: ~Copyable {
         // `Void` and this fixture's callers already assume success, so
         // a still-losing retry fails the same way it always has
         // (silently) rather than gaining new behavior.
-        try? Rule.CI.Validation.Index.retryingTransientWindowsFailures {
-            try FileManager.default.createDirectory(
-                atPath: (path as NSString).deletingLastPathComponent,
-                withIntermediateDirectories: true
-            )
-        }
-        try? Rule.CI.Validation.Index.retryingTransientWindowsFailures {
-            try Data(contents.utf8).write(to: URL(fileURLWithPath: path))
-        }
+        do {
+            try Rule.CI.Validation.Index.retryingTransientWindowsFailures {
+                try FileManager.default.createDirectory(
+                    atPath: (path as NSString).deletingLastPathComponent,
+                    withIntermediateDirectories: true
+                )
+            }
+            try Rule.CI.Validation.Index.retryingTransientWindowsFailures {
+                try Data(contents.utf8).write(to: URL(fileURLWithPath: path))
+            }
+        } catch {}
     }
 
     /// The absolute path of a file written into this repository.
@@ -65,27 +69,33 @@ struct TemporaryRepository: ~Copyable {
     /// remains the thing under test. Setup failures surface through the
     /// returned status rather than hidden.
     @discardableResult
-    func git(_ arguments: [String], environment: [String: String]? = nil) throws -> Int32 {
-        let executable = try Process.Spawn.Executable.resolve("git")
-        var merged = ProcessInfo.processInfo.environment
-        if let environment {
-            merged.merge(environment) { _, value in value }
-        }
-        let output = try Process.Spawn.run(
-            .init(
-                executable: executable,
-                arguments: ["-C", root] + arguments,
-                environment: merged,
-                stdin: .inherit,
-                stdout: .pipe,
-                stderr: .pipe
+    func git(_ arguments: [String], environment: [String: String]? = nil) throws(Fault) -> Int32 {
+        do {
+            let executable = try Process.Spawn.Executable.resolve("git")
+            var merged = ProcessInfo.processInfo.environment
+            if let environment {
+                merged.merge(environment) { _, value in value }
+            }
+            let output = try Process.Spawn.run(
+                .init(
+                    executable: executable,
+                    arguments: ["-C", root] + arguments,
+                    environment: merged,
+                    stdin: .inherit,
+                    stdout: .pipe,
+                    stderr: .pipe
+                )
             )
-        )
-        guard case .exited(let code) = output.status else { return -1 }
-        return code
+            guard case .exited(let code) = output.status else { return -1 }
+            return code
+        } catch {
+            throw Fault(error)
+        }
     }
 
     deinit {
-        try? FileManager.default.removeItem(atPath: root)
+        do {
+            try FileManager.default.removeItem(atPath: root)
+        } catch {}
     }
 }

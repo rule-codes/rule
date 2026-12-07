@@ -1,4 +1,4 @@
-extension Source.Subject {
+extension Rule.Source.Subject {
     /// The Swift paths of the subject that swift-linter reads, in the
     /// subject's order.
     ///

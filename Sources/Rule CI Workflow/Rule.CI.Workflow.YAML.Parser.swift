@@ -116,7 +116,7 @@ extension Rule.CI.Workflow.YAML {
             var entries: [Mapping.Entry] = []
             try appendEntries(at: indent, into: &entries)
             guard !entries.isEmpty else {
-                let line = lines[min(cursor, lines.count - 1)]
+                let line = lines[min(cursor, lines.index(before: lines.endIndex))]
                 throw Error.unsupported(
                     line: line.number,
                     construct: "a block node that is neither mapping nor sequence"
@@ -170,7 +170,7 @@ extension Rule.CI.Workflow.YAML {
                 return
             }
 
-            if let indicator = BlockScalar.Indicator(value) {
+            if let indicator = Block.Indicator(value) {
                 entries.append((key, .text(blockScalar(indicator, deeperThan: indent))))
                 return
             }
@@ -210,7 +210,7 @@ extension Rule.CI.Workflow.YAML {
         }
 
         private mutating func blockScalar(
-            _ indicator: BlockScalar.Indicator,
+            _ indicator: Block.Indicator,
             deeperThan indent: Int
         ) -> String {
             var raw: [Line] = []
@@ -226,7 +226,7 @@ extension Rule.CI.Workflow.YAML {
                 cursor += 1
             }
             while let last = raw.last, last.isEmpty { raw.removeLast() }
-            return BlockScalar.render(raw, indicator: indicator)
+            return Block.render(raw, indicator: indicator)
         }
 
         private mutating func skipBlanks() {

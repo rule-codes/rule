@@ -10,7 +10,8 @@ extension Rule.CI.Validation {
     /// The UTF-8 text of the file at `path`, or `nil` when the path is
     /// invalid, missing, or unreadable.
     internal static func text(at path: Swift.String) -> Swift.String? {
-        guard let filePath = try? File.Path(path) else { return nil }
+        let filePath: File.Path
+        do { filePath = try File.Path(path) } catch { return nil }
         do throws(Either<File.System.Read.Full.Error, Never>) {
             return try File(filePath).read.full { bytes in
                 var storage = [Byte]()
@@ -30,7 +31,8 @@ extension Rule.CI.Validation {
     /// UTF-8. Rules whose findings report undecodable files use this
     /// reader; a lossy read would turn that finding into a silent pass.
     internal static func strictText(at path: Swift.String) -> Swift.String? {
-        guard let filePath = try? File.Path(path) else { return nil }
+        let filePath: File.Path
+        do { filePath = try File.Path(path) } catch { return nil }
         do throws(Either<File.System.Read.Full.Error, Never>) {
             return try File(filePath).read.full { bytes in
                 var storage = [Byte]()
@@ -48,28 +50,31 @@ extension Rule.CI.Validation {
     /// The entry names of the directory at `path`, or `nil` when the
     /// path is invalid, missing, or not a directory.
     internal static func names(at path: Swift.String) -> [Swift.String]? {
-        guard let filePath = try? File.Path(path) else { return nil }
-        guard let entries = try? File.Directory.Contents.list(at: .init(filePath)) else {
-            return nil
-        }
+        let filePath: File.Path
+        do { filePath = try File.Path(path) } catch { return nil }
+        let entries: [File.Directory.Entry]
+        do { entries = try File.Directory.Contents.list(at: .init(filePath)) } catch { return nil }
         return entries.map { Swift.String(lossy: $0.name) }
     }
 
     /// Whether anything exists at `path`.
     internal static func exists(_ path: Swift.String) -> Swift.Bool {
-        guard let filePath = try? File.Path(path) else { return false }
+        let filePath: File.Path
+        do { filePath = try File.Path(path) } catch { return false }
         return File.System.Stat.exists(at: filePath)
     }
 
     /// Whether a directory exists at `path`.
     internal static func isDirectory(_ path: Swift.String) -> Swift.Bool {
-        guard let filePath = try? File.Path(path) else { return false }
+        let filePath: File.Path
+        do { filePath = try File.Path(path) } catch { return false }
         return File(filePath).stat.isDirectory
     }
 
     /// Whether a regular file exists at `path`.
     internal static func isFile(_ path: Swift.String) -> Swift.Bool {
-        guard let filePath = try? File.Path(path) else { return false }
+        let filePath: File.Path
+        do { filePath = try File.Path(path) } catch { return false }
         return File(filePath).stat.isFile
     }
 

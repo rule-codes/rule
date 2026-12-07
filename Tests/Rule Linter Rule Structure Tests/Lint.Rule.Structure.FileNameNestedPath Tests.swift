@@ -12,12 +12,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct Positive {}
-        @Suite struct Negative {}
-        @Suite struct Edge {}
-        @Suite struct Exemption {}
-        @Suite struct `Near Miss` {}
-        @Suite struct `Self Firing` {}
     }
 }
 
@@ -30,7 +24,7 @@ extension `Lint.Rule Tests`.`file name nested path Tests` {
 
 // MARK: - Positive (mismatched basename)
 
-extension `Lint.Rule Tests`.`file name nested path Tests`.Positive {
+extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
     @Test
     func `top-level struct with mismatched basename fires`() {
         let findings = `Lint.Rule Tests`.`file name nested path Tests`.findings(
@@ -83,7 +77,7 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.Positive {
 
 // MARK: - Negative (exact match)
 
-extension `Lint.Rule Tests`.`file name nested path Tests`.Negative {
+extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
     @Test
     func `top-level struct with exact match is permitted`() {
         let findings = `Lint.Rule Tests`.`file name nested path Tests`.findings(
@@ -123,7 +117,7 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.Negative {
 
 // MARK: - Edge (namespace shell; hoisted-Protocol typealias)
 
-extension `Lint.Rule Tests`.`file name nested path Tests`.Edge {
+extension `Lint.Rule Tests`.`file name nested path Tests`.`Edge Case` {
     @Test
     func `namespace-enum shell with one nested type resolves to the nested type's path`() {
         let source = """
@@ -259,7 +253,7 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.Edge {
 
 // MARK: - Exemption (007-shaped basenames not firing)
 
-extension `Lint.Rule Tests`.`file name nested path Tests`.Exemption {
+extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
     @Test
     func `file outside Sources is out of scope`() {
         // The rule's stated surface is a source file under `Sources/`; a
@@ -355,7 +349,7 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.Exemption {
 
 // MARK: - Near-miss for every exemption
 
-extension `Lint.Rule Tests`.`file name nested path Tests`.`Near Miss` {
+extension `Lint.Rule Tests`.`file name nested path Tests`.`Edge Case` {
     @Test
     func `a bare member-only extension among conformance extensions still fires`() {
         let source = """
@@ -465,7 +459,7 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.`Near Miss` {
 
 // MARK: - Self-firing
 
-extension `Lint.Rule Tests`.`file name nested path Tests`.`Self Firing` {
+extension `Lint.Rule Tests`.`file name nested path Tests`.`Edge Case` {
     @Test
     // swiftlint:disable:next function_name_whitespace
     func

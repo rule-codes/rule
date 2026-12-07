@@ -1,4 +1,4 @@
-extension Source {
+extension Rule.Source {
     public struct Measurement: Sendable {
         public let engine: Engine.ID
         public let subject: Subject

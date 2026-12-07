@@ -89,7 +89,8 @@ extension Rule.Application.Retire {
         var used: Swift.Set<Rule_Model::Rule.Rename.Forwarder.Key> = []
         for log in logs {
             for site in Rule_Model::Rule.Rename.Site.all(in: try Rename.text(at: try Rename.resolved(log))) {
-                let path = (try? Rename.resolved(site.path)).map { "\($0)" } ?? site.path
+                var path = site.path
+                do { path = "\(try Rename.resolved(site.path))" } catch {}
                 guard !done.contains("\(path):\(site.line):\(site.column)") else { continue }
                 used.insert(.init(site))
             }

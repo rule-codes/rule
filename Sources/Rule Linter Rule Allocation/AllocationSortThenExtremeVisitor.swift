@@ -43,7 +43,7 @@ internal let allocationSortThenExtremeMessage: Swift::String =
     "[sort then extreme] [rule-codes/Issues#106]: sorting builds a new array to read one end of it. "
     + "Use `min()` or `max()`, or `min(by:)` or `max(by:)` with the same order."
 
-internal final class AllocationSortThenExtremeVisitor: AllocationVisitor {
+private final class AllocationSortThenExtremeVisitor: AllocationVisitor {
     init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
         super.init(
             source: source,

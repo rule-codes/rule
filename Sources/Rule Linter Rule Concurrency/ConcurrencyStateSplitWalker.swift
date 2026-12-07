@@ -47,7 +47,7 @@ internal final class ConcurrencyStateSplitWalker: SyntaxVisitor {
             } else {
                 derived[name] = (copied, step)
             }
-            if !reads.isEmpty { reads[reads.count - 1].formUnion(copied) }
+            if let index = reads.indices.last { reads[index].formUnion(copied) }
         }
         return .skipChildren
     }
@@ -98,7 +98,7 @@ internal final class ConcurrencyStateSplitWalker: SyntaxVisitor {
     private func read(_ name: Swift::String) {
         step += 1
         last[name] = (.read, step)
-        if !reads.isEmpty { reads[reads.count - 1].insert(name) }
+        if let index = reads.indices.last { reads[index].insert(name) }
     }
 
     /// The stored property an expression names: `count` and `self.count` in an actor, `actor.count` for an

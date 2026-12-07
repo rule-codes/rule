@@ -6,74 +6,73 @@ import Testing
 
 @testable import Rule_CI_Canon
 
-@Suite
-struct CICanonGitignoreTests {
-    static let terminator = Rule.CI.Canon.Gitignore.terminator
-    static let canon =
-        "# CANONICAL\n/*\n!/Sources/\n"
-        + Rule.CI.Canon.Gitignore.Capability.block
-        + "\(terminator)\n"
-
+extension Rule.CI.Canon.Gitignore {
     @Suite
-    struct Unit {
-        @Test func `the generated marker is recognized`() {
-            let file = Rule.CI.Canon.Gitignore(CICanonGitignoreTests.canon)
-            #expect(file.isGenerated)
-            #expect(file.generatedPrefix == CICanonGitignoreTests.canon)
-        }
+    struct Test {
+        static let terminator = Rule.CI.Canon.Gitignore.terminator
+        static let canon =
+            "# CANONICAL\n/*\n!/Sources/\n"
+            + Rule.CI.Canon.Gitignore.Capability.block
+            + "\(terminator)\n"
 
-        @Test func `a pre canonical file has no generated marker`() {
-            // Absence is a [GH-IGNORE-001] finding to the validator and
-            // replacement input to the complete-policy renderer.
-            let file = Rule.CI.Canon.Gitignore(".build/\n")
-            #expect(!file.isGenerated)
-            #expect(file.generatedPrefix == nil)
-        }
-
-        @Test func `rendering over a canonical file replaces the complete policy`() throws {
-            let existing = Rule.CI.Canon.Gitignore(
-                "# OLD\n\(Rule.CI.Canon.Gitignore.terminator)\nown/\n"
-            )
-            let rendered = try Rule.CI.Canon.Gitignore.Render(
-                canon: .init(CICanonGitignoreTests.canon)
-            )(over: existing)
-            #expect(rendered == CICanonGitignoreTests.canon)
-        }
-
-        @Test func `rendering over no file emits canon whole`() throws {
-            let canon = CICanonGitignoreTests.canon
-            let rendered = try Rule.CI.Canon.Gitignore.Render(
-                canon: .init(canon)
-            )(over: nil)
-            #expect(rendered == canon)
-        }
-
-        @Test func `rendering is idempotent`() throws {
-            // The caller byte-compares before committing, so a second
-            // render of a conformant file must produce no change.
-            let render = try Rule.CI.Canon.Gitignore.Render(
-                canon: .init(CICanonGitignoreTests.canon)
-            )
-            let once = render(over: nil)
-            let twice = render(over: .init(once))
-            #expect(once == twice)
-        }
-
-        @Test func `a Windows text checkout retains its closed admissions`() throws {
-            var canon = ""
-            for character in CICanonGitignoreTests.canon {
-                if character == "\n" { canon.append("\r") }
-                canon.append(character)
+        @Suite
+        struct Unit {
+            @Test func `the generated marker is recognized`() {
+                let file = Rule.CI.Canon.Gitignore(Rule.CI.Canon.Gitignore.Test.canon)
+                #expect(file.isGenerated)
+                #expect(file.generatedPrefix == Rule.CI.Canon.Gitignore.Test.canon)
             }
-            let rendered = try Rule.CI.Canon.Gitignore.Render(
-                canon: .init(canon)
-            )(over: nil)
-            #expect(rendered == canon)
-        }
-    }
 
-    @Suite
-    struct Class {
+            @Test func `a pre canonical file has no generated marker`() {
+                // Absence is a [GH-IGNORE-001] finding to the validator and
+                // replacement input to the complete-policy renderer.
+                let file = Rule.CI.Canon.Gitignore(".build/\n")
+                #expect(!file.isGenerated)
+                #expect(file.generatedPrefix == nil)
+            }
+
+            @Test func `rendering over a canonical file replaces the complete policy`() throws {
+                let existing = Rule.CI.Canon.Gitignore(
+                    "# OLD\n\(Rule.CI.Canon.Gitignore.terminator)\nown/\n"
+                )
+                let rendered = try Rule.CI.Canon.Gitignore.Render(
+                    canon: .init(Rule.CI.Canon.Gitignore.Test.canon)
+                )(over: existing)
+                #expect(rendered == Rule.CI.Canon.Gitignore.Test.canon)
+            }
+
+            @Test func `rendering over no file emits canon whole`() throws {
+                let canon = Rule.CI.Canon.Gitignore.Test.canon
+                let rendered = try Rule.CI.Canon.Gitignore.Render(
+                    canon: .init(canon)
+                )(over: nil)
+                #expect(rendered == canon)
+            }
+
+            @Test func `rendering is idempotent`() throws {
+                // The caller byte-compares before committing, so a second
+                // render of a conformant file must produce no change.
+                let render = try Rule.CI.Canon.Gitignore.Render(
+                    canon: .init(Rule.CI.Canon.Gitignore.Test.canon)
+                )
+                let once = render(over: nil)
+                let twice = render(over: .init(once))
+                #expect(once == twice)
+            }
+
+            @Test func `a Windows text checkout retains its closed admissions`() throws {
+                var canon = ""
+                for character in Rule.CI.Canon.Gitignore.Test.canon {
+                    if character == "\n" { canon.append("\r") }
+                    canon.append(character)
+                }
+                let rendered = try Rule.CI.Canon.Gitignore.Render(
+                    canon: .init(canon)
+                )(over: nil)
+                #expect(rendered == canon)
+            }
+        }
+
         typealias Class = Rule.CI.Canon.Gitignore.Class
 
         @Test func `every class names its own canon document`() {
@@ -110,65 +109,65 @@ struct CICanonGitignoreTests {
             // that admits it.
             #expect(Class.assignments.isEmpty)
         }
-    }
 
-    @Suite
-    struct `Edge Case` {
-        @Test func `a pre canonical file is replaced rather than preserved as a tail`() throws {
-            let rendered = try Rule.CI.Canon.Gitignore.Render(
-                canon: .init(CICanonGitignoreTests.canon)
-            )(over: .init("\n\nlegacy/\n"))
-            #expect(rendered == CICanonGitignoreTests.canon)
-        }
+        @Suite
+        struct `Edge Case` {
+            @Test func `a pre canonical file is replaced rather than preserved as a tail`() throws {
+                let rendered = try Rule.CI.Canon.Gitignore.Render(
+                    canon: .init(Rule.CI.Canon.Gitignore.Test.canon)
+                )(over: .init("\n\nlegacy/\n"))
+                #expect(rendered == Rule.CI.Canon.Gitignore.Test.canon)
+            }
 
-        @Test func `a file ending at the terminator is generated`() {
-            let file = Rule.CI.Canon.Gitignore(
-                "/*\n\(Rule.CI.Canon.Gitignore.terminator)"
-            )
-            #expect(file.isGenerated)
-            #expect(file.generatedPrefix?.hasSuffix("\n") == true)
-        }
+            @Test func `a file ending at the terminator is generated`() {
+                let file = Rule.CI.Canon.Gitignore(
+                    "/*\n\(Rule.CI.Canon.Gitignore.terminator)"
+                )
+                #expect(file.isGenerated)
+                #expect(file.generatedPrefix?.hasSuffix("\n") == true)
+            }
 
-        @Test func `canon without a terminator is refused, not reported`() {
-            // An unusable control-plane document is not a verdict about
-            // any package.
-            #expect(
-                throws: Rule.CI.Canon.Gitignore.Render.Error
-                    .terminatorAbsent
-            ) {
-                try Rule.CI.Canon.Gitignore.Render(canon: .init("/*\n"))
+            @Test func `canon without a terminator is refused, not reported`() {
+                // An unusable control-plane document is not a verdict about
+                // any package.
+                #expect(
+                    throws: Rule.CI.Canon.Gitignore.Render.Error
+                        .terminatorAbsent
+                ) {
+                    try Rule.CI.Canon.Gitignore.Render(canon: .init("/*\n"))
+                }
             }
         }
-    }
 
-    @Test func `the policy vocabulary is closed at six capabilities`() {
-        typealias Capability = Rule.CI.Canon.Gitignore.Capability
-        #expect(
-            Capability.allCases.map(\.rawValue) == [
-                "benchmark baseline", "snapshot baseline", "environment example",
-                "repository policy corpus", "fixture provenance manifest", "editor configuration",
-            ]
-        )
-        #expect(
-            Capability.allCases.map(\.admission) == [
-                "!**/.benchmarks/", "!**/.snapshots/", "!/.env.example", "!/canon/",
-                "!**/Fixtures/MANIFEST.md", "!/.editorconfig",
-            ]
-        )
-    }
+        @Test func `the policy vocabulary is closed at six capabilities`() {
+            typealias Capability = Rule.CI.Canon.Gitignore.Capability
+            #expect(
+                Capability.allCases.map(\.rawValue) == [
+                    "benchmark baseline", "snapshot baseline", "environment example",
+                    "repository policy corpus", "fixture provenance manifest", "editor configuration",
+                ]
+            )
+            #expect(
+                Capability.allCases.map(\.admission) == [
+                    "!**/.benchmarks/", "!**/.snapshots/", "!/.env.example", "!/canon/",
+                    "!**/Fixtures/MANIFEST.md", "!/.editorconfig",
+                ]
+            )
+        }
 
-    @Test func `nested package policy is exact`() {
-        #expect(
-            Rule.CI.Canon.Gitignore.Nested.roots == ["Tests", "Benchmarks"]
-        )
-        #expect(
-            Rule.CI.Canon.Gitignore.Nested.text
-                == ".build/\n.swiftpm/\n.benchmarks/\n"
-        )
-        #expect(
-            Rule.CI.Canon.Gitignore.Nested.policies(
-                declarations: ["Tests/Package.swift"]
-            ) == ["Tests/.gitignore": ".build/\n.swiftpm/\n.benchmarks/\n"]
-        )
+        @Test func `nested package policy is exact`() {
+            #expect(
+                Rule.CI.Canon.Gitignore.Nested.roots == ["Tests", "Benchmarks"]
+            )
+            #expect(
+                Rule.CI.Canon.Gitignore.Nested.text
+                    == ".build/\n.swiftpm/\n.benchmarks/\n"
+            )
+            #expect(
+                Rule.CI.Canon.Gitignore.Nested.policies(
+                    declarations: ["Tests/Package.swift"]
+                ) == ["Tests/.gitignore": ".build/\n.swiftpm/\n.benchmarks/\n"]
+            )
+        }
     }
 }

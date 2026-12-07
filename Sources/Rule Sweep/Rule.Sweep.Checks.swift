@@ -20,7 +20,8 @@ extension Rule.Sweep.Checks {
         var lines: [JSON] = []
         var package: JSON = .null
         for text in output.split(separator: "\n") where text.hasPrefix("{") {
-            guard let line = try? JSON.parse(Swift.String(text)) else { continue }
+            let line: JSON
+            do { line = try JSON.parse(Swift.String(text)) } catch { continue }
             if !Swift.String(line["call"]).isEmpty || !Swift.String(line["declaration"]).isEmpty {
                 lines.append(line)
             } else if !Swift.String(line["package"]).isEmpty {

@@ -12,7 +12,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct Negative {}
     }
 }
 
@@ -130,7 +129,7 @@ extension `Lint.Rule Tests`.`frozen tower type Tests`.`Edge Case` {
     }
 }
 
-extension `Lint.Rule Tests`.`frozen tower type Tests`.Negative {
+extension `Lint.Rule Tests`.`frozen tower type Tests`.Unit {
     @Test
     func `frozen tower struct is compliant`() {
         let findings = `Lint.Rule Tests`.`frozen tower type Tests`.findings(
@@ -175,7 +174,7 @@ extension `Lint.Rule Tests`.`frozen tower type Tests`.Negative {
     }
 }
 
-extension `Lint.Rule Tests`.`frozen tower type Tests`.Negative {
+extension `Lint.Rule Tests`.`frozen tower type Tests`.Unit {
     @Test
     func `a fixture in Tests is not flagged`() {
         let findings = `Lint.Rule Tests`.`frozen tower type Tests`.findings(

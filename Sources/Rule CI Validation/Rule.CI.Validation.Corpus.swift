@@ -36,12 +36,12 @@ extension Rule.CI.Validation {
 
         /// One scenario directory.
         public struct Scenario: Sendable, Equatable {
+            // swift-linter:disable:next raw concept
+            // REASON: a fixture directory's name, the rule identifier lower-cased: a name, not a location, so File.Directory and File.Path misdescribe it, and Rule holds the registered spelling, not this one.
             /// The rule directory this scenario sits under — the rule
             /// identifier, lower-cased. Resolved to a `Rule` by
             /// `Registry.rule(forCorpusDirectory:)`, which is where the
             /// registered spelling lives.
-            // swift-linter:disable:next raw concept
-            // REASON: a fixture directory's name, the rule identifier lower-cased: a name, not a location, so File.Directory and File.Path misdescribe it, and Rule holds the registered spelling, not this one.
             public let directory: String
             public let expectation: Expectation
             public let name: String
@@ -66,9 +66,9 @@ extension Rule.CI.Validation {
         /// Every rule directory, sorted, optionally restricted to a
         /// prefix. A non-matching directory is not a skip — it was never
         /// selected.
-        public func ruleDirectories(matching prefix: String = "") throws(EnvironmentDefect) -> [String] {
+        public func ruleDirectories(matching prefix: String = "") throws(Defect) -> [String] {
             guard let names = Rule_Model::Rule.CI.Validation.names(at: root) else {
-                throw EnvironmentDefect.unreadableSubject(root: root)
+                throw Defect.unreadableSubject(root: root)
             }
             return
                 names
@@ -77,11 +77,11 @@ extension Rule.CI.Validation {
                 .sorted()
         }
 
-        /// Every scenario under one rule directory, in
-        /// expectation-then-name order.
         // swift-linter:disable:next raw concept
         // REASON: a fixture directory's name, the rule identifier lower-cased: a name, not a location, so File.Directory and File.Path misdescribe it, and Rule holds the registered spelling, not this one.
-        public func scenarios(in directory: String) throws(EnvironmentDefect) -> [Scenario] {
+        /// Every scenario under one rule directory, in
+        /// expectation-then-name order.
+        public func scenarios(in directory: String) throws(Defect) -> [Scenario] {
             var scenarios: [Scenario] = []
             for expectation in Expectation.allCases.sorted(by: { $0.directory < $1.directory }) {
                 let path = "\(root)/\(directory)/\(expectation.directory)"

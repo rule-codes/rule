@@ -12,12 +12,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct Positive {}
-        @Suite struct Negative {}
-        @Suite struct Edge {}
-        @Suite struct Exemption {}
-        @Suite struct `Near Miss` {}
-        @Suite struct `Self Firing` {}
     }
 }
 
@@ -30,7 +24,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests` {
 
 // MARK: - Positive (one per class, plus the 497-shape and mixed-base)
 
-extension `Lint.Rule Tests`.`extension file naming Tests`.Positive {
+extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     @Test
     func `conformance-adding extension with wrong or missing plus segment fires`() {
         let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
@@ -206,7 +200,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Positive {
 
 // MARK: - Negative (one per class)
 
-extension `Lint.Rule Tests`.`extension file naming Tests`.Negative {
+extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     @Test
     func `conformance-adding extension with correct plus segment is permitted`() {
         let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
@@ -377,7 +371,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Negative {
 
 // MARK: - Edge
 
-extension `Lint.Rule Tests`.`extension file naming Tests`.Edge {
+extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
     @Test
     func `platform-conditional type with unconditional extension is NOT misclassified`() {
         // A top-level `#if os(...)` type declaration must be visible to the
@@ -445,7 +439,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Edge {
 // MARK: - Exemption (bundle-mechanism placement is out of this rule's scope;
 // this rule's own out-of-surface predicates)
 
-extension `Lint.Rule Tests`.`extension file naming Tests`.Exemption {
+extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     @Test
     func `file with a primary nominal type is 006's surface, not fired here`() {
         let source = """
@@ -477,7 +471,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Exemption {
 
 // MARK: - Near-miss for every exemption
 
-extension `Lint.Rule Tests`.`extension file naming Tests`.`Near Miss` {
+extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
     @Test
     func `non-spec-mirroring name still fires wherever the rule is active`() {
         // No standards-layer exemption applies in a plain Sources/ fixture —
@@ -512,7 +506,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.`Near Miss` {
 
 // MARK: - Self-firing
 
-extension `Lint.Rule Tests`.`extension file naming Tests`.`Self Firing` {
+extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
     @Test
     // swiftlint:disable:next function_name_whitespace
     func
@@ -534,7 +528,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.`Self Firing` {
     }
 }
 
-extension `Lint.Rule Tests`.`extension file naming Tests`.Exemption {
+extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     @Test
     func `a hoisted base is filed under its public path, held only to the shape`() {
         let conformance = "extension __HashIndexed: Buffer.`Protocol` where Dense: ~Copyable {}"

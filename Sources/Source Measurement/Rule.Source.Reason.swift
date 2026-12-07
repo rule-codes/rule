@@ -1,4 +1,4 @@
-extension Source {
+extension Rule.Source {
     public struct Reason: Swift.Error, Hashable, Sendable, JSON.Serializable {
         public let code: Swift.String
         public let detail: Swift.String

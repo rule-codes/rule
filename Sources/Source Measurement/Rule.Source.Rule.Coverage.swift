@@ -1,6 +1,6 @@
-extension Source.Rule {
+extension Rule.Source.Rule {
     public enum Coverage: Hashable, Sendable {
         case measured
-        case unmeasured(Source.Reason)
+        case unmeasured(Rule_Model::Rule.Source.Reason)
     }
 }

@@ -22,12 +22,14 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "markup as text",
 ]
 
-@Suite
-struct `Lint Rule Bundle product Tests` {
-    @Suite struct Composition {}
+extension Lint.Rule.Bundle {
+    @Suite
+    struct Test {
+        @Suite struct Unit {}
+    }
 }
 
-extension `Lint Rule Bundle product Tests`.Composition {
+extension Lint.Rule.Bundle.Test.Unit {
     @Test
     func `the bundle is the rule bundle and every product rule`() {
         let universal = Swift::Set(Lint.Rule.Bundle.rule.map(\.rule.id.underlying))

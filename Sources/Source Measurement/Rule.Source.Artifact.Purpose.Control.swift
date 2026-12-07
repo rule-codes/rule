@@ -1,12 +1,12 @@
-extension Source.Artifact.Purpose {
+extension Rule.Source.Artifact.Purpose {
     public struct Control: Hashable, Sendable, JSON.Serializable {
         public let identity: Swift.String
-        public let predicate: Source.Rule.ID
+        public let predicate: Rule_Model::Rule.Source.Rule.ID
         public let expectation: Expectation
 
         public init(
             identity: Swift.String,
-            predicate: Source.Rule.ID,
+            predicate: Rule_Model::Rule.Source.Rule.ID,
             expectation: Expectation
         ) {
             self.identity = identity
@@ -30,7 +30,7 @@ extension Source.Artifact.Purpose {
             else { throw .typeMismatch(expected: "source control", got: "other") }
             return try .init(
                 identity: Swift.String(json: identity),
-                predicate: Source.Rule.ID(json: predicate),
+                predicate: Rule_Model::Rule.Source.Rule.ID(json: predicate),
                 expectation: Expectation(json: expectation)
             )
         }

@@ -7,15 +7,16 @@ import Testing
 
 @testable import Rule_Linter_Rule_Manifest
 
-@Suite
-struct `target import edge Tests` {
-    @Suite struct Unit {}
-    @Suite struct Exemption {}
-    @Suite struct `Edge Case` {}
-    @Suite struct Integration {}
+extension `Lint.Rule Tests` {
+    @Suite
+    struct `target import edge Tests` {
+        @Suite struct Unit {}
+        @Suite struct `Edge Case` {}
+        @Suite struct Integration {}
+    }
 }
 
-extension `target import edge Tests` {
+extension `Lint.Rule Tests`.`target import edge Tests` {
 
     struct Fixture {
         let root: Swift::String
@@ -34,13 +35,13 @@ extension `target import edge Tests` {
     }
 }
 
-extension `target import edge Tests`.Fixture {
+extension `Lint.Rule Tests`.`target import edge Tests`.Fixture {
     struct Failure: Swift::Error {
         let reason: Swift::String
     }
 }
 
-extension `target import edge Tests`.Fixture {
+extension `Lint.Rule Tests`.`target import edge Tests`.Fixture {
     fileprivate static func write(
         _ content: Swift::String,
         to raw: Swift::String
@@ -70,7 +71,7 @@ extension `target import edge Tests`.Fixture {
     }
 }
 
-extension `target import edge Tests` {
+extension `Lint.Rule Tests`.`target import edge Tests` {
     static func manifest(
         targets: Swift::String,
         dependencies: Swift::String = ""
@@ -88,11 +89,11 @@ extension `target import edge Tests` {
     }
 }
 
-extension `target import edge Tests`.Unit {
+extension `Lint.Rule Tests`.`target import edge Tests`.Unit {
     @Test
     func `undeclared import is flagged`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A"),
                     .target(name: "B"),
@@ -116,8 +117,8 @@ extension `target import edge Tests`.Unit {
 
     @Test
     func `declared same-package target dependency is accepted`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A", dependencies: [.target(name: "B")]),
                     .target(name: "B"),
@@ -131,8 +132,8 @@ extension `target import edge Tests`.Unit {
 
     @Test
     func `target dependency is not materialized as a target declaration`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A", dependencies: [.target(name: "B")]),
                     .target(name: "B"),
@@ -151,8 +152,8 @@ extension `target import edge Tests`.Unit {
 
     @Test
     func `bare-string byName dependency resolves to a same-package target`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A", dependencies: ["B"]),
                     .target(name: "B"),
@@ -166,8 +167,8 @@ extension `target import edge Tests`.Unit {
 
     @Test
     func `spaced target names normalize to underscored module names`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "Alpha Core", dependencies: [.target(name: "Beta Core")]),
                     .target(name: "Beta Core"),
@@ -181,8 +182,8 @@ extension `target import edge Tests`.Unit {
 
     @Test
     func `product dependency resolves member modules through a local path dep`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A", dependencies: [.product(name: "Lib", package: "dep")]),
                     """,
@@ -207,8 +208,8 @@ extension `target import edge Tests`.Unit {
 
     @Test
     func `import outside a resolved product dependency is flagged`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A", dependencies: [.product(name: "Lib", package: "dep")]),
                     """,
@@ -237,8 +238,8 @@ extension `target import edge Tests`.Unit {
 
     @Test
     func `test target sources under Tests are walked`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A"),
                     .testTarget(name: "A Tests", dependencies: [.target(name: "A")]),
@@ -256,8 +257,8 @@ extension `target import edge Tests`.Unit {
 
     @Test
     func `explicit target path is honored`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A", path: "Custom/A"),
                     """
@@ -269,11 +270,11 @@ extension `target import edge Tests`.Unit {
     }
 }
 
-extension `target import edge Tests`.Exemption {
+extension `Lint.Rule Tests`.`target import edge Tests`.Unit {
     @Test
     func `toolchain modules and underscored modules are exempt`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A"),
                     """
@@ -294,8 +295,8 @@ extension `target import edge Tests`.Exemption {
 
     @Test
     func `each C library module is exempt`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A"),
                     """
@@ -318,8 +319,8 @@ extension `target import edge Tests`.Exemption {
 
     @Test
     func `SDK frameworks and Foundation's Linux modules are exempt`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A"),
                     """
@@ -352,8 +353,8 @@ extension `target import edge Tests`.Exemption {
 
     @Test
     func `own module import is exempt`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A"),
                     """
@@ -367,8 +368,8 @@ extension `target import edge Tests`.Exemption {
     @Test
     func `unresolvable declared dependency degrades soft`() throws {
 
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A", dependencies: [.product(name: "Mystery", package: "nowhere")]),
                     """,
@@ -392,11 +393,11 @@ extension `target import edge Tests`.Exemption {
     }
 }
 
-extension `target import edge Tests`.`Edge Case` {
+extension `Lint.Rule Tests`.`target import edge Tests`.`Edge Case` {
     @Test
     func `imports inside comments never match`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A"),
                     """
@@ -415,8 +416,8 @@ extension `target import edge Tests`.`Edge Case` {
 
     @Test
     func `scoped and attributed import forms are recognized`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A"),
                     """
@@ -438,8 +439,8 @@ extension `target import edge Tests`.`Edge Case` {
 
     @Test
     func `skip directories are pruned from the walk`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "A"),
                     """
@@ -452,8 +453,8 @@ extension `target import edge Tests`.`Edge Case` {
 
     @Test
     func `missing source directory contributes no findings`() throws {
-        let fixture = try `target import edge Tests`.Fixture(
-            manifest: `target import edge Tests`.manifest(
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: `Lint.Rule Tests`.`target import edge Tests`.manifest(
                 targets: """
                     .target(name: "Ghost"),
                     """

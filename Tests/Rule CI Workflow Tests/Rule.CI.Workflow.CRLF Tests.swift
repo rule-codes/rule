@@ -19,37 +19,39 @@ import Testing
 /// workflow file (default `core.autocrlf`). Reproduced here on macOS by
 /// feeding the parser CRLF text directly, with no Windows machine
 /// required.
-@Suite
-struct CIWorkflowCRLFTests {
-    static let caller = """
-        name: CI
+extension Rule.CI.Workflow {
+    @Suite
+    struct Test {
+        static let caller = """
+            name: CI
 
-        on:
-          push:
-            branches: [main]
-          pull_request:
+            on:
+              push:
+                branches: [main]
+              pull_request:
 
-        jobs:
-          ci:
-            uses: swift-primitives/.github/.github/workflows/swift-ci.yml@main
-            secrets: inherit
-          lint:
-            runs-on: ubuntu-latest
-            steps:
-              - uses: actions/checkout@v6
-        """
+            jobs:
+              ci:
+                uses: swift-primitives/.github/.github/workflows/swift-ci.yml@main
+                secrets: inherit
+              lint:
+                runs-on: ubuntu-latest
+                steps:
+                  - uses: actions/checkout@v6
+            """
 
-    @Test func `CRLF document parses as its LF original`() throws {
-        let lf = Self.caller
-        let crlf = lf.replacing("\n", with: "\r\n")
-        let parsed = try Rule.CI.Workflow.YAML.Parser.parse(lf)
-        #expect(try Rule.CI.Workflow.YAML.Parser.parse(crlf) == parsed)
-        #expect(parsed.mapping?["jobs"]?.mapping != nil)
-    }
+        @Test func `CRLF document parses as its LF original`() throws {
+            let lf = Self.caller
+            let crlf = lf.replacing("\n", with: "\r\n")
+            let parsed = try Rule.CI.Workflow.YAML.Parser.parse(lf)
+            #expect(try Rule.CI.Workflow.YAML.Parser.parse(crlf) == parsed)
+            #expect(parsed.mapping?["jobs"]?.mapping != nil)
+        }
 
-    @Test func `a lone CR line ending is also normalised`() throws {
-        let lf = Self.caller
-        let cr = lf.replacing("\n", with: "\r")
-        #expect(try Rule.CI.Workflow.YAML.Parser.parse(cr) == Rule.CI.Workflow.YAML.Parser.parse(lf))
+        @Test func `a lone CR line ending is also normalised`() throws {
+            let lf = Self.caller
+            let cr = lf.replacing("\n", with: "\r")
+            #expect(try Rule.CI.Workflow.YAML.Parser.parse(cr) == Rule.CI.Workflow.YAML.Parser.parse(lf))
+        }
     }
 }

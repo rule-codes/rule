@@ -1,0 +1,1 @@
+enum `Lint.Rule Tests` {}

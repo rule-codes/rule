@@ -1,8 +1,8 @@
-extension Source.Repair {
+extension Rule.Source.Repair {
     public struct Transaction: Sendable {
         public init() {}
 
-        public func apply(_ members: [Member]) -> Result<Void, Source.Reason> {
+        public func apply(_ members: [Member]) -> Result<Void, Rule_Model::Rule.Source.Reason> {
             guard !members.isEmpty else {
                 return .failure(.init(code: "empty-transaction", detail: "no repair subjects"))
             }
@@ -14,7 +14,7 @@ extension Source.Repair {
                 if let reason = validate(member) { return .failure(reason) }
             }
 
-            var journal: [(files: FileSystem, operation: Operation)] = []
+            var journal: [(files: Disk, operation: Operation)] = []
             for member in members {
                 for operation in member.plan.operations {
                     switch publish(operation, files: member.files, journal: &journal) {
@@ -60,7 +60,7 @@ extension Source.Repair {
             return .success(())
         }
 
-        private func validate(_ member: Member) -> Source.Reason? {
+        private func validate(_ member: Member) -> Rule_Model::Rule.Source.Reason? {
             let plan = member.plan
             guard plan.subject == member.subject else {
                 return .init(code: "stale-subject", detail: member.subject.identity)
@@ -79,9 +79,9 @@ extension Source.Repair {
 
         private func publish(
             _ operation: Operation,
-            files: FileSystem,
-            journal: inout [(files: FileSystem, operation: Operation)]
-        ) -> Result<Void, Source.Reason> {
+            files: Disk,
+            journal: inout [(files: Disk, operation: Operation)]
+        ) -> Result<Void, Rule_Model::Rule.Source.Reason> {
             switch operation {
             case .rewrite(let path, let expected, let replacement):
                 switch files.read(path) {
@@ -161,10 +161,10 @@ extension Source.Repair {
         }
 
         private func rollback(
-            _ journal: [(files: FileSystem, operation: Operation)],
-            after reason: Source.Reason
-        ) -> Result<Void, Source.Reason> {
-            var ignored: [(files: FileSystem, operation: Operation)] = []
+            _ journal: [(files: Disk, operation: Operation)],
+            after reason: Rule_Model::Rule.Source.Reason
+        ) -> Result<Void, Rule_Model::Rule.Source.Reason> {
+            var ignored: [(files: Disk, operation: Operation)] = []
             for entry in journal.reversed() {
                 if case .failure(let rollback) = publish(
                     entry.operation,
@@ -182,7 +182,7 @@ extension Source.Repair {
             return .failure(reason)
         }
 
-        private func validate(_ operations: [Operation]) -> Source.Reason? {
+        private func validate(_ operations: [Operation]) -> Rule_Model::Rule.Source.Reason? {
             var paths: Set<Swift.String> = []
             for operation in operations {
                 let affected: [Swift.String]

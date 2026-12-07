@@ -104,7 +104,7 @@ internal func manifestTraitConsistencyFixture(condition: Swift::String) -> Swift
 ///
 /// It reads the target's imports from the package facts, so it checks the files the run
 /// walked; a module the product vends under a name other than the product's is not seen.
-internal struct ManifestTraitConsistency {
+private struct ManifestTraitConsistency {
 
     struct Issue {
         let position: AbsolutePosition

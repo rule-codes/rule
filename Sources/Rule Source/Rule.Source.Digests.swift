@@ -20,7 +20,7 @@ extension Rule.Source {
 
         private struct Entry: Sendable {
             let fingerprint: Swift.String
-            let digest: Source_Profile::Source.Profile.Digest
+            let digest: Rule_Model::Rule.Source.Profile.Digest
         }
 
         private struct State: Sendable {
@@ -53,8 +53,8 @@ extension Rule.Source {
         /// metadata is unchanged, else `compute()`, which is then kept.
         public func digest<Failure: Swift.Error>(
             of path: Swift.String,
-            compute: () throws(Failure) -> Source_Profile::Source.Profile.Digest
-        ) throws(Failure) -> Source_Profile::Source.Profile.Digest {
+            compute: () throws(Failure) -> Rule_Model::Rule.Source.Profile.Digest
+        ) throws(Failure) -> Rule_Model::Rule.Source.Profile.Digest {
             guard let before = Self.fingerprint(path) else { return try compute() }
             if let kept = state.withLock({ $0.entries[path] }), kept.fingerprint == before {
                 return kept.digest
@@ -72,7 +72,8 @@ extension Rule.Source {
         /// The metadata a kept digest depends on, or `nil` when the file
         /// cannot be inspected.
         static func fingerprint(_ path: Swift.String) -> Swift.String? {
-            guard let parsed = try? File.Path(path) else { return nil }
+            let parsed: File.Path
+            do { parsed = try File.Path(path) } catch { return nil }
             let info: File.System.Metadata.Info
             do throws(Kernel.File.Stats.Error) {
                 info = try File.System.Stat.info(at: parsed)

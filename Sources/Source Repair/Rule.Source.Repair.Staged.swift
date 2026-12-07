@@ -1,3 +1,3 @@
-extension Source.Repair {
+extension Rule.Source.Repair {
     public enum Staged {}
 }

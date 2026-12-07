@@ -1,4 +1,4 @@
-extension Source.Repair.Operation: JSON.Serializable {
+extension Rule.Source.Repair.Operation: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         switch value {
         case .rewrite(let path, let expected, let replacement):

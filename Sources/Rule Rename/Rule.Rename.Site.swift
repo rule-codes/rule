@@ -78,8 +78,8 @@ extension Rule.Rename.Site {
             guard !new.isEmpty else { continue }
             let place = line[..<head.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
             guard place.count >= 3,
-                let column = Swift.Int(place[place.count - 1]),
-                let number = Swift.Int(place[place.count - 2])
+                let column = place.last.flatMap({ Swift.Int($0) }),
+                let number = place.dropLast().last.flatMap({ Swift.Int($0) })
             else { continue }
             let path = place[..<(place.count - 2)].joined(separator: ":")
             self.init(path: path, line: number, column: column, old: old, new: new)
@@ -94,8 +94,8 @@ extension Rule.Rename.Site {
         if let group = text.range(of: " [#") { text = text[..<group.lowerBound] }
         let place = line[..<head.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
         guard place.count >= 3, !text.isEmpty,
-            let column = Swift.Int(place[place.count - 1]),
-            let number = Swift.Int(place[place.count - 2])
+            let column = place.last.flatMap({ Swift.Int($0) }),
+            let number = place.dropLast().last.flatMap({ Swift.Int($0) })
         else { return nil }
         let path = place[..<(place.count - 2)].joined(separator: ":")
         self.init(path: path, line: number, column: column, old: old, new: Swift.String(text), rewrite: true)

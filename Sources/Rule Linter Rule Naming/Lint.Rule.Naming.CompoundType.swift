@@ -24,6 +24,12 @@ extension Lint.Rule {
                     expectation: .findings(1)
                 ),
                 .init(
+                    id: "compound type name xunit brand",
+                    source: "public struct XUnit {}",
+                    path: "Sources/Naming Core/XUnit.swift",
+                    expectation: .clean
+                ),
+                .init(
                     id: "compound type name single token",
                     source: "public struct Directory {}",
                     path: "Sources/Naming Core/SingleTokenType.swift",
@@ -152,6 +158,7 @@ private let namingCompoundTypeBrandTokenCitations: [Swift::String: Swift::String
     "SwiftPM": "Swift Package Manager — the tool's own short name",
     "SwiftSyntax": "swiftlang/swift-syntax — the module's own name",
     "MySQL": "mysql.com brand orthography",
+    "XUnit": "xUnit, the test-report format of `swift test --xunit-output` — the format's own name",
 ]
 
 internal final class NamingCompoundTypeVisitor: SyntaxVisitor {

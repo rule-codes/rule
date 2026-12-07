@@ -148,9 +148,9 @@ internal func namingTargetFiles(
 ) -> [(path: Swift::String, tree: SourceFileSyntax)]? {
     let own = source.path.underlying
     let module = own.split(separator: "/").prefix(2)
-    guard module.count == 2, let root = Lint.Scope.File.root(of: source),
-        let directory = try? File.Directory(validating: root + "/" + module.joined(separator: "/"))
-    else { return nil }
+    guard module.count == 2, let root = Lint.Scope.File.root(of: source) else { return nil }
+    let directory: File.Directory
+    do { directory = try File.Directory(validating: root + "/" + module.joined(separator: "/")) } catch { return nil }
     var files: [(path: Swift::String, tree: SourceFileSyntax)] = [(own, source.tree)]
     for absolute in Lint.Scope.File.sources(under: directory).sorted() {
         let relative = Swift::String(Swift::String(absolute.map { $0 == "\\" ? "/" : $0 }).dropFirst(root.count + 1))

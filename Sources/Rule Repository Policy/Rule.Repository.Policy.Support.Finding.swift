@@ -1,6 +1,6 @@
 public import Rule_Model
 
-extension Rule.Repository.Policy.TestSupport {
+extension Rule.Repository.Policy.Support {
     public struct Finding: Sendable, Equatable {
         public let target: Swift.String
         public let dependency: Swift.String

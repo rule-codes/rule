@@ -53,7 +53,7 @@ internal let allocationSplitThenPickMessage: Swift::String =
 private let allocationSplits: Swift::Set<Swift::String> = ["split", "components"]
 private let allocationPicks: Swift::Set<Swift::String> = ["first", "last", "count"]
 
-internal final class AllocationSplitThenPickVisitor: AllocationVisitor {
+private final class AllocationSplitThenPickVisitor: AllocationVisitor {
     init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
         super.init(
             source: source,

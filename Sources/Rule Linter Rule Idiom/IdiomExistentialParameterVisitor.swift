@@ -22,7 +22,7 @@ internal final class IdiomExistentialParameterVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
-        guard !IdiomExistentialParameterCodableWitness.matches(node, index: index) else {
+        guard !Idiom.Witness.matches(node, index: index) else {
             return .visitChildren
         }
         if idiomExistentialParameterIsIsolated(node.type) {

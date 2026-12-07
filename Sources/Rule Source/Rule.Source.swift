@@ -4,7 +4,7 @@ import Process
 public import Rule_Model
 import Rule_Source_Profile
 import Rule_Source_Workspace
-public import Source_Execution
+import Source_Execution
 public import Source_Measurement
 public import Source_Profile
 import Source_Repair
@@ -14,11 +14,11 @@ extension Rule.Source {
     /// The executable source-quality capability. It deliberately has no build
     /// coordinator dependency: measuring source is independent of compiling it.
     public struct Application: Sendable {
-        public let process: Source_Measurement::Source.Engine.Process
+        public let process: Rule_Model::Rule.Source.Engine.Process
 
         /// An application whose engines run through `process`, for a caller
         /// that stands in for the tools.
-        init(process: Source_Measurement::Source.Engine.Process) {
+        init(process: Rule_Model::Rule.Source.Engine.Process) {
             self.process = process
         }
 

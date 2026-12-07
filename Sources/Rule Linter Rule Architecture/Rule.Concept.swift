@@ -1,6 +1,7 @@
-public import Lint
+internal import Lint
+public import Rule_Model
 
-extension Lint {
+extension Rule {
     /// The concept map (coenttb/work#239): which type owns a concept, so the rules can tell a raw value or a second
     /// implementation from the owner's. A name here is only a candidate: a value that really is something else keeps its
     /// `String` under a suppression that says so. A URL's path is one. So is a path inside a repository, as Git lists
@@ -9,7 +10,7 @@ extension Lint {
     public enum Concept {}
 }
 
-extension Lint.Concept {
+extension Rule.Concept {
     /// A concept's word or words, lowercased and run together, and the type that owns what it holds. `owner(of:)`
     /// matches these against the whole words at the end of a name.
     package static let values: [Swift::String: Swift::String] = [
@@ -105,7 +106,7 @@ extension Lint.Concept {
     }
 }
 
-extension Lint.Concept {
+extension Rule.Concept {
     /// Each package's ratchet: how many `raw concept` and `concept parallel` findings it may have. A package not listed
     /// has no ceiling until it is listed with the count it has then. A ceiling may fall and never rise, so a rise shows
     /// here, in one reviewed place.

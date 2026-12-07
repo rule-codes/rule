@@ -1,17 +1,17 @@
-extension Source.Rule.Control {
+extension Rule.Source.Rule.Control {
     public struct Evidence: Sendable, JSON.Serializable {
         public let identity: Swift.String
-        public let rule: Source.Rule.ID
-        public let expectation: Source.Artifact.Purpose.Control.Expectation
+        public let rule: Rule_Model::Rule.Source.Rule.ID
+        public let expectation: Rule_Model::Rule.Source.Artifact.Purpose.Control.Expectation
         public let actualFindings: Swift.Int
-        public let verdict: Source.Artifact.Verdict
+        public let verdict: Rule_Model::Rule.Source.Artifact.Verdict
 
         public init(
             identity: Swift.String,
-            rule: Source.Rule.ID,
-            expectation: Source.Artifact.Purpose.Control.Expectation,
+            rule: Rule_Model::Rule.Source.Rule.ID,
+            expectation: Rule_Model::Rule.Source.Artifact.Purpose.Control.Expectation,
             actualFindings: Swift.Int,
-            verdict: Source.Artifact.Verdict
+            verdict: Rule_Model::Rule.Source.Artifact.Verdict
         ) {
             self.identity = identity
             self.rule = rule
@@ -40,10 +40,10 @@ extension Source.Rule.Control {
             else { throw .typeMismatch(expected: "control evidence", got: "other") }
             return try .init(
                 identity: Swift.String(json: identity),
-                rule: Source.Rule.ID(json: rule),
-                expectation: Source.Artifact.Purpose.Control.Expectation(json: expectation),
+                rule: Rule_Model::Rule.Source.Rule.ID(json: rule),
+                expectation: Rule_Model::Rule.Source.Artifact.Purpose.Control.Expectation(json: expectation),
                 actualFindings: Swift.Int(json: actualFindings),
-                verdict: Source.Artifact.Verdict(json: verdict)
+                verdict: Rule_Model::Rule.Source.Artifact.Verdict(json: verdict)
             )
         }
     }

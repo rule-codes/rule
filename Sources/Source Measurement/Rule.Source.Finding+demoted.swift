@@ -1,4 +1,4 @@
-extension Source.Finding {
+extension Rule.Source.Finding {
     /// This finding at warning severity; every other field is unchanged.
     public var demoted: Self {
         .init(
@@ -14,14 +14,14 @@ extension Source.Finding {
     }
 }
 
-extension Source.Measurement {
+extension Rule.Source.Measurement {
     /// This measurement with the error findings selected by `predicate`
     /// reported as warnings.
     ///
     /// Warnings are reported and never fail a strict run, so demotion changes
     /// what a rule costs in a place without changing what the rule sees.
     public func demotingFindings(
-        where predicate: (Source.Finding) -> Swift.Bool
+        where predicate: (Rule_Model::Rule.Source.Finding) -> Swift.Bool
     ) -> Self {
         guard case .findings(let findings) = verdict else { return self }
         return .init(

@@ -48,9 +48,9 @@ internal func structureExtensionFileNamingRepair(
     }
 }
 
-/// The one other file of the same target, as the index lists the package's files, that is named `basename`.swift.
 // swift-linter:disable:next raw concept
 // REASON: package-relative paths as the index keys them, compared whole and by component; Path adds a parse that can fail and its own separator.
+/// The one other file of the same target, as the index lists the package's files, that is named `basename`.swift.
 internal func structureSiblingFile(
     named basename: Swift::String,
     of source: borrowing Lint.Source.Parsed
@@ -67,14 +67,14 @@ internal func structureSiblingFile(
     return homes.count == 1 ? homes[0] : nil
 }
 
+// swift-linter:disable:next raw concept
+// REASON: a package-relative path as the index keys it, joined to the root the linter read the file under; Path adds a parse that can fail and its own separator.
 /// The edits that add the declarations of `source` to the end of the package's file `home` and remove `source`.
 ///
 /// The file is read where the linter read `source`. Nothing is proposed when it cannot be read or does not parse, when
 /// `source` holds anything but imports, extensions and `#if` blocks of those, when a comment sits on one of its
 /// imports, or when the two files import one module in two ways or one of them under a condition. An import `home`
 /// lacks is added after its last import; a `#if` block goes over whole.
-// swift-linter:disable:next raw concept
-// REASON: a package-relative path as the index keys it, joined to the root the linter read the file under; Path adds a parse that can fail and its own separator.
 internal func structureMerged(
     _ source: borrowing Lint.Source.Parsed,
     into home: Swift::String
@@ -202,9 +202,9 @@ internal func structureTriviaHasComment(_ trivia: Trivia) -> Swift::Bool {
     }
 }
 
-/// The text of the file at `path`, when it is there and is UTF-8.
 // swift-linter:disable:next raw concept
 // REASON: the path the linter read a file at, as its Source.File carries it; this is where it becomes a File.Path, and no text when it cannot.
+/// The text of the file at `path`, when it is there and is UTF-8.
 internal func structureFileText(at path: Swift::String) -> Swift::String? {
     let parsed: File.Path
     do throws(File.Path.Error) { parsed = try File.Path(path) } catch { return nil }

@@ -18,30 +18,30 @@ import Testing
 /// A package on disk with a preparation whose tools are stand-in files.
 private struct Package {
     let root: Swift.String
-    let subject: Source.Subject
+    let subject: Rule.Source.Subject
     let preparation: Rule.Source.Preparation
 
     init(files: [Swift.String: Swift.String]) throws(Rule.Error) {
-        root = MainFixtureFiles.resolvedTemporaryPath("repair-\(MainFixtureFiles.uniqueName())")
-        let directory = MainFixtureFiles.join(root, ".source")
-        #expect(MainFixtureFiles.makeDirectory(MainFixtureFiles.join(root, "Sources")))
-        #expect(MainFixtureFiles.makeDirectory(directory))
+        root = Fixture.resolvedTemporaryPath("repair-\(Fixture.uniqueName())")
+        let directory = Fixture.join(root, ".source")
+        #expect(Fixture.makeDirectory(Fixture.join(root, "Sources")))
+        #expect(Fixture.makeDirectory(directory))
         func write(_ text: Swift.String, _ path: Swift.String) {
-            #expect(MainFixtureFiles.createFile(path, contents: Swift.Array(text.utf8)))
+            #expect(Fixture.createFile(path, contents: Swift.Array(text.utf8)))
         }
-        write("// swift-tools-version: 6.4\n", MainFixtureFiles.join(root, "Package.swift"))
-        for (path, text) in files { write(text, MainFixtureFiles.join(root, path)) }
+        write("// swift-tools-version: 6.4\n", Fixture.join(root, "Package.swift"))
+        for (path, text) in files { write(text, Fixture.join(root, path)) }
         subject = try Rule.Source.Workspace.subject(
             identity: "rule-codes/example@\(Swift.String(repeating: "a", count: 40))",
             root: root,
             paths: ["Package.swift"] + files.keys
         )
         let policy = Rule.Source.Policy.current
-        write(policy.swiftFormat.contents, MainFixtureFiles.join(directory, ".swift-format"))
-        write(policy.swiftFormatRepair.contents, MainFixtureFiles.join(directory, ".swift-format-repair"))
-        write(policy.swiftLint.contents, MainFixtureFiles.join(directory, ".swiftlint.yml"))
-        func tool(_ name: Swift.String) throws(Rule.Error) -> (path: Swift.String, digest: Source.Profile.Digest) {
-            let path = MainFixtureFiles.join(directory, name)
+        write(policy.swiftFormat.contents, Fixture.join(directory, ".swift-format"))
+        write(policy.swiftFormatRepair.contents, Fixture.join(directory, ".swift-format-repair"))
+        write(policy.swiftLint.contents, Fixture.join(directory, ".swiftlint.yml"))
+        func tool(_ name: Swift.String) throws(Rule.Error) -> (path: Swift.String, digest: Rule.Source.Profile.Digest) {
+            let path = Fixture.join(directory, name)
             write("stand-in for \(name)", path)
             return (path, try Rule.Source.Application.digest(file: path))
         }
@@ -71,26 +71,26 @@ private struct Package {
 
     func text(_ path: Swift.String) -> Swift.String {
         Swift.String(
-            decoding: MainFixtureFiles.readBytesIfPresent(MainFixtureFiles.join(root, path)) ?? [],
+            decoding: Fixture.readBytesIfPresent(Fixture.join(root, path)) ?? [],
             as: Swift.UTF8.self
         )
     }
 
-    func remove() { MainFixtureFiles.discard(root) }
+    func remove() { Fixture.discard(root) }
 }
 
 /// The stand-in swift-format, and the commands it was run with.
 private final class Format: Sendable {
     let commands = Mutex<[[Swift.String]]>([])
 
-    var process: Source.Engine.Process {
+    var process: Rule.Source.Engine.Process {
         .init { [self] _, arguments, _, _ in
             commands.withLock { $0.append(arguments) }
             switch arguments.first {
             case "lint":
                 var diagnostics = ""
                 for file in arguments.dropFirst(4) {
-                    guard let bytes = MainFixtureFiles.readBytesIfPresent(file) else {
+                    guard let bytes = Fixture.readBytesIfPresent(file) else {
                         return .init(status: 2, output: "", diagnostics: "cannot read \(file)")
                     }
                     let text = Swift.String(decoding: bytes, as: Swift.UTF8.self)
@@ -101,12 +101,12 @@ private final class Format: Sendable {
                 return .init(status: diagnostics.isEmpty ? 0 : 1, output: "", diagnostics: diagnostics)
 
             case "format":
-                guard let file = arguments.last, let bytes = MainFixtureFiles.readBytesIfPresent(file) else {
+                guard let file = arguments.last, let bytes = Fixture.readBytesIfPresent(file) else {
                     return .init(status: 2, output: "", diagnostics: "cannot read the file")
                 }
                 return .init(
                     status: 0,
-                    output: MainFixtureFiles.replacingAll(
+                    output: Fixture.replacingAll(
                         "BAD",
                         with: "GOOD",
                         in: Swift.String(decoding: bytes, as: Swift.UTF8.self)
@@ -148,11 +148,11 @@ func `repair rewrites each file whose rewrite leaves no finding, and only those`
     #expect(package.text("Sources/A.swift") == "let a = \"GOOD\"\n")
     #expect(package.text("Sources/B.swift") == "let b = 1\n")
     #expect(package.text("Sources/C.swift") == "let c = \"STUCK BAD\"\n")
-    #expect(!MainFixtureFiles.exists(MainFixtureFiles.join(package.root, ".source/repair")))
+    #expect(!Fixture.exists(Fixture.join(package.root, ".source/repair")))
     let configurations = Set(
         try format.commands.withLock { $0 }.map { try File.Path($0[$0.count > 3 && $0[0] == "lint" ? 3 : 2]) }
     )
-    #expect(configurations == [try File.Path(MainFixtureFiles.join(package.root, ".source/.swift-format-repair"))])
+    #expect(configurations == [try File.Path(Fixture.join(package.root, ".source/.swift-format-repair"))])
     package.remove()
 }
 
@@ -209,7 +209,7 @@ func `repair refuses a preparation made for another subject`() async throws {
 func `repair refuses a preparation whose tool changed since it was made`() async throws {
     let package = try Package(files: ["Sources/A.swift": "let a = \"BAD\"\n"])
     #expect(
-        MainFixtureFiles.createFile(package.preparation.swiftFormatExecutable, contents: Swift.Array("another tool".utf8))
+        Fixture.createFile(package.preparation.swiftFormatExecutable, contents: Swift.Array("another tool".utf8))
     )
 
     await #expect(throws: Rule.Error.self) {
@@ -226,10 +226,10 @@ func `repair refuses a preparation whose tool changed since it was made`() async
 @Test
 func `a measurement of the staged copy is reported at the subject's own paths`() throws {
     let package = try Package(files: ["Sources/A.swift": "let a = 1\n"])
-    let rule = Source.Rule.ID(engine: .init("swift-format"), token: "format")
+    let rule = Rule.Source.Rule.ID(engine: .init("swift-format"), token: "format")
     let scratch = "/scratch/repair"
     let staged = scratch + "/Sources/A.swift"
-    let measurement = Source.Measurement(
+    let measurement = Rule.Source.Measurement(
         engine: rule.engine,
         subject: .init(identity: package.subject.identity, root: scratch, artifacts: package.subject.artifacts),
         activeRules: [rule],
@@ -275,7 +275,7 @@ func `a measurement of the staged copy is reported at the subject's own paths`()
 func `the rules are what the pinned swift-linter prints for the bundle, the kind and the repository`() async throws {
     let package = try Package(files: ["Sources/A.swift": "let a = 1\n"])
     let calls = Mutex<[(executable: Swift.String, arguments: [Swift.String], repository: Swift.String?)]>([])
-    let linter = Source.Engine.Process { executable, arguments, _, environment in
+    let linter = Rule.Source.Engine.Process { executable, arguments, _, environment in
         calls.withLock { $0.append((executable, arguments, environment[Rule.Repository.Coordinate.variable])) }
         return .init(status: 0, output: "bundle primitives: 1 rules\n", diagnostics: "")
     }
@@ -301,7 +301,7 @@ func `the rules are what the pinned swift-linter prints for the bundle, the kind
 @Test
 func `a pinned swift-linter that cannot print its rules is an error that says what is needed`() async throws {
     let package = try Package(files: ["Sources/A.swift": "let a = 1\n"])
-    let linter = Source.Engine.Process { _, _, _, _ in
+    let linter = Rule.Source.Engine.Process { _, _, _, _ in
         .init(status: 1, output: "", diagnostics: "error: unknown option '--catalog'")
     }
 
@@ -321,7 +321,7 @@ func `a pinned swift-linter that cannot print its rules is an error that says wh
 func `the rules are refused for a preparation made for another subject`() async throws {
     let package = try Package(files: ["Sources/A.swift": "let a = 1\n"])
     let other = try Package(files: ["Sources/A.swift": "let a = 1\n", "Sources/B.swift": "let b = 1\n"])
-    let linter = Source.Engine.Process { _, _, _, _ in .init(status: 0, output: "rules\n", diagnostics: "") }
+    let linter = Rule.Source.Engine.Process { _, _, _, _ in .init(status: 0, output: "rules\n", diagnostics: "") }
 
     await #expect(throws: Rule.Error.self) {
         _ = try await Rule.Source.Application(process: linter).rules(

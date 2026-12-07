@@ -5,19 +5,19 @@ public import Source_Profile
 
 extension Rule.Source {
     public struct Acquisition: Sendable {
-        let process: Source_Measurement.Source.Engine.Process
+        let process: Rule_Model::Rule.Source.Engine.Process
         /// The directories a toolchain tool is looked for in, in order: the
         /// entries of `PATH`.
         let search: [Swift.String]
 
-        public init(process: Source_Measurement.Source.Engine.Process) {
+        public init(process: Rule_Model::Rule.Source.Engine.Process) {
             self.init(
                 process: process,
                 search: (Environment.read("PATH") ?? "").split(separator: ":").map(Swift.String.init)
             )
         }
 
-        init(process: Source_Measurement.Source.Engine.Process, search: [Swift.String]) {
+        init(process: Rule_Model::Rule.Source.Engine.Process, search: [Swift.String]) {
             self.process = process
             self.search = search
         }

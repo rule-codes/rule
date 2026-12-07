@@ -3,12 +3,12 @@ public import Source_Profile
 
 extension Rule.Source.Policy {
     public struct Configuration: Sendable {
-        public let engine: Source_Profile::Source.Engine.ID
-        public let predicate: Source_Profile::Source.Rule.ID
+        public let engine: Rule_Model::Rule.Source.Engine.ID
+        public let predicate: Rule_Model::Rule.Source.Rule.ID
 
         public init(
-            engine: Source_Profile::Source.Engine.ID,
-            predicate: Source_Profile::Source.Rule.ID
+            engine: Rule_Model::Rule.Source.Engine.ID,
+            predicate: Rule_Model::Rule.Source.Rule.ID
         ) {
             self.engine = engine
             self.predicate = predicate

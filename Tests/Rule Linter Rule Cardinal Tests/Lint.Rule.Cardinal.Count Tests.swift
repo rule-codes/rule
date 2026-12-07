@@ -12,8 +12,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct `Evasion` {}
-        @Suite struct `Negative` {}
     }
 }
 
@@ -59,7 +57,7 @@ extension `Lint.Rule Tests`.`count minus one Tests`.Unit {
     }
 }
 
-extension `Lint.Rule Tests`.`count minus one Tests`.Evasion {
+extension `Lint.Rule Tests`.`count minus one Tests`.Unit {
     @Test
     func `Paren-wrapped (seq.count - 1) is flagged`() {
         let findings = `Lint.Rule Tests`.`count minus one Tests`.findings(in: "let n = (seq.count - 1)")
@@ -117,7 +115,7 @@ extension `Lint.Rule Tests`.`count minus one Tests`.Evasion {
     }
 }
 
-extension `Lint.Rule Tests`.`count minus one Tests`.Negative {
+extension `Lint.Rule Tests`.`count minus one Tests`.Unit {
     @Test
     func `seq.count - 2 is NOT flagged`() {
         let findings = `Lint.Rule Tests`.`count minus one Tests`.findings(in: "let n = seq.count - 2")
@@ -234,7 +232,7 @@ extension `Lint.Rule Tests`.`count minus one Tests`.`Edge Case` {
 // sides are cardinalities the expression compiles unchanged under a typed
 // `Cardinal`, so [INFRA-200]'s "the typed form would not compile" test
 // does not hold.
-extension `Lint.Rule Tests`.`count minus one Tests`.`Negative` {
+extension `Lint.Rule Tests`.`count minus one Tests`.Unit {
     @Test
     func `count == count + 1 assertion comparison is NOT flagged`() {
         let findings = `Lint.Rule Tests`.`count minus one Tests`.findings(
@@ -293,7 +291,7 @@ extension `Lint.Rule Tests`.`count minus one Tests`.`Edge Case` {
 }
 
 // A sum of integer literals compared with a count is a total written out, not index arithmetic.
-extension `Lint.Rule Tests`.`count minus one Tests`.`Negative` {
+extension `Lint.Rule Tests`.`count minus one Tests`.Unit {
     @Test(arguments: [
         "#expect(parts.count == 1 + 2 + 1)",
         "#expect(parts.count == 3 + 1)",

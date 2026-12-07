@@ -73,7 +73,8 @@ extension Rule.Application.Sweep.Choose {
     public mutating func run() async throws(Rule_Model::Rule.Error) {
         do throws(Rule_Model::Rule.Error) {
             let heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
-            let state = (try? Rule.Application.Sweep.read("\(work)/last.json")) ?? .null
+            var state: JSON = .null
+            do { state = try Rule.Application.Sweep.read("\(work)/last.json") } catch {}
             let graph = "\(work)/graph.json"
             let names =
                 File.System.Stat.exists(at: try Rule.Application.Compose.path(graph))

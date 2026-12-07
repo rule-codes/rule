@@ -13,8 +13,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct `Round Trip` {}
-        @Suite struct `Not Fixable` {}
     }
 }
 
@@ -57,7 +55,7 @@ extension `Lint.Rule Tests`.`swift protocol qualification fix Tests` {
     }
 }
 
-extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Round Trip` {
+extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.Unit {
     @Test
     func `a generic parameter constraint is qualified`() {
         let source = """
@@ -122,7 +120,7 @@ extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Round Trip
     }
 }
 
-extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Not Fixable` {
+extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Edge Case` {
     @Test
     func `an already-qualified reference is not rewritten`() {
         let source = """
@@ -148,7 +146,7 @@ extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Not Fixabl
     }
 }
 
-extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Not Fixable` {
+extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Edge Case` {
     /// Asserts the rule still fires but declines to rewrite — the finding
     /// stands for a person, who is the only one who knows which `Error` the
     /// file meant.

@@ -62,7 +62,7 @@ private let allocationReductions: Swift::Set<Swift::String> = [
     "count", "first", "last", "isEmpty", "contains", "reduce", "min", "max", "allSatisfy",
 ]
 
-internal final class AllocationTransformThenReduceVisitor: AllocationVisitor {
+private final class AllocationTransformThenReduceVisitor: AllocationVisitor {
     init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
         super.init(
             source: source,

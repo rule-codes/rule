@@ -9,7 +9,7 @@ extension Rule.CI.Workflow.YAML {
     /// Workflow documents carry `run: |` bodies on nearly every step, so
     /// this is not an optional corner. Comments are content inside a
     /// block scalar, which is why the reader keeps each line's raw text.
-    enum BlockScalar {
+    enum Block {
         enum Indicator: Sendable, Equatable {
             case literal(Chomping)
             case folded(Chomping)

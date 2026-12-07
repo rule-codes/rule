@@ -40,7 +40,7 @@ internal let allocationTransformThenJoinMessage: Swift::String =
 
 private let allocationJoinedTransforms: Swift::Set<Swift::String> = ["map", "compactMap", "flatMap"]
 
-internal final class AllocationTransformThenJoinVisitor: AllocationVisitor {
+private final class AllocationTransformThenJoinVisitor: AllocationVisitor {
     init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
         super.init(
             source: source,

@@ -1,4 +1,4 @@
-extension Source {
+extension Rule.Source {
     public struct Finding: Hashable, Sendable {
         public let rule: Rule.ID
         public let diagnostic: Diagnostic.Record

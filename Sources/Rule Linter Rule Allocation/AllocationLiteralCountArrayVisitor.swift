@@ -44,7 +44,7 @@ internal let allocationLiteralCountArrayMessage: Swift::String =
     + "is an allocation each time it is made. Use an `InlineArray` of that size; a constant table becomes "
     + "a static value."
 
-internal final class AllocationLiteralCountArrayVisitor: AllocationVisitor {
+private final class AllocationLiteralCountArrayVisitor: AllocationVisitor {
     init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
         super.init(
             source: source,

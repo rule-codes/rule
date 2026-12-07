@@ -1,4 +1,4 @@
-extension Source.Artifact {
+extension Rule.Source.Artifact {
     public enum Purpose: Hashable, Sendable, JSON.Serializable {
         case governedSource
         case generatedPolicy

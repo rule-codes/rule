@@ -1,10 +1,10 @@
-extension Source.Report {
+extension Rule.Source.Report {
     public struct Complete: Sendable {
-        public let report: Source.Report
+        public let report: Rule_Model::Rule.Source.Report
 
         public init(
-            _ report: Source.Report,
-            expected commitment: Source.Report.Commitment
+            _ report: Rule_Model::Rule.Source.Report,
+            expected commitment: Rule_Model::Rule.Source.Report.Commitment
         ) throws(Error) {
             guard report.scope == .workspace else { throw .partial }
             guard report.references.isEmpty else { throw .references }
@@ -116,7 +116,7 @@ extension Source.Report {
                 subject.artifacts.compactMap {
                     artifact
                         -> (
-                            identity: Swift.String, rule: Source.Rule.ID, subject: Swift.String,
+                            identity: Swift.String, rule: Rule_Model::Rule.Source.Rule.ID, subject: Swift.String,
                             path: Swift.String
                         )? in
                     guard case .control(let control) = artifact.purpose else { return nil }
@@ -259,13 +259,12 @@ extension Source.Report {
                     let engineCoverage = requirements.contains {
                         $0.artifacts.contains(artifact.path)
                     }
-                    let controlCoverage: Swift.Bool
-                    if case .control(let control) = artifact.purpose {
-                        controlCoverage = report.controlEvidence.contains {
+                    let controlCoverage: Swift.Bool = if case .control(let control) = artifact.purpose {
+                        report.controlEvidence.contains {
                             $0.identity == control.identity && $0.rule == control.predicate
                         }
                     } else {
-                        controlCoverage = false
+                        false
                     }
                     let requiredPredicateIDs = commitment.predicateRequirements
                         .filter {
@@ -330,8 +329,8 @@ extension Source.Report {
     }
 }
 
-extension Source.Report.Complete {
-    private static func validate(_ measurement: Source.Measurement) throws(Error) {
+extension Rule.Source.Report.Complete {
+    private static func validate(_ measurement: Rule_Model::Rule.Source.Measurement) throws(Error) {
         let files = measurement.files
         let rules = measurement.activeRules
         let observationKeys = measurement.observations.map {
@@ -343,7 +342,7 @@ extension Source.Report.Complete {
             measurement.observations.count == files.count * rules.count,
             Set(observationKeys).count == observationKeys.count
         else { throw .coverage(measurement.subject.identity) }
-        var observed: [Swift.String: Source.Rule.Observation] = [:]
+        var observed: [Swift.String: Rule_Model::Rule.Source.Rule.Observation] = [:]
         observed.reserveCapacity(observationKeys.count)
         for (key, observation) in zip(observationKeys, measurement.observations) {
             observed[key] = observation
@@ -436,11 +435,11 @@ extension Source.Report.Complete {
         }
     }
 
-    private static func key(file: Swift.String, rule: Source.Rule.ID) -> Swift.String {
+    private static func key(file: Swift.String, rule: Rule_Model::Rule.Source.Rule.ID) -> Swift.String {
         file + "\u{0}" + rule.engine.token + "\u{0}" + rule.token
     }
 
-    private static func identity(_ finding: Source.Finding) -> Swift.String {
+    private static func identity(_ finding: Rule_Model::Rule.Source.Finding) -> Swift.String {
         let location = finding.diagnostic.location
         return [
             finding.rule.engine.token,
@@ -454,8 +453,8 @@ extension Source.Report.Complete {
     }
 
     private static func same(
-        _ lhs: Source.Rule.Control.Evidence,
-        _ rhs: Source.Rule.Control.Evidence
+        _ lhs: Rule_Model::Rule.Source.Rule.Control.Evidence,
+        _ rhs: Rule_Model::Rule.Source.Rule.Control.Evidence
     ) -> Swift.Bool {
         lhs.identity == rhs.identity
             && lhs.rule == rhs.rule
@@ -465,8 +464,8 @@ extension Source.Report.Complete {
     }
 
     private static func same(
-        _ lhs: Source.Artifact.Verdict,
-        _ rhs: Source.Artifact.Verdict
+        _ lhs: Rule_Model::Rule.Source.Artifact.Verdict,
+        _ rhs: Rule_Model::Rule.Source.Artifact.Verdict
     ) -> Swift.Bool {
         switch (lhs, rhs) {
         case (.clean, .clean):

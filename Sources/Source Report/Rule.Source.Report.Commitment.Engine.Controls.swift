@@ -1,9 +1,9 @@
-extension Source.Report.Commitment.Engine {
-    public enum ControlPolicy: Swift.String, Sendable, JSON.Serializable {
+extension Rule.Source.Report.Commitment.Engine {
+    public enum Controls: Swift.String, Sendable, JSON.Serializable {
         case required
         case transitionalExternal = "transitional-external"
 
-        public static func serialize(_ value: Self) -> JSON { value.rawValue.json }
+        public static func serialize(_ controls: Controls) -> JSON { controls.rawValue.json }
 
         public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
             let token = try Swift.String(json: json)

@@ -1,7 +1,7 @@
 internal import SwiftParser
 internal import SwiftSyntax
 
-extension Source.Measurement {
+extension Rule.Source.Measurement {
     /// This measurement without the `AvoidRetroactiveConformances` findings the fleet admits (rule-codes/rule#61): a
     /// retroactive conformance of a type to a protocol `P` is admitted when the same extension also conforms the type
     /// to a protocol the measured package declares and that refines `P`, directly or through other protocols of the

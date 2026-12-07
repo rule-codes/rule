@@ -14,7 +14,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct Negative {}
     }
 }
 
@@ -124,7 +123,7 @@ extension `Lint.Rule Tests`.`carrier column bound Tests`.`Edge Case` {
     }
 }
 
-extension `Lint.Rule Tests`.`carrier column bound Tests`.Negative {
+extension `Lint.Rule Tests`.`carrier column bound Tests`.Unit {
     @Test
     func `compliant reshaped carrier is silent`() {
         let findings = `Lint.Rule Tests`.`carrier column bound Tests`.findings(

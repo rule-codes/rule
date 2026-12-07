@@ -7,8 +7,7 @@ import Testing
 extension `Lint.Rule Tests` {
     @Suite
     struct `windows path name Tests` {
-        @Suite struct Positive {}
-        @Suite struct Negative {}
+        @Suite struct Unit {}
     }
 }
 
@@ -19,7 +18,7 @@ extension `Lint.Rule Tests`.`windows path name Tests` {
     }
 }
 
-extension `Lint.Rule Tests`.`windows path name Tests`.Positive {
+extension `Lint.Rule Tests`.`windows path name Tests`.Unit {
     @Test(arguments: ["<", ">", ":", "\"", "|", "?", "*"])
     func `a refused character in a file name fires`(character: String) {
         let findings = `Lint.Rule Tests`.`windows path name Tests`.findings(
@@ -75,7 +74,7 @@ extension `Lint.Rule Tests`.`windows path name Tests`.Positive {
     }
 }
 
-extension `Lint.Rule Tests`.`windows path name Tests`.Negative {
+extension `Lint.Rule Tests`.`windows path name Tests`.Unit {
     @Test(arguments: [
         "Sources/X/Value.swift",
         "Sources/X/Array where Element Comparable.swift",

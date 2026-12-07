@@ -1,19 +1,19 @@
-extension Source.Repair {
+extension Rule.Source.Repair {
     public struct Plan: Sendable {
-        public let subject: Source.Subject.Binding
-        public let profile: Source.Profile.Digest
-        public let sources: Source.SourceSet.Digest
-        public let operations: [Source.Repair.Operation]
-        public let refusals: [Source.Repair.Refusal]
-        public let postconditions: [Source.Repair.Postcondition]
+        public let subject: Rule_Model::Rule.Source.Subject.Binding
+        public let profile: Rule_Model::Rule.Source.Profile.Digest
+        public let sources: Rule_Model::Rule.Source.Files.Digest
+        public let operations: [Rule_Model::Rule.Source.Repair.Operation]
+        public let refusals: [Rule_Model::Rule.Source.Repair.Refusal]
+        public let postconditions: [Rule_Model::Rule.Source.Repair.Postcondition]
 
         public init(
-            subject: Source.Subject.Binding,
-            profile: Source.Profile.Digest,
-            sources: Source.SourceSet.Digest,
-            operations: [Source.Repair.Operation],
-            refusals: [Source.Repair.Refusal],
-            postconditions: [Source.Repair.Postcondition]
+            subject: Rule_Model::Rule.Source.Subject.Binding,
+            profile: Rule_Model::Rule.Source.Profile.Digest,
+            sources: Rule_Model::Rule.Source.Files.Digest,
+            operations: [Rule_Model::Rule.Source.Repair.Operation],
+            refusals: [Rule_Model::Rule.Source.Repair.Refusal],
+            postconditions: [Rule_Model::Rule.Source.Repair.Postcondition]
         ) {
             self.subject = subject
             self.profile = profile
@@ -25,11 +25,11 @@ extension Source.Repair {
     }
 }
 
-extension Source.Repair.Plan {
+extension Rule.Source.Repair.Plan {
     public static let schema = 3
 }
 
-extension Source.Repair.Plan: JSON.Serializable {
+extension Rule.Source.Repair.Plan: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         [
             "schema": schema.json,
@@ -62,12 +62,12 @@ extension Source.Repair.Plan: JSON.Serializable {
             throw .typeMismatch(expected: "source repair schema 3", got: "other schema")
         }
         return try Self(
-            subject: Source.Subject.Binding(json: required("subject")),
-            profile: Source.Profile.Digest(json: required("profile")),
-            sources: Source.SourceSet.Digest(json: required("sources")),
-            operations: [Source.Repair.Operation](json: required("operations")),
-            refusals: [Source.Repair.Refusal](json: required("refusals")),
-            postconditions: [Source.Repair.Postcondition](json: required("postconditions"))
+            subject: Rule_Model::Rule.Source.Subject.Binding(json: required("subject")),
+            profile: Rule_Model::Rule.Source.Profile.Digest(json: required("profile")),
+            sources: Rule_Model::Rule.Source.Files.Digest(json: required("sources")),
+            operations: [Rule_Model::Rule.Source.Repair.Operation](json: required("operations")),
+            refusals: [Rule_Model::Rule.Source.Repair.Refusal](json: required("refusals")),
+            postconditions: [Rule_Model::Rule.Source.Repair.Postcondition](json: required("postconditions"))
         )
     }
 }

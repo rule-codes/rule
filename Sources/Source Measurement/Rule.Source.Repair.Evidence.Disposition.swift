@@ -1,7 +1,7 @@
-extension Source.Repair.Evidence {
+extension Rule.Source.Repair.Evidence {
     public enum Disposition: Hashable, Sendable {
         case unchanged
         case edits([Edit])
-        case refused(Source.Reason)
+        case refused(Rule_Model::Rule.Source.Reason)
     }
 }

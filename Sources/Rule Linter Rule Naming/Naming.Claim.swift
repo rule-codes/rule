@@ -18,8 +18,8 @@ extension Lint.Rule {
             observe: { (source: borrowing Lint.Source.Parsed, severity) in
                 let observation = self.observe(source, severity)
                 guard !observation.findings.isEmpty else { return observation }
-                let roots = Naming.ClaimedRoot.positions(of: claim, in: source)
-                let message = Naming.ClaimedRoot.fileMessage(of: claim, path: source.file.name.path)
+                let roots = Naming.Claim.positions(of: claim, in: source)
+                let message = Naming.Claim.fileMessage(of: claim, path: source.file.name.path)
                 let kept = observation.findings.filter { finding in
                     switch finding.identifier {
                     case "compound type name": !roots.contains(finding.location.position)
@@ -41,10 +41,10 @@ extension Lint.Rule {
 extension Naming {
     /// The root a package's name claims, where it is spelled as one word: a top-level type, and the first segment of
     /// a file name.
-    internal enum ClaimedRoot {}
+    internal enum Claim {}
 }
 
-extension Naming.ClaimedRoot {
+extension Naming.Claim {
     /// Where the names of the top-level types that claim `claim` start, as `compound type name` places its findings.
     internal static func positions(
         of claim: Package.Concept,

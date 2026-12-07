@@ -1,4 +1,4 @@
-extension Source.SourceSet {
+extension Rule.Source.Files {
     public struct Digest: Hashable, Sendable, JSON.Serializable {
         public let hex: Swift.String
 

@@ -159,7 +159,9 @@ extension Naming.Witness {
     internal static func package(root: Swift::String) -> [Swift::String: Contract] {
         if let hit = cache.withLock({ $0[root] }) { return hit }
         var found: [Swift::String: Contract] = [:]
-        if let directory = try? File.Directory(validating: root + "/Sources") {
+        let directory: File.Directory?
+        do { directory = try File.Directory(validating: root + "/Sources") } catch { directory = nil }
+        if let directory {
             for file in Lint.Scope.File.sources(under: directory) {
                 guard let text = Lint.Scope.File.text(at: file), text.contains("protocol") else { continue }
                 for (path, value) in protocols(in: Parser.parse(source: text)) { found[path] = value }

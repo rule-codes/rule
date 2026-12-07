@@ -21,9 +21,9 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Outcome {
-    /// The errors of `swift build` in `output` for the suite at a path ending in `file`.
     // swift-linter:disable:next raw concept
     // REASON: the last component of a path the compiler printed, matched as text; it is never opened.
+    /// The errors of `swift build` in `output` for the suite at a path ending in `file`.
     public static func build(_ output: Swift.String, file: Swift.String, suite: Rule.Counted.Suite) -> Self {
         var outcome = Self()
         for line in plain(output).split(separator: "\n") where line.contains(": error:") {
@@ -43,10 +43,10 @@ extension Rule.Counted.Outcome {
         return outcome
     }
 
-    /// The counts and the crashed test of `swift test` in `output`: every line a test printed with the marker,
-    /// the generated calls' and the hand-written ones'.
     // swift-linter:disable:next raw concept
     // REASON: the last component of a path the compiler printed, matched as text; it is never opened.
+    /// The counts and the crashed test of `swift test` in `output`: every line a test printed with the marker,
+    /// the generated calls' and the hand-written ones'.
     public static func run(_ output: Swift.String, file: Swift.String, suite: Rule.Counted.Suite) -> Self {
         var outcome = Self()
         var open: [Swift.String] = []

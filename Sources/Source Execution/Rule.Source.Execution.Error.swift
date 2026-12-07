@@ -1,5 +1,5 @@
-extension Source.Execution {
+extension Rule.Source.Execution {
     public enum Error: Swift.Error, Sendable, Equatable {
-        case duplicate(Source.Engine.ID)
+        case duplicate(Rule_Model::Rule.Source.Engine.ID)
     }
 }

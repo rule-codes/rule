@@ -14,11 +14,11 @@ extension Rule.Source.Application {
         policy: Rule.Source.Policy,
         preparation: Rule.Source.Preparation
     ) throws(Rule.Error) -> (
-        subject: Source.Subject,
-        evidence: [Source.Artifact.Evidence]
+        subject: Rule.Source.Subject,
+        evidence: [Rule.Source.Artifact.Evidence]
     ) {
         let directory = preparation.directory
-        let declared: [(artifact: Rule.Source.Artifact, path: Swift.String)] =
+        let declared: [(artifact: Rule.Source.Policy.Document, path: Swift.String)] =
             [
                 (policy.swiftFormat, policy.swiftFormat.path),
                 (policy.swiftLint, policy.swiftLint.path),
@@ -26,15 +26,15 @@ extension Rule.Source.Application {
             + policy.bundles.map { bundle in
                 let artifact = policy.linter(
                     bundle: bundle,
-                    rules: Rule.Source.Profile(policy: policy).rules(for: bundle)
+                    rules: bundle.rules
                 )
                 return (
                     artifact,
                     "\(bundle.token)-\(artifact.path)"
                 )
             }
-        var artifacts: [Source.Artifact] = []
-        var evidence: [Source.Artifact.Evidence] = []
+        var artifacts: [Rule.Source.Artifact] = []
+        var evidence: [Rule.Source.Artifact.Evidence] = []
         for entry in declared {
             let declaration = entry.artifact
             let path = entry.path
@@ -43,8 +43,8 @@ extension Rule.Source.Application {
                 throw .configuration("invalid source configuration artifact path \(path): \(error)")
             }
             let file = directory[file: component]
-            let actual: Source.Profile.Digest
-            let readReason: Source.Reason?
+            let actual: Rule.Source.Profile.Digest
+            let readReason: Rule.Source.Reason?
             do throws(Rule.Error) {
                 actual = try Self.digest(file: file.path.description)
                 readReason = nil
@@ -52,7 +52,7 @@ extension Rule.Source.Application {
                 actual = .init("unreadable")
                 readReason = .init(code: "configuration-read", detail: "\(error)")
             }
-            let artifact = Source.Artifact(
+            let artifact = Rule.Source.Artifact(
                 path: path,
                 kind: .configuration,
                 purpose: .generatedPolicy,
@@ -67,21 +67,20 @@ extension Rule.Source.Application {
                 digest: .init(actual.hex)
             )
             let schema = Self.schema(file: file, expected: declaration.schema)
-            let expected = Source.Artifact.Identity(
+            let expected = Rule.Source.Artifact.Identity(
                 digest: .init(declaration.digest.hex),
                 schema: .init(declaration.schema)
             )
-            let measured = Source.Artifact.Identity(
+            let measured = Rule.Source.Artifact.Identity(
                 digest: .init(actual.hex),
                 schema: .init(schema.token)
             )
-            let verdict: Source.Artifact.Verdict
-            if let reason = readReason ?? schema.reason {
-                verdict = .unmeasured([reason])
+            let verdict: Rule.Source.Artifact.Verdict = if let reason = readReason ?? schema.reason {
+                .unmeasured([reason])
             } else if measured == expected {
-                verdict = .clean
+                .clean
             } else {
-                verdict = .findings([
+                .findings([
                     .init(code: "configuration-identity", detail: path)
                 ])
             }
@@ -110,7 +109,7 @@ extension Rule.Source.Application {
     private static func schema(
         file: File,
         expected: Swift.String
-    ) -> (token: Swift.String, reason: Source.Reason?) {
+    ) -> (token: Swift.String, reason: Rule.Source.Reason?) {
         let contents: Swift.String
         do throws(Either<File.System.Read.Full.Error, Never>) {
             contents = try file.read.full { bytes in

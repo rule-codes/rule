@@ -1,4 +1,4 @@
-extension Source.Measurement.Verdict: JSON.Serializable {
+extension Rule.Source.Measurement.Verdict: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         switch value {
         case .clean: ["state": "clean".json]
@@ -30,7 +30,7 @@ extension Source.Measurement.Verdict: JSON.Serializable {
                 throw .typeMismatch(expected: "findings verdict keys", got: "foreign keys")
             }
             guard let findings = object["findings"] else { throw .missingKey("findings") }
-            let decoded = try [Source.Finding](json: findings)
+            let decoded = try [Rule_Model::Rule.Source.Finding](json: findings)
             guard !decoded.isEmpty else {
                 throw .typeMismatch(expected: "nonempty findings", got: "empty")
             }
@@ -41,7 +41,7 @@ extension Source.Measurement.Verdict: JSON.Serializable {
                 throw .typeMismatch(expected: "unmeasured verdict keys", got: "foreign keys")
             }
             guard let reasons = object["reasons"] else { throw .missingKey("reasons") }
-            let decoded = try [Source.Reason](json: reasons)
+            let decoded = try [Rule_Model::Rule.Source.Reason](json: reasons)
             guard !decoded.isEmpty else {
                 throw .typeMismatch(expected: "nonempty reasons", got: "empty")
             }

@@ -66,7 +66,7 @@ extension Rule.Source.Application {
     /// package as one `Source.Repair.Transaction`, which changes every file
     /// or none. Only `.swift` files are rewritten, made, moved or removed.
     public func mend(
-        subject: Source_Measurement::Source.Subject,
+        subject: Rule_Model::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
         // swift-linter:disable:next raw concept
         // REASON: paths inside the repository as Git lists them, with / on every platform, compared whole with a subject's artifact paths; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
@@ -81,8 +81,8 @@ extension Rule.Source.Application {
             throw .configuration("source preparation is stale: \(reason.code): \(reason.detail)")
         }
         let policy = Rule.Source.Policy.current
-        let linter = Source_Measurement::Source.Engine.ID("swift-linter")
-        let swiftLint = Source_Measurement::Source.Engine.ID("swiftlint")
+        let linter = Rule_Model::Rule.Source.Engine.ID("swift-linter")
+        let swiftLint = Rule_Model::Rule.Source.Engine.ID("swiftlint")
         let profile = policy.profile(
             swiftFormat: (
                 executable: preparation.swiftFormatExecutable, tool: preparation.swiftFormatTool,
@@ -97,12 +97,12 @@ extension Rule.Source.Application {
                 configurationPath: preparation.location(of: "\(bundle.token)-source-linter-profile.json")
             ),
             bundle: bundle,
-            linterRules: Rule.Source.Profile(policy: policy).rules(for: bundle),
+            linterRules: bundle.rules,
             repository: subject.repository.flatMap { Rule.Repository.Coordinate($0) },
             linterEnvironment: Self.runtime(swiftFormat: preparation.swiftFormatExecutable)
         )
-        let execution: Source_Execution::Source.Execution
-        do throws(Source_Execution::Source.Execution.Error) {
+        let execution: Rule_Model::Rule.Source.Execution
+        do throws(Rule_Model::Rule.Source.Execution.Error) {
             execution = try .init(drivers: [.linter(process: process, generated: { Self.generated(in: $0) })])
         } catch {
             throw .configuration("cannot register the swift-linter engine: \(error)")
@@ -173,7 +173,7 @@ extension Rule.Source.Application {
             guard let measurement = measurements.first(where: { $0.engine == linter }) else {
                 throw .process("swift-linter returned no measurement of the staged repair")
             }
-            let findings: [Source_Measurement::Source.Finding]
+            let findings: [Rule_Model::Rule.Source.Finding]
             switch measurement.verdict {
             case .clean, .notRequested: findings = []
             case .findings(let found): findings = found
@@ -314,8 +314,8 @@ extension Rule.Source.Application {
             }
         }
 
-        var operations: [Source_Repair::Source.Repair.Operation] = []
-        var postconditions: [Source_Repair::Source.Repair.Postcondition] = []
+        var operations: [Rule_Model::Rule.Source.Repair.Operation] = []
+        var postconditions: [Rule_Model::Rule.Source.Repair.Postcondition] = []
         var rewritten: [Swift.String] = []
         var deleted: [Swift.String] = []
         var moved: [Rule.Source.Repaired.Moved] = []
@@ -348,10 +348,10 @@ extension Rule.Source.Application {
         let refusals = declined.map { Rule.Source.Repaired.Declined(file: $0.key, reason: $0.value) }
         guard !operations.isEmpty else { return .init(rewritten: [], declined: refusals) }
 
-        let sources = Source_Repair::Source.SourceSet.digest(
+        let sources = Rule_Model::Rule.Source.Files.digest(
             subject.paths(of: .swift).map { .init(path: $0, contents: originals[$0] ?? []) }
         )
-        let applied = Source_Repair::Source.Repair.Transaction().apply([
+        let applied = Rule_Model::Rule.Source.Repair.Transaction().apply([
             .init(
                 plan: .init(
                     subject: subject.binding,
@@ -378,7 +378,7 @@ extension Rule.Source.Application {
     /// One proposal applied to the staged copy, until the next measurement
     /// says whether it stays.
     private struct Edit {
-        let rule: Source_Measurement::Source.Rule.ID
+        let rule: Rule_Model::Rule.Source.Rule.ID
         let file: Swift.String
         let identity: Swift.String
         let before: Swift.Int
@@ -387,11 +387,11 @@ extension Rule.Source.Application {
         let snapshot: [Swift.String: [Swift.UInt8]?]
     }
 
-    private static func key(_ rule: Source_Measurement::Source.Rule.ID, _ file: Swift.String) -> Swift.String {
+    private static func key(_ rule: Rule_Model::Rule.Source.Rule.ID, _ file: Swift.String) -> Swift.String {
         rule.token + "\u{0}" + file
     }
 
-    private static func reasons(_ reasons: [Source_Measurement::Source.Reason]) -> Swift.String {
+    private static func reasons(_ reasons: [Rule_Model::Rule.Source.Reason]) -> Swift.String {
         reasons.map { "\($0.code): \($0.detail)" }.joined(separator: "; ")
     }
 
@@ -412,9 +412,9 @@ extension Rule.Source.Application {
     private static func stage(
         _ contents: [Swift.UInt8]?,
         at path: Swift.String,
-        in staged: Source_Repair::Source.Repair.FileSystem
+        in staged: Rule_Model::Rule.Source.Repair.Disk
     ) throws(Rule.Error) {
-        let result: Result<Void, Source_Measurement::Source.Reason> =
+        let result: Result<Void, Rule_Model::Rule.Source.Reason> =
             if let contents {
                 staged.write(path, contents)
             } else if staged.exists(path) {
@@ -432,7 +432,7 @@ extension Rule.Source.Application {
     /// is not Swift source, rewrites or moves a file that is not there, or
     /// lands on a file that is, has no changes and a reason.
     static func changes(
-        of edits: [Source_Measurement::Source.Repair.Evidence.Edit],
+        of edits: [Rule_Model::Rule.Source.Repair.Evidence.Edit],
         prefix: Swift.String,
         in state: [Swift.String: [Swift.UInt8]]
     ) -> Result<[Swift.String: [Swift.UInt8]?], Rule.Source.Repaired.Refusal> {

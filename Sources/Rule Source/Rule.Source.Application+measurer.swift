@@ -16,7 +16,7 @@ extension Rule.Source.Application {
         bundle: Rule.Source.Bundle
     ) -> Swift.String {
         let policy = Rule.Source.Policy.current
-        let rules = Rule.Source.Profile(policy: policy).rules(for: bundle)
+        let rules = bundle.rules
         let text = [
             preparation.policyRevision,
             preparation.swiftFormatTool.hex,

@@ -1,4 +1,4 @@
-extension Source.Artifact {
+extension Rule.Source.Artifact {
     public enum Provenance: Hashable, Sendable, JSON.Serializable {
         case authored
         case generated(Generated)

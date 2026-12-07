@@ -1,11 +1,11 @@
-extension Source.Engine.Driver {
+extension Rule.Source.Engine.Driver {
     /// - Parameter generated: the paths, as a subject lists them, of its
     ///   files that say they are generated; swift-linter does not read them.
     public static func linter(
-        process: Source.Engine.Process,
-        generated: @escaping @Sendable (Source.Subject) -> Swift.Set<Swift.String>
+        process: Rule_Model::Rule.Source.Engine.Process,
+        generated: @escaping @Sendable (Rule_Model::Rule.Source.Subject) -> Swift.Set<Swift.String>
     ) -> Self {
-        let id = Source.Engine.ID("swift-linter")
+        let id = Rule_Model::Rule.Source.Engine.ID("swift-linter")
         return Self(
             id: id,
             measure: { subject, profile in
@@ -21,7 +21,7 @@ extension Source.Engine.Driver {
                         uniquingKeysWith: { _, required in required }
                     )
                 )
-                return Source.Measurement.linter(
+                return Rule_Model::Rule.Source.Measurement.linter(
                     engine: id,
                     subject: subject,
                     rules: profile.rules,

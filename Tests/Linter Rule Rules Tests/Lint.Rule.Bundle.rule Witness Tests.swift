@@ -4,11 +4,7 @@ import Testing
 
 @testable import Linter_Rule_Rules
 
-extension `Lint Rule Bundle rule Tests` {
-    @Suite struct `Witness and deprecated` {}
-}
-
-extension `Lint Rule Bundle rule Tests`.`Witness and deprecated` {
+extension Lint.Rule.Bundle.Test.Unit {
     static func findings(
         _ id: Lint.Rule.ID,
         _ source: Swift::String,

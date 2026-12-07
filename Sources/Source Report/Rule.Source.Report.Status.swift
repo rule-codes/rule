@@ -1,14 +1,14 @@
-extension Source.Report {
+extension Rule.Source.Report {
     public enum Status: Swift.Int32, Sendable {
         case clean = 0
         case findings = 1
         case unmeasured = 2
 
         public init(
-            _ report: Source.Report,
-            expected commitment: Source.Report.Commitment
+            _ report: Rule_Model::Rule.Source.Report,
+            expected commitment: Rule_Model::Rule.Source.Report.Commitment
         ) {
-            guard (try? Source.Report.Complete(report, expected: commitment)) != nil else {
+            do { _ = try Rule_Model::Rule.Source.Report.Complete(report, expected: commitment) } catch {
                 self = .unmeasured
                 return
             }

@@ -12,8 +12,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct `Platform-stack carve-out` {}
-        @Suite struct `Scope gates` {}
     }
 }
 
@@ -202,7 +200,7 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.`Edge Case` {
 // The platform stack itself is exempt — it exists precisely so the rest of
 // the ecosystem doesn't need these imports. Controlled in both directions:
 // an over-skip is as bad as a never-fire.
-extension `Lint.Rule Tests`.`platform layer import Tests`.`Platform-stack carve-out` {
+extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
     // MARK: - Negative controls (inside the stack → must NOT fire)
 
     @Test
@@ -273,7 +271,7 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.`Platform-stack carve-
 // The Python walks `Sources/` only; test/experiment/example trees, package
 // manifests and hidden directories are never inspected. Controlled in both
 // directions.
-extension `Lint.Rule Tests`.`platform layer import Tests`.`Scope gates` {
+extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
     // MARK: - Negative controls (outside the Python's scan → must NOT fire)
 
     @Test
@@ -329,7 +327,7 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.`Scope gates` {
     }
 }
 
-extension `Lint.Rule Tests`.`platform layer import Tests`.`Platform-stack carve-out` {
+extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
     @Test
     func `a stack package named without swift- is exempt`() {
         for package in ["kernel", "iso-9945", "microsoft-windows-32", "file-system", "posix", "io"] {

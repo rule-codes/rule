@@ -1,4 +1,4 @@
-extension Source.Repair.Evidence: JSON.Serializable {
+extension Rule.Source.Repair.Evidence: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         [
             "file": value.file.json,
@@ -20,7 +20,7 @@ extension Source.Repair.Evidence: JSON.Serializable {
         }
         return try Self(
             file: Swift.String(json: required("file")),
-            rule: Source.Rule.ID(json: required("rule")),
+            rule: Rule_Model::Rule.Source.Rule.ID(json: required("rule")),
             disposition: Disposition(json: required("disposition"))
         )
     }

@@ -1,13 +1,13 @@
-extension Source.Report.Commitment {
+extension Rule.Source.Report.Commitment {
     public struct Engine: Equatable, Sendable, JSON.Serializable {
-        public let id: Source.Engine.ID
-        public let artifactKinds: [Source.Artifact.Kind]
-        public let controlPolicy: ControlPolicy
+        public let id: Rule_Model::Rule.Source.Engine.ID
+        public let artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind]
+        public let controlPolicy: Controls
 
         public init(
-            id: Source.Engine.ID,
-            artifactKinds: [Source.Artifact.Kind],
-            controlPolicy: ControlPolicy = .required
+            id: Rule_Model::Rule.Source.Engine.ID,
+            artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind],
+            controlPolicy: Controls = .required
         ) {
             self.id = id
             self.artifactKinds = artifactKinds.sorted()
@@ -37,9 +37,9 @@ extension Source.Report.Commitment {
                 throw .missingKey("controlPolicy")
             }
             return try Self(
-                id: Source.Engine.ID(json: id),
-                artifactKinds: [Source.Artifact.Kind](json: artifactKinds),
-                controlPolicy: ControlPolicy(json: controlPolicy)
+                id: Rule_Model::Rule.Source.Engine.ID(json: id),
+                artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind](json: artifactKinds),
+                controlPolicy: Controls(json: controlPolicy)
             )
         }
     }

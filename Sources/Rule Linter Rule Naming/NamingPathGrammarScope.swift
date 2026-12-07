@@ -15,12 +15,12 @@ extension Lint.Rule {
     public static let `path name grammar of directories` = namingPathGrammarRule(words: [], scope: .directories)
 }
 
-internal enum NamingPathGrammarScope {
+private enum NamingPathGrammarScope {
     case directoriesAndFiles
     case directories
 }
 
-internal func namingPathGrammarRule(
+private func namingPathGrammarRule(
     words: Swift::Set<Swift::String>,
     scope: NamingPathGrammarScope
 ) -> Lint.Rule {
@@ -110,7 +110,7 @@ internal func namingPathGrammarCompoundSegments(
 /// Nothing is proposed for a directory, whose name is a target's; for a file that declares no type or more than one;
 /// when the type's own path has a concatenated segment before its last, which only renaming the type clears; or when
 /// the new name is taken.
-internal func namingPathGrammarRepair(
+private func namingPathGrammarRepair(
     _ source: borrowing Lint.Source.Parsed,
     words: Swift::Set<Swift::String>,
     scope: NamingPathGrammarScope
@@ -207,7 +207,7 @@ internal func namingPathGrammarBasenameMessage(
 /// declared leaf is `compound type name`'s finding, not the path's. Segments naming an outer type
 /// declared elsewhere are still checked here. The segment after `Swift.` names a standard library type, whose name is
 /// the library's own, so it reads as one word.
-internal func namingPathGrammarFindings(
+private func namingPathGrammarFindings(
     source: Source.File,
     severity: Diagnostic.Severity,
     tree: SourceFileSyntax,

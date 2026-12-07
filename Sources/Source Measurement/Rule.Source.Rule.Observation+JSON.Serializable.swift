@@ -1,4 +1,4 @@
-extension Source.Rule.Observation: JSON.Serializable {
+extension Rule.Source.Rule.Observation: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         [
             "file": value.file.json,
@@ -21,9 +21,9 @@ extension Source.Rule.Observation: JSON.Serializable {
         }
         return try Self(
             file: Swift.String(json: required("file")),
-            rule: Source.Rule.ID(json: required("rule")),
+            rule: Rule_Model::Rule.Source.Rule.ID(json: required("rule")),
             applicable: Swift.Bool(json: required("applicable")),
-            coverage: Source.Rule.Coverage(json: required("coverage"))
+            coverage: Rule_Model::Rule.Source.Rule.Coverage(json: required("coverage"))
         )
     }
 }

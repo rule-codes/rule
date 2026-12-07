@@ -1,9 +1,9 @@
-extension Source.Report {
+extension Rule.Source.Report {
     public enum Scope: Swift.String, Sendable, JSON.Serializable {
         case workspace
         case partial
 
-        public static func serialize(_ value: Self) -> JSON { value.rawValue.json }
+        public static func serialize(_ scope: Scope) -> JSON { scope.rawValue.json }
 
         public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
             let value = try Swift.String(json: json)

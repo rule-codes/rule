@@ -21,7 +21,7 @@ extension Rule.CI.Validation.Index {
     package static func paths(
         in root: String,
         environment: [String: String] = Environment.Snapshot.current().values
-    ) throws(Rule_Model::Rule.CI.Validation.EnvironmentDefect) -> [String] {
+    ) throws(Rule_Model::Rule.CI.Validation.Defect) -> [String] {
         let result = try git(
             ["ls-files", "--stage", "-z"],
             in: root,
@@ -48,14 +48,14 @@ extension Rule.CI.Validation.Index {
     /// Retries an operation that a hosted Windows runner's real-time scanner
     /// can fail for a moment with `ERROR_SHARING_VIOLATION`. Elsewhere it
     /// runs the operation once.
-    static func retryingTransientWindowsFailures<T>(
+    static func retryingTransientWindowsFailures<T, Failure: Swift.Error>(
         attempts: Int = 10,
-        _ operation: () throws -> T
-    ) throws -> T {
+        _ operation: () throws(Failure) -> T
+    ) throws(Failure) -> T {
         #if os(Windows)
-            var lastError: Swift.Error?
+            var lastError: Failure?
             for attempt in 0..<attempts {
-                do {
+                do throws(Failure) {
                     return try operation()
                 } catch {
                     lastError = error
@@ -81,7 +81,7 @@ extension Rule.CI.Validation.Index {
         _ arguments: [String],
         in root: String,
         environment: [String: String] = Environment.Snapshot.current().values
-    ) throws(Rule_Model::Rule.CI.Validation.EnvironmentDefect) -> (
+    ) throws(Rule_Model::Rule.CI.Validation.Defect) -> (
         status: Int32, output: [UInt8]
     ) {
         let executable: String
@@ -90,8 +90,9 @@ extension Rule.CI.Validation.Index {
         } catch {
             throw .missingSupportFile(path: "git")
         }
-        do {
-            let output = try Self.retryingTransientWindowsFailures {
+        let output: Process.Output
+        do throws(Process.Error) {
+            output = try Self.retryingTransientWindowsFailures { () throws(Process.Error) -> Process.Output in
                 try Process.Spawn.run(
                     .init(
                         executable: executable,
@@ -103,15 +104,13 @@ extension Rule.CI.Validation.Index {
                     )
                 )
             }
-            guard case .exited(let code) = output.status else {
-                throw Rule_Model::Rule.CI.Validation.EnvironmentDefect.unreadableSubject(root: root)
-            }
-            return (code, output.stdout ?? [])
-        } catch let defect as Rule_Model::Rule.CI.Validation.EnvironmentDefect {
-            throw defect
         } catch {
             throw .unreadableSubject(root: root)
         }
+        guard case .exited(let code) = output.status else {
+            throw .unreadableSubject(root: root)
+        }
+        return (code, output.stdout ?? [])
     }
 
     private static var gitName: String {

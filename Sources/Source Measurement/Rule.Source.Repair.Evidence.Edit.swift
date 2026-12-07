@@ -1,4 +1,4 @@
-extension Source.Repair.Evidence {
+extension Rule.Source.Repair.Evidence {
     public enum Edit: Hashable, Sendable {
         case rewrite(path: Swift.String, contents: Swift.String)
         case create(path: Swift.String, contents: Swift.String)

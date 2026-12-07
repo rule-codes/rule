@@ -25,7 +25,7 @@ extension ProductPlace {
         let components = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true)
             .filter { $0 != "." }.map(Swift::String.init)
         guard let anchor = components.dropLast().firstIndex(where: { $0 == "Sources" || $0 == "Tests" }),
-            anchor + 1 < components.count - 1
+            anchor + 2 < components.count
         else { return nil }
         self.target = components[anchor + 1]
         self.test = components[anchor] == "Tests"

@@ -1,4 +1,4 @@
-extension Source.Report.Complete {
+extension Rule.Source.Report.Complete {
     public enum Error: Swift.Error, Sendable, Equatable {
         case partial
         case references

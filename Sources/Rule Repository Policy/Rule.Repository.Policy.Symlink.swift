@@ -3,10 +3,10 @@ public import Rule_Model
 
 extension Rule.Repository.Policy {
     /// Repository paths whose symbolic-link targets do not exist.
-    public enum BrokenSymlink {}
+    public enum Symlink {}
 }
 
-extension Rule.Repository.Policy.BrokenSymlink {
+extension Rule.Repository.Policy.Symlink {
     /// Broken symbolic links beneath `root`, in repository-relative order.
     public static func findings(at root: Swift.String) throws(Error) -> [Finding] {
         guard let initial = Rule.Repository.Policy.names(at: root) else {
@@ -17,9 +17,8 @@ extension Rule.Repository.Policy.BrokenSymlink {
         var pending = initial
         while let path = pending.popLast() {
             let absolute = root + "/" + path
-            guard let filePath = try? File.Path(absolute) else {
-                throw .unreadablePath(path)
-            }
+            let filePath: File.Path
+            do { filePath = try File.Path(absolute) } catch { throw .unreadablePath(path) }
             let stat = File(filePath).stat
             guard stat.isSymlink else {
                 if stat.isDirectory {

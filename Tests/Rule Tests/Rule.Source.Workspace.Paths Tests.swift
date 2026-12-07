@@ -5,10 +5,10 @@ import Testing
 
 @Test
 func `Rule source subject includes every Swift file outside build products`() throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    defer { try? Fixture.remove(root) }
     for directory in ["Sources", "Tests/Unit", "Tests/Support", ".workspace/Member/Sources"] {
-        try MainFixtureFiles.createDirectory(MainFixtureFiles.join(root, directory))
+        try Fixture.createDirectory(Fixture.join(root, directory))
     }
     for (path, contents) in [
         ("Package.swift", "// swift-tools-version: 6.4\n"),
@@ -17,7 +17,7 @@ func `Rule source subject includes every Swift file outside build products`() th
         ("Tests/Support/Fixture.swift", "struct Fixture {}\n"),
         (".workspace/Member/Sources/Residue.swift", "public enum Residue {}\n"),
     ] {
-        try MainFixtureFiles.write(bytes: Array(contents.utf8), to: MainFixtureFiles.join(root, path))
+        try Fixture.write(bytes: Array(contents.utf8), to: Fixture.join(root, path))
     }
     let subject = try Rule.Source.Workspace.subject(
         identity: "swift-atoms/swift-example",
@@ -42,10 +42,10 @@ func `Rule source subject includes every Swift file outside build products`() th
 
 @Test
 func `Rule source subject excludes descendant package ownership`() throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    defer { try? Fixture.remove(root) }
     for directory in ["Sources", "Tests/Nested", "TestsSibling"] {
-        try MainFixtureFiles.createDirectory(MainFixtureFiles.join(root, directory))
+        try Fixture.createDirectory(Fixture.join(root, directory))
     }
     for (path, contents) in [
         ("Package.swift", "// swift-tools-version: 6.4\n"),
@@ -55,7 +55,7 @@ func `Rule source subject excludes descendant package ownership`() throws {
         ("Tests/Nested/Nested.swift", "public enum Nested {}\n"),
         ("TestsSibling/Owned.swift", "public enum Sibling {}\n"),
     ] {
-        try MainFixtureFiles.write(bytes: Array(contents.utf8), to: MainFixtureFiles.join(root, path))
+        try Fixture.write(bytes: Array(contents.utf8), to: Fixture.join(root, path))
     }
     let subject = try Rule.Source.Workspace.subject(
         identity: "swift-compositions/swift-example",
@@ -82,10 +82,10 @@ func `Rule source subject excludes descendant package ownership`() throws {
 
 @Test
 func `Rule source subject keeps a Package.swift that is not a manifest`() throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    defer { try? Fixture.remove(root) }
     for directory in ["Sources/Package", "Tests/Fixtures/plain"] {
-        try MainFixtureFiles.createDirectory(MainFixtureFiles.join(root, directory))
+        try Fixture.createDirectory(Fixture.join(root, directory))
     }
     for (path, contents) in [
         ("Package.swift", "// swift-tools-version: 6.4\nimport PackageDescription\n"),
@@ -94,7 +94,7 @@ func `Rule source subject keeps a Package.swift that is not a manifest`() throws
         ("Tests/Fixtures/plain/Package.swift", "// swift-tools-version: 6.3\n"),
         ("Tests/Fixtures/plain/Fixture.swift", "public enum Fixture {}\n"),
     ] {
-        try MainFixtureFiles.write(bytes: Array(contents.utf8), to: MainFixtureFiles.join(root, path))
+        try Fixture.write(bytes: Array(contents.utf8), to: Fixture.join(root, path))
     }
     let subject = try Rule.Source.Workspace.subject(
         identity: "swift-compositions/swift-example",

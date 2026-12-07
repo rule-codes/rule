@@ -90,6 +90,7 @@ let package = Package(
         .target(
             name: "Source Measurement",
             dependencies: [
+                .target(name: "Rule Model"),
                 .product(name: "Source", package: "source"),
                 .product(name: "Diagnostic", package: "diagnostic"),
                 .product(name: "JSON", package: "json"),

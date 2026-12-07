@@ -165,10 +165,10 @@ internal func structurePathNamesFile(_ dotted: Swift::String) -> Swift::Bool {
     return !name.isEmpty && !name.contains(where: \.isWhitespace)
 }
 
-/// Whether a file can be made at `target`: no other file of the package is there, also when letter case is ignored,
-/// and no other file of the same target has its name, which one module cannot hold twice.
 // swift-linter:disable:next raw concept
 // REASON: package-relative paths as the index keys them, compared whole and by component; Path adds a parse that can fail and its own separator.
+/// Whether a file can be made at `target`: no other file of the package is there, also when letter case is ignored,
+/// and no other file of the same target has its name, which one module cannot hold twice.
 internal func structurePathIsFree(
     _ target: Swift::String,
     besides own: Swift::String,

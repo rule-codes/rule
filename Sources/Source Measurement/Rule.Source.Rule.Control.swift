@@ -1,3 +1,3 @@
-extension Source.Rule {
+extension Rule.Source.Rule {
     public enum Control {}
 }

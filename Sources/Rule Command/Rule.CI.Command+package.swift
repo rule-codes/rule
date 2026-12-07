@@ -34,7 +34,7 @@ extension Rule.CI.Command {
             refuse("package validate could not read root")
         }
         var refused = false
-        for finding in Rule.Repository.Policy.BranchPin.findings(
+        for finding in Rule.Repository.Policy.Branch.findings(
             in: manifest.dependencies,
             organizations: [Rule.organization]
         ) {
@@ -62,32 +62,38 @@ extension Rule.CI.Command {
             }
         }
 
-        let evaluation: Package.Manifest.Evaluation
-        do {
-            evaluation = try Package.Manager().evaluation(at: File.Directory(validating: root))
+        let directory: File.Directory
+        do throws(File.Path.Error) {
+            directory = try File.Directory(validating: root)
         } catch {
             refuse("package validate could not evaluate manifest: \(error)")
         }
-        for finding in Rule.Repository.Policy.TestSupport.findings(in: evaluation) {
+        let evaluation: Package.Manifest.Evaluation
+        do throws(Package.Manager.Error) {
+            evaluation = try Package.Manager().evaluation(at: directory)
+        } catch {
+            refuse("package validate could not evaluate manifest: \(error)")
+        }
+        for finding in Rule.Repository.Policy.Support.findings(in: evaluation) {
             print(
                 "\(repository)\tTEST-SUPPORT-INTEGRITY\t\(finding.target) depends on "
                     + "non-support product or target \(finding.dependency)"
             )
         }
 
-        do throws(Rule.Repository.Policy.BrokenSymlink.Error) {
-            for finding in try Rule.Repository.Policy.BrokenSymlink.findings(at: root) {
+        do throws(Rule.Repository.Policy.Symlink.Error) {
+            for finding in try Rule.Repository.Policy.Symlink.findings(at: root) {
                 print("\(repository)\tBROKEN-SYMLINK\t\(finding.path)")
             }
         } catch {
             refuse("package validate could not evaluate symbolic links: \(error)")
         }
 
-        do throws(Rule.CI.Validation.EnvironmentDefect) {
+        do throws(Rule.CI.Validation.Defect) {
             let tracked = try Rule.CI.Validation.Index.paths(in: root)
-            for path in Rule.Repository.Policy.ToolState.findings(in: tracked) {
+            for path in Rule.Repository.Policy.Tooling.findings(in: tracked) {
                 refused = true
-                print("\(repository)\tTOOL-STATE-001\t\(Rule.Repository.Policy.ToolState.message(path))")
+                print("\(repository)\tTOOL-STATE-001\t\(Rule.Repository.Policy.Tooling.message(path))")
             }
             for path in Rule.Repository.Policy.Prose.findings(in: tracked, repository: repository) {
                 print("\(repository)\tPROSE-001\t\(Rule.Repository.Policy.Prose.message(path))")
@@ -103,7 +109,7 @@ extension Rule.CI.Command {
 
     /// Prints each README finding, and says whether there were any.
     private static func readmeFindings(repository: GitHub::GitHub.Repository.Slug, root: Swift.String) -> Swift.Bool {
-        do throws(Rule.CI.Validation.EnvironmentDefect) {
+        do throws(Rule.CI.Validation.Defect) {
             let subject = Rule.CI.Validation.Subject(repository: repository, root: root)
             let findings = try Rule.CI.Validation.Readme().findings(in: subject)
             for finding in findings { print(finding.tsv) }

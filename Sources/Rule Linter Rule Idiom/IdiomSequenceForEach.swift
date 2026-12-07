@@ -42,7 +42,7 @@ extension Lint.Rule {
             return visitor.matches
         },
         repair: { source in
-            guard let rewritten = IdiomSequenceForEach.rewritten(source.tree.description) else { return .unchanged }
+            guard let rewritten = Idiom.ForEach.rewritten(source.tree.description) else { return .unchanged }
             return .edits([.rewrite(path: source.path, contents: rewritten)])
         }
     )
@@ -118,7 +118,7 @@ internal final class IdiomSequenceForEachVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: CodeBlockItemSyntax) -> SyntaxVisitorContinueKind {
-        guard case .expr(let expression) = node.item, IdiomSequenceForEach.loop(for: expression) != nil else {
+        guard case .expr(let expression) = node.item, Idiom.ForEach.loop(for: expression) != nil else {
             return .visitChildren
         }
         let location = converter.location(for: expression.positionAfterSkippingLeadingTrivia)
@@ -148,9 +148,11 @@ internal final class IdiomSequenceForEachVisitor: SyntaxVisitor {
 /// parse: a receiver that is not certainly a standard sequence, an optional chain, `await`, a capture list or typed
 /// parameters, `$1`, a `return` with a value or inside a loop of the closure, or a `swift-format-ignore` comment
 /// before it. A file that says a program writes it is not touched.
-internal enum IdiomSequenceForEach {}
+extension Idiom {
+    internal enum ForEach {}
+}
 
-extension IdiomSequenceForEach {
+extension Idiom.ForEach {
     /// `text` with each such call rewritten, or `nil` when no call is or the result would not parse.
     static func rewritten(_ text: Swift::String) -> Swift::String? {
         guard !text.hasPrefix("// swift-format-ignore-file") else { return nil }
@@ -165,14 +167,14 @@ extension IdiomSequenceForEach {
     }
 }
 
-extension IdiomSequenceForEach {
+extension Idiom.ForEach {
     private final class Rewriter: SyntaxRewriter {
         var changed = false
 
         override func visit(_ node: CodeBlockItemSyntax) -> CodeBlockItemSyntax {
             let visited = super.visit(node)
             guard case .expr(let expression) = visited.item,
-                let loop = IdiomSequenceForEach.loop(for: expression)
+                let loop = Idiom.ForEach.loop(for: expression)
             else { return visited }
             changed = true
             return visited.with(\.item, .stmt(StmtSyntax(loop)))
@@ -272,7 +274,7 @@ extension IdiomSequenceForEach {
     }
 }
 
-extension IdiomSequenceForEach {
+extension Idiom.ForEach {
     /// Whether a function call or a subscript is in the syntax.
     private final class Calls: SyntaxVisitor {
         var seen = false

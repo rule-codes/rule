@@ -1,9 +1,9 @@
-extension Source {
-    public enum SourceSet {}
+extension Rule.Source {
+    public enum Files {}
 }
 
-extension Source.SourceSet {
-    public static func digest(_ files: [Source.Repair.Staged.File]) -> Digest {
+extension Rule.Source.Files {
+    public static func digest(_ files: [Rule_Model::Rule.Source.Repair.Staged.File]) -> Digest {
         var bytes: [Byte] = []
         for file in files.sorted(by: { $0.path < $1.path }) {
             bytes.append(contentsOf: file.path.utf8.map(Byte.init(_:)))

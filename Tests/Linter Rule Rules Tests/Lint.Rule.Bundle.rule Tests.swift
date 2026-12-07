@@ -206,13 +206,13 @@ private let deliberateExclusions: Swift::Set<Swift::String> = [
     "phantom generic error in typed throws",
 ]
 
-@Suite
-struct `Lint Rule Bundle rule Tests` {
-    @Suite struct Unit {}
-    @Suite struct `Edge Case` {}
-    @Suite struct Integration {}
-    @Suite struct `Composition` {}
-    @Suite struct `Id integrity` {}
+extension Lint.Rule.Bundle {
+    @Suite
+    struct Test {
+        @Suite struct Unit {}
+        @Suite struct `Edge Case` {}
+        @Suite struct Integration {}
+    }
 }
 
 /// `Lint.Rule.Bundle.rule` is `Lint.Rule.Bundle.universal + [...]` —
@@ -231,7 +231,7 @@ private func ruleContributedEnabledIDs() -> Swift::Set<Swift::String> {
     return enabledIDs.subtracting(universalIDs)
 }
 
-extension `Lint Rule Bundle rule Tests`.`Composition` {
+extension Lint.Rule.Bundle.Test.Unit {
     @Test
     func `every declared rule is either enabled in the bundle or a deliberate exclusion`() {
         let accountedFor = ruleContributedEnabledIDs().union(deliberateExclusions)
@@ -268,7 +268,7 @@ extension `Lint Rule Bundle rule Tests`.`Composition` {
     }
 }
 
-extension `Lint Rule Bundle rule Tests`.`Id integrity` {
+extension Lint.Rule.Bundle.Test.Unit {
     @Test
     func `rule bundle rule ids are unique`() {
         let ids = Lint.Rule.Bundle.rule.map(\.rule.id.underlying)
@@ -293,7 +293,7 @@ extension `Lint Rule Bundle rule Tests`.`Id integrity` {
     }
 }
 
-extension `Lint Rule Bundle rule Tests`.`Composition` {
+extension Lint.Rule.Bundle.Test.Unit {
     @Test
     func `every control declares the applicability its rule observes`() {
         for entry in Lint.Rule.Bundle.rule {
@@ -337,8 +337,7 @@ extension `Lint Rule Bundle rule Tests`.`Composition` {
     }
 }
 
-extension `Lint Rule Bundle rule Tests` {
-    @Suite struct `Severity` {}
+extension Lint.Rule.Bundle.Test {
 
     static func effectiveSeverity(of id: Swift::String) -> Diagnostic.Severity? {
         Lint.Rule.Bundle.rule
@@ -347,7 +346,7 @@ extension `Lint Rule Bundle rule Tests` {
     }
 }
 
-extension `Lint Rule Bundle rule Tests`.`Severity` {
+extension Lint.Rule.Bundle.Test.Unit {
     @Test(arguments: [
         "architecture namespace shape",
         "binary serializable uint8 witness",
@@ -374,17 +373,17 @@ extension `Lint Rule Bundle rule Tests`.`Severity` {
         "xctest import",
     ])
     func `rules graduated after two clean fleet measurements are errors`(id: Swift::String) {
-        #expect(`Lint Rule Bundle rule Tests`.effectiveSeverity(of: id) == .error)
+        #expect(Lint.Rule.Bundle.Test.effectiveSeverity(of: id) == .error)
     }
 
     @Test(arguments: ["raw value access", "string utf8 scanning", "unchecked call site"])
     func `rules whose findings the code meets are errors`(id: Swift::String) {
-        #expect(`Lint Rule Bundle rule Tests`.effectiveSeverity(of: id) == .error)
+        #expect(Lint.Rule.Bundle.Test.effectiveSeverity(of: id) == .error)
     }
 
     @Test
     func `lifecycle typealias review stays a note`() {
-        #expect(`Lint Rule Bundle rule Tests`.effectiveSeverity(of: "lifecycle typealias review") == .note)
+        #expect(Lint.Rule.Bundle.Test.effectiveSeverity(of: "lifecycle typealias review") == .note)
     }
 }
 
@@ -396,11 +395,10 @@ extension Lint.Source.Index {
 
 // A rule whose message tells the author to suppress a site with `swift-linter:disable:next` sanctions that directive:
 // with the default policy the linter ignores it and the finding stays (swift-institute/institute#285).
-extension `Lint Rule Bundle rule Tests` {
-    @Suite struct `Suppression` {}
+extension Lint.Rule.Bundle.Test {
 }
 
-extension `Lint Rule Bundle rule Tests`.`Suppression` {
+extension Lint.Rule.Bundle.Test.Unit {
     @Test(arguments: [
         "zero or one literal",
         "count minus one",

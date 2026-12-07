@@ -1,4 +1,4 @@
-extension Source.Subject: JSON.Serializable {
+extension Rule.Source.Subject: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         [
             "identity": value.identity.json,
@@ -20,7 +20,7 @@ extension Source.Subject: JSON.Serializable {
         return try Self(
             identity: Swift.String(json: identity),
             root: Swift.String(json: root),
-            artifacts: [Source.Artifact](json: artifacts)
+            artifacts: [Rule_Model::Rule.Source.Artifact](json: artifacts)
         )
     }
 }

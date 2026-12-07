@@ -1,13 +1,13 @@
-extension Source.Report.Commitment {
+extension Rule.Source.Report.Commitment {
     public struct PredicateRequirement: Equatable, Sendable, JSON.Serializable {
         public let subject: Swift.String
         public let artifacts: [Swift.String]
-        public let predicates: [Source.Rule.ID]
+        public let predicates: [Rule_Model::Rule.Source.Rule.ID]
 
         public init(
             subject: Swift.String,
             artifacts: [Swift.String],
-            predicates: [Source.Rule.ID]
+            predicates: [Rule_Model::Rule.Source.Rule.ID]
         ) {
             self.subject = subject
             self.artifacts = artifacts.sorted()
@@ -33,7 +33,7 @@ extension Source.Report.Commitment {
             return try .init(
                 subject: Swift.String(json: subject),
                 artifacts: [Swift.String](json: artifacts),
-                predicates: [Source.Rule.ID](json: predicates)
+                predicates: [Rule_Model::Rule.Source.Rule.ID](json: predicates)
             )
         }
     }

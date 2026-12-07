@@ -9,7 +9,7 @@ import Testing
 @Test
 func `Package source subject binds the exact clean revision`() throws {
     let fixture = try sourcePackageFixture()
-    defer { try? MainFixtureFiles.remove(fixture.root) }
+    defer { try? Fixture.remove(fixture.root) }
 
     let subject = try Rule.Source.Workspace.subject(
         repository: .init(owner: "swift-standards", name: "swift-example"),
@@ -23,7 +23,7 @@ func `Package source subject binds the exact clean revision`() throws {
 @Test
 func `Package source subject refuses a claimed revision that is not HEAD`() throws {
     let fixture = try sourcePackageFixture()
-    defer { try? MainFixtureFiles.remove(fixture.root) }
+    defer { try? Fixture.remove(fixture.root) }
 
     #expect(throws: Rule.Error.self) {
         _ = try Rule.Source.Workspace.subject(
@@ -37,8 +37,8 @@ func `Package source subject refuses a claimed revision that is not HEAD`() thro
 @Test
 func `Package source subject refuses changes outside the claimed revision`() throws {
     let fixture = try sourcePackageFixture()
-    defer { try? MainFixtureFiles.remove(fixture.root) }
-    try MainFixtureFiles.write("// changed\n", toURLPath: MainFixtureFiles.join(fixture.root, "Package.swift"))
+    defer { try? Fixture.remove(fixture.root) }
+    try Fixture.write("// changed\n", toURLPath: Fixture.join(fixture.root, "Package.swift"))
 
     #expect(throws: Rule.Error.self) {
         _ = try Rule.Source.Workspace.subject(
@@ -49,22 +49,22 @@ func `Package source subject refuses changes outside the claimed revision`() thr
     }
 }
 
-private func sourcePackageFixture() throws -> (root: Swift.String, revision: Swift.String) {
-    let rootName = MainFixtureFiles.uniqueName()
-    let root = MainFixtureFiles.temporaryPath(rootName)
-    try MainFixtureFiles.createDirectory(MainFixtureFiles.join(root, "Sources"))
-    try MainFixtureFiles.write("// swift-tools-version: 6.4\n", toURLPath: MainFixtureFiles.join(root, "Package.swift"))
-    try MainFixtureFiles.write("public enum Example {}\n", toURLPath: MainFixtureFiles.join(root, "Sources/Example.swift"))
-    let git = Git.Client()
-    let directory = try File.Path(root)
-    try git.initialize(at: directory, worktree: false ? .omitted : .created)
-    try sourceGit(["config", "user.email", "workspace@swift.institute"], temporaryName: rootName)
-    try sourceGit(["config", "user.name", "Rule Tests"], temporaryName: rootName)
-    try sourceGit(["add", "Package.swift", "Sources/Example.swift"], temporaryName: rootName)
-    try sourceGit(["commit", "-m", "Fixture package"], temporaryName: rootName)
-    return (root, try git.head(at: directory).rawValue)
-}
-
-private func sourceGit(_ arguments: [Swift.String], temporaryName: Swift.String) throws {
-    try MainFixtureFiles.gitRequiringSuccess(arguments, inTemporary: temporaryName)
+private func sourcePackageFixture() throws(Fixture.Fault) -> (root: Swift.String, revision: Swift.String) {
+    do {
+        let rootName = Fixture.uniqueName()
+        let root = Fixture.temporaryPath(rootName)
+        try Fixture.createDirectory(Fixture.join(root, "Sources"))
+        try Fixture.write("// swift-tools-version: 6.4\n", toURLPath: Fixture.join(root, "Package.swift"))
+        try Fixture.write("public enum Example {}\n", toURLPath: Fixture.join(root, "Sources/Example.swift"))
+        let git = Git.Client()
+        let directory = try File.Path(root)
+        try git.initialize(at: directory, worktree: false ? .omitted : .created)
+        try Fixture.gitRequiringSuccess(["config", "user.email", "workspace@swift.institute"], inTemporary: rootName)
+        try Fixture.gitRequiringSuccess(["config", "user.name", "Rule Tests"], inTemporary: rootName)
+        try Fixture.gitRequiringSuccess(["add", "Package.swift", "Sources/Example.swift"], inTemporary: rootName)
+        try Fixture.gitRequiringSuccess(["commit", "-m", "Fixture package"], inTemporary: rootName)
+        return (root, try git.head(at: directory).rawValue)
+    } catch {
+        throw Fixture.Fault(error)
+    }
 }

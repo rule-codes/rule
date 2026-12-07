@@ -1,7 +1,7 @@
 public import Package_Manager
 public import Rule_Model
 
-extension Rule.Repository.Policy.BranchPin {
+extension Rule.Repository.Policy.Branch {
     public struct Finding: Swift.Sendable, Swift.Hashable {
         public let document: Swift.String
         public let url: Package.Manifest.Dependency.Location

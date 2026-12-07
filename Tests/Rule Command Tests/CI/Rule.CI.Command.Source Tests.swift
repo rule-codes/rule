@@ -135,31 +135,31 @@ func `CI source exit policy fails only strict runs with error findings`() {
 /// `errors(in:)` classify it.
 private enum PolicyReport {
     static let digest = String(repeating: "0", count: 64)
-    static let engine = Source.Engine.ID("swift-format")
-    static let rule = Source.Rule.ID(engine: engine, token: "AlwaysUseLowerCamelCase")
-    static let predicate = Source.Rule.ID(engine: engine, token: "PolicyIdentity")
+    static let engine = Rule.Source.Engine.ID("swift-format")
+    static let rule = Rule.Source.Rule.ID(engine: engine, token: "AlwaysUseLowerCamelCase")
+    static let predicate = Rule.Source.Rule.ID(engine: engine, token: "PolicyIdentity")
     static let root = "/work/swift-iso-639"
     static let path = "Sources/ISO639.swift"
     static let file = root + "/" + path
     static let control = "fixture-control"
-    static let reason = Source.Reason(code: "fixture", detail: "fixture finding")
-    static let artifact = Source.Artifact(
+    static let reason = Rule.Source.Reason(code: "fixture", detail: "fixture finding")
+    static let artifact = Rule.Source.Artifact(
         path: path,
         kind: .swift,
         purpose: .governedSource,
         provenance: .authored,
         digest: .init(digest)
     )
-    static let subject = Source.Subject(
+    static let subject = Rule.Source.Subject(
         identity: "swift-standards/swift-iso-639",
         root: root,
         artifacts: [artifact]
     )
-    static let identity = Source.Artifact.Identity(
+    static let identity = Rule.Source.Artifact.Identity(
         digest: .init(digest),
         schema: .init("swift-format")
     )
-    static let commitment = Source.Report.Commitment(
+    static let commitment = Rule.Source.Report.Commitment(
         subjects: [subject],
         engines: [.init(id: engine, artifactKinds: [.swift])],
         rules: [.init(id: rule, controls: [control]), .init(id: predicate, controls: [])],
@@ -168,7 +168,7 @@ private enum PolicyReport {
         predicateRequirements: [.init(subject: subject.identity, artifacts: [path], predicates: [predicate])]
     )
 
-    static func finding(_ severity: Diagnostic.Severity, line: Int = 1) -> Source.Finding {
+    static func finding(_ severity: Diagnostic.Severity, line: Int = 1) -> Rule.Source.Finding {
         .init(
             rule: rule,
             diagnostic: .init(
@@ -182,13 +182,13 @@ private enum PolicyReport {
     }
 
     static func report(
-        findings: [Source.Finding] = [],
+        findings: [Rule.Source.Finding] = [],
         artifactFinding: Bool = false,
         controlFinding: Bool = false,
         transportsControl: Bool = true,
-        unmeasured: [Source.Reason]? = nil
-    ) -> Source.Report {
-        let controlEvidence = Source.Rule.Control.Evidence(
+        unmeasured: [Rule.Source.Reason]? = nil
+    ) -> Rule.Source.Report {
+        let controlEvidence = Rule.Source.Rule.Control.Evidence(
             identity: control,
             rule: rule,
             expectation: .clean,
@@ -236,7 +236,7 @@ private enum PolicyReport {
 @Test
 func `CI source exit policy classifies complete real reports per evidence channel`() throws {
     typealias Policy = Rule.CI.Command.Source.Policy
-    let cases: [(report: Source.Report, status: Source.Report.Status, strict: Int32)] = [
+    let cases: [(report: Rule.Source.Report, status: Rule.Source.Report.Status, strict: Int32)] = [
         (PolicyReport.report(), .clean, 0),
         (PolicyReport.report(findings: [PolicyReport.finding(.warning)]), .findings, 0),
         (PolicyReport.report(findings: [PolicyReport.finding(.error)]), .findings, 1),
@@ -245,8 +245,8 @@ func `CI source exit policy classifies complete real reports per evidence channe
     ]
 
     for (report, expected, strict) in cases {
-        _ = try Source.Report.Complete(report, expected: report.commitment)
-        let status = Source.Report.Status(report, expected: report.commitment)
+        _ = try Rule.Source.Report.Complete(report, expected: report.commitment)
+        let status = Rule.Source.Report.Status(report, expected: report.commitment)
         let errors = report.errors
 
         #expect(status == expected)
@@ -263,10 +263,10 @@ func `CI source exit policy classifies complete real reports per evidence channe
 func `CI source exit policy keeps an incomplete real report at two under both policies`() {
     typealias Policy = Rule.CI.Command.Source.Policy
     let report = PolicyReport.report(findings: [PolicyReport.finding(.error)], transportsControl: false)
-    let status = Source.Report.Status(report, expected: report.commitment)
+    let status = Rule.Source.Report.Status(report, expected: report.commitment)
 
-    #expect(throws: Source.Report.Complete.Error.self) {
-        _ = try Source.Report.Complete(report, expected: report.commitment)
+    #expect(throws: Rule.Source.Report.Complete.Error.self) {
+        _ = try Rule.Source.Report.Complete(report, expected: report.commitment)
     }
     #expect(status == .unmeasured)
     #expect(report.errors)
@@ -304,7 +304,7 @@ func `CI source summary keeps an incomplete report unmeasured with its reason`()
 @Test
 func `CI source summary names an unmeasured engine and its reason`() {
     let report = PolicyReport.report(
-        unmeasured: [Source.Reason(code: "malformed-output", detail: "Package.swift:83:23: expected value")]
+        unmeasured: [Rule.Source.Reason(code: "malformed-output", detail: "Package.swift:83:23: expected value")]
     )
     let lines = Rule.CI.Command.Source.summary(report, exitCode: 2)
 
@@ -420,7 +420,7 @@ func `artifact and control findings are errors of their own`() {
 @Test
 func `an incomplete report says so, never that CI would pass`() {
     let report = PolicyReport.report(
-        unmeasured: [Source.Reason(code: "malformed-output", detail: "Package.swift:83:23: expected value")]
+        unmeasured: [Rule.Source.Reason(code: "malformed-output", detail: "Package.swift:83:23: expected value")]
     )
     let lines = Rule.Application.Lint.lines(
         report,

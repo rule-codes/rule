@@ -1,6 +1,6 @@
-extension Source.Report {
+extension Rule.Source.Report {
     public struct Commitment: Equatable, Sendable, JSON.Serializable {
-        public let subjects: [Source.Subject]
+        public let subjects: [Rule_Model::Rule.Source.Subject]
         public let engines: [Engine]
         public let rules: [Rule]
         public let requirements: [Requirement]
@@ -8,7 +8,7 @@ extension Source.Report {
         public let predicateRequirements: [PredicateRequirement]
 
         public init(
-            subjects: [Source.Subject],
+            subjects: [Rule_Model::Rule.Source.Subject],
             engines: [Engine],
             rules: [Rule],
             requirements: [Requirement],
@@ -59,7 +59,7 @@ extension Source.Report {
                 return value
             }
             return try Self(
-                subjects: [Source.Subject](json: required("subjects")),
+                subjects: [Rule_Model::Rule.Source.Subject](json: required("subjects")),
                 engines: [Engine](json: required("engines")),
                 rules: [Rule](json: required("rules")),
                 requirements: [Requirement](json: required("requirements")),

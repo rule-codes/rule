@@ -138,10 +138,11 @@ internal func idiomExistentialParameterIsObjectiveCProtocol(_ constraint: Swift:
     }
 }
 
-internal enum IdiomExistentialParameterCodableWitness {
+extension Idiom {
+    internal enum Witness {}
 }
 
-extension IdiomExistentialParameterCodableWitness {
+extension Idiom.Witness {
     static func matches(_ parameter: FunctionParameterSyntax, index: Lint.Source.Index) -> Bool {
         guard let list = parameter.parent?.as(FunctionParameterListSyntax.self), list.count == 1,
             let signature = list.parent?.parent?.as(FunctionSignatureSyntax.self),

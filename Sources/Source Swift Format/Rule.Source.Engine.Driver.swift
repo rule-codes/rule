@@ -1,6 +1,6 @@
-extension Source.Engine.Driver {
-    public static func swiftFormat(process: Source.Engine.Process) -> Self {
-        let id = Source.Engine.ID("swift-format")
+extension Rule.Source.Engine.Driver {
+    public static func swiftFormat(process: Rule_Model::Rule.Source.Engine.Process) -> Self {
+        let id = Rule_Model::Rule.Source.Engine.ID("swift-format")
         return Self(
             id: id,
             measure: { subject, profile in
@@ -11,7 +11,7 @@ extension Source.Engine.Driver {
                     subject.root,
                     profile.environment
                 )
-                return Source.Measurement.swiftFormat(
+                return Rule_Model::Rule.Source.Measurement.swiftFormat(
                     engine: id,
                     subject: subject,
                     rules: profile.rules,
@@ -28,7 +28,7 @@ extension Source.Engine.Driver {
                     subject.root,
                     profile.environment
                 )
-                let measurement = Source.Measurement.swiftFormat(
+                let measurement = Rule_Model::Rule.Source.Measurement.swiftFormat(
                     engine: id,
                     subject: subject,
                     rules: profile.rules,
@@ -39,8 +39,8 @@ extension Source.Engine.Driver {
                 guard case .findings(let findings) = measurement.verdict else {
                     return .init(edits: [])
                 }
-                var edits: [Source.Repair.Proposal.Edit] = []
-                var refusals: [Source.Reason] = []
+                var edits: [Rule_Model::Rule.Source.Repair.Proposal.Edit] = []
+                var refusals: [Rule_Model::Rule.Source.Reason] = []
                 for file in Set(findings.compactMap(\.diagnostic.location.file.path)).sorted() {
                     let repair = await process.run(
                         profile.executable,
@@ -80,7 +80,7 @@ extension Source.Engine.Driver {
     }
 }
 
-internal func sourceSwiftFormatFiles(_ subject: Source.Subject) -> [Swift.String] {
+internal func sourceSwiftFormatFiles(_ subject: Rule_Model::Rule.Source.Subject) -> [Swift.String] {
     subject.paths(of: .swift).map { file in
         if file.hasPrefix("/") { return file }
         if subject.root.hasSuffix("/") { return subject.root + file }

@@ -44,7 +44,8 @@ internal func manifestTargetTraitGate(
     in graph: ManifestGraph,
     checkout: Swift::String
 ) -> Swift::Set<Swift::String> {
-    guard let directory = try? File.Directory(validating: checkout + "/" + target.directory) else { return [] }
+    let directory: File.Directory
+    do { directory = try File.Directory(validating: checkout + "/" + target.directory) } catch { return [] }
     var gates: Swift::Set<Swift::String>?
     for path in Lint.Scope.File.sources(under: directory) {
         guard let text = Lint.Scope.File.text(at: Swift::String(path.map { $0 == "\\" ? "/" : $0 })) else { return [] }

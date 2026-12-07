@@ -1,4 +1,4 @@
-extension Source {
+extension Rule.Source {
     public struct Subject: Hashable, Sendable {
         public let identity: Swift.String
         public let root: Swift.String

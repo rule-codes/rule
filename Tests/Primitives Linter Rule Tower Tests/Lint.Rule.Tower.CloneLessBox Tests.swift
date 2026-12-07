@@ -12,7 +12,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct Negative {}
     }
 }
 
@@ -121,7 +120,7 @@ extension `Lint.Rule Tests`.`clone-less box Tests`.`Edge Case` {
     }
 }
 
-extension `Lint.Rule Tests`.`clone-less box Tests`.Negative {
+extension `Lint.Rule Tests`.`clone-less box Tests`.Unit {
     @Test
     func `the pinned pair is lawful — suppressed overload with an implicitly-Copyable twin`() {
         let findings = `Lint.Rule Tests`.`clone-less box Tests`.findings(

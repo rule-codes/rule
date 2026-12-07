@@ -177,13 +177,13 @@ extension Rule.CI.Command {
                 preparation: preparation
             )
             let bytes = measured.json.serialize(keys: true ? .sorted : .preserved)
-            let report: Source_Report::Source.Report
+            let report: Rule_Model::Rule.Source.Report
             do throws(JSON.Error) {
                 report = try .init(jsonString: bytes)
             } catch {
                 throw .configuration("source report serialization did not parse: \(error)")
             }
-            let status = Source_Report::Source.Report.Status(report, expected: report.commitment)
+            let status = Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment)
             var ratchet: (failing: [Swift.String], notes: [Swift.String]) = ([], [])
             if status != .unmeasured {
                 let measurer = Rule.Source.Application.measurer(of: preparation, bundle: bundle)
@@ -256,12 +256,12 @@ extension Rule.CI.Command.Source {
     }
 
     static func summary(
-        _ report: Source_Report::Source.Report,
+        _ report: Rule_Model::Rule.Source.Report,
         exitCode: Swift::Int32,
         limit: Swift::Int = 50
     ) -> [Swift::String] {
         var lines: [Swift::String] = []
-        switch Source_Report::Source.Report.Status(report, expected: report.commitment) {
+        switch Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment) {
         case .clean:
             lines.append("rule codes ci source: clean (exit \(exitCode))")
 
@@ -270,8 +270,8 @@ extension Rule.CI.Command.Source {
 
         case .unmeasured:
             lines.append("rule codes ci source: UNMEASURED, the report is incomplete (exit \(exitCode))")
-            do throws(Source_Report::Source.Report.Complete.Error) {
-                _ = try Source_Report::Source.Report.Complete(report, expected: report.commitment)
+            do throws(Rule_Model::Rule.Source.Report.Complete.Error) {
+                _ = try Rule_Model::Rule.Source.Report.Complete(report, expected: report.commitment)
             } catch {
                 lines.append("unmeasured: incomplete report: \(error)")
             }

@@ -12,7 +12,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct `Detection scope` {}
     }
 }
 
@@ -288,7 +287,7 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.`Edge Case` {
 // The Python's detection scope is `Sources/**/Lint.Rule.*.*.swift` — the
 // rule.codes' linter-rule authoring sites only. Controlled in both
 // directions.
-extension `Lint.Rule Tests`.`diagnostic message format Tests`.`Detection scope` {
+extension `Lint.Rule Tests`.`diagnostic message format Tests`.Unit {
     private static let malformed = `Lint.Rule Tests`.`diagnostic message format Tests`.declaration(
         message: "no format here"
     )

@@ -12,7 +12,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct Negative {}
     }
 }
 
@@ -33,7 +32,7 @@ extension `Lint.Rule Tests`.`foundation integration leaf target Tests` {
     }
 }
 
-extension `Lint.Rule Tests`.`foundation integration leaf target Tests`.Negative {
+extension `Lint.Rule Tests`.`foundation integration leaf target Tests`.Unit {
     @Test
     func `sanctioned shape - own leaf product, no incoming edge - is NOT flagged`() {
         // Reference sanctioned shape: swift-structured-queries'

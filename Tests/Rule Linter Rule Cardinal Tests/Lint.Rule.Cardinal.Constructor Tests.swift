@@ -14,7 +14,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct `Negative` {}
     }
 }
 
@@ -126,7 +125,7 @@ extension `Lint.Rule Tests`.`zero or one literal Tests`.Unit {
     }
 }
 
-extension `Lint.Rule Tests`.`zero or one literal Tests`.Negative {
+extension `Lint.Rule Tests`.`zero or one literal Tests`.Unit {
     @Test
     func `Cardinal(2) is NOT flagged`() {
         let findings = `Lint.Rule Tests`.`zero or one literal Tests`.findings(in: "let c = Cardinal(2)")

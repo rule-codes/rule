@@ -1,4 +1,4 @@
-extension Source.Artifact.Purpose.Control {
+extension Rule.Source.Artifact.Purpose.Control {
     public enum Expectation: Hashable, Sendable, JSON.Serializable {
         case clean
         case findings(Swift.Int)

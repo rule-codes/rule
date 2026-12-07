@@ -5,7 +5,7 @@ public import Rule_Model
 public import Rule_Source_Policy
 internal import Rule_Source_Profile
 import Rule_Source_Workspace
-public import Source_Execution
+import Source_Execution
 import Source_Linter
 public import Source_Measurement
 internal import Source_Profile
@@ -26,13 +26,13 @@ extension Rule.Source.Application {
     }
 
     public func measure(
-        subject: Source_Measurement::Source.Subject,
+        subject: Rule_Model::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
-        engines: Set<Source_Measurement::Source.Engine.ID>? = nil,
+        engines: Set<Rule_Model::Rule.Source.Engine.ID>? = nil,
         jobs: Swift.Int? = nil,
         preparation: Rule.Source.Preparation
-    ) async throws(Rule.Error) -> Source_Report::Source.Report {
-        let scope: Source_Report::Source.Report.Scope = engines == nil ? .workspace : .partial
+    ) async throws(Rule.Error) -> Rule_Model::Rule.Source.Report {
+        let scope: Rule_Model::Rule.Source.Report.Scope = engines == nil ? .workspace : .partial
         guard preparation.binding == .package(subject.binding) else {
             return Self.unmeasuredReport(
                 scope: scope,
@@ -50,20 +50,20 @@ extension Rule.Source.Application {
     }
 
     private func measure(
-        entries: [(bundle: Rule.Source.Bundle, subject: Source_Measurement::Source.Subject)],
-        scope: Source_Report::Source.Report.Scope,
-        engines: Set<Source_Measurement::Source.Engine.ID>?,
+        entries: [(bundle: Rule.Source.Bundle, subject: Rule_Model::Rule.Source.Subject)],
+        scope: Rule_Model::Rule.Source.Report.Scope,
+        engines: Set<Rule_Model::Rule.Source.Engine.ID>?,
         jobs: Swift.Int?,
-        references: [Source_Measurement::Source.Reason],
+        references: [Rule_Model::Rule.Source.Reason],
         preparation: Rule.Source.Preparation
-    ) async throws(Rule.Error) -> Source_Report::Source.Report {
+    ) async throws(Rule.Error) -> Rule_Model::Rule.Source.Report {
         let policy = Rule.Source.Policy.current
         if let reason = Self.staleness(of: preparation) {
             return Self.unmeasuredReport(scope: scope, reason: reason)
         }
 
-        let execution: Source_Execution::Source.Execution
-        do throws(Source_Execution::Source.Execution.Error) {
+        let execution: Rule_Model::Rule.Source.Execution
+        do throws(Rule_Model::Rule.Source.Execution.Error) {
             execution = try .init(process: process, generated: { Self.generated(in: $0) })
         } catch {
             throw .configuration("cannot register source engines: \(error)")
@@ -71,14 +71,13 @@ extension Rule.Source.Application {
         var subjects = entries.map(\.subject)
         let configuration = try Self.configuration(policy: policy, preparation: preparation)
         subjects.append(configuration.subject)
-        let owner = Rule.Source.Profile(policy: policy)
-        var requirements: [Source_Report::Source.Report.Commitment.Requirement] = []
+        var requirements: [Rule_Model::Rule.Source.Report.Commitment.Requirement] = []
         for entry in entries {
             let bundle = entry.bundle
             let artifacts = entry.subject.governed.paths(of: .swift)
             let linted = entry.subject.governed.linted(generated: Self.generated(in: entry.subject))
             for engine in policy.requiredEngines where engines?.contains(engine) ?? true {
-                let rules: [Source_Measurement::Source.Rule.ID]
+                let rules: [Rule_Model::Rule.Source.Rule.ID]
                 switch engine.token {
                 case "swift-format":
                     rules = [.init(engine: engine, token: "format")]
@@ -87,7 +86,7 @@ extension Rule.Source.Application {
                     rules = policy.swiftLintRules
 
                 case "swift-linter":
-                    rules = owner.rules(for: bundle)
+                    rules = bundle.rules
 
                 default:
                     rules = []
@@ -102,12 +101,12 @@ extension Rule.Source.Application {
                 )
             }
         }
-        let measuredBySubject: [[Source_Measurement::Source.Measurement]] = await Async.Fanout(
+        let measuredBySubject: [[Rule_Model::Rule.Source.Measurement]] = await Async.Fanout(
             jobs: jobs ?? 1
         ).map(entries) { entry in
             let subject = entry.subject
             let bundle = entry.bundle
-            let rules = Rule.Source.Profile(policy: policy).rules(for: bundle)
+            let rules = bundle.rules
             let linterConfiguration =
                 preparation.location(of: "\(bundle.rawValue)-source-linter-profile.json")
             let linterArtifact = policy.linter(bundle: bundle, rules: rules)
@@ -181,7 +180,7 @@ extension Rule.Source.Application {
                         )
                     }
                 }
-            let current: Source_Measurement::Source.Subject
+            let current: Rule_Model::Rule.Source.Subject
             do throws(Rule.Error) {
                 current = try Rule.Source.Workspace.subject(
                     identity: subject.identity,
@@ -225,14 +224,14 @@ extension Rule.Source.Application {
         let profileBytes = preparation.profiles.keys.sorted()
             .compactMap { preparation.profiles[$0]?.hex }
             .joined(separator: ":").utf8.map(Byte.init(_:))
-        let digest = Source_Profile::Source.Profile.Digest(NIST.FIPS.`180`.`4`.SHA256.digest(profileBytes).hex)
+        let digest = Rule_Model::Rule.Source.Profile.Digest(NIST.FIPS.`180`.`4`.SHA256.digest(profileBytes).hex)
         return .init(
             scope: scope,
             profile: digest,
             commitment: .init(
                 subjects: subjects,
                 engines: policy.requiredEngines.map {
-                    let controlPolicy: Source_Report::Source.Report.Commitment.Engine.ControlPolicy =
+                    let controlPolicy: Rule_Model::Rule.Source.Report.Commitment.Engine.Controls =
                         switch $0.token {
                         case "swift-format", "swiftlint":
                             .transitionalExternal
@@ -286,7 +285,7 @@ extension Rule.Source.Application {
     /// it before running any engine.
     public static func staleness(
         of preparation: Rule.Source.Preparation
-    ) -> Source_Measurement::Source.Reason? {
+    ) -> Rule_Model::Rule.Source.Reason? {
         let policy = Rule.Source.Policy.current
         guard preparation.policyRevision == policy.revision else {
             return .init(code: "stale-profile", detail: preparation.policyRevision)
@@ -320,9 +319,9 @@ extension Rule.Source.Application {
     }
 
     private static func unmeasuredReport(
-        scope: Source_Report::Source.Report.Scope,
-        reason: Source_Measurement::Source.Reason
-    ) -> Source_Report::Source.Report {
+        scope: Rule_Model::Rule.Source.Report.Scope,
+        reason: Rule_Model::Rule.Source.Reason
+    ) -> Rule_Model::Rule.Source.Report {
         .init(
             scope: scope,
             profile: .init("stale"),

@@ -3,10 +3,10 @@ public import Rule_Model
 
 extension Rule.Repository.Policy {
     /// Rule policy over source-control dependency branch facts.
-    public enum BranchPin {}
+    public enum Branch {}
 }
 
-extension Rule.Repository.Policy.BranchPin {
+extension Rule.Repository.Policy.Branch {
     public static func findings(
         in dependencies: [Package.Manifest.Dependency.Repository],
         organizations: Swift.Set<Swift.String>

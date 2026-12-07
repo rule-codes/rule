@@ -15,10 +15,21 @@ extension Rule.CI.Validation {
     /// reviewer could see. Their retired spellings are reproduced
     /// verbatim, and the differential gate is what proves the engines
     /// agree.
-    struct Pattern: @unchecked Sendable {
-        private let expression: Regex<AnyRegexOutput>
+    struct Pattern: Sendable {
+        private let pattern: String
+        private let anchorsMatchLines: Bool
+        private let dotMatchesNewlines: Bool
 
         init(_ pattern: String, anchorsMatchLines: Bool = false, dotMatchesNewlines: Bool = false) {
+            self.pattern = pattern
+            self.anchorsMatchLines = anchorsMatchLines
+            self.dotMatchesNewlines = dotMatchesNewlines
+            _ = expression
+        }
+
+        /// The compiled pattern. A `Regex` is not `Sendable`, so the pattern
+        /// keeps its text and compiles it where it is matched.
+        private var expression: Regex<AnyRegexOutput> {
             do {
                 var expression = try Regex(pattern)
                 if anchorsMatchLines {
@@ -27,9 +38,9 @@ extension Rule.CI.Validation {
                 if dotMatchesNewlines {
                     expression = expression.dotMatchesNewlines()
                 }
-                self.expression = expression
+                return expression
             } catch {
-                preconditionFailure("literal pattern does not compile: \(pattern): \(error)")
+                preconditionFailure("literal pattern does not compile: \(pattern)")
             }
         }
 

@@ -1,9 +1,9 @@
-extension Source.Artifact {
+extension Rule.Source.Artifact {
     public enum Kind: Swift.String, Hashable, Sendable, JSON.Serializable {
         case swift
         case configuration
 
-        public static func serialize(_ value: Self) -> JSON { value.rawValue.json }
+        public static func serialize(_ kind: Kind) -> JSON { kind.rawValue.json }
 
         public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
             let value = try Swift.String(json: json)
@@ -15,6 +15,6 @@ extension Source.Artifact {
     }
 }
 
-extension Source.Artifact.Kind: Comparable {
+extension Rule.Source.Artifact.Kind: Comparable {
     public static func < (lhs: Self, rhs: Self) -> Swift.Bool { lhs.rawValue < rhs.rawValue }
 }

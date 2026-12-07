@@ -1,4 +1,4 @@
-extension Source.Engine {
+extension Rule.Source.Engine {
     public struct ID: Hashable, Sendable, JSON.Serializable {
         public let token: Swift.String
 

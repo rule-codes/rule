@@ -1,4 +1,4 @@
-extension Source.Profile {
+extension Rule.Source.Profile {
     public struct Receipt: Equatable, Sendable, JSON.Serializable {
         public let profile: Digest
         public let tools: [Engine]

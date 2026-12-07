@@ -12,8 +12,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct `Evasion` {}
-        @Suite struct `Negative` {}
     }
 }
 
@@ -78,7 +76,7 @@ extension `Lint.Rule Tests`.`chained rawvalue access Tests`.Unit {
     }
 }
 
-extension `Lint.Rule Tests`.`chained rawvalue access Tests`.Evasion {
+extension `Lint.Rule Tests`.`chained rawvalue access Tests`.Unit {
     @Test
     func `Paren-wrapped (x.rawValue).foo is flagged`() {
         let findings = `Lint.Rule Tests`.`chained rawvalue access Tests`.findings(
@@ -123,7 +121,7 @@ extension `Lint.Rule Tests`.`chained rawvalue access Tests`.Evasion {
     }
 }
 
-extension `Lint.Rule Tests`.`chained rawvalue access Tests`.Negative {
+extension `Lint.Rule Tests`.`chained rawvalue access Tests`.Unit {
     @Test
     func `Bare x.rawValue (terminal access) is NOT flagged`() {
         let findings = `Lint.Rule Tests`.`chained rawvalue access Tests`.findings(in: "let n = x.rawValue")

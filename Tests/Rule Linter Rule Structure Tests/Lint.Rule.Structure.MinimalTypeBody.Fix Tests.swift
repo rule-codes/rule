@@ -13,8 +13,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct `Round Trip` {}
-        @Suite struct `Not Fixable` {}
     }
 }
 
@@ -67,7 +65,7 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests` {
     }
 }
 
-extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Round Trip` {
+extension `Lint.Rule Tests`.`minimal type body fix Tests`.Unit {
     @Test
     func `a method moves to a same-file extension`() {
         let source = """
@@ -198,7 +196,7 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Round Trip` {
     }
 }
 
-extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Round Trip` {
+extension `Lint.Rule Tests`.`minimal type body fix Tests`.Unit {
     /// The fix applied until it proposes nothing more, as `rule codes lint --fix` applies it round after round.
     static func settled(_ source: String) -> String {
         var current = source
@@ -347,7 +345,7 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Round Trip` {
     }
 }
 
-extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
+extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
     @Test
     func `an open class is not rewritten - a subclass may override its members`() {
         // A member declared in an extension cannot be overridden, and an
@@ -555,7 +553,7 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
     }
 }
 
-extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
+extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
     @Test
     func `a type nested in an extension declines when its members name the enclosing type's siblings`() {
         // In `extension Outer.Inner` a bare `Helper` is no longer looked up in `Outer`
@@ -573,7 +571,7 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
     }
 }
 
-extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Not Fixable` {
+extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
     @Test
     func `a member tracked to a toolchain issue stays in the body and is not reported`() {
         let source = """

@@ -51,7 +51,7 @@ internal let allocationAppendLoopMessage: Swift::String =
     + "loop, call `reserveCapacity` first, or build the array with `init(unsafeUninitializedCapacity:)` "
     + "or a fixed-size value."
 
-internal final class AllocationAppendLoopVisitor: AllocationVisitor {
+private final class AllocationAppendLoopVisitor: AllocationVisitor {
     init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
         super.init(
             source: source,

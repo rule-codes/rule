@@ -19,8 +19,8 @@ extension Rule.CI.Command.Source.Ratchet {
     static let engine = "swift-linter"
 
     /// The swift-linter findings in `report`, by rule.
-    static func counts(_ report: Source_Report::Source.Report) -> [Swift.String: Swift.Int] {
-        var findings: [Source_Report::Source.Finding] = []
+    static func counts(_ report: Rule_Model::Rule.Source.Report) -> [Swift.String: Swift.Int] {
+        var findings: [Rule_Model::Rule.Source.Finding] = []
         for measurement in report.measurements where measurement.engine.token == engine {
             guard case .findings(let measured) = measurement.verdict else { continue }
             findings += measured
@@ -30,7 +30,7 @@ extension Rule.CI.Command.Source.Ratchet {
 
     /// `findings` by rule, leaving out notes. A rule whose findings are notes surfaces a review prompt, which
     /// asks a person to look and says nothing is wrong, so it never counts.
-    static func counts(_ findings: [Source_Report::Source.Finding]) -> [Swift.String: Swift.Int] {
+    static func counts(_ findings: [Rule_Model::Rule.Source.Finding]) -> [Swift.String: Swift.Int] {
         var counts: [Swift.String: Swift.Int] = [:]
         for finding in findings where finding.diagnostic.severity != .note {
             counts[finding.rule.token, default: 0] += 1

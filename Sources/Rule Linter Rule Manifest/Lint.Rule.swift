@@ -1,3 +1,4 @@
+internal import Rule_Model
 public import Lint
 internal import Package
 internal import SwiftSyntax
@@ -571,7 +572,7 @@ extension Lint.Rule {
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            guard !source.index.documents.contains(Lint.Rule.Markdown.commercialLicense) else {
+            guard !source.index.documents.contains(Rule_Model::Rule.Markdown.commercialLicense) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured)
             }
             let finding = Diagnostic.Record(

@@ -6,20 +6,16 @@ import Testing
 
 @testable import Rule_Linter_Rule_Idiom
 
-@Suite
-struct `for loop in result builder Tests` {
-    @Suite struct Unit {}
-    @Suite struct `Edge Case` {}
-    @Suite struct Integration {}
-    @Suite struct `Positive Cases` {}
-    @Suite struct `Negative Cases` {}
-    @Suite struct `Callee Patterns` {}
-    @Suite struct `Edge Cases` {}
-    @Suite struct `Severity` {}
-    @Suite struct `Allowlist` {}
+extension `Lint.Rule Tests` {
+    @Suite
+    struct `for loop in result builder Tests` {
+        @Suite struct Unit {}
+        @Suite struct `Edge Case` {}
+        @Suite struct Integration {}
+    }
 }
 
-extension `for loop in result builder Tests` {
+extension `Lint.Rule Tests`.`for loop in result builder Tests` {
     static func findings(
         in source: Swift::String,
         rule: Lint.Rule = Lint.Rule.`for loop in result builder`,
@@ -31,7 +27,7 @@ extension `for loop in result builder Tests` {
     }
 }
 
-extension `for loop in result builder Tests`.`Positive Cases` {
+extension `Lint.Rule Tests`.`for loop in result builder Tests`.Unit {
     @Test
     func `Array with for-loop is flagged`() {
         let source = """
@@ -41,7 +37,7 @@ extension `for loop in result builder Tests`.`Positive Cases` {
                 }
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 1)
         if findings.count == 1 {
             #expect(findings[0].identifier == "for loop in result builder")
@@ -58,7 +54,7 @@ extension `for loop in result builder Tests`.`Positive Cases` {
                 }
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 
@@ -71,7 +67,7 @@ extension `for loop in result builder Tests`.`Positive Cases` {
                 }
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 
@@ -86,7 +82,7 @@ extension `for loop in result builder Tests`.`Positive Cases` {
                 }
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 
@@ -98,13 +94,13 @@ extension `for loop in result builder Tests`.`Positive Cases` {
                 for j in 10..<20 { j }
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
 
         #expect(findings.count == 1)
     }
 }
 
-extension `for loop in result builder Tests`.`Negative Cases` {
+extension `Lint.Rule Tests`.`for loop in result builder Tests`.Unit {
     @Test
     func `Array with Sequence overload is NOT flagged`() {
         let source = """
@@ -112,7 +108,7 @@ extension `for loop in result builder Tests`.`Negative Cases` {
                 0..<100
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
@@ -125,7 +121,7 @@ extension `for loop in result builder Tests`.`Negative Cases` {
                 3
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
@@ -137,7 +133,7 @@ extension `for loop in result builder Tests`.`Negative Cases` {
                 a.append(i)
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
@@ -150,7 +146,7 @@ extension `for loop in result builder Tests`.`Negative Cases` {
                 }
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
@@ -166,18 +162,18 @@ extension `for loop in result builder Tests`.`Negative Cases` {
                 }
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 }
 
-extension `for loop in result builder Tests`.`Callee Patterns` {
+extension `Lint.Rule Tests`.`for loop in result builder Tests`.Unit {
     @Test
     func `Generic Array callsite is recognized`() {
         let source = """
             let a = Array<Int> { for i in 0..<10 { i } }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 
@@ -186,7 +182,7 @@ extension `for loop in result builder Tests`.`Callee Patterns` {
         let source = """
             let a = Swift.Array<Int> { for i in 0..<10 { i } }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 
@@ -195,7 +191,7 @@ extension `for loop in result builder Tests`.`Callee Patterns` {
         let source = """
             let b = Buffer<Int>.Linear { for i in 0..<10 { i } }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 
@@ -204,7 +200,7 @@ extension `for loop in result builder Tests`.`Callee Patterns` {
         let source = """
             let t = Tree<Int>.N<2> { for i in 0..<10 { i } }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 
@@ -213,7 +209,7 @@ extension `for loop in result builder Tests`.`Callee Patterns` {
         let source = """
             let t = Tree<Int>.Binary { for i in 0..<10 { i } }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 
@@ -222,7 +218,7 @@ extension `for loop in result builder Tests`.`Callee Patterns` {
         let source = """
             let s = Set<Int>.Ordered { for i in 0..<10 { i } }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 
@@ -235,15 +231,15 @@ extension `for loop in result builder Tests`.`Callee Patterns` {
                 }
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 }
 
-extension `for loop in result builder Tests`.`Edge Cases` {
+extension `Lint.Rule Tests`.`for loop in result builder Tests`.`Edge Case` {
     @Test
     func `Empty file produces no findings`() {
-        let findings = `for loop in result builder Tests`.findings(in: "")
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: "")
         #expect(findings.isEmpty)
     }
 
@@ -252,7 +248,7 @@ extension `for loop in result builder Tests`.`Edge Cases` {
         let source = """
             let s = "Array<Int> { for i in 0..<10 { i } }"
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
@@ -262,7 +258,7 @@ extension `for loop in result builder Tests`.`Edge Cases` {
             // Don't write Array<Int> { for i in 0..<10 { i } }
             let a = 42
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
@@ -271,7 +267,7 @@ extension `for loop in result builder Tests`.`Edge Cases` {
         let source = """
             let a = Array<Int> {}
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
@@ -286,7 +282,7 @@ extension `for loop in result builder Tests`.`Edge Cases` {
                 }
             }
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.count == 2)
     }
 
@@ -296,12 +292,12 @@ extension `for loop in result builder Tests`.`Edge Cases` {
         let source = """
             let a = Array(repeating: 0, count: 10)
             """
-        let findings = `for loop in result builder Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 }
 
-extension `for loop in result builder Tests`.Severity {
+extension `Lint.Rule Tests`.`for loop in result builder Tests`.Unit {
     @Test
     func `Default severity is warning`() {
         #expect(Lint.Rule.`for loop in result builder`.severity.default == .warning)
@@ -312,7 +308,7 @@ extension `for loop in result builder Tests`.Severity {
         let source = """
             let a = Array<Int> { for i in 0..<10 { i } }
             """
-        let findings = `for loop in result builder Tests`.findings(
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(
             in: source,
             severity: .error
         )
@@ -323,7 +319,7 @@ extension `for loop in result builder Tests`.Severity {
     }
 }
 
-extension `for loop in result builder Tests`.Allowlist {
+extension `Lint.Rule Tests`.`for loop in result builder Tests`.Unit {
     @Test
     func `Default allowlist contains the 18 rule Builder names`() {
         let allowlist = `result builder for loop default allowlist`
@@ -340,7 +336,7 @@ extension `for loop in result builder Tests`.Allowlist {
             let a = Array<Int> { for i in 0..<10 { i } }
             """
         let rule = Lint.Rule.`for loop in result builder`(allowlist: [])
-        let findings = `for loop in result builder Tests`.findings(in: source, rule: rule)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source, rule: rule)
         #expect(findings.isEmpty)
     }
 
@@ -350,7 +346,7 @@ extension `for loop in result builder Tests`.Allowlist {
             let m = MyCustomBuilder<Int> { for i in 0..<10 { i } }
             """
         let rule = Lint.Rule.`for loop in result builder`(allowlist: ["MyCustomBuilder"])
-        let findings = `for loop in result builder Tests`.findings(in: source, rule: rule)
+        let findings = `Lint.Rule Tests`.`for loop in result builder Tests`.findings(in: source, rule: rule)
         #expect(findings.count == 1)
     }
 }

@@ -1,4 +1,4 @@
-extension Source.Artifact.Provenance {
+extension Rule.Source.Artifact.Provenance {
     public struct Owner: Hashable, Sendable {
         public let identity: Swift.String
 
@@ -8,7 +8,7 @@ extension Source.Artifact.Provenance {
     }
 }
 
-extension Source.Artifact.Provenance.Owner: JSON.Serializable {
+extension Rule.Source.Artifact.Provenance.Owner: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON { value.identity.json }
 
     public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {

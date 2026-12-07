@@ -33,11 +33,11 @@ extension Rule.CI.Validation {
         /// Absence is `nil`, not a defect: "this repository has no
         /// `.gitignore`" is a question rules legitimately ask. A file
         /// that exists and cannot be decoded *is* a defect.
-        public func text(at relative: String) throws(EnvironmentDefect) -> String? {
+        public func text(at relative: String) throws(Defect) -> String? {
             let path = path(relative)
             guard Rule_Model::Rule.CI.Validation.exists(path) else { return nil }
             guard let text = Rule_Model::Rule.CI.Validation.text(at: path) else {
-                throw EnvironmentDefect.unreadableFile(path: path)
+                throw Defect.unreadableFile(path: path)
             }
             return text
         }

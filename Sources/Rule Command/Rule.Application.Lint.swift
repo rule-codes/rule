@@ -200,7 +200,7 @@ extension Rule.Application.Lint {
             preparation: preparation
         )
         let bytes = measured.json.serialize(keys: true ? .sorted : .preserved)
-        let parsed: Source_Report::Source.Report
+        let parsed: Rule_Model::Rule.Source.Report
         do throws(JSON.Error) {
             parsed = try .init(jsonString: bytes)
         } catch {
@@ -220,7 +220,7 @@ extension Rule.Application.Lint {
             }
         }
         var overruns: [Swift.String] = []
-        if Source_Report::Source.Report.Status(parsed, expected: parsed.commitment) != .unmeasured {
+        if Rule_Model::Rule.Source.Report.Status(parsed, expected: parsed.commitment) != .unmeasured {
             let measurer = Rule_Model::Rule.Source.Application.measurer(of: preparation, bundle: bundle)
             let counts = Rule_Model::Rule.CI.Command.Source.Ratchet.counts(parsed)
             if !uncommitted && !fix {
@@ -250,7 +250,7 @@ extension Rule.Application.Lint {
             }
         }
         let code = Rule_Model::Rule.CI.Command.Source.Policy.strict.code(
-            status: Source_Report::Source.Report.Status(parsed, expected: parsed.commitment),
+            status: Rule_Model::Rule.Source.Report.Status(parsed, expected: parsed.commitment),
             errors: parsed.errors || !overruns.isEmpty
         )
         lines += Self.lines(
@@ -304,13 +304,13 @@ extension Rule.Application.Lint {
     /// `root`, warnings and notes before errors so the errors end the list;
     /// then each rule over its limit; then the outcome.
     static func lines(
-        _ report: Source_Report::Source.Report,
+        _ report: Rule_Model::Rule.Source.Report,
         root: Swift.String,
         overruns: [Swift.String],
         subject: Swift.String,
         exitCode: Swift.Int32
     ) -> [Swift.String] {
-        let status = Source_Report::Source.Report.Status(report, expected: report.commitment)
+        let status = Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment)
         if case .unmeasured = status {
             return Rule_Model::Rule.CI.Command.Source.summary(report, exitCode: exitCode, limit: .max)
                 .map { $0.replacing("rule codes ci source:", with: "rule codes lint: \(subject):", maxReplacements: 1) }

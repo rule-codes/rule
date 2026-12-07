@@ -28,10 +28,10 @@ func `a URL that names no owner and name gives no repository`(remote: String) {
 @Test
 func `the pinned tools are kept once per account, under the cache directory`() throws {
     typealias Lint = Rule.Source.Application
-    let cache = MainFixtureFiles.temporaryPath("cache")
-    let home = MainFixtureFiles.temporaryPath("home")
-    let underCache = try File.Directory(validating: MainFixtureFiles.join(cache, "rule/source-tools"))
-    let underHome = try File.Directory(validating: MainFixtureFiles.join(home, ".cache/rule/source-tools"))
+    let cache = Fixture.temporaryPath("cache")
+    let home = Fixture.temporaryPath("home")
+    let underCache = try File.Directory(validating: Fixture.join(cache, "rule/source-tools"))
+    let underHome = try File.Directory(validating: Fixture.join(home, ".cache/rule/source-tools"))
     #expect(Lint.tools(cache: cache, home: home) == underCache)
     #expect(Lint.tools(cache: nil, home: home) == underHome)
     #expect(Lint.tools(cache: "", home: home + "/") == underHome)

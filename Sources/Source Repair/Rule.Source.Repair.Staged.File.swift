@@ -1,4 +1,4 @@
-extension Source.Repair.Staged {
+extension Rule.Source.Repair.Staged {
     public struct File: Hashable, Sendable {
         // swift-linter:disable:next raw concept
         // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.

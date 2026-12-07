@@ -209,7 +209,8 @@ extension Rule.Application.Sweep.Part.Run {
                 say(name, "excepted", "an exception of this platform leaves its tests out")
                 continue
             }
-            let own = (try? Rule.Application.Sweep.Graph.entries(of: "\(fleet)/\(name)/Tests")) ?? []
+            var own: [Swift.String] = []
+            do { own = try Rule.Application.Sweep.Graph.entries(of: "\(fleet)/\(name)/Tests") } catch {}
             let found = own.sorted().map(Self.c99).filter(modules.contains)
             guard !found.isEmpty else {
                 say(name, "green", "it builds; no test of it was found")
@@ -241,10 +242,14 @@ extension Rule.Application.Sweep.Part.Run {
             ran.formUnion(names)
             print("chunk \(number): \(chunk.count) repositories, \(run.status) after \((Swift.ContinuousClock.now - started).components.seconds) s")
             let testing = xunit.replacing(".xml", with: "-swift-testing.xml")
-            if let report = try? Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path(testing)), !report.isEmpty {
+            var report = ""
+            do { report = try Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path(testing)) } catch {}
+            if !report.isEmpty {
                 reports.append(report)
             }
-            if let report = try? Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path(xunit)), !report.isEmpty {
+            report = ""
+            do { report = try Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path(xunit)) } catch {}
+            if !report.isEmpty {
                 reports.append(report)
                 reported.formUnion(names)
                 continue
@@ -342,13 +347,17 @@ extension Rule.Application.Sweep.Part.Run {
         }
         if !files.isEmpty {
             for name in names where !named.contains(name) {
-                guard let path = try? Rule.Application.Compose.path("\(fleet)/\(name)/Tests"), File(path).stat.isDirectory else { continue }
+                let path: File.Path
+                do { path = try Rule.Application.Compose.path("\(fleet)/\(name)/Tests") } catch { continue }
+                guard File(path).stat.isDirectory else { continue }
                 var holds = false
-                try? File.Directory(path).walk.files { file in
-                    let last = "\(file.path)".split(separator: "/").last.map(Swift.String.init) ?? ""
-                    if files.contains(last) { holds = true }
-                    return holds ? .break : .continue
-                }
+                do {
+                    try File.Directory(path).walk.files { file in
+                        let last = "\(file.path)".split(separator: "/").last.map(Swift.String.init) ?? ""
+                        if files.contains(last) { holds = true }
+                        return holds ? .break : .continue
+                    }
+                } catch {}
                 if holds { named.insert(name) }
             }
         }

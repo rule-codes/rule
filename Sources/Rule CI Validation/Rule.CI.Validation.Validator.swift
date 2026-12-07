@@ -15,7 +15,7 @@ extension Rule.CI.Validation {
     /// - `findings(in:)` — a pure question. It returns; it does not
     ///   print, exit, or read process state. That is what makes the
     ///   fixture harness and in-process tests both possible against the same code.
-    /// - `throws(EnvironmentDefect)` — the only failure a validator may
+    /// - `throws(Defect)` — the only failure a validator may
     ///   raise. A rule violation is a return value; an unanswerable
     ///   question is the throw. Typed throws makes the two
     ///   non-interchangeable at compile time rather than by convention.
@@ -31,6 +31,6 @@ extension Rule.CI.Validation {
         var rules: [Rule] { get }
 
         /// Every violation this validator finds in the subject.
-        func findings(in subject: Subject) throws(EnvironmentDefect) -> [Finding]
+        func findings(in subject: Subject) throws(Defect) -> [Finding]
     }
 }

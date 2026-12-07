@@ -114,7 +114,7 @@ extension Rule.CI.Validation {
 
         public init() {}
 
-        public func findings(in subject: Subject) throws(EnvironmentDefect) -> [Finding] {
+        public func findings(in subject: Subject) throws(Defect) -> [Finding] {
             guard let family = Self.family(of: subject) else {
                 return [
                     Finding(

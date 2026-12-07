@@ -3,13 +3,13 @@ internal import FIPS_180_4
 public import Rule_Model
 public import Source_Profile
 
-extension Rule.Source {
-    public struct Artifact: Equatable, Sendable {
+extension Rule.Source.Policy {
+    public struct Document: Equatable, Sendable {
         // swift-linter:disable:next raw concept
         // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
         public let path: Swift.String
         public let contents: Swift.String
-        public let digest: Source_Profile::Source.Profile.Digest
+        public let digest: Rule_Model::Rule.Source.Profile.Digest
         public let schema: Swift.String
 
         // swift-linter:disable:next raw concept

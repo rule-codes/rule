@@ -1,4 +1,4 @@
-extension Source.Engine.Process {
+extension Rule.Source.Engine.Process {
     public struct Result: Sendable {
         public let status: Swift.Int32
         public let output: Swift.String

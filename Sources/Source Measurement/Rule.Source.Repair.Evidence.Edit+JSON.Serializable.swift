@@ -1,4 +1,4 @@
-extension Source.Repair.Evidence.Edit: JSON.Serializable {
+extension Rule.Source.Repair.Evidence.Edit: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         switch value {
         case .rewrite(let path, let contents):

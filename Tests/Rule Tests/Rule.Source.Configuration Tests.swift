@@ -12,48 +12,52 @@ import Testing
 
 private func renderedConfigurationPreparation(
     root: Swift.String
-) throws -> Rule.Source.Preparation {
-    let policy = Rule.Source.Policy.current
-    try MainFixtureFiles.createDirectory(root)
-    try MainFixtureFiles.write(
-        bytes: Array(policy.swiftFormat.contents.utf8),
-        to: MainFixtureFiles.join(root, policy.swiftFormat.path)
-    )
-    try MainFixtureFiles.write(
-        bytes: Array(policy.swiftLint.contents.utf8),
-        to: MainFixtureFiles.join(root, policy.swiftLint.path)
-    )
-    for bundle in policy.bundles {
-        let artifact = policy.linter(
-            bundle: bundle,
-            rules: Rule.Source.Profile(policy: policy).rules(for: bundle)
+) throws(Fixture.Fault) -> Rule.Source.Preparation {
+    do {
+        let policy = Rule.Source.Policy.current
+        try Fixture.createDirectory(root)
+        try Fixture.write(
+            bytes: Array(policy.swiftFormat.contents.utf8),
+            to: Fixture.join(root, policy.swiftFormat.path)
         )
-        try MainFixtureFiles.write(
-            bytes: Array(artifact.contents.utf8),
-            to: MainFixtureFiles.join(root, "\(bundle.token)-\(artifact.path)")
+        try Fixture.write(
+            bytes: Array(policy.swiftLint.contents.utf8),
+            to: Fixture.join(root, policy.swiftLint.path)
         )
+        for bundle in policy.bundles {
+            let artifact = policy.linter(
+                bundle: bundle,
+                rules: bundle.rules
+            )
+            try Fixture.write(
+                bytes: Array(artifact.contents.utf8),
+                to: Fixture.join(root, "\(bundle.token)-\(artifact.path)")
+            )
+        }
+        return Rule.Source.Preparation(
+            policyRevision: policy.revision,
+            binding: .package(
+                .init(identity: "swift-institute/swift-example@revision", digest: NIST.FIPS.`180`.`4`.SHA256.digest([]))
+            ),
+            swiftFormatExecutable: "/tools/swift-format",
+            swiftFormatTool: .init("format-tool"),
+            swiftLintExecutable: "/tools/swiftlint",
+            swiftLint: .init(origin: .published(asset: "swiftlint"), digest: .init("swiftlint-tool")),
+            linterExecutable: "/tools/swift-linter",
+            linter: .init(
+                origin: .published(asset: "swift-linter-macos-arm64"),
+                digest: .init("linter-tool")
+            ),
+            directory: try File.Directory(validating: root),
+            profiles: [:],
+            verifiedProfiles: []
+        )
+    } catch {
+        throw Fixture.Fault(error)
     }
-    return Rule.Source.Preparation(
-        policyRevision: policy.revision,
-        binding: .package(
-            .init(identity: "swift-institute/swift-example@revision", digest: NIST.FIPS.`180`.`4`.SHA256.digest([]))
-        ),
-        swiftFormatExecutable: "/tools/swift-format",
-        swiftFormatTool: .init("format-tool"),
-        swiftLintExecutable: "/tools/swiftlint",
-        swiftLint: .init(origin: .published(asset: "swiftlint"), digest: .init("swiftlint-tool")),
-        linterExecutable: "/tools/swift-linter",
-        linter: .init(
-            origin: .published(asset: "swift-linter-macos-arm64"),
-            digest: .init("linter-tool")
-        ),
-        directory: try File.Directory(validating: root),
-        profiles: [:],
-        verifiedProfiles: []
-    )
 }
 
-private func measuredSourceSubject(identity: Swift.String) -> Source.Subject {
+private func measuredSourceSubject(identity: Swift.String) -> Rule.Source.Subject {
     .init(
         identity: identity,
         root: "/subjects/\(identity)",
@@ -70,12 +74,12 @@ private func measuredSourceSubject(identity: Swift.String) -> Source.Subject {
 }
 
 private func configurationReport(
-    configuration: (subject: Source.Subject, evidence: [Source.Artifact.Evidence]),
-    measured: [Source.Subject]
-) -> Source_Report::Source.Report {
+    configuration: (subject: Rule.Source.Subject, evidence: [Rule.Source.Artifact.Evidence]),
+    measured: [Rule.Source.Subject]
+) -> Rule_Model::Rule.Source.Report {
     let policy = Rule.Source.Policy.current
-    let format = Source.Rule.ID(engine: .init("swift-format"), token: "format")
-    let requirements: [Source_Report::Source.Report.Commitment.Requirement] = measured.map {
+    let format = Rule.Source.Rule.ID(engine: .init("swift-format"), token: "format")
+    let requirements: [Rule_Model::Rule.Source.Report.Commitment.Requirement] = measured.map {
         .init(
             subject: $0.identity,
             engine: format.engine,
@@ -83,7 +87,7 @@ private func configurationReport(
             rules: [format]
         )
     }
-    let measurements: [Source.Measurement] = measured.map { subject in
+    let measurements: [Rule.Source.Measurement] = measured.map { subject in
         let files = subject.paths(of: .swift).map { subject.root + "/" + $0 }.sorted()
         return .init(
             engine: format.engine,
@@ -98,7 +102,7 @@ private func configurationReport(
         )
     }
     let subjects = measured + [configuration.subject]
-    let commitment = Source_Report::Source.Report.Commitment(
+    let commitment = Rule_Model::Rule.Source.Report.Commitment(
         subjects: subjects,
         engines: [
             .init(id: format.engine, artifactKinds: [.swift], controlPolicy: .transitionalExternal),
@@ -134,8 +138,8 @@ private func configurationReport(
 
 @Test
 func `Generated source configuration is owned by the subject that carries it`() throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    defer { try? Fixture.remove(root) }
     let preparation = try renderedConfigurationPreparation(root: root)
 
     let configuration = try Rule.Source.Application.configuration(
@@ -157,8 +161,8 @@ func `Generated source configuration is owned by the subject that carries it`() 
 
 @Test
 func `Package scope source report with generated configuration is complete and clean`() throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    defer { try? Fixture.remove(root) }
     let preparation = try renderedConfigurationPreparation(root: root)
     let configuration = try Rule.Source.Application.configuration(
         policy: .current,
@@ -171,15 +175,15 @@ func `Package scope source report with generated configuration is complete and c
     )
 
     #expect(throws: Never.self) {
-        try Source_Report::Source.Report.Complete(report, expected: report.commitment)
+        try Rule_Model::Rule.Source.Report.Complete(report, expected: report.commitment)
     }
-    #expect(Source_Report::Source.Report.Status(report, expected: report.commitment) == .clean)
+    #expect(Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment) == .clean)
 }
 
 @Test
 func `Workspace scope source report with a control row and generated configuration is complete and clean`() throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    defer { try? Fixture.remove(root) }
     let preparation = try renderedConfigurationPreparation(root: root)
     let configuration = try Rule.Source.Application.configuration(
         policy: .current,
@@ -195,21 +199,21 @@ func `Workspace scope source report with a control row and generated configurati
     )
 
     #expect(throws: Never.self) {
-        try Source_Report::Source.Report.Complete(report, expected: report.commitment)
+        try Rule_Model::Rule.Source.Report.Complete(report, expected: report.commitment)
     }
-    #expect(Source_Report::Source.Report.Status(report, expected: report.commitment) == .clean)
+    #expect(Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment) == .clean)
 }
 
 @Test
 func `Source report whose generated configuration names an absent owner is unmeasured`() throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    defer { try? Fixture.remove(root) }
     let preparation = try renderedConfigurationPreparation(root: root)
     let configuration = try Rule.Source.Application.configuration(
         policy: .current,
         preparation: preparation
     )
-    let orphaned = configuration.subject.artifacts.map { artifact -> Source.Artifact in
+    let orphaned = configuration.subject.artifacts.map { artifact -> Rule.Source.Artifact in
         guard case .generated(let binding) = artifact.provenance else { return artifact }
         return .init(
             path: artifact.path,
@@ -226,12 +230,12 @@ func `Source report whose generated configuration names an absent owner is unmea
             digest: artifact.digest
         )
     }
-    let subject = Source.Subject(
+    let subject = Rule.Source.Subject(
         identity: configuration.subject.identity,
         root: configuration.subject.root,
         artifacts: orphaned
     )
-    let evidence = configuration.evidence.map { evidence -> Source.Artifact.Evidence in
+    let evidence = configuration.evidence.map { evidence -> Rule.Source.Artifact.Evidence in
         .init(
             subject: evidence.subject,
             artifact: orphaned.first { $0.path == evidence.artifact.path } ?? evidence.artifact,
@@ -247,8 +251,8 @@ func `Source report whose generated configuration names an absent owner is unmea
         measured: [measuredSourceSubject(identity: "swift-institute/swift-example@revision")]
     )
 
-    #expect(throws: Source_Report::Source.Report.Complete.Error.self) {
-        try Source_Report::Source.Report.Complete(report, expected: report.commitment)
+    #expect(throws: Rule_Model::Rule.Source.Report.Complete.Error.self) {
+        try Rule_Model::Rule.Source.Report.Complete(report, expected: report.commitment)
     }
-    #expect(Source_Report::Source.Report.Status(report, expected: report.commitment) == .unmeasured)
+    #expect(Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment) == .unmeasured)
 }

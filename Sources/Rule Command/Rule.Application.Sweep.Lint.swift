@@ -111,7 +111,8 @@ extension Rule.Application.Sweep.Lint {
             let package = try await Self.run([rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root])
             try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).package.txt")
             let seconds = Swift.Int((Swift.ContinuousClock.now - t0).components.seconds)
-            let report: JSON = (try? JSON.parse(source.out)) ?? .null
+            var report: JSON = .null
+            do { report = try JSON.parse(source.out) } catch {}
             let lint = Rule_Model::Rule.Sweep.Lint(report: report)
             let line = lint.line(
                 name: name,

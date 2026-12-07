@@ -14,8 +14,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct `Evasion` {}
-        @Suite struct `Negative` {}
     }
 }
 
@@ -80,7 +78,7 @@ extension `Lint.Rule Tests`.`bitpattern rawvalue chain Tests`.Unit {
     }
 }
 
-extension `Lint.Rule Tests`.`bitpattern rawvalue chain Tests`.Evasion {
+extension `Lint.Rule Tests`.`bitpattern rawvalue chain Tests`.Unit {
     @Test
     func `Int.init(bitPattern: x.rawValue) (typename-swap via .init) is flagged`() {
         let findings = `Lint.Rule Tests`.`bitpattern rawvalue chain Tests`.findings(
@@ -128,7 +126,7 @@ extension `Lint.Rule Tests`.`bitpattern rawvalue chain Tests`.Evasion {
     }
 }
 
-extension `Lint.Rule Tests`.`bitpattern rawvalue chain Tests`.Negative {
+extension `Lint.Rule Tests`.`bitpattern rawvalue chain Tests`.Unit {
     @Test
     func `Int(bitPattern: typedValue) (no rawValue chain) is NOT flagged`() {
         let findings = `Lint.Rule Tests`.`bitpattern rawvalue chain Tests`.findings(

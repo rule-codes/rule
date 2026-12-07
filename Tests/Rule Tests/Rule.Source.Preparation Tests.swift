@@ -114,7 +114,7 @@ func `Rule source preparation rejects receipts without a parse verdict`() throws
 @Test
 func `Rule profile verification passes exactly on the engine's silent zero`() async throws {
     let recorded = Mutex<[[Swift.String]]>([])
-    let process = Source.Engine.Process { _, arguments, _, environment in
+    let process = Rule.Source.Engine.Process { _, arguments, _, environment in
         recorded.withLock { $0.append(arguments) }
         #expect(environment["SWIFT_LINTER_BUNDLE"] == "rule")
         return .init(status: 0, output: "", diagnostics: "")
@@ -141,7 +141,7 @@ func `Rule profile verification passes exactly on the engine's silent zero`() as
 
 @Test
 func `Rule profile verification fails loudly on an engine refusal`() async {
-    let process = Source.Engine.Process { _, _, _, _ in
+    let process = Rule.Source.Engine.Process { _, _, _, _ in
         .init(
             status: 1,
             output: "",
@@ -162,11 +162,11 @@ func `Rule profile verification fails loudly on an engine refusal`() async {
 
 @Test
 func `Xcode source acquisition fails closed on a different Xcode version`() async throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    try MainFixtureFiles.createDirectory(root)
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    try Fixture.createDirectory(root)
+    defer { try? Fixture.remove(root) }
 
-    let process = Source.Engine.Process { _, arguments, _, _ in
+    let process = Rule.Source.Engine.Process { _, arguments, _, _ in
         .init(
             status: 0,
             output: arguments.contains("CFBundleShortVersionString") ? "27.1" : "27A5228h",
@@ -204,13 +204,13 @@ func `Xcode source acquisition fails closed on a different Xcode version`() asyn
 
 @Test
 func `Cached Xcode source acquisition still fails closed on a different version`() async throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    try MainFixtureFiles.createDirectory(root)
-    defer { try? MainFixtureFiles.remove(root) }
-    let cached = MainFixtureFiles.join(root, "swift-format")
-    try MainFixtureFiles.write(bytes: Array("cached tool".utf8), to: cached)
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    try Fixture.createDirectory(root)
+    defer { try? Fixture.remove(root) }
+    let cached = Fixture.join(root, "swift-format")
+    try Fixture.write(bytes: Array("cached tool".utf8), to: cached)
 
-    let process = Source.Engine.Process { _, arguments, _, _ in
+    let process = Rule.Source.Engine.Process { _, arguments, _, _ in
         .init(
             status: 0,
             output: arguments.contains("CFBundleShortVersionString") ? "27.1" : "27A9275",
@@ -246,21 +246,21 @@ func `Cached Xcode source acquisition still fails closed on a different version`
 }
 
 @Test(
-    .enabled(if: MainFixtureFiles.exists("/Applications/Xcode.app/Contents/version.plist")),
+    .enabled(if: Fixture.exists("/Applications/Xcode.app/Contents/version.plist")),
     arguments: ["27A9269", "27A9275"]
 )
 func `Xcode source acquisition succeeds across build changes and records the observed build`(
     _ build: Swift.String
 ) async throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    try MainFixtureFiles.createDirectory(root)
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    try Fixture.createDirectory(root)
+    defer { try? Fixture.remove(root) }
     let source = "/Applications/Xcode.app/Contents/version.plist"
-    let bytes = try MainFixtureFiles.readBytes(source)
+    let bytes = try Fixture.readBytes(source)
     let digest = try Rule.Source.Application.digest(file: source)
-    try MainFixtureFiles.write(bytes: bytes, to: MainFixtureFiles.join(root, "swift-format"))
+    try Fixture.write(bytes: bytes, to: Fixture.join(root, "swift-format"))
 
-    let process = Source.Engine.Process { _, arguments, _, _ in
+    let process = Rule.Source.Engine.Process { _, arguments, _, _ in
         .init(
             status: 0,
             output: arguments.contains("CFBundleShortVersionString") ? "27.1" : build,
@@ -279,7 +279,7 @@ func `Xcode source acquisition succeeds across build changes and records the obs
     )
     let directory = try File.Directory(validating: root)
     let tool = try await acquisition.acquire(asset, executable: false, into: directory)
-    #expect(try MainFixtureFiles.readBytes(tool.description) == bytes)
+    #expect(try Fixture.readBytes(tool.description) == bytes)
     let observed = try await acquisition.observedXcodeBuild(of: asset, under: directory)
     #expect(observed == build)
     let preparation = Rule.Source.Preparation(
@@ -303,11 +303,11 @@ func `Xcode source acquisition succeeds across build changes and records the obs
 
 @Test
 func `Xcode source acquisition reports exact identity read failure`() async throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    try MainFixtureFiles.createDirectory(root)
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    try Fixture.createDirectory(root)
+    defer { try? Fixture.remove(root) }
 
-    let process = Source.Engine.Process { _, _, _, _ in
+    let process = Rule.Source.Engine.Process { _, _, _, _ in
         .init(status: 1, output: "", diagnostics: "missing version plist")
     }
     let acquisition = Rule.Source.Acquisition(process: process)
@@ -341,15 +341,15 @@ func `Xcode source acquisition reports exact identity read failure`() async thro
 
 @Test
 func `Local source linter snapshot is content addressed and omits its input path from receipt`() throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    let tools = MainFixtureFiles.join(root, "tools")
-    let input = MainFixtureFiles.join(root, "developer-build")
-    try MainFixtureFiles.createDirectory(tools)
-    try MainFixtureFiles.write(bytes: Array("local-linter".utf8), to: input)
-    try MainFixtureFiles.setPermissions(input, posix: 0o755)
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    let tools = Fixture.join(root, "tools")
+    let input = Fixture.join(root, "developer-build")
+    try Fixture.createDirectory(tools)
+    try Fixture.write(bytes: Array("local-linter".utf8), to: input)
+    try Fixture.setPermissions(input, posix: 0o755)
+    defer { try? Fixture.remove(root) }
 
-    let process = Source.Engine.Process { _, _, _, _ in
+    let process = Rule.Source.Engine.Process { _, _, _, _ in
         .init(status: 0, output: "", diagnostics: "")
     }
     let acquisition = Rule.Source.Acquisition(process: process)
@@ -374,12 +374,12 @@ func `Local source linter snapshot is content addressed and omits its input path
     let receipt = preparation.json.serialize(keys: true ? .sorted : .preserved)
 
     #expect(snapshot.file.path.components.last?.string == "swift-linter-local-\(snapshot.digest.hex)")
-    #expect(try MainFixtureFiles.readBytes(snapshot.file.description) == Array("local-linter".utf8))
+    #expect(try Fixture.readBytes(snapshot.file.description) == Array("local-linter".utf8))
     #if os(Windows)
         #expect(snapshot.file.stat.isFile)
     #else
         #expect(
-            try MainFixtureFiles.posixPermissions(snapshot.file.description) == 0o755
+            try Fixture.posixPermissions(snapshot.file.description) == 0o755
         )
     #endif
     #expect(receipt.contains("\"kind\":\"local\""))
@@ -392,17 +392,17 @@ func `Local source linter snapshot is content addressed and omits its input path
 
 @Test
 func `Local source linter snapshot refuses missing non-file and non-executable inputs`() throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    let tools = MainFixtureFiles.join(root, "tools")
-    let directoryInput = MainFixtureFiles.join(root, "directory")
-    let nonExecutable = MainFixtureFiles.join(root, "non-executable")
-    try MainFixtureFiles.createDirectory(tools)
-    try MainFixtureFiles.createDirectory(directoryInput)
-    try MainFixtureFiles.write(bytes: Array("bytes".utf8), to: nonExecutable)
-    try MainFixtureFiles.setPermissions(nonExecutable, posix: 0o644)
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    let tools = Fixture.join(root, "tools")
+    let directoryInput = Fixture.join(root, "directory")
+    let nonExecutable = Fixture.join(root, "non-executable")
+    try Fixture.createDirectory(tools)
+    try Fixture.createDirectory(directoryInput)
+    try Fixture.write(bytes: Array("bytes".utf8), to: nonExecutable)
+    try Fixture.setPermissions(nonExecutable, posix: 0o644)
+    defer { try? Fixture.remove(root) }
 
-    let process = Source.Engine.Process { _, _, _, _ in
+    let process = Rule.Source.Engine.Process { _, _, _, _ in
         .init(status: 0, output: "", diagnostics: "")
     }
     let acquisition = Rule.Source.Acquisition(process: process)
@@ -410,7 +410,7 @@ func `Local source linter snapshot refuses missing non-file and non-executable i
 
     #expect(throws: Rule.Error.self) {
         _ = try acquisition.snapshot(
-            executable: MainFixtureFiles.join(root, "missing"),
+            executable: Fixture.join(root, "missing"),
             name: "swift-linter",
             into: destination
         )
@@ -442,18 +442,18 @@ func `Local source linter snapshot refuses missing non-file and non-executable i
 
 @Test
 func `Different local source linter bytes change tool and profile identity`() throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    let tools = MainFixtureFiles.join(root, "tools")
-    let first = MainFixtureFiles.join(root, "first")
-    let second = MainFixtureFiles.join(root, "second")
-    try MainFixtureFiles.createDirectory(tools)
-    try MainFixtureFiles.write(bytes: Array("first-linter".utf8), to: first)
-    try MainFixtureFiles.write(bytes: Array("second-linter".utf8), to: second)
-    try MainFixtureFiles.setPermissions(first, posix: 0o755)
-    try MainFixtureFiles.setPermissions(second, posix: 0o755)
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    let tools = Fixture.join(root, "tools")
+    let first = Fixture.join(root, "first")
+    let second = Fixture.join(root, "second")
+    try Fixture.createDirectory(tools)
+    try Fixture.write(bytes: Array("first-linter".utf8), to: first)
+    try Fixture.write(bytes: Array("second-linter".utf8), to: second)
+    try Fixture.setPermissions(first, posix: 0o755)
+    try Fixture.setPermissions(second, posix: 0o755)
+    defer { try? Fixture.remove(root) }
 
-    let process = Source.Engine.Process { _, _, _, _ in
+    let process = Rule.Source.Engine.Process { _, _, _, _ in
         .init(status: 0, output: "", diagnostics: "")
     }
     let acquisition = Rule.Source.Acquisition(process: process)
@@ -469,7 +469,7 @@ func `Different local source linter bytes change tool and profile identity`() th
         into: destination
     )
     let policy = Rule.Source.Policy.current
-    let rules = Rule.Source.Profile(policy: policy).rules(for: .rule)
+    let rules = Rule.Source.Bundle.rule.rules
     let firstProfile = policy.profile(
         swiftFormat: (executable: "/tools/swift-format", tool: .init("format"), configurationPath: "/profile/.swift-format"),
         swiftLint: (executable: "/tools/swiftlint", tool: .init("swiftlint"), configurationPath: "/profile/.swiftlint.yml"),
@@ -492,20 +492,20 @@ func `Different local source linter bytes change tool and profile identity`() th
 
 @Test
 func `Source measurement refuses a tampered local linter snapshot`() async throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    let format = MainFixtureFiles.join(root, "swift-format")
-    let swiftLint = MainFixtureFiles.join(root, "swiftlint")
-    let linter = MainFixtureFiles.join(root, "swift-linter-local")
-    try MainFixtureFiles.createDirectory(root)
-    try MainFixtureFiles.write(bytes: Array("format".utf8), to: format)
-    try MainFixtureFiles.write(bytes: Array("swiftlint".utf8), to: swiftLint)
-    try MainFixtureFiles.write(bytes: Array("linter".utf8), to: linter)
-    defer { try? MainFixtureFiles.remove(root) }
-    let package = MainFixtureFiles.join(root, "package")
-    try MainFixtureFiles.createDirectory(package)
-    try MainFixtureFiles.write(
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    let format = Fixture.join(root, "swift-format")
+    let swiftLint = Fixture.join(root, "swiftlint")
+    let linter = Fixture.join(root, "swift-linter-local")
+    try Fixture.createDirectory(root)
+    try Fixture.write(bytes: Array("format".utf8), to: format)
+    try Fixture.write(bytes: Array("swiftlint".utf8), to: swiftLint)
+    try Fixture.write(bytes: Array("linter".utf8), to: linter)
+    defer { try? Fixture.remove(root) }
+    let package = Fixture.join(root, "package")
+    try Fixture.createDirectory(package)
+    try Fixture.write(
         bytes: Array("// swift-tools-version: 6.4\n".utf8),
-        to: MainFixtureFiles.join(package, "Package.swift")
+        to: Fixture.join(package, "Package.swift")
     )
     let subject = try Rule.Source.Workspace.subject(
         identity: "swift-atoms/swift-example",
@@ -532,7 +532,7 @@ func `Source measurement refuses a tampered local linter snapshot`() async throw
         profiles: [:],
         verifiedProfiles: []
     )
-    try MainFixtureFiles.write(bytes: Array("tampered".utf8), to: linter)
+    try Fixture.write(bytes: Array("tampered".utf8), to: linter)
     let report = try await Rule.Source.Application().measure(
         subject: subject,
         bundle: .primitives,
@@ -544,11 +544,11 @@ func `Source measurement refuses a tampered local linter snapshot`() async throw
 
 @Test
 func `Xcode source acquisition reports the observed build for the receipt`() async throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    try MainFixtureFiles.createDirectory(root)
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    try Fixture.createDirectory(root)
+    defer { try? Fixture.remove(root) }
 
-    let process = Source.Engine.Process { _, arguments, _, _ in
+    let process = Rule.Source.Engine.Process { _, arguments, _, _ in
         .init(
             status: 0,
             output: arguments.contains("ProductBuildVersion") ? "27A9275" : "27.1",
@@ -574,18 +574,18 @@ func `Xcode source acquisition reports the observed build for the receipt`() asy
     #expect(build == "27A9275")
 }
 
-@Test(.enabled(if: MainFixtureFiles.exists("/Applications/Xcode.app/Contents/version.plist")))
+@Test(.enabled(if: Fixture.exists("/Applications/Xcode.app/Contents/version.plist")))
 func `Xcode source acquisition fails closed on a different tool digest`() async throws {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
-    try MainFixtureFiles.createDirectory(root)
-    defer { try? MainFixtureFiles.remove(root) }
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
+    try Fixture.createDirectory(root)
+    defer { try? Fixture.remove(root) }
 
-    let process = Source.Engine.Process { _, _, _, _ in
+    let process = Rule.Source.Engine.Process { _, _, _, _ in
         .init(status: 0, output: "27.1", diagnostics: "")
     }
     let acquisition = Rule.Source.Acquisition(process: process)
-    let cached = MainFixtureFiles.join(root, "swift-format")
-    try MainFixtureFiles.write(bytes: Array("cached tool".utf8), to: cached)
+    let cached = Fixture.join(root, "swift-format")
+    try Fixture.write(bytes: Array("cached tool".utf8), to: cached)
     let asset = Rule.Source.Policy.Asset(
         name: "swift-format",
         digest: try Rule.Source.Application.digest(file: cached),

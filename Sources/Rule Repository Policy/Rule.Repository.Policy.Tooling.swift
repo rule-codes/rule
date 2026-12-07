@@ -2,10 +2,10 @@ public import File_System
 public import Rule_Model
 
 extension Rule.Repository.Policy {
-    public enum ToolState {}
+    public enum Tooling {}
 }
 
-extension Rule.Repository.Policy.ToolState {
+extension Rule.Repository.Policy.Tooling {
     public static let directory: File.Directory = .init(".swiftpm")
 
     public static func findings(in tracked: [Swift.String]) -> [Swift.String] {

@@ -15,24 +15,24 @@ private struct Toolchain {
     let links: Swift.String
 
     init(tool: Swift.String, contents: Swift.String) {
-        root = MainFixtureFiles.resolvedTemporaryPath("toolchain-\(MainFixtureFiles.uniqueName())")
-        bin = MainFixtureFiles.join(root, "usr/bin")
-        links = MainFixtureFiles.join(root, "links")
-        #expect(MainFixtureFiles.makeDirectory(bin))
-        #expect(MainFixtureFiles.makeDirectory(links))
-        #expect(MainFixtureFiles.createFile(MainFixtureFiles.join(bin, tool), contents: Swift.Array(contents.utf8)))
-        #expect(MainFixtureFiles.link(MainFixtureFiles.join(links, tool), to: MainFixtureFiles.join(bin, tool)))
+        root = Fixture.resolvedTemporaryPath("toolchain-\(Fixture.uniqueName())")
+        bin = Fixture.join(root, "usr/bin")
+        links = Fixture.join(root, "links")
+        #expect(Fixture.makeDirectory(bin))
+        #expect(Fixture.makeDirectory(links))
+        #expect(Fixture.createFile(Fixture.join(bin, tool), contents: Swift.Array(contents.utf8)))
+        #expect(Fixture.link(Fixture.join(links, tool), to: Fixture.join(bin, tool)))
     }
 
-    func remove() { MainFixtureFiles.discard(root) }
+    func remove() { Fixture.discard(root) }
 }
 
-private let standIn = Source.Engine.Process { _, _, _, _ in
+private let standIn = Rule.Source.Engine.Process { _, _, _, _ in
     .init(status: 127, output: "", diagnostics: "no process is expected")
 }
 
 private func asset(
-    digest: Source.Profile.Digest
+    digest: Rule.Source.Profile.Digest
 ) -> Rule.Source.Policy.Asset {
     .init(
         name: "swift-format",
@@ -48,18 +48,18 @@ private func asset(
 @Test
 func `the pinned toolchain tool is taken where it is, through its links, when its digest matches`() async throws {
     let toolchain = Toolchain(tool: "swift-format", contents: "pinned")
-    let tool = MainFixtureFiles.join(toolchain.bin, "swift-format")
+    let tool = Fixture.join(toolchain.bin, "swift-format")
     let digest = try Rule.Source.Application.digest(file: tool)
-    let tools = try File.Directory(validating: MainFixtureFiles.join(toolchain.root, "tools"))
+    let tools = try File.Directory(validating: Fixture.join(toolchain.root, "tools"))
 
     let acquired = try await Rule.Source.Acquisition(
         process: standIn,
-        search: ["relative/ignored", MainFixtureFiles.join(toolchain.root, "absent"), toolchain.links]
+        search: ["relative/ignored", Fixture.join(toolchain.root, "absent"), toolchain.links]
     ).acquire(asset(digest: digest), executable: true, into: tools)
 
-    #expect(MainFixtureFiles.resolvingSymlinks(acquired.description) == MainFixtureFiles.resolvingSymlinks(tool))
-    #expect(MainFixtureFiles.lastComponent(of: MainFixtureFiles.parent(of: acquired.description)) == "bin")
-    #expect(!MainFixtureFiles.exists(tools.description))
+    #expect(Fixture.resolvingSymlinks(acquired.description) == Fixture.resolvingSymlinks(tool))
+    #expect(Fixture.lastComponent(of: Fixture.parent(of: acquired.description)) == "bin")
+    #expect(!Fixture.exists(tools.description))
     toolchain.remove()
 }
 
@@ -67,10 +67,10 @@ func `the pinned toolchain tool is taken where it is, through its links, when it
 func `a toolchain tool with another digest is refused, naming what is pinned`() async throws {
     let toolchain = Toolchain(tool: "swift-format", contents: "another build")
     let actual = try Rule.Source.Application.digest(
-        file: MainFixtureFiles.join(toolchain.bin, "swift-format")
+        file: Fixture.join(toolchain.bin, "swift-format")
     )
-    let pinned = Source.Profile.Digest(Swift.String(repeating: "a", count: 64))
-    let tools = try File.Directory(validating: MainFixtureFiles.join(toolchain.root, "tools"))
+    let pinned = Rule.Source.Profile.Digest(Swift.String(repeating: "a", count: 64))
+    let tools = try File.Directory(validating: Fixture.join(toolchain.root, "tools"))
 
     let error = await #expect(throws: Rule.Error.self) {
         _ = try await Rule.Source.Acquisition(process: standIn, search: [toolchain.links])
@@ -90,9 +90,9 @@ func `the first tool on the search path decides, as it would for the shell`() as
     let first = Toolchain(tool: "swift-format", contents: "first on the path")
     let second = Toolchain(tool: "swift-format", contents: "pinned")
     let digest = try Rule.Source.Application.digest(
-        file: MainFixtureFiles.join(second.bin, "swift-format")
+        file: Fixture.join(second.bin, "swift-format")
     )
-    let tools = try File.Directory(validating: MainFixtureFiles.join(first.root, "tools"))
+    let tools = try File.Directory(validating: Fixture.join(first.root, "tools"))
 
     await #expect(throws: Rule.Error.self) {
         _ = try await Rule.Source.Acquisition(process: standIn, search: [first.bin, second.bin])
@@ -101,8 +101,8 @@ func `the first tool on the search path decides, as it would for the shell`() as
     let acquired = try await Rule.Source.Acquisition(process: standIn, search: [second.bin, first.bin])
         .acquire(asset(digest: digest), executable: true, into: tools)
     #expect(
-        MainFixtureFiles.resolvingSymlinks(acquired.description)
-            == MainFixtureFiles.resolvingSymlinks(MainFixtureFiles.join(second.bin, "swift-format"))
+        Fixture.resolvingSymlinks(acquired.description)
+            == Fixture.resolvingSymlinks(Fixture.join(second.bin, "swift-format"))
     )
     first.remove()
     second.remove()
@@ -111,7 +111,7 @@ func `the first tool on the search path decides, as it would for the shell`() as
 @Test
 func `a search path without the tool is refused`() async throws {
     let toolchain = Toolchain(tool: "swift-build", contents: "not the tool")
-    let tools = try File.Directory(validating: MainFixtureFiles.join(toolchain.root, "tools"))
+    let tools = try File.Directory(validating: Fixture.join(toolchain.root, "tools"))
 
     let error = await #expect(throws: Rule.Error.self) {
         _ = try await Rule.Source.Acquisition(process: standIn, search: [toolchain.bin])
@@ -130,9 +130,9 @@ func `a search path without the tool is refused`() async throws {
 func `an Xcode application is refused for a toolchain tool`() async throws {
     let toolchain = Toolchain(tool: "swift-format", contents: "pinned")
     let digest = try Rule.Source.Application.digest(
-        file: MainFixtureFiles.join(toolchain.bin, "swift-format")
+        file: Fixture.join(toolchain.bin, "swift-format")
     )
-    let tools = try File.Directory(validating: MainFixtureFiles.join(toolchain.root, "tools"))
+    let tools = try File.Directory(validating: Fixture.join(toolchain.root, "tools"))
 
     await #expect(throws: Rule.Error.self) {
         _ = try await Rule.Source.Acquisition(process: standIn, search: [toolchain.bin])
@@ -181,24 +181,24 @@ func `an archive member is extracted by the platform's own tool`() {
 
 @Test
 func `without a named Xcode, a missing pinned path falls to the installed Xcode whose tool has the pinned digest`() async throws {
-    let root = MainFixtureFiles.resolvedTemporaryPath("applications-\(MainFixtureFiles.uniqueName())")
+    let root = Fixture.resolvedTemporaryPath("applications-\(Fixture.uniqueName())")
     for (name, contents) in [("Xcode-a.app", "another build"), ("Xcode-b.app", "pinned"), ("Other.app", "pinned")] {
-        let folder = MainFixtureFiles.join(root, "\(name)/Contents/bin")
-        #expect(MainFixtureFiles.makeDirectory(folder))
-        #expect(MainFixtureFiles.createFile(MainFixtureFiles.join(folder, "swift-format"), contents: Swift.Array(contents.utf8)))
+        let folder = Fixture.join(root, "\(name)/Contents/bin")
+        #expect(Fixture.makeDirectory(folder))
+        #expect(Fixture.createFile(Fixture.join(folder, "swift-format"), contents: Swift.Array(contents.utf8)))
     }
-    let digest = try Rule.Source.Application.digest(file: MainFixtureFiles.join(root, "Xcode-b.app/Contents/bin/swift-format"))
+    let digest = try Rule.Source.Application.digest(file: Fixture.join(root, "Xcode-b.app/Contents/bin/swift-format"))
     let pinned = Rule.Source.Policy.Asset(
         name: "swift-format",
         digest: digest,
-        origin: .xcode(application: MainFixtureFiles.join(root, "Xcode_missing.app"), version: "27.2", relativePath: "Contents/bin/swift-format")
+        origin: .xcode(application: Fixture.join(root, "Xcode_missing.app"), version: "27.2", relativePath: "Contents/bin/swift-format")
     )
-    let listing = Source.Engine.Process { _, _, _, _ in
+    let listing = Rule.Source.Engine.Process { _, _, _, _ in
         .init(status: 0, output: "Other.app\nXcode-a.app\nXcode-b.app\n", diagnostics: "")
     }
-    let tools = try File.Directory(validating: MainFixtureFiles.join(root, "tools"))
+    let tools = try File.Directory(validating: Fixture.join(root, "tools"))
     let acquisition = Rule.Source.Acquisition(process: listing)
-    #expect(try await acquisition.application(for: pinned, given: nil, in: root, under: tools) == MainFixtureFiles.join(root, "Xcode-b.app"))
+    #expect(try await acquisition.application(for: pinned, given: nil, in: root, under: tools) == Fixture.join(root, "Xcode-b.app"))
     #expect(try await acquisition.application(for: pinned, given: "/Applications/Named.app", in: root, under: tools) == "/Applications/Named.app")
-    MainFixtureFiles.discard(root)
+    Fixture.discard(root)
 }

@@ -13,8 +13,6 @@ extension `Lint.Rule Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
-        @Suite struct `Round Trip` {}
-        @Suite struct `Not Fixable` {}
     }
 }
 
@@ -78,7 +76,7 @@ extension `Lint.Rule Tests`.`suite categories fix Tests` {
     }
 }
 
-extension `Lint.Rule Tests`.`suite categories fix Tests`.`Round Trip` {
+extension `Lint.Rule Tests`.`suite categories fix Tests`.Unit {
     @Test
     func `all three categories missing are all appended`() {
         // No direct `@Test` member and no other members at all — the plain
@@ -165,7 +163,7 @@ extension `Lint.Rule Tests`.`suite categories fix Tests`.`Round Trip` {
     }
 }
 
-extension `Lint.Rule Tests`.`suite categories fix Tests`.`Not Fixable` {
+extension `Lint.Rule Tests`.`suite categories fix Tests`.`Edge Case` {
     @Test
     func `an already-compliant suite is not rewritten`() {
         let source = """

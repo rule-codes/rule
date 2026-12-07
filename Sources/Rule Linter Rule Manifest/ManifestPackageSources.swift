@@ -55,7 +55,8 @@ extension ManifestPackageSources {
         var files: [Swift::String: [Swift::String]] = [:]
         var facts: [Swift::String: ManifestSourceFacts] = [:]
         for target in graph.targets where target.kind != .test && target.kind != .other {
-            guard let directory = try? File.Directory(validating: root + "/" + target.directory) else { continue }
+            let directory: File.Directory
+            do { directory = try File.Directory(validating: root + "/" + target.directory) } catch { continue }
             let paths = Lint.Scope.File.sources(under: directory).map { path in
                 Swift::String(Swift::String(path.map { $0 == "\\" ? "/" : $0 }).dropFirst(root.count + 1))
             }

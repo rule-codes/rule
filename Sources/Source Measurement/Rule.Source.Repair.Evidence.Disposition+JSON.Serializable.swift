@@ -1,4 +1,4 @@
-extension Source.Repair.Evidence.Disposition: JSON.Serializable {
+extension Rule.Source.Repair.Evidence.Disposition: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         switch value {
         case .unchanged: return ["status": "unchanged"]
@@ -23,14 +23,14 @@ extension Source.Repair.Evidence.Disposition: JSON.Serializable {
                 throw .typeMismatch(expected: "edits repair disposition keys", got: "foreign keys")
             }
             guard let edits = object["edits"] else { throw .missingKey("edits") }
-            return try .edits([Source.Repair.Evidence.Edit](json: edits))
+            return try .edits([Rule_Model::Rule.Source.Repair.Evidence.Edit](json: edits))
 
         case "refused":
             guard Set(object.keys) == ["status", "reason"] else {
                 throw .typeMismatch(expected: "refused repair disposition keys", got: "foreign keys")
             }
             guard let reason = object["reason"] else { throw .missingKey("reason") }
-            return try .refused(Source.Reason(json: reason))
+            return try .refused(Rule_Model::Rule.Source.Reason(json: reason))
 
         default: throw .typeMismatch(expected: "repair disposition", got: "unknown")
         }

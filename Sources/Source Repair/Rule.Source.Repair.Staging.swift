@@ -1,23 +1,23 @@
-extension Source.Repair {
+extension Rule.Source.Repair {
     public struct Staging: Sendable {
-        public let subject: Source.Subject
-        public let binding: Source.Subject.Binding
-        public let profile: Source.Profile.Digest
-        public let sources: Source.SourceSet.Digest
+        public let subject: Rule_Model::Rule.Source.Subject
+        public let binding: Rule_Model::Rule.Source.Subject.Binding
+        public let profile: Rule_Model::Rule.Source.Profile.Digest
+        public let sources: Rule_Model::Rule.Source.Files.Digest
         public let files: [Staged.File]
         public let operations: [Operation]
         public let refusals: [Refusal]
-        private let engines: Swift.Set<Source.Engine.ID>
-        private let selectedEvidence: Swift.Set<Source.Repair.Evidence.ID>
+        private let engines: Swift.Set<Rule_Model::Rule.Source.Engine.ID>
+        private let selectedEvidence: Swift.Set<Rule_Model::Rule.Source.Repair.Evidence.ID>
 
         public init(
-            subject: Source.Subject,
-            profile: Source.Profile.Digest,
-            sources: Source.SourceSet.Digest,
-            measurements: [Source.Measurement],
-            selection: Source.Repair.Selection,
-            fileSystem: FileSystem
-        ) throws(Source.Reason) {
+            subject: Rule_Model::Rule.Source.Subject,
+            profile: Rule_Model::Rule.Source.Profile.Digest,
+            sources: Rule_Model::Rule.Source.Files.Digest,
+            measurements: [Rule_Model::Rule.Source.Measurement],
+            selection: Rule_Model::Rule.Source.Repair.Selection,
+            fileSystem: Disk
+        ) throws(Rule_Model::Rule.Source.Reason) {
             var staged: [Swift.String: Staged.File] = [:]
             for path in subject.paths(of: .swift) {
                 let relative = try Self.relative(path, root: subject.root)
@@ -32,14 +32,14 @@ extension Source.Repair {
                 }
             }
             let initial = staged.values.sorted(by: { $0.path < $1.path })
-            guard Source.SourceSet.digest(initial) == sources else {
+            guard Rule_Model::Rule.Source.Files.digest(initial) == sources else {
                 throw .init(code: "stale-sources", detail: sources.hex)
             }
 
             if let rules = selection.automaticRules, rules.isEmpty {
                 throw .init(code: "repair-selection", detail: "automatic rule selection is empty")
             }
-            var selectedEvidence: Swift.Set<Source.Repair.Evidence.ID> = []
+            var selectedEvidence: Swift.Set<Rule_Model::Rule.Source.Repair.Evidence.ID> = []
             for measurement in measurements {
                 guard case .findings(let findings) = measurement.verdict else { continue }
                 for finding in findings
@@ -53,7 +53,7 @@ extension Source.Repair {
             var operations: [Operation] = []
             var refusals: [Refusal] = []
             var affected: Swift.Set<Swift.String> = []
-            var observedEvidence: Swift.Set<Source.Repair.Evidence.ID> = []
+            var observedEvidence: Swift.Set<Rule_Model::Rule.Source.Repair.Evidence.ID> = []
             let sorted = measurements.sorted {
                 (Self.rank($0.engine), $0.engine.token) < (Self.rank($1.engine), $1.engine.token)
             }
@@ -78,7 +78,7 @@ extension Source.Repair {
                     refusals.append(.init(.init(code: "not-requested", detail: measurement.engine.token)))
 
                 case .clean:
-                    guard measurement.repairs.filter({ selectedEvidence.contains($0.id) }).isEmpty
+                    guard !measurement.repairs.contains(where: { selectedEvidence.contains($0.id) })
                     else {
                         refusals.append(.init(.init(code: "non-idempotent", detail: measurement.engine.token)))
                         continue
@@ -145,7 +145,7 @@ extension Source.Repair {
             self.selectedEvidence = selectedEvidence
         }
 
-        public func finish(remeasured: [Source.Measurement]) -> Plan {
+        public func finish(remeasured: [Rule_Model::Rule.Source.Measurement]) -> Plan {
             var refusals = self.refusals
             let repeated = Swift.Set(remeasured.map(\.engine))
             if repeated != engines || repeated.count != remeasured.count {
@@ -157,9 +157,9 @@ extension Source.Repair {
                     continue
                 }
                 guard
-                    measurement.repairs.filter({
+                    !measurement.repairs.contains(where: {
                         selectedEvidence.contains($0.id) && Self.actionable($0)
-                    }).isEmpty
+                    })
                 else {
                     refusals.append(.init(.init(code: "non-idempotent", detail: measurement.engine.token)))
                     continue
@@ -221,11 +221,11 @@ extension Source.Repair {
         }
 
         private static func stage(
-            _ edit: Source.Repair.Evidence.Edit,
+            _ edit: Rule_Model::Rule.Source.Repair.Evidence.Edit,
             root: Swift.String,
             files: inout [Swift.String: Staged.File],
             affected: inout Swift.Set<Swift.String>
-        ) throws(Source.Reason) -> Operation {
+        ) throws(Rule_Model::Rule.Source.Reason) -> Operation {
             switch edit {
             case .rewrite(let path, let contents):
                 let path = try relative(path, root: root)
@@ -272,7 +272,7 @@ extension Source.Repair {
         private static func reserve(
             _ path: Swift.String,
             affected: inout Swift.Set<Swift.String>
-        ) throws(Source.Reason) {
+        ) throws(Rule_Model::Rule.Source.Reason) {
             guard affected.insert(path).inserted else {
                 throw .init(code: "overlapping-engine-conflict", detail: path)
             }
@@ -281,7 +281,7 @@ extension Source.Repair {
         private static func relative(
             _ path: Swift.String,
             root: Swift.String
-        ) throws(Source.Reason) -> Swift.String {
+        ) throws(Rule_Model::Rule.Source.Reason) -> Swift.String {
             let relative: Swift.String
             let prefix = root.hasSuffix("/") ? root : root + "/"
             if path.hasPrefix(prefix) {
@@ -302,7 +302,7 @@ extension Source.Repair {
             NIST.FIPS.`180`.`4`.SHA256.digest(contents.map(Byte.init(_:))).hex
         }
 
-        private static func rank(_ engine: Source.Engine.ID) -> Swift.Int {
+        private static func rank(_ engine: Rule_Model::Rule.Source.Engine.ID) -> Swift.Int {
             switch engine.token {
             case "swift-linter": 0
             case "swiftlint": 1
@@ -311,14 +311,14 @@ extension Source.Repair {
             }
         }
 
-        private static func id(_ finding: Source.Finding) -> Source.Repair.Evidence.ID {
+        private static func id(_ finding: Rule_Model::Rule.Source.Finding) -> Rule_Model::Rule.Source.Repair.Evidence.ID {
             .init(
                 file: finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id,
                 rule: finding.rule
             )
         }
 
-        private static func actionable(_ evidence: Source.Repair.Evidence) -> Swift.Bool {
+        private static func actionable(_ evidence: Rule_Model::Rule.Source.Repair.Evidence) -> Swift.Bool {
             switch evidence.disposition {
             case .edits, .refused: true
             case .unchanged: false
@@ -326,8 +326,8 @@ extension Source.Repair {
         }
 
         private static func ordered(
-            _ lhs: Source.Repair.Evidence.ID,
-            _ rhs: Source.Repair.Evidence.ID
+            _ lhs: Rule_Model::Rule.Source.Repair.Evidence.ID,
+            _ rhs: Rule_Model::Rule.Source.Repair.Evidence.ID
         ) -> Swift.Bool {
             (lhs.rule.engine.token, lhs.rule.token, lhs.file)
                 < (rhs.rule.engine.token, rhs.rule.token, rhs.file)

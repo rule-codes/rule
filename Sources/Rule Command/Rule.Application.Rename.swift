@@ -88,7 +88,8 @@ extension Rule.Application.Rename {
         var sites: [Swift.String: [Rule_Model::Rule.Rename.Site]] = [:]
         for log in logs {
             for site in Rule_Model::Rule.Rename.Site.all(in: try Self.text(at: try Self.resolved(log))) {
-                guard let path = try? Self.resolved(site.path) else { continue }
+                let path: File.Path
+                do { path = try Self.resolved(site.path) } catch { continue }
                 sites["\(path)", default: []].append(site)
             }
         }

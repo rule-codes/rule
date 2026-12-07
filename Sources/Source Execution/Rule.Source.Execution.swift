@@ -1,4 +1,4 @@
-extension Source {
+extension Rule.Source {
     public struct Execution: Sendable {
         private let drivers: [Engine.ID: Engine.Driver]
 
@@ -97,11 +97,10 @@ extension Source {
             }.map { declaration in
                 let control = declaration.control
                 guard let reported else {
-                    let reasons: [Reason]
-                    if case .unmeasured(let unmeasured) = measurement.verdict {
-                        reasons = unmeasured
+                    let reasons: [Reason] = if case .unmeasured(let unmeasured) = measurement.verdict {
+                        unmeasured
                     } else {
-                        reasons = [.init(code: "control-not-requested", detail: control.identity)]
+                        [.init(code: "control-not-requested", detail: control.identity)]
                     }
                     return .init(
                         identity: control.identity,
@@ -174,21 +173,20 @@ extension Source {
                     return !edit.path.hasPrefix(prefix)
                         || governedPaths.contains(Swift.String(edit.path.dropFirst(prefix.count)))
                 }.map { edit in
-                    let disposition: Repair.Evidence.Disposition
-                    if subject.artifacts.contains(where: {
+                    let disposition: Repair.Evidence.Disposition = if subject.artifacts.contains(where: {
                         let prefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
                         return edit.path.hasPrefix(prefix)
                             && $0.path == Swift.String(edit.path.dropFirst(prefix.count))
                             && $0.digest.hex == edit.expected
                     }) {
-                        disposition = .edits([
+                        .edits([
                             .rewrite(
                                 path: edit.path,
                                 contents: Swift.String(decoding: edit.replacement, as: UTF8.self)
                             )
                         ])
                     } else {
-                        disposition = .refused(.init(code: "stale-repair-evidence", detail: edit.path))
+                        .refused(.init(code: "stale-repair-evidence", detail: edit.path))
                     }
                     return .init(file: edit.path, rule: rule, disposition: disposition)
                 }
@@ -203,9 +201,8 @@ extension Source {
                         return nil
                     }
                 )
-                let verdict: Measurement.Verdict
-                if case .findings(let findings) = measurement.verdict {
-                    verdict = .findings(
+                let verdict: Measurement.Verdict = if case .findings(let findings) = measurement.verdict {
+                    .findings(
                         findings.map { finding in
                             guard let file = finding.diagnostic.location.file.path,
                                 repairable.contains(file)
@@ -218,7 +215,7 @@ extension Source {
                         }
                     )
                 } else {
-                    verdict = measurement.verdict
+                    measurement.verdict
                 }
                 planned.append(
                     .init(
@@ -240,14 +237,14 @@ extension Source {
     }
 }
 
-extension Source.Execution {
+extension Rule.Source.Execution {
     /// The complete transitional source-measurement engine set.
     ///
     /// - Parameter generated: the paths, as a subject lists them, of its
     ///   files that say they are generated; swift-linter does not read them.
     public init(
-        process: Source.Engine.Process,
-        generated: @escaping @Sendable (Source.Subject) -> Swift.Set<Swift.String>
+        process: Rule_Model::Rule.Source.Engine.Process,
+        generated: @escaping @Sendable (Rule_Model::Rule.Source.Subject) -> Swift.Set<Swift.String>
     ) throws(Error) {
         try self.init(
             drivers: [

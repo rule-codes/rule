@@ -8,21 +8,21 @@ import Testing
 
 private let compound =
     "Tests/Rule CI Validation Tests/Fixtures/test-009/fail/swift-compound-names/Tests/Foo Primitives Tests/FooBufferTests.swift"
-private let linter = Source.Engine.ID("swift-linter")
-private let suffix = Source.Rule.ID(engine: linter, token: "test file suffix")
+private let linter = Rule.Source.Engine.ID("swift-linter")
+private let suffix = Rule.Source.Rule.ID(engine: linter, token: "test file suffix")
 
-private func fixtureRoot(_ paths: [Swift.String]) throws -> Swift.String {
-    let root = MainFixtureFiles.temporaryPath(MainFixtureFiles.uniqueName())
+private func fixtureRoot(_ paths: [Swift.String]) throws(Fixture.Fault) -> Swift.String {
+    let root = Fixture.temporaryPath(Fixture.uniqueName())
     for path in ["Package.swift", "Sources/Owned.swift"] + paths {
-        let file = MainFixtureFiles.join(root, path)
-        try MainFixtureFiles.createDirectory(Swift.String(file[..<file.lastIndex(of: "/")!]))
+        let file = Fixture.join(root, path)
+        try Fixture.createDirectory(Swift.String(file[..<file.lastIndex(of: "/")!]))
         let contents = path == "Package.swift" ? "// swift-tools-version: 6.4\nimport PackageDescription\n" : "enum Fixture {}\n"
-        try MainFixtureFiles.write(bytes: Array(contents.utf8), to: file)
+        try Fixture.write(bytes: Array(contents.utf8), to: file)
     }
     return root
 }
 
-private let format = Source.Rule.ID(engine: .init("swift-format"), token: "format")
+private let format = Rule.Source.Rule.ID(engine: .init("swift-format"), token: "format")
 private let doubleConsume = "Tests/Cursor Tests/Fixtures/Double Consume Output.swift"
 private let ownedReplay = "Tests/Cursor Tests/Fixtures/Valid Owned Replay.swift"
 private let cursorControls = [
@@ -37,7 +37,7 @@ private let cursorControls = [
 @Test
 func `declared negative controls leave governed source and become controls of their rule`() throws {
     let root = try fixtureRoot(cursorControls)
-    defer { try? MainFixtureFiles.remove(root) }
+    defer { try? Fixture.remove(root) }
     let subject = try Rule.Source.Workspace.subject(
         identity: "rule-codes/cursor@0123456789abcdef0123456789abcdef01234567",
         root: root,
@@ -45,7 +45,7 @@ func `declared negative controls leave governed source and become controls of th
     )
 
     #expect(subject.governed.paths(of: .swift) == ["Package.swift", "Sources/Owned.swift"])
-    let controls = subject.artifacts.compactMap { artifact -> Source.Artifact.Purpose.Control? in
+    let controls = subject.artifacts.compactMap { artifact -> Rule.Source.Artifact.Purpose.Control? in
         guard case .control(let control) = artifact.purpose else { return nil }
         return control
     }
@@ -66,7 +66,7 @@ func `declared negative controls leave governed source and become controls of th
 @Test
 func `a declared negative control that is no longer a source artifact is a configuration error`() throws {
     let root = try fixtureRoot([doubleConsume])
-    defer { try? MainFixtureFiles.remove(root) }
+    defer { try? Fixture.remove(root) }
     #expect(throws: Rule.Error.self) {
         try Rule.Source.Workspace.subject(
             identity: "rule-codes/cursor",
@@ -86,7 +86,7 @@ func `every declared negative control names a repository of the present organiza
 @Test
 func `a repository without declared negative controls keeps them as governed source`() throws {
     let root = try fixtureRoot([compound])
-    defer { try? MainFixtureFiles.remove(root) }
+    defer { try? Fixture.remove(root) }
     let subject = try Rule.Source.Workspace.subject(
         identity: "rule-codes/example",
         root: root,
@@ -101,7 +101,7 @@ func `a repository without declared negative controls keeps them as governed sou
 private func driver(
     findingsPerFile: Swift.Int,
     measured: Measured
-) -> Source.Engine.Driver {
+) -> Rule.Source.Engine.Driver {
     .init(
         id: linter,
         measure: { subject, engine in
@@ -109,7 +109,7 @@ private func driver(
             await measured.append(files)
             let findings = files.filter { $0.contains("/Fixtures/") }.flatMap { file in
                 Array(
-                    repeating: Source.Finding(
+                    repeating: Rule.Source.Finding(
                         rule: suffix,
                         diagnostic: .init(
                             location: .init(fileID: file, filePath: file, line: 5, column: 1),
@@ -140,34 +140,38 @@ private actor Measured {
     func append(_ files: [Swift.String]) { runs.append(files) }
 }
 
-private func measure(findingsPerFile: Swift.Int) async throws -> (Source.Measurement, [[Swift.String]]) {
-    let artifact = { (path: Swift.String, purpose: Source.Artifact.Purpose) in
-        Source.Artifact(path: path, kind: .swift, purpose: purpose, provenance: .authored, digest: .init("00"))
+private func measure(findingsPerFile: Swift.Int) async throws(Fixture.Fault) -> (Rule.Source.Measurement, [[Swift.String]]) {
+    do {
+        let artifact = { (path: Swift.String, purpose: Rule.Source.Artifact.Purpose) in
+            Rule.Source.Artifact(path: path, kind: .swift, purpose: purpose, provenance: .authored, digest: .init("00"))
+        }
+        let control = Rule.Source.Artifact.Purpose.Control(identity: "fixture", predicate: suffix, expectation: .findings(1))
+        let subject = Rule.Source.Subject(
+            identity: "rule-codes/example",
+            root: "/repo",
+            artifacts: [artifact("Sources/Owned.swift", .governedSource), artifact(compound, .control(control))]
+        )
+        let measured = Measured()
+        let execution = try Rule.Source.Execution(drivers: [driver(findingsPerFile: findingsPerFile, measured: measured)])
+        let profile = Rule.Source.Profile(
+            revision: "test",
+            engines: [
+                .init(
+                    id: linter,
+                    executable: "/bin/false",
+                    tool: .init("00"),
+                    configuration: .init("00"),
+                    configurationPath: "/dev/null",
+                    artifactKinds: [.swift],
+                    rules: [suffix]
+                )
+            ]
+        )
+        let measurements = await execution.measure(subject, profile: profile)
+        return (try #require(measurements.first), await measured.runs)
+    } catch {
+        throw Fixture.Fault(error)
     }
-    let control = Source.Artifact.Purpose.Control(identity: "fixture", predicate: suffix, expectation: .findings(1))
-    let subject = Source.Subject(
-        identity: "rule-codes/example",
-        root: "/repo",
-        artifacts: [artifact("Sources/Owned.swift", .governedSource), artifact(compound, .control(control))]
-    )
-    let measured = Measured()
-    let execution = try Source.Execution(drivers: [driver(findingsPerFile: findingsPerFile, measured: measured)])
-    let profile = Source.Profile(
-        revision: "test",
-        engines: [
-            .init(
-                id: linter,
-                executable: "/bin/false",
-                tool: .init("00"),
-                configuration: .init("00"),
-                configurationPath: "/dev/null",
-                artifactKinds: [.swift],
-                rules: [suffix]
-            )
-        ]
-    )
-    let measurements = await execution.measure(subject, profile: profile)
-    return (try #require(measurements.first), await measured.runs)
 }
 
 @Test

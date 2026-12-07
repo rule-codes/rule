@@ -1,6 +1,6 @@
 public import Rule_Model
 
-extension Rule.Repository.Policy.BrokenSymlink {
+extension Rule.Repository.Policy.Symlink {
     public struct Finding: Sendable, Hashable {
         // swift-linter:disable:next raw concept
         // REASON: a path inside a repository as GitHub and Git name it, with / on every platform, compared as text and put into API routes; looked at File.Path, which Win32 spells with \ and which adds a parse that can fail.

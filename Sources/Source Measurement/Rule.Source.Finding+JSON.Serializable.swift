@@ -1,4 +1,4 @@
-extension Source.Finding: JSON.Serializable {
+extension Rule.Source.Finding: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         let severity: Swift.String
         switch value.diagnostic.severity {
@@ -49,7 +49,7 @@ extension Source.Finding: JSON.Serializable {
             throw .typeMismatch(expected: "source location", got: "invalid")
         }
         return try Self(
-            rule: Source.Rule.ID(json: required("rule")),
+            rule: Rule_Model::Rule.Source.Rule.ID(json: required("rule")),
             diagnostic: .init(
                 location: .init(
                     fileID: Swift.String(json: required("fileID")),
@@ -61,7 +61,7 @@ extension Source.Finding: JSON.Serializable {
                 identifier: Swift.String(json: required("identifier")),
                 message: Swift.String(json: required("message"))
             ),
-            repair: Source.Repair.Capability(json: required("repair"))
+            repair: Rule_Model::Rule.Source.Repair.Capability(json: required("repair"))
         )
     }
 }

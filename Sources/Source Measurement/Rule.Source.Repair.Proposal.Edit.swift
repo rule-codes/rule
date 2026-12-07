@@ -1,4 +1,4 @@
-extension Source.Repair.Proposal {
+extension Rule.Source.Repair.Proposal {
     public struct Edit: Hashable, Sendable {
         // swift-linter:disable:next raw concept
         // REASON: the file as the engine named it, the subject's root, / and the artifact's path, compared by that prefix and written to the report; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.

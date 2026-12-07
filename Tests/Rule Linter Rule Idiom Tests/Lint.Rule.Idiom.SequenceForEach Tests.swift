@@ -34,7 +34,7 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.Unit {
             """
         #expect(`Lint.Rule Tests`.`standard sequence forEach Tests`.findings(in: text).count == 1)
         #expect(
-            IdiomSequenceForEach.rewritten(text) == """
+            Idiom.ForEach.rewritten(text) == """
                 func f(count: Int) {
                     for index in 0..<count {
                         print(index)
@@ -57,7 +57,7 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.Unit {
 
             """
         #expect(
-            IdiomSequenceForEach.rewritten(text) == """
+            Idiom.ForEach.rewritten(text) == """
                 func f() {
                     for element in ([1, 2, 3].filter { $0 > 1 }) {
                         guard element != 2 else { continue }
@@ -78,7 +78,7 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.Unit {
 
             """
         #expect(
-            IdiomSequenceForEach.rewritten(text) == """
+            Idiom.ForEach.rewritten(text) == """
                 func f(keys: [Int], values: [Int]) {
                     for (key, value) in zip(keys, values) { check(key, value) }
                 }
@@ -96,7 +96,7 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.Unit {
 
             """
         #expect(
-            IdiomSequenceForEach.rewritten(text) == """
+            Idiom.ForEach.rewritten(text) == """
                 func f() throws {
                     for element in [1, 2] { try check(element) }
                 }
@@ -109,7 +109,7 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.Unit {
     func `enumerated of any receiver is a standard sequence`() {
         let text = "func f(v: [Int]) { v.enumerated().forEach { offset, value in print(offset, value) } }\n"
         #expect(
-            IdiomSequenceForEach.rewritten(text)
+            Idiom.ForEach.rewritten(text)
                 == "func f(v: [Int]) { for (offset, value) in v.enumerated() { print(offset, value) } }\n"
         )
     }
@@ -126,7 +126,7 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.`Edge Case` {
         ]
         for text in unknown {
             #expect(`Lint.Rule Tests`.`standard sequence forEach Tests`.findings(in: text).isEmpty, "\(text)")
-            #expect(IdiomSequenceForEach.rewritten(text) == nil, "\(text)")
+            #expect(Idiom.ForEach.rewritten(text) == nil, "\(text)")
         }
     }
 
@@ -144,7 +144,7 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.`Edge Case` {
             "// swift-format-ignore-file\nfunc f() { (0..<3).forEach { print($0) } }\n",
         ]
         for text in refused {
-            #expect(IdiomSequenceForEach.rewritten(text) == nil, "\(text)")
+            #expect(Idiom.ForEach.rewritten(text) == nil, "\(text)")
         }
     }
 
@@ -163,7 +163,7 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.`Edge Case` {
 
             """
         #expect(
-            IdiomSequenceForEach.rewritten(text) == """
+            Idiom.ForEach.rewritten(text) == """
                 func f(rows: Int, columns: Int) {
                     // Each cell.
                     for row in 0..<rows {

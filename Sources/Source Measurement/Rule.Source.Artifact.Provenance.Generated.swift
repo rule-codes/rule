@@ -1,15 +1,15 @@
-extension Source.Artifact.Provenance {
+extension Rule.Source.Artifact.Provenance {
     public struct Generated: Hashable, Sendable {
-        public let owner: Source.Artifact.Provenance.Owner
+        public let owner: Rule_Model::Rule.Source.Artifact.Provenance.Owner
         public let input: Swift.String
         public let revision: Swift.String
-        public let digest: Source.Artifact.Digest
+        public let digest: Rule_Model::Rule.Source.Artifact.Digest
 
         public init(
-            owner: Source.Artifact.Provenance.Owner,
+            owner: Rule_Model::Rule.Source.Artifact.Provenance.Owner,
             input: Swift.String,
             revision: Swift.String,
-            digest: Source.Artifact.Digest
+            digest: Rule_Model::Rule.Source.Artifact.Digest
         ) {
             self.owner = owner
             self.input = input
@@ -19,7 +19,7 @@ extension Source.Artifact.Provenance {
     }
 }
 
-extension Source.Artifact.Provenance.Generated: JSON.Serializable {
+extension Rule.Source.Artifact.Provenance.Generated: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         [
             "owner": value.owner.json,
@@ -36,10 +36,10 @@ extension Source.Artifact.Provenance.Generated: JSON.Serializable {
             let revision = object["revision"], let digest = object["digest"]
         else { throw .typeMismatch(expected: "generated provenance", got: "other") }
         return try .init(
-            owner: Source.Artifact.Provenance.Owner(json: owner),
+            owner: Rule_Model::Rule.Source.Artifact.Provenance.Owner(json: owner),
             input: Swift.String(json: input),
             revision: Swift.String(json: revision),
-            digest: Source.Artifact.Digest(json: digest)
+            digest: Rule_Model::Rule.Source.Artifact.Digest(json: digest)
         )
     }
 }

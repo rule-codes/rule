@@ -22,7 +22,7 @@ extension Rule.Source.Application {
     /// between packages is fetched into once, and every use checks each
     /// tool's digest again.
     public func prepare(
-        subject: Source_Repair::Source.Subject,
+        subject: Rule_Model::Rule.Source.Subject,
         xcodeApplication: Swift.String? = nil,
         tools: File.Directory? = nil,
         swiftLint swiftLintSelection: Executable = .published,
@@ -122,11 +122,10 @@ extension Rule.Source.Application {
             try await swiftLintConfiguration.write.atomic(policy.swiftLint.contents, on: .shared)
         } catch { throw .filesystem("cannot render \(swiftLintConfiguration): \(error)") }
 
-        let profile = Rule.Source.Profile(policy: policy)
-        var profiles: [Swift.String: Source_Profile::Source.Profile.Digest] = [:]
+        var profiles: [Swift.String: Rule_Model::Rule.Source.Profile.Digest] = [:]
         var verifiedProfiles: [Swift.String] = []
         for bundle in policy.bundles {
-            let rules = profile.rules(for: bundle)
+            let rules = bundle.rules
             let artifact = policy.linter(bundle: bundle, rules: rules)
             let linter = directory[
                 file: try Self.component("\(bundle.token)-\(artifact.path)")
@@ -181,7 +180,7 @@ extension Rule.Source.Application {
         linterExecutable: Swift.String,
         directory: Swift.String,
         environment: [Swift.String: Swift.String] = [:],
-        process: Source_Profile::Source.Engine.Process
+        process: Rule_Model::Rule.Source.Engine.Process
     ) async throws(Rule.Error) {
         let result = await process.run(
             linterExecutable,
@@ -254,7 +253,7 @@ extension Rule.Source.Application {
     static func digest(
         file path: Swift.String
     ) throws(Rule.Error)
-        -> Source_Profile::Source.Profile.Digest
+        -> Rule_Model::Rule.Source.Profile.Digest
     {
         try Rule.Source.Digests.shared.digest(of: path) { () throws(Rule.Error) in try Self.hash(file: path) }
     }
@@ -263,7 +262,7 @@ extension Rule.Source.Application {
     static func hash(
         file path: Swift.String
     ) throws(Rule.Error)
-        -> Source_Profile::Source.Profile.Digest
+        -> Rule_Model::Rule.Source.Profile.Digest
     {
         let file: File
         do throws(File.Path.Error) { file = File(try .init(path)) } catch {
@@ -283,7 +282,7 @@ extension Rule.Source.Application {
 
     static func matches(
         file path: Swift.String,
-        digest expected: Source_Profile::Source.Profile.Digest
+        digest expected: Rule_Model::Rule.Source.Profile.Digest
     ) -> Swift.Bool {
         do throws(Rule.Error) { return try Self.digest(file: path) == expected } catch {
             return false

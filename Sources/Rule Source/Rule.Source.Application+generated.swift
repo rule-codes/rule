@@ -1,7 +1,7 @@
 import Byte
 import File_System
 public import Rule_Model
-public import Source_Linter
+import Source_Linter
 public import Source_Measurement
 
 extension Rule.Source.Application {
@@ -10,14 +10,15 @@ extension Rule.Source.Application {
     /// token). swift-linter does not read them, so its measurement and its
     /// requirement leave them out. A file that cannot be read is not counted
     /// as generated: the linter then reads it or the measurement fails.
-    public static func generated(in subject: Source_Measurement::Source.Subject) -> Swift.Set<Swift.String> {
+    public static func generated(in subject: Rule_Model::Rule.Source.Subject) -> Swift.Set<Swift.String> {
         var generated: Swift.Set<Swift.String> = []
         for path in subject.paths(of: .swift) {
             let absolute =
                 path.hasPrefix("/")
                 ? path
                 : (subject.root.hasSuffix("/") ? subject.root + path : subject.root + "/" + path)
-            guard let parsed = try? File.Path(absolute) else { continue }
+            let parsed: File.Path
+            do { parsed = try File.Path(absolute) } catch { continue }
             let bytes: [Swift.UInt8]
             do throws(Either<File.System.Read.Full.Error, Never>) {
                 bytes = try File.System.Read.Full.read(from: parsed) { span in
@@ -27,7 +28,7 @@ extension Rule.Source.Application {
                     return result
                 }
             } catch { continue }
-            if Source_Measurement::Source.Subject.isGenerated(bytes) { generated.insert(path) }
+            if Rule_Model::Rule.Source.Subject.isGenerated(bytes) { generated.insert(path) }
         }
         return generated
     }

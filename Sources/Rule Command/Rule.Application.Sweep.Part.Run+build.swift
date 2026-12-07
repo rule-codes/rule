@@ -42,7 +42,11 @@ extension Rule.Application.Sweep.Part.Run {
         where ["round", "layer", "built in", "added", "left out"].contains(where: { line.hasPrefix($0) }) || line.contains("repositories build") {
             print(line)
         }
-        let rounds = (try? Rule.Application.Sweep.Graph.entries(of: "\(composed)/logs"))?.filter { $0.hasPrefix("build-") && $0.hasSuffix(".log") }.count ?? 0
+        var rounds = 0
+        do {
+            rounds = try Rule.Application.Sweep.Graph.entries(of: "\(composed)/logs")
+                .filter { $0.hasPrefix("build-") && $0.hasSuffix(".log") }.count
+        } catch {}
         let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
         let last = run.text.split(separator: "\n").last.map { Swift.String($0.prefix(400)) } ?? ""
         if case .signaled = run.status {

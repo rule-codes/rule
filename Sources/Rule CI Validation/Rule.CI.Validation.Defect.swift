@@ -18,7 +18,7 @@ extension Rule.CI.Validation {
     /// Every `Validator` operation throws this and only this, so a rule
     /// implementation cannot accidentally widen its error surface into
     /// the finding channel.
-    public enum EnvironmentDefect: Swift.Error, Sendable, Equatable {
+    public enum Defect: Swift.Error, Sendable, Equatable {
         /// The subject's root is absent or is not a directory.
         case unreadableSubject(root: String)
 

@@ -179,13 +179,15 @@ private func structureExtensionFileNamingFindings(
 }
 
 /// What the name of a file that holds only `extensions` is, against what they extend.
-internal enum StructureExtensionFileNamingVerdict: Equatable {
+extension Structure {
+    internal enum Verdict: Equatable {
     case lawful
     case mixed(bases: Swift::Set<Swift::String>)
     case standardConformance(base: Swift::String)
     case conformance(base: Swift::String, conformance: Swift::String)
     case discriminator(base: Swift::String)
     case ownFile(base: Swift::String)
+    }
 }
 
 /// A `__`-hoisted base is filed under the path of its public typealias, which this file alone can't resolve: its
@@ -195,7 +197,7 @@ internal enum StructureExtensionFileNamingVerdict: Equatable {
 internal func structureExtensionFileNamingVerdict(
     basename: Swift::String,
     extensions: [ExtensionDeclSyntax]
-) -> StructureExtensionFileNamingVerdict {
+) -> Structure.Verdict {
     guard let first = extensions.first else { return .lawful }
     let bases = Swift::Set(extensions.map { structureExtensionFileNamingBaseKey($0.extendedType) })
     let base = structureExtensionFileNamingBaseKey(first.extendedType)

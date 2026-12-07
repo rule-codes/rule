@@ -11,7 +11,7 @@ extension Rule.Source.Acquisition {
         into directory: File.Directory
     ) throws(Rule.Error) -> (
         file: File,
-        digest: Source_Profile::Source.Profile.Digest
+        digest: Rule_Model::Rule.Source.Profile.Digest
     ) {
         let source: File
         do throws(File.Path.Error) { source = File(try .init(path)) } catch {
@@ -250,7 +250,7 @@ extension Rule.Source.Acquisition {
         asset: Rule.Source.Policy.Asset,
         base: Swift.String,
         archive: Swift.String,
-        archiveDigest: Source_Profile::Source.Profile.Digest,
+        archiveDigest: Rule_Model::Rule.Source.Profile.Digest,
         member: Swift.String,
         to destination: File,
         under directory: File.Directory
@@ -395,8 +395,9 @@ extension Rule.Source.Acquisition {
     }
 
     private static func isFile(_ path: Swift.String) -> Swift.Bool {
-        guard let path = try? File.Path(path) else { return false }
-        return File(path).stat.isFile
+        let file: File.Path
+        do { file = try File.Path(path) } catch { return false }
+        return File(file).stat.isFile
     }
 
     func observedXcodeBuild(

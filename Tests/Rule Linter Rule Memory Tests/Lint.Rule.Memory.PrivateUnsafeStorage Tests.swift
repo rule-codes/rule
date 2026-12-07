@@ -6,14 +6,16 @@ import Testing
 
 @testable import Rule_Linter_Rule_Memory
 
-@Suite
-struct `unsafe storage visibility Tests` {
-    @Suite struct Unit {}
-    @Suite struct `Edge Case` {}
-    @Suite struct Integration {}
+extension `Lint.Rule Tests` {
+    @Suite
+    struct `unsafe storage visibility Tests` {
+        @Suite struct Unit {}
+        @Suite struct `Edge Case` {}
+        @Suite struct Integration {}
+    }
 }
 
-extension `unsafe storage visibility Tests` {
+extension `Lint.Rule Tests`.`unsafe storage visibility Tests` {
     static func findings(
         in source: Swift::String,
         file: Swift::String = "Sources/X/Test.swift"
@@ -23,7 +25,7 @@ extension `unsafe storage visibility Tests` {
     }
 }
 
-extension `unsafe storage visibility Tests`.Unit {
+extension `Lint.Rule Tests`.`unsafe storage visibility Tests`.Unit {
     @Test
     func `public unsafe pointer property is flagged`() {
         let source = """
@@ -31,7 +33,7 @@ extension `unsafe storage visibility Tests`.Unit {
                 public let storage: UnsafeMutablePointer<UInt8>
             }
             """
-        let findings = `unsafe storage visibility Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`unsafe storage visibility Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 
@@ -42,7 +44,7 @@ extension `unsafe storage visibility Tests`.Unit {
                 private let storage: UnsafeMutablePointer<UInt8>
             }
             """
-        let findings = `unsafe storage visibility Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`unsafe storage visibility Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
@@ -53,7 +55,7 @@ extension `unsafe storage visibility Tests`.Unit {
                 let storage: UnsafeMutablePointer<UInt8>
             }
             """
-        let findings = `unsafe storage visibility Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`unsafe storage visibility Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
@@ -64,7 +66,7 @@ extension `unsafe storage visibility Tests`.Unit {
                 @unsafe public let storage: UnsafeMutablePointer<UInt8>
             }
             """
-        let findings = `unsafe storage visibility Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`unsafe storage visibility Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
@@ -75,7 +77,7 @@ extension `unsafe storage visibility Tests`.Unit {
                 public let count: Int
             }
             """
-        let findings = `unsafe storage visibility Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`unsafe storage visibility Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
@@ -86,7 +88,7 @@ extension `unsafe storage visibility Tests`.Unit {
                 public let storage: UnsafeMutablePointer<UInt8>?
             }
             """
-        let findings = `unsafe storage visibility Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`unsafe storage visibility Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
 
@@ -99,7 +101,7 @@ extension `unsafe storage visibility Tests`.Unit {
                 public let buf: UnsafeBufferPointer<UInt8>
             }
             """
-        let findings = `unsafe storage visibility Tests`.findings(in: source)
+        let findings = `Lint.Rule Tests`.`unsafe storage visibility Tests`.findings(in: source)
         #expect(findings.count == 3)
     }
 }

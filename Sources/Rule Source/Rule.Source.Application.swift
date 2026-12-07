@@ -23,7 +23,7 @@ extension Rule.Source.Application {
     /// tree, and applied as one `Source.Repair.Transaction`, which changes
     /// every file or none.
     public func repair(
-        subject: Source_Measurement::Source.Subject,
+        subject: Rule_Model::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
         preparation: Rule.Source.Preparation
     ) async throws(Rule.Error) -> Rule.Source.Repaired {
@@ -34,7 +34,7 @@ extension Rule.Source.Application {
             throw .configuration("source preparation is stale: \(reason.code): \(reason.detail)")
         }
         let policy = Rule.Source.Policy.current
-        let format = Source_Measurement::Source.Engine.ID("swift-format")
+        let format = Rule_Model::Rule.Source.Engine.ID("swift-format")
         let profile = policy.profile(
             swiftFormat: (
                 executable: preparation.swiftFormatExecutable, tool: preparation.swiftFormatTool,
@@ -49,7 +49,7 @@ extension Rule.Source.Application {
                 configurationPath: preparation.location(of: "\(bundle.token)-source-linter-profile.json")
             ),
             bundle: bundle,
-            linterRules: Rule.Source.Profile(policy: policy).rules(for: bundle),
+            linterRules: bundle.rules,
             repository: subject.repository.flatMap { Rule.Repository.Coordinate($0) },
             repair: true,
             linterEnvironment: Self.runtime(swiftFormat: preparation.swiftFormatExecutable)
@@ -57,16 +57,16 @@ extension Rule.Source.Application {
         guard let engine = profile.engines.first(where: { $0.id == format }) else {
             throw .configuration("the repair profile has no swift-format engine")
         }
-        let driver = Source_Measurement::Source.Engine.Driver.swiftFormat(process: process)
-        let execution: Source_Execution::Source.Execution
-        do throws(Source_Execution::Source.Execution.Error) {
+        let driver = Rule_Model::Rule.Source.Engine.Driver.swiftFormat(process: process)
+        let execution: Rule_Model::Rule.Source.Execution
+        do throws(Rule_Model::Rule.Source.Execution.Error) {
             execution = try .init(drivers: [driver])
         } catch {
             throw .configuration("cannot register the swift-format engine: \(error)")
         }
 
         let measured = try Self.only(await execution.measure(subject, profile: profile, engines: [format]))
-        let findings: [Source_Measurement::Source.Finding]
+        let findings: [Rule_Model::Rule.Source.Finding]
         switch measured.verdict {
         case .clean, .notRequested: return .init(rewritten: [], declined: [])
         case .unmeasured(let reasons): throw .process("swift-format did not measure: \(Self.text(reasons))")
@@ -133,8 +133,8 @@ extension Rule.Source.Application {
             )
         }
 
-        let rule = Source_Measurement::Source.Rule.ID(engine: format, token: "format")
-        let planned = Source_Measurement::Source.Measurement(
+        let rule = Rule_Model::Rule.Source.Rule.ID(engine: format, token: "format")
+        let planned = Rule_Model::Rule.Source.Measurement(
             engine: measured.engine,
             subject: measured.subject,
             activeRules: measured.activeRules,
@@ -164,12 +164,12 @@ extension Rule.Source.Application {
                 }
             )
         )
-        let sources = Source_Repair::Source.SourceSet.digest(
+        let sources = Rule_Model::Rule.Source.Files.digest(
             originals.map { path, contents in .init(path: path, contents: contents) }
         )
-        let plan: Source_Repair::Source.Repair.Plan
-        do throws(Source_Measurement::Source.Reason) {
-            plan = try Source_Repair::Source.Repair.Staging(
+        let plan: Rule_Model::Rule.Source.Repair.Plan
+        do throws(Rule_Model::Rule.Source.Reason) {
+            plan = try Rule_Model::Rule.Source.Repair.Staging(
                 subject: subject,
                 profile: profile.digest,
                 sources: sources,
@@ -183,7 +183,7 @@ extension Rule.Source.Application {
         guard plan.refusals.isEmpty else {
             throw .process("source repair refused: \(Self.text(plan.refusals.map(\.reason)))")
         }
-        let applied = Source_Repair::Source.Repair.Transaction().apply([
+        let applied = Rule_Model::Rule.Source.Repair.Transaction().apply([
             .init(plan: plan, subject: subject.binding, profile: profile.digest, sources: sources, files: files)
         ])
         if case .failure(let reason) = applied {
@@ -203,10 +203,10 @@ extension Rule.Source.Application {
     private static func measure(
         _ contents: [Swift.String: [Swift.UInt8]],
         in scratch: File.Directory,
-        as subject: Source_Measurement::Source.Subject,
-        profile: Source_Profile::Source.Profile,
-        execution: Source_Execution::Source.Execution
-    ) async throws(Rule.Error) -> Source_Measurement::Source.Measurement {
+        as subject: Rule_Model::Rule.Source.Subject,
+        profile: Rule_Model::Rule.Source.Profile,
+        execution: Rule_Model::Rule.Source.Execution
+    ) async throws(Rule.Error) -> Rule_Model::Rule.Source.Measurement {
         do throws(Either<Kernel.Thread.Pool.Error, File.System.Delete.Error>) {
             if scratch.stat.exists { try await scratch.delete.recursive(on: .shared) }
         } catch { throw .filesystem("cannot clear \(scratch): \(error)") }
@@ -216,7 +216,7 @@ extension Rule.Source.Application {
                 throw .filesystem("cannot stage \(path): \(reason.detail)")
             }
         }
-        let copy = Source_Measurement::Source.Subject(
+        let copy = Rule_Model::Rule.Source.Subject(
             identity: subject.identity,
             root: scratch.description,
             artifacts: subject.artifacts.map { artifact in
@@ -244,18 +244,18 @@ extension Rule.Source.Application {
     /// `measurement`, made of a copy of `subject` under `scratch`, with every
     /// path named under the subject's own root.
     static func relocated(
-        _ measurement: Source_Measurement::Source.Measurement,
+        _ measurement: Rule_Model::Rule.Source.Measurement,
         from scratch: Swift.String,
-        to subject: Source_Measurement::Source.Subject
-    ) -> Source_Measurement::Source.Measurement {
+        to subject: Rule_Model::Rule.Source.Subject
+    ) -> Rule_Model::Rule.Source.Measurement {
         let from = scratch.hasSuffix("/") ? scratch : scratch + "/"
         let to = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
         func moved(_ path: Swift.String) -> Swift.String {
             path.hasPrefix(from) ? to + path.dropFirst(from.count) : path
         }
-        func moved(_ finding: Source_Measurement::Source.Finding) -> Source_Measurement::Source.Finding {
+        func moved(_ finding: Rule_Model::Rule.Source.Finding) -> Rule_Model::Rule.Source.Finding {
             let location = finding.diagnostic.location
-            let repair: Source_Measurement::Source.Repair.Capability =
+            let repair: Rule_Model::Rule.Source.Repair.Capability =
                 if case .unavailable(let reason) = finding.repair {
                     .unavailable(.init(code: reason.code, detail: moved(reason.detail)))
                 } else {
@@ -277,7 +277,7 @@ extension Rule.Source.Application {
                 repair: repair
             )
         }
-        let verdict: Source_Measurement::Source.Measurement.Verdict =
+        let verdict: Rule_Model::Rule.Source.Measurement.Verdict =
             if case .findings(let findings) = measurement.verdict {
                 .findings(findings.map(moved))
             } else {
@@ -294,7 +294,7 @@ extension Rule.Source.Application {
             },
             suppressions: measurement.suppressions.map(moved),
             repairs: measurement.repairs.map { evidence in
-                let disposition: Source_Measurement::Source.Repair.Evidence.Disposition =
+                let disposition: Rule_Model::Rule.Source.Repair.Evidence.Disposition =
                     if case .refused(let reason) = evidence.disposition {
                         .refused(.init(code: reason.code, detail: moved(reason.detail)))
                     } else {
@@ -310,7 +310,7 @@ extension Rule.Source.Application {
     /// The files under `prefix` that `measurement` has a finding in, relative
     /// to it.
     private static func unrepaired(
-        in measurement: Source_Measurement::Source.Measurement,
+        in measurement: Rule_Model::Rule.Source.Measurement,
         prefix: Swift.String
     ) -> Swift.Set<Swift.String> {
         guard case .findings(let findings) = measurement.verdict else { return [] }
@@ -323,22 +323,22 @@ extension Rule.Source.Application {
     }
 
     private static func only(
-        _ measurements: [Source_Measurement::Source.Measurement]
-    ) throws(Rule.Error) -> Source_Measurement::Source.Measurement {
+        _ measurements: [Rule_Model::Rule.Source.Measurement]
+    ) throws(Rule.Error) -> Rule_Model::Rule.Source.Measurement {
         guard measurements.count == 1, let measurement = measurements.first else {
             throw .process("swift-format returned \(measurements.count) measurements, expected one")
         }
         return measurement
     }
 
-    private static func text(_ reasons: [Source_Measurement::Source.Reason]) -> Swift.String {
+    private static func text(_ reasons: [Rule_Model::Rule.Source.Reason]) -> Swift.String {
         reasons.map { "\($0.code): \($0.detail)" }.joined(separator: "; ")
     }
 
     /// The files under `root`, by path relative to it, as `Source.Repair`
     /// reads and writes them.
-    static func files(root: Swift.String) -> Source_Repair::Source.Repair.FileSystem {
-        @Sendable func file(_ path: Swift.String) -> Result<File, Source_Measurement::Source.Reason> {
+    static func files(root: Swift.String) -> Rule_Model::Rule.Source.Repair.Disk {
+        @Sendable func file(_ path: Swift.String) -> Result<File, Rule_Model::Rule.Source.Reason> {
             guard !path.isEmpty, !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else {
                 return .failure(.init(code: "path-escape", detail: path))
             }
@@ -348,7 +348,7 @@ extension Rule.Source.Application {
                 return .failure(.init(code: "invalid-path", detail: path))
             }
         }
-        @Sendable func write(_ path: Swift.String, _ contents: [Swift.UInt8]) -> Result<Void, Source_Measurement::Source.Reason> {
+        @Sendable func write(_ path: Swift.String, _ contents: [Swift.UInt8]) -> Result<Void, Rule_Model::Rule.Source.Reason> {
             switch file(path) {
             case .failure(let reason): return .failure(reason)
 
@@ -465,7 +465,7 @@ extension Rule.Source.Application {
     /// the lint of `measure` and no copy of it. A runner published before it
     /// could print them refuses the request, and that is an error here.
     public func rules(
-        subject: Source_Measurement::Source.Subject,
+        subject: Rule_Model::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
         kind: Rule.Source.Kind? = nil,
         preparation: Rule.Source.Preparation

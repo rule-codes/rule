@@ -1,8 +1,8 @@
-extension Source.Measurement {
+extension Rule.Source.Measurement {
     public static func swiftFormat(
-        engine: Source.Engine.ID,
-        subject: Source.Subject,
-        rules: [Source.Rule.ID],
+        engine: Rule_Model::Rule.Source.Engine.ID,
+        subject: Rule_Model::Rule.Source.Subject,
+        rules: [Rule_Model::Rule.Source.Rule.ID],
         status: Swift.Int32,
         output: Swift.String,
         diagnostics: Swift.String
@@ -44,7 +44,7 @@ extension Source.Measurement {
             if let last = records.last, sourceSwiftFormatQuoteIsOpen(last),
                 !sourceSwiftFormatIsHeader(line)
             {
-                records[records.count - 1] = last + "\n" + line
+                records[records.index(before: records.endIndex)] = last + "\n" + line
             } else {
                 records.append(Swift.String(line))
             }
@@ -53,8 +53,8 @@ extension Source.Measurement {
             return sourceSwiftFormatUnmeasured(engine, subject, rules, "malformed-output", last)
         }
 
-        var findings: [Source.Finding] = []
-        var identities: [Swift.String: Source.Finding] = [:]
+        var findings: [Rule_Model::Rule.Source.Finding] = []
+        var identities: [Swift.String: Rule_Model::Rule.Source.Finding] = [:]
         for line in records where !sourceSwiftFormatIsContext(line) {
             guard
                 let finding = sourceSwiftFormatFinding(
@@ -99,7 +99,7 @@ extension Source.Measurement {
         }
         let observations = files.flatMap { file in
             rules.map { rule in
-                Source.Rule.Observation(
+                Rule_Model::Rule.Source.Rule.Observation(
                     file: file,
                     rule: rule,
                     applicable: true,
@@ -114,7 +114,7 @@ extension Source.Measurement {
             applicableRules: rules,
             files: files,
             observations: observations,
-            repairs: Source.Repair.Evidence.refusals(for: findings),
+            repairs: Rule_Model::Rule.Source.Repair.Evidence.refusals(for: findings),
             verdict: findings.isEmpty ? .clean : .findings(findings)
         )
     }
@@ -122,10 +122,10 @@ extension Source.Measurement {
 
 private func sourceSwiftFormatFinding(
     _ line: Swift.String,
-    engine: Source.Engine.ID,
+    engine: Rule_Model::Rule.Source.Engine.ID,
     files: [Swift.String],
-    rules: [Source.Rule.ID]
-) -> Source.Finding? {
+    rules: [Rule_Model::Rule.Source.Rule.ID]
+) -> Rule_Model::Rule.Source.Finding? {
     let fields = sourceSwiftFormatFields(Swift.Substring(line))
     guard fields.count == 5,
         let lineNumber = Swift.Int(fields[1]), lineNumber > 0,
@@ -139,7 +139,7 @@ private func sourceSwiftFormatFinding(
     guard rules.count == 1 else { return nil }
     let rule = rules[0]
     let detail = sourceSwiftFormatTrim(message[message.index(after: end)...])
-    return Source.Finding(
+    return Rule_Model::Rule.Source.Finding(
         rule: rule,
         diagnostic: .init(
             location: .init(fileID: file, filePath: file, line: Text.Line.Number(UInt(lineNumber)), column: Text.Line.Column(_unchecked: Cardinal(UInt(column)))),
@@ -191,7 +191,7 @@ private func sourceSwiftFormatIsContext(_ record: Swift.String) -> Swift.Bool {
         && sourceSwiftFormatTrim(fields[4]).first != "["
 }
 
-private func sourceSwiftFormatIdentity(_ finding: Source.Finding) -> Swift.String {
+private func sourceSwiftFormatIdentity(_ finding: Rule_Model::Rule.Source.Finding) -> Swift.String {
     let location = finding.diagnostic.location
     return [
         finding.rule.engine.token,
@@ -209,12 +209,12 @@ private func sourceSwiftFormatTrim<S: Swift.StringProtocol>(_ value: S) -> Swift
 }
 
 private func sourceSwiftFormatUnmeasured(
-    _ engine: Source.Engine.ID,
-    _ subject: Source.Subject,
-    _ rules: [Source.Rule.ID],
+    _ engine: Rule_Model::Rule.Source.Engine.ID,
+    _ subject: Rule_Model::Rule.Source.Subject,
+    _ rules: [Rule_Model::Rule.Source.Rule.ID],
     _ code: Swift.String,
     _ detail: Swift.String
-) -> Source.Measurement {
+) -> Rule_Model::Rule.Source.Measurement {
     .init(
         engine: engine,
         subject: subject,

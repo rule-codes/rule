@@ -10,9 +10,7 @@ import Testing
 extension `Lint.Rule Tests` {
     @Suite
     struct `file shape fix Tests` {
-        @Suite struct `File Name Nested Path` {}
-        @Suite struct `Extension File Naming` {}
-        @Suite struct `Single Type Per File` {}
+        @Suite struct Unit {}
     }
 }
 
@@ -66,7 +64,7 @@ extension `Lint.Rule Tests`.`file shape fix Tests` {
 
 // MARK: - file name nested path
 
-extension `Lint.Rule Tests`.`file shape fix Tests`.`File Name Nested Path` {
+extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
     @Test
     func `a file is renamed to the dotted path of the type it declares`() {
         let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
@@ -150,7 +148,7 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.`File Name Nested Path` {
 
 // MARK: - extension file naming
 
-extension `Lint.Rule Tests`.`file shape fix Tests`.`Extension File Naming` {
+extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
     @Test
     func `a file of conformance extensions is renamed Base+Conformance`() {
         let source = "extension Foo: Equatable2 {}\n"
@@ -358,7 +356,7 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.`Extension File Naming` {
 
 // MARK: - single type per file
 
-extension `Lint.Rule Tests`.`file shape fix Tests`.`Single Type Per File` {
+extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
     @Test
     func `each type but the file's own goes to a file of its own, with the imports and its extensions`() {
         let source = """

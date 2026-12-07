@@ -1,4 +1,4 @@
-extension Source {
+extension Rule.Source {
     public struct Report: Sendable, JSON.Serializable {
         public static let schema = 10
 
@@ -86,7 +86,7 @@ extension Source {
     }
 }
 
-extension Source.Report {
+extension Rule.Source.Report {
     /// Whether the report carries anything the strict exit policy fails on:
     /// an error-severity engine finding, or any artifact or control finding.
     ///
@@ -106,7 +106,7 @@ extension Source.Report {
     }
 }
 
-extension Source.Report {
+extension Rule.Source.Report {
     public var human: Swift.String {
         var lines = [
             "source profile \(profile.hex)",

@@ -1,11 +1,11 @@
-extension Source.Repair {
+extension Rule.Source.Repair {
     public enum Postcondition: Hashable, Sendable {
         case file(path: Swift.String, digest: Swift.String)
         case absent(path: Swift.String)
     }
 }
 
-extension Source.Repair.Postcondition: JSON.Serializable {
+extension Rule.Source.Repair.Postcondition: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         switch value {
         case .file(let path, let digest):

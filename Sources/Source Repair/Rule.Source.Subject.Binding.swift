@@ -1,4 +1,4 @@
-extension Source.Subject {
+extension Rule.Source.Subject {
     public struct Binding: Hashable, Sendable {
         public let identity: Swift.String
         public let digest: NIST.FIPS.`180`.`4`.Digest
@@ -10,7 +10,7 @@ extension Source.Subject {
     }
 }
 
-extension Source.Subject.Binding: JSON.Serializable {
+extension Rule.Source.Subject.Binding: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         ["identity": value.identity.json, "digest": value.digest.hex.json]
     }
