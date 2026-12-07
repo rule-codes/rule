@@ -1,4 +1,4 @@
-public import Rule_Model
+import Rule_Model
 
 extension Rule.Application.Allocations {
     /// How building and running the scratch package ended.

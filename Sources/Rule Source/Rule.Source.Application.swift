@@ -436,14 +436,10 @@ extension Rule.Source.Application {
     /// `$HOME/.cache/rule/source-tools`, else `nil`, and each package
     /// keeps its own.
     public static func tools(cache: Swift.String?, home: Swift.String?) -> File.Directory? {
-        do throws(File.Path.Error) {
-            let kept = try File.Path("rule/source-tools")
-            if let cache = absolute(cache) { return File.Directory(cache / kept) }
-            if let home = absolute(home) { return File.Directory(home / (try File.Path(".cache")) / kept) }
-            return nil
-        } catch {
-            return nil
-        }
+        let kept = File.Path("rule/source-tools")
+        if let cache = absolute(cache) { return File.Directory(cache / kept) }
+        if let home = absolute(home) { return File.Directory(home / File.Path(".cache") / kept) }
+        return nil
     }
 
     /// `text` as a path, when it is one and names its root: what the

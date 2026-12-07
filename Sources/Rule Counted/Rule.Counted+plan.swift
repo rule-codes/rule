@@ -139,9 +139,6 @@ private struct Written {
     var uses: [Swift.String]
     var expected: Swift.Int
     var setup: [Swift.String]
-
-    /// What tells two calls apart: their setup and their expression.
-    var key: Swift.String { (setup + [expression]).joined(separator: "\n") }
 }
 
 private struct Planner {
@@ -599,15 +596,11 @@ extension Planner {
     /// parameter given by the conformance's same-type requirements, with the protocols it conforms to.
     var conformers: [Rule.Counted.Standard.Candidate] {
         var protocols: [Swift.String: Swift.Set<Swift.String>] = [:]
-        // A generic conformer's parameters stand for the associated types of the same name
-        // (`Witness<Element, Failure>` for `Protocol<Element, Failure>`).
         var associated: [Swift.String: [Swift.String: Swift.String]] = [:]
         var order: [Swift.String] = []
         for conformance in types.conformances {
             let base = Planner.key(of: conformance.type)
             let parameters = shapes[base]?.parameters ?? Rule.Counted.Standard.generics[base]?.parameters ?? []
-            // Each generic parameter is given the type a same-type requirement names, or else the first standard
-            // candidate that meets what the type and the conformance require of it.
             let required = (shapes[base]?.requirements ?? Rule.Counted.Standard.generics[base]?.requirements ?? []) + conformance.requirements
             var arguments: [Swift.String] = []
             for parameter in parameters {
@@ -649,7 +642,6 @@ extension Planner {
     static func rewrite(_ type: Swift.String, declaration: Rule.Counted.Declaration, binding: Binding) -> Swift.String {
         let owner = declaration.owner.map(Rule.Counted.unqualified)
         return substitute(type) { path in
-            // A metatype, `T.Type`, is the metatype of what `T` is given.
             if path.hasSuffix(".Type"), path.count > 5 {
                 let base = Swift.String(path.dropLast(5))
                 return "\(rewrite(base, declaration: declaration, binding: binding)).Type"
@@ -700,7 +692,6 @@ extension Planner {
             return made(normalized, type: written, expression: literal, uses: [])
         }
         if normalized.hasPrefix("("), normalized.hasSuffix(")"), !normalized.contains("->") {
-            // A tuple, its elements labelled or not: `(Int, Int)`, `(first: Int, second: String)`.
             let parts = Planner.split(Swift.String(written.dropFirst().dropLast()), on: ",")
             guard parts.count > 1 else { return nil }
             var names: [Swift.String] = []
@@ -942,4 +933,10 @@ extension Swift.String {
     fileprivate var trimmed: Swift.String {
         Swift.String(self.drop { $0.isWhitespace }.reversed().drop { $0.isWhitespace }.reversed())
     }
+}
+
+extension Written {
+
+    /// What tells two calls apart: their setup and their expression.
+    var key: Swift.String { (setup + [expression]).joined(separator: "\n") }
 }

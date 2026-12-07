@@ -15,6 +15,9 @@ import Rule_Source
 /// `rule` as the linter runner: what the lint starts as its swift-linter
 /// engine, with the bundles this executable bakes.
 enum Runner {
+}
+
+extension Runner {
     /// Whether this process was started as the linter runner: under the
     /// name the lint copies `rule` into its tools with.
     static var invoked: Swift.Bool {

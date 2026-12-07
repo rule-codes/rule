@@ -2,7 +2,7 @@ import File_System
 import JSON
 import Process
 import Rule_Composition
-public import Rule_Model
+import Rule_Model
 
 extension Rule.Application.Sweep.Part.Run {
     /// What the build gave: whether every repository left in it was built, the seconds it took, and its builds.

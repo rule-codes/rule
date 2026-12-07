@@ -1,5 +1,5 @@
 import GitHub
-public import Rule_Model
+import Rule_Model
 import Rule_Repository_Policy
 import Tagged
 import Testing

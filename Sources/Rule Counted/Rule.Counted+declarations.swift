@@ -269,7 +269,6 @@ private final class Reader: SyntaxVisitor {
         if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
         let result = node.signature.returnClause.map { resolved(Self.cleaned($0.type).trimmedDescription) }
         let parameters = parameters(node.signature.parameterClause)
-        // A function that takes a `Never` can never be called: it is no public call.
         guard !parameters.contains(where: { Rule.Counted.normalized($0.type) == "Never" }) else { return .skipChildren }
         found.append(
             .init(
@@ -376,7 +375,6 @@ private final class Reader: SyntaxVisitor {
         if refusal == nil, let accessors = node.accessorBlock, Self.effectful(accessors) { refusal = "throws or is async" }
         if refusal == nil { refusal = Self.parameterRefusal(node.parameterClause) }
         let parameters = node.parameterClause.parameters.map { parameter in
-            // A subscript's parameter has an argument label only when it is given a second name.
             let label = parameter.secondName == nil || parameter.firstName.text == "_" ? nil : parameter.firstName.text
             return self.parameter(label: label, type: parameter.type, defaulted: parameter.defaultValue != nil)
         }

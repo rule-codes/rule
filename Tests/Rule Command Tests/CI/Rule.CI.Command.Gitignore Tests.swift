@@ -1,6 +1,6 @@
 import Rule_CI_Model
 import Rule_Command
-public import Rule_Model
+import Rule_Model
 import Testing
 
 @testable import Rule_CI_Canon

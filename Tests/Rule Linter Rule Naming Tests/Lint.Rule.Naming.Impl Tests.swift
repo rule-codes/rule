@@ -22,8 +22,6 @@ extension `Lint.Rule Tests`.`variable named impl Tests` {
     }
 }
 
-// swiftlint:disable no_impl_obj_inst_bindings
-// REASON: this suite's fixture sources deliberately embed impl/obj/inst-named bindings as
 // string literals under test
 // (self-referential fixture shape, rule-exemptions skill); re-enabled at end of file.
 extension `Lint.Rule Tests`.`variable named impl Tests`.Unit {
@@ -122,4 +120,3 @@ extension `Lint.Rule Tests`.`variable named impl Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 }
-// swiftlint:enable no_impl_obj_inst_bindings

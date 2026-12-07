@@ -74,7 +74,6 @@ extension Rule.Rename.Map {
                 let list = call.arguments.first(where: { $0.label?.text == "traits" })?.expression.as(ArrayExprSyntax.self)
             {
                 for element in list.elements {
-                    // A trait is a string, or `.trait(name: "<trait>", condition: …)`.
                     let conditional = element.expression.as(FunctionCallExprSyntax.self).flatMap { trait in
                         trait.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "trait"
                             ? trait.arguments.first(where: { $0.label?.text == "name" })?.expression.as(StringLiteralExprSyntax.self)

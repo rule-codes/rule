@@ -343,8 +343,6 @@ extension Source.Report.Complete {
             measurement.observations.count == files.count * rules.count,
             Set(observationKeys).count == observationKeys.count
         else { throw .coverage(measurement.subject.identity) }
-        // The keys are unique and there are files × rules of them, so each
-        // file and rule has exactly one observation when its key is present.
         var observed: [Swift.String: Source.Rule.Observation] = [:]
         observed.reserveCapacity(observationKeys.count)
         for (key, observation) in zip(observationKeys, measurement.observations) {

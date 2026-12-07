@@ -60,7 +60,6 @@ private final class NamingCompoundSuiteRewriter: SyntaxRewriter {
 
     override func visit(_ token: TokenSyntax) -> TokenSyntax {
         guard case .identifier(let text) = token.tokenKind, let renamed = renames[text] else { return token }
-        // A member named like the suite (`x.FooTests`) is no use of it.
         if let member = token.parent?.parent?.as(MemberAccessExprSyntax.self), member.declName.baseName.id == token.id {
             return token
         }

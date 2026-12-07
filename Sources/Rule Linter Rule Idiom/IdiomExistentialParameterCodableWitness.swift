@@ -103,56 +103,6 @@ internal let idiomExistentialParameterNestedMessage: Swift::String =
     + "(`repeat each T` with `T: P`) or an enum of the concrete cases. "
     + "`any Error` is admitted."
 
-internal final class IdiomExistentialParameterVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    let index: Lint.Source.Index
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        index: Lint.Source.Index
-    ) {
-        self.index = index
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
-        guard !IdiomExistentialParameterCodableWitness.matches(node, index: index) else {
-            return .visitChildren
-        }
-        if idiomExistentialParameterIsIsolated(node.type) {
-            return .visitChildren
-        }
-        let finder = IdiomExistentialParameterFinder(viewMode: .sourceAccurate)
-        finder.walk(node.type)
-        let topLevel = idiomExistentialParameterUnwrapped(node.type).is(SomeOrAnyTypeSyntax.self)
-        for position in finder.positions {
-            let location = converter.location(for: position)
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "existential parameter",
-                    message: topLevel ? idiomExistentialParameterMessage : idiomExistentialParameterNestedMessage
-                )
-            )
-        }
-        return .visitChildren
-    }
-}
-
 internal func idiomExistentialParameterUnwrapped(_ type: TypeSyntax) -> TypeSyntax {
     if let attributed = type.as(AttributedTypeSyntax.self) {
         return idiomExistentialParameterUnwrapped(attributed.baseType)
@@ -189,6 +139,9 @@ internal func idiomExistentialParameterIsObjectiveCProtocol(_ constraint: Swift:
 }
 
 internal enum IdiomExistentialParameterCodableWitness {
+}
+
+extension IdiomExistentialParameterCodableWitness {
     static func matches(_ parameter: FunctionParameterSyntax, index: Lint.Source.Index) -> Bool {
         guard let list = parameter.parent?.as(FunctionParameterListSyntax.self), list.count == 1,
             let signature = list.parent?.parent?.as(FunctionSignatureSyntax.self),
@@ -242,24 +195,5 @@ internal enum IdiomExistentialParameterCodableWitness {
             }
         guard let owner else { return false }
         return !index.protocols(reachableFrom: owner).isDisjoint(with: accepted)
-    }
-}
-
-internal final class IdiomExistentialParameterFinder: SyntaxVisitor {
-    var positions: [AbsolutePosition] = []
-
-    override func visit(_ node: SomeOrAnyTypeSyntax) -> SyntaxVisitorContinueKind {
-        let constraint = node.constraint.trimmedDescription
-        if node.someOrAnySpecifier.tokenKind == .keyword(.any),
-            constraint != "Error", constraint != "Swift.Error", constraint != "Swift::Error",
-            !idiomExistentialParameterIsObjectiveCProtocol(constraint)
-        {
-            positions.append(node.positionAfterSkippingLeadingTrivia)
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: FunctionTypeSyntax) -> SyntaxVisitorContinueKind {
-        .skipChildren
     }
 }

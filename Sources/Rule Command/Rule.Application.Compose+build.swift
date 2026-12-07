@@ -42,8 +42,6 @@ extension Rule.Application.Compose {
             among members: [Rule_Model::Rule.Composition.Member]
         ) {
             var leaving: [Package.Name] = []
-            // `xcodebuild` does not compile a target whose module a failed one is: its error is that the module
-            // cannot be found. Such a member is red only when no member it depends on failed.
             let unresolved = "Unable to resolve module dependency"
             let first = failures.filter { !$0.message.contains(unresolved) }
             let then = failures.filter { $0.message.contains(unresolved) }
@@ -181,8 +179,6 @@ extension Rule.Application.Compose {
             }
             build.absorb(failures, among: composition.members)
             if xcodebuild {
-                // Every target that does not depend on a failed one was built. A command that failed without an
-                // error in a member's file (a link, a copy) names its target's project, the member's package.
                 for (project, command) in Self.failedCommands(in: whole.text) {
                     guard let member = composition.members.first(where: { "\($0.manifest.name)" == project }),
                         !build.removed.contains("\(member.name)"), !build.untested.contains("\(member.name)")
@@ -197,10 +193,6 @@ extension Rule.Application.Compose {
                 build.finished = true
                 return build
             }
-            // The next round builds the rest without what this one named, which costs only what is left to compile.
-            // Building every member alone names every failure at once, but it plans the build once for each product:
-            // hours in a part of a few hundred packages, past a hosted job's time limit. So it runs only when three
-            // rounds have not built.
             guard !layered, round >= 3 else { continue }
             layered = true
             try await alone(composition, into: &build, in: directory, logs: logs)
@@ -224,8 +216,6 @@ extension Rule.Application.Compose {
         for layer in Rule_Model::Rule.Composition.layers(of: members) {
             for name in layer where !build.removed.contains("\(name)") {
                 guard let member = members.first(where: { $0.name == name }) else { continue }
-                // The tests' product holds the member's sources too, so one run builds both; the sources' product
-                // is built alone only when the tests are out or fail without naming a file.
                 var products: [(name: Package.Product.Name, tests: Swift.Bool)] = []
                 if !member.tests.isEmpty && !build.untested.contains("\(name)") {
                     products.append((member.products.tests, true))
@@ -277,7 +267,6 @@ extension Rule.Application.Compose {
         log: Swift.String
     ) async throws(Rule_Model::Rule.Error) -> (status: Process.Status, text: Swift.String) {
         let name = Swift.String("\(directory.path)".split(separator: "/").last ?? "")
-        // SwiftPM names the scheme of a package's every target `<name>-Package`, or `<name>` when it has one.
         var result = try await xcode(scheme: "\(name)-Package", in: directory, log: log)
         if result.text.contains("does not contain a scheme named") {
             result = try await xcode(scheme: name, in: directory, log: log)

@@ -1,4 +1,4 @@
-public import Rule_Model
+import Rule_Model
 
 extension Rule.Application.Allocations {
     /// A source line of an allocating call, ordered by file and then by line.

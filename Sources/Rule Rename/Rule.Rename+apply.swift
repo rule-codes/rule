@@ -33,30 +33,6 @@ extension Rule.Rename {
         return .init(text: Rule.Rename.Edit.applied(edits, to: text), applied: applied, refused: refused)
     }
 
-    /// A name as `renamed:` spells it: a base, which may be a dotted path, and the labels when it has
-    /// parentheses (`pop(from:)` has the base `pop` and the label `from`; `vacancy()` has none).
-    struct Name: Sendable, Hashable {
-        let base: Swift.String
-        let labels: [Swift.String]?
-
-        init(_ spelled: Swift.String) {
-            guard let open = spelled.firstIndex(of: "("), spelled.hasSuffix(")") else {
-                self.base = spelled
-                self.labels = nil
-                return
-            }
-            self.base = Swift.String(spelled[..<open])
-            let inside = spelled[spelled.index(after: open)..<spelled.index(before: spelled.endIndex)]
-            self.labels = inside.split(separator: ":", omittingEmptySubsequences: true).map(Swift.String.init)
-        }
-
-        /// The last segment of the base, without backticks: the token a use of the name is written with.
-        var last: Swift.String {
-            let segment = base.split(separator: ".").last.map(Swift.String.init) ?? base
-            return segment.replacing("`", with: "")
-        }
-    }
-
     private static func edits(
         for site: Rule.Rename.Site,
         in tree: SourceFileSyntax,
@@ -83,7 +59,6 @@ extension Rule.Rename {
         }
         var edits: [Rule.Rename.Edit] = []
         let initializer = old.last == "init" && new.last == "init"
-        // `Module::Old`: the compiler points at the module. The new name is written over both.
         if !initializer, written != old.last,
             let selector = token.nextToken(viewMode: .sourceAccurate), selector.tokenKind == .colonColon,
             let name = selector.nextToken(viewMode: .sourceAccurate), name.text.replacing("`", with: "") == old.last,
@@ -185,9 +160,6 @@ extension Rule.Rename {
                 )
             ])
         }
-        // The compiler leaves out the labels of a name that is not overloaded (`'removeFront' is deprecated`). A use
-        // whose old name has no labels and whose rewrite is not itself a call and takes no arguments is a type or a
-        // property: the call after it, if any, belongs to the value, not to the name.
         let named = Name(site.old).labels != nil || site.new.contains("$") || site.new.hasSuffix(")")
         guard named, let call = Self.call(around: token) else {
             guard !site.new.contains("$") else {
@@ -270,11 +242,6 @@ extension Rule.Rename {
         }
     }
 
-    /// The `$n` of a rewrite that the use writes no argument for.
-    struct Missing: Swift.Error {
-        let index: Swift.Int
-    }
-
     /// The position in `labels` of each written label, matched in order as the compiler matches them.
     static func positions(of written: [Swift.String], in labels: [Swift.String]) -> [Swift.Int]? {
         var positions: [Swift.Int] = []
@@ -291,7 +258,6 @@ extension Rule.Rename {
     /// The text with each argument that is only `$n`, for `n` in `indices`, removed from its argument list.
     private static func dropping(_ indices: Swift.Set<Swift.Int>, from template: Swift.String) -> Swift.String {
         guard !indices.isEmpty else { return template }
-        // Only the rewrite's own call, the outermost one: `$1` inside `Cardinal($1)` is an expression, not an argument.
         final class Dropper: SyntaxRewriter {
             let names: Swift.Set<Swift.String>
             var done = false
@@ -308,7 +274,7 @@ extension Rule.Rename {
                 if let first = kept.first, let original = node.arguments.first, first.id != original.id {
                     kept[kept.startIndex] = first.with(\.leadingTrivia, original.leadingTrivia)
                 }
-                return ExprSyntax(node.with(\.arguments, LabeledExprListSyntax(kept)))
+                return ExprSyntax(node.with(\.arguments, kept))
             }
         }
         let tree = Parser.parse(source: template)
@@ -494,7 +460,6 @@ extension Rule.Rename {
             if let call = parent.as(FunctionCallExprSyntax.self) {
                 return call.calledExpression.id == node.id ? call : nil
             }
-            // A member access is climbed only from its name: from its base, the call is the next member's.
             if let member = parent.as(MemberAccessExprSyntax.self), member.declName.id != node.id { return nil }
             if let member = parent.as(MemberTypeSyntax.self), member.name.id != node.id { return nil }
             guard
@@ -506,5 +471,32 @@ extension Rule.Rename {
             node = parent
         }
         return nil
+    }
+}
+
+extension Rule.Rename {
+
+    /// A name as `renamed:` spells it: a base, which may be a dotted path, and the labels when it has
+    /// parentheses (`pop(from:)` has the base `pop` and the label `from`; `vacancy()` has none).
+    struct Name: Sendable, Hashable {
+        let base: Swift.String
+        let labels: [Swift.String]?
+
+        init(_ spelled: Swift.String) {
+            guard let open = spelled.firstIndex(of: "("), spelled.hasSuffix(")") else {
+                self.base = spelled
+                self.labels = nil
+                return
+            }
+            self.base = Swift.String(spelled[..<open])
+            let inside = spelled[spelled.index(after: open)..<spelled.index(before: spelled.endIndex)]
+            self.labels = inside.split(separator: ":", omittingEmptySubsequences: true).map(Swift.String.init)
+        }
+
+        /// The last segment of the base, without backticks: the token a use of the name is written with.
+        var last: Swift.String {
+            let segment = base.split(separator: ".").last.map(Swift.String.init) ?? base
+            return segment.replacing("`", with: "")
+        }
     }
 }

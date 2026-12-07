@@ -109,7 +109,6 @@ private final class NamingUnificationTypealiasRewriter: SyntaxRewriter {
         guard kept.count != visited.count else { return visited }
         changed = true
         var items = Swift::Array(kept)
-        // What led the file (a header, its first line) stays at its head.
         if let first = visited.first, let head = items.first, first.id != head.id {
             items[0] = head.with(\.leadingTrivia, first.leadingTrivia)
         }
@@ -117,7 +116,6 @@ private final class NamingUnificationTypealiasRewriter: SyntaxRewriter {
     }
 
     override func visit(_ node: TypeAliasDeclSyntax) -> DeclSyntax {
-        // An alias being removed is no use of itself; any other alias's value may use one.
         guard aliases[Lint.Syntax.Identifier.unescaped(node.name.text)] == nil else { return DeclSyntax(node) }
         return super.visit(node)
     }

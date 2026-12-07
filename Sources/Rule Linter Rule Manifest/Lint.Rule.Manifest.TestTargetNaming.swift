@@ -161,7 +161,6 @@ internal final class ManifestTestTargetNamingRewriter: SyntaxRewriter {
                 .with(\.trailingTrivia, name.expression.trailingTrivia)
         )
         if !arguments.contains(where: { $0.label?.text == "path" }) {
-            // `path:` follows `name:` and `dependencies:` in `testTarget`'s parameter list.
             let after = arguments.lastIndex(where: { $0.label?.text == "dependencies" }) ?? index
             let separator = arguments[after].trailingComma?.trailingTrivia ?? .space
             let path = LabeledExprSyntax(

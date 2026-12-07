@@ -1,4 +1,4 @@
-public import Rule_Model
+import Rule_Model
 
 extension Rule.Composition {
     /// The members by name, each with the names of the members it depends on, in the order of the names.

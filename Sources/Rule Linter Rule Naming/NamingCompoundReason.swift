@@ -138,30 +138,6 @@ private enum NamingCompoundReason {
     case leading(Swift::String, word: Swift::String, sibling: Swift::String)
     case trailing(Swift::String, word: Swift::String, sibling: Swift::String)
     case repeats(Swift::String, word: Swift::String, owner: Swift::String)
-
-    var message: Swift::String {
-        let finding: Swift::String =
-            switch self {
-            case .function(let name):
-                "function `\(name)` has a compound name. Move the words after the first into an argument label "
-                    + "or a nested accessor: `parse(whole:)` not `parseWhole(_:)`, `remove(from: .front)` not "
-                    + "`removeFront()`, `walk.files()` not `walkFiles()`. "
-
-            case .leading(let name, let word, let sibling):
-                "property `\(name)` shares its leading word `\(word)` with `\(sibling)` of the same type. Group the "
-                    + "family under that word: a nested accessor (`rejection.first`, `rejection.second` not "
-                    + "`rejectFirst`, `rejectSecond`) or one member with an argument. "
-
-            case .trailing(let name, let word, let sibling):
-                "property `\(name)` shares its trailing word `\(word)` with `\(sibling)` of the same type. Group the "
-                    + "family under that word: a nested accessor (`failure.first`, `failure.second` not "
-                    + "`firstFailure`, `secondFailure`) or one member with an argument. "
-
-            case .repeats(let name, let word, let owner):
-                "property `\(name)` repeats `\(word)`, a word of its type `\(owner)`. Drop the repeated word. "
-            }
-        return "[compound identifier] [API-NAME-002]: " + finding + namingCompoundNotReported
-    }
 }
 
 private let namingCompoundBooleanPrefixes: [Swift::String] = [
@@ -530,5 +506,32 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
                 message: reason.message
             )
         )
+    }
+}
+
+extension NamingCompoundReason {
+
+    var message: Swift::String {
+        let finding: Swift::String =
+            switch self {
+            case .function(let name):
+                "function `\(name)` has a compound name. Move the words after the first into an argument label "
+                    + "or a nested accessor: `parse(whole:)` not `parseWhole(_:)`, `remove(from: .front)` not "
+                    + "`removeFront()`, `walk.files()` not `walkFiles()`. "
+
+            case .leading(let name, let word, let sibling):
+                "property `\(name)` shares its leading word `\(word)` with `\(sibling)` of the same type. Group the "
+                    + "family under that word: a nested accessor (`rejection.first`, `rejection.second` not "
+                    + "`rejectFirst`, `rejectSecond`) or one member with an argument. "
+
+            case .trailing(let name, let word, let sibling):
+                "property `\(name)` shares its trailing word `\(word)` with `\(sibling)` of the same type. Group the "
+                    + "family under that word: a nested accessor (`failure.first`, `failure.second` not "
+                    + "`firstFailure`, `secondFailure`) or one member with an argument. "
+
+            case .repeats(let name, let word, let owner):
+                "property `\(name)` repeats `\(word)`, a word of its type `\(owner)`. Drop the repeated word. "
+            }
+        return "[compound identifier] [API-NAME-002]: " + finding + namingCompoundNotReported
     }
 }

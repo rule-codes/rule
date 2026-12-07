@@ -7,7 +7,7 @@ import Testing
 @Suite
 struct `Repository Policy Tests` {
     @Test
-    func eligibilityFixtures() throws {
+    func `eligibility fixtures`() throws {
         let url = try #require(RepositoryPolicyFoundation.url(forResource: "eligibility", withExtension: "json"))
         let fixtures = try RepositoryPolicyFoundation.decode([Fixture].self, contentsOf: url)
 
@@ -26,7 +26,7 @@ struct `Repository Policy Tests` {
     // MARK: - Issue-record grammar
 
     @Test
-    func issueRecordParserAcceptsTheCompactTaskProfile() throws {
+    func `issue record parser accepts the compact task profile`() throws {
         let record = try Rule.Repository.Policy.Issue.Parser.record(
             """
             ### Kind
@@ -56,7 +56,7 @@ struct `Repository Policy Tests` {
     // Positive control: an omitted core field must be reported malformed,
     // not silently accepted as an otherwise clean record.
     @Test
-    func issueRecordReconcilerReportsMalformedCore() {
+    func `issue record reconciler reports malformed core`() {
         let report = Rule.Repository.Policy.Issue.reconcile([
             .init(
                 coordinate: "swift-institute/.github#173",
@@ -83,7 +83,7 @@ struct `Repository Policy Tests` {
     // Positive control: a core-field profile has one value. The parser must
     // not overwrite a malformed first value with a later conforming one.
     @Test
-    func issueRecordReconcilerRejectsAdditionalCoreFieldContent() {
+    func `issue record reconciler rejects additional core field content`() {
         let report = Rule.Repository.Policy.Issue.reconcile([
             .init(
                 coordinate: "swift-institute/.github#173",
@@ -113,7 +113,7 @@ struct `Repository Policy Tests` {
     }
 
     @Test
-    func issueRecordReconcilerSeparatesNativeStateAndUnavailableInputs() throws {
+    func `issue record reconciler separates native state and unavailable inputs`() throws {
         let active = """
             ### Kind
 
@@ -149,7 +149,7 @@ struct `Repository Policy Tests` {
     }
 
     @Test
-    func issueRecordReconcilerIncludesEveryPage() {
+    func `issue record reconciler includes every page`() {
         let report = Rule.Repository.Policy.Issue.reconcile(pages: [
             .init(
                 inputs: [.init(coordinate: "b#2", body: nil, native: .init(state: .open))],
@@ -166,7 +166,7 @@ struct `Repository Policy Tests` {
     }
 
     @Test
-    func typedLifecycleRecordsRejectInvalidVersionAndDigest() {
+    func `typed lifecycle records reject invalid version and digest`() {
         #expect(throws: Rule.Repository.Policy.Issue.Error.self) {
             try Rule.Repository.Policy.Issue.CompactionCheckpoint(
                 grammarVersion: 2,
@@ -205,7 +205,7 @@ struct `Repository Policy Tests` {
     }
 
     @Test
-    func activeRecordCompactorRendersOnlyTheCurrentSpecificationAndCheckpoint() throws {
+    func `active record compactor renders only the current specification and checkpoint`() throws {
         let body = """
             ### Problem
 
@@ -279,7 +279,7 @@ struct `Repository Policy Tests` {
     // Positive control: a changed entity tag OR a changed body digest must
     // refuse before any body rewrite or checkpoint can be proposed.
     @Test
-    func activeRecordCompactorRefusesStaleRevisionAndDigest() throws {
+    func `active record compactor refuses stale revision and digest`() throws {
         let body = """
             ### Kind
 
@@ -325,7 +325,7 @@ struct `Repository Policy Tests` {
     }
 
     @Test
-    func activeRecordCompactorRefusesTerminalAndInactiveRecords() throws {
+    func `active record compactor refuses terminal and inactive records`() throws {
         let body = """
             ### Kind
 

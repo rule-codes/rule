@@ -224,8 +224,6 @@ extension Rule.Application.Lint {
             let measurer = Rule_Model::Rule.Source.Application.measurer(of: preparation, bundle: bundle)
             let counts = Rule_Model::Rule.CI.Command.Source.Ratchet.counts(parsed)
             if !uncommitted && !fix {
-                // The working tree is the commit, so its counts serve the
-                // next commit, whose baseline it is.
                 Rule_Model::Rule.CI.Command.Source.Record.keep(
                     counts,
                     of: repository,

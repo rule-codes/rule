@@ -1,4 +1,4 @@
-public import Rule_CI_Canon
+import Rule_CI_Canon
 public import Rule_CI_Model
 public import Rule_Model
 

@@ -528,8 +528,8 @@ extension `Rule.Composition Tests`.Test.Integration {
     static func root() throws -> File.Directory {
         let anchor = try File.Path.Temporary.deterministic(prefix: "rule-composition-test", key: "", suffix: "")
         let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-composition-test-"))
-        try File.Directory(try File.Path("\(root.path)/prisms/Sources")).create.recursive()
-        try File(try File.Path("\(root.path)/prisms/Package.swift")).write.atomic("// swift-tools-version: 6.4\n")
+        try File.Directory(File.Path("\(root.path)/prisms/Sources")).create.recursive()
+        try File(File.Path("\(root.path)/prisms/Package.swift")).write.atomic("// swift-tools-version: 6.4\n")
         return root
     }
 
@@ -537,36 +537,36 @@ extension `Rule.Composition Tests`.Test.Integration {
         let root = try Self.root()
         defer { try? root.delete.recursive() }
         var prisms = `Rule.Composition Tests`.prisms()
-        prisms.checkout = File.Directory(try File.Path("\(root.path)/prisms"))
+        prisms.checkout = File.Directory(File.Path("\(root.path)/prisms"))
         let composition = try Rule.Composition([prisms])
-        let written = File.Directory(try File.Path("\(root.path)/fleet"))
+        let written = File.Directory(File.Path("\(root.path)/fleet"))
         try composition.write(into: written)
         try composition.write(into: written)
 
-        let link = try File.Path("\(written.path)/packages/prisms/Sources")
+        let link = File.Path("\(written.path)/packages/prisms/Sources")
         #expect("\(try File.System.Link.Read.Target.target(of: link))" == "\(root.path)/prisms/Sources")
-        let manifest = try Rule.Composition.text(at: try File.Path("\(written.path)/packages/prisms/Package.swift"))
+        let manifest = try Rule.Composition.text(at: File.Path("\(written.path)/packages/prisms/Package.swift"))
         #expect(manifest == "// swift-tools-version: 6.4\n" + composition.addition(to: prisms))
-        let rootManifest = try Rule.Composition.text(at: try File.Path("\(written.path)/Package.swift"))
+        let rootManifest = try Rule.Composition.text(at: File.Path("\(written.path)/Package.swift"))
         #expect(rootManifest == (composition.manifest(name: "fleet")))
-        #expect(File(try File.Path("\(written.path)/Tests/prisms/prisms.swift")).stat.isFile)
+        #expect(File(File.Path("\(written.path)/Tests/prisms/prisms.swift")).stat.isFile)
     }
 
     @Test func `a package this command did not write is not written over`() throws {
         let root = try Self.root()
         defer { try? root.delete.recursive() }
         var prisms = `Rule.Composition Tests`.prisms()
-        prisms.checkout = File.Directory(try File.Path("\(root.path)/prisms"))
+        prisms.checkout = File.Directory(File.Path("\(root.path)/prisms"))
         let composition = try Rule.Composition([prisms])
-        let other = File.Directory(try File.Path("\(root.path)/other"))
-        try File.Directory(try File.Path("\(other.path)/Sources")).create.recursive()
-        try File(try File.Path("\(other.path)/Package.swift")).write.atomic("// swift-tools-version: 6.4\n")
+        let other = File.Directory(File.Path("\(root.path)/other"))
+        try File.Directory(File.Path("\(other.path)/Sources")).create.recursive()
+        try File(File.Path("\(other.path)/Package.swift")).write.atomic("// swift-tools-version: 6.4\n")
         #expect {
             try composition.write(into: other)
         } throws: { error in
             "\(error)" == "\(other.path)/Package.swift was not written by this command; it is not written over"
         }
-        #expect(File(try File.Path("\(other.path)/Sources")).stat.isDirectory)
+        #expect(File(File.Path("\(other.path)/Sources")).stat.isDirectory)
     }
 }
 

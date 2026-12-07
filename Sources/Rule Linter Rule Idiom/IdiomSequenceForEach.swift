@@ -203,7 +203,6 @@ extension IdiomSequenceForEach {
         }) {
             return nil
         }
-        // A `try` stays where the sequence itself may throw; it is dropped where only the closure's calls could.
         if expression.is(TryExprSyntax.self), Calls(viewMode: .sourceAccurate).found(in: Syntax(base)) {
             return nil
         }

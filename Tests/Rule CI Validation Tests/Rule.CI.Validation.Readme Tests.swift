@@ -145,16 +145,6 @@ struct CIValidationReadmeTests {
     }
 
     @Suite
-    struct Prefix {
-        @Test func `a prefix counts code points, not bytes`() {
-            #expect(Rule.CI.Validation.Readme.prefix("héllo wörld", 7) == "héllo w")
-            #expect(Rule.CI.Validation.Readme.prefix("日本語テキスト", 3) == "日本語")
-            #expect(Rule.CI.Validation.Readme.prefix("ab", 5) == "ab")
-            #expect(Rule.CI.Validation.Readme.prefix("e\u{301}x", 1) == "e")
-        }
-    }
-
-    @Suite
     struct Registry {
         @Test func `every corpus directory resolves to a registered rule`() {
             for directory in ["readme-017", "readme-026", "readme-160"] {

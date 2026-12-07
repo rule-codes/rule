@@ -63,7 +63,6 @@ extension Rule.Counted {
             line("        }")
             if !plan.values.isEmpty { line("") }
             for value in plan.values {
-                // A value of a type that is not Sendable is still read by one test at a time: the suite is serialized.
                 line("        nonisolated(unsafe) static let \(value.name): \(value.type) = \(value.expression)", owner: value.name)
             }
             for call in plan.calls {

@@ -138,7 +138,6 @@ extension ManifestGraphVisitor {
         else { return }
         var edges: [ManifestGraph.Edge] = []
         for argument in node.arguments where argument.label?.text == "dependencies" {
-            // A test target's edges are read where they can be, and never make the manifest unmeasured.
             let shape = unhandledSourceShape
             defer { if kind == .test { unhandledSourceShape = shape } }
             guard let array = argument.expression.as(ArrayExprSyntax.self) else {

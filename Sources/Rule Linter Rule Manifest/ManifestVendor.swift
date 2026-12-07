@@ -20,6 +20,16 @@ package struct ManifestVendor: Sendable {
         self.publisher = words[0]
         self.document = Swift::Array(words.dropFirst(2))
     }
+}
+
+/// The concept a package's name claims: in the vendor form, the document's path under the publisher's namespace
+/// (`openai-com-chat-completions` claims `OpenAI.Chat.Completions`, and `yaml-org-yaml` claims `YAML`); otherwise the
+/// whole name.
+package func manifestConcept(of name: Package.Name) -> Package.Concept {
+    ManifestVendor(name)?.concept ?? Package.Concept(name)
+}
+
+extension ManifestVendor {
 
     /// The words of the path the name claims: the publisher's word, then the document's words. Where the publisher
     /// and the document share a name, it is said once in the document's words: `jsonfeed-org-json-feed` claims
@@ -39,11 +49,4 @@ package struct ManifestVendor: Sendable {
     package func isNamespace(_ name: Swift::String) -> Swift::Bool {
         Package.Concept(type: [name]) == Package.Concept(type: [publisher])
     }
-}
-
-/// The concept a package's name claims: in the vendor form, the document's path under the publisher's namespace
-/// (`openai-com-chat-completions` claims `OpenAI.Chat.Completions`, and `yaml-org-yaml` claims `YAML`); otherwise the
-/// whole name.
-package func manifestConcept(of name: Package.Name) -> Package.Concept {
-    ManifestVendor(name)?.concept ?? Package.Concept(name)
 }

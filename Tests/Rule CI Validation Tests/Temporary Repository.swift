@@ -2,7 +2,7 @@ import Foundation
 import GitHub
 import Process
 import Rule_CI_Model
-public import Rule_Model
+import Rule_Model
 
 import struct Swift.String
 

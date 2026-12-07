@@ -195,8 +195,6 @@ private func architectureSpliceOwns(
         if words.count >= 2, (words[0] + words[1]) == rootKey { return true }
     }
 
-    // A package named for the root's agent noun owns the root as the whole name does: rule-codes/linter-rule
-    // extends `Lint` as rule-codes/linter does.
     if let first = words.first, first == rootKey || first == rootKey + "er" {
         let sameRootCompositions: Swift::Set<Swift::String> = [
             "file", "kernel", "lint", "linter", "package", "manifest", "github", "store", "witness", "test", "memory",

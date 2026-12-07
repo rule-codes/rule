@@ -3,7 +3,7 @@ import Git
 import JSON
 import Process
 import Rule_Composition
-public import Rule_Model
+import Rule_Model
 import Rule_Sweep
 
 extension Rule.Application.Sweep.Package.Run {
@@ -128,7 +128,6 @@ extension Rule.Application.Sweep.Package.Run {
             say(name, "notrun", "SwiftPM crashed twice in \(step) (\(run.status))", since: t0)
             return
         }
-        // The first error is in a dependency's files, of the organization or not: the dependency has the fault.
         if let owner = Self.owner(in: run.text), owner != name {
             say(name, "notbuilt", "it depends on \(owner): \(Self.firstError(in: run.text) ?? "")", since: t0)
             return

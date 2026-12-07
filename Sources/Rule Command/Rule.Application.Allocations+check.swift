@@ -1,6 +1,6 @@
 import Console
 import File_System
-public import Rule_Model
+import Rule_Model
 
 extension Rule.Application.Allocations {
     /// The verdict of `--check` on one package.

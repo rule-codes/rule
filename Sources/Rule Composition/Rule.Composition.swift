@@ -268,7 +268,6 @@ extension Rule.Composition {
             twins += "        \(Self.literal("\(twin.name)")): (\(Self.literal("\(name)")), \(Self.literal("\(module)=\(twinModule)")), "
             twins += "\(Self.literal("\(twinModule)_main"))),\n"
         }
-        // After the member's own settings, so that it also holds where the member treats warnings as errors.
         let lenient =
             deprecations == .warnings && member.manifest.toolsVersion >= .init(major: 6, minor: 2)
             ? "for target in package.targets where ![.system, .binary, .plugin].contains(target.type) {\n"

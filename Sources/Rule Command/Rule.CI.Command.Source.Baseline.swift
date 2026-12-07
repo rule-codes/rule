@@ -95,7 +95,7 @@ extension Rule.CI.Command.Source.Baseline {
         }
         let root = "\(directory.path)"
         do throws(Either<Kernel.Thread.Pool.Error, Rule.Error>) {
-            try await Kernel.Thread.Pool.shared.run { () throws(Rule.Error) in
+            try await Thread::Thread.Pool.shared.run { () throws(Rule.Error) in
                 try Self.checkout(baseline, of: repository, at: root)
             }
         } catch {

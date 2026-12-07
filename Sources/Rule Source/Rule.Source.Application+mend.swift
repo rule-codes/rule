@@ -293,8 +293,6 @@ extension Rule.Source.Application {
                 declined["swiftlint --fix"] =
                     "SwiftLint corrected nothing: status \(corrected.status): \(corrected.diagnostics)"
             }
-            // SwiftLint corrects no superfluous_disable_command; a lint with every rule of the policy finds them,
-            // and the directive loses the rule it names.
             let linted = await process.run(
                 engine.executable,
                 [

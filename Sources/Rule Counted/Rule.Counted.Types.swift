@@ -23,13 +23,16 @@ extension Rule.Counted {
             self.conformances = conformances
             self.aliases = aliases
         }
+    }
+}
 
-        /// The types of `other` added, the first shape and protocol of a name kept.
-        public mutating func merge(_ other: Self) {
-            shapes.merge(other.shapes) { first, _ in first }
-            protocols.merge(other.protocols) { first, _ in first }
-            conformances += other.conformances
-            aliases.merge(other.aliases) { first, _ in first }
-        }
+extension Rule.Counted.Types {
+
+    /// The types of `other` added, the first shape and protocol of a name kept.
+    public mutating func merge(_ other: Self) {
+        shapes.merge(other.shapes) { first, _ in first }
+        protocols.merge(other.protocols) { first, _ in first }
+        conformances += other.conformances
+        aliases.merge(other.aliases) { first, _ in first }
     }
 }
