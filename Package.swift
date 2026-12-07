@@ -517,6 +517,7 @@ let package = Package(
                 .target(name: "Rule CI Model"),
                 .target(name: "Rule CI Validation"),
                 .target(name: "Rule Command"),
+                .target(name: "Rule Counted"),
                 .target(name: "Rule Model"),
                 .target(name: "Rule Repository Policy"),
                 .target(name: "Rule Source Policy"),

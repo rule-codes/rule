@@ -1,4 +1,5 @@
 import Command
+import Rule_Counted
 import Rule_Model
 import Testing
 
@@ -46,4 +47,52 @@ func `allocations takes --check`() throws {
     let command = try Command.parse(Rule.Application.Allocations.self, from: ["--check"], initial: .init())
     #expect(command.check)
     #expect(!command.lines)
+}
+
+@Test
+func `--count excepts a package with no public call, and a hand-written call covers its declaration`() {
+    let manifest = """
+        let package = Package(name: "kit", products: [.library(name: "Kit", targets: ["Kit"])], targets: [.target(name: "Kit")])
+        """
+    guard let library = Rule_Model::Rule.Counted.Manifest(manifest).libraries.first else {
+        Issue.record("no library")
+        return
+    }
+    let empty = Rule.Application.Allocations.Counting(library: library, plan: .init(values: [], calls: [], refusals: []), declared: 0, written: [])
+    #expect(Rule.Application.Allocations.excepted([empty]))
+    #expect(!empty.live)
+
+    let source = """
+        public enum Kit {
+            public static func run(_ value: inout Int) -> Int { 0 }
+            public static func mode(_ value: some Sendable) -> Int { 0 }
+        }
+        """
+    let declarations = Rule_Model::Rule.Counted.declarations(in: source)
+    var counting = Rule.Application.Allocations.Counting(
+        library: library,
+        plan: Rule_Model::Rule.Counted.plan(declarations),
+        declared: declarations.count,
+        written: ["/kit/Tests/Allocations/Kit/Kit.run.swift"]
+    )
+    #expect(!Rule.Application.Allocations.excepted([counting]))
+    #expect(counting.live)
+    counting.counts = ["Kit.run(_:)": 0]
+    counting.expected = ["Kit.run(_:)": 0]
+    #expect(counting.results.map(\.call) == ["Kit.run(_:)"])
+    #expect(counting.results.first?.byHand == true)
+    #expect(counting.uncounted.map(\.declaration) == ["Kit.mode(_:)"])
+    #expect(counting.uncounted.map(\.reason) == ["takes an opaque or existential value"])
+}
+
+@Test
+func `--count --json prints one object per call and per declaration not counted`() {
+    #expect(
+        Rule.Application.Allocations.line(target: "Kit", call: "Kit.name()", count: 2, expected: 1, byHand: false)
+            == #"{"target":"Kit","call":"Kit.name()","count":2,"expected":1,"verdict":"over","written":"generated"}"#
+    )
+    #expect(
+        Rule.Application.Allocations.line(target: "Kit", declaration: "Kit.run(_:)", reason: "takes inout")
+            == #"{"target":"Kit","declaration":"Kit.run(_:)","reason":"takes inout"}"#
+    )
 }

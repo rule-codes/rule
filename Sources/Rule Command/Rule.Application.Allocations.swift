@@ -14,19 +14,22 @@ extension Rule.Application {
         public var all: Swift.Bool
         public var check: Swift.Bool
         public var count: Swift.Bool
+        public var json: Swift.Bool
 
         public init(
             build: Swift.String = ".build",
             lines: Swift.Bool = false,
             all: Swift.Bool = false,
             check: Swift.Bool = false,
-            count: Swift.Bool = false
+            count: Swift.Bool = false,
+            json: Swift.Bool = false
         ) {
             self.build = build
             self.lines = lines
             self.all = all
             self.check = check
             self.count = count
+            self.json = json
         }
     }
 }
@@ -53,15 +56,28 @@ extension Rule.Application.Allocations {
                 run.
 
                 --count counts from outside the package instead (rule-codes/Issues#113, Coen 21:20 UTC): it \
-                reads the public declarations of each library target and writes, for each one it can call with \
-                values built from literals, cases, static properties and public initializers, a counted test into \
-                a scratch package under <build>/allocations. That package names this one by its GitHub URL, so it \
-                counts the pushed head, and nothing is written into this package. A call is expected to make no \
-                allocation, or at most one when it returns a string or collection, or a class instance. It builds \
-                the scratch package in release, takes out each call the compiler refuses or whose run stops the \
-                process, runs it, and prints each call's count as `held|over<TAB>call<TAB>count<TAB>expected`, then \
-                what it could not write and why. Its exit status is 0 when every count held, 1 when one did not or \
-                nothing was counted, and 2 when it could not run.
+                reads the public declarations of each library target and writes, for each one it can call, a \
+                counted test into a scratch package under <build>/allocations. Values are built from literals, \
+                the standard library's types (strings, numbers, Bool, Void, optionals, arrays, sets, \
+                dictionaries, ranges, Result), cases, static properties and public initializers; a generic \
+                parameter is given a standard type that meets its requirements, and a parameter that takes a \
+                function gets a closure that captures nothing. Hand-written counted calls under \
+                Tests/Allocations/<target>, which the package's manifest does not name, are compiled into that \
+                target's scratch test target: each is a file guarded by `#if (os(macOS) || os(Linux)) && !DEBUG` \
+                that extends `Allocations` with tests calling `Self.record("Owner.name(label:)", expected: 0) { \
+                Benchmark.consume(...) }`, and a call it names counts for that declaration. The scratch package \
+                names this one by its GitHub URL, so it counts the pushed head, and nothing is written into this \
+                package. A call is expected to make no allocation, or at most one when it returns a string or \
+                collection, or a class instance. It builds the scratch package in release, takes out each \
+                generated call the compiler refuses or whose run stops the process, runs it, and prints each \
+                call's count as `held|over<TAB>call<TAB>count<TAB>expected`, then the public declarations not \
+                counted, by reason; when the scratch package does not build it prints the compiler's messages. \
+                --json prints instead one JSON object per line: one per call (target, call, count, expected, \
+                verdict held or over, written generated or by hand), one per declaration not counted (target, \
+                declaration, reason), and last the package's state (green, red or excepted) with its totals. The \
+                state is excepted when the package has no public call, green when every public call was counted \
+                and every count held, and red otherwise. The exit status is 0 when green or excepted, 1 when red, \
+                and 2 when it could not run.
                 """
         )
     }
@@ -93,6 +109,11 @@ extension Rule.Application.Allocations {
                 \.count,
                 name: .long(.literal("count")),
                 help: .init(abstract: "Count the package's public calls from a scratch package outside it, in release.")
+            )
+            Command::Command.Flag(
+                \.json,
+                name: .long(.literal("json")),
+                help: .init(abstract: "With --count, print one JSON object per call, per declaration not counted, and for the package.")
             )
         }
     }

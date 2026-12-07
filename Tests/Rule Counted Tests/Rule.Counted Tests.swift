@@ -52,7 +52,7 @@ struct `Rule.Counted Tests` {
         #expect(!spelled.contains("Kit.Box.hidden()"))
         #expect(!spelled.contains("Kit.Box.twice"))
         #expect(!spelled.contains("Kit.Internal.secret()"))
-        #expect(!spelled.contains("Kit.Mode.slow"))
+        #expect(spelled.contains("Kit.Mode.slow(_:)"))
     }
 
     @Test
@@ -75,8 +75,8 @@ struct `Rule.Counted Tests` {
         let refused = Dictionary(uniqueKeysWithValues: plan.refusals.map { ($0.declaration, $0.reason) })
         #expect(refused["Kit.Box.grow()"] == "mutating or consuming")
         #expect(calls["Kit.Box.parse()"]?.expression.hasPrefix("try? Self.") == true)
-        #expect(refused["Kit.Box.map(_:)"] == "generic")
-        #expect(refused["Kit.Box.run(_:)"] == "takes a closure")
+        #expect(calls["Kit.Box.map(_:)"]?.expression.hasSuffix(".map(Self.value1) as Int)") == true)
+        #expect(calls["Kit.Box.run(_:)"]?.expression.hasSuffix(".run({ })") == true)
     }
 
     @Test
@@ -87,8 +87,9 @@ struct `Rule.Counted Tests` {
         #expect(first.hasPrefix("#if") && first.contains("!DEBUG"))
         #expect(suite.text.contains("Allocation.Count.measure"))
         #expect(suite.text.contains("@Suite(.serialized)\n    struct Allocations {"))
-        #expect(suite.text.contains("let count = Self.calls { Benchmark.consume(top(Self."))
-        #expect(suite.text.contains("#expect(count <= 1)"))
+        #expect(suite.text.contains("Self.record(\"top(_:) makes no allocation\", expected: 0) { Benchmark.consume(top(Self."))
+        #expect(suite.text.contains("Self.record(\"Kit.Box.name(prefix:) makes at most one allocation\", expected: 1)"))
+        #expect(suite.text.contains("static func record(_ call: String, expected: UInt, _ body: () -> Void) {"))
     }
 
     @Test
@@ -116,15 +117,19 @@ struct `Rule.Counted Tests` {
         let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
         let name = plan.calls.first { $0.declaration == "Kit.Box.name(prefix:)" }?.test ?? ""
         let top = plan.calls.first { $0.declaration == "top(_:)" }?.test ?? ""
-        #expect(suite.text.contains("print(\"counted\\t\(name)\\t\\(count)\\t1\")"))
+        #expect(suite.text.contains("print(\"counted\\t\\(call)\\t\\(count)\\t\\(expected)\\tKit\")"))
         let output = """
             ◇ Test "\(name)" started.
-            counted\t\(name)\t3\t1
+            counted\t\(name)\t3\t1\tKit
+            counted\tKit.Box.map(_:)\t0\t0\tKit
+            counted\tOther.call()\t5\t0\tOther
             ✘ Test "\(name)" failed after 0.001 seconds with 1 issue.
             ◇ Test "\(top)" started.
             """
         let outcome = Rule.Counted.Outcome.run(output, file: "Kit Allocations.swift", suite: suite)
         #expect(outcome.counted[name] == 3)
+        #expect(outcome.counted["Kit.Box.map(_:)"] == 0)
+        #expect(outcome.counted["Other.call()"] == nil)
         #expect(outcome.crashed == top)
     }
 
@@ -151,5 +156,126 @@ struct `Rule.Counted Tests` {
         #expect(scratch.contains("name: \"Kit Core Allocations\","))
         #expect(scratch.contains(".product(name: \"Kit\", package: \"kit\"),"))
         #expect(scratch.contains(".product(name: \"Apple Darwin Memory\", package: \"apple-darwin\", condition: .when(platforms: [.macOS])),"))
+    }
+
+    static let generic = """
+        public enum Either<Left, Right> {
+            case left(Left)
+            case right(Right)
+        }
+
+        extension Either {
+            public var isLeft: Bool { true }
+            public func swapped() -> Either<Right, Left> { fatalError() }
+        }
+
+        extension Either where Left: BinaryInteger {
+            public func sum() -> Left { 0 }
+        }
+
+        extension Collection where Element == UInt8 {
+            public func checksum() -> UInt8 { 0 }
+        }
+
+        extension Swift.Array {
+            public enum Builder {
+                public static func buildBlock() -> [Element] { [] }
+            }
+        }
+
+        public struct Transform<Source, Failure: Swift::Error> {
+            public init(_ body: @escaping (consuming Source) throws(Failure) -> Source) {}
+            public func apply(_ source: consuming Source) throws(Failure) -> Source { source }
+        }
+
+        public func first<C: Collection>(of collection: C) -> C.Element? { nil }
+
+        public func pick<T: StringProtocol, U>(_ text: T, or other: U) -> U where U: FloatingPoint { other }
+
+        public func shaped<T: Kit.Shape>(_ value: T) -> Int { 0 }
+        """
+
+    @Test
+    func `a generic parameter gets a standard type that meets its requirements`() {
+        let source = Self.generic
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), shapes: Rule.Counted.shapes(in: source))
+        let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expression) })
+        let values = Dictionary(uniqueKeysWithValues: plan.values.map { ($0.name, $0) })
+        let refused = Dictionary(uniqueKeysWithValues: plan.refusals.map { ($0.declaration, $0.reason) })
+        let receiver = plan.calls.first { $0.declaration == "Either.isLeft" }?.uses.first.flatMap { values[$0] }
+        #expect(receiver?.type == "Either<Int, Int>")
+        #expect(receiver?.expression.hasPrefix("Either<Int, Int>.left(Self.") == true)
+        #expect(calls["Either.sum()"] != nil)
+        #expect(calls["Collection.checksum()"]?.hasSuffix(".checksum()") == true)
+        let bytes = plan.calls.first { $0.declaration == "Collection.checksum()" }?.uses.first.flatMap { values[$0] }
+        #expect(bytes?.type == "Array<UInt8>")
+        #expect(calls["Swift.Array.Builder.buildBlock()"] == "Swift.Array<Int>.Builder.buildBlock()")
+        #expect(plan.calls.first { $0.declaration == "Swift.Array.Builder.buildBlock()" }?.expected == 1)
+        #expect(calls["Transform.init(_:)"] == "Transform<Int, Never>({ _ in Self.value1 })")
+        #expect(calls["first(of:)"]?.hasPrefix("(first(of: Self.") == true)
+        #expect(calls["first(of:)"]?.hasSuffix(" as Int?)") == true)
+        #expect(calls["pick(_:or:)"]?.hasPrefix("(pick(Self.") == true)
+        #expect(calls["pick(_:or:)"]?.hasSuffix(" as Double)") == true)
+        #expect(refused["shaped(_:)"] == "no known type conforms to Kit.Shape")
+    }
+
+    @Test
+    func `values of the standard library's types are built from literals`() {
+        let source = """
+            public func take(
+                _ a: Set<Int>,
+                _ b: [String: Int],
+                _ c: Range<Int>,
+                _ d: ClosedRange<Double>,
+                _ e: Result<String, Never>,
+                _ f: Bool?,
+                _ g: Swift.Dictionary<Int, [UInt8]>,
+                _ h: Int.Type,
+                _ i: Void
+            ) -> Int { 0 }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
+        let expressions = Dictionary(plan.values.map { ($0.type, $0.expression) }, uniquingKeysWith: { first, _ in first })
+        #expect(plan.calls.map(\.declaration) == ["take(_:_:_:_:_:_:_:_:_:)"])
+        #expect(expressions["Set<Int>"]?.hasPrefix("[Self.") == true)
+        #expect(expressions["[String: Int]"]?.contains(": Self.") == true)
+        #expect(expressions["Range<Int>"]?.contains("..<") == true)
+        #expect(expressions["ClosedRange<Double>"]?.contains("...") == true)
+        #expect(expressions["Result<String, Never>"]?.hasPrefix(".success(Self.") == true)
+        #expect(expressions["Int.Type"] == "Int.self")
+        #expect(expressions["Void"] == "()")
+    }
+
+    @Test
+    func `a parameter that takes a function gets a closure that captures nothing`() {
+        let source = """
+            public enum Kit {
+                public static func keep(_ body: @escaping @Sendable (Int, String) throws -> Bool) -> Int { 0 }
+                public static func each(_ body: () -> Void) -> Int { 0 }
+                public static func maybe(_ body: ((Int) -> Int)?) -> Int { 0 }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
+        let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expression) })
+        #expect(calls["Kit.keep(_:)"]?.hasPrefix("Kit.keep({ _, _ in Self.") == true)
+        #expect(calls["Kit.each(_:)"] == "Kit.each({ })")
+        #expect(calls["Kit.maybe(_:)"]?.hasPrefix("Kit.maybe({ _ in Self.") == true)
+    }
+
+    @Test
+    func `the compiler's errors are read through its color codes`() {
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
+        let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
+        let line = suite.owners.first { $0.value == plan.calls.first?.test }?.key ?? 0
+        let output = "\u{1B}[1m/x/Tests/Kit Allocations/Kit Allocations.swift:\(line):62: \u{1B}[0m\u{1B}[0;1;31merror: \u{1B}[0m\u{1B}[1mgeneric parameter 'Element' could not be inferred\n"
+            + "error: Build failed\n"
+        let outcome = Rule.Counted.Outcome.build(output, file: "Kit Allocations.swift", suite: suite)
+        #expect(outcome.failed == [plan.calls.first?.test ?? ""])
+        #expect(
+            Rule.Counted.Outcome.errors(output) == [
+                "/x/Tests/Kit Allocations/Kit Allocations.swift:\(line):62: error: generic parameter 'Element' could not be inferred"
+            ]
+        )
+        #expect(Rule.Counted.Outcome.errors("Building for production...\nsomething went wrong\n") == ["Building for production...", "something went wrong"])
     }
 }

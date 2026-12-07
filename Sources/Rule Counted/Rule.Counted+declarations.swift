@@ -7,28 +7,36 @@ extension Rule.Counted {
     ///
     /// Members of a public type, of an extension, and top-level functions are read. A member is public when it is
     /// marked `public` or `open`, or when it is unmarked in a `public extension`. Deprecated, unavailable, `@_spi` and
-    /// underscored declarations, protocol requirements, stored properties and `mutating` functions are left out.
+    /// underscored declarations, protocol requirements and stored instance properties are left out. Generic
+    /// parameters and their requirements are kept, so the plan can give each a concrete type.
     public static func declarations(in text: Swift.String) -> [Declaration] {
         let reader = Reader(viewMode: .sourceAccurate)
         reader.walk(Parser.parse(source: text))
         return reader.found
     }
+
+    /// The generic types one source file declares, by their full name without `Swift.`.
+    public static func shapes(in text: Swift.String) -> [Swift.String: Shape] {
+        let reader = Reader(viewMode: .sourceAccurate)
+        reader.walk(Parser.parse(source: text))
+        return reader.shapes
+    }
 }
 
 private final class Reader: SyntaxVisitor {
-    /// An enclosing type or extension: its name as written, whether its members can be public, whether it is generic,
-    /// and whether it is a class.
+    /// An enclosing type or extension: its name as written, whether its members can be public, what it requires of
+    /// generic parameters, and whether it is a class.
     struct Scope {
         let name: Swift.String
         let open: Swift.Bool
         let defaultPublic: Swift.Bool
-        let generic: Swift.Bool
+        let requirements: [Rule.Counted.Requirement]
         let isClass: Swift.Bool
     }
 
     var scopes: [Scope] = []
     var found: [Rule.Counted.Declaration] = []
-    var protocolDepth = 0
+    var shapes: [Swift.String: Rule.Counted.Shape] = [:]
     var functionDepth = 0
 
     var owner: Swift.String? {
@@ -36,29 +44,50 @@ private final class Reader: SyntaxVisitor {
         return scopes.map(\.name).joined(separator: ".")
     }
 
-    func push(name: Swift.String, modifiers: DeclModifierListSyntax, attributes: AttributeListSyntax, generic: Swift.Bool, isClass: Swift.Bool = false) {
+    var requirements: [Rule.Counted.Requirement] { scopes.flatMap(\.requirements) }
+
+    func push(
+        name: Swift.String,
+        modifiers: DeclModifierListSyntax,
+        attributes: AttributeListSyntax,
+        generics: GenericParameterClauseSyntax?,
+        where clause: GenericWhereClauseSyntax?,
+        isClass: Swift.Bool = false
+    ) {
         let visible = Self.isPublic(modifiers) && !Self.hidden(attributes) && !name.hasPrefix("_")
         let enclosing = scopes.last?.open ?? true
-        scopes.append(.init(name: name, open: visible && enclosing, defaultPublic: false, generic: generic || (scopes.last?.generic ?? false), isClass: isClass))
+        let (parameters, own) = Self.generics(generics)
+        let requirements = own + Self.requirements(clause)
+        scopes.append(.init(name: name, open: visible && enclosing, defaultPublic: false, requirements: requirements, isClass: isClass))
+        if !parameters.isEmpty, let owner {
+            shapes[Rule.Counted.normalized(owner)] = .init(parameters: parameters, requirements: requirements)
+        }
     }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
         guard functionDepth == 0 else { return .skipChildren }
-        push(name: node.name.text, modifiers: node.modifiers, attributes: node.attributes, generic: node.genericParameterClause != nil)
+        push(name: node.name.text, modifiers: node.modifiers, attributes: node.attributes, generics: node.genericParameterClause, where: node.genericWhereClause)
         return .visitChildren
     }
     override func visitPost(_ node: StructDeclSyntax) { if functionDepth == 0 { scopes.removeLast() } }
 
     override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
         guard functionDepth == 0 else { return .skipChildren }
-        push(name: node.name.text, modifiers: node.modifiers, attributes: node.attributes, generic: node.genericParameterClause != nil)
+        push(name: node.name.text, modifiers: node.modifiers, attributes: node.attributes, generics: node.genericParameterClause, where: node.genericWhereClause)
         return .visitChildren
     }
     override func visitPost(_ node: EnumDeclSyntax) { if functionDepth == 0 { scopes.removeLast() } }
 
     override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
         guard functionDepth == 0 else { return .skipChildren }
-        push(name: node.name.text, modifiers: node.modifiers, attributes: node.attributes, generic: node.genericParameterClause != nil, isClass: true)
+        push(
+            name: node.name.text,
+            modifiers: node.modifiers,
+            attributes: node.attributes,
+            generics: node.genericParameterClause,
+            where: node.genericWhereClause,
+            isClass: true
+        )
         return .visitChildren
     }
     override func visitPost(_ node: ClassDeclSyntax) { if functionDepth == 0 { scopes.removeLast() } }
@@ -69,14 +98,12 @@ private final class Reader: SyntaxVisitor {
 
     override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
         guard functionDepth == 0, scopes.isEmpty else { return .skipChildren }
-        let name = node.extendedType.trimmedDescription
-        let constrained = node.genericWhereClause != nil
         scopes.append(
             .init(
-                name: name,
+                name: node.extendedType.trimmedDescription,
                 open: !Self.hidden(node.attributes) && !Self.isPrivate(node.modifiers),
                 defaultPublic: Self.isPublic(node.modifiers),
-                generic: constrained || name.contains("<"),
+                requirements: Self.requirements(node.genericWhereClause),
                 isClass: false
             )
         )
@@ -102,21 +129,23 @@ private final class Reader: SyntaxVisitor {
         let isStatic = Self.has(node.modifiers, "static") || Self.has(node.modifiers, "class")
         let kind: Rule.Counted.Declaration.Kind =
             if scopes.isEmpty { .freeFunction } else if isStatic { .staticFunction } else { .instanceFunction }
-        var refusal = refusal(generic: node.genericParameterClause != nil || node.genericWhereClause != nil, effects: node.signature.effectSpecifiers)
-        let throwing = node.signature.effectSpecifiers?.throwsClause != nil
+        let (generics, own) = Self.generics(node.genericParameterClause)
+        var refusal = Self.genericRefusal(node.genericParameterClause)
+        if refusal == nil, node.signature.effectSpecifiers?.asyncSpecifier != nil { refusal = "async" }
         if refusal == nil, Self.has(node.modifiers, "mutating") || Self.has(node.modifiers, "consuming") { refusal = "mutating or consuming" }
-        let parameters = Self.parameters(node.signature.parameterClause)
         if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
-        let result = node.signature.returnClause.map { resolved($0.type.trimmedDescription) }
+        let result = node.signature.returnClause.map { resolved(Self.cleaned($0.type).trimmedDescription) }
         found.append(
             .init(
                 kind: kind,
                 owner: owner,
                 name: name,
-                parameters: parameters,
+                parameters: parameters(node.signature.parameterClause),
                 result: result,
-                throwing: throwing,
-                refusal: refusal ?? resultRefusal(result)
+                throwing: node.signature.effectSpecifiers?.throwsClause != nil,
+                generics: generics,
+                requirements: requirements + own + Self.requirements(node.genericWhereClause),
+                refusal: refusal ?? Self.resultRefusal(result)
             )
         )
         return .skipChildren
@@ -126,18 +155,22 @@ private final class Reader: SyntaxVisitor {
     override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
         defer { functionDepth += 1 }
         guard functionDepth == 0, let owner, memberIsPublic(node.modifiers), !Self.hidden(node.attributes) else { return .skipChildren }
-        var refusal = refusal(generic: node.genericParameterClause != nil || node.genericWhereClause != nil, effects: node.signature.effectSpecifiers)
+        let (generics, own) = Self.generics(node.genericParameterClause)
+        var refusal = Self.genericRefusal(node.genericParameterClause)
+        if refusal == nil, node.signature.effectSpecifiers?.asyncSpecifier != nil { refusal = "async" }
         if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
         found.append(
             .init(
                 kind: .initializer,
                 owner: owner,
                 name: "init",
-                parameters: Self.parameters(node.signature.parameterClause),
+                parameters: parameters(node.signature.parameterClause),
                 result: owner,
                 isOfClass: scopes.last?.isClass ?? false,
                 throwing: node.signature.effectSpecifiers?.throwsClause != nil,
                 failable: node.optionalMark != nil,
+                generics: generics,
+                requirements: requirements + own + Self.requirements(node.genericWhereClause),
                 refusal: refusal
             )
         )
@@ -154,11 +187,11 @@ private final class Reader: SyntaxVisitor {
             guard !name.hasPrefix("_") else { continue }
             let computed = binding.accessorBlock != nil
             guard computed || isStatic else { continue }
-            let declared = binding.typeAnnotation.map { resolved($0.type.trimmedDescription) }
+            let declared = binding.typeAnnotation.map { resolved(Self.cleaned($0.type).trimmedDescription) }
             let inferred = binding.initializer.flatMap { Self.inferred($0.value, owner: owner) }
             let result = declared ?? inferred
-            var refusal: Swift.String? = scopes.last?.generic == true ? "in a generic type" : nil
-            if refusal == nil, let accessors = binding.accessorBlock, Self.effectful(accessors) { refusal = "throws or is async" }
+            var refusal: Swift.String?
+            if let accessors = binding.accessorBlock, Self.effectful(accessors) { refusal = "throws or is async" }
             if refusal == nil, result == nil { refusal = "its type is not written" }
             found.append(
                 .init(
@@ -168,7 +201,8 @@ private final class Reader: SyntaxVisitor {
                     parameters: [],
                     result: result,
                     stored: !computed,
-                    refusal: refusal ?? resultRefusal(result)
+                    requirements: requirements,
+                    refusal: refusal ?? Self.resultRefusal(result)
                 )
             )
         }
@@ -177,16 +211,20 @@ private final class Reader: SyntaxVisitor {
 
     override func visit(_ node: EnumCaseDeclSyntax) -> SyntaxVisitorContinueKind {
         guard functionDepth == 0, let owner, let scope = scopes.last, scope.open else { return .skipChildren }
-        for element in node.elements where element.parameterClause == nil {
+        for element in node.elements {
+            let parameters: [Rule.Counted.Parameter] =
+                element.parameterClause?.parameters.map { parameter in
+                    let label = parameter.firstName?.text
+                    let type = Self.cleaned(parameter.type)
+                    return .init(
+                        label: label == "_" ? nil : label,
+                        type: resolved(type.trimmedDescription),
+                        defaulted: parameter.defaultValue != nil,
+                        closure: closure(type)
+                    )
+                } ?? []
             found.append(
-                .init(
-                    kind: .enumCase,
-                    owner: owner,
-                    name: element.name.text,
-                    parameters: [],
-                    result: owner,
-                    refusal: scope.generic ? "in a generic type" : nil
-                )
+                .init(kind: .enumCase, owner: owner, name: element.name.text, parameters: parameters, result: owner, requirements: requirements)
             )
         }
         return .skipChildren
@@ -195,15 +233,9 @@ private final class Reader: SyntaxVisitor {
     override func visit(_ node: SubscriptDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
     override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 
-    func refusal(generic: Swift.Bool, effects: FunctionEffectSpecifiersSyntax?) -> Swift.String? {
-        if generic || scopes.last?.generic == true { return "generic" }
-        if effects?.asyncSpecifier != nil { return "async" }
-        return nil
-    }
-
-    func resultRefusal(_ result: Swift.String?) -> Swift.String? {
-        guard let result else { return "returns nothing" }
-        if result == "Void" || result == "()" || result == "Never" { return "returns nothing" }
+    static func resultRefusal(_ result: Swift.String?) -> Swift.String? {
+        guard let result else { return nil }
+        if result == "Never" { return "never returns" }
         if result.hasPrefix("some ") || result.hasPrefix("any ") { return "returns an opaque or existential type" }
         if result.contains("Unsafe") { return "returns an unsafe value" }
         if result.contains("~Copyable") || result.contains("~Escapable") { return "returns a noncopyable value" }
@@ -227,26 +259,88 @@ private final class Reader: SyntaxVisitor {
         return Swift.String(result.dropLast())
     }
 
-    static func parameters(_ clause: FunctionParameterClauseSyntax) -> [Rule.Counted.Parameter] {
+    func parameters(_ clause: FunctionParameterClauseSyntax) -> [Rule.Counted.Parameter] {
         clause.parameters.map { parameter in
             let label = parameter.firstName.text
+            let type = Self.cleaned(parameter.type)
             return .init(
                 label: label == "_" ? nil : label,
-                type: parameter.type.trimmedDescription,
-                defaulted: parameter.defaultValue != nil
+                type: resolved(type.trimmedDescription),
+                defaulted: parameter.defaultValue != nil,
+                closure: closure(type)
             )
         }
+    }
+
+    /// The function a parameter of this type takes, through one optional or one pair of parentheses.
+    func closure(_ type: TypeSyntax) -> Rule.Counted.Closure? {
+        var type = Self.cleaned(type)
+        if let optional = type.as(OptionalTypeSyntax.self) { type = Self.cleaned(optional.wrappedType) }
+        if let tuple = type.as(TupleTypeSyntax.self), tuple.elements.count == 1, let only = tuple.elements.first {
+            type = Self.cleaned(only.type)
+        }
+        guard let function = type.as(FunctionTypeSyntax.self) else { return nil }
+        return .init(arity: function.parameters.count, result: resolved(Self.cleaned(function.returnClause.type).trimmedDescription))
+    }
+
+    /// A type without its attributes and its ownership specifiers (`consuming`, `borrowing`, `sending`); `inout`
+    /// is kept, since no call can pass a value to it.
+    static func cleaned(_ type: TypeSyntax) -> TypeSyntax {
+        guard let attributed = type.as(AttributedTypeSyntax.self) else { return type }
+        if attributed.specifiers.trimmedDescription.contains("inout") { return type }
+        return cleaned(attributed.baseType)
+    }
+
+    /// The names of a clause's generic parameters, and what the clause requires of them.
+    static func generics(_ clause: GenericParameterClauseSyntax?) -> ([Swift.String], [Rule.Counted.Requirement]) {
+        guard let clause else { return ([], []) }
+        var names: [Swift.String] = []
+        var requirements: [Rule.Counted.Requirement] = []
+        for parameter in clause.parameters {
+            let name = parameter.name.text
+            names.append(name)
+            if let inherited = parameter.inheritedType {
+                requirements.append(.init(subject: name, protocols: protocols(inherited.trimmedDescription)))
+            }
+        }
+        return (names, requirements)
+    }
+
+    /// Why no concrete type can be given: a value generic or a parameter pack.
+    static func genericRefusal(_ clause: GenericParameterClauseSyntax?) -> Swift.String? {
+        guard let clause else { return nil }
+        return clause.parameters.contains { $0.specifier != nil } ? "a value generic or a parameter pack" : nil
+    }
+
+    static func requirements(_ clause: GenericWhereClauseSyntax?) -> [Rule.Counted.Requirement] {
+        guard let clause else { return [] }
+        return clause.requirements.map { element in
+            switch element.requirement {
+            case .conformanceRequirement(let conformance):
+                return .init(subject: conformance.leftType.trimmedDescription, protocols: protocols(conformance.rightType.trimmedDescription))
+
+            case .sameTypeRequirement(let same):
+                return .init(subject: same.leftType.trimmedDescription, same: same.rightType.trimmedDescription)
+
+            case .layoutRequirement(let layout):
+                return .init(subject: layout.type.trimmedDescription, protocols: [layout.layoutSpecifier.text])
+            }
+        }
+    }
+
+    /// The protocols of a composition `P & Q & ~Copyable`, without suppressions and without `Swift.`.
+    static func protocols(_ text: Swift.String) -> [Swift.String] {
+        text.split(separator: "&")
+            .map { Rule.Counted.normalized(Swift.String($0).trimmed) }
+            .filter { !$0.hasPrefix("~") && !$0.isEmpty }
     }
 
     static func parameterRefusal(_ clause: FunctionParameterClauseSyntax) -> Swift.String? {
         for parameter in clause.parameters {
             if parameter.ellipsis != nil { return "variadic" }
-            let type = parameter.type.trimmedDescription
-            if type.hasPrefix("inout ") || type.contains("inout") { return "takes inout" }
-            if type.contains("->") { return "takes a closure" }
-            if type.hasPrefix("some ") || type.hasPrefix("any ") || type.contains("borrowing") || type.contains("consuming") {
-                return "takes an opaque, existential or ownership-annotated value"
-            }
+            let type = cleaned(parameter.type).trimmedDescription
+            if type.hasPrefix("inout ") || type.contains("inout ") { return "takes inout" }
+            if type.hasPrefix("some ") || type.hasPrefix("any ") { return "takes an opaque or existential value" }
         }
         return nil
     }
@@ -298,5 +392,11 @@ private final class Reader: SyntaxVisitor {
             }
         }
         return false
+    }
+}
+
+extension Swift.String {
+    fileprivate var trimmed: Swift.String {
+        Swift.String(self.drop { $0.isWhitespace }.reversed().drop { $0.isWhitespace }.reversed())
     }
 }

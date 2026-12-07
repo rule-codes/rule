@@ -18,7 +18,11 @@ extension Rule.Counted {
         public let failable: Swift.Bool
         /// Whether it is a stored property, whose read is not worth a count but is a value to build calls from.
         public let stored: Swift.Bool
-        /// Why no call can be written for it, when one cannot: it is generic, throws, is async, takes `inout`.
+        /// Its own generic parameters, in order.
+        public let generics: [Swift.String]
+        /// What it and the types and extensions around it require of generic parameters, the owner's included.
+        public let requirements: [Requirement]
+        /// Why no call can be written for it, when one cannot: it is async, mutating, takes `inout`.
         public let refusal: Swift.String?
 
         public init(
@@ -31,6 +35,8 @@ extension Rule.Counted {
             stored: Swift.Bool = false,
             throwing: Swift.Bool = false,
             failable: Swift.Bool = false,
+            generics: [Swift.String] = [],
+            requirements: [Requirement] = [],
             refusal: Swift.String? = nil
         ) {
             self.kind = kind
@@ -42,6 +48,8 @@ extension Rule.Counted {
             self.stored = stored
             self.throwing = throwing
             self.failable = failable
+            self.generics = generics
+            self.requirements = requirements
             self.refusal = refusal
         }
     }
@@ -52,8 +60,12 @@ extension Rule.Counted.Declaration {
     public var spelled: Swift.String {
         let base = owner.map { "\($0)." } ?? ""
         switch kind {
-        case .staticProperty, .instanceProperty, .enumCase:
+        case .staticProperty, .instanceProperty:
             return base + name
+
+        case .enumCase:
+            guard !parameters.isEmpty else { return base + name }
+            return base + name + "(" + parameters.map { "\($0.label ?? "_"):" }.joined() + ")"
 
         case .initializer, .staticFunction, .instanceFunction, .freeFunction:
             let labels = parameters.map { "\($0.label ?? "_"):" }.joined()
