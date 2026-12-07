@@ -5,6 +5,8 @@ extension Rule.Counted {
     public struct Outcome: Sendable, Hashable {
         /// The values and calls (by test) at whose lines the compiler reported an error.
         public var failed: Swift.Set<Swift.String> = []
+        /// The first message the compiler gave for each value or call in `failed`.
+        public var messages: [Swift.String: Swift.String] = [:]
         /// The count each call made, by test, as its test printed it.
         public var counted: [Swift.String: Swift.Int] = [:]
         /// The count each call expected, by test, as its test printed it.
@@ -19,6 +21,12 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Outcome {
+    /// What a person must write for a call the compiler refused with `message`: a fixed reason, so reasons can be
+    /// tallied; the message itself goes with it.
+    public static func reason(compiler message: Swift.String) -> Swift.String {
+        "the compiler refused its call"
+    }
+
     /// The errors of `swift build` in `output` for the suite at a path ending in `file`.
     // swift-linter:disable:next raw concept
     // REASON: the last component of a path the compiler printed, matched as text; it is never opened.
@@ -29,7 +37,14 @@ extension Rule.Counted.Outcome {
                 outcome.elsewhere = true
                 continue
             }
-            if let owner = suite.owners[place] { outcome.failed.insert(owner) } else { outcome.elsewhere = true }
+            guard let owner = suite.owners[place] else {
+                outcome.elsewhere = true
+                continue
+            }
+            outcome.failed.insert(owner)
+            if outcome.messages[owner] == nil, let range = line.firstRange(of: ": error: ") {
+                outcome.messages[owner] = Swift.String(line[range.upperBound...])
+            }
         }
         return outcome
     }

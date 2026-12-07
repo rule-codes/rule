@@ -22,8 +22,11 @@ extension Rule.Counted {
         public let generics: [Swift.String]
         /// What it and the types and extensions around it require of generic parameters, the owner's included.
         public let requirements: [Requirement]
-        /// Why no call can be written for it, when one cannot: it is async, mutating, takes `inout`.
+        /// Why no call can be written for it, when one cannot: it is async, variadic, takes an opaque value.
         public let refusal: Swift.String?
+        /// Whether it is a `mutating` or `consuming` member, so it is called on a variable copy of the value made
+        /// outside the count.
+        public let isMutating: Swift.Bool
 
         public init(
             kind: Kind,
@@ -37,7 +40,8 @@ extension Rule.Counted {
             failable: Swift.Bool = false,
             generics: [Swift.String] = [],
             requirements: [Requirement] = [],
-            refusal: Swift.String? = nil
+            refusal: Swift.String? = nil,
+            isMutating: Swift.Bool = false
         ) {
             self.kind = kind
             self.owner = owner
@@ -51,6 +55,7 @@ extension Rule.Counted {
             self.generics = generics
             self.requirements = requirements
             self.refusal = refusal
+            self.isMutating = isMutating
         }
     }
 }
@@ -67,9 +72,16 @@ extension Rule.Counted.Declaration {
             guard !parameters.isEmpty else { return base + name }
             return base + name + "(" + parameters.map { "\($0.label ?? "_"):" }.joined() + ")"
 
-        case .initializer, .staticFunction, .instanceFunction, .freeFunction:
+        case .initializer, .staticFunction, .instanceFunction, .freeFunction, .macro:
             let labels = parameters.map { "\($0.label ?? "_"):" }.joined()
             return base + "\(kind == .initializer ? "init" : name)(\(labels))"
+
+        case .instanceSubscript, .staticSubscript:
+            return base + "subscript(" + parameters.map { "\($0.label ?? "_"):" }.joined() + ")"
+
+        case .infixOperator, .prefixOperator, .postfixOperator:
+            let fixity = kind == .prefixOperator ? "prefix " : kind == .postfixOperator ? "postfix " : ""
+            return base + fixity + name + "(" + parameters.map { _ in "_:" }.joined() + ")"
         }
     }
 }

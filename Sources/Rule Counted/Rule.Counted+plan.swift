@@ -4,7 +4,13 @@ extension Rule.Counted {
     /// The values and counted calls for a target's public declarations, and what it could not write. `shapes` are
     /// the generic types the target declares, so a member of one, or of an extension of one, gets concrete types.
     public static func plan(_ declarations: [Declaration], shapes: [Swift.String: Shape] = [:]) -> Plan {
-        var planner = Planner(declarations: declarations, shapes: shapes)
+        plan(declarations, types: .init(shapes: shapes))
+    }
+
+    /// The plan with the target's protocols and conformances known, so a generic parameter constrained to a
+    /// protocol of the package's own is given a type that conforms.
+    public static func plan(_ declarations: [Declaration], types: Types) -> Plan {
+        var planner = Planner(declarations: declarations, types: types)
         return planner.plan()
     }
 
@@ -121,22 +127,40 @@ private struct Binding {
     var associated: [Swift.String: [Swift.String: Swift.String]] = [:]
     /// The owner as the call writes it, with its generic arguments.
     var owner: Swift.String?
-    /// Whether the owner is a standard protocol, whose extension's members are called on a concrete type.
+    /// Whether the owner is a protocol, whose extension's members are called on a concrete type.
     var isProtocol = false
+    /// The protocol the owner is, when it is one.
+    var protocolName: Swift.String?
+}
+
+/// A written call: its expression, the values it names, the count it expects, and its setup lines.
+private struct Written {
+    var expression: Swift.String
+    var uses: [Swift.String]
+    var expected: Swift.Int
+    var setup: [Swift.String]
+
+    /// What tells two calls apart: their setup and their expression.
+    var key: Swift.String { (setup + [expression]).joined(separator: "\n") }
 }
 
 private struct Planner {
     let declarations: [Rule.Counted.Declaration]
     let shapes: [Swift.String: Rule.Counted.Shape]
+    let types: Rule.Counted.Types
+    /// Protocols no type given to a generic parameter may conform to, while a call is written again to tell it
+    /// from another declaration's.
+    var excluded: Swift.Set<Swift.String> = []
     var values: [Rule.Counted.Plan.Value] = []
     /// The value already made for each type, by its normalized spelling.
     var made: [Swift.String: Swift.String] = [:]
     /// The package's own types, every owner, by normalized name without generic arguments.
     let owners: Swift.Set<Swift.String>
 
-    init(declarations: [Rule.Counted.Declaration], shapes: [Swift.String: Rule.Counted.Shape]) {
+    init(declarations: [Rule.Counted.Declaration], types: Rule.Counted.Types) {
         self.declarations = declarations
-        self.shapes = shapes
+        self.shapes = types.shapes
+        self.types = types
         self.owners = Swift.Set(declarations.compactMap { $0.owner.map { Planner.key(of: $0) } })
     }
 }
@@ -146,22 +170,28 @@ extension Planner {
     mutating func plan() -> Rule.Counted.Plan {
         var calls: [Rule.Counted.Plan.Call] = []
         var refusals: [Rule.Counted.Refusal] = []
-        var expressions: Swift.Set<Swift.String> = []
+        /// Each expression written, with the declaration it was written for.
+        var expressions: [Swift.String: Rule.Counted.Declaration] = [:]
         var tests: Swift.Set<Swift.String> = []
         for declaration in declarations where declaration.kind != .enumCase && !declaration.stored {
             if let reason = declaration.refusal {
                 refusals.append(.init(declaration: declaration.spelled, reason: reason))
                 continue
             }
-            switch call(for: declaration) {
+            var outcome = call(for: declaration)
+            if case .success(let written) = outcome, let other = expressions[written.key] {
+                outcome = distinct(declaration, from: other)
+                if case .success(let again) = outcome, expressions[again.key] != nil {
+                    outcome = .failure(.init(declaration: declaration.spelled, reason: "its call is the same as another declaration's: \(other.spelled)"))
+                }
+            }
+            switch outcome {
             case .failure(let refusal):
                 refusals.append(refusal)
 
-            case .success(let (expression, uses, expected)):
-                guard expressions.insert(expression).inserted else {
-                    refusals.append(.init(declaration: declaration.spelled, reason: "its call is the same as another declaration's"))
-                    continue
-                }
+            case .success(let written):
+                let (expression, expected) = (written.expression, written.expected)
+                expressions[written.key] = declaration
                 let base =
                     declaration.spelled.replacing("`", with: "")
                     + (expected == 0 ? " makes no allocation" : " makes at most one allocation")
@@ -171,31 +201,64 @@ extension Planner {
                     test = "\(base) \(index)"
                     index += 1
                 }
-                calls.append(.init(test: test, expression: expression, expected: expected, uses: uses, declaration: declaration.spelled))
+                calls.append(
+                    .init(
+                        test: test,
+                        expression: expression,
+                        expected: expected,
+                        uses: written.uses,
+                        declaration: declaration.spelled,
+                        setup: written.setup
+                    )
+                )
             }
         }
         return .init(values: values, calls: calls, refusals: refusals)
     }
 
-    mutating func call(
-        for declaration: Rule.Counted.Declaration
-    ) -> Swift.Result<(Swift.String, [Swift.String], Swift.Int), Rule.Counted.Refusal> {
+    /// A call for `declaration` that differs from the call of `other`, which has the same expression: in a
+    /// protocol's extension, written again on a type that does not conform to `other`'s protocol, so the compiler
+    /// picks this declaration. A declaration the type system tells apart from `other` only by a constraint no
+    /// standard type separates (`~Escapable`) is listed.
+    mutating func distinct(
+        _ declaration: Rule.Counted.Declaration,
+        from other: Rule.Counted.Declaration
+    ) -> Swift.Result<Written, Rule.Counted.Refusal> {
+        let refusal = Rule.Counted.Refusal(
+            declaration: declaration.spelled,
+            reason: "its call is the same as another declaration's: \(other.spelled); no standard type tells them apart"
+        )
+        guard let mine = declaration.owner.flatMap({ frame(of: $0).protocolName }),
+            let theirs = other.owner.flatMap({ frame(of: $0).protocolName }), mine != theirs
+        else { return .failure(refusal) }
+        let saved = excluded
+        excluded = [theirs]
+        defer { excluded = saved }
+        guard case .success(let written) = call(for: declaration) else { return .failure(refusal) }
+        return .success(written)
+    }
+
+    mutating func call(for declaration: Rule.Counted.Declaration) -> Swift.Result<Written, Rule.Counted.Refusal> {
         let binding: Binding
         switch bind(declaration) {
         case .success(let bound): binding = bound
         case .failure(let reason): return .failure(.init(declaration: declaration.spelled, reason: reason.text))
         }
         let rewrite = { (type: Swift.String) in Planner.rewrite(type, declaration: declaration, binding: binding) }
-        guard let (arguments, argumentUses) = arguments(for: declaration.parameters, rewrite: rewrite, depth: 0, avoiding: nil) else {
+        let isOperator = [.infixOperator, .prefixOperator, .postfixOperator].contains(declaration.kind)
+        guard let made = arguments(for: declaration.parameters, rewrite: rewrite, depth: 0, avoiding: nil, labeled: !isOperator, call: true)
+        else {
             let missing = declaration.parameters.first { !$0.defaulted && $0.closure == nil && value(probing: rewrite($0.type)) == nil }
             return .failure(.init(declaration: declaration.spelled, reason: "no value for a parameter of type \(missing.map { rewrite($0.type) } ?? "a closure's result")"))
         }
+        let arguments = made.arguments
         let list = arguments.joined(separator: ", ")
         let owner = binding.owner ?? declaration.owner ?? ""
         let attempt = declaration.throwing ? "try? " : ""
         let result = declaration.kind == .initializer ? owner : declaration.result.map(rewrite)
         let expected = Rule.Counted.expected(kind: declaration.kind, isOfClass: declaration.isOfClass, result: result)
-        var uses = argumentUses
+        var uses = made.uses
+        var setup = made.setup
         var expression: Swift.String
         switch declaration.kind {
         case .initializer:
@@ -210,36 +273,64 @@ extension Planner {
         case .freeFunction:
             expression = "\(attempt)\(declaration.name)(\(list))"
 
-        case .instanceFunction, .instanceProperty:
+        case .instanceFunction, .instanceProperty, .instanceSubscript:
             guard let receiver = value(of: owner, depth: 0) else {
                 return .failure(.init(declaration: declaration.spelled, reason: "no value of \(declaration.owner ?? owner) to call it on"))
             }
-            let member = declaration.kind == .instanceFunction ? "\(declaration.name)(\(list))" : declaration.name
-            expression = "\(attempt)Self.\(receiver).\(member)"
+            var base = "Self.\(receiver)"
+            if declaration.isMutating {
+                setup.insert("var copy = Self.\(receiver)", at: 0)
+                base = "copy"
+            }
+            switch declaration.kind {
+            case .instanceFunction: expression = "\(attempt)\(base).\(declaration.name)(\(list))"
+            case .instanceSubscript: expression = "\(base)[\(list)]"
+            default: expression = "\(attempt)\(base).\(declaration.name)"
+            }
             uses = [receiver] + uses
 
-        case .enumCase:
-            return .failure(.init(declaration: declaration.spelled, reason: "a case"))
+        case .staticSubscript:
+            expression = "\(owner)[\(list)]"
+
+        case .infixOperator:
+            guard arguments.count == 2 else { return .failure(.init(declaration: declaration.spelled, reason: "an operator with defaulted operands")) }
+            expression = "\(attempt)(\(arguments[0]) \(declaration.name) \(arguments[1]))"
+
+        case .prefixOperator:
+            guard arguments.count == 1 else { return .failure(.init(declaration: declaration.spelled, reason: "an operator with defaulted operands")) }
+            expression = "\(attempt)(\(declaration.name)\(arguments[0]))"
+
+        case .postfixOperator:
+            guard arguments.count == 1 else { return .failure(.init(declaration: declaration.spelled, reason: "an operator with defaulted operands")) }
+            expression = "\(attempt)(\(arguments[0])\(declaration.name))"
+
+        case .enumCase, .macro:
+            return .failure(.init(declaration: declaration.spelled, reason: declaration.kind == .macro ? "a macro" : "a case"))
         }
         if !declaration.generics.isEmpty, let result, result != "Void", result != "()" {
             expression = declaration.throwing ? "((\(expression)) as \(result)?)" : "(\(expression) as \(result))"
         }
-        return .success((expression, uses, expected))
+        return .success(.init(expression: expression, uses: uses, expected: expected, setup: setup))
     }
 
     /// The arguments for `parameters`, each a value made outside the count or a closure that captures nothing;
     /// nil when one cannot be made. A parameter of the type `avoiding` is not made, so a value is not built from
     /// itself.
+    /// In a counted call (`call`), an `inout` parameter is given a variable made in its test's setup; a value
+    /// built for a `static let` cannot take one. An operator's operands have no labels.
     mutating func arguments(
         for parameters: [Rule.Counted.Parameter],
         rewrite: (Swift.String) -> Swift.String,
         depth: Swift.Int,
-        avoiding: Swift.String?
-    ) -> ([Swift.String], [Swift.String])? {
+        avoiding: Swift.String?,
+        labeled: Swift.Bool = true,
+        call: Swift.Bool = false
+    ) -> (arguments: [Swift.String], uses: [Swift.String], setup: [Swift.String])? {
         var uses: [Swift.String] = []
         var arguments: [Swift.String] = []
+        var setup: [Swift.String] = []
         for parameter in parameters where !parameter.defaulted {
-            let label = parameter.label.map { "\($0): " } ?? ""
+            let label = labeled ? parameter.label.map { "\($0): " } ?? "" : ""
             if let closure = parameter.closure {
                 let result = rewrite(closure.result)
                 let head = closure.arity == 0 ? "" : " " + Swift.Array(repeating: "_", count: closure.arity).joined(separator: ", ") + " in"
@@ -256,9 +347,16 @@ extension Planner {
             if let avoiding, own(Planner.key(of: type)) == avoiding { return nil }
             guard let name = value(of: type, depth: depth) else { return nil }
             uses.append(name)
+            if parameter.isInout {
+                guard call else { return nil }
+                let variable = "argument\(setup.count + 1)"
+                setup.append("var \(variable) = Self.\(name)")
+                arguments.append(labeled ? "\(label)&\(variable)" : variable)
+                continue
+            }
             arguments.append("\(label)Self.\(name)")
         }
-        return (arguments, uses)
+        return (arguments, uses, setup)
     }
 
     /// Whether a value of `type` can be made, without keeping what was made.
@@ -283,6 +381,9 @@ extension Planner {
         if Rule.Counted.Standard.protocols.contains(normalized), shapes[normalized] == nil {
             return (components: [], requirements: [.init(subject: "Self", protocols: [normalized])], protocolName: normalized)
         }
+        if let own = resolve(protocol: owner, from: nil), types.protocols[own] != nil {
+            return (components: [], requirements: [.init(subject: "Self", protocols: [own])], protocolName: own)
+        }
         var components: [(name: Swift.String, parameters: [Swift.String], given: [Swift.String])] = []
         var requirements: [Rule.Counted.Requirement] = []
         var path = ""
@@ -301,20 +402,20 @@ extension Planner {
     }
 
     /// The concrete types of the declaration's generic parameters, or why none can be given.
-    func bind(_ declaration: Rule.Counted.Declaration) -> Swift.Result<Binding, Reason> {
+    mutating func bind(_ declaration: Rule.Counted.Declaration) -> Swift.Result<Binding, Reason> {
         guard let owner = declaration.owner else {
-            return solve(parameters: declaration.generics, requirements: declaration.requirements)
+            return solve(parameters: declaration.generics, requirements: declaration.requirements.map { resolved($0, from: nil) })
         }
         let frame = frame(of: owner)
         let ownerParameters = frame.protocolName == nil ? frame.components.flatMap(\.parameters) : ["Self"]
         let parameters = ownerParameters + declaration.generics
         let isProtocol = frame.protocolName != nil
         let requirements =
-            frame.requirements
+            frame.requirements.map { resolved($0, from: owner) }
             + declaration.requirements.map { requirement in
                 Rule.Counted.Requirement(
                     subject: Planner.subject(requirement.subject, parameters: parameters, protocol: isProtocol),
-                    protocols: requirement.protocols,
+                    protocols: resolved(requirement, from: owner).protocols,
                     same: requirement.same
                 )
             }
@@ -351,7 +452,7 @@ extension Planner {
     }
 
     /// Gives each parameter a concrete type that meets what is required of it and of its associated types.
-    func solve(parameters: [Swift.String], requirements: [Rule.Counted.Requirement]) -> Swift.Result<Binding, Reason> {
+    mutating func solve(parameters: [Swift.String], requirements: [Rule.Counted.Requirement]) -> Swift.Result<Binding, Reason> {
         var binding = Binding()
         var pending = parameters
         for _ in 0...parameters.count {
@@ -387,7 +488,7 @@ extension Planner {
                     }
                     associated[name] = entry
                 }
-                guard let (concrete, types) = Planner.choose(protocols: protocols, associated: associated, depth: 0) else {
+                guard let (concrete, types) = choose(protocols: protocols, associated: associated, depth: 0) else {
                     let named = protocols.sorted().joined(separator: " & ")
                     return .failure(Reason(text: named.isEmpty ? "no known type meets the requirements on \(parameter)'s associated types" : "no known type conforms to \(named)"))
                 }
@@ -402,15 +503,19 @@ extension Planner {
 
     /// The first candidate that conforms to `protocols` and whose associated types meet `associated`, with its
     /// associated types.
-    static func choose(
+    /// The standard candidates are tried first, then the types the package says conform to its own protocols,
+    /// each only when a value of it can be made.
+    mutating func choose(
         protocols: Swift.Set<Swift.String>,
         associated: [Swift.String: (protocols: Swift.Set<Swift.String>, same: Swift.String?)],
         depth: Swift.Int
     ) -> (Swift.String, [Swift.String: Swift.String])? {
         guard depth < 3 else { return nil }
-        candidates: for candidate in Rule.Counted.Standard.candidates where protocols.isSubset(of: candidate.protocols) {
+        candidates: for candidate in Rule.Counted.Standard.candidates + conformers
+        where protocols.isSubset(of: candidate.protocols) && candidate.protocols.isDisjoint(with: excluded) {
+            if !Rule.Counted.Standard.candidates.contains(candidate), value(probing: candidate.spelled) == nil { continue }
             var element = "Int"
-            if candidate.spelled == "Array<E>" {
+            if candidate.spelled.hasSuffix("<E>") {
                 let wanted = associated["Element"]
                 if let same = wanted?.same {
                     element = same
@@ -432,19 +537,89 @@ extension Planner {
         return nil
     }
 
-    /// The candidate a concrete type is, `Array<X>` included.
+    /// The candidate a concrete type is, `Array<X>` and `Set<X>` included.
     static func candidate(spelled type: Swift.String) -> Rule.Counted.Standard.Candidate? {
         let normalized = Rule.Counted.normalized(type)
         if let found = Rule.Counted.Standard.candidates.first(where: { $0.spelled == normalized }) { return found }
-        guard let (base, arguments) = Planner.generic(normalized), base == "Array", arguments.count == 1,
-            let array = Rule.Counted.Standard.candidates.first(where: { $0.spelled == "Array<E>" })
+        guard let (base, arguments) = Planner.generic(normalized), arguments.count == 1,
+            let generic = Rule.Counted.Standard.candidates.first(where: { $0.spelled == "\(base)<E>" })
         else { return nil }
         let element = arguments[0]
         return .init(
-            spelled: "Array<\(element)>",
-            protocols: array.protocols,
-            associated: array.associated.mapValues { $0 == "E" ? element : $0.replacing("<E>", with: "<\(element)>") }
+            spelled: "\(base)<\(element)>",
+            protocols: generic.protocols,
+            associated: generic.associated.mapValues { $0 == "E" ? element : $0.replacing("<E>", with: "<\(element)>") }
         )
+    }
+
+    /// A protocol's full name in the package, looked up from `scope` outward, when the package declares it.
+    func resolve(protocol name: Swift.String, from scope: Swift.String?) -> Swift.String? {
+        let plain = Rule.Counted.plain(name)
+        var path = scope.map { Planner.key(of: Rule.Counted.plain($0)).split(separator: ".").map(Swift.String.init) } ?? []
+        while true {
+            let full = (path + [plain]).joined(separator: ".")
+            if types.protocols[full] != nil { return full }
+            if path.isEmpty { return nil }
+            path.removeLast()
+        }
+    }
+
+    /// A requirement with each protocol of the package's own named in full.
+    func resolved(_ requirement: Rule.Counted.Requirement, from scope: Swift.String?) -> Rule.Counted.Requirement {
+        .init(
+            subject: requirement.subject,
+            protocols: requirement.protocols.map { resolve(protocol: $0, from: scope) ?? $0 },
+            same: requirement.same
+        )
+    }
+
+    /// The package's own protocols a protocol inherits, itself included, by full name.
+    func lineage(_ name: Swift.String) -> Swift.Set<Swift.String> {
+        var found: Swift.Set<Swift.String> = [name]
+        var pending = [name]
+        while let next = pending.popLast() {
+            for inherited in types.protocols[next] ?? [] {
+                let full = resolve(protocol: inherited, from: next) ?? Rule.Counted.normalized(inherited)
+                if found.insert(full).inserted { pending.append(full) }
+            }
+        }
+        return found
+    }
+
+    /// The types the package says conform to its own protocols, as candidates: each with every generic
+    /// parameter given by the conformance's same-type requirements, with the protocols it conforms to.
+    var conformers: [Rule.Counted.Standard.Candidate] {
+        var protocols: [Swift.String: Swift.Set<Swift.String>] = [:]
+        var order: [Swift.String] = []
+        for conformance in types.conformances {
+            let base = Planner.key(of: conformance.type)
+            let parameters = shapes[base]?.parameters ?? Rule.Counted.Standard.generics[base]?.parameters ?? []
+            var arguments: [Swift.String] = []
+            for parameter in parameters {
+                guard let same = conformance.requirements.first(where: { Rule.Counted.normalized($0.subject) == parameter })?.same else { break }
+                arguments.append(Rule.Counted.normalized(same))
+            }
+            guard arguments.count == parameters.count else { continue }
+            let spelled = arguments.isEmpty ? conformance.type : "\(base)<\(arguments.joined(separator: ", "))>"
+            var conformed: Swift.Set<Swift.String> = ["Copyable", "Escapable"]
+            for name in conformance.protocols {
+                if let own = resolve(protocol: name, from: conformance.scope) {
+                    conformed.formUnion(lineage(own))
+                } else {
+                    conformed.insert(Rule.Counted.normalized(name))
+                }
+            }
+            if let standard = Planner.candidate(spelled: spelled) { conformed.formUnion(standard.protocols) }
+            if base == "Optional", let wrapped = arguments.first, let standard = Planner.candidate(spelled: wrapped) {
+                conformed.formUnion(standard.protocols.intersection(Rule.Counted.Standard.common))
+            }
+            if protocols[spelled] == nil { order.append(spelled) }
+            protocols[spelled, default: []].formUnion(conformed)
+        }
+        return order.compactMap { spelled in
+            guard let conformed = protocols[spelled], conformed.contains(where: { types.protocols[$0] != nil }) else { return nil }
+            return .init(spelled: spelled, protocols: conformed, associated: [:])
+        }
     }
 
     /// A declaration's type with its generic parameters, their associated types and its owner written concretely.
@@ -563,7 +738,7 @@ extension Planner {
             + usable.filter { $0.kind == .initializer }
         for declaration in ordered {
             let rewrite = { (type: Swift.String) in Planner.rewrite(type, declaration: declaration, binding: binding) }
-            guard let (list, uses) = self.arguments(for: declaration.parameters, rewrite: rewrite, depth: depth + 1, avoiding: full) else { continue }
+            guard let (list, uses, _) = self.arguments(for: declaration.parameters, rewrite: rewrite, depth: depth + 1, avoiding: full) else { continue }
             let joined = list.joined(separator: ", ")
             let expression: Swift.String
             switch declaration.kind {

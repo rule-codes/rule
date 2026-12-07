@@ -96,7 +96,8 @@ struct `Rule.Counted Tests` {
         let boxes = shelf?.uses.first.flatMap { values[$0] }
         #expect(boxes?.type == "[Kit.Box]")
         let refused = Dictionary(uniqueKeysWithValues: plan.refusals.map { ($0.declaration, $0.reason) })
-        #expect(refused["Kit.Box.grow()"] == "mutating or consuming")
+        #expect(refused["Kit.Box.grow()"] == nil)
+        #expect(calls["Kit.Box.grow()"]?.expression == "copy.grow()")
         #expect(calls["Kit.Box.parse()"]?.expression.hasPrefix("try? Self.") == true)
         #expect(calls["Kit.Box.map(_:)"]?.expression.hasSuffix(".map(Self.value1) as Int)") == true)
         #expect(calls["Kit.Box.run(_:)"]?.expression.hasSuffix(".run({ })") == true)
@@ -179,6 +180,24 @@ struct `Rule.Counted Tests` {
         #expect(scratch.contains("name: \"Kit Core Allocations\","))
         #expect(scratch.contains(".product(name: \"Kit\", package: \"kit\"),"))
         #expect(scratch.contains(".product(name: \"Apple Darwin Memory\", package: \"apple-darwin\", condition: .when(platforms: [.macOS])),"))
+    }
+
+    @Test
+    func `a library in the Test Support role is not counted`() {
+        let manifest = """
+            let package = Package(
+                name: "kit",
+                products: [
+                    .library(name: "Kit", targets: ["Kit"]),
+                    .library(name: "Kit Test Support", targets: ["Kit Test Support"]),
+                ],
+                targets: [
+                    .target(name: "Kit"),
+                    .target(name: "Kit Test Support", path: "Tests/Kit Test Support"),
+                ]
+            )
+            """
+        #expect(Rule.Counted.Manifest(manifest).libraries.map(\.target) == ["Kit"])
     }
 
     static let generic = """
@@ -360,5 +379,165 @@ struct `Rule.Counted Tests` {
         #expect(expected["Shapes.text()"] == 1)
         #expect(expected["Shapes.pair()"] == 1)
         #expect(!Rule.Counted.declarations(in: source).map(\.spelled).contains("Shapes.unreachable(first:)"))
+    }
+
+    @Test
+    func `a mutating call and an inout argument use a variable copy made before the count`() {
+        let source = """
+            public struct Counter: Hashable {
+                public init(start: Int) {}
+                public mutating func bump() -> Int { 0 }
+                public consuming func finish() -> Int { 0 }
+                public static func run(_ value: inout Int) -> Int { 0 }
+                public func hash(into hasher: inout Hasher) {}
+                public func withLock(_ body: (inout Int) -> Int) -> Int { 0 }
+            }
+            public struct Unique: ~Copyable {
+                public consuming func close() -> Int { 0 }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
+        let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0) })
+        let refused = Dictionary(uniqueKeysWithValues: plan.refusals.map { ($0.declaration, $0.reason) })
+        #expect(calls["Counter.bump()"]?.expression == "copy.bump()")
+        #expect(calls["Counter.bump()"]?.setup.first?.hasPrefix("var copy = Self.value") == true)
+        #expect(calls["Counter.finish()"]?.expression == "copy.finish()")
+        #expect(calls["Counter.run(_:)"]?.expression == "Counter.run(&argument1)")
+        #expect(calls["Counter.run(_:)"]?.setup.first?.hasPrefix("var argument1 = Self.value") == true)
+        #expect(calls["Counter.hash(into:)"]?.expression.hasSuffix(".hash(into: &argument1)") == true)
+        #expect(plan.values.contains { $0.type == "Hasher" && $0.expression == "Hasher()" })
+        #expect(calls["Counter.withLock(_:)"]?.expression.hasSuffix(".withLock({ _ in Self.value1 })") == true)
+        #expect(refused["Unique.close()"] == "consumes a noncopyable value, which a count cannot call twice")
+        let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
+        let test = calls["Counter.bump()"]?.test ?? ""
+        let line = suite.text.split(separator: "\n", omittingEmptySubsequences: false).firstIndex { $0.contains("var copy = Self.value") }
+        #expect(line.map { suite.owners[$0 + 1] } == test)
+    }
+
+    @Test
+    func `two declarations with one call are told apart, or listed with the other`() {
+        let source = """
+            public struct Lazy<Value> {
+                public init(_ build: @escaping @autoclosure () -> Value) {}
+                public init(_ build: @escaping () -> Value) {}
+            }
+            extension Swift.BidirectionalCollection where Element: Hashable {
+                public func trimmed(_ set: Set<Element>) -> SubSequence { self[...] }
+            }
+            extension Swift.Collection where Element: Hashable {
+                public func trimmed(_ set: Set<Element>) -> SubSequence { self[...] }
+            }
+            public enum Either<Left: ~Escapable, Right> {
+                case left(Right)
+            }
+            extension Either {
+                public var other: Right? { nil }
+            }
+            extension Either where Left: Copyable & ~Escapable {
+                public var other: Right? { nil }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        let lazy = plan.calls.filter { $0.declaration == "Lazy.init(_:)" }.map(\.expression)
+        #expect(lazy.count == 2)
+        #expect(lazy.contains { $0.hasPrefix("Lazy<Int>(Self.") })
+        #expect(lazy.contains { $0.hasPrefix("Lazy<Int>({ Self.") })
+        let collection = plan.calls.first { $0.declaration == "Swift.Collection.trimmed(_:)" }
+        let receiver = collection?.uses.first.flatMap { name in plan.values.first { $0.name == name } }
+        #expect(receiver?.type == "Set<Int>")
+        let refused = plan.refusals.filter { $0.declaration == "Either.other" }.map(\.reason)
+        #expect(refused == ["its call is the same as another declaration's: Either.other; no standard type tells them apart"])
+    }
+
+    @Test
+    func `a generic parameter constrained to the package's own protocol gets a type of the package that conforms`() {
+        let source = """
+            public enum Logic {
+                public protocol `Protocol` { static var unknown: Self { get } }
+                public static func not<T: `Protocol`>(_ value: T) -> T { value }
+                public static func both<T: Logic.`Protocol` & Sendable>(_ a: T, _ b: T) -> T { a }
+                public static func make<T: Maker>(_ maker: T) -> Int { 0 }
+            }
+            extension Swift::Optional: Logic.`Protocol` where Wrapped == Bool {
+                public static var unknown: Self { nil }
+            }
+            public protocol Maker {}
+            public protocol Fancy: Maker {}
+            public struct Plant: Fancy {
+                public init() {}
+            }
+            extension Logic.`Protocol` {
+                public var known: Bool { true }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expression) })
+        #expect(calls["Logic.not(_:)"]?.hasSuffix(" as Optional<Bool>)") == true)
+        #expect(calls["Logic.both(_:_:)"]?.hasSuffix(" as Optional<Bool>)") == true)
+        #expect(calls["Logic.make(_:)"]?.hasPrefix("(Logic.make(Self.") == true)
+        #expect(calls["Logic.`Protocol`.known"] != nil)
+        #expect(plan.refusals.isEmpty)
+    }
+
+    @Test
+    func `subscripts and operators are counted, actor members and macros listed`() {
+        let source = """
+            public struct Grid: Sendable {
+                public init() {}
+                public subscript(row: Int) -> Int { 0 }
+                public subscript(at index: Int) -> Int { 0 }
+                public static func + (lhs: Grid, rhs: Grid) -> Grid { lhs }
+                public static func += (lhs: inout Grid, rhs: Grid) {}
+                public static prefix func - (operand: Grid) -> Grid { operand }
+            }
+            public postfix func % (value: Double) -> Int { 0 }
+            public actor Store {
+                public init() {}
+                public func read() -> Int { 0 }
+                public nonisolated func name() -> String { "" }
+            }
+            @freestanding(expression)
+            public macro Splat(_ value: Int) -> Int = #externalMacro(module: "M", type: "S")
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0) })
+        let refused = Dictionary(uniqueKeysWithValues: plan.refusals.map { ($0.declaration, $0.reason) })
+        #expect(calls["Grid.subscript(_:)"]?.expression.hasSuffix("[Self.value1]") == true)
+        #expect(calls["Grid.subscript(at:)"]?.expression.hasSuffix("[at: Self.value1]") == true)
+        #expect(calls["Grid.+(_:_:)"]?.expression.hasPrefix("(Self.") == true)
+        #expect(calls["Grid.+=(_:_:)"]?.expression.hasPrefix("(argument1 += Self.") == true)
+        #expect(calls["Grid.prefix -(_:)"]?.expression.hasPrefix("(-Self.") == true)
+        #expect(calls["postfix %(_:)"]?.expression.hasSuffix("%)") == true)
+        #expect(calls["Store.init()"]?.expected == 1)
+        #expect(calls["Store.name()"] != nil)
+        #expect(refused["Store.read()"] == "a member isolated to an actor, called with await")
+        #expect(refused["Splat(_:)"] == "a macro: it is expanded where it is used, so no call of it runs")
+    }
+
+    @Test
+    func `a suite imports what its target imports publicly, and its values may be of types that are not Sendable`() {
+        let source = """
+            public import Foundation
+            @_exported import Kit_Core
+            internal import Darwin
+            import struct Swift.Int
+            extension Foundation.TimeInterval { public static var minute: Foundation.TimeInterval { 60 } }
+            """
+        #expect(Rule.Counted.imports(in: source) == ["Foundation", "Kit_Core"])
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: "public func top(_ flag: Bool) -> Int { 0 }"))
+        let suite = Rule.Counted.Suite(module: "Kit", imports: ["Foundation"], plan: plan)
+        #expect(suite.text.contains("    import Foundation\n"))
+        #expect(suite.text.contains("nonisolated(unsafe) static let value1: Bool = true"))
+    }
+
+    @Test
+    func `the calls hand-written counted calls name are read from their record lines`() {
+        let text = """
+            extension Allocations {
+                @Test func `a`() { Self.record("Kit.run(_:)", expected: 0) { Benchmark.consume(1) } }
+                @Test func `b`() { Self.record("Kit.size", expected: 1) { Benchmark.consume(2) } }
+            }
+            """
+        #expect(Rule.Counted.recorded(in: text) == ["Kit.run(_:)", "Kit.size"])
     }
 }

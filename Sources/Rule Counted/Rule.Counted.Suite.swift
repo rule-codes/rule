@@ -63,12 +63,14 @@ extension Rule.Counted {
             line("        }")
             if !plan.values.isEmpty { line("") }
             for value in plan.values {
-                line("        static let \(value.name): \(value.type) = \(value.expression)", owner: value.name)
+                // A value of a type that is not Sendable is still read by one test at a time: the suite is serialized.
+                line("        nonisolated(unsafe) static let \(value.name): \(value.type) = \(value.expression)", owner: value.name)
             }
             for call in plan.calls {
                 line("")
                 line("        @Test", owner: call.test)
                 line("        func `\(call.test)`() {", owner: call.test)
+                for setup in call.setup { line("            \(setup)", owner: call.test) }
                 line("            Self.record(\"\(call.test)\", expected: \(call.expected)) { Benchmark.consume(\(call.expression)) }", owner: call.test)
                 line("        }", owner: call.test)
             }

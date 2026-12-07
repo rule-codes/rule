@@ -21,6 +21,9 @@ extension Rule.Counted.Manifest {
     }
 
     /// The targets of the package's library products, in order, each with the directory of its sources.
+    ///
+    /// A target in the `Test Support` role is left out: only test targets link it, never a program, so its
+    /// allocations are of no shipped call.
     public var libraries: [Library] {
         let calls = Self.calls(in: Parser.parse(source: text))
         var named: [Swift.String] = []
@@ -30,7 +33,8 @@ extension Rule.Counted.Manifest {
                 let targets = Self.argument(call, "targets")?.as(ArrayExprSyntax.self)
             else { continue }
             for element in targets.elements {
-                guard let name = Self.literal(element.expression), !named.contains(name) else { continue }
+                guard let name = Self.literal(element.expression), !named.contains(name), !name.hasSuffix("Test Support")
+                else { continue }
                 named.append(name)
                 products[name] = product
             }

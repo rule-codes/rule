@@ -100,3 +100,26 @@ func `--count --json prints one object per call and per declaration not counted`
             == #"{"target":"Kit","declaration":"Kit.run(_:)","reason":"takes inout"}"#
     )
 }
+
+@Test
+func `--count copies hand-written counted calls with their folders, beside the generated suite`() throws {
+    let root = "/tmp/rule-allocations-copy-\(Swift.UInt.random(in: 0...Swift.UInt.max))"
+    defer { Rule.Application.Sweep.remove(root) }
+    let source = "\(root)/kit/Tests/Allocations/Kit"
+    let target = "\(root)/scratch/Tests/Kit Allocations"
+    try Rule.Application.Allocations.create("\(source)/Nested")
+    try Rule.Application.Allocations.create(target)
+    try Rule.Application.Rename.write("// top\n", to: Rule.Application.Compose.path("\(source)/Kit.run.swift"))
+    try Rule.Application.Rename.write("// nested\n", to: Rule.Application.Compose.path("\(source)/Nested/Kit.run.swift"))
+    try Rule.Application.Rename.write("// hand\n", to: Rule.Application.Compose.path("\(source)/Kit Allocations.swift"))
+    try Rule.Application.Rename.write("// generated\n", to: Rule.Application.Compose.path("\(target)/Kit Allocations.swift"))
+
+    let files = try Rule.Application.Allocations.swiftFiles(under: source)
+    #expect(files.count == 3)
+    try Rule.Application.Allocations.copy(files, from: source, into: target)
+
+    #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Written/Kit.run.swift")) == "// top\n")
+    #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Written/Nested/Kit.run.swift")) == "// nested\n")
+    #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Written/Kit Allocations.swift")) == "// hand\n")
+    #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Kit Allocations.swift")) == "// generated\n")
+}
