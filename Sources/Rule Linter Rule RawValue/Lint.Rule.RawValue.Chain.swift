@@ -27,6 +27,13 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "chained rawvalue access raw type spelled with its module",
+                source: "public enum Token: Swift.String { case keepAlive = \"keep-alive\" }\n"
+                    + "func spelling(_ token: Token) -> String { token.rawValue.lowercased() }",
+                path: "Sources/Raw Value Core/Token.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "chained rawvalue access string boundary",
                 source: #"let example = "value.rawValue.lowercased()""#,
                 path: "Tests/Raw Value Tests/ChainExample.swift",

@@ -225,7 +225,10 @@ internal func rawValueReceiverIsRawValuedEnum(
     index: Lint.Source.Index
 ) -> Swift::Bool {
     func isRawValued(_ type: Swift::String) -> Swift::Bool {
-        !index.protocols(of: type).isDisjoint(with: rawValueEnumRawTypes)
+        index.protocols(of: type).contains { conformance in
+            let name = conformance.hasPrefix("Swift.") ? Swift::String(conformance.dropFirst(6)) : conformance
+            return rawValueEnumRawTypes.contains(name)
+        }
     }
     var current = receiver
     while true {
