@@ -79,103 +79,8 @@ extension Rule.CI.Validation {
             "README-presence",
             "README-read-failed",
         ]
-        /// Declared exemptions from family routing, per
-        /// `metadata-schema.json` `readme.exempt`.
-        public static let exemptions: Set<String> = ["vendored-upstream"]
-
-        /// Accepted `readme.family` letters, per `metadata-schema.json`
-        /// `readme.family`. B and D are deliberately absent, not retired.
-        public static let families: Set<String> = ["A", "C", "E", "F", "G"]
-
-        static let statusValues: Set<String> = [
-            "Pre-implementation", "Namespace-reservation", "Unnecessary", "Archived",
-        ]
-
-        /// Internal rule-ID citations — `[README-017]`,
-        /// `[PLAT-ARCH-008e]` — as the retired `FORBIDDEN_RULE_ID` spelled
-        /// them. The curated first segment separates an internal ID from
-        /// an external standards citation such as `[RFC-7231]`.
-        static let forbiddenRuleID = Pattern(
-            #"\[(README|MEM|DOC|API|MOD|PRIM|IMPL|PLAT|ARCH|TEST|SWIFT-TEST|BENCH|INST-TEST|"#
-                + #"PATTERN|GH-REPO|SKILL|RES|EXP|BLOG|REFL|AUDIT|CONV|IDX|LEG|NL-WET|RL|"#
-                + #"COPY|SEM|API-NAME|API-ERR|API-IMPL|API-LAYER|MEM-COPY|MEM-OWN|MEM-LIFE|"#
-                + #"MEM-LINEAR|MEM-REF|MEM-SAFE|MEM-SEND|MEM-UNSAFE|MEM-SPAN|"#
-                + #"INFRA|MOD-EXCEPT|CI|README-PROC|SOC|SUPER|HANDOFF|COLLAB|GIT|"#
-                + #"FREVIEW|SAVE|DOC-MARKUP|RELEASE|META|REFL-PROC|SKILL-CREATE|"#
-                + #"SKILL-LIFE|REFL-PROC)(?:-[A-Z][A-Z0-9]*)*-[0-9]+[a-z]?\]"#
-        )
-
-        static let h1Line = Pattern(#"^#\s+\S"#)
-        static let h2Line = Pattern(#"^##\s+\S"#)
-        static let h2OrDeeper = Pattern(#"^#{2,6}\s+\S"#)
-        static let fencedBlock = Pattern(#"```.*?```"#, dotMatchesNewlines: true)
-        static let installDependency = Pattern(#"\.package\("#)
-        static let statusLine = Pattern(#">\s*\*\*Status:\s*([^*]+?)\*\*"#)
 
         public init() {}
-
-        public func findings(in subject: Subject) throws(Defect) -> [Finding] {
-            guard let family = Self.family(of: subject) else {
-                return [
-                    Finding(
-                        repository: subject.repository,
-                        rule: "README-family-unset",
-                        message: ".github/metadata.yaml lacks readme.family field; "
-                            + "cannot apply per-family rules"
-                    )
-                ]
-            }
-            if family == "exempt" {
-                return []
-            }
-
-            let relative = Self.readmePath(family: family, repository: subject.repository)
-            let content: String?
-            do {
-                content = try subject.text(at: relative)
-            } catch {
-                return [
-                    Finding(
-                        repository: subject.repository,
-                        rule: "README-read-failed",
-                        message: "\(subject.path(relative)): could not be read"
-                    )
-                ]
-            }
-            guard let content else {
-                if family == "F" {
-                    return []
-                }
-                return [
-                    Finding(
-                        repository: subject.repository,
-                        rule: "README-presence",
-                        message: "family=\(family) but README not found at expected path "
-                            + relative
-                    )
-                ]
-            }
-
-            let name = relative.finalPathComponent
-            var findings = Self.universal(subject.repository, name: name, content: content)
-            switch family {
-            case "E":
-                findings += Self.familyE(subject, name: name, content: content)
-
-            case "C":
-                findings += Self.familyC(subject.repository, name: name, content: content)
-
-            case "F":
-                findings += Self.familyF(subject.repository, name: name, content: content)
-
-            case "G":
-                findings += Self.familyG(subject.repository, name: name, content: content)
-
-            default:
-                break
-            }
-            return findings
-        }
     }
 }
 
@@ -274,7 +179,7 @@ extension Rule.CI.Validation.Readme {
         content: String
     ) -> [Rule_Model::Rule.CI.Validation.Finding] {
         typealias Finding = Rule_Model::Rule.CI.Validation.Finding
-        var findings: [Finding] = []
+        var findings: [Rule.CI.Validation.Finding] = []
         let lines = splitLines(content)
         let nonblank = lines.filter {
             !$0.trimmedWhitespace.isEmpty
@@ -284,7 +189,7 @@ extension Rule.CI.Validation.Readme {
             .count { h1Line.firstMatch(in: String($0)) != nil }
         if h1Count == 0 {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-017",
                     message: "\(name): missing H1 title (first heading must be `# `)"
@@ -292,7 +197,7 @@ extension Rule.CI.Validation.Readme {
             )
         } else if h1Count > 1 {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-017",
                     message: "\(name): \(h1Count) H1 headings found; exactly one required"
@@ -301,7 +206,7 @@ extension Rule.CI.Validation.Readme {
         }
         if let first = nonblank.first, h1Line.firstMatch(in: String(first)) == nil {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-017",
                     message: "\(name): first non-empty line is not H1 "
@@ -311,7 +216,7 @@ extension Rule.CI.Validation.Readme {
         }
         if let match = forbiddenRuleID.firstMatch(in: stripped) {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-026",
                     message: "\(name): contains internal rule-ID citation \(match.whole) "
@@ -328,12 +233,12 @@ extension Rule.CI.Validation.Readme {
         content: String
     ) -> [Rule_Model::Rule.CI.Validation.Finding] {
         typealias Finding = Rule_Model::Rule.CI.Validation.Finding
-        var findings: [Finding] = []
+        var findings: [Rule.CI.Validation.Finding] = []
         for line in splitLines(content) where h2OrDeeper.firstMatch(in: String(line)) != nil {
             let heading = String(line).trimmedWhitespace
             guard heading != "## Laws" else { continue }
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: subject.repository,
                     rule: "README-160",
                     message: "\(name): contains section "
@@ -344,7 +249,7 @@ extension Rule.CI.Validation.Readme {
         }
         if content.contains("```") {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: subject.repository,
                     rule: "README-160",
                     message: "\(name): contains a code block; the tests are the examples"
@@ -353,7 +258,7 @@ extension Rule.CI.Validation.Readme {
         }
         if installDependency.firstMatch(in: content) != nil {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: subject.repository,
                     rule: "README-160",
                     message: "\(name): contains a `.package(` snippet, which repeats Package.swift"
@@ -368,7 +273,7 @@ extension Rule.CI.Validation.Readme {
             String(first).trimmedWhitespace != "# \(repository)"
         {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: subject.repository,
                     rule: "README-161",
                     message: "\(name): first line is "
@@ -380,7 +285,7 @@ extension Rule.CI.Validation.Readme {
         let paragraphs = paragraphCount(in: lines)
         if paragraphs != 1 {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: subject.repository,
                     rule: "README-162",
                     message: "\(name): has \(paragraphs) paragraphs before `## Laws`; it must have one"
@@ -390,7 +295,7 @@ extension Rule.CI.Validation.Readme {
         for forbidden in ["## Roadmap", "## TODO", "## Changelog"]
         where content.contains(forbidden) {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: subject.repository,
                     rule: "README-016",
                     message: "\(name): contains forbidden section "
@@ -424,10 +329,10 @@ extension Rule.CI.Validation.Readme {
         content: String
     ) -> [Rule_Model::Rule.CI.Validation.Finding] {
         typealias Finding = Rule_Model::Rule.CI.Validation.Finding
-        var findings: [Finding] = []
+        var findings: [Rule.CI.Validation.Finding] = []
         if content.contains("## Installation") {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-137",
                     message: "\(name): process README has `## Installation` section (forbidden)"
@@ -436,7 +341,7 @@ extension Rule.CI.Validation.Readme {
         }
         if content.hasPrefix("![") {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-137",
                     message: "\(name): process README has badges (forbidden)"
@@ -445,7 +350,7 @@ extension Rule.CI.Validation.Readme {
         }
         if content.contains("## Quick Start") {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-137",
                     message: "\(name): process README has `## Quick Start` (forbidden)"
@@ -455,7 +360,7 @@ extension Rule.CI.Validation.Readme {
         let lineCount = splitLines(content).count
         if lineCount > 80 {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-138",
                     message: "\(name): process README is \(lineCount) lines (>80 suggests "
@@ -472,13 +377,13 @@ extension Rule.CI.Validation.Readme {
         content: String
     ) -> [Rule_Model::Rule.CI.Validation.Finding] {
         typealias Finding = Rule_Model::Rule.CI.Validation.Finding
-        var findings: [Finding] = []
+        var findings: [Rule.CI.Validation.Finding] = []
         let extraH2 = splitLines(content).filter {
             h2Line.firstMatch(in: String($0)) != nil && !$0.contains("## License")
         }
         if let first = extraH2.first {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-150",
                     message: "\(name): Family F README has extra ## sections "
@@ -492,7 +397,7 @@ extension Rule.CI.Validation.Readme {
             !statusValues.contains(status)
         {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-151",
                     message:
@@ -513,12 +418,12 @@ extension Rule.CI.Validation.Readme {
             return []
         }
         typealias Finding = Rule_Model::Rule.CI.Validation.Finding
-        var findings: [Finding] = []
+        var findings: [Rule.CI.Validation.Finding] = []
         for line in splitLines(content) where h2OrDeeper.firstMatch(in: String(line)) != nil {
             let heading = String(line).trimmedWhitespace
             guard heading != "## Start here" else { continue }
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-117",
                     message: "\(name): contains section "
@@ -529,12 +434,110 @@ extension Rule.CI.Validation.Readme {
         }
         if content.contains("```") {
             findings.append(
-                Finding(
+                Rule.CI.Validation.Finding(
                     repository: repository,
                     rule: "README-117",
                     message: "\(name): contains a code block"
                 )
             )
+        }
+        return findings
+    }
+}
+
+extension Rule.CI.Validation.Readme {
+    /// Declared exemptions from family routing, per
+    /// `metadata-schema.json` `readme.exempt`.
+    public static let exemptions: Set<String> = ["vendored-upstream"]
+
+    /// Accepted `readme.family` letters, per `metadata-schema.json`
+    /// `readme.family`. B and D are deliberately absent, not retired.
+    public static let families: Set<String> = ["A", "C", "E", "F", "G"]
+
+    static let statusValues: Set<String> = [
+        "Pre-implementation", "Namespace-reservation", "Unnecessary", "Archived",
+    ]
+
+    /// Internal rule-ID citations — `[README-017]`,
+    /// `[PLAT-ARCH-008e]` — as the retired `FORBIDDEN_RULE_ID` spelled
+    /// them. The curated first segment separates an internal ID from
+    /// an external standards citation such as `[RFC-7231]`.
+    static let forbiddenRuleID = Rule.CI.Validation.Pattern(
+        #"\[(README|MEM|DOC|API|MOD|PRIM|IMPL|PLAT|ARCH|TEST|SWIFT-TEST|BENCH|INST-TEST|"#
+            + #"PATTERN|GH-REPO|SKILL|RES|EXP|BLOG|REFL|AUDIT|CONV|IDX|LEG|NL-WET|RL|"#
+            + #"COPY|SEM|API-NAME|API-ERR|API-IMPL|API-LAYER|MEM-COPY|MEM-OWN|MEM-LIFE|"#
+            + #"MEM-LINEAR|MEM-REF|MEM-SAFE|MEM-SEND|MEM-UNSAFE|MEM-SPAN|"#
+            + #"INFRA|MOD-EXCEPT|CI|README-PROC|SOC|SUPER|HANDOFF|COLLAB|GIT|"#
+            + #"FREVIEW|SAVE|DOC-MARKUP|RELEASE|META|REFL-PROC|SKILL-CREATE|"#
+            + #"SKILL-LIFE|REFL-PROC)(?:-[A-Z][A-Z0-9]*)*-[0-9]+[a-z]?\]"#
+    )
+
+    static let h1Line = Rule.CI.Validation.Pattern(#"^#\s+\S"#)
+    static let h2Line = Rule.CI.Validation.Pattern(#"^##\s+\S"#)
+    static let h2OrDeeper = Rule.CI.Validation.Pattern(#"^#{2,6}\s+\S"#)
+    static let fencedBlock = Rule.CI.Validation.Pattern(#"```.*?```"#, dotMatchesNewlines: true)
+    static let installDependency = Rule.CI.Validation.Pattern(#"\.package\("#)
+    static let statusLine = Rule.CI.Validation.Pattern(#">\s*\*\*Status:\s*([^*]+?)\*\*"#)
+
+    public func findings(in subject: Rule.CI.Validation.Subject) throws(Rule.CI.Validation.Defect) -> [Rule.CI.Validation.Finding] {
+        guard let family = Self.family(of: subject) else {
+            return [
+                Rule.CI.Validation.Finding(
+                    repository: subject.repository,
+                    rule: "README-family-unset",
+                    message: ".github/metadata.yaml lacks readme.family field; "
+                        + "cannot apply per-family rules"
+                )
+            ]
+        }
+        if family == "exempt" {
+            return []
+        }
+
+        let relative = Self.readmePath(family: family, repository: subject.repository)
+        let content: String?
+        do {
+            content = try subject.text(at: relative)
+        } catch {
+            return [
+                Rule.CI.Validation.Finding(
+                    repository: subject.repository,
+                    rule: "README-read-failed",
+                    message: "\(subject.path(relative)): could not be read"
+                )
+            ]
+        }
+        guard let content else {
+            if family == "F" {
+                return []
+            }
+            return [
+                Rule.CI.Validation.Finding(
+                    repository: subject.repository,
+                    rule: "README-presence",
+                    message: "family=\(family) but README not found at expected path "
+                        + relative
+                )
+            ]
+        }
+
+        let name = relative.finalPathComponent
+        var findings = Self.universal(subject.repository, name: name, content: content)
+        switch family {
+        case "E":
+            findings += Self.familyE(subject, name: name, content: content)
+
+        case "C":
+            findings += Self.familyC(subject.repository, name: name, content: content)
+
+        case "F":
+            findings += Self.familyF(subject.repository, name: name, content: content)
+
+        case "G":
+            findings += Self.familyG(subject.repository, name: name, content: content)
+
+        default:
+            break
         }
         return findings
     }

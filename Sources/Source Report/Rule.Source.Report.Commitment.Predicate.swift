@@ -10,26 +10,29 @@ extension Rule.Source.Report.Commitment {
             self.id = id
             self.artifactKinds = artifactKinds.sorted()
         }
+    }
+}
 
-        public static func serialize(_ value: Self) -> JSON {
-            ["id": value.id.json, "artifactKinds": value.artifactKinds.json]
-        }
+extension Rule.Source.Report.Commitment.Predicate {
 
-        public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-            guard let object = json.dictionary else {
-                throw .typeMismatch(expected: "object", got: "non-object")
-            }
-            guard Set(object.keys) == ["id", "artifactKinds"] else {
-                throw .typeMismatch(expected: "predicate commitment keys", got: "foreign keys")
-            }
-            guard let id = object["id"] else { throw .missingKey("id") }
-            guard let artifactKinds = object["artifactKinds"] else {
-                throw .missingKey("artifactKinds")
-            }
-            return try Self(
-                id: Rule_Model::Rule.Source.Rule.ID(json: id),
-                artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind](json: artifactKinds)
-            )
+    public static func serialize(_ value: Self) -> JSON {
+        ["id": value.id.json, "artifactKinds": value.artifactKinds.json]
+    }
+
+    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
+        guard let object = json.dictionary else {
+            throw .typeMismatch(expected: "object", got: "non-object")
         }
+        guard Set(object.keys) == ["id", "artifactKinds"] else {
+            throw .typeMismatch(expected: "predicate commitment keys", got: "foreign keys")
+        }
+        guard let id = object["id"] else { throw .missingKey("id") }
+        guard let artifactKinds = object["artifactKinds"] else {
+            throw .missingKey("artifactKinds")
+        }
+        return try Self(
+            id: Rule_Model::Rule.Source.Rule.ID(json: id),
+            artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind](json: artifactKinds)
+        )
     }
 }

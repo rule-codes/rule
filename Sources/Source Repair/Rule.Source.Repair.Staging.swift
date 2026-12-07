@@ -144,193 +144,196 @@ extension Rule.Source.Repair {
             self.engines = engines
             self.selectedEvidence = selectedEvidence
         }
+    }
+}
 
-        public func finish(remeasured: [Rule_Model::Rule.Source.Measurement]) -> Plan {
-            var refusals = self.refusals
-            let repeated = Swift.Set(remeasured.map(\.engine))
-            if repeated != engines || repeated.count != remeasured.count {
-                refusals.append(.init(.init(code: "remeasurement-engines", detail: subject.identity)))
+extension Rule.Source.Repair.Staging {
+
+    public func finish(remeasured: [Rule_Model::Rule.Source.Measurement]) -> Rule.Source.Repair.Plan {
+        var refusals = self.refusals
+        let repeated = Swift.Set(remeasured.map(\.engine))
+        if repeated != engines || repeated.count != remeasured.count {
+            refusals.append(.init(.init(code: "remeasurement-engines", detail: subject.identity)))
+        }
+        for measurement in remeasured {
+            guard measurement.subject == subject else {
+                refusals.append(.init(.init(code: "stale-subject", detail: measurement.subject.identity)))
+                continue
             }
-            for measurement in remeasured {
-                guard measurement.subject == subject else {
-                    refusals.append(.init(.init(code: "stale-subject", detail: measurement.subject.identity)))
+            guard
+                !measurement.repairs.contains(where: {
+                    selectedEvidence.contains($0.id) && Self.actionable($0)
+                })
+            else {
+                refusals.append(.init(.init(code: "non-idempotent", detail: measurement.engine.token)))
+                continue
+            }
+            if measurement.suppressions.contains(where: { selectedEvidence.contains(Self.id($0)) }) {
+                refusals.append(.init(.init(code: "suppression", detail: measurement.engine.token)))
+                continue
+            }
+            let required = selectedEvidence.filter { $0.rule.engine == measurement.engine }
+            if !required.isEmpty {
+                let complete = required.allSatisfy { id in
+                    measurement.files.contains(id.file)
+                        && measurement.activeRules.contains(id.rule)
+                        && measurement.applicableRules.contains(id.rule)
+                        && measurement.observations.contains { observation in
+                            observation.file == id.file && observation.rule == id.rule
+                                && observation.applicable && observation.coverage == .measured
+                        }
+                }
+                if !complete {
+                    refusals.append(
+                        .init(.init(code: "incomplete-remeasurement", detail: measurement.engine.token))
+                    )
                     continue
                 }
-                guard
-                    !measurement.repairs.contains(where: {
-                        selectedEvidence.contains($0.id) && Self.actionable($0)
-                    })
-                else {
-                    refusals.append(.init(.init(code: "non-idempotent", detail: measurement.engine.token)))
-                    continue
-                }
-                if measurement.suppressions.contains(where: { selectedEvidence.contains(Self.id($0)) }) {
-                    refusals.append(.init(.init(code: "suppression", detail: measurement.engine.token)))
-                    continue
-                }
-                let required = selectedEvidence.filter { $0.rule.engine == measurement.engine }
-                if !required.isEmpty {
-                    let complete = required.allSatisfy { id in
-                        measurement.files.contains(id.file)
-                            && measurement.activeRules.contains(id.rule)
-                            && measurement.applicableRules.contains(id.rule)
-                            && measurement.observations.contains { observation in
-                                observation.file == id.file && observation.rule == id.rule
-                                    && observation.applicable && observation.coverage == .measured
-                            }
-                    }
-                    if !complete {
-                        refusals.append(
-                            .init(.init(code: "incomplete-remeasurement", detail: measurement.engine.token))
-                        )
-                        continue
-                    }
-                }
-                switch measurement.verdict {
-                case .clean: break
-
-                case .findings(let findings):
-                    if findings.contains(where: {
-                        selectedEvidence.contains(Self.id($0)) && $0.repair == .automatic
-                    }) {
-                        refusals.append(
-                            .init(.init(code: "postmeasurement-findings", detail: measurement.engine.token))
-                        )
-                    }
-
-                case .unmeasured(let reasons): refusals.append(contentsOf: reasons.map(Refusal.init))
-
-                case .notRequested:
-                    refusals.append(.init(.init(code: "not-requested", detail: measurement.engine.token)))
-                }
             }
-            let postconditions = files.map { file -> Postcondition in
-                if let contents = file.contents {
-                    return .file(path: file.path, digest: Self.digest(contents))
-                }
-                return .absent(path: file.path)
-            }
-            return Plan(
-                subject: binding,
-                profile: profile,
-                sources: sources,
-                operations: operations,
-                refusals: refusals,
-                postconditions: postconditions
-            )
-        }
+            switch measurement.verdict {
+            case .clean: break
 
-        private static func stage(
-            _ edit: Rule_Model::Rule.Source.Repair.Evidence.Edit,
-            root: Swift.String,
-            files: inout [Swift.String: Staged.File],
-            affected: inout Swift.Set<Swift.String>
-        ) throws(Rule_Model::Rule.Source.Reason) -> Operation {
-            switch edit {
-            case .rewrite(let path, let contents):
-                let path = try relative(path, root: root)
-                try reserve(path, affected: &affected)
-                guard let original = files[path]?.contents else {
-                    throw .init(code: "malformed-rewrite", detail: path)
+            case .findings(let findings):
+                if findings.contains(where: {
+                    selectedEvidence.contains(Self.id($0)) && $0.repair == .automatic
+                }) {
+                    refusals.append(
+                        .init(.init(code: "postmeasurement-findings", detail: measurement.engine.token))
+                    )
                 }
-                let replacement = [UInt8](contents.utf8)
-                files[path] = .init(path: path, contents: replacement)
-                return .rewrite(path: path, expected: digest(original), replacement: replacement)
 
-            case .create(let path, let contents):
-                let path = try relative(path, root: root)
-                try reserve(path, affected: &affected)
-                guard files[path] == nil else { throw .init(code: "create-collision", detail: path) }
-                let bytes = [UInt8](contents.utf8)
-                files[path] = .init(path: path, contents: bytes)
-                return .create(path: path, contents: bytes)
+            case .unmeasured(let reasons): refusals.append(contentsOf: reasons.map(Rule.Source.Repair.Refusal.init))
 
-            case .move(let from, let to):
-                let from = try relative(from, root: root)
-                let to = try relative(to, root: root)
-                try reserve(from, affected: &affected)
-                try reserve(to, affected: &affected)
-                guard let contents = files[from]?.contents else {
-                    throw .init(code: "move-source", detail: from)
-                }
-                guard files[to] == nil else { throw .init(code: "move-collision", detail: to) }
-                files[from] = .init(path: from, contents: nil)
-                files[to] = .init(path: to, contents: contents)
-                return .move(from: from, to: to, expected: digest(contents))
-
-            case .delete(let path):
-                let path = try relative(path, root: root)
-                try reserve(path, affected: &affected)
-                guard let contents = files[path]?.contents else {
-                    throw .init(code: "delete-source", detail: path)
-                }
-                files[path] = .init(path: path, contents: nil)
-                return .delete(path: path, expected: digest(contents))
+            case .notRequested:
+                refusals.append(.init(.init(code: "not-requested", detail: measurement.engine.token)))
             }
         }
-
-        private static func reserve(
-            _ path: Swift.String,
-            affected: inout Swift.Set<Swift.String>
-        ) throws(Rule_Model::Rule.Source.Reason) {
-            guard affected.insert(path).inserted else {
-                throw .init(code: "overlapping-engine-conflict", detail: path)
+        let postconditions = files.map { file -> Rule.Source.Repair.Postcondition in
+            if let contents = file.contents {
+                return .file(path: file.path, digest: Self.digest(contents))
             }
+            return .absent(path: file.path)
         }
+        return Rule.Source.Repair.Plan(
+            subject: binding,
+            profile: profile,
+            sources: sources,
+            operations: operations,
+            refusals: refusals,
+            postconditions: postconditions
+        )
+    }
 
-        private static func relative(
-            _ path: Swift.String,
-            root: Swift.String
-        ) throws(Rule_Model::Rule.Source.Reason) -> Swift.String {
-            let relative: Swift.String
-            let prefix = root.hasSuffix("/") ? root : root + "/"
-            if path.hasPrefix(prefix) {
-                relative = Swift.String(path.dropFirst(prefix.count))
-            } else if path.hasPrefix("/") {
-                throw .init(code: "path-escape", detail: path)
-            } else {
-                relative = path
+    private static func stage(
+        _ edit: Rule_Model::Rule.Source.Repair.Evidence.Edit,
+        root: Swift.String,
+        files: inout [Swift.String: Rule.Source.Repair.Staged.File],
+        affected: inout Swift.Set<Swift.String>
+    ) throws(Rule_Model::Rule.Source.Reason) -> Rule.Source.Repair.Operation {
+        switch edit {
+        case .rewrite(let path, let contents):
+            let path = try relative(path, root: root)
+            try reserve(path, affected: &affected)
+            guard let original = files[path]?.contents else {
+                throw .init(code: "malformed-rewrite", detail: path)
             }
-            guard !relative.isEmpty,
-                !relative.hasPrefix("/"),
-                !relative.split(separator: "/").contains("..")
-            else { throw .init(code: "path-escape", detail: path) }
-            return relative
-        }
+            let replacement = [UInt8](contents.utf8)
+            files[path] = .init(path: path, contents: replacement)
+            return .rewrite(path: path, expected: digest(original), replacement: replacement)
 
-        private static func digest(_ contents: [UInt8]) -> Swift.String {
-            NIST.FIPS.`180`.`4`.SHA256.digest(contents.map(Byte.init(_:))).hex
-        }
+        case .create(let path, let contents):
+            let path = try relative(path, root: root)
+            try reserve(path, affected: &affected)
+            guard files[path] == nil else { throw .init(code: "create-collision", detail: path) }
+            let bytes = [UInt8](contents.utf8)
+            files[path] = .init(path: path, contents: bytes)
+            return .create(path: path, contents: bytes)
 
-        private static func rank(_ engine: Rule_Model::Rule.Source.Engine.ID) -> Swift.Int {
-            switch engine.token {
-            case "swift-linter": 0
-            case "swiftlint": 1
-            case "swift-format": 2
-            default: 3
+        case .move(let from, let to):
+            let from = try relative(from, root: root)
+            let to = try relative(to, root: root)
+            try reserve(from, affected: &affected)
+            try reserve(to, affected: &affected)
+            guard let contents = files[from]?.contents else {
+                throw .init(code: "move-source", detail: from)
             }
-        }
+            guard files[to] == nil else { throw .init(code: "move-collision", detail: to) }
+            files[from] = .init(path: from, contents: nil)
+            files[to] = .init(path: to, contents: contents)
+            return .move(from: from, to: to, expected: digest(contents))
 
-        private static func id(_ finding: Rule_Model::Rule.Source.Finding) -> Rule_Model::Rule.Source.Repair.Evidence.ID {
-            .init(
-                file: finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id,
-                rule: finding.rule
-            )
-        }
-
-        private static func actionable(_ evidence: Rule_Model::Rule.Source.Repair.Evidence) -> Swift.Bool {
-            switch evidence.disposition {
-            case .edits, .refused: true
-            case .unchanged: false
+        case .delete(let path):
+            let path = try relative(path, root: root)
+            try reserve(path, affected: &affected)
+            guard let contents = files[path]?.contents else {
+                throw .init(code: "delete-source", detail: path)
             }
+            files[path] = .init(path: path, contents: nil)
+            return .delete(path: path, expected: digest(contents))
         }
+    }
 
-        private static func ordered(
-            _ lhs: Rule_Model::Rule.Source.Repair.Evidence.ID,
-            _ rhs: Rule_Model::Rule.Source.Repair.Evidence.ID
-        ) -> Swift.Bool {
-            (lhs.rule.engine.token, lhs.rule.token, lhs.file)
-                < (rhs.rule.engine.token, rhs.rule.token, rhs.file)
+    private static func reserve(
+        _ path: Swift.String,
+        affected: inout Swift.Set<Swift.String>
+    ) throws(Rule_Model::Rule.Source.Reason) {
+        guard affected.insert(path).inserted else {
+            throw .init(code: "overlapping-engine-conflict", detail: path)
         }
+    }
+
+    private static func relative(
+        _ path: Swift.String,
+        root: Swift.String
+    ) throws(Rule_Model::Rule.Source.Reason) -> Swift.String {
+        let relative: Swift.String
+        let prefix = root.hasSuffix("/") ? root : root + "/"
+        if path.hasPrefix(prefix) {
+            relative = Swift.String(path.dropFirst(prefix.count))
+        } else if path.hasPrefix("/") {
+            throw .init(code: "path-escape", detail: path)
+        } else {
+            relative = path
+        }
+        guard !relative.isEmpty,
+            !relative.hasPrefix("/"),
+            !relative.split(separator: "/").contains("..")
+        else { throw .init(code: "path-escape", detail: path) }
+        return relative
+    }
+
+    private static func digest(_ contents: [UInt8]) -> Swift.String {
+        NIST.FIPS.`180`.`4`.SHA256.digest(contents.map(Byte.init(_:))).hex
+    }
+
+    private static func rank(_ engine: Rule_Model::Rule.Source.Engine.ID) -> Swift.Int {
+        switch engine.token {
+        case "swift-linter": 0
+        case "swiftlint": 1
+        case "swift-format": 2
+        default: 3
+        }
+    }
+
+    private static func id(_ finding: Rule_Model::Rule.Source.Finding) -> Rule_Model::Rule.Source.Repair.Evidence.ID {
+        .init(
+            file: finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id,
+            rule: finding.rule
+        )
+    }
+
+    private static func actionable(_ evidence: Rule_Model::Rule.Source.Repair.Evidence) -> Swift.Bool {
+        switch evidence.disposition {
+        case .edits, .refused: true
+        case .unchanged: false
+        }
+    }
+
+    private static func ordered(
+        _ lhs: Rule_Model::Rule.Source.Repair.Evidence.ID,
+        _ rhs: Rule_Model::Rule.Source.Repair.Evidence.ID
+    ) -> Swift.Bool {
+        (lhs.rule.engine.token, lhs.rule.token, lhs.file)
+            < (rhs.rule.engine.token, rhs.rule.token, rhs.file)
     }
 }

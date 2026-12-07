@@ -90,14 +90,6 @@ extension Rule.Sweep {
                 )
             }
         }
-
-        /// Whether a daily sweep on `platform` builds the package: its platforms allow it, and on Embedded it is an
-        /// atom or its metadata names an Embedded target or Embedded among its platforms.
-        static func applies(_ node: Rule.Composition.Plan.Node, on platform: Swift.String) -> Swift.Bool {
-            guard node.runs(on: platform) else { return false }
-            guard platform == "embedded" else { return true }
-            return node.layer == .atoms || !node.target.isEmpty || node.platforms.contains("embedded")
-        }
     }
 }
 
@@ -119,5 +111,16 @@ extension Rule.Sweep.Groups {
             ("parts", .array(parts.map(\.json))),
             ("excepted", .array(excepted.map { .object([("name", .string($0.name)), ("detail", .string($0.detail))]) })),
         ])
+    }
+}
+
+extension Rule.Sweep.Groups {
+
+    /// Whether a daily sweep on `platform` builds the package: its platforms allow it, and on Embedded it is an
+    /// atom or its metadata names an Embedded target or Embedded among its platforms.
+    static func applies(_ node: Rule.Composition.Plan.Node, on platform: Swift.String) -> Swift.Bool {
+        guard node.runs(on: platform) else { return false }
+        guard platform == "embedded" else { return true }
+        return node.layer == .atoms || !node.target.isEmpty || node.platforms.contains("embedded")
     }
 }

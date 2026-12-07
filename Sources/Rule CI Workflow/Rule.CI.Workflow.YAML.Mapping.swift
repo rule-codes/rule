@@ -16,38 +16,41 @@ extension Rule.CI.Workflow.YAML {
     /// `"on"` correctly misses, and `Rule.CI.Workflow.Document` performs the
     /// same two-step recovery the Python contract documented.
     public struct Mapping: Sendable, Equatable {
-        public typealias Entry = (key: Node, value: Node)
 
         public let entries: [Entry]
 
         public init(_ entries: [Entry]) {
             self.entries = entries
         }
+    }
+}
 
-        public static func == (lhs: Self, rhs: Self) -> Bool {
-            guard lhs.entries.count == rhs.entries.count else { return false }
-            for (left, right) in zip(lhs.entries, rhs.entries) {
-                guard left.key == right.key, left.value == right.value else { return false }
-            }
-            return true
-        }
+extension Rule.CI.Workflow.YAML.Mapping {
+    public typealias Entry = (key: Rule.CI.Workflow.YAML.Node, value: Rule.CI.Workflow.YAML.Node)
 
-        /// The value for a resolved key node, in document order.
-        public subscript(node key: Node) -> Node? {
-            entries.first { $0.key == key }?.value
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        guard lhs.entries.count == rhs.entries.count else { return false }
+        for (left, right) in zip(lhs.entries, rhs.entries) {
+            guard left.key == right.key, left.value == right.value else { return false }
         }
+        return true
+    }
 
-        /// The value for a string key. A key that resolved to a boolean —
-        /// `on`, `yes`, `off` — is deliberately **not** reachable this
-        /// way; see `Document.triggers`.
-        public subscript(key: String) -> Node? {
-            self[node: .text(key)]
-        }
+    /// The value for a resolved key node, in document order.
+    public subscript(node key: Rule.CI.Workflow.YAML.Node) -> Rule.CI.Workflow.YAML.Node? {
+        entries.first { $0.key == key }?.value
+    }
 
-        /// The mapping's keys as text, skipping keys that did not resolve
-        /// to strings.
-        public var textKeys: [String] {
-            entries.compactMap(\.key.text)
-        }
+    /// The value for a string key. A key that resolved to a boolean —
+    /// `on`, `yes`, `off` — is deliberately **not** reachable this
+    /// way; see `Document.triggers`.
+    public subscript(key: String) -> Rule.CI.Workflow.YAML.Node? {
+        self[node: .text(key)]
+    }
+
+    /// The mapping's keys as text, skipping keys that did not resolve
+    /// to strings.
+    public var textKeys: [String] {
+        entries.compactMap(\.key.text)
     }
 }

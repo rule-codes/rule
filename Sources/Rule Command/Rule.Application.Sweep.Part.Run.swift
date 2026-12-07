@@ -45,107 +45,6 @@ extension Rule.Application.Sweep.Part {
             self.offplatform = Swift.Set(graph.values.filter { !$0.runs(on: os) }.map(\.name))
             self.tool = .init(platform: platform, configuration: command.configuration)
         }
-
-        /// Whether the part's time has run out.
-        var late: Swift.Bool { Swift.ContinuousClock.now >= end }
-
-        /// The seconds the part has left, at least 1.
-        var remaining: Swift.Int {
-            Swift.max(1, Swift.Int((end - .now).components.seconds))
-        }
-
-        /// One result, once for each repository the part tests.
-        mutating func say(_ name: Swift.String, _ state: Swift.String, _ detail: Swift.String, tests: Swift.Int? = nil, seconds: Swift.Int? = nil) {
-            guard !done.contains(name), plan.tested.contains(name) else { return }
-            done.insert(name)
-            results.append(
-                .object([
-                    ("name", .string(name)),
-                    ("sha", .string(heads[name] ?? "")),
-                    ("state", .string(state)),
-                    ("detail", .string(detail)),
-                    ("part", .string(plan.id)),
-                    ("platform", .string(platform)),
-                    ("tests", tests.map(JSON.number) ?? .null),
-                    ("test_seconds", seconds.map(JSON.number) ?? .null),
-                ])
-            )
-            print("\(state) \(name) \(detail.prefix(200))")
-        }
-
-        /// The members of the part that depend on `name`, directly or not.
-        func dependents(of name: Swift.String) -> [Swift.String] {
-            let members = Swift.Set(plan.members)
-            var found: Swift.Set<Swift.String> = []
-            var queue = [name]
-            while let next = queue.popLast() {
-                for member in members where graph[member]?.dependencies.contains(next) == true && !found.contains(member) {
-                    found.insert(member)
-                    queue.append(member)
-                }
-            }
-            return found.sorted()
-        }
-
-        /// The repository leaves the part, with every repository that depends on it.
-        mutating func remove(_ name: Swift.String, because reason: Swift.String) {
-            removed.insert(name)
-            for dependent in dependents(of: name) {
-                removed.insert(dependent)
-                say(dependent, "notbuilt", "it depends on \(name): \(reason)")
-            }
-        }
-
-        /// Every repository of the part without a result is not run.
-        mutating func notrun(_ reason: Swift.String) {
-            for name in plan.tested { say(name, "notrun", reason) }
-        }
-
-        /// The whole part: fetch, build, test, and the results written.
-        mutating func go() async throws(Rule_Model::Rule.Error) {
-            let logs = "\(work)/logs"
-            try Rule.Application.Compose.make(logs)
-            let version = try await tool.swift(["--version"], in: File.Directory(try Rule.Application.Compose.path(work)), log: "\(logs)/swift.txt")
-            let swift = version.text.split(separator: "\n").first { $0.lowercased().contains("swift version") }.map(Swift.String.init) ?? ""
-            let toolchain: JSON = .object([("part", .string(plan.id)), ("swift", .string(swift)), ("image", .string(command.image))])
-            try Rule.Application.Compose.write(toolchain.serialize() + "\n", at: "\(work)/toolchain-\(plan.id).json")
-            let fleet = "\(work)/fleet"
-            try Rule.Application.Compose.make(fleet)
-            let failed = await Rule.Application.Sweep.fetch(plan.members, heads: heads, into: fleet)
-            for failure in failed {
-                print("fetch failed: \(failure.name): \(failure.error)")
-                say(failure.name, "notrun", "its checkout could not be fetched at the sweep's head")
-                remove(failure.name, because: "its checkout could not be fetched")
-            }
-            do throws(Rule_Model::Rule.Error) {
-                let built = try await build(fleet: fleet, logs: logs)
-                var timing: [(Swift.String, JSON)] = [("part", .string(plan.id))]
-                timing += [("build_seconds", .number(built.seconds)), ("rounds", .number(built.rounds))]
-                if built.complete {
-                    let tests = Swift.ContinuousClock.now
-                    try await test(fleet: fleet, logs: logs)
-                    let seconds = Swift.Int((Swift.ContinuousClock.now - tests).components.seconds)
-                    print("tests: \(seconds) s")
-                    notrun("the part ended before this repository's tests ran")
-                    timing.append(("test_seconds", .number(seconds)))
-                    let text = JSON.object(timing).serialize() + "\n"
-                    try Rule.Application.Compose.write(text, at: "\(work)/timing.json")
-                    try Rule.Application.Compose.write(text, at: "\(work)/timing-\(plan.id).json")
-                }
-            } catch {
-                notrun("the part stopped: \(error)")
-                try record()
-                throw error
-            }
-            try record()
-        }
-
-        /// Writes the results, and a copy named for the part.
-        func record() throws(Rule_Model::Rule.Error) {
-            let lines = results.map { $0.serialize() + "\n" }.joined()
-            try Rule.Application.Compose.write(lines, at: "\(work)/results.jsonl")
-            try Rule.Application.Compose.write(lines, at: "\(work)/results-\(plan.id).jsonl")
-        }
     }
 }
 
@@ -362,5 +261,109 @@ extension Rule.Application.Sweep.Part.Run {
             }
         }
         return named.intersection(names)
+    }
+}
+
+extension Rule.Application.Sweep.Part.Run {
+
+    /// Whether the part's time has run out.
+    var late: Swift.Bool { Swift.ContinuousClock.now >= end }
+
+    /// The seconds the part has left, at least 1.
+    var remaining: Swift.Int {
+        Swift.max(1, Swift.Int((end - .now).components.seconds))
+    }
+
+    /// One result, once for each repository the part tests.
+    mutating func say(_ name: Swift.String, _ state: Swift.String, _ detail: Swift.String, tests: Swift.Int? = nil, seconds: Swift.Int? = nil) {
+        guard !done.contains(name), plan.tested.contains(name) else { return }
+        done.insert(name)
+        results.append(
+            .object([
+                ("name", .string(name)),
+                ("sha", .string(heads[name] ?? "")),
+                ("state", .string(state)),
+                ("detail", .string(detail)),
+                ("part", .string(plan.id)),
+                ("platform", .string(platform)),
+                ("tests", tests.map(JSON.number) ?? .null),
+                ("test_seconds", seconds.map(JSON.number) ?? .null),
+            ])
+        )
+        print("\(state) \(name) \(detail.prefix(200))")
+    }
+
+    /// The members of the part that depend on `name`, directly or not.
+    func dependents(of name: Swift.String) -> [Swift.String] {
+        let members = Swift.Set(plan.members)
+        var found: Swift.Set<Swift.String> = []
+        var queue = [name]
+        while let next = queue.popLast() {
+            for member in members where graph[member]?.dependencies.contains(next) == true && !found.contains(member) {
+                found.insert(member)
+                queue.append(member)
+            }
+        }
+        return found.sorted()
+    }
+
+    /// The repository leaves the part, with every repository that depends on it.
+    mutating func remove(_ name: Swift.String, because reason: Swift.String) {
+        removed.insert(name)
+        for dependent in dependents(of: name) {
+            removed.insert(dependent)
+            say(dependent, "notbuilt", "it depends on \(name): \(reason)")
+        }
+    }
+
+    /// Every repository of the part without a result is not run.
+    mutating func notrun(_ reason: Swift.String) {
+        for name in plan.tested { say(name, "notrun", reason) }
+    }
+
+    /// The whole part: fetch, build, test, and the results written.
+    mutating func go() async throws(Rule_Model::Rule.Error) {
+        let logs = "\(work)/logs"
+        try Rule.Application.Compose.make(logs)
+        let version = try await tool.swift(["--version"], in: File.Directory(try Rule.Application.Compose.path(work)), log: "\(logs)/swift.txt")
+        let swift = version.text.split(separator: "\n").first { $0.lowercased().contains("swift version") }.map(Swift.String.init) ?? ""
+        let toolchain: JSON = .object([("part", .string(plan.id)), ("swift", .string(swift)), ("image", .string(command.image))])
+        try Rule.Application.Compose.write(toolchain.serialize() + "\n", at: "\(work)/toolchain-\(plan.id).json")
+        let fleet = "\(work)/fleet"
+        try Rule.Application.Compose.make(fleet)
+        let failed = await Rule.Application.Sweep.fetch(plan.members, heads: heads, into: fleet)
+        for failure in failed {
+            print("fetch failed: \(failure.name): \(failure.error)")
+            say(failure.name, "notrun", "its checkout could not be fetched at the sweep's head")
+            remove(failure.name, because: "its checkout could not be fetched")
+        }
+        do throws(Rule_Model::Rule.Error) {
+            let built = try await build(fleet: fleet, logs: logs)
+            var timing: [(Swift.String, JSON)] = [("part", .string(plan.id))]
+            timing += [("build_seconds", .number(built.seconds)), ("rounds", .number(built.rounds))]
+            if built.complete {
+                let tests = Swift.ContinuousClock.now
+                try await test(fleet: fleet, logs: logs)
+                let seconds = Swift.Int((Swift.ContinuousClock.now - tests).components.seconds)
+                print("tests: \(seconds) s")
+                notrun("the part ended before this repository's tests ran")
+                timing.append(("test_seconds", .number(seconds)))
+                let text = JSON.object(timing).serialize() + "\n"
+                try Rule.Application.Compose.write(text, at: "\(work)/timing.json")
+                try Rule.Application.Compose.write(text, at: "\(work)/timing-\(plan.id).json")
+            }
+        } catch {
+            notrun("the part stopped: \(error)")
+            try record()
+            throw error
+        }
+        try record()
+    }
+
+    /// Writes the results, and a copy named for the part.
+    func record() throws(Rule_Model::Rule.Error) {
+        let lines = results.map { $0.serialize() + "\n" }.joined()
+        try Rule.Application.Compose.write(lines, at: "\(work)/results.jsonl")
+        try Rule.Application.Compose.write(lines, at: "\(work)/results-\(plan.id).jsonl")
     }
 }

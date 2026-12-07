@@ -19,32 +19,35 @@ extension Rule.Source.Rule.Control {
             self.actualFindings = actualFindings
             self.verdict = verdict
         }
+    }
+}
 
-        public static func serialize(_ value: Self) -> JSON {
-            [
-                "identity": value.identity.json,
-                "rule": value.rule.json,
-                "expectation": value.expectation.json,
-                "actualFindings": value.actualFindings.json,
-                "verdict": value.verdict.json,
-            ]
-        }
+extension Rule.Source.Rule.Control.Evidence {
 
-        public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-            guard let object = json.dictionary,
-                Set(object.keys)
-                    == ["identity", "rule", "expectation", "actualFindings", "verdict"],
-                let identity = object["identity"], let rule = object["rule"],
-                let expectation = object["expectation"],
-                let actualFindings = object["actualFindings"], let verdict = object["verdict"]
-            else { throw .typeMismatch(expected: "control evidence", got: "other") }
-            return try .init(
-                identity: Swift.String(json: identity),
-                rule: Rule_Model::Rule.Source.Rule.ID(json: rule),
-                expectation: Rule_Model::Rule.Source.Artifact.Purpose.Control.Expectation(json: expectation),
-                actualFindings: Swift.Int(json: actualFindings),
-                verdict: Rule_Model::Rule.Source.Artifact.Verdict(json: verdict)
-            )
-        }
+    public static func serialize(_ value: Self) -> JSON {
+        [
+            "identity": value.identity.json,
+            "rule": value.rule.json,
+            "expectation": value.expectation.json,
+            "actualFindings": value.actualFindings.json,
+            "verdict": value.verdict.json,
+        ]
+    }
+
+    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
+        guard let object = json.dictionary,
+            Set(object.keys)
+                == ["identity", "rule", "expectation", "actualFindings", "verdict"],
+            let identity = object["identity"], let rule = object["rule"],
+            let expectation = object["expectation"],
+            let actualFindings = object["actualFindings"], let verdict = object["verdict"]
+        else { throw .typeMismatch(expected: "control evidence", got: "other") }
+        return try .init(
+            identity: Swift.String(json: identity),
+            rule: Rule_Model::Rule.Source.Rule.ID(json: rule),
+            expectation: Rule_Model::Rule.Source.Artifact.Purpose.Control.Expectation(json: expectation),
+            actualFindings: Swift.Int(json: actualFindings),
+            verdict: Rule_Model::Rule.Source.Artifact.Verdict(json: verdict)
+        )
     }
 }

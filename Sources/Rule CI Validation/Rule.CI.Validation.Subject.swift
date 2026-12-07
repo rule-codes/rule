@@ -21,25 +21,28 @@ extension Rule.CI.Validation {
             self.repository = repository
             self.root = root
         }
+    }
+}
 
-        /// A path inside the subject.
-        public func path(_ relative: String) -> String {
-            relative.isEmpty ? root : "\(root)/\(relative)"
-        }
+extension Rule.CI.Validation.Subject {
 
-        /// The text of a file inside the subject, or `nil` when it does
-        /// not exist.
-        ///
-        /// Absence is `nil`, not a defect: "this repository has no
-        /// `.gitignore`" is a question rules legitimately ask. A file
-        /// that exists and cannot be decoded *is* a defect.
-        public func text(at relative: String) throws(Defect) -> String? {
-            let path = path(relative)
-            guard Rule_Model::Rule.CI.Validation.exists(path) else { return nil }
-            guard let text = Rule_Model::Rule.CI.Validation.text(at: path) else {
-                throw Defect.unreadableFile(path: path)
-            }
-            return text
+    /// A path inside the subject.
+    public func path(_ relative: String) -> String {
+        relative.isEmpty ? root : "\(root)/\(relative)"
+    }
+
+    /// The text of a file inside the subject, or `nil` when it does
+    /// not exist.
+    ///
+    /// Absence is `nil`, not a defect: "this repository has no
+    /// `.gitignore`" is a question rules legitimately ask. A file
+    /// that exists and cannot be decoded *is* a defect.
+    public func text(at relative: String) throws(Rule.CI.Validation.Defect) -> String? {
+        let path = path(relative)
+        guard Rule_Model::Rule.CI.Validation.exists(path) else { return nil }
+        guard let text = Rule_Model::Rule.CI.Validation.text(at: path) else {
+            throw Rule.CI.Validation.Defect.unreadableFile(path: path)
         }
+        return text
     }
 }

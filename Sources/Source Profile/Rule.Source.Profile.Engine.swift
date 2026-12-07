@@ -34,57 +34,60 @@ extension Rule.Source.Profile {
                 ($0.engine.token, $0.token) < ($1.engine.token, $1.token)
             }
         }
+    }
+}
 
-        public static func serialize(_ value: Self) -> JSON {
-            [
-                "id": value.id.json,
-                "executable": value.executable.json,
-                "tool": value.tool.json,
-                "configuration": value.configuration.json,
-                "configurationPath": value.configurationPath.json,
-                "environment": value.environment.json,
-                "artifactKinds": value.artifactKinds.json,
-                "rules": value.rules.json,
-            ]
-        }
+extension Rule.Source.Profile.Engine {
 
-        public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-            guard let object = json.dictionary else {
-                throw .typeMismatch(expected: "object", got: "non-object")
-            }
-            let expected: Set<Swift.String> = [
-                "id", "executable", "tool", "configuration", "configurationPath", "environment",
-                "artifactKinds", "rules",
-            ]
-            guard Set(object.keys) == expected else {
-                throw .typeMismatch(expected: "source profile engine keys", got: "foreign keys")
-            }
-            guard let id = object["id"] else { throw .missingKey("id") }
-            guard let executable = object["executable"] else { throw .missingKey("executable") }
-            guard let tool = object["tool"] else { throw .missingKey("tool") }
-            guard let configuration = object["configuration"] else {
-                throw .missingKey("configuration")
-            }
-            guard let configurationPath = object["configurationPath"] else {
-                throw .missingKey("configurationPath")
-            }
-            guard let environment = object["environment"] else {
-                throw .missingKey("environment")
-            }
-            guard let artifactKinds = object["artifactKinds"] else {
-                throw .missingKey("artifactKinds")
-            }
-            guard let rules = object["rules"] else { throw .missingKey("rules") }
-            return try Self(
-                id: Rule_Model::Rule.Source.Engine.ID(json: id),
-                executable: Swift.String(json: executable),
-                tool: Digest(json: tool),
-                configuration: Digest(json: configuration),
-                configurationPath: Swift.String(json: configurationPath),
-                environment: [Swift.String: Swift.String](json: environment),
-                artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind](json: artifactKinds),
-                rules: [Rule_Model::Rule.Source.Rule.ID](json: rules)
-            )
+    public static func serialize(_ value: Self) -> JSON {
+        [
+            "id": value.id.json,
+            "executable": value.executable.json,
+            "tool": value.tool.json,
+            "configuration": value.configuration.json,
+            "configurationPath": value.configurationPath.json,
+            "environment": value.environment.json,
+            "artifactKinds": value.artifactKinds.json,
+            "rules": value.rules.json,
+        ]
+    }
+
+    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
+        guard let object = json.dictionary else {
+            throw .typeMismatch(expected: "object", got: "non-object")
         }
+        let expected: Set<Swift.String> = [
+            "id", "executable", "tool", "configuration", "configurationPath", "environment",
+            "artifactKinds", "rules",
+        ]
+        guard Set(object.keys) == expected else {
+            throw .typeMismatch(expected: "source profile engine keys", got: "foreign keys")
+        }
+        guard let id = object["id"] else { throw .missingKey("id") }
+        guard let executable = object["executable"] else { throw .missingKey("executable") }
+        guard let tool = object["tool"] else { throw .missingKey("tool") }
+        guard let configuration = object["configuration"] else {
+            throw .missingKey("configuration")
+        }
+        guard let configurationPath = object["configurationPath"] else {
+            throw .missingKey("configurationPath")
+        }
+        guard let environment = object["environment"] else {
+            throw .missingKey("environment")
+        }
+        guard let artifactKinds = object["artifactKinds"] else {
+            throw .missingKey("artifactKinds")
+        }
+        guard let rules = object["rules"] else { throw .missingKey("rules") }
+        return try Self(
+            id: Rule_Model::Rule.Source.Engine.ID(json: id),
+            executable: Swift.String(json: executable),
+            tool: Rule.Source.Profile.Digest(json: tool),
+            configuration: Rule.Source.Profile.Digest(json: configuration),
+            configurationPath: Swift.String(json: configurationPath),
+            environment: [Swift.String: Swift.String](json: environment),
+            artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind](json: artifactKinds),
+            rules: [Rule_Model::Rule.Source.Rule.ID](json: rules)
+        )
     }
 }

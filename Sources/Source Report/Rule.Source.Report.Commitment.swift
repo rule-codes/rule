@@ -31,43 +31,46 @@ extension Rule.Source.Report {
                     < ($1.subject, $1.artifacts.joined(separator: "\u{0}"))
             }
         }
+    }
+}
 
-        public static func serialize(_ value: Self) -> JSON {
-            [
-                "subjects": value.subjects.json,
-                "engines": value.engines.json,
-                "rules": value.rules.json,
-                "requirements": value.requirements.json,
-                "predicates": value.predicates.json,
-                "predicateRequirements": value.predicateRequirements.json,
-            ]
+extension Rule.Source.Report.Commitment {
+
+    public static func serialize(_ value: Self) -> JSON {
+        [
+            "subjects": value.subjects.json,
+            "engines": value.engines.json,
+            "rules": value.rules.json,
+            "requirements": value.requirements.json,
+            "predicates": value.predicates.json,
+            "predicateRequirements": value.predicateRequirements.json,
+        ]
+    }
+
+    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
+        guard let object = json.dictionary else {
+            throw .typeMismatch(expected: "object", got: "non-object")
         }
-
-        public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-            guard let object = json.dictionary else {
-                throw .typeMismatch(expected: "object", got: "non-object")
-            }
-            let expected: Set<Swift.String> = [
-                "subjects", "engines", "rules", "requirements", "predicates",
-                "predicateRequirements",
-            ]
-            guard Set(object.keys) == expected else {
-                throw .typeMismatch(expected: "commitment keys", got: "foreign keys")
-            }
-            func required(_ key: Swift.String) throws(JSON.Error) -> JSON {
-                guard let value = object[key] else { throw .missingKey(key) }
-                return value
-            }
-            return try Self(
-                subjects: [Rule_Model::Rule.Source.Subject](json: required("subjects")),
-                engines: [Engine](json: required("engines")),
-                rules: [Rule](json: required("rules")),
-                requirements: [Requirement](json: required("requirements")),
-                predicates: [Predicate](json: required("predicates")),
-                predicateRequirements: [PredicateRequirement](
-                    json: required("predicateRequirements")
-                )
+        let expected: Set<Swift.String> = [
+            "subjects", "engines", "rules", "requirements", "predicates",
+            "predicateRequirements",
+        ]
+        guard Set(object.keys) == expected else {
+            throw .typeMismatch(expected: "commitment keys", got: "foreign keys")
+        }
+        func required(_ key: Swift.String) throws(JSON.Error) -> JSON {
+            guard let value = object[key] else { throw .missingKey(key) }
+            return value
+        }
+        return try Self(
+            subjects: [Rule_Model::Rule.Source.Subject](json: required("subjects")),
+            engines: [Engine](json: required("engines")),
+            rules: [Rule](json: required("rules")),
+            requirements: [Requirement](json: required("requirements")),
+            predicates: [Predicate](json: required("predicates")),
+            predicateRequirements: [PredicateRequirement](
+                json: required("predicateRequirements")
             )
-        }
+        )
     }
 }

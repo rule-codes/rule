@@ -5,7 +5,6 @@ public import Source_Profile
 
 extension Rule.Source {
     public struct Preparation: Sendable, JSON.Serializable {
-        public static let schema = 7
 
         public let policyRevision: Swift.String
         public let binding: Binding
@@ -47,79 +46,6 @@ extension Rule.Source {
             self.profiles = profiles
             self.verifiedProfiles = verifiedProfiles
         }
-
-        public static func serialize(_ value: Self) -> JSON {
-            [
-                "schema": schema.json,
-                "policyRevision": value.policyRevision.json,
-                "binding": value.binding.json,
-                "swiftFormatExecutable": value.swiftFormatExecutable.json,
-                "swiftFormatTool": value.swiftFormatTool.json,
-                "swiftFormatXcodeBuild": value.swiftFormatXcodeBuild.json,
-                "swiftLintExecutable": value.swiftLintExecutable.json,
-                "swiftLint": value.swiftLint.json,
-                "linterExecutable": value.linterExecutable.json,
-                "linter": value.linter.json,
-                "directory": value.directory.path.string.json,
-                "profiles": value.profiles.json,
-                "verifiedProfiles": value.verifiedProfiles.json,
-            ]
-        }
-
-        public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-            guard let object = json.dictionary else {
-                throw .typeMismatch(expected: "object", got: "non-object")
-            }
-            let expected: Set<Swift.String> = [
-                "schema", "policyRevision", "binding",
-                "swiftFormatExecutable", "swiftFormatTool", "swiftFormatXcodeBuild",
-                "swiftLintExecutable", "swiftLint",
-                "linterExecutable", "linter", "directory", "profiles",
-                "verifiedProfiles",
-            ]
-            guard Set(object.keys) == expected else {
-                throw .typeMismatch(
-                    expected: expected.sorted().joined(separator: ","),
-                    got: object.keys.sorted().joined(separator: ",")
-                )
-            }
-            guard let schema = object["schema"], try Swift.Int(json: schema) == Self.schema else {
-                throw .typeMismatch(expected: "source preparation schema \(Self.schema)", got: "other schema")
-            }
-            guard let policyRevision = object["policyRevision"],
-                let binding = object["binding"],
-                let swiftFormatExecutable = object["swiftFormatExecutable"],
-                let swiftFormatTool = object["swiftFormatTool"],
-                let swiftLintExecutable = object["swiftLintExecutable"],
-                let swiftLint = object["swiftLint"],
-                let linterExecutable = object["linterExecutable"],
-                let linter = object["linter"], let directory = object["directory"],
-                let profiles = object["profiles"],
-                let verifiedProfiles = object["verifiedProfiles"],
-                let swiftFormatXcodeBuild = object["swiftFormatXcodeBuild"]
-            else { throw .missingKey("source preparation field") }
-            let directoryText = try Swift.String(json: directory)
-            let parsedDirectory: File.Directory
-            do throws(File.Path.Error) {
-                parsedDirectory = try File.Directory(validating: directoryText)
-            } catch {
-                throw .typeMismatch(expected: "source preparation directory", got: "invalid path")
-            }
-            return try .init(
-                policyRevision: Swift.String(json: policyRevision),
-                binding: Binding(json: binding),
-                swiftFormatExecutable: Swift.String(json: swiftFormatExecutable),
-                swiftFormatTool: Rule_Model::Rule.Source.Profile.Digest(json: swiftFormatTool),
-                swiftLintExecutable: Swift.String(json: swiftLintExecutable),
-                swiftLint: Tool(json: swiftLint),
-                linterExecutable: Swift.String(json: linterExecutable),
-                linter: Tool(json: linter),
-                directory: parsedDirectory,
-                profiles: [Swift.String: Rule_Model::Rule.Source.Profile.Digest](json: profiles),
-                verifiedProfiles: [Swift.String](json: verifiedProfiles),
-                swiftFormatXcodeBuild: Swift.String?(json: swiftFormatXcodeBuild)
-            )
-        }
     }
 }
 
@@ -138,28 +64,6 @@ extension Rule.Source.Preparation {
             self.origin = origin
             self.digest = digest
         }
-
-        public static func serialize(_ value: Self) -> JSON {
-            [
-                "origin": value.origin.json,
-                "digest": value.digest.json,
-            ]
-        }
-
-        public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-            guard let object = json.dictionary else {
-                throw .typeMismatch(expected: "object", got: "non-object")
-            }
-            guard Set(object.keys) == ["origin", "digest"] else {
-                throw .typeMismatch(expected: "source tool binding keys", got: "foreign keys")
-            }
-            guard let origin = object["origin"] else { throw .missingKey("origin") }
-            guard let digest = object["digest"] else { throw .missingKey("digest") }
-            return try .init(
-                origin: Origin(json: origin),
-                digest: Rule_Model::Rule.Source.Profile.Digest(json: digest)
-            )
-        }
     }
 }
 
@@ -167,38 +71,6 @@ extension Rule.Source.Preparation.Tool {
     public enum Origin: Sendable, Equatable, JSON.Serializable {
         case published(asset: Swift.String)
         case local
-
-        public static func serialize(_ value: Self) -> JSON {
-            switch value {
-            case .published(let asset):
-                ["kind": "published".json, "asset": asset.json]
-
-            case .local:
-                ["kind": "local".json]
-            }
-        }
-
-        public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-            guard let object = json.dictionary, let kind = object["kind"] else {
-                throw .typeMismatch(expected: "source tool origin", got: "other")
-            }
-            switch try Swift.String(json: kind) {
-            case "published":
-                guard Set(object.keys) == ["kind", "asset"], let asset = object["asset"] else {
-                    throw .typeMismatch(expected: "published source tool origin", got: "other")
-                }
-                return try .published(asset: Swift.String(json: asset))
-
-            case "local":
-                guard Set(object.keys) == ["kind"] else {
-                    throw .typeMismatch(expected: "local source tool origin", got: "other")
-                }
-                return .local
-
-            default:
-                throw .typeMismatch(expected: "published or local source tool origin", got: "other")
-            }
-        }
     }
 }
 
@@ -212,6 +84,143 @@ extension Rule.Source.Preparation {
             return directory[file: component].description
         } catch {
             return "\(directory)/\(name)"
+        }
+    }
+}
+
+extension Rule.Source.Preparation {
+    public static let schema = 7
+
+    public static func serialize(_ value: Self) -> JSON {
+        [
+            "schema": schema.json,
+            "policyRevision": value.policyRevision.json,
+            "binding": value.binding.json,
+            "swiftFormatExecutable": value.swiftFormatExecutable.json,
+            "swiftFormatTool": value.swiftFormatTool.json,
+            "swiftFormatXcodeBuild": value.swiftFormatXcodeBuild.json,
+            "swiftLintExecutable": value.swiftLintExecutable.json,
+            "swiftLint": value.swiftLint.json,
+            "linterExecutable": value.linterExecutable.json,
+            "linter": value.linter.json,
+            "directory": value.directory.path.string.json,
+            "profiles": value.profiles.json,
+            "verifiedProfiles": value.verifiedProfiles.json,
+        ]
+    }
+
+    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
+        guard let object = json.dictionary else {
+            throw .typeMismatch(expected: "object", got: "non-object")
+        }
+        let expected: Set<Swift.String> = [
+            "schema", "policyRevision", "binding",
+            "swiftFormatExecutable", "swiftFormatTool", "swiftFormatXcodeBuild",
+            "swiftLintExecutable", "swiftLint",
+            "linterExecutable", "linter", "directory", "profiles",
+            "verifiedProfiles",
+        ]
+        guard Set(object.keys) == expected else {
+            throw .typeMismatch(
+                expected: expected.sorted().joined(separator: ","),
+                got: object.keys.sorted().joined(separator: ",")
+            )
+        }
+        guard let schema = object["schema"], try Swift.Int(json: schema) == Self.schema else {
+            throw .typeMismatch(expected: "source preparation schema \(Self.schema)", got: "other schema")
+        }
+        guard let policyRevision = object["policyRevision"],
+            let binding = object["binding"],
+            let swiftFormatExecutable = object["swiftFormatExecutable"],
+            let swiftFormatTool = object["swiftFormatTool"],
+            let swiftLintExecutable = object["swiftLintExecutable"],
+            let swiftLint = object["swiftLint"],
+            let linterExecutable = object["linterExecutable"],
+            let linter = object["linter"], let directory = object["directory"],
+            let profiles = object["profiles"],
+            let verifiedProfiles = object["verifiedProfiles"],
+            let swiftFormatXcodeBuild = object["swiftFormatXcodeBuild"]
+        else { throw .missingKey("source preparation field") }
+        let directoryText = try Swift.String(json: directory)
+        let parsedDirectory: File.Directory
+        do throws(File.Path.Error) {
+            parsedDirectory = try File.Directory(validating: directoryText)
+        } catch {
+            throw .typeMismatch(expected: "source preparation directory", got: "invalid path")
+        }
+        return try .init(
+            policyRevision: Swift.String(json: policyRevision),
+            binding: Binding(json: binding),
+            swiftFormatExecutable: Swift.String(json: swiftFormatExecutable),
+            swiftFormatTool: Rule_Model::Rule.Source.Profile.Digest(json: swiftFormatTool),
+            swiftLintExecutable: Swift.String(json: swiftLintExecutable),
+            swiftLint: Tool(json: swiftLint),
+            linterExecutable: Swift.String(json: linterExecutable),
+            linter: Tool(json: linter),
+            directory: parsedDirectory,
+            profiles: [Swift.String: Rule_Model::Rule.Source.Profile.Digest](json: profiles),
+            verifiedProfiles: [Swift.String](json: verifiedProfiles),
+            swiftFormatXcodeBuild: Swift.String?(json: swiftFormatXcodeBuild)
+        )
+    }
+}
+
+extension Rule.Source.Preparation.Tool {
+
+    public static func serialize(_ value: Self) -> JSON {
+        [
+            "origin": value.origin.json,
+            "digest": value.digest.json,
+        ]
+    }
+
+    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
+        guard let object = json.dictionary else {
+            throw .typeMismatch(expected: "object", got: "non-object")
+        }
+        guard Set(object.keys) == ["origin", "digest"] else {
+            throw .typeMismatch(expected: "source tool binding keys", got: "foreign keys")
+        }
+        guard let origin = object["origin"] else { throw .missingKey("origin") }
+        guard let digest = object["digest"] else { throw .missingKey("digest") }
+        return try .init(
+            origin: Origin(json: origin),
+            digest: Rule_Model::Rule.Source.Profile.Digest(json: digest)
+        )
+    }
+}
+
+extension Rule.Source.Preparation.Tool.Origin {
+
+    public static func serialize(_ value: Self) -> JSON {
+        switch value {
+        case .published(let asset):
+            ["kind": "published".json, "asset": asset.json]
+
+        case .local:
+            ["kind": "local".json]
+        }
+    }
+
+    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
+        guard let object = json.dictionary, let kind = object["kind"] else {
+            throw .typeMismatch(expected: "source tool origin", got: "other")
+        }
+        switch try Swift.String(json: kind) {
+        case "published":
+            guard Set(object.keys) == ["kind", "asset"], let asset = object["asset"] else {
+                throw .typeMismatch(expected: "published source tool origin", got: "other")
+            }
+            return try .published(asset: Swift.String(json: asset))
+
+        case "local":
+            guard Set(object.keys) == ["kind"] else {
+                throw .typeMismatch(expected: "local source tool origin", got: "other")
+            }
+            return .local
+
+        default:
+            throw .typeMismatch(expected: "published or local source tool origin", got: "other")
         }
     }
 }

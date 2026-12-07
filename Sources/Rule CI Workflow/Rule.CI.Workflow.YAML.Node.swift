@@ -16,8 +16,8 @@ extension Rule.CI.Workflow.YAML {
         case integer(Int)
         case number(Double)
         case text(String)
-        case sequence([Node])
-        case mapping(Mapping)
+        case sequence([Rule.CI.Workflow.YAML.Node])
+        case mapping(Rule.CI.Workflow.YAML.Mapping)
     }
 }
 

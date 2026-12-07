@@ -46,15 +46,18 @@ extension Rule.CI.Canon.Gitignore.Render {
         /// Canon carries no `END CANONICAL` terminator.
         case terminatorAbsent
         case capabilityBlockAbsent
+    }
+}
 
-        public var message: String {
-            switch self {
-            case .terminatorAbsent:
-                "canon has no \(Rule.CI.Canon.Gitignore.terminator) marker"
+extension Rule.CI.Canon.Gitignore.Render.Error {
 
-            case .capabilityBlockAbsent:
-                "canon has no closed six-capability admission block"
-            }
+    public var message: String {
+        switch self {
+        case .terminatorAbsent:
+            "canon has no \(Rule.CI.Canon.Gitignore.terminator) marker"
+
+        case .capabilityBlockAbsent:
+            "canon has no closed six-capability admission block"
         }
     }
 }

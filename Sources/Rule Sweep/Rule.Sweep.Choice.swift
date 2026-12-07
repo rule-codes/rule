@@ -43,16 +43,19 @@ extension Rule.Sweep {
             self.owed = owed
             self.shards = Self.shards(owed)
         }
+    }
+}
 
-        /// `names` in at most 24 shards of about 25, the n-th name in shard n modulo the count.
-        public static func shards(_ names: [Swift.String]) -> [[Swift.String]] {
-            let count = Swift.min((names.count + 24) / 25, 24)
-            return (0..<count).map { shard in names.enumerated().filter { $0.offset % count == shard }.map(\.element) }
-        }
+extension Rule.Sweep.Choice {
 
-        /// The shards as the sweep's `lint.json` holds them: `{"shards": [[names]]}`.
-        public var json: JSON {
-            .object([("shards", .array(shards.map { .array($0.map(JSON.string)) }))])
-        }
+    /// `names` in at most 24 shards of about 25, the n-th name in shard n modulo the count.
+    public static func shards(_ names: [Swift.String]) -> [[Swift.String]] {
+        let count = Swift.min((names.count + 24) / 25, 24)
+        return (0..<count).map { shard in names.enumerated().filter { $0.offset % count == shard }.map(\.element) }
+    }
+
+    /// The shards as the sweep's `lint.json` holds them: `{"shards": [[names]]}`.
+    public var json: JSON {
+        .object([("shards", .array(shards.map { .array($0.map(JSON.string)) }))])
     }
 }

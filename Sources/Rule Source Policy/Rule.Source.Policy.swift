@@ -4,7 +4,6 @@ public import Source_Profile
 
 extension Rule.Source {
     public struct Policy: Sendable {
-        public static let current = Self(revision: "source-enforcement-v3")
 
         public let revision: Swift.String
         public let requiredEngines: [Rule_Model::Rule.Source.Engine.ID]
@@ -198,111 +197,6 @@ extension Rule.Source {
                 predicate: .init(engine: engine, token: "exact-configuration")
             )
         }
-
-        public func linter(
-            bundle: Bundle,
-            rules: [Rule_Model::Rule.Source.Rule.ID]
-        ) -> Document {
-            let compoundIdentifier = Rule_Model::Rule.Source.Rule.ID(
-                engine: .init("swift-linter"),
-                token: "compound identifier"
-            )
-            let applicability: JSON =
-                if rules.contains(compoundIdentifier) {
-                    .array([
-                        .object([
-                            ("rule", JSON(stringLiteral: compoundIdentifier.token)),
-                            (
-                                "excludedTargets",
-                                .array(
-                                    externallyStandardizedTargets.sorted {
-                                        $0.identity < $1.identity
-                                    }.map { target in
-                                        .object([
-                                            ("identity", JSON(stringLiteral: target.identity)),
-                                            ("sourceRoot", JSON(stringLiteral: target.sourceRoot)),
-                                        ])
-                                    }
-                                )
-                            ),
-                        ])
-                    ])
-                } else {
-                    .array([])
-                }
-            let document = JSON.object([
-                ("schema", 2),
-                ("revision", JSON(stringLiteral: revision)),
-                ("bundle", JSON(stringLiteral: bundle.token)),
-                ("applicability", applicability),
-                (
-                    "rules",
-                    .array(
-                        rules.map(\.token).sorted().map(JSON.init(stringLiteral:))
-                    )
-                ),
-            ])
-            return .init(
-                path: "source-linter-profile.json",
-                contents: document.serialize(layout: false ? .indented : .compacted) + "\n",
-                schema: "swift-linter-profile:2"
-            )
-        }
-
-        public func profile(
-            swiftFormat formatInstallation: (executable: Swift.String, tool: Rule_Model::Rule.Source.Profile.Digest, configurationPath: Swift.String),
-            swiftLint lintInstallation: (executable: Swift.String, tool: Rule_Model::Rule.Source.Profile.Digest, configurationPath: Swift.String),
-            linter linterInstallation: (executable: Swift.String, tool: Rule_Model::Rule.Source.Profile.Digest, configurationPath: Swift.String),
-            bundle: Bundle,
-            linterRules: [Rule_Model::Rule.Source.Rule.ID],
-            repository: Rule_Model::Rule.Repository.Coordinate? = nil,
-            repair: Swift.Bool = false,
-            linterEnvironment: [Swift.String: Swift.String] = [:]
-        ) -> Rule_Model::Rule.Source.Profile {
-            let (swiftFormatExecutable, swiftFormatTool, swiftFormatConfigurationPath) = formatInstallation
-            let (swiftLintExecutable, swiftLintTool, swiftLintConfigurationPath) = lintInstallation
-            let (linterExecutable, linterTool, linterConfigurationPath) = linterInstallation
-            let swiftFormatID = Rule_Model::Rule.Source.Engine.ID("swift-format")
-            let swiftLintID = Rule_Model::Rule.Source.Engine.ID("swiftlint")
-            let linterID = Rule_Model::Rule.Source.Engine.ID("swift-linter")
-            let formatConfiguration = repair ? swiftFormatRepair : swiftFormat
-            return Rule_Model::Rule.Source.Profile(
-                revision: revision,
-                engines: [
-                    .init(
-                        id: swiftFormatID,
-                        executable: swiftFormatExecutable,
-                        tool: swiftFormatTool,
-                        configuration: formatConfiguration.digest,
-                        configurationPath: swiftFormatConfigurationPath,
-                        artifactKinds: [.swift],
-                        rules: [.init(engine: swiftFormatID, token: "format")]
-                    ),
-                    .init(
-                        id: swiftLintID,
-                        executable: swiftLintExecutable,
-                        tool: swiftLintTool,
-                        configuration: swiftLint.digest,
-                        configurationPath: swiftLintConfigurationPath,
-                        artifactKinds: [.swift],
-                        rules: swiftLintRules
-                    ),
-                    .init(
-                        id: linterID,
-                        executable: linterExecutable,
-                        tool: linterTool,
-                        configuration: linter(bundle: bundle, rules: linterRules).digest,
-                        configurationPath: linterConfigurationPath,
-                        environment: ["SWIFT_LINTER_BUNDLE": bundle.token].merging(
-                            repository.map { [Rule_Model::Rule.Repository.Coordinate.variable: $0.description] } ?? [:],
-                            uniquingKeysWith: { bundle, _ in bundle }
-                        ).merging(linterEnvironment, uniquingKeysWith: { policy, _ in policy }),
-                        artifactKinds: [.swift],
-                        rules: linterRules
-                    ),
-                ]
-            )
-        }
     }
 }
 
@@ -349,5 +243,114 @@ extension Rule.Source.Policy {
         let prefix = root.hasSuffix("/") ? root : root + "/"
         let relative = path.hasPrefix(prefix) ? Swift.String(path.dropFirst(prefix.count)) : path
         return relative.hasPrefix("Tests/")
+    }
+}
+
+extension Rule.Source.Policy {
+    public static let current = Self(revision: "source-enforcement-v3")
+
+    public func linter(
+        bundle: Rule.Source.Bundle,
+        rules: [Rule_Model::Rule.Source.Rule.ID]
+    ) -> Document {
+        let compoundIdentifier = Rule_Model::Rule.Source.Rule.ID(
+            engine: .init("swift-linter"),
+            token: "compound identifier"
+        )
+        let applicability: JSON =
+            if rules.contains(compoundIdentifier) {
+                .array([
+                    .object([
+                        ("rule", JSON(stringLiteral: compoundIdentifier.token)),
+                        (
+                            "excludedTargets",
+                            .array(
+                                externallyStandardizedTargets.sorted {
+                                    $0.identity < $1.identity
+                                }.map { target in
+                                    .object([
+                                        ("identity", JSON(stringLiteral: target.identity)),
+                                        ("sourceRoot", JSON(stringLiteral: target.sourceRoot)),
+                                    ])
+                                }
+                            )
+                        ),
+                    ])
+                ])
+            } else {
+                .array([])
+            }
+        let document = JSON.object([
+            ("schema", 2),
+            ("revision", JSON(stringLiteral: revision)),
+            ("bundle", JSON(stringLiteral: bundle.token)),
+            ("applicability", applicability),
+            (
+                "rules",
+                .array(
+                    rules.map(\.token).sorted().map(JSON.init(stringLiteral:))
+                )
+            ),
+        ])
+        return .init(
+            path: "source-linter-profile.json",
+            contents: document.serialize(layout: false ? .indented : .compacted) + "\n",
+            schema: "swift-linter-profile:2"
+        )
+    }
+
+    public func profile(
+        swiftFormat formatInstallation: (executable: Swift.String, tool: Rule_Model::Rule.Source.Profile.Digest, configurationPath: Swift.String),
+        swiftLint lintInstallation: (executable: Swift.String, tool: Rule_Model::Rule.Source.Profile.Digest, configurationPath: Swift.String),
+        linter linterInstallation: (executable: Swift.String, tool: Rule_Model::Rule.Source.Profile.Digest, configurationPath: Swift.String),
+        bundle: Rule.Source.Bundle,
+        linterRules: [Rule_Model::Rule.Source.Rule.ID],
+        repository: Rule_Model::Rule.Repository.Coordinate? = nil,
+        repair: Swift.Bool = false,
+        linterEnvironment: [Swift.String: Swift.String] = [:]
+    ) -> Rule_Model::Rule.Source.Profile {
+        let (swiftFormatExecutable, swiftFormatTool, swiftFormatConfigurationPath) = formatInstallation
+        let (swiftLintExecutable, swiftLintTool, swiftLintConfigurationPath) = lintInstallation
+        let (linterExecutable, linterTool, linterConfigurationPath) = linterInstallation
+        let swiftFormatID = Rule_Model::Rule.Source.Engine.ID("swift-format")
+        let swiftLintID = Rule_Model::Rule.Source.Engine.ID("swiftlint")
+        let linterID = Rule_Model::Rule.Source.Engine.ID("swift-linter")
+        let formatConfiguration = repair ? swiftFormatRepair : swiftFormat
+        return Rule_Model::Rule.Source.Profile(
+            revision: revision,
+            engines: [
+                .init(
+                    id: swiftFormatID,
+                    executable: swiftFormatExecutable,
+                    tool: swiftFormatTool,
+                    configuration: formatConfiguration.digest,
+                    configurationPath: swiftFormatConfigurationPath,
+                    artifactKinds: [.swift],
+                    rules: [.init(engine: swiftFormatID, token: "format")]
+                ),
+                .init(
+                    id: swiftLintID,
+                    executable: swiftLintExecutable,
+                    tool: swiftLintTool,
+                    configuration: swiftLint.digest,
+                    configurationPath: swiftLintConfigurationPath,
+                    artifactKinds: [.swift],
+                    rules: swiftLintRules
+                ),
+                .init(
+                    id: linterID,
+                    executable: linterExecutable,
+                    tool: linterTool,
+                    configuration: linter(bundle: bundle, rules: linterRules).digest,
+                    configurationPath: linterConfigurationPath,
+                    environment: ["SWIFT_LINTER_BUNDLE": bundle.token].merging(
+                        repository.map { [Rule_Model::Rule.Repository.Coordinate.variable: $0.description] } ?? [:],
+                        uniquingKeysWith: { bundle, _ in bundle }
+                    ).merging(linterEnvironment, uniquingKeysWith: { policy, _ in policy }),
+                    artifactKinds: [.swift],
+                    rules: linterRules
+                ),
+            ]
+        )
     }
 }

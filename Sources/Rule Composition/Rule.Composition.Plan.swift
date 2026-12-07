@@ -74,15 +74,6 @@ extension Rule.Composition {
             }
             self.parts = parts
         }
-
-        /// The layer group a repository is planned in: 0 for atoms and molecules, 1 for standards, 2 for the rest.
-        static func group(of layer: Rule.Layer?) -> Swift.Int {
-            switch layer {
-            case .atoms, .molecules: 0
-            case .standards: 1
-            case .compositions, .control, nil: 2
-            }
-        }
     }
 }
 
@@ -206,5 +197,17 @@ extension Rule.Composition.Plan.Part {
             members: (json["members"].array ?? []).map { Swift.String($0) },
             files: Swift.Int(json["files"]) ?? 0
         )
+    }
+}
+
+extension Rule.Composition.Plan {
+
+    /// The layer group a repository is planned in: 0 for atoms and molecules, 1 for standards, 2 for the rest.
+    static func group(of layer: Rule.Layer?) -> Swift.Int {
+        switch layer {
+        case .atoms, .molecules: 0
+        case .standards: 1
+        case .compositions, .control, nil: 2
+        }
     }
 }

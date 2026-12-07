@@ -44,7 +44,7 @@ extension Rule.CI.Workflow.YAML {
 
         /// Render the gathered body lines, stripping the block's own
         /// indentation — set by the first non-empty line.
-        static func render(_ lines: [Line], indicator: Indicator) -> String {
+        static func render(_ lines: [Rule.CI.Workflow.YAML.Line], indicator: Indicator) -> String {
             guard let first = lines.first(where: { !$0.isEmpty }) else { return "" }
             let margin = first.indent
             let bodies = lines.map { line -> String in

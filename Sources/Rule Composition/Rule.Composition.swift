@@ -65,34 +65,6 @@ extension Rule {
             self.deprecations = deprecations
             self.departures = departures
         }
-
-        /// The first two members, in the order of their names, that declare a target of one name that is not a
-        /// test target: the one that stays, the one that leaves, and the name.
-        static func clash(in members: [Member]) -> (kept: Package.Name, folded: Package.Name, target: Package.Target.Name)? {
-            var owners: [Package.Target.Name: Package.Name] = [:]
-            for member in members {
-                for target in member.manifest.targets where target.kind != .test {
-                    guard let owner = owners[target.name] else {
-                        owners[target.name] = member.name
-                        continue
-                    }
-                    let folded = folded(owner, member.name, target: target.name)
-                    return (folded == owner ? member.name : owner, folded, target.name)
-                }
-            }
-            return nil
-        }
-
-        /// Of two members that declare one target, the one that is folded into the other. `later` follows `earlier`
-        /// in the order of names.
-        static func folded(_ earlier: Package.Name, _ later: Package.Name, target: Package.Target.Name) -> Package.Name {
-            let (a, b) = ("\(earlier)", "\(later)")
-            if b.hasPrefix(a + "-") { return later }
-            if a.hasPrefix(b + "-") { return earlier }
-            let slug = "\(target)".lowercased().split(separator: " ").joined(separator: "-")
-            let begins = [earlier, later].filter { slug == "\($0)" || slug.hasPrefix("\($0)-") }
-            return begins.max { "\($0)".count < "\($1)".count } ?? later
-        }
     }
 }
 
@@ -514,5 +486,36 @@ extension Rule.Composition {
         } catch {
             throw .filesystem("cannot read \(path): \(error)")
         }
+    }
+}
+
+extension Rule.Composition {
+
+    /// The first two members, in the order of their names, that declare a target of one name that is not a
+    /// test target: the one that stays, the one that leaves, and the name.
+    static func clash(in members: [Member]) -> (kept: Package.Name, folded: Package.Name, target: Package.Target.Name)? {
+        var owners: [Package.Target.Name: Package.Name] = [:]
+        for member in members {
+            for target in member.manifest.targets where target.kind != .test {
+                guard let owner = owners[target.name] else {
+                    owners[target.name] = member.name
+                    continue
+                }
+                let folded = folded(owner, member.name, target: target.name)
+                return (folded == owner ? member.name : owner, folded, target.name)
+            }
+        }
+        return nil
+    }
+
+    /// Of two members that declare one target, the one that is folded into the other. `later` follows `earlier`
+    /// in the order of names.
+    static func folded(_ earlier: Package.Name, _ later: Package.Name, target: Package.Target.Name) -> Package.Name {
+        let (a, b) = ("\(earlier)", "\(later)")
+        if b.hasPrefix(a + "-") { return later }
+        if a.hasPrefix(b + "-") { return earlier }
+        let slug = "\(target)".lowercased().split(separator: " ").joined(separator: "-")
+        let begins = [earlier, later].filter { slug == "\($0)" || slug.hasPrefix("\($0)-") }
+        return begins.max { "\($0)".count < "\($1)".count } ?? later
     }
 }

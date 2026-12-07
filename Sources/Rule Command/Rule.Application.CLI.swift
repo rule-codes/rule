@@ -15,103 +15,106 @@ extension Rule.Application {
         case retire(Rule_Model::Rule.Application.Retire)
         case allocations(Rule_Model::Rule.Application.Allocations)
         case sweep(Rule_Model::Rule.Application.Sweep)
+    }
+}
 
-        public static var configuration: Command::Command.Configuration {
-            .init(
-                name: "codes",
-                abstract: "Compose, lint and check the packages of rule.codes."
-            )
-        }
+extension Rule.Application.CLI {
 
-        public static var schema: Command::Command.Schema.Definition<Self> {
-            .init {
-                Command::Command.Subcommand.Group {
-                    Command::Command.Subcommand.Case(
-                        "lint",
-                        help: .init(abstract: "Lint the package in the current directory as Quality · source does."),
-                        initial: { .init() },
-                        map: Self.lint
-                    )
-                    Command::Command.Subcommand.Case(
-                        "ci",
-                        help: .init(abstract: "Check a package: package validate, the .gitignore generator, source."),
-                        initial: { .init() },
-                        map: Self.ci
-                    )
-                    Command::Command.Subcommand.Case(
-                        "shader",
-                        help: .init(abstract: "Write the package's kernels in a GPU's language."),
-                        initial: { .init() },
-                        map: Self.shader
-                    )
-                    Command::Command.Subcommand.Case(
-                        "compose",
-                        help: .init(abstract: "Write one package that builds and tests a list of repositories."),
-                        initial: { .init() },
-                        map: Self.compose
-                    )
-                    Command::Command.Subcommand.Case(
-                        "rename",
-                        help: .init(abstract: "Apply a lower package's renames to the checkouts that use it."),
-                        initial: { .init() },
-                        map: Self.rename
-                    )
-                    Command::Command.Subcommand.Case(
-                        "retire",
-                        help: .init(abstract: "Delete the forwarders that no build of the users warns at."),
-                        initial: { .init() },
-                        map: Self.retire
-                    )
-                    Command::Command.Subcommand.Case(
-                        "allocations",
-                        help: .init(abstract: "Say which Swift functions of a release build can reach a heap allocation."),
-                        initial: { .init() },
-                        map: Self.allocations
-                    )
-                    Command::Command.Subcommand.Case(
-                        "sweep",
-                        help: .init(abstract: "The steps of the fleet sweep around compose and the lint."),
-                        initial: { .fetch(.init()) },
-                        map: Self.sweep
-                    )
-                }
+    public static var configuration: Command::Command.Configuration {
+        .init(
+            name: "codes",
+            abstract: "Compose, lint and check the packages of rule.codes."
+        )
+    }
+
+    public static var schema: Command::Command.Schema.Definition<Self> {
+        .init {
+            Command::Command.Subcommand.Group {
+                Command::Command.Subcommand.Case(
+                    "lint",
+                    help: .init(abstract: "Lint the package in the current directory as Quality · source does."),
+                    initial: { .init() },
+                    map: Self.lint
+                )
+                Command::Command.Subcommand.Case(
+                    "ci",
+                    help: .init(abstract: "Check a package: package validate, the .gitignore generator, source."),
+                    initial: { .init() },
+                    map: Self.ci
+                )
+                Command::Command.Subcommand.Case(
+                    "shader",
+                    help: .init(abstract: "Write the package's kernels in a GPU's language."),
+                    initial: { .init() },
+                    map: Self.shader
+                )
+                Command::Command.Subcommand.Case(
+                    "compose",
+                    help: .init(abstract: "Write one package that builds and tests a list of repositories."),
+                    initial: { .init() },
+                    map: Self.compose
+                )
+                Command::Command.Subcommand.Case(
+                    "rename",
+                    help: .init(abstract: "Apply a lower package's renames to the checkouts that use it."),
+                    initial: { .init() },
+                    map: Self.rename
+                )
+                Command::Command.Subcommand.Case(
+                    "retire",
+                    help: .init(abstract: "Delete the forwarders that no build of the users warns at."),
+                    initial: { .init() },
+                    map: Self.retire
+                )
+                Command::Command.Subcommand.Case(
+                    "allocations",
+                    help: .init(abstract: "Say which Swift functions of a release build can reach a heap allocation."),
+                    initial: { .init() },
+                    map: Self.allocations
+                )
+                Command::Command.Subcommand.Case(
+                    "sweep",
+                    help: .init(abstract: "The steps of the fleet sweep around compose and the lint."),
+                    initial: { .fetch(.init()) },
+                    map: Self.sweep
+                )
             }
         }
+    }
 
-        public mutating func run() async throws(Rule_Model::Rule.Error) {
-            switch self {
-            case .lint(var command):
-                try await command.run()
-                self = .lint(command)
+    public mutating func run() async throws(Rule_Model::Rule.Error) {
+        switch self {
+        case .lint(var command):
+            try await command.run()
+            self = .lint(command)
 
-            case .ci(var command):
-                try await command.run()
-                self = .ci(command)
+        case .ci(var command):
+            try await command.run()
+            self = .ci(command)
 
-            case .shader(var command):
-                try await command.run()
-                self = .shader(command)
+        case .shader(var command):
+            try await command.run()
+            self = .shader(command)
 
-            case .compose(var command):
-                try await command.run()
-                self = .compose(command)
+        case .compose(var command):
+            try await command.run()
+            self = .compose(command)
 
-            case .rename(var command):
-                try await command.run()
-                self = .rename(command)
+        case .rename(var command):
+            try await command.run()
+            self = .rename(command)
 
-            case .retire(var command):
-                try await command.run()
-                self = .retire(command)
+        case .retire(var command):
+            try await command.run()
+            self = .retire(command)
 
-            case .allocations(var command):
-                try await command.run()
-                self = .allocations(command)
+        case .allocations(var command):
+            try await command.run()
+            self = .allocations(command)
 
-            case .sweep(var command):
-                try await command.run()
-                self = .sweep(command)
-            }
+        case .sweep(var command):
+            try await command.run()
+            self = .sweep(command)
         }
     }
 }

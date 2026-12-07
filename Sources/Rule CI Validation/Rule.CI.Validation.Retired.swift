@@ -27,75 +27,78 @@ extension Rule.CI.Validation {
     /// last Python counterpart is deleted and the messages are free to be
     /// rewritten in rule.codes' own voice, it goes with them.
     public enum Retired {
-        /// A string as Python's `repr` writes it — single-quoted, with
-        /// backslashes and single quotes escaped, and a double-quoted
-        /// form when the value contains a single quote but no double
-        /// quote.
-        public static func quoted(_ value: String) -> String {
-            let escaped =
-                value
-                .replacing("\\", with: "\\\\")
-                .replacing("\n", with: "\\n")
-                .replacing("\t", with: "\\t")
-                .replacing("\r", with: "\\r")
-            if escaped.contains("'") && !escaped.contains("\"") {
-                return "\"\(escaped)\""
-            }
-            return "'\(escaped.replacing("'", with: "\\'"))'"
-        }
+    }
+}
 
-        /// A collection as Python prints a `list` of strings:
-        /// `['a', 'b']`.
-        public static func list(_ values: [String]) -> String {
-            "[\(values.map(quoted).joined(separator: ", "))]"
+extension Rule.CI.Validation.Retired {
+    /// A string as Python's `repr` writes it — single-quoted, with
+    /// backslashes and single quotes escaped, and a double-quoted
+    /// form when the value contains a single quote but no double
+    /// quote.
+    public static func quoted(_ value: String) -> String {
+        let escaped =
+            value
+            .replacing("\\", with: "\\\\")
+            .replacing("\n", with: "\\n")
+            .replacing("\t", with: "\\t")
+            .replacing("\r", with: "\\r")
+        if escaped.contains("'") && !escaped.contains("\"") {
+            return "\"\(escaped)\""
         }
+        return "'\(escaped.replacing("'", with: "\\'"))'"
+    }
 
-        /// A parsed YAML value as `repr` writes it.
-        ///
-        /// Only the scalar shapes the manifest schema admits are spelled
-        /// out; a mapping or a sequence in a scalar position is already a
-        /// schema violation the caller reports differently.
-        public static func value(_ node: Rule_Model::Rule.CI.Workflow.YAML.Node) -> String {
-            switch node {
-            case .null: "None"
-            case .boolean(let value): value ? "True" : "False"
-            case .integer(let value): "\(value)"
-            case .number(let value): "\(value)"
-            case .text(let value): quoted(value)
-            case .sequence(let value): "[\(value.map(self.value).joined(separator: ", "))]"
-            case .mapping: "{...}"
-            }
+    /// A collection as Python prints a `list` of strings:
+    /// `['a', 'b']`.
+    public static func list(_ values: [String]) -> String {
+        "[\(values.map(quoted).joined(separator: ", "))]"
+    }
+
+    /// A parsed YAML value as `repr` writes it.
+    ///
+    /// Only the scalar shapes the manifest schema admits are spelled
+    /// out; a mapping or a sequence in a scalar position is already a
+    /// schema violation the caller reports differently.
+    public static func value(_ node: Rule_Model::Rule.CI.Workflow.YAML.Node) -> String {
+        switch node {
+        case .null: "None"
+        case .boolean(let value): value ? "True" : "False"
+        case .integer(let value): "\(value)"
+        case .number(let value): "\(value)"
+        case .text(let value): quoted(value)
+        case .sequence(let value): "[\(value.map(self.value).joined(separator: ", "))]"
+        case .mapping: "{...}"
         }
+    }
 
-        /// The Python type name `type(x).__name__` reports for a parsed
-        /// YAML value.
-        public static func typeName(_ node: Rule_Model::Rule.CI.Workflow.YAML.Node) -> String {
-            switch node {
-            case .null: "NoneType"
-            case .boolean: "bool"
-            case .integer: "int"
-            case .number: "float"
-            case .text: "str"
-            case .sequence: "list"
-            case .mapping: "dict"
-            }
+    /// The Python type name `type(x).__name__` reports for a parsed
+    /// YAML value.
+    public static func typeName(_ node: Rule_Model::Rule.CI.Workflow.YAML.Node) -> String {
+        switch node {
+        case .null: "NoneType"
+        case .boolean: "bool"
+        case .integer: "int"
+        case .number: "float"
+        case .text: "str"
+        case .sequence: "list"
+        case .mapping: "dict"
         }
+    }
 
-        /// Whether Python's `if value:` would take the branch.
-        ///
-        /// The retired checks spell emptiness as truthiness, so an absent
-        /// key, an explicit `null`, and `''` are one case and must stay
-        /// one case.
-        public static func isTruthy(_ node: Rule_Model::Rule.CI.Workflow.YAML.Node) -> Bool {
-            switch node {
-            case .null: false
-            case .boolean(let value): value
-            case .integer(let value): value != 0
-            case .number(let value): value != 0
-            case .text(let value): !value.isEmpty
-            case .sequence(let value): !value.isEmpty
-            case .mapping(let value): !value.entries.isEmpty
-            }
+    /// Whether Python's `if value:` would take the branch.
+    ///
+    /// The retired checks spell emptiness as truthiness, so an absent
+    /// key, an explicit `null`, and `''` are one case and must stay
+    /// one case.
+    public static func isTruthy(_ node: Rule_Model::Rule.CI.Workflow.YAML.Node) -> Bool {
+        switch node {
+        case .null: false
+        case .boolean(let value): value
+        case .integer(let value): value != 0
+        case .number(let value): value != 0
+        case .text(let value): !value.isEmpty
+        case .sequence(let value): !value.isEmpty
+        case .mapping(let value): !value.entries.isEmpty
         }
     }
 }

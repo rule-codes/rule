@@ -10,29 +10,32 @@ extension Rule.CI {
         public var arguments: [Swift.String]
 
         public init(arguments: [Swift.String] = []) { self.arguments = arguments }
+    }
+}
 
-        public static var configuration: Command::Command.Configuration {
-            .init(
-                name: "ci",
-                abstract: "Operate the reabsorbed Rule.CI domain.",
-                discussion: Source.usage
+extension Rule.CI.Command {
+
+    public static var configuration: Command::Command.Configuration {
+        .init(
+            name: "ci",
+            abstract: "Operate the reabsorbed Rule.CI domain.",
+            discussion: Source.usage
+        )
+    }
+
+    public static var schema: Command::Command.Schema.Definition<Self> {
+        .init {
+            Command::Command.Positional<Self, Swift.String>.Many(
+                \.arguments,
+                name: "arguments",
+                placeholder: "ci-arguments",
+                arity: .atLeast(0),
+                help: .init(abstract: "Arguments forwarded to the CI family grammar.")
             )
         }
+    }
 
-        public static var schema: Command::Command.Schema.Definition<Self> {
-            .init {
-                Command::Command.Positional<Self, Swift.String>.Many(
-                    \.arguments,
-                    name: "arguments",
-                    placeholder: "ci-arguments",
-                    arity: .atLeast(0),
-                    help: .init(abstract: "Arguments forwarded to the CI family grammar.")
-                )
-            }
-        }
-
-        public mutating func run() async throws(Rule.Error) {
-            await Rule.CI.Command.execute(arguments)
-        }
+    public mutating func run() async throws(Rule.Error) {
+        await Rule.CI.Command.execute(arguments)
     }
 }
