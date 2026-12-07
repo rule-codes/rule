@@ -93,6 +93,21 @@ private final class Reader: SyntaxVisitor {
 
     override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 
+    /// The count builds for macOS and Linux, never for Embedded Swift: a clause taken only under
+    /// `hasFeature(Embedded)`, or the clauses after `#if !hasFeature(Embedded)`, are not read.
+    override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
+        var embeddedOnly = false
+        for clause in node.clauses {
+            let condition = clause.condition.map { $0.trimmedDescription.filter { !$0.isWhitespace } }
+            if condition == "hasFeature(Embedded)" {
+                continue
+            }
+            if !embeddedOnly { walk(clause) }
+            if condition == "!hasFeature(Embedded)" { embeddedOnly = true }
+        }
+        return .skipChildren
+    }
+
     override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 
     override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
