@@ -28,15 +28,6 @@ extension Rule.GitHub.Transport {
         case malformed(String)
         /// A request body could not be staged for `--input`.
         case body(String)
-
-        public var description: String {
-            switch self {
-            case .spawn(let message): return message
-            case .exit(let message): return message
-            case .malformed(let message): return message
-            case .body(let message): return message
-            }
-        }
     }
 
     public struct Response: Sendable {
@@ -195,5 +186,17 @@ extension Rule.GitHub.Transport {
             for byte in lineBytes { body.append(Byte(byte)) }
         }
         return .init(status: code, headers: fields, body: body)
+    }
+}
+
+extension Rule.GitHub.Transport.Error {
+
+    public var description: String {
+        switch self {
+        case .spawn(let message): return message
+        case .exit(let message): return message
+        case .malformed(let message): return message
+        case .body(let message): return message
+        }
     }
 }

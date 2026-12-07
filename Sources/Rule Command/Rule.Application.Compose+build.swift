@@ -167,11 +167,12 @@ extension Rule.Application.Compose {
             }
             let failures = composition.failures(in: whole.text, root: "\(directory.path)")
             guard !failures.isEmpty else {
-                let reason: Swift.String = if whole.status == .signaled(signal: 9) {
-                    "the build was killed (round \(round)); it may have run out of memory"
-                } else {
+                let reason: Swift.String =
+                    if whole.status == .signaled(signal: 9) {
+                        "the build was killed (round \(round)); it may have run out of memory"
+                    } else {
                         "the build failed without an error in a repository's files: \(Self.first(error: whole.text) ?? "\(whole.status)")"
-                }
+                    }
                 for member in composition.members { build.say(member.name, .notrun, reason) }
                 return build
             }

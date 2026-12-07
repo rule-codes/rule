@@ -97,11 +97,12 @@ extension Rule.Source {
             }.map { declaration in
                 let control = declaration.control
                 guard let reported else {
-                    let reasons: [Reason] = if case .unmeasured(let unmeasured) = measurement.verdict {
-                        unmeasured
-                    } else {
-                        [.init(code: "control-not-requested", detail: control.identity)]
-                    }
+                    let reasons: [Reason] =
+                        if case .unmeasured(let unmeasured) = measurement.verdict {
+                            unmeasured
+                        } else {
+                            [.init(code: "control-not-requested", detail: control.identity)]
+                        }
                     return .init(
                         identity: control.identity,
                         rule: control.predicate,
@@ -173,21 +174,22 @@ extension Rule.Source {
                     return !edit.path.hasPrefix(prefix)
                         || governedPaths.contains(Swift.String(edit.path.dropFirst(prefix.count)))
                 }.map { edit in
-                    let disposition: Repair.Evidence.Disposition = if subject.artifacts.contains(where: {
-                        let prefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
-                        return edit.path.hasPrefix(prefix)
-                            && $0.path == Swift.String(edit.path.dropFirst(prefix.count))
-                            && $0.digest.hex == edit.expected
-                    }) {
-                        .edits([
-                            .rewrite(
-                                path: edit.path,
-                                contents: Swift.String(decoding: edit.replacement, as: UTF8.self)
-                            )
-                        ])
-                    } else {
-                        .refused(.init(code: "stale-repair-evidence", detail: edit.path))
-                    }
+                    let disposition: Repair.Evidence.Disposition =
+                        if subject.artifacts.contains(where: {
+                            let prefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
+                            return edit.path.hasPrefix(prefix)
+                                && $0.path == Swift.String(edit.path.dropFirst(prefix.count))
+                                && $0.digest.hex == edit.expected
+                        }) {
+                            .edits([
+                                .rewrite(
+                                    path: edit.path,
+                                    contents: Swift.String(decoding: edit.replacement, as: UTF8.self)
+                                )
+                            ])
+                        } else {
+                            .refused(.init(code: "stale-repair-evidence", detail: edit.path))
+                        }
                     return .init(file: edit.path, rule: rule, disposition: disposition)
                 }
                 repairs.append(
@@ -201,22 +203,23 @@ extension Rule.Source {
                         return nil
                     }
                 )
-                let verdict: Measurement.Verdict = if case .findings(let findings) = measurement.verdict {
-                    .findings(
-                        findings.map { finding in
-                            guard let file = finding.diagnostic.location.file.path,
-                                repairable.contains(file)
-                            else { return finding }
-                            return .init(
-                                rule: finding.rule,
-                                diagnostic: finding.diagnostic,
-                                repair: .automatic
-                            )
-                        }
-                    )
-                } else {
-                    measurement.verdict
-                }
+                let verdict: Measurement.Verdict =
+                    if case .findings(let findings) = measurement.verdict {
+                        .findings(
+                            findings.map { finding in
+                                guard let file = finding.diagnostic.location.file.path,
+                                    repairable.contains(file)
+                                else { return finding }
+                                return .init(
+                                    rule: finding.rule,
+                                    diagnostic: finding.diagnostic,
+                                    repair: .automatic
+                                )
+                            }
+                        )
+                    } else {
+                        measurement.verdict
+                    }
                 planned.append(
                     .init(
                         engine: measurement.engine,

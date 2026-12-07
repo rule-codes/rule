@@ -181,12 +181,12 @@ private func structureExtensionFileNamingFindings(
 /// What the name of a file that holds only `extensions` is, against what they extend.
 extension Structure {
     internal enum Verdict: Equatable {
-    case lawful
-    case mixed(bases: Swift::Set<Swift::String>)
-    case standardConformance(base: Swift::String)
-    case conformance(base: Swift::String, conformance: Swift::String)
-    case discriminator(base: Swift::String)
-    case ownFile(base: Swift::String)
+        case lawful
+        case mixed(bases: Swift::Set<Swift::String>)
+        case standardConformance(base: Swift::String)
+        case conformance(base: Swift::String, conformance: Swift::String)
+        case discriminator(base: Swift::String)
+        case ownFile(base: Swift::String)
     }
 }
 

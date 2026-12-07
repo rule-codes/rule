@@ -8,7 +8,10 @@ extension Rule.Shader {
         public var path: Swift.String
         public var current: Swift.String
         public var wanted: Swift.String
-
-        public var fresh: Swift.Bool { current == wanted }
     }
+}
+
+extension Rule.Shader.Generated {
+
+    public var fresh: Swift.Bool { current == wanted }
 }

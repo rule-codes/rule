@@ -22,20 +22,23 @@ extension Rule.CI.Validation {
             self.rule = rule
             self.message = message
         }
-
-        /// `repository<TAB>rule<TAB>message`, one line, no terminator.
-        public var tsv: String {
-            var flattened = ""
-            flattened.reserveCapacity(message.count)
-            for character in message {
-                flattened.append(character == "\t" || character == "\n" ? " " : character)
-            }
-            return "\(repository)\t\(rule)\t\(flattened)"
-        }
-
-        /// Sorted order is TSV-lexicographic, so a differential run can
-        /// compare two implementations without depending on either one's
-        /// emission order.
-        public static func < (lhs: Self, rhs: Self) -> Bool { lhs.tsv < rhs.tsv }
     }
+}
+
+extension Rule.CI.Validation.Finding {
+
+    /// `repository<TAB>rule<TAB>message`, one line, no terminator.
+    public var tsv: String {
+        var flattened = ""
+        flattened.reserveCapacity(message.count)
+        for character in message {
+            flattened.append(character == "\t" || character == "\n" ? " " : character)
+        }
+        return "\(repository)\t\(rule)\t\(flattened)"
+    }
+
+    /// Sorted order is TSV-lexicographic, so a differential run can
+    /// compare two implementations without depending on either one's
+    /// emission order.
+    public static func < (lhs: Self, rhs: Self) -> Bool { lhs.tsv < rhs.tsv }
 }

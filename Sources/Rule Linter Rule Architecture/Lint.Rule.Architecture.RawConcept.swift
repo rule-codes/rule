@@ -1,5 +1,5 @@
-internal import Rule_Model
 public import Lint
+internal import Rule_Model
 internal import SwiftSyntax
 
 extension Lint.Rule {

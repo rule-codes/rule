@@ -41,9 +41,6 @@ extension Rule.Source.Policy {
             self.rule = rule
             self.findings = findings
         }
-
-        /// The control identity, unique across the fleet.
-        public var identity: Swift.String { "\(repository):\(path)" }
     }
 
     /// The negative controls declared for `repository`, keyed by path.
@@ -56,4 +53,10 @@ extension Rule.Source.Policy {
         }
         return controls
     }
+}
+
+extension Rule.Source.Policy.Control {
+
+    /// The control identity, unique across the fleet.
+    public var identity: Swift.String { "\(repository):\(path)" }
 }

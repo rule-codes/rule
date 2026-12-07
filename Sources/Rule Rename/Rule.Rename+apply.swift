@@ -320,11 +320,12 @@ extension Rule.Rename {
         case .success(let done): text = done
         case .failure(let refusal): return .failure(refusal)
         }
-        let start: Swift.Int = if token.text == "init", let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
-            member.period.positionAfterSkippingLeadingTrivia.utf8Offset
-        } else {
-            call.calledExpression.endPositionBeforeTrailingTrivia.utf8Offset
-        }
+        let start: Swift.Int =
+            if token.text == "init", let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
+                member.period.positionAfterSkippingLeadingTrivia.utf8Offset
+            } else {
+                call.calledExpression.endPositionBeforeTrailingTrivia.utf8Offset
+            }
         return .success([.init(start: start, end: call.endPositionBeforeTrailingTrivia.utf8Offset, text: text)])
     }
 
@@ -354,16 +355,17 @@ extension Rule.Rename {
     /// qualifiers name where the type was, not where it is.
     private static func path(at token: TokenSyntax, renamedTo new: Name) -> Rule.Rename.Edit? {
         guard new.base.contains("."), new.labels == nil, new.last.first?.isUppercase == true else { return nil }
-        let qualified: Syntax? = if let member = token.parent?.as(MemberTypeSyntax.self), member.name.id == token.id {
-            Syntax(member)
-        } else if let reference = token.parent?.as(DeclReferenceExprSyntax.self),
-            let member = reference.parent?.as(MemberAccessExprSyntax.self), member.declName.id == reference.id,
-            member.base != nil
-        {
-            Syntax(member)
-        } else {
-            nil
-        }
+        let qualified: Syntax? =
+            if let member = token.parent?.as(MemberTypeSyntax.self), member.name.id == token.id {
+                Syntax(member)
+            } else if let reference = token.parent?.as(DeclReferenceExprSyntax.self),
+                let member = reference.parent?.as(MemberAccessExprSyntax.self), member.declName.id == reference.id,
+                member.base != nil
+            {
+                Syntax(member)
+            } else {
+                nil
+            }
         let node = qualified ?? Syntax(token)
         return .init(
             start: node.positionAfterSkippingLeadingTrivia.utf8Offset,
@@ -490,11 +492,14 @@ extension Rule.Rename {
             let inside = spelled[spelled.index(after: open)..<spelled.index(before: spelled.endIndex)]
             self.labels = inside.split(separator: ":", omittingEmptySubsequences: true).map(Swift.String.init)
         }
+    }
+}
 
-        /// The last segment of the base, without backticks: the token a use of the name is written with.
-        var last: Swift.String {
-            let segment = base.split(separator: ".").last.map(Swift.String.init) ?? base
-            return segment.replacing("`", with: "")
-        }
+extension Rule.Rename.Name {
+
+    /// The last segment of the base, without backticks: the token a use of the name is written with.
+    var last: Swift.String {
+        let segment = base.split(separator: ".").last.map(Swift.String.init) ?? base
+        return segment.replacing("`", with: "")
     }
 }

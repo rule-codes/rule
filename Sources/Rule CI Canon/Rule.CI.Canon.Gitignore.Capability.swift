@@ -11,23 +11,26 @@ extension Rule.CI.Canon.Gitignore {
         case corpus = "repository policy corpus"
         case provenance = "fixture provenance manifest"
         case editor = "editor configuration"
+    }
+}
 
-        /// The exact admission owned by this semantic capability.
-        public var admission: String {
-            switch self {
-            case .benchmark: "!**/.benchmarks/"
-            case .snapshot: "!**/.snapshots/"
-            case .environment: "!/.env.example"
-            case .corpus: "!/canon/"
-            case .provenance: "!**/Fixtures/MANIFEST.md"
-            case .editor: "!/.editorconfig"
-            }
-        }
+extension Rule.CI.Canon.Gitignore.Capability {
 
-        /// The generated block shared by every repository class.
-        public static var block: String {
-            "# Closed semantic capability admissions\n"
-                + allCases.map(\.admission).joined(separator: "\n") + "\n"
+    /// The exact admission owned by this semantic capability.
+    public var admission: String {
+        switch self {
+        case .benchmark: "!**/.benchmarks/"
+        case .snapshot: "!**/.snapshots/"
+        case .environment: "!/.env.example"
+        case .corpus: "!/canon/"
+        case .provenance: "!**/Fixtures/MANIFEST.md"
+        case .editor: "!/.editorconfig"
         }
+    }
+
+    /// The generated block shared by every repository class.
+    public static var block: String {
+        "# Closed semantic capability admissions\n"
+            + allCases.map(\.admission).joined(separator: "\n") + "\n"
     }
 }

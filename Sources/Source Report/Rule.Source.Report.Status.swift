@@ -23,7 +23,10 @@ extension Rule.Source.Report {
             }
             self = engineFindings || artifactFindings || controlFindings ? .findings : .clean
         }
-
-        public var code: Swift.Int32 { rawValue }
     }
+}
+
+extension Rule.Source.Report.Status {
+
+    public var code: Swift.Int32 { rawValue }
 }

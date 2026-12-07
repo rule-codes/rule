@@ -39,13 +39,6 @@ extension Rule.Sweep {
             }
             self.modules = modules
         }
-
-        /// The value of `name="…"` in an element, or empty.
-        static func attribute(_ name: Swift.String, in element: Swift.Substring) -> Swift.Substring {
-            guard let range = element.firstRange(of: " \(name)=\"") else { return "" }
-            let value = element[range.upperBound...]
-            return value[..<(value.firstIndex(of: "\"") ?? value.endIndex)]
-        }
     }
 }
 
@@ -61,5 +54,15 @@ extension Rule.Sweep.XUnit {
             self.failed = failed
             self.longest = longest
         }
+    }
+}
+
+extension Rule.Sweep.XUnit {
+
+    /// The value of `name="…"` in an element, or empty.
+    static func attribute(_ name: Swift.String, in element: Swift.Substring) -> Swift.Substring {
+        guard let range = element.firstRange(of: " \(name)=\"") else { return "" }
+        let value = element[range.upperBound...]
+        return value[..<(value.firstIndex(of: "\"") ?? value.endIndex)]
     }
 }

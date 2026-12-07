@@ -29,22 +29,25 @@ extension Rule.CI.Validation {
         /// is missing. Distinct from a *subject* file being absent, which
         /// is ordinarily a finding.
         case missingSupportFile(path: String)
-
-        public var message: String {
-            switch self {
-            case .unreadableSubject(let root):
-                "subject root is not a readable directory: \(root)"
-
-            case .unreadableFile(let path):
-                "file could not be read: \(path)"
-
-            case .missingSupportFile(let path):
-                "required support file is missing: \(path)"
-            }
-        }
-
-        /// The process exit code this defect maps to. Named rather than
-        /// literal so no front end re-derives it.
-        public static var exitCode: Int32 { 2 }
     }
+}
+
+extension Rule.CI.Validation.Defect {
+
+    public var message: String {
+        switch self {
+        case .unreadableSubject(let root):
+            "subject root is not a readable directory: \(root)"
+
+        case .unreadableFile(let path):
+            "file could not be read: \(path)"
+
+        case .missingSupportFile(let path):
+            "required support file is missing: \(path)"
+        }
+    }
+
+    /// The process exit code this defect maps to. Named rather than
+    /// literal so no front end re-derives it.
+    public static var exitCode: Int32 { 2 }
 }

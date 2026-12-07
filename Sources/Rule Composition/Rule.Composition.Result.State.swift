@@ -14,13 +14,16 @@ extension Rule.Composition.Result {
         /// The run ended before its tests ran: the build failed without an error in a member's files, or it did
         /// not succeed in the rounds it had.
         case notrun
+    }
+}
 
-        /// Whether the state counts as a failure of the run: red, not built or not run.
-        public var failed: Swift.Bool {
-            switch self {
-            case .green, .excepted: false
-            case .red, .notbuilt, .notrun: true
-            }
+extension Rule.Composition.Result.State {
+
+    /// Whether the state counts as a failure of the run: red, not built or not run.
+    public var failed: Swift.Bool {
+        switch self {
+        case .green, .excepted: false
+        case .red, .notbuilt, .notrun: true
         }
     }
 }

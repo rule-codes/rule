@@ -75,15 +75,16 @@ extension Rule.Source.Application {
                 digest: .init(actual.hex),
                 schema: .init(schema.token)
             )
-            let verdict: Rule.Source.Artifact.Verdict = if let reason = readReason ?? schema.reason {
-                .unmeasured([reason])
-            } else if measured == expected {
-                .clean
-            } else {
-                .findings([
-                    .init(code: "configuration-identity", detail: path)
-                ])
-            }
+            let verdict: Rule.Source.Artifact.Verdict =
+                if let reason = readReason ?? schema.reason {
+                    .unmeasured([reason])
+                } else if measured == expected {
+                    .clean
+                } else {
+                    .findings([
+                        .init(code: "configuration-identity", detail: path)
+                    ])
+                }
             artifacts.append(artifact)
             evidence.append(
                 .init(

@@ -9,9 +9,12 @@ extension Rule.Source.Policy {
         public init(_ identity: Swift.String) {
             self.identity = identity
         }
+    }
+}
 
-        public var sourceRoot: Swift.String {
-            "Sources/\(identity)/"
-        }
+extension Rule.Source.Policy.Standard {
+
+    public var sourceRoot: Swift.String {
+        "Sources/\(identity)/"
     }
 }

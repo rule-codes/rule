@@ -251,13 +251,14 @@ private func sourceLinterMeasurement(
         )
     }
 
-    let verdict: Rule_Model::Rule.Source.Measurement.Verdict = if !unmeasured.isEmpty {
-        .unmeasured(unmeasured)
-    } else if findings.isEmpty {
-        .clean
-    } else {
-        .findings(findings)
-    }
+    let verdict: Rule_Model::Rule.Source.Measurement.Verdict =
+        if !unmeasured.isEmpty {
+            .unmeasured(unmeasured)
+        } else if findings.isEmpty {
+            .clean
+        } else {
+            .findings(findings)
+        }
     return Rule_Model::Rule.Source.Measurement(
         engine: engine,
         subject: subject,

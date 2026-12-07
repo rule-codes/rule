@@ -1,6 +1,6 @@
-import Rule_Model
 import Lint
 import Linter_Rule_Test_Support
+import Rule_Model
 import SwiftParser
 import Testing
 

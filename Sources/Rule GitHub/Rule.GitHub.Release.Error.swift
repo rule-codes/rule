@@ -8,13 +8,16 @@ extension Rule.GitHub.Release {
         case status(path: Swift.String, status: Swift.Int)
         /// The API answered with a shape the operation cannot read.
         case malformed(Swift.String)
+    }
+}
 
-        public var description: Swift.String {
-            switch self {
-            case .transport(let error): error.description
-            case .status(let path, let status): "GET \(path) answered \(status)"
-            case .malformed(let message): message
-            }
+extension Rule.GitHub.Release.Error {
+
+    public var description: Swift.String {
+        switch self {
+        case .transport(let error): error.description
+        case .status(let path, let status): "GET \(path) answered \(status)"
+        case .malformed(let message): message
         }
     }
 }

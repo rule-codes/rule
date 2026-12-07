@@ -38,9 +38,6 @@ extension Rule.Repository.Policy {
             self.visibility = visibility
             self.ci = ci
         }
-
-        /// Whether the repository is public: it does not state `visibility: private`.
-        public var published: Swift.Bool { visibility != "private" }
     }
 }
 
@@ -95,4 +92,10 @@ extension Rule.Repository.Policy.Deviation {
         }
         return Self(metadata: Swift.String(decoding: bytes, as: Swift.UTF8.self))
     }
+}
+
+extension Rule.Repository.Policy.Deviation {
+
+    /// Whether the repository is public: it does not state `visibility: private`.
+    public var published: Swift.Bool { visibility != "private" }
 }

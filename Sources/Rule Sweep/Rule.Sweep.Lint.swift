@@ -57,12 +57,6 @@ extension Rule.Sweep {
                     return "\(Swift.String(measurement["engine"])): \(Swift.String(reason["code"])) \(Swift.String(reason["detail"]))"
                 } ?? ""
         }
-
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
-            lhs.findings.elementsEqual(rhs.findings) { $0 == $1 } && lhs.notes.elementsEqual(rhs.notes) { $0 == $1 }
-                && lhs.rules == rhs.rules && lhs.unmeasured == rhs.unmeasured && lhs.measurements == rhs.measurements
-                && lhs.reason == rhs.reason
-        }
     }
 }
 
@@ -79,16 +73,6 @@ extension Rule.Sweep.Lint {
             self.rule = rule
             self.severity = severity
             self.findings = findings
-        }
-
-        public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
-            lhs.tool == rhs.tool && lhs.rule == rhs.rule && lhs.severity == rhs.severity
-        }
-
-        public func hash(into hasher: inout Swift.Hasher) {
-            hasher.combine(tool)
-            hasher.combine(rule)
-            hasher.combine(severity)
         }
     }
 
@@ -167,5 +151,27 @@ extension Rule.Sweep.Lint {
     /// The line for a repository that could not be fetched.
     public static func unfetched(name: Swift.String, sha: Swift.String) -> JSON {
         .object([("name", .string(name)), ("sha", .string(sha)), ("measured", .bool(false)), ("detail", .string("not fetched"))])
+    }
+}
+
+extension Rule.Sweep.Lint {
+
+    public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        lhs.findings.elementsEqual(rhs.findings) { $0 == $1 } && lhs.notes.elementsEqual(rhs.notes) { $0 == $1 }
+            && lhs.rules == rhs.rules && lhs.unmeasured == rhs.unmeasured && lhs.measurements == rhs.measurements
+            && lhs.reason == rhs.reason
+    }
+}
+
+extension Rule.Sweep.Lint.Count {
+
+    public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+        lhs.tool == rhs.tool && lhs.rule == rhs.rule && lhs.severity == rhs.severity
+    }
+
+    public func hash(into hasher: inout Swift.Hasher) {
+        hasher.combine(tool)
+        hasher.combine(rule)
+        hasher.combine(severity)
     }
 }

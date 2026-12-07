@@ -16,28 +16,31 @@ extension Rule.CI.Canon {
     /// policy wider than the generated policy while still satisfying the old
     /// prefix comparison, so generation and validation now compare every byte.
     public struct Gitignore: Sendable, Equatable {
-        /// The line that closes the canonical half. Matched as a
-        /// substring, exactly as the retired pair matched it, so a file
-        /// with trailing content on the marker line is still recognised.
-        public static let terminator = "# ========== END CANONICAL =========="
 
         public let text: String
 
         public init(_ text: String) {
             self.text = text
         }
+    }
+}
 
-        /// Whether this is structurally a generated policy document.
-        public var isGenerated: Bool {
-            text.firstRange(of: Self.terminator) != nil
-        }
+extension Rule.CI.Canon.Gitignore {
+    /// The line that closes the canonical half. Matched as a
+    /// substring, exactly as the retired pair matched it, so a file
+    /// with trailing content on the marker line is still recognised.
+    public static let terminator = "# ========== END CANONICAL =========="
 
-        /// The bytes through the historical terminator. Kept only so a
-        /// diagnostic can distinguish pre-generated input from a generated
-        /// document with a forbidden tail.
-        public var generatedPrefix: String? {
-            guard let range = text.firstRange(of: Self.terminator) else { return nil }
-            return String(text[text.startIndex..<range.upperBound]) + "\n"
-        }
+    /// Whether this is structurally a generated policy document.
+    public var isGenerated: Bool {
+        text.firstRange(of: Self.terminator) != nil
+    }
+
+    /// The bytes through the historical terminator. Kept only so a
+    /// diagnostic can distinguish pre-generated input from a generated
+    /// document with a forbidden tail.
+    public var generatedPrefix: String? {
+        guard let range = text.firstRange(of: Self.terminator) else { return nil }
+        return String(text[text.startIndex..<range.upperBound]) + "\n"
     }
 }

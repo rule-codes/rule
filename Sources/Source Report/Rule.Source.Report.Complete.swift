@@ -259,13 +259,14 @@ extension Rule.Source.Report {
                     let engineCoverage = requirements.contains {
                         $0.artifacts.contains(artifact.path)
                     }
-                    let controlCoverage: Swift.Bool = if case .control(let control) = artifact.purpose {
-                        report.controlEvidence.contains {
-                            $0.identity == control.identity && $0.rule == control.predicate
+                    let controlCoverage: Swift.Bool =
+                        if case .control(let control) = artifact.purpose {
+                            report.controlEvidence.contains {
+                                $0.identity == control.identity && $0.rule == control.predicate
+                            }
+                        } else {
+                            false
                         }
-                    } else {
-                        false
-                    }
                     let requiredPredicateIDs = commitment.predicateRequirements
                         .filter {
                             $0.subject == subject.identity

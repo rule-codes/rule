@@ -5,10 +5,6 @@ extension Rule {
         case standards
         case compositions
         case control
-
-        public static func < (lhs: Self, rhs: Self) -> Swift.Bool {
-            lhs.rawValue < rhs.rawValue
-        }
     }
 }
 
@@ -38,5 +34,12 @@ extension Rule.Layer {
         case .standards: "standards"
         case .compositions, .control: "rule"
         }
+    }
+}
+
+extension Rule.Layer {
+
+    public static func < (lhs: Self, rhs: Self) -> Swift.Bool {
+        lhs.rawValue < rhs.rawValue
     }
 }
