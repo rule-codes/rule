@@ -1,7 +1,7 @@
 // swift-format-ignore-file
 // swiftlint:disable all
 
-import Rule_Model
+import Rule
 
 extension Rule.Source.Policy {
   /// The transitional SwiftLint policy retained until its final invariant

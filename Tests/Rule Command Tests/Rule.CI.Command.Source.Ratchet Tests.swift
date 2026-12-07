@@ -1,5 +1,4 @@
-import Rule_CI_Model
-import Rule_Model
+import Rule
 import Source_Report
 import Testing
 
@@ -45,7 +44,7 @@ extension Rule.CI.Command.Source.Ratchet {
 
         static func finding(_ rule: Swift.String, _ severity: Diagnostic.Severity) -> Rule.Source.Finding {
             Rule.Source.Finding(
-                rule: Rule.Source.Rule.ID(engine: Rule.Source.Engine.ID("swift-linter"), token: rule),
+                rule: Rule.Source.Check.ID(engine: Rule.Source.Engine.ID("swift-linter"), token: rule),
                 diagnostic: .init(
                     location: .init(fileID: "F.swift", filePath: "Sources/M/F.swift", line: 1, column: 1),
                     severity: severity,

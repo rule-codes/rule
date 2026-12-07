@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Repository.Policy.Prose {
     public enum Admitted {}

@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 public import Source_Profile
 
 extension Rule.Source.Policy.Asset {
@@ -7,7 +7,7 @@ extension Rule.Source.Policy.Asset {
         case releaseArchive(
             base: Swift.String,
             archive: Swift.String,
-            digest: Rule_Model::Rule.Source.Profile.Digest,
+            digest: Rule::Rule.Source.Profile.Digest,
             member: Swift.String
         )
         case xcode(

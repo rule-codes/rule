@@ -1,4 +1,4 @@
-import Rule_Model
+import Rule
 import Rule_Source_Workspace
 import Source_Measurement
 import Testing

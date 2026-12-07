@@ -6,7 +6,7 @@ extension Rule.Source.Repair {
 
 extension Rule.Source.Repair.Transaction {
 
-    public func apply(_ members: [Member]) -> Result<Void, Rule_Model::Rule.Source.Reason> {
+    public func apply(_ members: [Member]) -> Result<Void, Rule::Rule.Source.Reason> {
         guard !members.isEmpty else {
             return .failure(.init(code: "empty-transaction", detail: "no repair subjects"))
         }
@@ -64,7 +64,7 @@ extension Rule.Source.Repair.Transaction {
         return .success(())
     }
 
-    private func validate(_ member: Member) -> Rule_Model::Rule.Source.Reason? {
+    private func validate(_ member: Member) -> Rule::Rule.Source.Reason? {
         let plan = member.plan
         guard plan.subject == member.subject else {
             return .init(code: "stale-subject", detail: member.subject.identity)
@@ -85,7 +85,7 @@ extension Rule.Source.Repair.Transaction {
         _ operation: Rule.Source.Repair.Operation,
         files: Rule.Source.Repair.Disk,
         journal: inout [(files: Rule.Source.Repair.Disk, operation: Rule.Source.Repair.Operation)]
-    ) -> Result<Void, Rule_Model::Rule.Source.Reason> {
+    ) -> Result<Void, Rule::Rule.Source.Reason> {
         switch operation {
         case .rewrite(let path, let expected, let replacement):
             switch files.read(path) {
@@ -166,8 +166,8 @@ extension Rule.Source.Repair.Transaction {
 
     private func rollback(
         _ journal: [(files: Rule.Source.Repair.Disk, operation: Rule.Source.Repair.Operation)],
-        after reason: Rule_Model::Rule.Source.Reason
-    ) -> Result<Void, Rule_Model::Rule.Source.Reason> {
+        after reason: Rule::Rule.Source.Reason
+    ) -> Result<Void, Rule::Rule.Source.Reason> {
         var ignored: [(files: Rule.Source.Repair.Disk, operation: Rule.Source.Repair.Operation)] = []
         for entry in journal.reversed() {
             if case .failure(let rollback) = publish(
@@ -186,7 +186,7 @@ extension Rule.Source.Repair.Transaction {
         return .failure(reason)
     }
 
-    private func validate(_ operations: [Rule.Source.Repair.Operation]) -> Rule_Model::Rule.Source.Reason? {
+    private func validate(_ operations: [Rule.Source.Repair.Operation]) -> Rule::Rule.Source.Reason? {
         var paths: Set<Swift.String> = []
         for operation in operations {
             let affected: [Swift.String]

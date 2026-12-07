@@ -1,20 +1,19 @@
 public import Command
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 extension Rule.Application {
     /// `rule codes`: one typed subcommand per family verb, and nothing else. Every option, every validation, and every
     /// execution body lives with its family; this type only names the
     /// grammar's first token.
     public enum CLI: Sendable, Command::Command.`Protocol` {
-        case lint(Rule_Model::Rule.Application.Lint)
-        case ci(Rule_Model::Rule.CI.Command)
-        case shader(Rule_Model::Rule.Application.Shader)
-        case compose(Rule_Model::Rule.Application.Compose)
-        case rename(Rule_Model::Rule.Application.Rename)
-        case retire(Rule_Model::Rule.Application.Retire)
-        case allocations(Rule_Model::Rule.Application.Allocations)
-        case sweep(Rule_Model::Rule.Application.Sweep)
+        case lint(Rule::Rule.Application.Lint)
+        case ci(Rule::Rule.CI.Command)
+        case shader(Rule::Rule.Application.Shader)
+        case compose(Rule::Rule.Application.Compose)
+        case rename(Rule::Rule.Application.Rename)
+        case retire(Rule::Rule.Application.Retire)
+        case allocations(Rule::Rule.Application.Allocations)
+        case sweep(Rule::Rule.Application.Sweep)
     }
 }
 
@@ -82,7 +81,7 @@ extension Rule.Application.CLI {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
         switch self {
         case .lint(var command):
             try await command.run()

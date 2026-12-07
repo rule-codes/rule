@@ -1,6 +1,5 @@
 import GitHub
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 extension Rule.CI.Workflow.YAML {
     /// Plain-scalar resolution under **YAML 1.1**, matching PyYAML's

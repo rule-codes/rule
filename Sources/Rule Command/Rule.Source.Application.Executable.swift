@@ -2,7 +2,7 @@ import Environment
 import File_System
 import Kernel
 import Process
-import Rule_Model
+import Rule
 import Rule_Source
 
 extension Rule.Source.Application.Executable {

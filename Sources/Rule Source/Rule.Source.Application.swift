@@ -1,7 +1,7 @@
 public import File_System
 import JSON
 import Process
-public import Rule_Model
+public import Rule
 import Rule_Source_Profile
 import Rule_Source_Workspace
 import Source_Execution
@@ -21,11 +21,11 @@ extension Rule.Source {
     /// The executable source-quality capability. It deliberately has no build
     /// coordinator dependency: measuring source is independent of compiling it.
     public struct Application: Sendable {
-        public let process: Rule_Model::Rule.Source.Engine.Process
+        public let process: Rule::Rule.Source.Engine.Process
 
         /// An application whose engines run through `process`, for a caller
         /// that stands in for the tools.
-        init(process: Rule_Model::Rule.Source.Engine.Process) {
+        init(process: Rule::Rule.Source.Engine.Process) {
             self.process = process
         }
 
@@ -91,7 +91,7 @@ extension Rule.Source.Application {
     /// tree, and applied as one `Source.Repair.Transaction`, which changes
     /// every file or none.
     public func repair(
-        subject: Rule_Model::Rule.Source.Subject,
+        subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
         preparation: Rule.Source.Preparation
     ) async throws(Rule.Error) -> Rule.Source.Repaired {
@@ -102,7 +102,7 @@ extension Rule.Source.Application {
             throw .configuration("source preparation is stale: \(reason.code): \(reason.detail)")
         }
         let policy = Rule.Source.Policy.current
-        let format = Rule_Model::Rule.Source.Engine.ID("swift-format")
+        let format = Rule::Rule.Source.Engine.ID("swift-format")
         let profile = policy.profile(
             swiftFormat: (
                 executable: preparation.swiftFormatExecutable, tool: preparation.swiftFormatTool,
@@ -125,16 +125,16 @@ extension Rule.Source.Application {
         guard let engine = profile.engines.first(where: { $0.id == format }) else {
             throw .configuration("the repair profile has no swift-format engine")
         }
-        let driver = Rule_Model::Rule.Source.Engine.Driver.swiftFormat(process: process)
-        let execution: Rule_Model::Rule.Source.Execution
-        do throws(Rule_Model::Rule.Source.Execution.Error) {
+        let driver = Rule::Rule.Source.Engine.Driver.swiftFormat(process: process)
+        let execution: Rule::Rule.Source.Execution
+        do throws(Rule::Rule.Source.Execution.Error) {
             execution = try .init(drivers: [driver])
         } catch {
             throw .configuration("cannot register the swift-format engine: \(error)")
         }
 
         let measured = try Self.only(await execution.measure(subject, profile: profile, engines: [format]))
-        let findings: [Rule_Model::Rule.Source.Finding]
+        let findings: [Rule::Rule.Source.Finding]
         switch measured.verdict {
         case .clean, .notRequested: return .init(rewritten: [], declined: [])
         case .unmeasured(let reasons): throw .process("swift-format did not measure: \(Self.text(reasons))")
@@ -201,8 +201,8 @@ extension Rule.Source.Application {
             )
         }
 
-        let rule = Rule_Model::Rule.Source.Rule.ID(engine: format, token: "format")
-        let planned = Rule_Model::Rule.Source.Measurement(
+        let rule = Rule::Rule.Source.Check.ID(engine: format, token: "format")
+        let planned = Rule::Rule.Source.Measurement(
             engine: measured.engine,
             subject: measured.subject,
             activeRules: measured.activeRules,
@@ -232,12 +232,12 @@ extension Rule.Source.Application {
                 }
             )
         )
-        let sources = Rule_Model::Rule.Source.Files.digest(
+        let sources = Rule::Rule.Source.Files.digest(
             originals.map { path, contents in .init(path: path, contents: contents) }
         )
-        let plan: Rule_Model::Rule.Source.Repair.Plan
-        do throws(Rule_Model::Rule.Source.Reason) {
-            plan = try Rule_Model::Rule.Source.Repair.Staging(
+        let plan: Rule::Rule.Source.Repair.Plan
+        do throws(Rule::Rule.Source.Reason) {
+            plan = try Rule::Rule.Source.Repair.Staging(
                 subject: subject,
                 profile: profile.digest,
                 sources: sources,
@@ -251,7 +251,7 @@ extension Rule.Source.Application {
         guard plan.refusals.isEmpty else {
             throw .process("source repair refused: \(Self.text(plan.refusals.map(\.reason)))")
         }
-        let applied = Rule_Model::Rule.Source.Repair.Transaction().apply([
+        let applied = Rule::Rule.Source.Repair.Transaction().apply([
             .init(plan: plan, subject: subject.binding, profile: profile.digest, sources: sources, files: files)
         ])
         if case .failure(let reason) = applied {
@@ -271,10 +271,10 @@ extension Rule.Source.Application {
     private static func measure(
         _ contents: [Swift.String: [Swift.UInt8]],
         in scratch: File.Directory,
-        as subject: Rule_Model::Rule.Source.Subject,
-        profile: Rule_Model::Rule.Source.Profile,
-        execution: Rule_Model::Rule.Source.Execution
-    ) async throws(Rule.Error) -> Rule_Model::Rule.Source.Measurement {
+        as subject: Rule::Rule.Source.Subject,
+        profile: Rule::Rule.Source.Profile,
+        execution: Rule::Rule.Source.Execution
+    ) async throws(Rule.Error) -> Rule::Rule.Source.Measurement {
         do throws(Either<Kernel.Thread.Pool.Error, File.System.Delete.Error>) {
             if scratch.stat.exists { try await scratch.delete.recursive(on: .shared) }
         } catch { throw .filesystem("cannot clear \(scratch): \(error)") }
@@ -284,7 +284,7 @@ extension Rule.Source.Application {
                 throw .filesystem("cannot stage \(path): \(reason.detail)")
             }
         }
-        let copy = Rule_Model::Rule.Source.Subject(
+        let copy = Rule::Rule.Source.Subject(
             identity: subject.identity,
             root: scratch.description,
             artifacts: subject.artifacts.map { artifact in
@@ -312,18 +312,18 @@ extension Rule.Source.Application {
     /// `measurement`, made of a copy of `subject` under `scratch`, with every
     /// path named under the subject's own root.
     static func relocated(
-        _ measurement: Rule_Model::Rule.Source.Measurement,
+        _ measurement: Rule::Rule.Source.Measurement,
         from scratch: Swift.String,
-        to subject: Rule_Model::Rule.Source.Subject
-    ) -> Rule_Model::Rule.Source.Measurement {
+        to subject: Rule::Rule.Source.Subject
+    ) -> Rule::Rule.Source.Measurement {
         let from = scratch.hasSuffix("/") ? scratch : scratch + "/"
         let to = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
         func moved(_ path: Swift.String) -> Swift.String {
             path.hasPrefix(from) ? to + path.dropFirst(from.count) : path
         }
-        func moved(_ finding: Rule_Model::Rule.Source.Finding) -> Rule_Model::Rule.Source.Finding {
+        func moved(_ finding: Rule::Rule.Source.Finding) -> Rule::Rule.Source.Finding {
             let location = finding.diagnostic.location
-            let repair: Rule_Model::Rule.Source.Repair.Capability =
+            let repair: Rule::Rule.Source.Repair.Capability =
                 if case .unavailable(let reason) = finding.repair {
                     .unavailable(.init(code: reason.code, detail: moved(reason.detail)))
                 } else {
@@ -345,7 +345,7 @@ extension Rule.Source.Application {
                 repair: repair
             )
         }
-        let verdict: Rule_Model::Rule.Source.Measurement.Verdict =
+        let verdict: Rule::Rule.Source.Measurement.Verdict =
             if case .findings(let findings) = measurement.verdict {
                 .findings(findings.map(moved))
             } else {
@@ -362,7 +362,7 @@ extension Rule.Source.Application {
             },
             suppressions: measurement.suppressions.map(moved),
             repairs: measurement.repairs.map { evidence in
-                let disposition: Rule_Model::Rule.Source.Repair.Evidence.Disposition =
+                let disposition: Rule::Rule.Source.Repair.Evidence.Disposition =
                     if case .refused(let reason) = evidence.disposition {
                         .refused(.init(code: reason.code, detail: moved(reason.detail)))
                     } else {
@@ -378,7 +378,7 @@ extension Rule.Source.Application {
     /// The files under `prefix` that `measurement` has a finding in, relative
     /// to it.
     private static func unrepaired(
-        in measurement: Rule_Model::Rule.Source.Measurement,
+        in measurement: Rule::Rule.Source.Measurement,
         prefix: Swift.String
     ) -> Swift.Set<Swift.String> {
         guard case .findings(let findings) = measurement.verdict else { return [] }
@@ -391,22 +391,22 @@ extension Rule.Source.Application {
     }
 
     private static func only(
-        _ measurements: [Rule_Model::Rule.Source.Measurement]
-    ) throws(Rule.Error) -> Rule_Model::Rule.Source.Measurement {
+        _ measurements: [Rule::Rule.Source.Measurement]
+    ) throws(Rule.Error) -> Rule::Rule.Source.Measurement {
         guard measurements.count == 1, let measurement = measurements.first else {
             throw .process("swift-format returned \(measurements.count) measurements, expected one")
         }
         return measurement
     }
 
-    private static func text(_ reasons: [Rule_Model::Rule.Source.Reason]) -> Swift.String {
+    private static func text(_ reasons: [Rule::Rule.Source.Reason]) -> Swift.String {
         reasons.map { "\($0.code): \($0.detail)" }.joined(separator: "; ")
     }
 
     /// The files under `root`, by path relative to it, as `Source.Repair`
     /// reads and writes them.
-    static func files(root: Swift.String) -> Rule_Model::Rule.Source.Repair.Disk {
-        @Sendable func file(_ path: Swift.String) -> Result<File, Rule_Model::Rule.Source.Reason> {
+    static func files(root: Swift.String) -> Rule::Rule.Source.Repair.Disk {
+        @Sendable func file(_ path: Swift.String) -> Result<File, Rule::Rule.Source.Reason> {
             guard !path.isEmpty, !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else {
                 return .failure(.init(code: "path-escape", detail: path))
             }
@@ -416,7 +416,7 @@ extension Rule.Source.Application {
                 return .failure(.init(code: "invalid-path", detail: path))
             }
         }
-        @Sendable func write(_ path: Swift.String, _ contents: [Swift.UInt8]) -> Result<Void, Rule_Model::Rule.Source.Reason> {
+        @Sendable func write(_ path: Swift.String, _ contents: [Swift.UInt8]) -> Result<Void, Rule::Rule.Source.Reason> {
             switch file(path) {
             case .failure(let reason): return .failure(reason)
 
@@ -533,7 +533,7 @@ extension Rule.Source.Application {
     /// the lint of `measure` and no copy of it. A runner published before it
     /// could print them refuses the request, and that is an error here.
     public func rules(
-        subject: Rule_Model::Rule.Source.Subject,
+        subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
         kind: Rule.Source.Kind? = nil,
         preparation: Rule.Source.Preparation
@@ -718,7 +718,7 @@ extension Rule.Source.Application {
     /// token). swift-linter does not read them, so its measurement and its
     /// requirement leave them out. A file that cannot be read is not counted
     /// as generated: the linter then reads it or the measurement fails.
-    public static func generated(in subject: Rule_Model::Rule.Source.Subject) -> Swift.Set<Swift.String> {
+    public static func generated(in subject: Rule::Rule.Source.Subject) -> Swift.Set<Swift.String> {
         var generated: Swift.Set<Swift.String> = []
         for path in subject.paths(of: .swift) {
             let absolute =
@@ -736,7 +736,7 @@ extension Rule.Source.Application {
                     return result
                 }
             } catch { continue }
-            if Rule_Model::Rule.Source.Subject.isGenerated(bytes) { generated.insert(path) }
+            if Rule::Rule.Source.Subject.isGenerated(bytes) { generated.insert(path) }
         }
         return generated
     }
@@ -755,13 +755,13 @@ extension Rule.Source.Application {
     }
 
     public func measure(
-        subject: Rule_Model::Rule.Source.Subject,
+        subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
-        engines: Set<Rule_Model::Rule.Source.Engine.ID>? = nil,
+        engines: Set<Rule::Rule.Source.Engine.ID>? = nil,
         jobs: Swift.Int? = nil,
         preparation: Rule.Source.Preparation
-    ) async throws(Rule.Error) -> Rule_Model::Rule.Source.Report {
-        let scope: Rule_Model::Rule.Source.Report.Scope = engines == nil ? .workspace : .partial
+    ) async throws(Rule.Error) -> Rule::Rule.Source.Report {
+        let scope: Rule::Rule.Source.Report.Scope = engines == nil ? .workspace : .partial
         guard preparation.binding == .package(subject.binding) else {
             return Self.unmeasuredReport(
                 scope: scope,
@@ -779,20 +779,20 @@ extension Rule.Source.Application {
     }
 
     private func measure(
-        entries: [(bundle: Rule.Source.Bundle, subject: Rule_Model::Rule.Source.Subject)],
-        scope: Rule_Model::Rule.Source.Report.Scope,
-        engines: Set<Rule_Model::Rule.Source.Engine.ID>?,
+        entries: [(bundle: Rule.Source.Bundle, subject: Rule::Rule.Source.Subject)],
+        scope: Rule::Rule.Source.Report.Scope,
+        engines: Set<Rule::Rule.Source.Engine.ID>?,
         jobs: Swift.Int?,
-        references: [Rule_Model::Rule.Source.Reason],
+        references: [Rule::Rule.Source.Reason],
         preparation: Rule.Source.Preparation
-    ) async throws(Rule.Error) -> Rule_Model::Rule.Source.Report {
+    ) async throws(Rule.Error) -> Rule::Rule.Source.Report {
         let policy = Rule.Source.Policy.current
         if let reason = Self.staleness(of: preparation) {
             return Self.unmeasuredReport(scope: scope, reason: reason)
         }
 
-        let execution: Rule_Model::Rule.Source.Execution
-        do throws(Rule_Model::Rule.Source.Execution.Error) {
+        let execution: Rule::Rule.Source.Execution
+        do throws(Rule::Rule.Source.Execution.Error) {
             execution = try .init(process: process, generated: { Self.generated(in: $0) })
         } catch {
             throw .configuration("cannot register source engines: \(error)")
@@ -800,13 +800,13 @@ extension Rule.Source.Application {
         var subjects = entries.map(\.subject)
         let configuration = try Self.configuration(policy: policy, preparation: preparation)
         subjects.append(configuration.subject)
-        var requirements: [Rule_Model::Rule.Source.Report.Commitment.Requirement] = []
+        var requirements: [Rule::Rule.Source.Report.Commitment.Requirement] = []
         for entry in entries {
             let bundle = entry.bundle
             let artifacts = entry.subject.governed.paths(of: .swift)
             let linted = entry.subject.governed.linted(generated: Self.generated(in: entry.subject))
             for engine in policy.requiredEngines where engines?.contains(engine) ?? true {
-                let rules: [Rule_Model::Rule.Source.Rule.ID]
+                let rules: [Rule::Rule.Source.Check.ID]
                 switch engine.token {
                 case "swift-format":
                     rules = [.init(engine: engine, token: "format")]
@@ -830,7 +830,7 @@ extension Rule.Source.Application {
                 )
             }
         }
-        let measuredBySubject: [[Rule_Model::Rule.Source.Measurement]] = await Async.Fanout(
+        let measuredBySubject: [[Rule::Rule.Source.Measurement]] = await Async.Fanout(
             jobs: jobs ?? 1
         ).map(entries) { entry in
             let subject = entry.subject
@@ -909,7 +909,7 @@ extension Rule.Source.Application {
                         )
                     }
                 }
-            let current: Rule_Model::Rule.Source.Subject
+            let current: Rule::Rule.Source.Subject
             do throws(Rule.Error) {
                 current = try Rule.Source.Workspace.subject(
                     identity: subject.identity,
@@ -953,14 +953,14 @@ extension Rule.Source.Application {
         let profileBytes = preparation.profiles.keys.sorted()
             .compactMap { preparation.profiles[$0]?.hex }
             .joined(separator: ":").utf8.map(Byte.init(_:))
-        let digest = Rule_Model::Rule.Source.Profile.Digest(NIST.FIPS.`180`.`4`.SHA256.digest(profileBytes).hex)
+        let digest = Rule::Rule.Source.Profile.Digest(NIST.FIPS.`180`.`4`.SHA256.digest(profileBytes).hex)
         return .init(
             scope: scope,
             profile: digest,
             commitment: .init(
                 subjects: subjects,
                 engines: policy.requiredEngines.map {
-                    let controlPolicy: Rule_Model::Rule.Source.Report.Commitment.Engine.Controls =
+                    let controlPolicy: Rule::Rule.Source.Report.Commitment.Engine.Controls =
                         switch $0.token {
                         case "swift-format", "swiftlint":
                             .transitionalExternal
@@ -1014,7 +1014,7 @@ extension Rule.Source.Application {
     /// it before running any engine.
     public static func staleness(
         of preparation: Rule.Source.Preparation
-    ) -> Rule_Model::Rule.Source.Reason? {
+    ) -> Rule::Rule.Source.Reason? {
         let policy = Rule.Source.Policy.current
         guard preparation.policyRevision == policy.revision else {
             return .init(code: "stale-profile", detail: preparation.policyRevision)
@@ -1048,9 +1048,9 @@ extension Rule.Source.Application {
     }
 
     private static func unmeasuredReport(
-        scope: Rule_Model::Rule.Source.Report.Scope,
-        reason: Rule_Model::Rule.Source.Reason
-    ) -> Rule_Model::Rule.Source.Report {
+        scope: Rule::Rule.Source.Report.Scope,
+        reason: Rule::Rule.Source.Reason
+    ) -> Rule::Rule.Source.Report {
         .init(
             scope: scope,
             profile: .init("stale"),

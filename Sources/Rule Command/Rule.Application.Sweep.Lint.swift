@@ -5,7 +5,7 @@ import JSON
 import Package_Manager
 import Process
 import Rule_Composition
-public import Rule_Model
+public import Rule
 import Rule_Repository_Policy
 import Rule_Sweep
 
@@ -49,8 +49,8 @@ extension Rule.Application.Sweep.Lint {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
-        do throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             try await lint()
         } catch {
             Console.Output.error("rule codes sweep lint: \(error)\n")
@@ -58,7 +58,7 @@ extension Rule.Application.Sweep.Lint {
         }
     }
 
-    private func lint() async throws(Rule_Model::Rule.Error) {
+    private func lint() async throws(Rule::Rule.Error) {
         let work = try Rule.Application.Sweep.Part.absolute(self.work)
         let shards = try Rule.Application.Sweep.read("\(work)/lint.json")["shards"].array ?? []
         guard shard >= 1, shard <= shards.count else { throw .configuration("lint.json has no shard \(shard)") }
@@ -75,21 +75,21 @@ extension Rule.Application.Sweep.Lint {
         let started = Swift.ContinuousClock.now
         for name in names {
             let sha = heads[name] ?? ""
-            do throws(Rule_Model::Rule.Error) {
+            do throws(Rule::Rule.Error) {
                 try await Rule.Application.Sweep.fetch(name, at: sha, into: fleet)
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
-                lines += Rule_Model::Rule.Sweep.Lint.unfetched(name: name, sha: sha).serialize() + "\n"
+                lines += Rule::Rule.Sweep.Lint.unfetched(name: name, sha: sha).serialize() + "\n"
                 try Rule.Application.Compose.write(lines, at: out)
                 continue
             }
             let root = "\(fleet)/\(name)"
             let repository = "\(Rule.organization)/\(name)"
-            if Rule_Model::Rule.Repository.Policy.Deviation.read(root: root).ci == "per-issue" {
+            if Rule::Rule.Repository.Policy.Deviation.read(root: root).ci == "per-issue" {
                 let package = try await Self.run([rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root])
                 try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).package.txt")
                 let detail = "excepted: its metadata states ci: per-issue, reproducers its own workflow runs one by one"
-                let line = Rule_Model::Rule.Sweep.Lint.excepted(
+                let line = Rule::Rule.Sweep.Lint.excepted(
                     name: name,
                     sha: sha,
                     detail: detail,
@@ -113,7 +113,7 @@ extension Rule.Application.Sweep.Lint {
             let seconds = Swift.Int((Swift.ContinuousClock.now - t0).components.seconds)
             var report: JSON = .null
             do { report = try JSON.parse(source.out) } catch {}
-            let lint = Rule_Model::Rule.Sweep.Lint(report: report)
+            let lint = Rule::Rule.Sweep.Lint(report: report)
             let line = lint.line(
                 name: name,
                 sha: sha,
@@ -138,8 +138,8 @@ extension Rule.Application.Sweep.Lint {
 
     /// Runs a program and gives its exit code (128 and the signal when a signal ended it) and what it wrote on each
     /// stream.
-    static func run(_ program: [Swift.String]) async throws(Rule_Model::Rule.Error) -> (code: Swift.Int, out: Swift.String, err: Swift.String) {
-        try await Rule.Application.Compose.blocking { () throws(Rule_Model::Rule.Error) in
+    static func run(_ program: [Swift.String]) async throws(Rule::Rule.Error) -> (code: Swift.Int, out: Swift.String, err: Swift.String) {
+        try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
             let output: Process.Output
             do throws(Process.Error) {
                 output = try Process.Spawn.run(

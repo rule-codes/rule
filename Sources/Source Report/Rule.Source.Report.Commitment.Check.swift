@@ -1,16 +1,16 @@
 extension Rule.Source.Report.Commitment {
-    public struct Rule: Equatable, Sendable, JSON.Serializable {
-        public let id: Rule_Model::Rule.Source.Rule.ID
+    public struct Check: Equatable, Sendable, JSON.Serializable {
+        public let id: Rule::Rule.Source.Check.ID
         public let controls: [Swift.String]
 
-        public init(id: Rule_Model::Rule.Source.Rule.ID, controls: [Swift.String]) {
+        public init(id: Rule::Rule.Source.Check.ID, controls: [Swift.String]) {
             self.id = id
             self.controls = controls.sorted()
         }
     }
 }
 
-extension Rule.Source.Report.Commitment.Rule {
+extension Rule.Source.Report.Commitment.Check {
 
     public static func serialize(_ value: Self) -> JSON {
         ["id": value.id.json, "controls": value.controls.json]
@@ -21,7 +21,7 @@ extension Rule.Source.Report.Commitment.Rule {
             let id = object["id"], let controls = object["controls"]
         else { throw .typeMismatch(expected: "rule commitment", got: "other") }
         return try .init(
-            id: Rule_Model::Rule.Source.Rule.ID(json: id),
+            id: Rule::Rule.Source.Check.ID(json: id),
             controls: [Swift.String](json: controls)
         )
     }

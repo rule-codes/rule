@@ -1,16 +1,16 @@
 import Command
-import Rule_Model
+import Rule
 import Testing
 
 @testable import Rule_Command
 
 /// Parses one argv through the `rule` router, exactly as its `main.swift` does.
-private func rule(_ argv: [Swift.String]) throws(Command.Error) -> Rule.Application.Rule {
-    try Command.parse(Rule.Application.Rule.self, from: argv, initial: .codes(.lint(.init())))
+private func rule(_ argv: [Swift.String]) throws(Command.Error) -> Rule.Application.Program {
+    try Command.parse(Rule.Application.Program.self, from: argv, initial: .codes(.lint(.init())))
 }
 
 @Suite
-struct `Rule.Application.Rule Tests` {
+struct `Rule.Application.Program Tests` {
     @Test
     func `rule codes ci forwards its arguments`() throws {
         guard case .codes(.ci(let command)) = try rule(["codes", "ci", "--", "package", "validate", "--repository", "rule-codes/buffer"]) else {

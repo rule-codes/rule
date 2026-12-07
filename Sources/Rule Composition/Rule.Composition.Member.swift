@@ -1,6 +1,6 @@
 public import File_System
 public import Package_Manager
-public import Rule_Model
+public import Rule
 
 extension Rule.Composition {
     /// A package of the composition: a checkout and what its manifest declares.

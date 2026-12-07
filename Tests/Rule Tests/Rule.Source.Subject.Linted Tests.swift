@@ -1,4 +1,4 @@
-import Rule_Model
+import Rule
 import Rule_Source
 import Source_Linter
 import Source_Measurement
@@ -74,7 +74,7 @@ private func report(files: [Swift.String], rule: Swift.String) -> Swift.String {
 @Test
 func `a generated file the linter did not read is not a file mismatch`() {
     let engine = Rule.Source.Engine.ID("swift-linter")
-    let rule = Rule.Source.Rule.ID(engine: engine, token: "comment in source")
+    let rule = Rule.Source.Check.ID(engine: engine, token: "comment in source")
     let subject = subject(["Package.swift", "Sources/A/A.swift", "Sources/A/Policy.swift"])
     let output = report(files: ["/repo/Package.swift", "/repo/Sources/A/A.swift"], rule: rule.token)
 

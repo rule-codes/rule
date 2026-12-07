@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Catalog {
     /// What a runner is asked to print after `--catalog`: the rules of a baked bundle, for one kind of file or all.

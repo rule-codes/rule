@@ -1,19 +1,19 @@
 extension Rule.Source.Artifact {
     public struct Evidence: Sendable {
         public let subject: Swift.String
-        public let artifact: Rule_Model::Rule.Source.Artifact
-        public let predicate: Rule_Model::Rule.Source.Rule.ID
-        public let actual: Rule_Model::Rule.Source.Artifact.Identity
-        public let expected: Rule_Model::Rule.Source.Artifact.Identity
-        public let verdict: Rule_Model::Rule.Source.Artifact.Verdict
+        public let artifact: Rule::Rule.Source.Artifact
+        public let predicate: Rule::Rule.Source.Check.ID
+        public let actual: Rule::Rule.Source.Artifact.Identity
+        public let expected: Rule::Rule.Source.Artifact.Identity
+        public let verdict: Rule::Rule.Source.Artifact.Verdict
 
         public init(
             subject: Swift.String,
-            artifact: Rule_Model::Rule.Source.Artifact,
-            predicate: Rule_Model::Rule.Source.Rule.ID,
-            actual: Rule_Model::Rule.Source.Artifact.Identity,
-            expected: Rule_Model::Rule.Source.Artifact.Identity,
-            verdict: Rule_Model::Rule.Source.Artifact.Verdict
+            artifact: Rule::Rule.Source.Artifact,
+            predicate: Rule::Rule.Source.Check.ID,
+            actual: Rule::Rule.Source.Artifact.Identity,
+            expected: Rule::Rule.Source.Artifact.Identity,
+            verdict: Rule::Rule.Source.Artifact.Verdict
         ) {
             self.subject = subject
             self.artifact = artifact
@@ -53,11 +53,11 @@ extension Rule.Source.Artifact.Evidence: JSON.Serializable {
         }
         return try Self(
             subject: Swift.String(json: required("subject")),
-            artifact: Rule_Model::Rule.Source.Artifact(json: required("artifact")),
-            predicate: Rule_Model::Rule.Source.Rule.ID(json: required("predicate")),
-            actual: Rule_Model::Rule.Source.Artifact.Identity(json: required("actual")),
-            expected: Rule_Model::Rule.Source.Artifact.Identity(json: required("expected")),
-            verdict: Rule_Model::Rule.Source.Artifact.Verdict(json: required("verdict"))
+            artifact: Rule::Rule.Source.Artifact(json: required("artifact")),
+            predicate: Rule::Rule.Source.Check.ID(json: required("predicate")),
+            actual: Rule::Rule.Source.Artifact.Identity(json: required("actual")),
+            expected: Rule::Rule.Source.Artifact.Identity(json: required("expected")),
+            verdict: Rule::Rule.Source.Artifact.Verdict(json: required("verdict"))
         )
     }
 }

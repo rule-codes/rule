@@ -1,5 +1,4 @@
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 import struct Swift.String
 import Byte
 import File_System

@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// What a target declares about its types, read from all its files: its generic types, its protocols with

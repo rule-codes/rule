@@ -1,6 +1,6 @@
 import Lint
 import Linter_Rule_Test_Support
-import Rule_Model
+import Rule
 import Testing
 
 @testable import Rule_Linter_Rule_Manifest
@@ -23,7 +23,7 @@ extension `Lint.Rule Tests`.`markdown file Tests`.Unit {
     @Test
     func `every markdown file but the root readme is stray, in path order`() {
         let documents: Swift::Set<Swift::String> = ["README.md", "Docs/Diagnostics.md", "Docs/Agent Sessions.md"]
-        #expect(Rule_Model::Rule.Markdown.stray(documents) == ["Docs/Agent Sessions.md", "Docs/Diagnostics.md"])
+        #expect(Rule::Rule.Markdown.stray(documents) == ["Docs/Agent Sessions.md", "Docs/Diagnostics.md"])
     }
 
     @Test
@@ -32,13 +32,13 @@ extension `Lint.Rule Tests`.`markdown file Tests`.Unit {
             "README.md", "example-app/README.md", "example-server/README.md", "example-film/README.md",
             "example-server/CHANGELOG.md", "example-app/Sources/App/README.md",
         ]
-        let stray = Rule_Model::Rule.Markdown.stray(documents, packages: ["example-app", "example-server"])
+        let stray = Rule::Rule.Markdown.stray(documents, packages: ["example-app", "example-server"])
         #expect(stray == ["example-app/Sources/App/README.md", "example-film/README.md", "example-server/CHANGELOG.md"])
     }
 
     @Test
     func `agent instructions and change logs are stray at the root`() {
         let documents: Swift::Set<Swift::String> = ["README.md", "LICENSE.md", "CLAUDE.md", "AGENTS.md", "CHANGELOG.md"]
-        #expect(Rule_Model::Rule.Markdown.stray(documents) == ["AGENTS.md", "CHANGELOG.md", "CLAUDE.md"])
+        #expect(Rule::Rule.Markdown.stray(documents) == ["AGENTS.md", "CHANGELOG.md", "CLAUDE.md"])
     }
 }

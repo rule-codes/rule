@@ -1,5 +1,5 @@
 import File_System
-import Rule_Model
+import Rule
 import Rule_Source_Policy
 import Rule_Source_Profile
 import Source_Measurement
@@ -76,10 +76,10 @@ private func measuredSourceSubject(identity: Swift.String) -> Rule.Source.Subjec
 private func configurationReport(
     configuration: (subject: Rule.Source.Subject, evidence: [Rule.Source.Artifact.Evidence]),
     measured: [Rule.Source.Subject]
-) -> Rule_Model::Rule.Source.Report {
+) -> Rule::Rule.Source.Report {
     let policy = Rule.Source.Policy.current
-    let format = Rule.Source.Rule.ID(engine: .init("swift-format"), token: "format")
-    let requirements: [Rule_Model::Rule.Source.Report.Commitment.Requirement] = measured.map {
+    let format = Rule.Source.Check.ID(engine: .init("swift-format"), token: "format")
+    let requirements: [Rule::Rule.Source.Report.Commitment.Requirement] = measured.map {
         .init(
             subject: $0.identity,
             engine: format.engine,
@@ -102,7 +102,7 @@ private func configurationReport(
         )
     }
     let subjects = measured + [configuration.subject]
-    let commitment = Rule_Model::Rule.Source.Report.Commitment(
+    let commitment = Rule::Rule.Source.Report.Commitment(
         subjects: subjects,
         engines: [
             .init(id: format.engine, artifactKinds: [.swift], controlPolicy: .transitionalExternal),
@@ -175,9 +175,9 @@ func `Package scope source report with generated configuration is complete and c
     )
 
     #expect(throws: Never.self) {
-        try Rule_Model::Rule.Source.Report.Complete(report, expected: report.commitment)
+        try Rule::Rule.Source.Report.Complete(report, expected: report.commitment)
     }
-    #expect(Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment) == .clean)
+    #expect(Rule::Rule.Source.Report.Status(report, expected: report.commitment) == .clean)
 }
 
 @Test
@@ -199,9 +199,9 @@ func `Workspace scope source report with a control row and generated configurati
     )
 
     #expect(throws: Never.self) {
-        try Rule_Model::Rule.Source.Report.Complete(report, expected: report.commitment)
+        try Rule::Rule.Source.Report.Complete(report, expected: report.commitment)
     }
-    #expect(Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment) == .clean)
+    #expect(Rule::Rule.Source.Report.Status(report, expected: report.commitment) == .clean)
 }
 
 @Test
@@ -251,8 +251,8 @@ func `Source report whose generated configuration names an absent owner is unmea
         measured: [measuredSourceSubject(identity: "swift-institute/swift-example@revision")]
     )
 
-    #expect(throws: Rule_Model::Rule.Source.Report.Complete.Error.self) {
-        try Rule_Model::Rule.Source.Report.Complete(report, expected: report.commitment)
+    #expect(throws: Rule::Rule.Source.Report.Complete.Error.self) {
+        try Rule::Rule.Source.Report.Complete(report, expected: report.commitment)
     }
-    #expect(Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment) == .unmeasured)
+    #expect(Rule::Rule.Source.Report.Status(report, expected: report.commitment) == .unmeasured)
 }

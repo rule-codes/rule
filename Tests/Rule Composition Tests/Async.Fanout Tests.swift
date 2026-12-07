@@ -1,5 +1,5 @@
 import Async_Fanout
-import Rule_Model
+import Rule
 import Testing
 
 enum `Async.Fanout Tests` {}

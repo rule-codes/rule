@@ -1,6 +1,5 @@
 import GitHub
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 extension Rule.CI.Workflow.YAML {
     /// Renders a node as canonical JSON: key-sorted, no insignificant

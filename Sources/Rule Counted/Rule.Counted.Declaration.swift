@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// A public declaration a counted call can be written for, read from a library target's source.

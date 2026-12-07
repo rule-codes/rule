@@ -1,9 +1,9 @@
 extension Rule.Source.Artifact {
     public struct Identity: Hashable, Sendable, JSON.Serializable {
-        public let digest: Rule_Model::Rule.Source.Artifact.Digest
-        public let schema: Rule_Model::Rule.Source.Artifact.Schema
+        public let digest: Rule::Rule.Source.Artifact.Digest
+        public let schema: Rule::Rule.Source.Artifact.Schema
 
-        public init(digest: Rule_Model::Rule.Source.Artifact.Digest, schema: Rule_Model::Rule.Source.Artifact.Schema) {
+        public init(digest: Rule::Rule.Source.Artifact.Digest, schema: Rule::Rule.Source.Artifact.Schema) {
             self.digest = digest
             self.schema = schema
         }
@@ -21,8 +21,8 @@ extension Rule.Source.Artifact.Identity {
             let digest = object["digest"], let schema = object["schema"]
         else { throw .typeMismatch(expected: "artifact identity", got: "other") }
         return try .init(
-            digest: Rule_Model::Rule.Source.Artifact.Digest(json: digest),
-            schema: Rule_Model::Rule.Source.Artifact.Schema(json: schema)
+            digest: Rule::Rule.Source.Artifact.Digest(json: digest),
+            schema: Rule::Rule.Source.Artifact.Schema(json: schema)
         )
     }
 }

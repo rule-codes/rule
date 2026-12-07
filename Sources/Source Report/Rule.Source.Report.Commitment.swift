@@ -1,19 +1,19 @@
 extension Rule.Source.Report {
     public struct Commitment: Equatable, Sendable, JSON.Serializable {
-        public let subjects: [Rule_Model::Rule.Source.Subject]
+        public let subjects: [Rule::Rule.Source.Subject]
         public let engines: [Engine]
-        public let rules: [Rule]
+        public let rules: [Check]
         public let requirements: [Requirement]
         public let predicates: [Predicate]
-        public let predicateRequirements: [PredicateRequirement]
+        public let predicateRequirements: [Predicate.Requirement]
 
         public init(
-            subjects: [Rule_Model::Rule.Source.Subject],
+            subjects: [Rule::Rule.Source.Subject],
             engines: [Engine],
-            rules: [Rule],
+            rules: [Check],
             requirements: [Requirement],
             predicates: [Predicate],
-            predicateRequirements: [PredicateRequirement]
+            predicateRequirements: [Predicate.Requirement]
         ) {
             self.subjects = subjects.sorted { $0.identity < $1.identity }
             self.engines = engines.sorted { $0.id.token < $1.id.token }
@@ -63,12 +63,12 @@ extension Rule.Source.Report.Commitment {
             return value
         }
         return try Self(
-            subjects: [Rule_Model::Rule.Source.Subject](json: required("subjects")),
+            subjects: [Rule::Rule.Source.Subject](json: required("subjects")),
             engines: [Engine](json: required("engines")),
-            rules: [Rule](json: required("rules")),
+            rules: [Check](json: required("rules")),
             requirements: [Requirement](json: required("requirements")),
             predicates: [Predicate](json: required("predicates")),
-            predicateRequirements: [PredicateRequirement](
+            predicateRequirements: [Predicate.Requirement](
                 json: required("predicateRequirements")
             )
         )

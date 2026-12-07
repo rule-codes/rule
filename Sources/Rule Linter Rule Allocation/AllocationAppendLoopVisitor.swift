@@ -1,12 +1,12 @@
 public import Lint
-public import Rule_Model
+public import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `append loop without reserve` = Lint.Rule.`append loop without reserve`(in: nil)
 
     public static func `append loop without reserve`(
-        in repository: Rule_Model::Rule.Repository.Coordinate?
+        in repository: Rule::Rule.Repository.Coordinate?
     ) -> Lint.Rule {
         .allocation(
             id: "append loop without reserve",

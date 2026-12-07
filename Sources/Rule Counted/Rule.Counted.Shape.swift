@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// A generic type the package declares: its own generic parameters, in order, and what its declaration requires

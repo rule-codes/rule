@@ -1,7 +1,7 @@
 import File_System
 import JSON
 import Package_Manager
-import Rule_Model
+import Rule
 import Testing
 
 @testable import Rule_Composition

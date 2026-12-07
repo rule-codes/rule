@@ -1,6 +1,6 @@
 public import JSON
 public import Package_Manager
-public import Rule_Model
+public import Rule
 
 extension Rule.Composition {
     /// What a run of the composition found for one member: one line of JSON in `results.jsonl`.

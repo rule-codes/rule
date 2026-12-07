@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// A type the package says conforms to protocols: in its declaration or in an extension, with what the

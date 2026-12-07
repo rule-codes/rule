@@ -1,12 +1,12 @@
 public import Lint
-public import Rule_Model
+public import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `sort then extreme` = Lint.Rule.`sort then extreme`(in: nil)
 
     public static func `sort then extreme`(
-        in repository: Rule_Model::Rule.Repository.Coordinate?
+        in repository: Rule::Rule.Repository.Coordinate?
     ) -> Lint.Rule {
         .allocation(
             id: "sort then extreme",

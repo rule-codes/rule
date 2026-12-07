@@ -1,11 +1,11 @@
 extension Rule.Source.Report.Commitment {
     public struct Predicate: Equatable, Sendable, JSON.Serializable {
-        public let id: Rule_Model::Rule.Source.Rule.ID
-        public let artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind]
+        public let id: Rule::Rule.Source.Check.ID
+        public let artifactKinds: [Rule::Rule.Source.Artifact.Kind]
 
         public init(
-            id: Rule_Model::Rule.Source.Rule.ID,
-            artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind]
+            id: Rule::Rule.Source.Check.ID,
+            artifactKinds: [Rule::Rule.Source.Artifact.Kind]
         ) {
             self.id = id
             self.artifactKinds = artifactKinds.sorted()
@@ -31,8 +31,8 @@ extension Rule.Source.Report.Commitment.Predicate {
             throw .missingKey("artifactKinds")
         }
         return try Self(
-            id: Rule_Model::Rule.Source.Rule.ID(json: id),
-            artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind](json: artifactKinds)
+            id: Rule::Rule.Source.Check.ID(json: id),
+            artifactKinds: [Rule::Rule.Source.Artifact.Kind](json: artifactKinds)
         )
     }
 }

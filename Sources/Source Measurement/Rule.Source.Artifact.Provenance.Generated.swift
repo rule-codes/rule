@@ -1,15 +1,15 @@
 extension Rule.Source.Artifact.Provenance {
     public struct Generated: Hashable, Sendable {
-        public let owner: Rule_Model::Rule.Source.Artifact.Provenance.Owner
+        public let owner: Rule::Rule.Source.Artifact.Provenance.Owner
         public let input: Swift.String
         public let revision: Swift.String
-        public let digest: Rule_Model::Rule.Source.Artifact.Digest
+        public let digest: Rule::Rule.Source.Artifact.Digest
 
         public init(
-            owner: Rule_Model::Rule.Source.Artifact.Provenance.Owner,
+            owner: Rule::Rule.Source.Artifact.Provenance.Owner,
             input: Swift.String,
             revision: Swift.String,
-            digest: Rule_Model::Rule.Source.Artifact.Digest
+            digest: Rule::Rule.Source.Artifact.Digest
         ) {
             self.owner = owner
             self.input = input
@@ -36,10 +36,10 @@ extension Rule.Source.Artifact.Provenance.Generated: JSON.Serializable {
             let revision = object["revision"], let digest = object["digest"]
         else { throw .typeMismatch(expected: "generated provenance", got: "other") }
         return try .init(
-            owner: Rule_Model::Rule.Source.Artifact.Provenance.Owner(json: owner),
+            owner: Rule::Rule.Source.Artifact.Provenance.Owner(json: owner),
             input: Swift.String(json: input),
             revision: Swift.String(json: revision),
-            digest: Rule_Model::Rule.Source.Artifact.Digest(json: digest)
+            digest: Rule::Rule.Source.Artifact.Digest(json: digest)
         )
     }
 }

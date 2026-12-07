@@ -5,8 +5,7 @@ import File_System
 import GitHub
 import JSON
 import Process
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 import Rule_Repository_Policy
 import Rule_Source
 import Rule_Source_Policy
@@ -83,12 +82,12 @@ extension Rule.CI.Command.Source {
     }
 
     static func summary(
-        _ report: Rule_Model::Rule.Source.Report,
+        _ report: Rule::Rule.Source.Report,
         exitCode: Swift::Int32,
         limit: Swift::Int = 50
     ) -> [Swift::String] {
         var lines: [Swift::String] = []
-        switch Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment) {
+        switch Rule::Rule.Source.Report.Status(report, expected: report.commitment) {
         case .clean:
             lines.append("rule codes ci source: clean (exit \(exitCode))")
 
@@ -97,8 +96,8 @@ extension Rule.CI.Command.Source {
 
         case .unmeasured:
             lines.append("rule codes ci source: UNMEASURED, the report is incomplete (exit \(exitCode))")
-            do throws(Rule_Model::Rule.Source.Report.Complete.Error) {
-                _ = try Rule_Model::Rule.Source.Report.Complete(report, expected: report.commitment)
+            do throws(Rule::Rule.Source.Report.Complete.Error) {
+                _ = try Rule::Rule.Source.Report.Complete(report, expected: report.commitment)
             } catch {
                 lines.append("unmeasured: incomplete report: \(error)")
             }
@@ -301,13 +300,13 @@ extension Rule.CI.Command.Source {
             preparation: preparation
         )
         let bytes = measured.json.serialize(keys: true ? .sorted : .preserved)
-        let report: Rule_Model::Rule.Source.Report
+        let report: Rule::Rule.Source.Report
         do throws(JSON.Error) {
             report = try .init(jsonString: bytes)
         } catch {
             throw .configuration("source report serialization did not parse: \(error)")
         }
-        let status = Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment)
+        let status = Rule::Rule.Source.Report.Status(report, expected: report.commitment)
         var ratchet: (failing: [Swift.String], notes: [Swift.String]) = ([], [])
         if status != .unmeasured {
             let measurer = Rule.Source.Application.measurer(of: preparation, bundle: bundle)

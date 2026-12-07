@@ -5,7 +5,7 @@ import Git
 import JSON
 import Process
 import Rule_Composition
-public import Rule_Model
+public import Rule
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
@@ -79,8 +79,8 @@ extension Rule.Application.Sweep.Package {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
-        do throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             guard ["windows", "embedded"].contains(platform) else { throw .configuration("<platform> is windows or embedded, not \(platform)") }
             var run = try Run(self)
             try await run.go()

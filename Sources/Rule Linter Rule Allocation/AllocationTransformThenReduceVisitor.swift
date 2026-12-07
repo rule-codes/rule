@@ -1,12 +1,12 @@
 public import Lint
-public import Rule_Model
+public import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `transform then reduce` = Lint.Rule.`transform then reduce`(in: nil)
 
     public static func `transform then reduce`(
-        in repository: Rule_Model::Rule.Repository.Coordinate?
+        in repository: Rule::Rule.Repository.Coordinate?
     ) -> Lint.Rule {
         .allocation(
             id: "transform then reduce",

@@ -1,6 +1,6 @@
 import Command
 import File_System
-import Rule_Model
+import Rule
 import Rule_Source
 import Testing
 
@@ -81,7 +81,7 @@ func `lint --fix names each file it wrote, made, moved or removed, then each fil
     let lines = Rule.Application.Lint.lines(
         Rule.Source.Repaired(
             rewritten: ["Sources/A.swift"],
-            created: ["Sources/B.swift"],
+            added: ["Sources/B.swift"],
             deleted: ["Sources/C.swift"],
             moved: [.init(from: "Sources/D.swift", to: "Sources/E.swift")],
             declined: [.init(file: "Sources/F.swift", reason: "no repair")]

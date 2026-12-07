@@ -1,11 +1,11 @@
 import Rule_Counted
-public import Rule_Model
+public import Rule
 
 extension Rule.Application.Allocations {
     /// One library target's counted calls while `--count` builds and runs them.
     struct Counting {
-        let library: Rule_Model::Rule.Counted.Manifest.Library
-        var plan: Rule_Model::Rule.Counted.Plan
+        let library: Rule::Rule.Counted.Manifest.Library
+        var plan: Rule::Rule.Counted.Plan
         /// The public calls the target declares: its functions, initializers and computed properties.
         let declared: Swift.Int
         /// The hand-written counted calls under Tests/Allocations/<target>, by path.
@@ -28,11 +28,11 @@ extension Rule.Application.Allocations.Counting {
     var module: Swift.String { Swift.String(library.target.map { $0.isLetter || $0.isNumber ? $0 : "_" }) }
 
     var file: Swift.String {
-        let test = Rule_Model::Rule.Counted.Scratch.test(library.target)
+        let test = Rule::Rule.Counted.Scratch.test(library.target)
         return "Tests/\(test)/\(test).swift"
     }
 
-    var suite: Rule_Model::Rule.Counted.Suite {
+    var suite: Rule::Rule.Counted.Suite {
         .init(module: module, imports: imports, plan: plan)
     }
 

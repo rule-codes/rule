@@ -5,7 +5,7 @@ import JSON
 import Package_Manager
 import Process
 import Rule_Composition
-public import Rule_Model
+public import Rule
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
@@ -49,8 +49,8 @@ extension Rule.Application.Sweep.Checks {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
-        do throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             try await check()
         } catch {
             Console.Output.error("rule codes sweep checks: \(error)\n")
@@ -58,7 +58,7 @@ extension Rule.Application.Sweep.Checks {
         }
     }
 
-    private func check() async throws(Rule_Model::Rule.Error) {
+    private func check() async throws(Rule::Rule.Error) {
         let work = try Rule.Application.Sweep.Part.absolute(self.work)
         let shards = try Rule.Application.Sweep.read("\(work)/checks.json")["shards"].array ?? []
         guard shard >= 1, shard <= shards.count else { throw .configuration("checks.json has no shard \(shard)") }
@@ -77,11 +77,11 @@ extension Rule.Application.Sweep.Checks {
         let started = Swift.ContinuousClock.now
         for name in names {
             let sha = heads[name] ?? ""
-            do throws(Rule_Model::Rule.Error) {
+            do throws(Rule::Rule.Error) {
                 try await Rule.Application.Sweep.fetch(name, at: sha, into: fleet)
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
-                let lines = Rule_Model::Rule.Sweep.Checks.notrun(name: name, sha: sha, detail: "not fetched")
+                let lines = Rule::Rule.Sweep.Checks.notrun(name: name, sha: sha, detail: "not fetched")
                 allocations += lines.allocations.serialize() + "\n"
                 validate += lines.validate.serialize() + "\n"
                 try Rule.Application.Compose.write(allocations, at: allocationsFile)
@@ -98,8 +98,8 @@ extension Rule.Application.Sweep.Checks {
                 in: root
             )
             try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).validate.txt")
-            let counted = Rule_Model::Rule.Sweep.Checks.allocations(name: name, sha: sha, status: count.code, output: count.out, error: count.err)
-            let validated = Rule_Model::Rule.Sweep.Checks.validate(name: name, sha: sha, status: package.code, output: package.out + package.err)
+            let counted = Rule::Rule.Sweep.Checks.allocations(name: name, sha: sha, status: count.code, output: count.out, error: count.err)
+            let validated = Rule::Rule.Sweep.Checks.validate(name: name, sha: sha, status: package.code, output: package.out + package.err)
             allocations += counted.serialize() + "\n"
             validate += validated.serialize() + "\n"
             try Rule.Application.Compose.write(allocations, at: allocationsFile)
@@ -116,9 +116,9 @@ extension Rule.Application.Sweep.Checks {
     static func run(
         _ program: [Swift.String],
         in directory: Swift.String
-    ) async throws(Rule_Model::Rule.Error) -> (code: Swift.Int, out: Swift.String, err: Swift.String) {
+    ) async throws(Rule::Rule.Error) -> (code: Swift.Int, out: Swift.String, err: Swift.String) {
         let path = try Rule.Application.Compose.path(directory)
-        return try await Rule.Application.Compose.blocking { () throws(Rule_Model::Rule.Error) in
+        return try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
             let output: Process.Output
             do throws(Process.Error) {
                 output = try Process.Spawn.run(

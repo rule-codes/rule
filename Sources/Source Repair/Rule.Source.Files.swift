@@ -3,7 +3,7 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Files {
-    public static func digest(_ files: [Rule_Model::Rule.Source.Repair.Staged.File]) -> Digest {
+    public static func digest(_ files: [Rule::Rule.Source.Repair.Staged.File]) -> Digest {
         var bytes: [Byte] = []
         for file in files.sorted(by: { $0.path < $1.path }) {
             bytes.append(contentsOf: file.path.utf8.map(Byte.init(_:)))

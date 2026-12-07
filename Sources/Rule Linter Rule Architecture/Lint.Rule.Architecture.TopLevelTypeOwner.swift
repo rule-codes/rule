@@ -1,13 +1,13 @@
 public import Lint
 internal import Package
 internal import Rule_Linter_Rule_Manifest
-public import Rule_Model
+public import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `top level type owner` = Lint.Rule.`top level type owner`(in: nil)
 
-    public static func `top level type owner`(in repository: Rule_Model::Rule.Repository.Coordinate?) -> Lint.Rule {
+    public static func `top level type owner`(in repository: Rule::Rule.Repository.Coordinate?) -> Lint.Rule {
         Lint.Rule(
             id: "top level type owner",
             default: .warning,
@@ -34,7 +34,7 @@ extension Lint.Rule {
 }
 
 private func architectureTopLevelTypeOwnerControls(
-    in repository: Rule_Model::Rule.Repository.Coordinate?
+    in repository: Rule::Rule.Repository.Coordinate?
 ) -> [Lint.Rule.Control] {
     let name = repository?.name ?? "swift-package"
     let root = "/workspace/\(name)"

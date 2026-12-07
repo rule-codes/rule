@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 import Standard_Library_Extensions
 import SwiftParser
 import SwiftSyntax

@@ -7,8 +7,7 @@ import Git
 import GitHub
 import JSON
 import Process
-import Rule_CI_Model
-public import Rule_Model
+public import Rule
 import Rule_Repository_Policy
 import Rule_Source
 import Rule_Source_Policy
@@ -99,9 +98,9 @@ extension Rule.Application.Lint {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
-        do throws(Rule_Model::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             code = try await outcome()
         } catch {
             Console.Output.error("rule codes lint: \(error)\n")
@@ -112,7 +111,7 @@ extension Rule.Application.Lint {
 
     /// Lints the package in the current directory, prints the lines and
     /// returns the exit status.
-    private func outcome() async throws(Rule_Model::Rule.Error) -> Swift.Int32 {
+    private func outcome() async throws(Rule::Rule.Error) -> Swift.Int32 {
         let selected = try Self.selection(rules: rules, kind: kind, fix: fix, report: report)
         let root: File.Path
         do throws(File.System.Canonical.Error) {
@@ -134,22 +133,22 @@ extension Rule.Application.Lint {
         } catch {
             throw .repository("cannot read the Git checkout at \(root): \(error)")
         }
-        guard let repository = Rule_Model::Rule.Source.Workspace.repository(remote: remote) else {
+        guard let repository = Rule::Rule.Source.Workspace.repository(remote: remote) else {
             throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
         }
-        let deviation = Rule_Model::Rule.Repository.Policy.Deviation.read(root: "\(root)")
-        let stated = Rule_Model::Rule.Layer(name: deviation.layer)
-        let bundle = try Rule_Model::Rule.Source.Application.bundle(
-            Rule_Model::Rule.Repository.Coordinate.bundle(of: repository, layer: stated, kind: deviation.kind)
+        let deviation = Rule::Rule.Repository.Policy.Deviation.read(root: "\(root)")
+        let stated = Rule::Rule.Layer(name: deviation.layer)
+        let bundle = try Rule::Rule.Source.Application.bundle(
+            Rule::Rule.Repository.Coordinate.bundle(of: repository, layer: stated, kind: deviation.kind)
         )
         let identity = "\(repository)@\(revision)"
-        let tools = Rule_Model::Rule.Source.Application.tools(
+        let tools = Rule::Rule.Source.Application.tools(
             cache: Environment.read("XDG_CACHE_HOME"),
             home: Environment.read("HOME")
         )
-        let application = Rule_Model::Rule.Source.Application()
-        var subject = try Rule_Model::Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
-        let linter = try Rule_Model::Rule.Source.Application.Executable.running()
+        let application = Rule::Rule.Source.Application()
+        var subject = try Rule::Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
+        let linter = try Rule::Rule.Source.Application.Executable.running()
         var preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
         if rules {
             let listed = try await application.rules(
@@ -200,7 +199,7 @@ extension Rule.Application.Lint {
             preparation: preparation
         )
         let bytes = measured.json.serialize(keys: true ? .sorted : .preserved)
-        let parsed: Rule_Model::Rule.Source.Report
+        let parsed: Rule::Rule.Source.Report
         do throws(JSON.Error) {
             parsed = try .init(jsonString: bytes)
         } catch {
@@ -220,11 +219,11 @@ extension Rule.Application.Lint {
             }
         }
         var overruns: [Swift.String] = []
-        if Rule_Model::Rule.Source.Report.Status(parsed, expected: parsed.commitment) != .unmeasured {
-            let measurer = Rule_Model::Rule.Source.Application.measurer(of: preparation, bundle: bundle)
-            let counts = Rule_Model::Rule.CI.Command.Source.Ratchet.counts(parsed)
+        if Rule::Rule.Source.Report.Status(parsed, expected: parsed.commitment) != .unmeasured {
+            let measurer = Rule::Rule.Source.Application.measurer(of: preparation, bundle: bundle)
+            let counts = Rule::Rule.CI.Command.Source.Ratchet.counts(parsed)
             if !uncommitted && !fix {
-                Rule_Model::Rule.CI.Command.Source.Record.keep(
+                Rule::Rule.CI.Command.Source.Record.keep(
                     counts,
                     of: repository,
                     at: revision,
@@ -232,8 +231,8 @@ extension Rule.Application.Lint {
                     in: tools
                 )
             }
-            do throws(Rule_Model::Rule.Error) {
-                let ratchet = try await Rule_Model::Rule.CI.Command.Source.Baseline.overruns(
+            do throws(Rule::Rule.Error) {
+                let ratchet = try await Rule::Rule.CI.Command.Source.Baseline.overruns(
                     repository: repository,
                     revision: revision,
                     counts: counts,
@@ -249,8 +248,8 @@ extension Rule.Application.Lint {
                 lines.append("ratchet: nothing was compared: \(error)")
             }
         }
-        let code = Rule_Model::Rule.CI.Command.Source.Policy.strict.code(
-            status: Rule_Model::Rule.Source.Report.Status(parsed, expected: parsed.commitment),
+        let code = Rule::Rule.CI.Command.Source.Policy.strict.code(
+            status: Rule::Rule.Source.Report.Status(parsed, expected: parsed.commitment),
             errors: parsed.errors || !overruns.isEmpty
         )
         lines += Self.lines(
@@ -272,7 +271,7 @@ extension Rule.Application.Lint {
         kind: Swift.String,
         fix: Swift.Bool,
         report: Swift.String
-    ) throws(Rule_Model::Rule.Error) -> Rule_Model::Rule.Source.Kind? {
+    ) throws(Rule::Rule.Error) -> Rule::Rule.Source.Kind? {
         guard rules else {
             guard kind.isEmpty else { throw .configuration("--kind goes with --rules") }
             return nil
@@ -281,8 +280,8 @@ extension Rule.Application.Lint {
             throw .configuration("--rules lints nothing, so it takes neither --fix nor --report")
         }
         guard !kind.isEmpty else { return nil }
-        guard let selected = Rule_Model::Rule.Source.Kind(rawValue: kind) else {
-            let kinds = Rule_Model::Rule.Source.Kind.allCases.map { "\($0)" }.joined(separator: ", ")
+        guard let selected = Rule::Rule.Source.Kind(rawValue: kind) else {
+            let kinds = Rule::Rule.Source.Kind.allCases.map { "\($0)" }.joined(separator: ", ")
             throw .configuration("--kind \(kind) is no kind of file; it is one of \(kinds)")
         }
         return selected
@@ -293,7 +292,7 @@ extension Rule.Application.Lint {
     /// file it left as it was, with the reason.
     static func lines(_ repaired: Rule.Source.Repaired) -> [Swift.String] {
         repaired.rewritten.map { "fixed: \($0)" }
-            + repaired.created.map { "fixed: \($0) (new file)" }
+            + repaired.added.map { "fixed: \($0) (new file)" }
             + repaired.moved.map { "fixed: \($0.from) -> \($0.to)" }
             + repaired.deleted.map { "fixed: \($0) (removed, its text is in another file)" }
             + repaired.declined.map { "not fixed: \($0.file): \($0.reason)" }
@@ -304,15 +303,15 @@ extension Rule.Application.Lint {
     /// `root`, warnings and notes before errors so the errors end the list;
     /// then each rule over its limit; then the outcome.
     static func lines(
-        _ report: Rule_Model::Rule.Source.Report,
+        _ report: Rule::Rule.Source.Report,
         root: Swift.String,
         overruns: [Swift.String],
         subject: Swift.String,
         exitCode: Swift.Int32
     ) -> [Swift.String] {
-        let status = Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment)
+        let status = Rule::Rule.Source.Report.Status(report, expected: report.commitment)
         if case .unmeasured = status {
-            return Rule_Model::Rule.CI.Command.Source.summary(report, exitCode: exitCode, limit: .max)
+            return Rule::Rule.CI.Command.Source.summary(report, exitCode: exitCode, limit: .max)
                 .map { $0.replacing("rule codes ci source:", with: "rule codes lint: \(subject):", maxReplacements: 1) }
         }
         let prefix = root.hasSuffix("/") ? root : root + "/"

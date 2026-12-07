@@ -1,6 +1,5 @@
 import GitHub
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 import struct Swift.String
 
@@ -28,7 +27,7 @@ extension Rule.CI.Validation {
     /// whole process and the registry is a plain array.
     public protocol Validator: Sendable {
         /// The rule identifiers this validator answers for.
-        var rules: [Rule] { get }
+        var rules: [Code] { get }
 
         /// Every violation this validator finds in the subject.
         func findings(in subject: Subject) throws(Defect) -> [Finding]

@@ -1,13 +1,13 @@
 public import Lint
 internal import Package
 internal import Rule_Linter_Rule_Manifest
-public import Rule_Model
+public import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `cross package type splice` = Lint.Rule.`cross package type splice`(in: nil)
 
-    public static func `cross package type splice`(in repository: Rule_Model::Rule.Repository.Coordinate?) -> Lint.Rule {
+    public static func `cross package type splice`(in repository: Rule::Rule.Repository.Coordinate?) -> Lint.Rule {
         Lint.Rule(
             id: "cross package type splice",
             default: .warning,
@@ -55,7 +55,7 @@ private let architectureSpliceCapabilities: Swift::Set<Swift::String> = [
 ]
 
 private func architectureCrossPackageTypeSpliceControls(
-    in repository: Rule_Model::Rule.Repository.Coordinate?
+    in repository: Rule::Rule.Repository.Coordinate?
 ) -> [Lint.Rule.Control] {
     guard let repository else {
         return [
@@ -152,7 +152,7 @@ internal func architecturePackageWords(of name: Package.Name) -> [Swift::String]
 /// and Issues#119 for `html`). A root named the same is already the package's own (`lettermint`, `yaml`).
 internal func architectureCompositionNamespace(
     _ path: [Swift::String],
-    repository: Rule_Model::Rule.Repository.Coordinate
+    repository: Rule::Rule.Repository.Coordinate
 ) -> Swift::Bool {
     guard repository.layer == .compositions, path.count >= 2 else { return false }
     let packageKey = Package.Concept(Package.Name(_unchecked: repository.name)).text
@@ -166,7 +166,7 @@ internal func architectureCompositionNamespace(
 
 private func architectureSpliceNamed(
     path: [Swift::String],
-    repository: Rule_Model::Rule.Repository.Coordinate
+    repository: Rule::Rule.Repository.Coordinate
 ) -> Swift::Bool {
     let packageKey = Package.Concept(Package.Name(_unchecked: repository.name)).text
     for index in path.indices {
@@ -179,7 +179,7 @@ private func architectureSpliceNamed(
 
 private func architectureSpliceOwns(
     root: Swift::String,
-    repository: Rule_Model::Rule.Repository.Coordinate
+    repository: Rule::Rule.Repository.Coordinate
 ) -> Swift::Bool {
     let rootKey = Package.Concept(type: [root]).text
     let name = Package.Name(_unchecked: repository.name)
@@ -266,7 +266,7 @@ internal final class ArchitectureCrossPackageTypeSpliceVisitor: SyntaxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    let repository: Rule_Model::Rule.Repository.Coordinate
+    let repository: Rule::Rule.Repository.Coordinate
     var declaredTopLevelTypes: Swift::Set<Swift::String> = []
     var matches: [Diagnostic.Record] = []
 
@@ -274,7 +274,7 @@ internal final class ArchitectureCrossPackageTypeSpliceVisitor: SyntaxVisitor {
         source: Source.File,
         severity: Diagnostic.Severity,
         converter: SourceLocationConverter,
-        repository: Rule_Model::Rule.Repository.Coordinate,
+        repository: Rule::Rule.Repository.Coordinate,
         packageRoots: Swift::Set<Swift::String>
     ) {
         self.source = source

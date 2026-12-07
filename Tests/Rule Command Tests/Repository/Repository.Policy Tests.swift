@@ -1,6 +1,6 @@
 import FIPS_180_4
 import Rule_Command
-public import Rule_Model
+public import Rule
 import Rule_Repository_Policy
 import Testing
 
@@ -14,7 +14,7 @@ extension Rule.Repository.Policy {
 
             #expect(fixtures.count == 9)
             for fixture in fixtures {
-                let state = fixture.pvr.flatMap(Rule.Repository.Policy.VulnerabilityReporting.init(rawValue:))
+                let state = fixture.pvr.flatMap(Rule.Repository.Policy.Reporting.init(rawValue:))
                 let decision = Rule.Repository.Policy.decision(
                     for: fixture.repository,
                     manifestKind: fixture.manifestKind,

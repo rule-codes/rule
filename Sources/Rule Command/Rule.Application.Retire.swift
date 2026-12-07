@@ -2,7 +2,7 @@ public import Command
 import Console
 import File_System
 import Process
-public import Rule_Model
+public import Rule
 import Rule_Rename
 
 extension Rule.Application {
@@ -66,9 +66,9 @@ extension Rule.Application.Retire {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
-        do throws(Rule_Model::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             code = try outcome()
         } catch {
             Console.Output.error("rule codes retire: \(error)\n")
@@ -77,8 +77,8 @@ extension Rule.Application.Retire {
         Process.Exit.normal(code)
     }
 
-    private func outcome() throws(Rule_Model::Rule.Error) -> Swift.Int32 {
-        typealias Rename = Rule_Model::Rule.Application.Rename
+    private func outcome() throws(Rule::Rule.Error) -> Swift.Int32 {
+        typealias Rename = Rule::Rule.Application.Rename
         var done: Swift.Set<Swift.String> = []
         for file in renamed {
             for line in try Rename.text(at: try Rename.resolved(file)).split(separator: "\n") where line.hasPrefix("renamed ") {
@@ -86,11 +86,11 @@ extension Rule.Application.Retire {
                 if let place { done.insert(place) }
             }
         }
-        var used: Swift.Set<Rule_Model::Rule.Rename.Forwarder.Key> = []
+        var used: Swift.Set<Rule::Rule.Rename.Forwarder.Key> = []
         for log in logs {
-            for site in Rule_Model::Rule.Rename.Site.all(in: try Rename.text(at: try Rename.resolved(log))) {
-                var path = site.path
-                do { path = "\(try Rename.resolved(site.path))" } catch {}
+            for site in Rule::Rule.Rename.Site.all(in: try Rename.text(at: try Rename.resolved(log))) {
+                var path = "\(site.path)"
+                do { path = "\(try Rename.resolved(path))" } catch {}
                 guard !done.contains("\(path):\(site.line):\(site.column)") else { continue }
                 used.insert(.init(site))
             }
@@ -105,7 +105,7 @@ extension Rule.Application.Retire {
                 let path = "\(root)/\(relative)"
                 let before = try Rename.text(at: try Rename.path(path))
                 guard before.contains("deprecated") else { continue }
-                let retirement = Rule_Model::Rule.Rename.retire(before, keeping: used)
+                let retirement = Rule::Rule.Rename.retire(before, keeping: used)
                 for forwarder in retirement.deleted { print("deleted \(path):\(forwarder.line): \(forwarder.name)") }
                 for forwarder in retirement.kept { print("kept \(path):\(forwarder.line): \(forwarder.name), still used") }
                 deleted += retirement.deleted.count

@@ -1,6 +1,5 @@
 public import GitHub
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 import Tagged
 
 import struct Swift.String
@@ -67,7 +66,7 @@ extension Rule.CI.Validation {
         /// prefix. A non-matching directory is not a skip — it was never
         /// selected.
         public func ruleDirectories(matching prefix: String = "") throws(Defect) -> [String] {
-            guard let names = Rule_Model::Rule.CI.Validation.names(at: root) else {
+            guard let names = Rule::Rule.CI.Validation.names(at: root) else {
                 throw Defect.unreadableSubject(root: root)
             }
             return
@@ -86,7 +85,7 @@ extension Rule.CI.Validation {
             for expectation in Expectation.allCases.sorted(by: { $0.directory < $1.directory }) {
                 let path = "\(root)/\(directory)/\(expectation.directory)"
                 guard isDirectory(path) else { continue }
-                let names = (Rule_Model::Rule.CI.Validation.names(at: path)) ?? []
+                let names = (Rule::Rule.CI.Validation.names(at: path)) ?? []
                 for name in names.sorted() where isDirectory("\(path)/\(name)") {
                     scenarios.append(
                         Scenario(
@@ -102,7 +101,7 @@ extension Rule.CI.Validation {
         }
 
         private func isDirectory(_ path: String) -> Bool {
-            Rule_Model::Rule.CI.Validation.isDirectory(path)
+            Rule::Rule.CI.Validation.isDirectory(path)
         }
     }
 }

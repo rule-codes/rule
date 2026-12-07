@@ -1,6 +1,6 @@
 internal import Byte
 internal import FIPS_180_4
-public import Rule_Model
+public import Rule
 public import Source_Profile
 
 extension Rule.Source.Policy {
@@ -9,7 +9,7 @@ extension Rule.Source.Policy {
         // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
         public let path: Swift.String
         public let contents: Swift.String
-        public let digest: Rule_Model::Rule.Source.Profile.Digest
+        public let digest: Rule::Rule.Source.Profile.Digest
         public let schema: Swift.String
 
         // swift-linter:disable:next raw concept

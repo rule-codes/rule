@@ -1,16 +1,16 @@
-extension Rule.Source.Rule {
+extension Rule.Source.Check {
     public struct ID: Hashable, Sendable, JSON.Serializable {
-        public let engine: Rule_Model::Rule.Source.Engine.ID
+        public let engine: Rule::Rule.Source.Engine.ID
         public let token: Swift.String
 
-        public init(engine: Rule_Model::Rule.Source.Engine.ID, token: Swift.String) {
+        public init(engine: Rule::Rule.Source.Engine.ID, token: Swift.String) {
             self.engine = engine
             self.token = token
         }
     }
 }
 
-extension Rule.Source.Rule.ID {
+extension Rule.Source.Check.ID {
 
     public static func serialize(_ value: Self) -> JSON {
         ["engine": value.engine.json, "token": value.token.json]
@@ -26,7 +26,7 @@ extension Rule.Source.Rule.ID {
         guard let engine = object["engine"] else { throw .missingKey("engine") }
         guard let token = object["token"] else { throw .missingKey("token") }
         return try Self(
-            engine: Rule_Model::Rule.Source.Engine.ID(json: engine),
+            engine: Rule::Rule.Source.Engine.ID(json: engine),
             token: Swift.String(json: token)
         )
     }

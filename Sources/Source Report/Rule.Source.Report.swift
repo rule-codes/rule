@@ -8,7 +8,7 @@ extension Rule.Source {
         public let references: [Reason]
         public let measurements: [Measurement]
         public let artifactEvidence: [Artifact.Evidence]
-        public let controlEvidence: [Rule.Control.Evidence]
+        public let controlEvidence: [Rule.Source.Check.Control.Evidence]
 
         public init(
             scope: Scope,
@@ -18,7 +18,7 @@ extension Rule.Source {
             references: [Reason],
             measurements: [Measurement],
             artifactEvidence: [Artifact.Evidence],
-            controlEvidence: [Rule.Control.Evidence]
+            controlEvidence: [Rule.Source.Check.Control.Evidence]
         ) {
             self.scope = scope
             self.profile = profile
@@ -161,7 +161,7 @@ extension Rule.Source.Report {
             references: [Rule.Source.Reason](json: required("references")),
             measurements: [Rule.Source.Measurement](json: required("measurements")),
             artifactEvidence: [Rule.Source.Artifact.Evidence](json: required("artifactEvidence")),
-            controlEvidence: [Rule.Source.Rule.Control.Evidence](json: required("controlEvidence"))
+            controlEvidence: [Rule.Source.Check.Control.Evidence](json: required("controlEvidence"))
         )
     }
 }

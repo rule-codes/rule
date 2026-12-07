@@ -20,7 +20,7 @@ extension Rule.Source.Subject: JSON.Serializable {
         return try Self(
             identity: Swift.String(json: identity),
             root: Swift.String(json: root),
-            artifacts: [Rule_Model::Rule.Source.Artifact](json: artifacts)
+            artifacts: [Rule::Rule.Source.Artifact](json: artifacts)
         )
     }
 }

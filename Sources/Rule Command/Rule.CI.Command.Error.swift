@@ -1,5 +1,4 @@
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 extension Rule.CI.Command {
     /// Every way the CI command family refuses, preserving the refusing

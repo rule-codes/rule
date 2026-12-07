@@ -2,8 +2,7 @@ import Byte
 import FIPS_180_4
 import File_System
 import GitHub
-import Rule_CI_Model
-import Rule_Model
+import Rule
 
 extension Rule.CI.Command.Source {
     /// The ratchet's counts of commits that were measured before, kept in

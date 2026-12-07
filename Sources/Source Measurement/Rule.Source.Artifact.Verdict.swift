@@ -1,8 +1,8 @@
 extension Rule.Source.Artifact {
     public enum Verdict: Sendable, JSON.Serializable {
         case clean
-        case findings([Rule_Model::Rule.Source.Reason])
-        case unmeasured([Rule_Model::Rule.Source.Reason])
+        case findings([Rule::Rule.Source.Reason])
+        case unmeasured([Rule::Rule.Source.Reason])
     }
 }
 
@@ -41,7 +41,7 @@ extension Rule.Source.Artifact.Verdict {
                 throw .typeMismatch(expected: "artifact findings keys", got: "foreign keys")
             }
             guard let reasons = object["reasons"] else { throw .missingKey("reasons") }
-            let decoded = try [Rule_Model::Rule.Source.Reason](json: reasons)
+            let decoded = try [Rule::Rule.Source.Reason](json: reasons)
             guard !decoded.isEmpty else {
                 throw .typeMismatch(expected: "nonempty reasons", got: "empty")
             }
@@ -52,7 +52,7 @@ extension Rule.Source.Artifact.Verdict {
                 throw .typeMismatch(expected: "artifact unmeasured keys", got: "foreign keys")
             }
             guard let reasons = object["reasons"] else { throw .missingKey("reasons") }
-            let decoded = try [Rule_Model::Rule.Source.Reason](json: reasons)
+            let decoded = try [Rule::Rule.Source.Reason](json: reasons)
             guard !decoded.isEmpty else {
                 throw .typeMismatch(expected: "nonempty reasons", got: "empty")
             }

@@ -1,15 +1,15 @@
 extension Rule.Source.Report.Commitment {
     public struct Requirement: Equatable, Sendable, JSON.Serializable {
         public let subject: Swift.String
-        public let engine: Rule_Model::Rule.Source.Engine.ID
+        public let engine: Rule::Rule.Source.Engine.ID
         public let artifacts: [Swift.String]
-        public let rules: [Rule_Model::Rule.Source.Rule.ID]
+        public let rules: [Rule::Rule.Source.Check.ID]
 
         public init(
             subject: Swift.String,
-            engine: Rule_Model::Rule.Source.Engine.ID,
+            engine: Rule::Rule.Source.Engine.ID,
             artifacts: [Swift.String],
-            rules: [Rule_Model::Rule.Source.Rule.ID]
+            rules: [Rule::Rule.Source.Check.ID]
         ) {
             self.subject = subject
             self.engine = engine
@@ -43,9 +43,9 @@ extension Rule.Source.Report.Commitment.Requirement {
         else { throw .missingKey("requirement") }
         return try Self(
             subject: Swift.String(json: subject),
-            engine: Rule_Model::Rule.Source.Engine.ID(json: engine),
+            engine: Rule::Rule.Source.Engine.ID(json: engine),
             artifacts: [Swift.String](json: artifacts),
-            rules: [Rule_Model::Rule.Source.Rule.ID](json: rules)
+            rules: [Rule::Rule.Source.Check.ID](json: rules)
         )
     }
 }

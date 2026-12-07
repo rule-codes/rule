@@ -1,6 +1,5 @@
 import GitHub
-import Rule_CI_Model
-import Rule_Model
+import Rule
 import Testing
 
 @testable import Rule_CI_Validation
@@ -43,7 +42,7 @@ extension Rule.CI.Validation.Corpus {
         /// findings for the directory's own rule count, `fail/` scenarios
         /// expect at least one, `pass/` and `edge/` expect none.
         struct Outcome {
-            let rule: Validation.Rule
+            let rule: Validation.Code
             let scenario: Validation.Corpus.Scenario
             let findings: [Validation.Finding]
 
@@ -81,7 +80,7 @@ extension Rule.CI.Validation.Corpus {
         }
 
         @Test func `no two validators claim the same rule`() {
-            var seen: Set<Validation.Rule> = []
+            var seen: Set<Validation.Code> = []
             for validator in Rule.CI.Validation.Registry.validators {
                 for rule in validator.rules {
                     #expect(!seen.contains(rule), "rule \(rule) is claimed twice")

@@ -1,7 +1,6 @@
 import Command
 import File_System
-import Rule_CI_Model
-import Rule_Model
+import Rule
 import Rule_Source_Policy
 import Source_Report
 import Testing
@@ -136,8 +135,8 @@ func `CI source exit policy fails only strict runs with error findings`() {
 private enum PolicyReport {
     static let digest = String(repeating: "0", count: 64)
     static let engine = Rule.Source.Engine.ID("swift-format")
-    static let rule = Rule.Source.Rule.ID(engine: engine, token: "AlwaysUseLowerCamelCase")
-    static let predicate = Rule.Source.Rule.ID(engine: engine, token: "PolicyIdentity")
+    static let rule = Rule.Source.Check.ID(engine: engine, token: "AlwaysUseLowerCamelCase")
+    static let predicate = Rule.Source.Check.ID(engine: engine, token: "PolicyIdentity")
     static let root = "/work/swift-iso-639"
     static let path = "Sources/ISO639.swift"
     static let file = root + "/" + path
@@ -188,7 +187,7 @@ private enum PolicyReport {
         transportsControl: Bool = true,
         unmeasured: [Rule.Source.Reason]? = nil
     ) -> Rule.Source.Report {
-        let controlEvidence = Rule.Source.Rule.Control.Evidence(
+        let controlEvidence = Rule.Source.Check.Control.Evidence(
             identity: control,
             rule: rule,
             expectation: .clean,

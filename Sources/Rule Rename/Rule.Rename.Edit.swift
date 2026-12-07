@@ -1,4 +1,4 @@
-import Rule_Model
+import Rule
 
 extension Rule.Rename {
     /// A replacement of a range of a file's UTF-8 bytes.

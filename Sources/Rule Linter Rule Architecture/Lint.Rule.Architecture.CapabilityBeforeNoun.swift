@@ -1,13 +1,13 @@
 public import Lint
 internal import Package
 internal import Rule_Linter_Rule_Manifest
-public import Rule_Model
+public import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `capability before noun` = Lint.Rule.`capability before noun`(in: nil)
 
-    public static func `capability before noun`(in repository: Rule_Model::Rule.Repository.Coordinate?) -> Lint.Rule {
+    public static func `capability before noun`(in repository: Rule::Rule.Repository.Coordinate?) -> Lint.Rule {
         Lint.Rule(
             id: "capability before noun",
             default: .warning,
@@ -59,7 +59,7 @@ private let architectureCapabilitySupportNames: Swift::Set<Swift::String> = [
 ]
 
 private func architectureCapabilityBeforeNounControls(
-    in repository: Rule_Model::Rule.Repository.Coordinate?
+    in repository: Rule::Rule.Repository.Coordinate?
 ) -> [Lint.Rule.Control] {
     let name = repository?.name ?? "swift-radix"
     let root = "/workspace/\(name)"
@@ -103,7 +103,7 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    let repository: Rule_Model::Rule.Repository.Coordinate?
+    let repository: Rule::Rule.Repository.Coordinate?
     var ownedTopLevelTypes: Swift::Set<Swift::String> = []
     var matches: [Diagnostic.Record] = []
 
@@ -111,7 +111,7 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
         source: Source.File,
         severity: Diagnostic.Severity,
         converter: SourceLocationConverter,
-        repository: Rule_Model::Rule.Repository.Coordinate?,
+        repository: Rule::Rule.Repository.Coordinate?,
         packageRoots: Swift::Set<Swift::String>
     ) {
         self.source = source

@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// The values and counted calls of one library target's suite, and the declarations it wrote no call for.

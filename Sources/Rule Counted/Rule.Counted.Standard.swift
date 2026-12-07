@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// The standard library's types a generic parameter can be given, in the order they are tried, with the

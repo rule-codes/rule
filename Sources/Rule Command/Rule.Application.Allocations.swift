@@ -5,7 +5,7 @@ import JSON
 import Object_Code
 import Process
 import Rule_Counted
-public import Rule_Model
+public import Rule
 
 extension Rule.Application {
     /// `rule codes allocations` — which Swift functions of a release build can reach a heap allocation, read from
@@ -120,9 +120,9 @@ extension Rule.Application.Allocations {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
-        do throws(Rule_Model::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             if count {
                 Process.Exit.normal(try await counted())
             }
@@ -141,7 +141,7 @@ extension Rule.Application.Allocations {
         Process.Exit.normal(code)
     }
 
-    private func report() throws(Rule_Model::Rule.Error) {
+    private func report() throws(Rule::Rule.Error) {
         let root: File.Path
         do throws(File.System.Canonical.Error) {
             root = try File.System.Canonical.resolve(".")
@@ -213,7 +213,7 @@ extension Rule.Application.Allocations {
     }
 
     /// Every object file of a release configuration under `directory`, by path.
-    private static func objects(under directory: Swift.String) throws(Rule_Model::Rule.Error) -> [(label: Swift.String, bytes: [Swift.UInt8])] {
+    private static func objects(under directory: Swift.String) throws(Rule::Rule.Error) -> [(label: Swift.String, bytes: [Swift.UInt8])] {
         let root = try Rule.Application.Compose.path(directory)
         guard File(root).stat.isDirectory else { return [] }
         var paths: [File.Path] = []
@@ -252,28 +252,28 @@ extension Rule.Application.Allocations {
     /// generated call the compiler refuses or whose run stops the process, runs it, and prints the count of each
     /// call. 0 when every public call was counted and held, or the package has none; 1 when a count did not hold,
     /// a public declaration was not counted, or the scratch package does not build; 2 when it could not run.
-    func counted() async throws(Rule_Model::Rule.Error) -> Swift.Int32 {
-        let manifest = Rule_Model::Rule.Counted.Manifest(
+    func counted() async throws(Rule::Rule.Error) -> Swift.Int32 {
+        let manifest = Rule::Rule.Counted.Manifest(
             try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
         )
         guard let package = manifest.name else { throw .configuration("Package.swift names no package") }
         var countings: [Counting] = []
         for library in manifest.libraries {
-            var declarations: [Rule_Model::Rule.Counted.Declaration] = []
-            var types = Rule_Model::Rule.Counted.Types()
+            var declarations: [Rule::Rule.Counted.Declaration] = []
+            var types = Rule::Rule.Counted.Types()
             var imports: Swift.Set<Swift.String> = []
             for file in try Self.swiftFiles(under: library.path) {
                 let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
-                declarations += Rule_Model::Rule.Counted.declarations(in: text)
-                types.merge(Rule_Model::Rule.Counted.types(in: text))
-                imports.formUnion(Rule_Model::Rule.Counted.imports(in: text))
+                declarations += Rule::Rule.Counted.declarations(in: text)
+                types.merge(Rule::Rule.Counted.types(in: text))
+                imports.formUnion(Rule::Rule.Counted.imports(in: text))
             }
             let written = try Self.swiftFiles(under: "Tests/Allocations/\(library.target)")
             var recorded: Swift.Set<Swift.String> = []
             for file in written {
-                recorded.formUnion(Rule_Model::Rule.Counted.recorded(in: try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))))
+                recorded.formUnion(Rule::Rule.Counted.recorded(in: try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))))
             }
-            var plan = Rule_Model::Rule.Counted.plan(declarations, types: types)
+            var plan = Rule::Rule.Counted.plan(declarations, types: types)
             let byHand = plan.calls.filter { recorded.contains($0.declaration) }
             plan = plan.removing(values: [], calls: Swift.Set(byHand.map(\.test)))
             var counting = Counting(
@@ -381,7 +381,7 @@ extension Rule.Application.Allocations {
     }
 
     /// Writes the scratch package and builds and runs it until what is left builds and runs to its end.
-    private func settle(_ countings: inout [Counting], package: Swift.String, scratch: Swift.String) async throws(Rule_Model::Rule.Error) -> Settled {
+    private func settle(_ countings: inout [Counting], package: Swift.String, scratch: Swift.String) async throws(Rule::Rule.Error) -> Settled {
         var updated = false
         for _ in 0..<8 {
             let live = countings.filter(\.live)
@@ -398,7 +398,7 @@ extension Rule.Application.Allocations {
                 var removed = false
                 for index in countings.indices where countings[index].live {
                     let name = Self.basename(countings[index].file)
-                    let outcome = Rule_Model::Rule.Counted.Outcome.build(build.out + build.err, file: name, suite: countings[index].suite)
+                    let outcome = Rule::Rule.Counted.Outcome.build(build.out + build.err, file: name, suite: countings[index].suite)
                     guard !outcome.failed.isEmpty else { continue }
                     removed = true
                     let values = Swift.Set(countings[index].plan.values.map(\.name)).intersection(outcome.failed)
@@ -410,7 +410,7 @@ extension Rule.Application.Allocations {
                         countings[index].refused.append((call.declaration, message ?? "a value it is built from was refused"))
                     }
                 }
-                guard removed else { return .failed(Rule_Model::Rule.Counted.Outcome.errors(build.err + "\n" + build.out)) }
+                guard removed else { return .failed(Rule::Rule.Counted.Outcome.errors(build.err + "\n" + build.out)) }
                 continue
             }
             let run = try await Rule.Application.Sweep.Lint.run([
@@ -419,7 +419,7 @@ extension Rule.Application.Allocations {
             ])
             var crashed: Swift.String?
             for index in countings.indices where countings[index].live {
-                let outcome = Rule_Model::Rule.Counted.Outcome.run(
+                let outcome = Rule::Rule.Counted.Outcome.run(
                     run.out + run.err,
                     file: Self.basename(countings[index].file),
                     suite: countings[index].suite
@@ -443,15 +443,15 @@ extension Rule.Application.Allocations {
     /// Writes the scratch package's manifest and, for each library, its generated suite and its hand-written
     /// counted calls; test targets left from an earlier package are removed, so one scratch directory can serve
     /// many packages and keep its build; the pins of an earlier run are removed, so the pushed heads are counted.
-    static func place(_ countings: [Counting], package: Swift.String, scratch: Swift.String) throws(Rule_Model::Rule.Error) {
+    static func place(_ countings: [Counting], package: Swift.String, scratch: Swift.String) throws(Rule::Rule.Error) {
         let libraries = countings.map(\.library)
-        let manifest = Rule_Model::Rule.Counted.Scratch.manifest(package: package, libraries: libraries)
+        let manifest = Rule::Rule.Counted.Scratch.manifest(package: package, libraries: libraries)
         Rule.Application.Sweep.remove("\(scratch)/Tests")
         Rule.Application.Sweep.remove("\(scratch)/Package.resolved")
         try Self.create("\(scratch)/Tests")
         try Rule.Application.Rename.write(manifest, to: Rule.Application.Compose.path("\(scratch)/Package.swift"))
         for counting in countings {
-            let directory = "\(scratch)/Tests/\(Rule_Model::Rule.Counted.Scratch.test(counting.library.target))"
+            let directory = "\(scratch)/Tests/\(Rule::Rule.Counted.Scratch.test(counting.library.target))"
             try Self.create(directory)
             try Rule.Application.Rename.write(counting.suite.text, to: Rule.Application.Compose.path("\(scratch)/\(counting.file)"))
             try Self.copy(counting.written, from: "Tests/Allocations/\(counting.library.target)", into: directory)
@@ -461,7 +461,7 @@ extension Rule.Application.Allocations {
     /// Copies the hand-written counted calls `files`, found under `root`, into the scratch test target's
     /// `directory`, under `Written/` with their paths below `root` kept: two files of one name in different folders,
     /// or a file named like the generated suite, do not overwrite each other.
-    static func copy(_ files: [Swift.String], from root: Swift.String, into directory: Swift.String) throws(Rule_Model::Rule.Error) {
+    static func copy(_ files: [Swift.String], from root: Swift.String, into directory: Swift.String) throws(Rule::Rule.Error) {
         let prefix = "\(try Rule.Application.Compose.path(root))/"
         for file in files {
             let relative = file.hasPrefix(prefix) ? Swift.String(file.dropFirst(prefix.count)) : Self.basename(file)
@@ -473,7 +473,7 @@ extension Rule.Application.Allocations {
         }
     }
 
-    static func create(_ directory: Swift.String) throws(Rule_Model::Rule.Error) {
+    static func create(_ directory: Swift.String) throws(Rule::Rule.Error) {
         let path = try Rule.Application.Compose.path(directory)
         do throws(File.System.Create.Directory.Error) {
             try File.System.Create.Directory.create(at: path, intermediates: .created)
@@ -487,7 +487,7 @@ extension Rule.Application.Allocations {
     }
 
     /// The Swift files under `directory`, by path.
-    static func swiftFiles(under directory: Swift.String) throws(Rule_Model::Rule.Error) -> [Swift.String] {
+    static func swiftFiles(under directory: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {
         let root = try Rule.Application.Compose.path(directory)
         guard File(root).stat.isDirectory else { return [] }
         var paths: [Swift.String] = []

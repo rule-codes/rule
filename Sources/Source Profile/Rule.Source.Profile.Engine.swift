@@ -1,6 +1,6 @@
 extension Rule.Source.Profile {
     public struct Engine: Equatable, Sendable, JSON.Serializable {
-        public let id: Rule_Model::Rule.Source.Engine.ID
+        public let id: Rule::Rule.Source.Engine.ID
         public let executable: Swift.String
         public let tool: Digest
         public let configuration: Digest
@@ -8,11 +8,11 @@ extension Rule.Source.Profile {
         // REASON: a field of the serialized source profile, written into its JSON and handed to the engine as an argument; the profile's digest covers the text as written; looked at File.Path.
         public let configurationPath: Swift.String
         public let environment: [Swift.String: Swift.String]
-        public let artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind]
-        public let rules: [Rule_Model::Rule.Source.Rule.ID]
+        public let artifactKinds: [Rule::Rule.Source.Artifact.Kind]
+        public let rules: [Rule::Rule.Source.Check.ID]
 
         public init(
-            id: Rule_Model::Rule.Source.Engine.ID,
+            id: Rule::Rule.Source.Engine.ID,
             executable: Swift.String,
             tool: Digest,
             configuration: Digest,
@@ -20,8 +20,8 @@ extension Rule.Source.Profile {
             // REASON: a field of the serialized source profile, written into its JSON and handed to the engine as an argument; the profile's digest covers the text as written; looked at File.Path.
             configurationPath: Swift.String,
             environment: [Swift.String: Swift.String] = [:],
-            artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind],
-            rules: [Rule_Model::Rule.Source.Rule.ID]
+            artifactKinds: [Rule::Rule.Source.Artifact.Kind],
+            rules: [Rule::Rule.Source.Check.ID]
         ) {
             self.id = id
             self.executable = executable
@@ -80,14 +80,14 @@ extension Rule.Source.Profile.Engine {
         }
         guard let rules = object["rules"] else { throw .missingKey("rules") }
         return try Self(
-            id: Rule_Model::Rule.Source.Engine.ID(json: id),
+            id: Rule::Rule.Source.Engine.ID(json: id),
             executable: Swift.String(json: executable),
             tool: Rule.Source.Profile.Digest(json: tool),
             configuration: Rule.Source.Profile.Digest(json: configuration),
             configurationPath: Swift.String(json: configurationPath),
             environment: [Swift.String: Swift.String](json: environment),
-            artifactKinds: [Rule_Model::Rule.Source.Artifact.Kind](json: artifactKinds),
-            rules: [Rule_Model::Rule.Source.Rule.ID](json: rules)
+            artifactKinds: [Rule::Rule.Source.Artifact.Kind](json: artifactKinds),
+            rules: [Rule::Rule.Source.Check.ID](json: rules)
         )
     }
 }

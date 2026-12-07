@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// What a build or a run of the suite said about its values and calls, read from the tools' output.

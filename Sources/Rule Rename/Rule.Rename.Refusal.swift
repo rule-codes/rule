@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Rename {
     /// A site the rename leaves as it is, and why: the compiler's place holds another token, or the new name's

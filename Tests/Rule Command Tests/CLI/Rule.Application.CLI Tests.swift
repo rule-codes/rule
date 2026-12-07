@@ -1,5 +1,5 @@
 import Command
-import Rule_Model
+import Rule
 import Testing
 
 @testable import Rule_Command

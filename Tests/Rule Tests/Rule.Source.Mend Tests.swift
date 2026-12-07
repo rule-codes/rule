@@ -1,5 +1,5 @@
 import File_System
-import Rule_Model
+import Rule
 import Rule_Source_Policy
 import Rule_Source_Profile
 import Rule_Source_Workspace
@@ -288,7 +288,7 @@ func `mend applies a rewrite, a rename and a split, and SwiftLint's correction, 
     let repaired = try await package.mend()
 
     #expect(repaired.rewritten == ["Sources/A.swift", "Sources/First.swift", "Sources/L.swift"])
-    #expect(repaired.created == ["Sources/Second.swift"])
+    #expect(repaired.added == ["Sources/Second.swift"])
     #expect(repaired.moved == [.init(from: "Sources/Wrong.swift", to: "Sources/Right.swift")])
     #expect(repaired.deleted.isEmpty)
     #expect(repaired.declined.isEmpty)
@@ -327,7 +327,7 @@ func `mend gives a file the repairs of two rules in two rounds`() async throws {
     let repaired = try await package.mend()
 
     #expect(repaired.rewritten == ["Sources/Both.swift"])
-    #expect(repaired.created == ["Sources/Second.swift"])
+    #expect(repaired.added == ["Sources/Second.swift"])
     #expect(package.text("Sources/Both.swift") == "let both = \"GOOD\"\n")
     #expect(package.runs.count.withLock { $0 } == 3)
     package.remove()
@@ -394,7 +394,7 @@ func `mend stops after its rounds and applies what it has`() async throws {
     let repaired = try await package.mend(rounds: 1)
 
     #expect(repaired.rewritten == ["Sources/Both.swift"])
-    #expect(repaired.created.isEmpty)
+    #expect(repaired.added.isEmpty)
     #expect(package.text("Sources/Both.swift") == "let both = \"GOOD\"\nTWO\n")
     package.remove()
 }

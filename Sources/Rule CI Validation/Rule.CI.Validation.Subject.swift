@@ -1,6 +1,5 @@
 public import GitHub
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 import struct Swift.String
 
@@ -39,8 +38,8 @@ extension Rule.CI.Validation.Subject {
     /// that exists and cannot be decoded *is* a defect.
     public func text(at relative: String) throws(Rule.CI.Validation.Defect) -> String? {
         let path = path(relative)
-        guard Rule_Model::Rule.CI.Validation.exists(path) else { return nil }
-        guard let text = Rule_Model::Rule.CI.Validation.text(at: path) else {
+        guard Rule::Rule.CI.Validation.exists(path) else { return nil }
+        guard let text = Rule::Rule.CI.Validation.text(at: path) else {
             throw Rule.CI.Validation.Defect.unreadableFile(path: path)
         }
         return text

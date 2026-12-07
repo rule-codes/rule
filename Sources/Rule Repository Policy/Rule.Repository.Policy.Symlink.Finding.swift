@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Repository.Policy.Symlink {
     public struct Finding: Sendable, Hashable {

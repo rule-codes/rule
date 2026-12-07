@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.GitHub.Release {
     public enum Error: Swift.Error, Sendable, CustomStringConvertible {

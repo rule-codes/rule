@@ -1,4 +1,4 @@
-import Rule_Model
+import Rule
 
 extension Rule.Counted.Standard {
     /// A concrete type a generic parameter can be given. `Element` in `Array<Element>` is chosen in turn.

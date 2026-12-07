@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Source.Policy {
     /// A package target whose public terminology is imposed by an external

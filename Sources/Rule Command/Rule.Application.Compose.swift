@@ -10,7 +10,7 @@ import Kernel
 import Package_Manager
 import Process
 import Rule_Composition
-public import Rule_Model
+public import Rule
 import Rule_Repository_Policy
 import Thread
 
@@ -241,8 +241,8 @@ extension Rule.Application.Compose {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
-        do throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             guard ["debug", "release"].contains(configuration) else {
                 throw .configuration("--configuration is debug or release, not \(configuration)")
             }
@@ -260,10 +260,10 @@ extension Rule.Application.Compose {
     }
 
     /// Writes the composition and, with `--test`, builds and tests it; whether a repository is not green.
-    private func compose() async throws(Rule_Model::Rule.Error) -> Swift.Bool {
+    private func compose() async throws(Rule::Rule.Error) -> Swift.Bool {
         let into = into
         let repositories = repositories
-        let (directory, checkouts) = try await Self.blocking { () throws(Rule_Model::Rule.Error) in
+        let (directory, checkouts) = try await Self.blocking { () throws(Rule::Rule.Error) in
             let directory = try Self.directory(into)
             var checkouts: [File.Directory] = []
             for repository in repositories {
@@ -271,21 +271,21 @@ extension Rule.Application.Compose {
             }
             return (directory, checkouts)
         }
-        let read: [Swift.Result<Rule_Model::Rule.Composition.Member, Rule_Model::Rule.Error>] = await Async.Fanout().map(checkouts) {
+        let read: [Swift.Result<Rule::Rule.Composition.Member, Rule::Rule.Error>] = await Async.Fanout().map(checkouts) {
             checkout in
-            do throws(Rule_Model::Rule.Error) {
+            do throws(Rule::Rule.Error) {
                 return .success(
-                    try await Self.blocking { () throws(Rule_Model::Rule.Error) in try Rule_Model::Rule.Composition.Member(checkout: checkout) }
+                    try await Self.blocking { () throws(Rule::Rule.Error) in try Rule::Rule.Composition.Member(checkout: checkout) }
                 )
             } catch {
                 return .failure(error)
             }
         }
-        var members: [Rule_Model::Rule.Composition.Member] = []
+        var members: [Rule::Rule.Composition.Member] = []
         for result in read {
             switch result {
             case .success(var member):
-                member.tested = Rule_Model::Rule.Composition.Member.tested(member.name, without: untested, with: tested)
+                member.tested = Rule::Rule.Composition.Member.tested(member.name, without: untested, with: tested)
                 member.traited = !untraited.contains("\(member.name)")
                 member.launched = !unlaunched.contains("\(member.name)")
                 members.append(member)
@@ -294,7 +294,7 @@ extension Rule.Application.Compose {
             }
         }
         members = try await close(members, under: directory)
-        let loops = Rule_Model::Rule.Composition.loops(among: members)
+        let loops = Rule::Rule.Composition.loops(among: members)
         if self.loops {
             for loop in loops { print("loop of \(loop.line)") }
             print("\(members.count) packages, \(loops.count) loops")
@@ -304,7 +304,7 @@ extension Rule.Application.Compose {
             Console.Output.error("loop of \(loop.line): it has no bottom-up order\n")
         }
         if let budget = parts {
-            let plan = Rule_Model::Rule.Composition.Plan(
+            let plan = Rule::Rule.Composition.Plan(
                 nodes: try await Self.nodes(of: members),
                 budget: budget,
                 tested: tested.isEmpty ? nil : Swift.Set(tested),
@@ -329,8 +329,8 @@ extension Rule.Application.Compose {
             try Self.record(results, in: directory)
             return results.contains { $0.state.failed }
         }
-        let composition = try Rule_Model::Rule.Composition(members, traits: defaults ? .defaults : .declared, deprecations: lenient ? .warnings : .stated)
-        try await Self.blocking { () throws(Rule_Model::Rule.Error) in try composition.write(into: directory) }
+        let composition = try Rule::Rule.Composition(members, traits: defaults ? .defaults : .declared, deprecations: lenient ? .warnings : .stated)
+        try await Self.blocking { () throws(Rule::Rule.Error) in try composition.write(into: directory) }
         for departure in composition.departures {
             print("left out: \(departure.member): \(departure.detail)")
         }
@@ -350,24 +350,24 @@ extension Rule.Application.Compose {
     /// list does not name: each is cloned into the composition's `checkouts`, read and named on standard output,
     /// until none is left. A composition that leaves one at its address never ends loading its graph.
     private func close(
-        _ given: [Rule_Model::Rule.Composition.Member],
+        _ given: [Rule::Rule.Composition.Member],
         under directory: File.Directory
-    ) async throws(Rule_Model::Rule.Error) -> [Rule_Model::Rule.Composition.Member] {
+    ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Member] {
         var members = given
         while true {
-            let absences = Rule_Model::Rule.Composition.absences(among: members, organization: Rule.organization)
+            let absences = Rule::Rule.Composition.absences(among: members, organization: Rule.organization)
             guard !absences.isEmpty else { return members }
             for absence in absences {
                 let users = absence.users.map { "\($0)" }.joined(separator: ", ")
-                var member: Rule_Model::Rule.Composition.Member
-                do throws(Rule_Model::Rule.Error) {
-                    member = try await Self.blocking { () throws(Rule_Model::Rule.Error) in
-                        try Rule_Model::Rule.Composition.Member(checkout: try Self.checkout(of: absence.name, under: directory))
+                var member: Rule::Rule.Composition.Member
+                do throws(Rule::Rule.Error) {
+                    member = try await Self.blocking { () throws(Rule::Rule.Error) in
+                        try Rule::Rule.Composition.Member(checkout: try Self.checkout(of: absence.name, under: directory))
                     }
                 } catch {
                     throw .repository("cannot add \(absence.name), taken from its address by \(users): \(error)")
                 }
-                member.tested = Rule_Model::Rule.Composition.Member.tested(member.name, without: untested, with: tested)
+                member.tested = Rule::Rule.Composition.Member.tested(member.name, without: untested, with: tested)
                 member.traited = !untraited.contains("\(member.name)")
                 member.launched = !unlaunched.contains("\(member.name)")
                 members.append(member)
@@ -379,9 +379,9 @@ extension Rule.Application.Compose {
     /// Runs work that blocks its thread (a tool that is waited for, a file written) on a thread of the shared
     /// pool, so that no thread of the async runtime waits.
     static func blocking<Value: Sendable>(
-        _ work: @escaping @Sendable () throws(Rule_Model::Rule.Error) -> Value
-    ) async throws(Rule_Model::Rule.Error) -> Value {
-        do throws(Either<Kernel.Thread.Pool.Error, Rule_Model::Rule.Error>) {
+        _ work: @escaping @Sendable () throws(Rule::Rule.Error) -> Value
+    ) async throws(Rule::Rule.Error) -> Value {
+        do throws(Either<Kernel.Thread.Pool.Error, Rule::Rule.Error>) {
             return try await Thread::Thread.Pool.shared.run(work)
         } catch {
             switch error {
@@ -392,7 +392,7 @@ extension Rule.Application.Compose {
     }
 
     /// The composition's directory as an absolute path; it is made when it is not there.
-    private static func directory(_ text: Swift.String) throws(Rule_Model::Rule.Error) -> File.Directory {
+    private static func directory(_ text: Swift.String) throws(Rule::Rule.Error) -> File.Directory {
         let stated = try path(text)
         do throws(File.System.Create.Directory.Error) {
             try File.Directory(stated).create.recursive()
@@ -410,7 +410,7 @@ extension Rule.Application.Compose {
     private static func checkout(
         of repository: Swift.String,
         under directory: File.Directory
-    ) throws(Rule_Model::Rule.Error)
+    ) throws(Rule::Rule.Error)
         -> File.Directory
     {
         let stated = try path(repository)
@@ -435,7 +435,7 @@ extension Rule.Application.Compose {
         return File.Directory(clone)
     }
 
-    static func path(_ text: Swift.String) throws(Rule_Model::Rule.Error) -> File.Path {
+    static func path(_ text: Swift.String) throws(Rule::Rule.Error) -> File.Path {
         do throws(File.Path.Error) {
             return try File.Path(text)
         } catch {
@@ -447,16 +447,16 @@ extension Rule.Application.Compose {
 extension Rule.Application.Compose {
     /// What the plan needs of each member: its layer from its `.github/metadata.yaml`, the Swift files under its
     /// `Sources` and `Tests`, and the members it depends on.
-    static func nodes(of members: [Rule_Model::Rule.Composition.Member]) async throws(Rule_Model::Rule.Error) -> [Rule_Model::Rule.Composition.Plan.Node] {
+    static func nodes(of members: [Rule::Rule.Composition.Member]) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Plan.Node] {
         let names = Swift.Set(members.map { "\($0.name)" })
-        let counted: [Swift.Result<Swift.Int, Rule_Model::Rule.Error>] = await Async.Fanout().map(members) { member in
-            do throws(Rule_Model::Rule.Error) {
-                return .success(try await blocking { () throws(Rule_Model::Rule.Error) in try files(in: member) })
+        let counted: [Swift.Result<Swift.Int, Rule::Rule.Error>] = await Async.Fanout().map(members) { member in
+            do throws(Rule::Rule.Error) {
+                return .success(try await blocking { () throws(Rule::Rule.Error) in try files(in: member) })
             } catch {
                 return .failure(error)
             }
         }
-        var nodes: [Rule_Model::Rule.Composition.Plan.Node] = []
+        var nodes: [Rule::Rule.Composition.Plan.Node] = []
         for (member, count) in zip(members, counted) {
             let files: Swift.Int
             switch count {
@@ -466,7 +466,7 @@ extension Rule.Application.Compose {
             nodes.append(
                 .init(
                     name: "\(member.name)",
-                    layer: Rule_Model::Rule.Layer(name: Rule_Model::Rule.Repository.Policy.Deviation.read(root: "\(member.checkout.path)").layer),
+                    layer: Rule::Rule.Layer(name: Rule::Rule.Repository.Policy.Deviation.read(root: "\(member.checkout.path)").layer),
                     files: files,
                     dependencies: member.dependencies.filter(names.contains).sorted()
                 )
@@ -476,7 +476,7 @@ extension Rule.Application.Compose {
     }
 
     /// The Swift files under a member's `Sources` and `Tests`.
-    private static func files(in member: Rule_Model::Rule.Composition.Member) throws(Rule_Model::Rule.Error) -> Swift.Int {
+    private static func files(in member: Rule::Rule.Composition.Member) throws(Rule::Rule.Error) -> Swift.Int {
         var count = 0
         for directory in ["Sources", "Tests"] {
             let root = try path("\(member.checkout.path)/\(directory)")
@@ -516,13 +516,13 @@ extension Rule.Application.Compose {
     /// written and built again, until it builds or the rounds run out. Each run's output is kept in the
     /// composition's `logs` directory.
     func test(
-        _ members: [Rule_Model::Rule.Composition.Member],
+        _ members: [Rule::Rule.Composition.Member],
         in directory: File.Directory
-    ) async throws(Rule_Model::Rule.Error) -> [Rule_Model::Rule.Composition.Result] {
+    ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Result] {
         let logs = try Self.logs(in: directory)
         let platform = platform.isEmpty ? Self.platformName : platform
-        var results: [Swift.String: Rule_Model::Rule.Composition.Result] = [:]
-        func say(_ member: Rule_Model::Rule.Composition.Member, _ state: Rule_Model::Rule.Composition.Result.State, _ detail: Swift.String, tests: Swift.Int? = nil) {
+        var results: [Swift.String: Rule::Rule.Composition.Result] = [:]
+        func say(_ member: Rule::Rule.Composition.Member, _ state: Rule::Rule.Composition.Result.State, _ detail: Swift.String, tests: Swift.Int? = nil) {
             guard results["\(member.name)"] == nil, tested.isEmpty || tested.contains("\(member.name)") else { return }
             results["\(member.name)"] = .init(
                 name: member.name,
@@ -533,7 +533,7 @@ extension Rule.Application.Compose {
                 tests: tests
             )
         }
-        func ordered() -> [Rule_Model::Rule.Composition.Result] {
+        func ordered() -> [Rule::Rule.Composition.Result] {
             results.values.sorted { "\($0.name)" < "\($1.name)" }
         }
         let outcome = try await building(members, in: directory, logs: logs)
@@ -554,16 +554,16 @@ extension Rule.Application.Compose {
                 continue
             }
             let run = try await tests(of: member, modules: modules, in: directory, log: "\(logs)/test-\(member.name).log", seconds: seconds)
-            let count = Rule_Model::Rule.Composition.Log.tests(in: run.text)
+            let count = Rule::Rule.Composition.Log.tests(in: run.text)
             switch run.status {
-            case .exited(code: 0) where !Rule_Model::Rule.Composition.Log.failed(in: run.text):
+            case .exited(code: 0) where !Rule::Rule.Composition.Log.failed(in: run.text):
                 say(member, .green, "its tests pass", tests: count)
 
             case .signaled(signal: 9):
                 say(member, .red, "its tests did not end within \(seconds) s", tests: count)
 
             default:
-                let failure = Rule_Model::Rule.Composition.Log.failure(in: run.text) ?? "swift test ended with \(run.status)"
+                let failure = Rule::Rule.Composition.Log.failure(in: run.text) ?? "swift test ended with \(run.status)"
                 say(member, .red, "a test fails: \(failure)", tests: count)
             }
         }
@@ -573,13 +573,13 @@ extension Rule.Application.Compose {
     /// Writes the composition and builds it, without its tests running: one result for each member, or for each
     /// that `--with-tests` names when it names one. A member that builds is green.
     func built(
-        _ members: [Rule_Model::Rule.Composition.Member],
+        _ members: [Rule::Rule.Composition.Member],
         in directory: File.Directory
-    ) async throws(Rule_Model::Rule.Error) -> [Rule_Model::Rule.Composition.Result] {
+    ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Result] {
         let logs = try Self.logs(in: directory)
         let platform = platform.isEmpty ? Self.platformName : platform
         let outcome = try await building(members, in: directory, logs: logs)
-        var results: [Rule_Model::Rule.Composition.Result] = []
+        var results: [Rule::Rule.Composition.Result] = []
         for member in members where tested.isEmpty || tested.contains("\(member.name)") {
             let verdict = outcome.verdicts.first { $0.member == member.name }
             results.append(
@@ -597,7 +597,7 @@ extension Rule.Application.Compose {
     }
 
     /// The composition's `logs` directory, emptied of an earlier run's logs.
-    static func logs(in directory: File.Directory) throws(Rule_Model::Rule.Error) -> Swift.String {
+    static func logs(in directory: File.Directory) throws(Rule::Rule.Error) -> Swift.String {
         let logs = "\(directory.path)/logs"
         let earlier = try path(logs)
         if File.System.Stat.exists(at: earlier) {
@@ -619,12 +619,12 @@ extension Rule.Application.Compose {
     /// for each; with 542 bundles that was more than four minutes a member. Elsewhere the package's tests are one
     /// program, and the filter costs no listing.
     private func tests(
-        of member: Rule_Model::Rule.Composition.Member,
+        of member: Rule::Rule.Composition.Member,
         modules: [Swift.String],
         in directory: File.Directory,
         log: Swift.String,
         seconds: Swift.Int
-    ) async throws(Rule_Model::Rule.Error) -> (status: Process.Status, text: Swift.String) {
+    ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
         #if os(macOS)
             let products = configuration == "release" ? "Release" : "Debug"
             let bundle = "\(directory.path)/.build/out/Products/\(products)/\(member.suite).xctest"
@@ -655,10 +655,10 @@ extension Rule.Application.Compose {
     /// Writes the results as JSON Lines into the composition's `results.jsonl`, and one line for each to standard
     /// output.
     static func record(
-        _ results: [Rule_Model::Rule.Composition.Result],
+        _ results: [Rule::Rule.Composition.Result],
         in directory: File.Directory,
-        shown: (Rule_Model::Rule.Composition.Result) -> Swift.Bool = { _ in true }
-    ) throws(Rule_Model::Rule.Error) {
+        shown: (Rule::Rule.Composition.Result) -> Swift.Bool = { _ in true }
+    ) throws(Rule::Rule.Error) {
         var lines = ""
         for result in results {
             lines += result.json.serialize() + "\n"
@@ -674,8 +674,8 @@ extension Rule.Application.Compose {
     /// directories of the composition's `.build/checkouts`.
     static func refuse(
         fetched directory: File.Directory,
-        naming members: [Rule_Model::Rule.Composition.Member]
-    ) throws(Rule_Model::Rule.Error) {
+        naming members: [Rule::Rule.Composition.Member]
+    ) throws(Rule::Rule.Error) {
         let root = try path("\(directory.path)/.build/checkouts")
         guard File(root).stat.isDirectory else { return }
         let listed: [File.Directory.Entry]
@@ -690,9 +690,9 @@ extension Rule.Application.Compose {
             let name = Swift.String(lossy: entry.name)
             let manifest = try path("\(root)/\(name)/Package.swift")
             guard File.System.Stat.exists(at: manifest) else { continue }
-            let named = Rule_Model::Rule.Composition.repositories(
+            let named = Rule::Rule.Composition.repositories(
                 of: Rule.organization,
-                namedIn: try Rule_Model::Rule.Composition.text(at: manifest)
+                namedIn: try Rule::Rule.Composition.text(at: manifest)
             ).intersection(names)
             if !named.isEmpty { found.append("\(name) (names \(named.sorted().joined(separator: ", ")))") }
         }
@@ -715,7 +715,7 @@ extension Rule.Application.Compose {
         in directory: File.Directory,
         log: Swift.String,
         timeout: Swift.Duration? = nil
-    ) async throws(Rule_Model::Rule.Error) -> (status: Process.Status, text: Swift.String) {
+    ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
         #if os(Windows)
             let prefix = [Package.Manager.launcher, "/c", "swift"]
         #else
@@ -731,11 +731,11 @@ extension Rule.Application.Compose {
         in directory: File.Directory,
         log: Swift.String,
         timeout: Swift.Duration? = nil
-    ) async throws(Rule_Model::Rule.Error) -> (status: Process.Status, text: Swift.String) {
+    ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
         let path = directory.path
         let command = "$ \(shown)\n"
         #if os(Windows)
-            let output = try await Self.blocking { () throws(Rule_Model::Rule.Error) -> Process.Output in
+            let output = try await Self.blocking { () throws(Rule::Rule.Error) -> Process.Output in
                 do throws(Process.Error) {
                     return try Process.Spawn.run(
                         .init(
@@ -758,7 +758,7 @@ extension Rule.Application.Compose {
             return (output.status, text)
         #else
             try Self.write(command, at: log)
-            let status = try await Self.blocking { () throws(Rule_Model::Rule.Error) -> Process.Status in
+            let status = try await Self.blocking { () throws(Rule::Rule.Error) -> Process.Status in
                 do throws(Process.Error) {
                     return try Process.Spawn.run(
                         .init(
@@ -772,7 +772,7 @@ extension Rule.Application.Compose {
                     throw .process("cannot run \(shown): \(error)")
                 }
             }
-            let written = try Rule_Model::Rule.Composition.text(at: try Self.path(log))
+            let written = try Rule::Rule.Composition.text(at: try Self.path(log))
             let text = Swift.String(written.dropFirst(command.count))
             try Self.write("\(written)\n\(status)\n", at: log)
             return (status, text)
@@ -780,7 +780,7 @@ extension Rule.Application.Compose {
     }
 
     /// The commit of a member's checkout, or empty when it is not a Git checkout.
-    static func sha(of member: Rule_Model::Rule.Composition.Member) -> Swift.String {
+    static func sha(of member: Rule::Rule.Composition.Member) -> Swift.String {
         do throws(Git.Client.Error) {
             return try Git.Client().head(at: member.checkout.path).description
         } catch {
@@ -788,7 +788,7 @@ extension Rule.Application.Compose {
         }
     }
 
-    static func make(_ text: Swift.String) throws(Rule_Model::Rule.Error) {
+    static func make(_ text: Swift.String) throws(Rule::Rule.Error) {
         let directory = File.Directory(try path(text))
         do throws(File.System.Create.Directory.Error) {
             try directory.create.recursive()
@@ -797,7 +797,7 @@ extension Rule.Application.Compose {
         }
     }
 
-    static func write(_ text: Swift.String, at file: Swift.String) throws(Rule_Model::Rule.Error) {
+    static func write(_ text: Swift.String, at file: Swift.String) throws(Rule::Rule.Error) {
         let target = File(try path(file))
         do throws(File.System.Write.Atomic.Error) {
             try target.write.atomic(text)

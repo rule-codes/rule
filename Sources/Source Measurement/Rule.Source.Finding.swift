@@ -1,11 +1,11 @@
 extension Rule.Source {
     public struct Finding: Hashable, Sendable {
-        public let rule: Rule.ID
+        public let rule: Rule.Source.Check.ID
         public let diagnostic: Diagnostic.Record
         public let repair: Repair.Capability
 
         public init(
-            rule: Rule.ID,
+            rule: Rule.Source.Check.ID,
             diagnostic: Diagnostic.Record,
             repair: Repair.Capability
         ) {

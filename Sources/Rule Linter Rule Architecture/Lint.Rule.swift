@@ -1,7 +1,7 @@
 public import Lint
 internal import Package
 internal import Rule_Linter_Rule_Manifest
-public import Rule_Model
+public import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -203,7 +203,7 @@ extension Lint.Rule {
     /// another package declares is found too.
     public static let `claimed path owner` = Lint.Rule.`claimed path owner`(in: nil)
 
-    public static func `claimed path owner`(in repository: Rule_Model::Rule.Repository.Coordinate?) -> Lint.Rule {
+    public static func `claimed path owner`(in repository: Rule::Rule.Repository.Coordinate?) -> Lint.Rule {
         Lint.Rule(
             id: "claimed path owner",
             default: .warning,

@@ -1,5 +1,5 @@
 internal import Lint
-public import Rule_Model
+public import Rule
 
 extension Rule {
     /// The concept map (coenttb/work#239): which type owns a concept, so the rules can tell a raw value or a second

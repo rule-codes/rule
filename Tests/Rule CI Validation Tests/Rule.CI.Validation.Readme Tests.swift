@@ -1,6 +1,5 @@
 import GitHub
-import Rule_CI_Model
-public import Rule_Model
+public import Rule
 import Tagged
 import Testing
 
@@ -94,7 +93,7 @@ extension Rule.CI.Validation.Readme {
             #expect(try findings("# Org\n\n## CI\n\nText.\n", repository: .init(owner: "rule-codes", name: ".github")).isEmpty)
         }
 
-        func rules(_ readme: String) throws -> [Rule.CI.Validation.Rule] {
+        func rules(_ readme: String) throws -> [Rule.CI.Validation.Code] {
             let temporary = Scratch(repository: .init(owner: "swift-atoms", name: "swift-example"))
             temporary.write("readme:\n  family: E\n", to: ".github/metadata.yaml")
             temporary.write(readme, to: "README.md")

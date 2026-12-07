@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Composition {
     /// What the output of `swift build` and `swift test` in the composition says.

@@ -5,7 +5,7 @@ import File_System
 import JSON
 import Process
 import Rule_Composition
-public import Rule_Model
+public import Rule
 import Rule_Repository_Policy
 
 extension Rule.Application.Sweep {
@@ -52,8 +52,8 @@ extension Rule.Application.Sweep.Graph {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
-        do throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             let nodes = try await Self.nodes(fleet: fleet, heads: try Rule.Application.Sweep.heads(heads))
             print(JSON.array(nodes.map(\.json)).serialize())
         } catch {
@@ -66,16 +66,16 @@ extension Rule.Application.Sweep.Graph {
     static func nodes(
         fleet: Swift.String,
         heads: [Swift.String: Swift.String]
-    ) async throws(Rule_Model::Rule.Error) -> [Rule_Model::Rule.Composition.Plan.Node] {
+    ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Plan.Node] {
         var names: [Swift.String] = []
         for name in try Self.entries(of: fleet).sorted()
         where File.System.Stat.exists(at: try Rule.Application.Compose.path("\(fleet)/\(name)/Package.swift")) {
             names.append(name)
         }
-        let read: [Swift.Result<Rule_Model::Rule.Composition.Plan.Node, Rule_Model::Rule.Error>] = await Async.Fanout().map(names) { name in
-            do throws(Rule_Model::Rule.Error) {
+        let read: [Swift.Result<Rule::Rule.Composition.Plan.Node, Rule::Rule.Error>] = await Async.Fanout().map(names) { name in
+            do throws(Rule::Rule.Error) {
                 return .success(
-                    try await Rule.Application.Compose.blocking { () throws(Rule_Model::Rule.Error) in
+                    try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                         try Self.node(name, in: fleet, sha: heads[name] ?? "")
                     }
                 )
@@ -83,7 +83,7 @@ extension Rule.Application.Sweep.Graph {
                 return .failure(error)
             }
         }
-        var nodes: [Rule_Model::Rule.Composition.Plan.Node] = []
+        var nodes: [Rule::Rule.Composition.Plan.Node] = []
         for result in read {
             switch result {
             case .success(let node): nodes.append(node)
@@ -99,28 +99,28 @@ extension Rule.Application.Sweep.Graph {
     }
 
     /// One checkout's node; its dependencies are every repository of the organization its manifests name.
-    static func node(_ name: Swift.String, in fleet: Swift.String, sha: Swift.String) throws(Rule_Model::Rule.Error) -> Rule_Model::Rule.Composition.Plan.Node {
+    static func node(_ name: Swift.String, in fleet: Swift.String, sha: Swift.String) throws(Rule::Rule.Error) -> Rule::Rule.Composition.Plan.Node {
         let root = "\(fleet)/\(name)"
-        let metadata = Rule_Model::Rule.Repository.Policy.Deviation.read(root: root)
+        let metadata = Rule::Rule.Repository.Policy.Deviation.read(root: root)
         var named: Swift.Set<Swift.String> = []
         for entry in try entries(of: root) where entry.hasPrefix("Package") && entry.hasSuffix(".swift") {
-            let text = try Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/\(entry)"))
-            named.formUnion(Rule_Model::Rule.Composition.repositories(of: Rule.organization, namedIn: text))
+            let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/\(entry)"))
+            named.formUnion(Rule::Rule.Composition.repositories(of: Rule.organization, namedIn: text))
         }
         named.remove(name)
         return .init(
             name: name,
-            layer: Rule_Model::Rule.Layer(name: metadata.layer),
+            layer: Rule::Rule.Layer(name: metadata.layer),
             files: try swiftFiles(in: root),
             dependencies: named.sorted(),
             sha: sha,
-            platforms: Rule_Model::Rule.Composition.Plan.Node.platforms(metadata.platforms),
+            platforms: Rule::Rule.Composition.Plan.Node.platforms(metadata.platforms),
             target: metadata.embeddedTarget
         )
     }
 
     /// The names in a directory.
-    static func entries(of directory: Swift.String) throws(Rule_Model::Rule.Error) -> [Swift.String] {
+    static func entries(of directory: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {
         let path = try Rule.Application.Compose.path(directory)
         do throws(File.Directory.Contents.Error) {
             return try File.Directory.Contents.list(at: File.Directory(path)).map { Swift.String(lossy: $0.name) }
@@ -130,7 +130,7 @@ extension Rule.Application.Sweep.Graph {
     }
 
     /// The Swift files under a checkout's `Sources` and `Tests`.
-    static func swiftFiles(in root: Swift.String) throws(Rule_Model::Rule.Error) -> Swift.Int {
+    static func swiftFiles(in root: Swift.String) throws(Rule::Rule.Error) -> Swift.Int {
         var count = 0
         for directory in ["Sources", "Tests"] {
             let path = try Rule.Application.Compose.path("\(root)/\(directory)")

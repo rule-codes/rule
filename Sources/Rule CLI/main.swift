@@ -1,9 +1,9 @@
 import Command
 import Rule_Command
-import Rule_Model
+import Rule
 
 if Runner.invoked {
     Runner.main()
 } else {
-    await Command.main(Rule.Application.Rule.self, initial: .codes(.lint(.init())))
+    await Command.main(Rule.Application.Program.self, initial: .codes(.lint(.init())))
 }

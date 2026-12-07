@@ -19,8 +19,8 @@ extension Rule.Source.Execution {
     /// - Parameter generated: the paths, as a subject lists them, of its
     ///   files that say they are generated; swift-linter does not read them.
     public init(
-        process: Rule_Model::Rule.Source.Engine.Process,
-        generated: @escaping @Sendable (Rule_Model::Rule.Source.Subject) -> Swift.Set<Swift.String>
+        process: Rule::Rule.Source.Engine.Process,
+        generated: @escaping @Sendable (Rule::Rule.Source.Subject) -> Swift.Set<Swift.String>
     ) throws(Error) {
         try self.init(
             drivers: [
@@ -115,7 +115,7 @@ extension Rule.Source.Execution {
             verdict = measurement.verdict
         }
 
-        let evidence: [Rule.Source.Rule.Control.Evidence] = declared.filter {
+        let evidence: [Rule.Source.Check.Control.Evidence] = declared.filter {
             $0.control.predicate.engine == engine.id
         }.map { declaration in
             let control = declaration.control

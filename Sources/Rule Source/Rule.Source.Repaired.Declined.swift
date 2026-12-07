@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Source.Repaired {
     public struct Declined: Sendable, Equatable {

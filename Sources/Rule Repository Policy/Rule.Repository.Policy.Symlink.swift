@@ -1,5 +1,5 @@
 import File_System
-public import Rule_Model
+public import Rule
 
 extension Rule.Repository.Policy {
     /// Repository paths whose symbolic-link targets do not exist.

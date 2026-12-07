@@ -1,5 +1,5 @@
 public import JSON
-public import Rule_Model
+public import Rule
 
 extension Rule.Sweep {
     /// The library targets the Embedded sweep builds of a package, from `swift package dump-package`.

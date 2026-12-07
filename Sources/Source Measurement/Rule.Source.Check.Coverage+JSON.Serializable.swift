@@ -1,4 +1,4 @@
-extension Rule.Source.Rule.Coverage: JSON.Serializable {
+extension Rule.Source.Check.Coverage: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
         switch value {
         case .measured: return ["status": "measured"]
@@ -24,7 +24,7 @@ extension Rule.Source.Rule.Coverage: JSON.Serializable {
                 throw .typeMismatch(expected: "unmeasured coverage keys", got: "foreign keys")
             }
             guard let reason = object["reason"] else { throw .missingKey("reason") }
-            return try .unmeasured(Rule_Model::Rule.Source.Reason(json: reason))
+            return try .unmeasured(Rule::Rule.Source.Reason(json: reason))
 
         default: throw .typeMismatch(expected: "coverage status", got: "unknown")
         }

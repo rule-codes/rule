@@ -1,6 +1,6 @@
 extension Rule.Source.Engine.Driver {
-    public static func swiftLint(process: Rule_Model::Rule.Source.Engine.Process) -> Self {
-        let id = Rule_Model::Rule.Source.Engine.ID("swiftlint")
+    public static func swiftLint(process: Rule::Rule.Source.Engine.Process) -> Self {
+        let id = Rule::Rule.Source.Engine.ID("swiftlint")
         return Self(
             id: id,
             measure: { subject, profile in
@@ -22,7 +22,7 @@ extension Rule.Source.Engine.Driver {
                     subject.root,
                     profile.environment
                 )
-                return Rule_Model::Rule.Source.Measurement.swiftLint(
+                return Rule::Rule.Source.Measurement.swiftLint(
                     engine: id,
                     subject: subject,
                     rules: profile.rules,
@@ -43,7 +43,7 @@ extension Rule.Source.Engine.Driver {
     }
 }
 
-internal func sourceSwiftLintFiles(_ subject: Rule_Model::Rule.Source.Subject) -> [Swift.String] {
+internal func sourceSwiftLintFiles(_ subject: Rule::Rule.Source.Subject) -> [Swift.String] {
     subject.paths(of: .swift).map { file in
         if file.hasPrefix("/") { return file }
         if subject.root.hasSuffix("/") { return subject.root + file }

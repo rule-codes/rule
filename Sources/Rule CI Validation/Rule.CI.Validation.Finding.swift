@@ -1,6 +1,5 @@
 public import GitHub
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 import struct Swift.String
 
@@ -14,10 +13,10 @@ extension Rule.CI.Validation {
     /// would otherwise read a wrapped sentence as extra columns.
     public struct Finding: Sendable, Equatable, Comparable {
         public let repository: GitHub::GitHub.Repository.Slug
-        public let rule: Rule
+        public let rule: Code
         public let message: String
 
-        public init(repository: GitHub::GitHub.Repository.Slug, rule: Rule, message: String) {
+        public init(repository: GitHub::GitHub.Repository.Slug, rule: Code, message: String) {
             self.repository = repository
             self.rule = rule
             self.message = message

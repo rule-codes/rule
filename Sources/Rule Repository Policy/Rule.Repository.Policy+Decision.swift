@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Repository.Policy {
     public struct Repository: Codable, Equatable, Sendable {
@@ -58,7 +58,7 @@ extension Rule.Repository.Policy {
         case rootManifestNotFile = "root-manifest-not-file"
     }
 
-    public enum VulnerabilityReporting: String, Codable, Equatable, Sendable {
+    public enum Reporting: String, Codable, Equatable, Sendable {
         case disabled
         case enabled
     }
@@ -88,7 +88,7 @@ extension Rule.Repository.Policy {
     public static func decision(
         for repository: Repository,
         manifestKind: String?,
-        vulnerabilityReporting: VulnerabilityReporting?
+        vulnerabilityReporting: Reporting?
     ) -> Decision {
         if let exclusion = staticExclusion(of: repository) {
             return .excluded(exclusion)

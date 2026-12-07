@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted.Manifest {
     /// A library target: the product that ships it, its name, and the directory of its sources.

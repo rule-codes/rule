@@ -31,15 +31,15 @@ extension Rule.Source.Measurement: JSON.Serializable {
             return value
         }
         return try Self(
-            engine: Rule_Model::Rule.Source.Engine.ID(json: required("engine")),
-            subject: Rule_Model::Rule.Source.Subject(json: required("subject")),
-            activeRules: [Rule_Model::Rule.Source.Rule.ID](json: required("activeRules")),
-            applicableRules: [Rule_Model::Rule.Source.Rule.ID](json: required("applicableRules")),
+            engine: Rule::Rule.Source.Engine.ID(json: required("engine")),
+            subject: Rule::Rule.Source.Subject(json: required("subject")),
+            activeRules: [Rule::Rule.Source.Check.ID](json: required("activeRules")),
+            applicableRules: [Rule::Rule.Source.Check.ID](json: required("applicableRules")),
             files: [Swift.String](json: required("files")),
-            observations: [Rule_Model::Rule.Source.Rule.Observation](json: required("observations")),
-            suppressions: [Rule_Model::Rule.Source.Finding](json: required("suppressions")),
-            repairs: [Rule_Model::Rule.Source.Repair.Evidence](json: required("repairs")),
-            controls: [Rule_Model::Rule.Source.Rule.Control.Evidence](json: required("controls")),
+            observations: [Rule::Rule.Source.Check.Observation](json: required("observations")),
+            suppressions: [Rule::Rule.Source.Finding](json: required("suppressions")),
+            repairs: [Rule::Rule.Source.Repair.Evidence](json: required("repairs")),
+            controls: [Rule::Rule.Source.Check.Control.Evidence](json: required("controls")),
             verdict: Verdict(json: required("verdict"))
         )
     }

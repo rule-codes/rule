@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Composition.Result {
     /// What became of a member in a run of the composition.

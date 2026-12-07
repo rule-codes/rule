@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule {
     /// A package's counted allocation suite, written from its public calls.

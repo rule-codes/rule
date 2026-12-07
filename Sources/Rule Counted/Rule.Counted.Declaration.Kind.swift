@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted.Declaration {
     public enum Kind: Sendable, Hashable {

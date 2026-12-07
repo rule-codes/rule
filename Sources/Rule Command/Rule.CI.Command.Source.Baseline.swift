@@ -2,9 +2,8 @@ import File_System
 import GitHub
 import JSON
 import Process
-import Rule_CI_Model
 import Rule_GitHub
-import Rule_Model
+import Rule
 import Rule_Source
 import Rule_Source_Policy
 import Rule_Source_Workspace
@@ -107,7 +106,7 @@ extension Rule.CI.Command.Source.Baseline {
                 throw error
             }
         }
-        let report: Rule_Model::Rule.Source.Report
+        let report: Rule::Rule.Source.Report
         do throws(Rule.Error) {
             let subject = try Rule.Source.Workspace.subject(repository: repository, revision: baseline, root: root)
             let application = Rule.Source.Application()
@@ -126,7 +125,7 @@ extension Rule.CI.Command.Source.Baseline {
         } catch {
             return nil
         }
-        if case .unmeasured = Rule_Model::Rule.Source.Report.Status(report, expected: report.commitment) { return nil }
+        if case .unmeasured = Rule::Rule.Source.Report.Status(report, expected: report.commitment) { return nil }
         return Rule.CI.Command.Source.Ratchet.counts(report)
     }
 

@@ -2,9 +2,9 @@ internal import JSON
 
 extension Rule.Source.Measurement {
     public static func linter(
-        engine: Rule_Model::Rule.Source.Engine.ID,
-        subject: Rule_Model::Rule.Source.Subject,
-        rules: [Rule_Model::Rule.Source.Rule.ID],
+        engine: Rule::Rule.Source.Engine.ID,
+        subject: Rule::Rule.Source.Subject,
+        rules: [Rule::Rule.Source.Check.ID],
         generated: Swift.Set<Swift.String> = [],
         status: Swift.Int32,
         output: Swift.String,
@@ -31,7 +31,7 @@ extension Rule.Source.Measurement {
                 detail: "no active rules"
             )
         }
-        do throws(Rule_Model::Rule.Source.Reason) {
+        do throws(Rule::Rule.Source.Reason) {
             return try sourceLinterMeasurement(
                 engine: engine,
                 subject: subject,
@@ -54,13 +54,13 @@ extension Rule.Source.Measurement {
 }
 
 private func sourceLinterMeasurement(
-    engine: Rule_Model::Rule.Source.Engine.ID,
-    subject: Rule_Model::Rule.Source.Subject,
-    rules: [Rule_Model::Rule.Source.Rule.ID],
+    engine: Rule::Rule.Source.Engine.ID,
+    subject: Rule::Rule.Source.Subject,
+    rules: [Rule::Rule.Source.Check.ID],
     linted: [Swift.String],
     status: Swift.Int32,
     output: Swift.String
-) throws(Rule_Model::Rule.Source.Reason) -> Rule_Model::Rule.Source.Measurement {
+) throws(Rule::Rule.Source.Reason) -> Rule::Rule.Source.Measurement {
     let document: JSON
     do throws(JSON.Error) {
         document = try JSON.parse(output)
@@ -98,9 +98,9 @@ private func sourceLinterMeasurement(
     }
 
     let observationsJSON = try sourceLinterArray(root["observations"])
-    var observations: [Rule_Model::Rule.Source.Rule.Observation] = []
+    var observations: [Rule::Rule.Source.Check.Observation] = []
     var observationKeys: Swift.Set<Swift.String> = []
-    var unmeasured: [Rule_Model::Rule.Source.Reason] = []
+    var unmeasured: [Rule::Rule.Source.Reason] = []
     for value in observationsJSON {
         let object = try sourceLinterObject(
             value,
@@ -120,7 +120,7 @@ private func sourceLinterMeasurement(
             required: ["status"],
             optional: ["reason"]
         )
-        let coverage: Rule_Model::Rule.Source.Rule.Coverage
+        let coverage: Rule::Rule.Source.Check.Coverage
         switch try sourceLinterString(coverageObject["status"]) {
         case "measured":
             guard coverageObject["reason"] == nil else {
@@ -201,7 +201,7 @@ private func sourceLinterMeasurement(
         engine: engine,
         rules: expectedRuleTokens
     )
-    let unmeasuredControls = controls.compactMap { evidence -> Rule_Model::Rule.Source.Reason? in
+    let unmeasuredControls = controls.compactMap { evidence -> Rule::Rule.Source.Reason? in
         if case .unmeasured(let reasons) = evidence.verdict { return reasons.first }
         return nil
     }
@@ -251,7 +251,7 @@ private func sourceLinterMeasurement(
         )
     }
 
-    let verdict: Rule_Model::Rule.Source.Measurement.Verdict =
+    let verdict: Rule::Rule.Source.Measurement.Verdict =
         if !unmeasured.isEmpty {
             .unmeasured(unmeasured)
         } else if findings.isEmpty {
@@ -259,7 +259,7 @@ private func sourceLinterMeasurement(
         } else {
             .findings(findings)
         }
-    return Rule_Model::Rule.Source.Measurement(
+    return Rule::Rule.Source.Measurement(
         engine: engine,
         subject: subject,
         activeRules: rules,
@@ -275,12 +275,12 @@ private func sourceLinterMeasurement(
 
 private func sourceLinterControls(
     _ value: JSON?,
-    engine: Rule_Model::Rule.Source.Engine.ID,
+    engine: Rule::Rule.Source.Engine.ID,
     rules: [Swift.String]
-) throws(Rule_Model::Rule.Source.Reason) -> [Rule_Model::Rule.Source.Rule.Control.Evidence] {
+) throws(Rule::Rule.Source.Reason) -> [Rule::Rule.Source.Check.Control.Evidence] {
     let values = try sourceLinterArray(value)
     var identities: Swift.Set<Swift.String> = []
-    var evidence: [Rule_Model::Rule.Source.Rule.Control.Evidence] = []
+    var evidence: [Rule::Rule.Source.Check.Control.Evidence] = []
     for value in values {
         let object = try sourceLinterObject(
             value,
@@ -296,7 +296,7 @@ private func sourceLinterControls(
             required: ["status"],
             optional: ["count"]
         )
-        let expectation: Rule_Model::Rule.Source.Artifact.Purpose.Control.Expectation
+        let expectation: Rule::Rule.Source.Artifact.Purpose.Control.Expectation
         let expectedFindings: Swift.Int
         switch try sourceLinterString(expectationObject["status"]) {
         case "clean":
@@ -324,7 +324,7 @@ private func sourceLinterControls(
             required: ["status"],
             optional: ["reason"]
         )
-        let verdict: Rule_Model::Rule.Source.Artifact.Verdict
+        let verdict: Rule::Rule.Source.Artifact.Verdict
         switch try sourceLinterString(coverageObject["status"]) {
         case "measured":
             guard coverageObject["reason"] == nil else {
@@ -365,12 +365,12 @@ private func sourceLinterControls(
 
 private func sourceLinterRepairs(
     _ value: JSON?,
-    engine: Rule_Model::Rule.Source.Engine.ID,
+    engine: Rule::Rule.Source.Engine.ID,
     files: [Swift.String],
     rules: [Swift.String]
-) throws(Rule_Model::Rule.Source.Reason) -> [Rule_Model::Rule.Source.Repair.Evidence] {
+) throws(Rule::Rule.Source.Reason) -> [Rule::Rule.Source.Repair.Evidence] {
     let values = try sourceLinterArray(value)
-    var evidence: [Rule_Model::Rule.Source.Repair.Evidence] = []
+    var evidence: [Rule::Rule.Source.Repair.Evidence] = []
     evidence.reserveCapacity(values.count)
     for value in values {
         let object = try sourceLinterObject(
@@ -387,7 +387,7 @@ private func sourceLinterRepairs(
         guard files.contains(file), rules.contains(token) else {
             throw .init(code: "repair-identity", detail: "unknown file or rule")
         }
-        let disposition: Rule_Model::Rule.Source.Repair.Evidence.Disposition
+        let disposition: Rule::Rule.Source.Repair.Evidence.Disposition
         switch try sourceLinterString(proposal["status"]) {
         case "unchanged":
             guard proposal["edits"] == nil, proposal["reason"] == nil else {
@@ -424,7 +424,7 @@ private func sourceLinterRepairs(
     return evidence
 }
 
-private func sourceLinterEdit(_ value: JSON) throws(Rule_Model::Rule.Source.Reason) -> Rule_Model::Rule.Source.Repair.Evidence.Edit {
+private func sourceLinterEdit(_ value: JSON) throws(Rule::Rule.Source.Reason) -> Rule::Rule.Source.Repair.Evidence.Edit {
     let operationObject = try sourceLinterObject(
         value,
         required: ["operation"],
@@ -471,13 +471,13 @@ private func sourceLinterEdit(_ value: JSON) throws(Rule_Model::Rule.Source.Reas
 
 private func sourceLinterFindings(
     _ value: JSON?,
-    engine: Rule_Model::Rule.Source.Engine.ID,
+    engine: Rule::Rule.Source.Engine.ID,
     files: [Swift.String],
     rules: [Swift.String],
-    repairs: [Swift.String: Rule_Model::Rule.Source.Repair.Evidence]
-) throws(Rule_Model::Rule.Source.Reason) -> [Rule_Model::Rule.Source.Finding] {
+    repairs: [Swift.String: Rule::Rule.Source.Repair.Evidence]
+) throws(Rule::Rule.Source.Reason) -> [Rule::Rule.Source.Finding] {
     let values = try sourceLinterArray(value)
-    var findings: [Rule_Model::Rule.Source.Finding] = []
+    var findings: [Rule::Rule.Source.Finding] = []
     findings.reserveCapacity(values.count)
     for value in values {
         let object = try sourceLinterObject(
@@ -510,7 +510,7 @@ private func sourceLinterFindings(
             throw .init(code: "repair-coverage", detail: "finding omitted repair proposal")
         }
         findings.append(
-            try Rule_Model::Rule.Source.Finding(
+            try Rule::Rule.Source.Finding(
                 rule: .init(engine: engine, token: token),
                 diagnostic: .init(
                     location: .init(fileID: fileID, filePath: path, line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(column)))),
@@ -526,8 +526,8 @@ private func sourceLinterFindings(
 }
 
 private func sourceLinterCapability(
-    _ disposition: Rule_Model::Rule.Source.Repair.Evidence.Disposition
-) -> Rule_Model::Rule.Source.Repair.Capability {
+    _ disposition: Rule::Rule.Source.Repair.Evidence.Disposition
+) -> Rule::Rule.Source.Repair.Capability {
     switch disposition {
     case .unchanged:
         .unavailable(.init(code: "unchanged", detail: "rule proposed no edit"))
@@ -539,7 +539,7 @@ private func sourceLinterCapability(
     }
 }
 
-private func sourceLinterReason(_ value: JSON) throws(Rule_Model::Rule.Source.Reason) -> Rule_Model::Rule.Source.Reason {
+private func sourceLinterReason(_ value: JSON) throws(Rule::Rule.Source.Reason) -> Rule::Rule.Source.Reason {
     let object = try sourceLinterObject(value, required: ["code"], optional: ["detail"])
     let detail: Swift.String = if let value = object["detail"] { try sourceLinterString(value) } else { "" }
     return .init(code: try sourceLinterString(object["code"]), detail: detail)
@@ -549,7 +549,7 @@ private func sourceLinterObject(
     _ value: JSON?,
     required: Swift.Set<Swift.String>,
     optional: Swift.Set<Swift.String> = []
-) throws(Rule_Model::Rule.Source.Reason) -> [Swift.String: JSON] {
+) throws(Rule::Rule.Source.Reason) -> [Swift.String: JSON] {
     guard let value, let members = value.object else {
         throw .init(code: "malformed-output", detail: "expected object")
     }
@@ -564,32 +564,32 @@ private func sourceLinterObject(
     return Swift.Dictionary(uniqueKeysWithValues: members.map { ($0.key, $0.value) })
 }
 
-private func sourceLinterArray(_ value: JSON?) throws(Rule_Model::Rule.Source.Reason) -> [JSON] {
+private func sourceLinterArray(_ value: JSON?) throws(Rule::Rule.Source.Reason) -> [JSON] {
     guard let value, let array = value.array else {
         throw .init(code: "malformed-output", detail: "expected array")
     }
     return array
 }
 
-private func sourceLinterStrings(_ value: JSON?) throws(Rule_Model::Rule.Source.Reason) -> [Swift.String] {
+private func sourceLinterStrings(_ value: JSON?) throws(Rule::Rule.Source.Reason) -> [Swift.String] {
     try sourceLinterArray(value).map(sourceLinterString)
 }
 
-private func sourceLinterString(_ value: JSON?) throws(Rule_Model::Rule.Source.Reason) -> Swift.String {
+private func sourceLinterString(_ value: JSON?) throws(Rule::Rule.Source.Reason) -> Swift.String {
     guard let value else { throw .init(code: "malformed-output", detail: "missing string") }
     do throws(JSON.Error) { return try Swift.String(json: value) } catch {
         throw .init(code: "malformed-output", detail: "expected string")
     }
 }
 
-private func sourceLinterInt(_ value: JSON?) throws(Rule_Model::Rule.Source.Reason) -> Swift.Int {
+private func sourceLinterInt(_ value: JSON?) throws(Rule::Rule.Source.Reason) -> Swift.Int {
     guard let value else { throw .init(code: "malformed-output", detail: "missing integer") }
     do throws(JSON.Error) { return try Swift.Int(json: value) } catch {
         throw .init(code: "malformed-output", detail: "expected integer")
     }
 }
 
-private func sourceLinterBool(_ value: JSON?) throws(Rule_Model::Rule.Source.Reason) -> Swift.Bool {
+private func sourceLinterBool(_ value: JSON?) throws(Rule::Rule.Source.Reason) -> Swift.Bool {
     guard let value else { throw .init(code: "malformed-output", detail: "missing boolean") }
     do throws(JSON.Error) { return try Swift.Bool(json: value) } catch {
         throw .init(code: "malformed-output", detail: "expected boolean")
@@ -597,13 +597,13 @@ private func sourceLinterBool(_ value: JSON?) throws(Rule_Model::Rule.Source.Rea
 }
 
 private func sourceLinterUnmeasured(
-    engine: Rule_Model::Rule.Source.Engine.ID,
-    subject: Rule_Model::Rule.Source.Subject,
-    rules: [Rule_Model::Rule.Source.Rule.ID],
+    engine: Rule::Rule.Source.Engine.ID,
+    subject: Rule::Rule.Source.Subject,
+    rules: [Rule::Rule.Source.Check.ID],
     files: [Swift.String],
     code: Swift.String,
     detail: Swift.String
-) -> Rule_Model::Rule.Source.Measurement {
+) -> Rule::Rule.Source.Measurement {
     .init(
         engine: engine,
         subject: subject,

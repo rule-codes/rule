@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Shader {
     /// A generated file, with what it holds and what it should hold.

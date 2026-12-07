@@ -1,9 +1,9 @@
-public import Rule_Model
+public import Rule
 public import Source_Profile
 
 extension Rule.Source.Policy {
     public struct Engine: Sendable {
-        public let id: Rule_Model::Rule.Source.Engine.ID
+        public let id: Rule::Rule.Source.Engine.ID
         public let platform: Platform
         // swift-linter:disable:next raw concept
         // REASON: the engine's version as the policy pins it, free text such as `main` beside `0.65.1`: Version.Semantic and Version.Tools refuse those.
@@ -17,7 +17,7 @@ extension Rule.Source.Policy {
         public let checksums: Asset?
 
         public init(
-            id: Rule_Model::Rule.Source.Engine.ID,
+            id: Rule::Rule.Source.Engine.ID,
             platform: Platform,
             // swift-linter:disable:next raw concept
             // REASON: the engine's version as the policy pins it, free text such as `main` beside `0.65.1`: Version.Semantic and Version.Tools refuse those.

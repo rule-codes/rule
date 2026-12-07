@@ -1,5 +1,5 @@
 public import JSON
-public import Rule_Model
+public import Rule
 
 extension Rule.Sweep {
     /// The two checks of one repository at the sweep's head, in the shape `census record` reads from

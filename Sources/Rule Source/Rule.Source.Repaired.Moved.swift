@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Source.Repaired {
     /// One file a repair moved, by its paths relative to the package root.

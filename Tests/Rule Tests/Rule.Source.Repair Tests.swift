@@ -1,5 +1,5 @@
 import File_System
-import Rule_Model
+import Rule
 import Rule_Source_Policy
 import Rule_Source_Workspace
 import Source_Measurement
@@ -226,7 +226,7 @@ func `repair refuses a preparation whose tool changed since it was made`() async
 @Test
 func `a measurement of the staged copy is reported at the subject's own paths`() throws {
     let package = try Package(files: ["Sources/A.swift": "let a = 1\n"])
-    let rule = Rule.Source.Rule.ID(engine: .init("swift-format"), token: "format")
+    let rule = Rule.Source.Check.ID(engine: .init("swift-format"), token: "format")
     let scratch = "/scratch/repair"
     let staged = scratch + "/Sources/A.swift"
     let measurement = Rule.Source.Measurement(

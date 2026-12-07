@@ -3,6 +3,6 @@ extension Rule.Source.Repair {
         case automatic
         case guarded
         case transactional
-        case unavailable(Rule_Model::Rule.Source.Reason)
+        case unavailable(Rule::Rule.Source.Reason)
     }
 }

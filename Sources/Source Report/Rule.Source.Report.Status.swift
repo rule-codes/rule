@@ -5,10 +5,10 @@ extension Rule.Source.Report {
         case unmeasured = 2
 
         public init(
-            _ report: Rule_Model::Rule.Source.Report,
-            expected commitment: Rule_Model::Rule.Source.Report.Commitment
+            _ report: Rule::Rule.Source.Report,
+            expected commitment: Rule::Rule.Source.Report.Commitment
         ) {
-            do { _ = try Rule_Model::Rule.Source.Report.Complete(report, expected: commitment) } catch {
+            do { _ = try Rule::Rule.Source.Report.Complete(report, expected: commitment) } catch {
                 self = .unmeasured
                 return
             }

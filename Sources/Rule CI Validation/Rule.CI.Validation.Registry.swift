@@ -1,5 +1,4 @@
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 import struct Swift.String
 
@@ -26,12 +25,12 @@ extension Rule.CI.Validation.Registry {
 
     /// The validator authoritative for a rule, or `nil` when the rule
     /// has no owner.
-    public static func validator(for rule: Rule.CI.Validation.Rule) -> (any Rule.CI.Validation.Validator)? {
+    public static func validator(for rule: Rule.CI.Validation.Code) -> (any Rule.CI.Validation.Validator)? {
         validators.first { $0.rules.contains(rule) }
     }
 
     /// Every registered rule, sorted.
-    public static var rules: [Rule.CI.Validation.Rule] {
+    public static var rules: [Rule.CI.Validation.Code] {
         validators.flatMap(\.rules).sorted()
     }
 
@@ -44,7 +43,7 @@ extension Rule.CI.Validation.Registry {
     /// registered spelling. Case-insensitive matching against the
     /// registry replaces the hand-maintained `prefix_for` table, so
     /// the two spellings cannot drift apart.
-    public static func rule(forCorpusDirectory directory: String) -> Rule.CI.Validation.Rule? {
+    public static func rule(forCorpusDirectory directory: String) -> Rule.CI.Validation.Code? {
         rules.first { $0.description.lowercased() == directory.lowercased() }
     }
 }

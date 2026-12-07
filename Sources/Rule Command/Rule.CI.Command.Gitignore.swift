@@ -1,6 +1,5 @@
 import Rule_CI_Canon
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 extension Rule.CI.Command {
     /// The process seam of the `.gitignore` generator. It owns the argument

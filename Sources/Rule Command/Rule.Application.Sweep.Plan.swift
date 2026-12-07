@@ -3,7 +3,7 @@ import Console
 import JSON
 import Process
 import Rule_Composition
-public import Rule_Model
+public import Rule
 
 extension Rule.Application.Sweep {
     /// `rule codes sweep plan`: the parts of a sweep, from its graph.
@@ -71,9 +71,9 @@ extension Rule.Application.Sweep.Plan {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
-        do throws(Rule_Model::Rule.Error) {
-            let plan = Rule_Model::Rule.Composition.Plan(
+    public mutating func run() async throws(Rule::Rule.Error) {
+        do throws(Rule::Rule.Error) {
+            let plan = Rule::Rule.Composition.Plan(
                 nodes: try Rule.Application.Sweep.graph(graph),
                 budget: budget,
                 tested: only.isEmpty ? nil : Swift.Set(only),

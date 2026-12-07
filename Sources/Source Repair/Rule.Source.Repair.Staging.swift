@@ -1,23 +1,23 @@
 extension Rule.Source.Repair {
     public struct Staging: Sendable {
-        public let subject: Rule_Model::Rule.Source.Subject
-        public let binding: Rule_Model::Rule.Source.Subject.Binding
-        public let profile: Rule_Model::Rule.Source.Profile.Digest
-        public let sources: Rule_Model::Rule.Source.Files.Digest
+        public let subject: Rule::Rule.Source.Subject
+        public let binding: Rule::Rule.Source.Subject.Binding
+        public let profile: Rule::Rule.Source.Profile.Digest
+        public let sources: Rule::Rule.Source.Files.Digest
         public let files: [Staged.File]
         public let operations: [Operation]
         public let refusals: [Refusal]
-        private let engines: Swift.Set<Rule_Model::Rule.Source.Engine.ID>
-        private let selectedEvidence: Swift.Set<Rule_Model::Rule.Source.Repair.Evidence.ID>
+        private let engines: Swift.Set<Rule::Rule.Source.Engine.ID>
+        private let selectedEvidence: Swift.Set<Rule::Rule.Source.Repair.Evidence.ID>
 
         public init(
-            subject: Rule_Model::Rule.Source.Subject,
-            profile: Rule_Model::Rule.Source.Profile.Digest,
-            sources: Rule_Model::Rule.Source.Files.Digest,
-            measurements: [Rule_Model::Rule.Source.Measurement],
-            selection: Rule_Model::Rule.Source.Repair.Selection,
+            subject: Rule::Rule.Source.Subject,
+            profile: Rule::Rule.Source.Profile.Digest,
+            sources: Rule::Rule.Source.Files.Digest,
+            measurements: [Rule::Rule.Source.Measurement],
+            selection: Rule::Rule.Source.Repair.Selection,
             fileSystem: Disk
-        ) throws(Rule_Model::Rule.Source.Reason) {
+        ) throws(Rule::Rule.Source.Reason) {
             var staged: [Swift.String: Staged.File] = [:]
             for path in subject.paths(of: .swift) {
                 let relative = try Self.relative(path, root: subject.root)
@@ -32,14 +32,14 @@ extension Rule.Source.Repair {
                 }
             }
             let initial = staged.values.sorted(by: { $0.path < $1.path })
-            guard Rule_Model::Rule.Source.Files.digest(initial) == sources else {
+            guard Rule::Rule.Source.Files.digest(initial) == sources else {
                 throw .init(code: "stale-sources", detail: sources.hex)
             }
 
             if let rules = selection.automaticRules, rules.isEmpty {
                 throw .init(code: "repair-selection", detail: "automatic rule selection is empty")
             }
-            var selectedEvidence: Swift.Set<Rule_Model::Rule.Source.Repair.Evidence.ID> = []
+            var selectedEvidence: Swift.Set<Rule::Rule.Source.Repair.Evidence.ID> = []
             for measurement in measurements {
                 guard case .findings(let findings) = measurement.verdict else { continue }
                 for finding in findings
@@ -53,7 +53,7 @@ extension Rule.Source.Repair {
             var operations: [Operation] = []
             var refusals: [Refusal] = []
             var affected: Swift.Set<Swift.String> = []
-            var observedEvidence: Swift.Set<Rule_Model::Rule.Source.Repair.Evidence.ID> = []
+            var observedEvidence: Swift.Set<Rule::Rule.Source.Repair.Evidence.ID> = []
             let sorted = measurements.sorted {
                 (Self.rank($0.engine), $0.engine.token) < (Self.rank($1.engine), $1.engine.token)
             }
@@ -149,7 +149,7 @@ extension Rule.Source.Repair {
 
 extension Rule.Source.Repair.Staging {
 
-    public func finish(remeasured: [Rule_Model::Rule.Source.Measurement]) -> Rule.Source.Repair.Plan {
+    public func finish(remeasured: [Rule::Rule.Source.Measurement]) -> Rule.Source.Repair.Plan {
         var refusals = self.refusals
         let repeated = Swift.Set(remeasured.map(\.engine))
         if repeated != engines || repeated.count != remeasured.count {
@@ -225,11 +225,11 @@ extension Rule.Source.Repair.Staging {
     }
 
     private static func stage(
-        _ edit: Rule_Model::Rule.Source.Repair.Evidence.Edit,
+        _ edit: Rule::Rule.Source.Repair.Evidence.Edit,
         root: Swift.String,
         files: inout [Swift.String: Rule.Source.Repair.Staged.File],
         affected: inout Swift.Set<Swift.String>
-    ) throws(Rule_Model::Rule.Source.Reason) -> Rule.Source.Repair.Operation {
+    ) throws(Rule::Rule.Source.Reason) -> Rule.Source.Repair.Operation {
         switch edit {
         case .rewrite(let path, let contents):
             let path = try relative(path, root: root)
@@ -276,7 +276,7 @@ extension Rule.Source.Repair.Staging {
     private static func reserve(
         _ path: Swift.String,
         affected: inout Swift.Set<Swift.String>
-    ) throws(Rule_Model::Rule.Source.Reason) {
+    ) throws(Rule::Rule.Source.Reason) {
         guard affected.insert(path).inserted else {
             throw .init(code: "overlapping-engine-conflict", detail: path)
         }
@@ -285,7 +285,7 @@ extension Rule.Source.Repair.Staging {
     private static func relative(
         _ path: Swift.String,
         root: Swift.String
-    ) throws(Rule_Model::Rule.Source.Reason) -> Swift.String {
+    ) throws(Rule::Rule.Source.Reason) -> Swift.String {
         let relative: Swift.String
         let prefix = root.hasSuffix("/") ? root : root + "/"
         if path.hasPrefix(prefix) {
@@ -306,7 +306,7 @@ extension Rule.Source.Repair.Staging {
         NIST.FIPS.`180`.`4`.SHA256.digest(contents.map(Byte.init(_:))).hex
     }
 
-    private static func rank(_ engine: Rule_Model::Rule.Source.Engine.ID) -> Swift.Int {
+    private static func rank(_ engine: Rule::Rule.Source.Engine.ID) -> Swift.Int {
         switch engine.token {
         case "swift-linter": 0
         case "swiftlint": 1
@@ -315,14 +315,14 @@ extension Rule.Source.Repair.Staging {
         }
     }
 
-    private static func id(_ finding: Rule_Model::Rule.Source.Finding) -> Rule_Model::Rule.Source.Repair.Evidence.ID {
+    private static func id(_ finding: Rule::Rule.Source.Finding) -> Rule::Rule.Source.Repair.Evidence.ID {
         .init(
             file: finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id,
             rule: finding.rule
         )
     }
 
-    private static func actionable(_ evidence: Rule_Model::Rule.Source.Repair.Evidence) -> Swift.Bool {
+    private static func actionable(_ evidence: Rule::Rule.Source.Repair.Evidence) -> Swift.Bool {
         switch evidence.disposition {
         case .edits, .refused: true
         case .unchanged: false
@@ -330,8 +330,8 @@ extension Rule.Source.Repair.Staging {
     }
 
     private static func ordered(
-        _ lhs: Rule_Model::Rule.Source.Repair.Evidence.ID,
-        _ rhs: Rule_Model::Rule.Source.Repair.Evidence.ID
+        _ lhs: Rule::Rule.Source.Repair.Evidence.ID,
+        _ rhs: Rule::Rule.Source.Repair.Evidence.ID
     ) -> Swift.Bool {
         (lhs.rule.engine.token, lhs.rule.token, lhs.file)
             < (rhs.rule.engine.token, rhs.rule.token, rhs.file)

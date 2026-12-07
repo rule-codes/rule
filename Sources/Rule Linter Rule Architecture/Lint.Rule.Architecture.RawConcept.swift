@@ -1,5 +1,5 @@
 public import Lint
-internal import Rule_Model
+internal import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -85,7 +85,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard !Rule_Model::Rule.Concept.isLeaf(source.file.name.path) else { return [] }
+            guard !Rule::Rule.Concept.isLeaf(source.file.name.path) else { return [] }
             let visitor = RawConceptVisitor(source: source.file, severity: severity, converter: source.converter)
             visitor.walk(source.tree)
             return visitor.matches
@@ -137,8 +137,8 @@ private final class RawConceptVisitor: SyntaxVisitor {
     private func report(_ node: Syntax, name: Swift::String, type: TypeSyntax) {
         let owner =
             Self.isRaw(type)
-            ? Rule_Model::Rule.Concept.owner(of: name)
-            : Self.isNumber(type) ? Rule_Model::Rule.Concept.owner(of: name, in: Rule_Model::Rule.Concept.numbers) : nil
+            ? Rule::Rule.Concept.owner(of: name)
+            : Self.isNumber(type) ? Rule::Rule.Concept.owner(of: name, in: Rule::Rule.Concept.numbers) : nil
         guard let owner else { return }
         let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
         matches.append(

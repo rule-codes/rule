@@ -1,7 +1,6 @@
 import GitHub
-public import Rule_CI_Model
 public import Rule_CI_Workflow
-public import Rule_Model
+public import Rule
 
 import struct Swift.String
 
@@ -59,7 +58,7 @@ extension Rule.CI.Validation.Retired {
     /// Only the scalar shapes the manifest schema admits are spelled
     /// out; a mapping or a sequence in a scalar position is already a
     /// schema violation the caller reports differently.
-    public static func value(_ node: Rule_Model::Rule.CI.Workflow.YAML.Node) -> String {
+    public static func value(_ node: Rule::Rule.CI.Workflow.YAML.Node) -> String {
         switch node {
         case .null: "None"
         case .boolean(let value): value ? "True" : "False"
@@ -73,7 +72,7 @@ extension Rule.CI.Validation.Retired {
 
     /// The Python type name `type(x).__name__` reports for a parsed
     /// YAML value.
-    public static func typeName(_ node: Rule_Model::Rule.CI.Workflow.YAML.Node) -> String {
+    public static func typeName(_ node: Rule::Rule.CI.Workflow.YAML.Node) -> String {
         switch node {
         case .null: "NoneType"
         case .boolean: "bool"
@@ -90,7 +89,7 @@ extension Rule.CI.Validation.Retired {
     /// The retired checks spell emptiness as truthiness, so an absent
     /// key, an explicit `null`, and `''` are one case and must stay
     /// one case.
-    public static func isTruthy(_ node: Rule_Model::Rule.CI.Workflow.YAML.Node) -> Bool {
+    public static func isTruthy(_ node: Rule::Rule.CI.Workflow.YAML.Node) -> Bool {
         switch node {
         case .null: false
         case .boolean(let value): value

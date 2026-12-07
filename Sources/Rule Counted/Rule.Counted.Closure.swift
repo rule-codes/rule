@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// A parameter that takes a function: how many arguments it is called with and what it returns. The call passes

@@ -1,5 +1,5 @@
 public import Lint
-public import Rule_Model
+public import Rule
 
 extension Rule.Catalog {
     /// Code a rule passes: a control of the rule that expects no finding, at the path the rule reads it at.

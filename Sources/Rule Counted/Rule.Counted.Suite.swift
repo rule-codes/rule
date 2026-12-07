@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// The text of a counted suite, and which value or call each of its lines belongs to.

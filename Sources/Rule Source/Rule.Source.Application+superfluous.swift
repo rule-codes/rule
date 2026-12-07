@@ -1,5 +1,5 @@
 internal import JSON
-import Rule_Model
+import Rule
 
 extension Rule.Source.Application {
     /// The `superfluous_disable_command` findings in SwiftLint's JSON report `output`, by path relative to `prefix`:

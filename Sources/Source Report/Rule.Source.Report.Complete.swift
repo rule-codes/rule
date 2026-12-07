@@ -1,10 +1,10 @@
 extension Rule.Source.Report {
     public struct Complete: Sendable {
-        public let report: Rule_Model::Rule.Source.Report
+        public let report: Rule::Rule.Source.Report
 
         public init(
-            _ report: Rule_Model::Rule.Source.Report,
-            expected commitment: Rule_Model::Rule.Source.Report.Commitment
+            _ report: Rule::Rule.Source.Report,
+            expected commitment: Rule::Rule.Source.Report.Commitment
         ) throws(Error) {
             guard report.scope == .workspace else { throw .partial }
             guard report.references.isEmpty else { throw .references }
@@ -116,7 +116,7 @@ extension Rule.Source.Report {
                 subject.artifacts.compactMap {
                     artifact
                         -> (
-                            identity: Swift.String, rule: Rule_Model::Rule.Source.Rule.ID, subject: Swift.String,
+                            identity: Swift.String, rule: Rule::Rule.Source.Check.ID, subject: Swift.String,
                             path: Swift.String
                         )? in
                     guard case .control(let control) = artifact.purpose else { return nil }
@@ -331,7 +331,7 @@ extension Rule.Source.Report {
 }
 
 extension Rule.Source.Report.Complete {
-    private static func validate(_ measurement: Rule_Model::Rule.Source.Measurement) throws(Error) {
+    private static func validate(_ measurement: Rule::Rule.Source.Measurement) throws(Error) {
         let files = measurement.files
         let rules = measurement.activeRules
         let observationKeys = measurement.observations.map {
@@ -343,7 +343,7 @@ extension Rule.Source.Report.Complete {
             measurement.observations.count == files.count * rules.count,
             Set(observationKeys).count == observationKeys.count
         else { throw .coverage(measurement.subject.identity) }
-        var observed: [Swift.String: Rule_Model::Rule.Source.Rule.Observation] = [:]
+        var observed: [Swift.String: Rule::Rule.Source.Check.Observation] = [:]
         observed.reserveCapacity(observationKeys.count)
         for (key, observation) in zip(observationKeys, measurement.observations) {
             observed[key] = observation
@@ -436,11 +436,11 @@ extension Rule.Source.Report.Complete {
         }
     }
 
-    private static func key(file: Swift.String, rule: Rule_Model::Rule.Source.Rule.ID) -> Swift.String {
+    private static func key(file: Swift.String, rule: Rule::Rule.Source.Check.ID) -> Swift.String {
         file + "\u{0}" + rule.engine.token + "\u{0}" + rule.token
     }
 
-    private static func identity(_ finding: Rule_Model::Rule.Source.Finding) -> Swift.String {
+    private static func identity(_ finding: Rule::Rule.Source.Finding) -> Swift.String {
         let location = finding.diagnostic.location
         return [
             finding.rule.engine.token,
@@ -454,8 +454,8 @@ extension Rule.Source.Report.Complete {
     }
 
     private static func same(
-        _ lhs: Rule_Model::Rule.Source.Rule.Control.Evidence,
-        _ rhs: Rule_Model::Rule.Source.Rule.Control.Evidence
+        _ lhs: Rule::Rule.Source.Check.Control.Evidence,
+        _ rhs: Rule::Rule.Source.Check.Control.Evidence
     ) -> Swift.Bool {
         lhs.identity == rhs.identity
             && lhs.rule == rhs.rule
@@ -465,8 +465,8 @@ extension Rule.Source.Report.Complete {
     }
 
     private static func same(
-        _ lhs: Rule_Model::Rule.Source.Artifact.Verdict,
-        _ rhs: Rule_Model::Rule.Source.Artifact.Verdict
+        _ lhs: Rule::Rule.Source.Artifact.Verdict,
+        _ rhs: Rule::Rule.Source.Artifact.Verdict
     ) -> Swift.Bool {
         switch (lhs, rhs) {
         case (.clean, .clean):

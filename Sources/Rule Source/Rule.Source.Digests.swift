@@ -1,5 +1,5 @@
 public import File_System
-public import Rule_Model
+public import Rule
 public import Source_Profile
 import Synchronization
 
@@ -28,7 +28,7 @@ extension Rule.Source.Digests {
 
     private struct Entry: Sendable {
         let fingerprint: Swift.String
-        let digest: Rule_Model::Rule.Source.Profile.Digest
+        let digest: Rule::Rule.Source.Profile.Digest
     }
 
     private struct State: Sendable {
@@ -53,12 +53,13 @@ extension Rule.Source.Digests {
         }
     }
 
-    /// The digest of the file at `path`: the one kept for it while its
+    /// The digest of `file`: the one kept for it while its
     /// metadata is unchanged, else `compute()`, which is then kept.
     public func digest<Failure: Swift.Error>(
-        of path: Swift.String,
-        compute: () throws(Failure) -> Rule_Model::Rule.Source.Profile.Digest
-    ) throws(Failure) -> Rule_Model::Rule.Source.Profile.Digest {
+        of file: File.Path,
+        compute: () throws(Failure) -> Rule::Rule.Source.Profile.Digest
+    ) throws(Failure) -> Rule::Rule.Source.Profile.Digest {
+        let path = "\(file)"
         guard let before = Self.fingerprint(path) else { return try compute() }
         if let kept = state.withLock({ $0.entries[path] }), kept.fingerprint == before {
             return kept.digest

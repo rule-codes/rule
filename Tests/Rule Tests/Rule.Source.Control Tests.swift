@@ -1,5 +1,5 @@
 import File_System
-import Rule_Model
+import Rule
 import Rule_Source_Policy
 import Rule_Source_Workspace
 import Source_Execution
@@ -9,7 +9,7 @@ import Testing
 private let compound =
     "Tests/Rule CI Validation Tests/Fixtures/test-009/fail/swift-compound-names/Tests/Foo Primitives Tests/FooBufferTests.swift"
 private let linter = Rule.Source.Engine.ID("swift-linter")
-private let suffix = Rule.Source.Rule.ID(engine: linter, token: "test file suffix")
+private let suffix = Rule.Source.Check.ID(engine: linter, token: "test file suffix")
 
 private func fixtureRoot(_ paths: [Swift.String]) throws(Fixture.Fault) -> Swift.String {
     let root = Fixture.temporaryPath(Fixture.uniqueName())
@@ -22,7 +22,7 @@ private func fixtureRoot(_ paths: [Swift.String]) throws(Fixture.Fault) -> Swift
     return root
 }
 
-private let format = Rule.Source.Rule.ID(engine: .init("swift-format"), token: "format")
+private let format = Rule.Source.Check.ID(engine: .init("swift-format"), token: "format")
 private let doubleConsume = "Tests/Cursor Tests/Fixtures/Double Consume Output.swift"
 private let ownedReplay = "Tests/Cursor Tests/Fixtures/Valid Owned Replay.swift"
 private let cursorControls = [

@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted.Plan {
     /// One counted call: its test's name, the expression counted, the count expected, the values it names, and the

@@ -1,12 +1,12 @@
 public import Lint
-public import Rule_Model
+public import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `array of utf8 view` = Lint.Rule.`array of utf8 view`(in: nil)
 
     public static func `array of utf8 view`(
-        in repository: Rule_Model::Rule.Repository.Coordinate?
+        in repository: Rule::Rule.Repository.Coordinate?
     ) -> Lint.Rule {
         .allocation(
             id: "array of utf8 view",

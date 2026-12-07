@@ -1,7 +1,6 @@
 import GitHub
-public import Rule_CI_Model
 import Rule_CI_Workflow
-public import Rule_Model
+public import Rule
 import Standard_Library_Extensions
 
 import struct Swift.String
@@ -63,7 +62,7 @@ extension Rule.CI.Validation {
     /// through `Retired`, because byte-identity of the sorted TSV against
     /// the retired implementation is the port's one unwaived gate.
     public struct Readme: Validator {
-        public let rules: [Rule] = [
+        public let rules: [Code] = [
             "README-016",
             "README-017",
             "README-026",
@@ -89,11 +88,11 @@ extension Rule.CI.Validation.Readme {
     /// `detect_family`, including its posture that every way of
     /// not-knowing (absent file, unreadable file, unparseable YAML, a
     /// non-mapping where a mapping belongs) is `None`, not an error.
-    static func family(of subject: Rule_Model::Rule.CI.Validation.Subject) -> String? {
-        let document: Rule_Model::Rule.CI.Workflow.YAML.Node
+    static func family(of subject: Rule::Rule.CI.Validation.Subject) -> String? {
+        let document: Rule::Rule.CI.Workflow.YAML.Node
         do {
             guard let text = try subject.text(at: ".github/metadata.yaml") else { return nil }
-            document = try Rule_Model::Rule.CI.Workflow.YAML.Parser.parse(text)
+            document = try Rule::Rule.CI.Workflow.YAML.Parser.parse(text)
         } catch {
             return nil
         }
@@ -177,8 +176,8 @@ extension Rule.CI.Validation.Readme {
         _ repository: GitHub::GitHub.Repository.Slug,
         name: String,
         content: String
-    ) -> [Rule_Model::Rule.CI.Validation.Finding] {
-        typealias Finding = Rule_Model::Rule.CI.Validation.Finding
+    ) -> [Rule::Rule.CI.Validation.Finding] {
+        typealias Finding = Rule::Rule.CI.Validation.Finding
         var findings: [Rule.CI.Validation.Finding] = []
         let lines = splitLines(content)
         let nonblank = lines.filter {
@@ -210,7 +209,7 @@ extension Rule.CI.Validation.Readme {
                     repository: repository,
                     rule: "README-017",
                     message: "\(name): first non-empty line is not H1 "
-                        + "(got \(Rule_Model::Rule.CI.Validation.Retired.quoted(prefix(first, 80))))"
+                        + "(got \(Rule::Rule.CI.Validation.Retired.quoted(prefix(first, 80))))"
                 )
             )
         }
@@ -228,11 +227,11 @@ extension Rule.CI.Validation.Readme {
     }
 
     static func familyE(
-        _ subject: Rule_Model::Rule.CI.Validation.Subject,
+        _ subject: Rule::Rule.CI.Validation.Subject,
         name: String,
         content: String
-    ) -> [Rule_Model::Rule.CI.Validation.Finding] {
-        typealias Finding = Rule_Model::Rule.CI.Validation.Finding
+    ) -> [Rule::Rule.CI.Validation.Finding] {
+        typealias Finding = Rule::Rule.CI.Validation.Finding
         var findings: [Rule.CI.Validation.Finding] = []
         for line in splitLines(content) where h2OrDeeper.firstMatch(in: String(line)) != nil {
             let heading = String(line).trimmedWhitespace
@@ -242,7 +241,7 @@ extension Rule.CI.Validation.Readme {
                     repository: subject.repository,
                     rule: "README-160",
                     message: "\(name): contains section "
-                        + Rule_Model::Rule.CI.Validation.Retired.quoted(heading)
+                        + Rule::Rule.CI.Validation.Retired.quoted(heading)
                         + "; a README's only section is `## Laws`"
                 )
             )
@@ -277,7 +276,7 @@ extension Rule.CI.Validation.Readme {
                     repository: subject.repository,
                     rule: "README-161",
                     message: "\(name): first line is "
-                        + Rule_Model::Rule.CI.Validation.Retired.quoted(prefix(first, 80))
+                        + Rule::Rule.CI.Validation.Retired.quoted(prefix(first, 80))
                         + "; it must be `# \(repository)`"
                 )
             )
@@ -299,7 +298,7 @@ extension Rule.CI.Validation.Readme {
                     repository: subject.repository,
                     rule: "README-016",
                     message: "\(name): contains forbidden section "
-                        + Rule_Model::Rule.CI.Validation.Retired.quoted(forbidden)
+                        + Rule::Rule.CI.Validation.Retired.quoted(forbidden)
                 )
             )
         }
@@ -327,8 +326,8 @@ extension Rule.CI.Validation.Readme {
         _ repository: GitHub::GitHub.Repository.Slug,
         name: String,
         content: String
-    ) -> [Rule_Model::Rule.CI.Validation.Finding] {
-        typealias Finding = Rule_Model::Rule.CI.Validation.Finding
+    ) -> [Rule::Rule.CI.Validation.Finding] {
+        typealias Finding = Rule::Rule.CI.Validation.Finding
         var findings: [Rule.CI.Validation.Finding] = []
         if content.contains("## Installation") {
             findings.append(
@@ -375,8 +374,8 @@ extension Rule.CI.Validation.Readme {
         _ repository: GitHub::GitHub.Repository.Slug,
         name: String,
         content: String
-    ) -> [Rule_Model::Rule.CI.Validation.Finding] {
-        typealias Finding = Rule_Model::Rule.CI.Validation.Finding
+    ) -> [Rule::Rule.CI.Validation.Finding] {
+        typealias Finding = Rule::Rule.CI.Validation.Finding
         var findings: [Rule.CI.Validation.Finding] = []
         let extraH2 = splitLines(content).filter {
             h2Line.firstMatch(in: String($0)) != nil && !$0.contains("## License")
@@ -387,7 +386,7 @@ extension Rule.CI.Validation.Readme {
                     repository: repository,
                     rule: "README-150",
                     message: "\(name): Family F README has extra ## sections "
-                        + "(first: \(Rule_Model::Rule.CI.Validation.Retired.quoted(prefix(first, 60)))); "
+                        + "(first: \(Rule::Rule.CI.Validation.Retired.quoted(prefix(first, 60)))); "
                         + "should be H1 + status blockquote only"
                 )
             )
@@ -401,8 +400,8 @@ extension Rule.CI.Validation.Readme {
                     repository: repository,
                     rule: "README-151",
                     message:
-                        "\(name): Family F status \(Rule_Model::Rule.CI.Validation.Retired.quoted(status)) "
-                        + "not in canonical set \(Rule_Model::Rule.CI.Validation.Retired.list(statusValues.sorted()))"
+                        "\(name): Family F status \(Rule::Rule.CI.Validation.Retired.quoted(status)) "
+                        + "not in canonical set \(Rule::Rule.CI.Validation.Retired.list(statusValues.sorted()))"
                 )
             )
         }
@@ -413,11 +412,11 @@ extension Rule.CI.Validation.Readme {
         _ repository: GitHub::GitHub.Repository.Slug,
         name: String,
         content: String
-    ) -> [Rule_Model::Rule.CI.Validation.Finding] {
+    ) -> [Rule::Rule.CI.Validation.Finding] {
         guard repository.description != "\(Rule.organization)/.github" else {
             return []
         }
-        typealias Finding = Rule_Model::Rule.CI.Validation.Finding
+        typealias Finding = Rule::Rule.CI.Validation.Finding
         var findings: [Rule.CI.Validation.Finding] = []
         for line in splitLines(content) where h2OrDeeper.firstMatch(in: String(line)) != nil {
             let heading = String(line).trimmedWhitespace
@@ -427,7 +426,7 @@ extension Rule.CI.Validation.Readme {
                     repository: repository,
                     rule: "README-117",
                     message: "\(name): contains section "
-                        + Rule_Model::Rule.CI.Validation.Retired.quoted(heading)
+                        + Rule::Rule.CI.Validation.Retired.quoted(heading)
                         + "; a profile's only section is `## Start here`"
                 )
             )

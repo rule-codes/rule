@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule {
     /// The application's typed GitHub effect surface: the Process-based

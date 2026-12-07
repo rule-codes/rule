@@ -1,12 +1,12 @@
 public import Lint
-public import Rule_Model
+public import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `array of literal count` = Lint.Rule.`array of literal count`(in: nil)
 
     public static func `array of literal count`(
-        in repository: Rule_Model::Rule.Repository.Coordinate?
+        in repository: Rule::Rule.Repository.Coordinate?
     ) -> Lint.Rule {
         .allocation(
             id: "array of literal count",

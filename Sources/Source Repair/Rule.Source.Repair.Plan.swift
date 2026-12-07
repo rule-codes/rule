@@ -1,19 +1,19 @@
 extension Rule.Source.Repair {
     public struct Plan: Sendable {
-        public let subject: Rule_Model::Rule.Source.Subject.Binding
-        public let profile: Rule_Model::Rule.Source.Profile.Digest
-        public let sources: Rule_Model::Rule.Source.Files.Digest
-        public let operations: [Rule_Model::Rule.Source.Repair.Operation]
-        public let refusals: [Rule_Model::Rule.Source.Repair.Refusal]
-        public let postconditions: [Rule_Model::Rule.Source.Repair.Postcondition]
+        public let subject: Rule::Rule.Source.Subject.Binding
+        public let profile: Rule::Rule.Source.Profile.Digest
+        public let sources: Rule::Rule.Source.Files.Digest
+        public let operations: [Rule::Rule.Source.Repair.Operation]
+        public let refusals: [Rule::Rule.Source.Repair.Refusal]
+        public let postconditions: [Rule::Rule.Source.Repair.Postcondition]
 
         public init(
-            subject: Rule_Model::Rule.Source.Subject.Binding,
-            profile: Rule_Model::Rule.Source.Profile.Digest,
-            sources: Rule_Model::Rule.Source.Files.Digest,
-            operations: [Rule_Model::Rule.Source.Repair.Operation],
-            refusals: [Rule_Model::Rule.Source.Repair.Refusal],
-            postconditions: [Rule_Model::Rule.Source.Repair.Postcondition]
+            subject: Rule::Rule.Source.Subject.Binding,
+            profile: Rule::Rule.Source.Profile.Digest,
+            sources: Rule::Rule.Source.Files.Digest,
+            operations: [Rule::Rule.Source.Repair.Operation],
+            refusals: [Rule::Rule.Source.Repair.Refusal],
+            postconditions: [Rule::Rule.Source.Repair.Postcondition]
         ) {
             self.subject = subject
             self.profile = profile
@@ -62,12 +62,12 @@ extension Rule.Source.Repair.Plan: JSON.Serializable {
             throw .typeMismatch(expected: "source repair schema 3", got: "other schema")
         }
         return try Self(
-            subject: Rule_Model::Rule.Source.Subject.Binding(json: required("subject")),
-            profile: Rule_Model::Rule.Source.Profile.Digest(json: required("profile")),
-            sources: Rule_Model::Rule.Source.Files.Digest(json: required("sources")),
-            operations: [Rule_Model::Rule.Source.Repair.Operation](json: required("operations")),
-            refusals: [Rule_Model::Rule.Source.Repair.Refusal](json: required("refusals")),
-            postconditions: [Rule_Model::Rule.Source.Repair.Postcondition](json: required("postconditions"))
+            subject: Rule::Rule.Source.Subject.Binding(json: required("subject")),
+            profile: Rule::Rule.Source.Profile.Digest(json: required("profile")),
+            sources: Rule::Rule.Source.Files.Digest(json: required("sources")),
+            operations: [Rule::Rule.Source.Repair.Operation](json: required("operations")),
+            refusals: [Rule::Rule.Source.Repair.Refusal](json: required("refusals")),
+            postconditions: [Rule::Rule.Source.Repair.Postcondition](json: required("postconditions"))
         )
     }
 }

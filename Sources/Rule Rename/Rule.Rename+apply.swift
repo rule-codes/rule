@@ -1,6 +1,9 @@
-public import Rule_Model
+import Cardinal
+public import Rule
 import SwiftParser
 import SwiftSyntax
+import Tagged
+import Text
 
 extension Rule.Rename {
     /// A file's text with the sites in it renamed.
@@ -40,7 +43,10 @@ extension Rule.Rename {
     ) -> Swift.Result<[Rule.Rename.Edit], Rule.Rename.Refusal> {
         let old = Name(site.old)
         let new = Name(site.new)
-        let position = converter.position(ofLine: site.line, column: site.column)
+        let position = converter.position(
+            ofLine: Swift.Int(site.line.underlying),
+            column: Swift.Int(site.column.underlying.rawValue)
+        )
         guard let token = tree.token(at: position), token.positionAfterSkippingLeadingTrivia == position else {
             return .failure(.init(site: site, reason: "no token begins at \(site.line):\(site.column)"))
         }

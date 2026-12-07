@@ -5,7 +5,7 @@ import Git
 import JSON
 import Process
 import Rule_Composition
-import Rule_Model
+import Rule
 import Rule_Sweep
 
 extension Rule.Application.Sweep.Package {
@@ -15,26 +15,26 @@ extension Rule.Application.Sweep.Package {
         let work: Swift.String
         let scratch: Swift.String
         let end: Swift.ContinuousClock.Instant
-        let plan: Rule_Model::Rule.Composition.Plan.Part
+        let plan: Rule::Rule.Composition.Plan.Part
         let heads: [Swift.String: Swift.String]
-        let graph: [Swift.String: Rule_Model::Rule.Composition.Plan.Node]
+        let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
         let tool: Rule.Application.Compose
         var results: [JSON] = []
         var mirrors: Swift.String = ""
 
-        init(_ command: Rule.Application.Sweep.Package) throws(Rule_Model::Rule.Error) {
+        init(_ command: Rule.Application.Sweep.Package) throws(Rule::Rule.Error) {
             self.command = command
             self.end = Swift.ContinuousClock.now.advanced(by: .seconds(command.deadline))
             let work = try Rule.Application.Sweep.Part.absolute(command.work)
             self.work = work
             self.scratch = command.scratch.isEmpty ? "\(work)/scratch" : command.scratch
-            let plan = Rule_Model::Rule.Composition.Plan(json: try Rule.Application.Sweep.read("\(work)/plan.json"))
+            let plan = Rule::Rule.Composition.Plan(json: try Rule.Application.Sweep.read("\(work)/plan.json"))
             guard let part = plan.parts.first(where: { $0.id == command.part }) else {
                 throw .configuration("plan.json has no group \(command.part)")
             }
             self.plan = part
             self.heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
-            var graph: [Swift.String: Rule_Model::Rule.Composition.Plan.Node] = [:]
+            var graph: [Swift.String: Rule::Rule.Composition.Plan.Node] = [:]
             for node in try Rule.Application.Sweep.graph("\(work)/graph.json") { graph[node.name] = node }
             self.graph = graph
             self.tool = .init(platform: command.platform)
@@ -50,7 +50,7 @@ extension Rule.Application.Sweep.Package.Run {
         root: Swift.String,
         logs: Swift.String,
         since t0: Swift.ContinuousClock.Instant
-    ) async throws(Rule_Model::Rule.Error) -> Swift.Bool {
+    ) async throws(Rule::Rule.Error) -> Swift.Bool {
         try Rule.Application.Compose.make("\(root)/.swiftpm/configuration")
         try Rule.Application.Compose.write(mirrors + "\n", at: "\(root)/.swiftpm/configuration/mirrors.json")
         Rule.Application.Sweep.remove(scratch)
@@ -77,7 +77,7 @@ extension Rule.Application.Sweep.Package.Run {
                 judge(name, step: "build", run: build, since: t0)
                 return false
             }
-            let manifest = try Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/Package.swift"))
+            let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/Package.swift"))
             guard manifest.contains("testTarget") else { return true }
             let test = try await swiftpm(["test", "--enable-all-traits"] + command.flags + scratch, in: directory, log: "\(logs)/\(name).test.log", seconds: 1500)
             guard test.status == .exited(code: 0) else {
@@ -104,7 +104,7 @@ extension Rule.Application.Sweep.Package.Run {
                 let text = dump.text.drop { $0 != "{" }
                 var json: JSON = .null
                 do { json = try JSON.parse(Swift.String(text)) } catch {}
-                for target in Rule_Model::Rule.Sweep.Embedded.targets(of: json) {
+                for target in Rule::Rule.Sweep.Embedded.targets(of: json) {
                     let declared = (json["targets"].array ?? []).first { Swift.String($0["name"]) == target }
                     let path = declared.map { Swift.String($0["path"]) }.flatMap { $0.isEmpty ? nil : $0 } ?? "Sources/\(target)"
                     if try Self.imports(test: "\(root)/\(path)") { continue }
@@ -143,7 +143,7 @@ extension Rule.Application.Sweep.Package.Run {
         in directory: File.Directory,
         log: Swift.String,
         seconds: Swift.Int
-    ) async throws(Rule_Model::Rule.Error) -> (status: Process.Status, text: Swift.String) {
+    ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
         let first = try await tool.swift(arguments, in: directory, log: log, timeout: .seconds(seconds))
         guard Self.crashed(first.status) else { return first }
         print("SwiftPM crashed with \(first.status); once more")
@@ -169,12 +169,12 @@ extension Rule.Application.Sweep.Package.Run {
             say(name, "notbuilt", "it depends on \(owner): \(Self.firstError(in: run.text) ?? "")", since: t0)
             return
         }
-        let last = Rule_Model::Rule.Composition.Log.plain(run.text).split(separator: "\n").last.map { Swift.String($0.prefix(300)) } ?? ""
+        let last = Rule::Rule.Composition.Log.plain(run.text).split(separator: "\n").last.map { Swift.String($0.prefix(300)) } ?? ""
         say(name, "red", Self.firstError(in: run.text) ?? "\(step) ended with \(run.status): \(last)", since: t0)
     }
 
     /// Every resolved repository of the organization at the sweep's head, or the first that is not.
-    func mismatch() throws(Rule_Model::Rule.Error) -> Swift.String? {
+    func mismatch() throws(Rule::Rule.Error) -> Swift.String? {
         let checkouts = "\(scratch)/checkouts"
         guard File(try Rule.Application.Compose.path(checkouts)).stat.isDirectory else { return nil }
         for name in try Rule.Application.Sweep.Graph.entries(of: checkouts).sorted() {
@@ -189,7 +189,7 @@ extension Rule.Application.Sweep.Package.Run {
     /// The first error of a log, the compiler's own first, with the path before `fleet/` or `checkouts/` taken out;
     /// at most 400 characters.
     static func firstError(in text: Swift.String) -> Swift.String? {
-        let lines = Rule_Model::Rule.Composition.Log.plain(text).replacing("\r", with: "").split(separator: "\n")
+        let lines = Rule::Rule.Composition.Log.plain(text).replacing("\r", with: "").split(separator: "\n")
         let signs = [": error: ", "recorded an issue", "✘", "Fatal error", "Assertion failed", "Precondition failed", "exited with signal"]
         guard let line = lines.first(where: compiler) ?? lines.first(where: { line in signs.contains { line.contains($0) } || line.hasPrefix("error: ") })
         else { return nil }
@@ -207,7 +207,7 @@ extension Rule.Application.Sweep.Package.Run {
 
     /// The repository whose files the compiler's first error names under `checkouts`, if any.
     static func owner(in text: Swift.String) -> Swift.String? {
-        let lines = Rule_Model::Rule.Composition.Log.plain(text).split(separator: "\n")
+        let lines = Rule::Rule.Composition.Log.plain(text).split(separator: "\n")
         guard let line = lines.first(where: compiler) else { return nil }
         for separator in ["/", "\\"] {
             if let range = line.firstRange(of: "\(separator)checkouts\(separator)") {
@@ -227,7 +227,7 @@ extension Rule.Application.Sweep.Package.Run {
     }
 
     /// Whether a Swift file under a target's directory imports Testing or XCTest.
-    static func imports(test directory: Swift.String) throws(Rule_Model::Rule.Error) -> Swift.Bool {
+    static func imports(test directory: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
         let path = try Rule.Application.Compose.path(directory)
         guard File(path).stat.isDirectory else { return false }
         var found = false
@@ -240,8 +240,8 @@ extension Rule.Application.Sweep.Package.Run {
         } catch {}
         for file in files where !found {
             var text = ""
-            do { text = try Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path(file)) } catch {}
-            found = Rule_Model::Rule.Sweep.Embedded.imports(test: text)
+            do { text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file)) } catch {}
+            found = Rule::Rule.Sweep.Embedded.imports(test: text)
         }
         return found
     }
@@ -266,7 +266,7 @@ extension Rule.Application.Sweep.Package.Run {
         print("\(state) \(name) \(detail.prefix(200))")
     }
 
-    mutating func go() async throws(Rule_Model::Rule.Error) {
+    mutating func go() async throws(Rule::Rule.Error) {
         let started = Swift.ContinuousClock.now
         let logs = "\(work)/logs"
         let fleet = "\(work)/fleet"
@@ -287,7 +287,7 @@ extension Rule.Application.Sweep.Package.Run {
             ("version", .number(1)),
         ])
         self.mirrors = mirrors.serialize()
-        do throws(Rule_Model::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             try await measure(fleet: fleet, logs: logs, unfetched: unfetched)
         } catch {
             for name in plan.tested where !results.contains(where: { Swift.String($0["name"]) == name }) {
@@ -300,7 +300,7 @@ extension Rule.Application.Sweep.Package.Run {
     }
 
     /// Measures each package of the group in turn.
-    mutating func measure(fleet: Swift.String, logs: Swift.String, unfetched: [Swift.String: Swift.String]) async throws(Rule_Model::Rule.Error) {
+    mutating func measure(fleet: Swift.String, logs: Swift.String, unfetched: [Swift.String: Swift.String]) async throws(Rule::Rule.Error) {
         for name in plan.tested {
             let t0 = Swift.ContinuousClock.now
             if t0 >= end {
@@ -322,7 +322,7 @@ extension Rule.Application.Sweep.Package.Run {
     }
 
     /// Writes the results and the timing, and copies named for the group.
-    func record(since started: Swift.ContinuousClock.Instant) throws(Rule_Model::Rule.Error) {
+    func record(since started: Swift.ContinuousClock.Instant) throws(Rule::Rule.Error) {
         Rule.Application.Sweep.remove(scratch)
         let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
         let timing = JSON.object([("part", .string(plan.id)), ("seconds", .number(seconds))]).serialize() + "\n"

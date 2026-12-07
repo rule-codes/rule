@@ -1,4 +1,4 @@
-import Rule_Model
+import Rule
 import Rule_Repository_Policy
 import Testing
 

@@ -1,6 +1,5 @@
 import GitHub
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 extension Rule.CI.Workflow {
     /// A deliberately bounded YAML reader for GitHub Actions workflow

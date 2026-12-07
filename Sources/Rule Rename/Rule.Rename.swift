@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule {
     /// The renames of a lower package, applied to the packages that use it.

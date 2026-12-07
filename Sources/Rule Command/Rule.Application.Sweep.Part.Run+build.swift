@@ -2,7 +2,7 @@ import File_System
 import JSON
 import Process
 import Rule_Composition
-import Rule_Model
+import Rule
 
 extension Rule.Application.Sweep.Part.Run {
     /// What the build gave: whether every repository left in it was built, the seconds it took, and its builds.
@@ -16,7 +16,7 @@ extension Rule.Application.Sweep.Part.Run {
     /// alone, layer by layer, and names every repository that does not build, with those that depend on it. A
     /// repository whose tests do not compile stays without them. The composition it leaves in `composed` is the one
     /// that built. The build ends at the part's deadline.
-    mutating func build(fleet: Swift.String, logs: Swift.String) async throws(Rule_Model::Rule.Error) -> Built {
+    mutating func build(fleet: Swift.String, logs: Swift.String) async throws(Rule::Rule.Error) -> Built {
         let started = Swift.ContinuousClock.now
         var arguments: [Swift.String] = []
         let members = Swift.Set(plan.members)

@@ -20,7 +20,7 @@ extension Rule.Source.Repair.Evidence: JSON.Serializable {
         }
         return try Self(
             file: Swift.String(json: required("file")),
-            rule: Rule_Model::Rule.Source.Rule.ID(json: required("rule")),
+            rule: Rule::Rule.Source.Check.ID(json: required("rule")),
             disposition: Disposition(json: required("disposition"))
         )
     }

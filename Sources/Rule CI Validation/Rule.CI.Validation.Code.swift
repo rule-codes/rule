@@ -1,6 +1,5 @@
 import GitHub
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 import struct Swift.String
 
@@ -13,7 +12,7 @@ extension Rule.CI.Validation {
     /// and the aggregation regex in `validate-base.yml`. Those four
     /// spellings drifted apart repeatedly while the identifier was a
     /// string; the manifest exists because of it.
-    public struct Rule: Sendable, Hashable, Comparable, RawRepresentable,
+    public struct Code: Sendable, Hashable, Comparable, RawRepresentable,
         ExpressibleByStringLiteral, CustomStringConvertible
     {
         public let rawValue: String
@@ -24,7 +23,7 @@ extension Rule.CI.Validation {
     }
 }
 
-extension Rule.CI.Validation.Rule {
+extension Rule.CI.Validation.Code {
 
     public var description: String { rawValue }
 

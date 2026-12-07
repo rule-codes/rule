@@ -1,7 +1,7 @@
 import Command
 import File_System
 import Rule_Counted
-import Rule_Model
+import Rule
 import Testing
 
 import struct Swift.String
@@ -55,7 +55,7 @@ func `--count excepts a package with no public call or only macros, and a hand-w
     let manifest = """
         let package = Package(name: "kit", products: [.library(name: "Kit", targets: ["Kit"])], targets: [.target(name: "Kit")])
         """
-    guard let library = Rule_Model::Rule.Counted.Manifest(manifest).libraries.first else {
+    guard let library = Rule::Rule.Counted.Manifest(manifest).libraries.first else {
         Issue.record("no library")
         return
     }
@@ -67,10 +67,10 @@ func `--count excepts a package with no public call or only macros, and a hand-w
         @freestanding(expression)
         public macro splat<each T>(_ value: repeat each T) -> (repeat each T) = #externalMacro(module: "M", type: "S")
         """
-    let expanded = Rule_Model::Rule.Counted.declarations(in: macro)
+    let expanded = Rule::Rule.Counted.declarations(in: macro)
     let macroOnly = Rule.Application.Allocations.Counting(
         library: library,
-        plan: Rule_Model::Rule.Counted.plan(expanded),
+        plan: Rule::Rule.Counted.plan(expanded),
         declared: expanded.count { $0.kind != .enumCase && !$0.stored },
         written: []
     )
@@ -82,10 +82,10 @@ func `--count excepts a package with no public call or only macros, and a hand-w
             public static func mode(_ value: some Sendable) -> Int { 0 }
         }
         """
-    let declarations = Rule_Model::Rule.Counted.declarations(in: source)
+    let declarations = Rule::Rule.Counted.declarations(in: source)
     var counting = Rule.Application.Allocations.Counting(
         library: library,
-        plan: Rule_Model::Rule.Counted.plan(declarations),
+        plan: Rule::Rule.Counted.plan(declarations),
         declared: declarations.count,
         written: ["/kit/Tests/Allocations/Kit/Kit.run.swift"]
     )
@@ -98,8 +98,8 @@ func `--count excepts a package with no public call or only macros, and a hand-w
     #expect(counting.uncounted.map(\.declaration) == ["Kit.mode(_:)"])
     #expect(counting.uncounted.map(\.reason) == ["takes an opaque or existential value"])
 
-    let listed = Rule_Model::Rule.Counted.declarations(in: "public enum Kit { public static func size() -> Int { 0 } }")
-    let unrun = Rule.Application.Allocations.Counting(library: library, plan: Rule_Model::Rule.Counted.plan(listed), declared: 1, written: [])
+    let listed = Rule::Rule.Counted.declarations(in: "public enum Kit { public static func size() -> Int { 0 } }")
+    let unrun = Rule.Application.Allocations.Counting(library: library, plan: Rule::Rule.Counted.plan(listed), declared: 1, written: [])
     #expect(unrun.uncounted.map(\.reason) == ["its call printed no count"])
 
     var silent = Rule.Application.Allocations.Counting(library: library, plan: .init(values: [], calls: [], refusals: []), declared: 1, written: ["/kit/x.swift"])

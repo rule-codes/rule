@@ -3,7 +3,7 @@ import Console
 import JSON
 import Process
 import Rule_Composition
-public import Rule_Model
+public import Rule
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
@@ -102,9 +102,9 @@ extension Rule.Application.Sweep.Groups {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
-        do throws(Rule_Model::Rule.Error) {
-            let groups = Rule_Model::Rule.Sweep.Groups(
+    public mutating func run() async throws(Rule::Rule.Error) {
+        do throws(Rule::Rule.Error) {
+            let groups = Rule::Rule.Sweep.Groups(
                 nodes: try Rule.Application.Sweep.graph(graph),
                 platform: platform,
                 budget: budget,

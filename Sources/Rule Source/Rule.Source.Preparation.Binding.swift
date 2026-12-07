@@ -1,10 +1,10 @@
 public import JSON
-public import Rule_Model
+public import Rule
 public import Source_Repair
 
 extension Rule.Source.Preparation {
     public enum Binding: Sendable, Equatable, JSON.Serializable {
-        case package(Rule_Model::Rule.Source.Subject.Binding)
+        case package(Rule::Rule.Source.Subject.Binding)
     }
 }
 
@@ -26,7 +26,7 @@ extension Rule.Source.Preparation.Binding {
             guard Set(object.keys) == ["kind", "subject"], let subject = object["subject"] else {
                 throw .typeMismatch(expected: "package source binding", got: "other")
             }
-            return try .package(Rule_Model::Rule.Source.Subject.Binding(json: subject))
+            return try .package(Rule::Rule.Source.Subject.Binding(json: subject))
 
         default:
             throw .typeMismatch(expected: "package source binding", got: "other")

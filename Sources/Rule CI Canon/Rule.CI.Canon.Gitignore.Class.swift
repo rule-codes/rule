@@ -1,6 +1,5 @@
 public import GitHub
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 extension Rule.CI.Canon.Gitignore {
     /// The repository class a canonical `.gitignore` is written for.

@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Composition {
     /// Which traits of its members the root package turns on. One graph has one set of traits for each package, so

@@ -1,6 +1,6 @@
 import Lint
 import Linter_Rule_Test_Support
-import Rule_Model
+import Rule
 import SwiftParser
 import Testing
 
@@ -174,8 +174,8 @@ extension `Lint.Rule Tests`.`commercial license Tests`.Unit {
 
     @Test
     func `the licence files are not stray prose`() {
-        #expect(Rule_Model::Rule.Markdown.stray(["README.md", "LICENSE.md", "LICENSE-COMMERCIAL.md", "NOTICE.md"]).isEmpty)
-        #expect(Rule_Model::Rule.Markdown.stray(["Docs/NOTICE.md"]) == ["Docs/NOTICE.md"])
+        #expect(Rule::Rule.Markdown.stray(["README.md", "LICENSE.md", "LICENSE-COMMERCIAL.md", "NOTICE.md"]).isEmpty)
+        #expect(Rule::Rule.Markdown.stray(["Docs/NOTICE.md"]) == ["Docs/NOTICE.md"])
     }
 }
 

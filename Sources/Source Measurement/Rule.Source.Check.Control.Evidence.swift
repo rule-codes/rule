@@ -1,17 +1,17 @@
-extension Rule.Source.Rule.Control {
+extension Rule.Source.Check.Control {
     public struct Evidence: Sendable, JSON.Serializable {
         public let identity: Swift.String
-        public let rule: Rule_Model::Rule.Source.Rule.ID
-        public let expectation: Rule_Model::Rule.Source.Artifact.Purpose.Control.Expectation
+        public let rule: Rule::Rule.Source.Check.ID
+        public let expectation: Rule::Rule.Source.Artifact.Purpose.Control.Expectation
         public let actualFindings: Swift.Int
-        public let verdict: Rule_Model::Rule.Source.Artifact.Verdict
+        public let verdict: Rule::Rule.Source.Artifact.Verdict
 
         public init(
             identity: Swift.String,
-            rule: Rule_Model::Rule.Source.Rule.ID,
-            expectation: Rule_Model::Rule.Source.Artifact.Purpose.Control.Expectation,
+            rule: Rule::Rule.Source.Check.ID,
+            expectation: Rule::Rule.Source.Artifact.Purpose.Control.Expectation,
             actualFindings: Swift.Int,
-            verdict: Rule_Model::Rule.Source.Artifact.Verdict
+            verdict: Rule::Rule.Source.Artifact.Verdict
         ) {
             self.identity = identity
             self.rule = rule
@@ -22,7 +22,7 @@ extension Rule.Source.Rule.Control {
     }
 }
 
-extension Rule.Source.Rule.Control.Evidence {
+extension Rule.Source.Check.Control.Evidence {
 
     public static func serialize(_ value: Self) -> JSON {
         [
@@ -44,10 +44,10 @@ extension Rule.Source.Rule.Control.Evidence {
         else { throw .typeMismatch(expected: "control evidence", got: "other") }
         return try .init(
             identity: Swift.String(json: identity),
-            rule: Rule_Model::Rule.Source.Rule.ID(json: rule),
-            expectation: Rule_Model::Rule.Source.Artifact.Purpose.Control.Expectation(json: expectation),
+            rule: Rule::Rule.Source.Check.ID(json: rule),
+            expectation: Rule::Rule.Source.Artifact.Purpose.Control.Expectation(json: expectation),
             actualFindings: Swift.Int(json: actualFindings),
-            verdict: Rule_Model::Rule.Source.Artifact.Verdict(json: verdict)
+            verdict: Rule::Rule.Source.Artifact.Verdict(json: verdict)
         )
     }
 }

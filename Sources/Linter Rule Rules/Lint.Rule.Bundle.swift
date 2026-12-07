@@ -6,7 +6,6 @@ internal import Rule_Linter_Rule_Byte
 internal import Rule_Linter_Rule_Cardinal
 internal import Rule_Linter_Rule_Closure
 internal import Rule_Linter_Rule_Concurrency
-internal import Rule_Linter_Rule_Conformance
 internal import Rule_Linter_Rule_Foundation
 internal import Rule_Linter_Rule_Framework
 internal import Rule_Linter_Rule_Idiom

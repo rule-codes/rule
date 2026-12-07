@@ -1,4 +1,7 @@
-public import Rule_Model
+public import Cardinal
+public import File_System
+public import Rule
+public import Text
 import Standard_Library_Extensions
 
 extension Rule.Rename {
@@ -7,17 +10,17 @@ extension Rule.Rename {
     /// ``rewrite`` holds in `new` the text that replaces the whole use, with `$0`, `$1` … for the arguments the
     /// use is written with.
     public struct Site: Sendable, Hashable {
-        public let path: Swift.String
-        public let line: Swift.Int
-        public let column: Swift.Int
+        public let path: File.Path
+        public let line: Text.Line.Number
+        public let column: Text.Line.Column
         public let old: Swift.String
         public let new: Swift.String
         public let rewrite: Swift.Bool
 
         public init(
-            path: Swift.String,
-            line: Swift.Int,
-            column: Swift.Int,
+            path: File.Path,
+            line: Text.Line.Number,
+            column: Text.Line.Column,
             old: Swift.String,
             new: Swift.String,
             rewrite: Swift.Bool = false
@@ -77,11 +80,7 @@ extension Rule.Rename.Site {
             let new = Swift.String(tail[..<close])
             guard !new.isEmpty else { continue }
             let place = line[..<head.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
-            guard place.count >= 3,
-                let column = place.last.flatMap({ Swift.Int($0) }),
-                let number = place.dropLast().last.flatMap({ Swift.Int($0) })
-            else { continue }
-            let path = place[..<(place.count - 2)].joined(separator: ":")
+            guard place.count >= 3, let (path, number, column) = Self.place(place) else { continue }
             self.init(path: path, line: number, column: column, old: old, new: new)
             return
         }
@@ -93,12 +92,24 @@ extension Rule.Rename.Site {
         var text = line[middle.upperBound...]
         if let group = text.range(of: " [#") { text = text[..<group.lowerBound] }
         let place = line[..<head.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
-        guard place.count >= 3, !text.isEmpty,
-            let column = place.last.flatMap({ Swift.Int($0) }),
-            let number = place.dropLast().last.flatMap({ Swift.Int($0) })
-        else { return nil }
-        let path = place[..<(place.count - 2)].joined(separator: ":")
+        guard place.count >= 3, !text.isEmpty, let (path, number, column) = Self.place(place) else { return nil }
         self.init(path: path, line: number, column: column, old: old, new: Swift.String(text), rewrite: true)
+    }
+
+    /// The file, line and column of `place`, the parts of `<path>:<line>:<column>` split at each `:`.
+    private static func place(
+        _ place: [Swift.Substring]
+    ) -> (File.Path, Text.Line.Number, Text.Line.Column)? {
+        guard let column = place.last.flatMap({ Swift.UInt($0) }),
+            let number = place.dropLast().last.flatMap({ Swift.UInt($0) })
+        else { return nil }
+        let path: File.Path
+        do throws(File.Path.Error) {
+            path = try File.Path(place[..<(place.count - 2)].joined(separator: ":"))
+        } catch {
+            return nil
+        }
+        return (path, Text.Line.Number(number), Text.Line.Column(_unchecked: Cardinal(column)))
     }
 
     /// The line without the terminal's colour sequences (`ESC [ … m`).

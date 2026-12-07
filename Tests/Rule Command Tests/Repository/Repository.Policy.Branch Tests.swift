@@ -2,7 +2,7 @@ import Byte
 import GitHub
 import Package_Manager
 import Rule_Command
-import Rule_Model
+import Rule
 import Rule_Repository_Policy
 import Testing
 

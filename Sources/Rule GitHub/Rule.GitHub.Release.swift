@@ -1,5 +1,5 @@
 import JSON
-public import Rule_Model
+public import Rule
 
 import struct Swift.String
 

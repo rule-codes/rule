@@ -1,5 +1,5 @@
 public import Package_Manager
-public import Rule_Model
+public import Rule
 
 extension Rule.Repository.Policy {
     /// Rule policy over source-control dependency branch facts.

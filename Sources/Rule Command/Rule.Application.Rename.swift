@@ -5,7 +5,7 @@ import Either
 import File_System
 import Git
 import Process
-public import Rule_Model
+public import Rule
 import Rule_Rename
 
 extension Rule.Application {
@@ -73,9 +73,9 @@ extension Rule.Application.Rename {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
-        do throws(Rule_Model::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             code = try outcome()
         } catch {
             Console.Output.error("rule codes rename: \(error)\n")
@@ -84,17 +84,17 @@ extension Rule.Application.Rename {
         Process.Exit.normal(code)
     }
 
-    private func outcome() throws(Rule_Model::Rule.Error) -> Swift.Int32 {
-        var sites: [Swift.String: [Rule_Model::Rule.Rename.Site]] = [:]
+    private func outcome() throws(Rule::Rule.Error) -> Swift.Int32 {
+        var sites: [Swift.String: [Rule::Rule.Rename.Site]] = [:]
         for log in logs {
-            for site in Rule_Model::Rule.Rename.Site.all(in: try Self.text(at: try Self.resolved(log))) {
+            for site in Rule::Rule.Rename.Site.all(in: try Self.text(at: try Self.resolved(log))) {
                 let path: File.Path
-                do { path = try Self.resolved(site.path) } catch { continue }
+                do { path = try Self.resolved("\(site.path)") } catch { continue }
                 sites["\(path)", default: []].append(site)
             }
         }
-        let map = try map.map { name throws(Rule_Model::Rule.Error) in
-            try Rule_Model::Rule.Rename.Map(parsing: try Self.text(at: try Self.resolved(name)))
+        let map = try map.map { name throws(Rule::Rule.Error) in
+            try Rule::Rule.Rename.Map(parsing: try Self.text(at: try Self.resolved(name)))
         }
         var applied = 0
         var refused = 0
@@ -106,7 +106,7 @@ extension Rule.Application.Rename {
                 let own = sites[path] ?? []
                 guard !own.isEmpty || map != nil else { continue }
                 let before = try Self.text(at: try Self.path(path))
-                let outcome = Rule_Model::Rule.Rename.apply(own, to: before)
+                let outcome = Rule::Rule.Rename.apply(own, to: before)
                 var after = outcome.text
                 if let map {
                     after = relative == "Package.swift" || relative.hasSuffix("/Package.swift") ? map.manifest(after) : map.source(after)
@@ -127,7 +127,7 @@ extension Rule.Application.Rename {
     }
 
     /// The Swift files Git tracks in a checkout, relative to it.
-    static func tracked(in root: File.Path) throws(Rule_Model::Rule.Error) -> [Swift.String] {
+    static func tracked(in root: File.Path) throws(Rule::Rule.Error) -> [Swift.String] {
         do throws(Git.Client.Error) {
             return try Git.Client().paths(at: root).filter { $0.hasSuffix(".swift") }
         } catch {
@@ -135,7 +135,7 @@ extension Rule.Application.Rename {
         }
     }
 
-    static func resolved(_ name: Swift.String) throws(Rule_Model::Rule.Error) -> File.Path {
+    static func resolved(_ name: Swift.String) throws(Rule::Rule.Error) -> File.Path {
         let path = try Self.path(name)
         do throws(File.System.Canonical.Error) {
             return try File.System.Canonical.resolve(path)
@@ -144,7 +144,7 @@ extension Rule.Application.Rename {
         }
     }
 
-    static func path(_ name: Swift.String) throws(Rule_Model::Rule.Error) -> File.Path {
+    static func path(_ name: Swift.String) throws(Rule::Rule.Error) -> File.Path {
         do throws(File.Path.Error) {
             return try File.Path(name)
         } catch {
@@ -152,7 +152,7 @@ extension Rule.Application.Rename {
         }
     }
 
-    static func text(at path: File.Path) throws(Rule_Model::Rule.Error) -> Swift.String {
+    static func text(at path: File.Path) throws(Rule::Rule.Error) -> Swift.String {
         do throws(Either<File.System.Read.Full.Error, Never>) {
             return try File(path).read.full { view in
                 var storage: [Swift.UInt8] = []
@@ -165,7 +165,7 @@ extension Rule.Application.Rename {
         }
     }
 
-    static func write(_ text: Swift.String, to path: File.Path) throws(Rule_Model::Rule.Error) {
+    static func write(_ text: Swift.String, to path: File.Path) throws(Rule::Rule.Error) {
         do throws(File.System.Write.Atomic.Error) {
             try File(path).write.atomic(contentsOf: Swift.Array(text.utf8).map(Byte.init(bitPattern:)))
         } catch {

@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule {
     /// The fleet sweep: every public repository of the organization at the head of its main, built and tested on

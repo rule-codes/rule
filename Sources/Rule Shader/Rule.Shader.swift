@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule {
     /// Kernels of a package, written in a GPU's language into its generated files.

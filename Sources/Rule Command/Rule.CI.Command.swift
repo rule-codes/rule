@@ -1,6 +1,5 @@
 public import Command
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 import File_System
 import GitHub
 import Package_Manager

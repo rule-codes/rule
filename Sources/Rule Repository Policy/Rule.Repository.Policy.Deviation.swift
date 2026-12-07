@@ -1,6 +1,6 @@
 import Byte
 import File_System
-public import Rule_Model
+public import Rule
 
 extension Rule.Repository.Policy {
     public struct Deviation: Swift.Sendable, Swift.Equatable {

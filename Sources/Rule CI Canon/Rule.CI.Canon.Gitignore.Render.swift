@@ -1,6 +1,5 @@
 import ASCII
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 extension Rule.CI.Canon.Gitignore {
     /// The propagation half of the gitignore pair — the Swift owner of

@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted.Plan {
     /// A `static let` of the suite: a value a call takes or is made on.

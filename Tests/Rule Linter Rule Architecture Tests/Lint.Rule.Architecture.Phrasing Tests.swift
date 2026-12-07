@@ -1,7 +1,7 @@
 import Lint
 import Linter_Rule_Test_Support
 import Package
-import Rule_Model
+import Rule
 import Testing
 
 @testable import Rule_Linter_Rule_Architecture
@@ -12,7 +12,7 @@ extension Lint.Rule {
             for outcome in Lint.Rule.`capability before noun`.outcomes() {
                 #expect(outcome.holds, "\(outcome)")
             }
-            let formatterRepo = Rule_Model::Rule.Repository.Coordinate(name: "formatter", layer: .atoms)
+            let formatterRepo = Rule::Rule.Repository.Coordinate(name: "formatter", layer: .atoms)
             for outcome in Lint.Rule.`capability before noun`(in: formatterRepo).outcomes() {
                 #expect(outcome.holds, "\(outcome)")
             }
@@ -22,7 +22,7 @@ extension Lint.Rule {
             for outcome in Lint.Rule.`cross package type splice`.outcomes() {
                 #expect(outcome.holds, "\(outcome)")
             }
-            let repos: [Rule_Model::Rule.Repository.Coordinate] = [
+            let repos: [Rule::Rule.Repository.Coordinate] = [
                 .init(name: "time", layer: .atoms),
                 .init(name: "buffer-linear", layer: .molecules),
                 .init(name: "picture-watercolor", layer: .compositions),
@@ -49,11 +49,11 @@ extension Lint.Rule {
                     }
                 }
                 """
-            let named = Rule_Model::Rule.Repository.Coordinate(
+            let named = Rule::Rule.Repository.Coordinate(
                 name: "transcript-dictation",
                 layer: .compositions
             )
-            let other = Rule_Model::Rule.Repository.Coordinate(name: "picture", layer: .compositions)
+            let other = Rule::Rule.Repository.Coordinate(name: "picture", layer: .compositions)
             let file = "/workspace/repo/Sources/Transcript Dictation/Transcript.Dictation.swift"
             let namedSource = Lint.Source.parsed(from: source, file: file)
             let otherSource = Lint.Source.parsed(from: source, file: file)
@@ -65,7 +65,7 @@ extension Lint.Rule {
             for outcome in Lint.Rule.`top level type owner`.outcomes() {
                 #expect(outcome.holds, "\(outcome)")
             }
-            let repos: [Rule_Model::Rule.Repository.Coordinate] = [
+            let repos: [Rule::Rule.Repository.Coordinate] = [
                 .init(name: "package", layer: .atoms),
                 .init(name: "file-system", layer: .atoms),
                 .init(name: "buffer-linear", layer: .molecules),
@@ -91,13 +91,13 @@ extension Lint.Rule {
                 from: "public enum `File System` {}",
                 file: "/workspace/swift-file-system/Sources/File System/File System.swift"
             )
-            let owner = Rule_Model::Rule.Repository.Coordinate(name: "file-system", layer: .atoms)
+            let owner = Rule::Rule.Repository.Coordinate(name: "file-system", layer: .atoms)
             #expect(Lint.Rule.`top level type owner`(in: owner).observe(spaced, .warning).findings.isEmpty)
 
             let splice = "extension Picture {\n    public enum Watercolor {}\n}"
             let file = "/workspace/repo/Sources/Picture Watercolor/Picture.Watercolor.swift"
-            let dotted = Rule_Model::Rule.Repository.Coordinate(name: "picture.watercolor", layer: .compositions)
-            let other = Rule_Model::Rule.Repository.Coordinate(name: "picture.gouache", layer: .compositions)
+            let dotted = Rule::Rule.Repository.Coordinate(name: "picture.watercolor", layer: .compositions)
+            let other = Rule::Rule.Repository.Coordinate(name: "picture.gouache", layer: .compositions)
             #expect(
                 Lint.Rule.`cross package type splice`(in: dotted)
                     .observe(Lint.Source.parsed(from: splice, file: file), .warning).findings.isEmpty
@@ -115,46 +115,46 @@ extension Lint.Rule {
         static let splice = "extension RFC {\n    public enum Zebra {}\n}"
         static let file = "/workspace/repo/Sources/Owner/Owner.swift"
 
-        static func findings(_ source: Swift::String, in repository: Rule_Model::Rule.Repository.Coordinate) -> Swift::Int {
+        static func findings(_ source: Swift::String, in repository: Rule::Rule.Repository.Coordinate) -> Swift::Int {
             Lint.Rule.`cross package type splice`(in: repository)
                 .observe(Lint.Source.parsed(from: source, file: file), .warning).findings.count
         }
 
         @Test func `a standards package's authority is the first word of its name`() {
-            let rfc = Rule_Model::Rule.Repository.Coordinate(name: "ietf-rfc-3986", layer: .standards)
-            let github = Rule_Model::Rule.Repository.Coordinate(name: "github-standard", layer: .standards)
+            let rfc = Rule::Rule.Repository.Coordinate(name: "ietf-rfc-3986", layer: .standards)
+            let github = Rule::Rule.Repository.Coordinate(name: "github-standard", layer: .standards)
             #expect(Self.findings(Self.splice, in: rfc) == 0)
             #expect(Self.findings(Self.splice, in: github) == 1)
-            let windows = Rule_Model::Rule.Repository.Coordinate(
+            let windows = Rule::Rule.Repository.Coordinate(
                 name: "microsoft-windows-32",
                 layer: .standards
             )
             #expect(Self.findings("extension Windows {\n    public enum Zebra {}\n}", in: windows) == 0)
-            let units = Rule_Model::Rule.Repository.Coordinate(
+            let units = Rule::Rule.Repository.Coordinate(
                 name: "bipm-international-system-of-units",
                 layer: .standards
             )
             #expect(Self.findings("extension SI {\n    public enum Zebra {}\n}", in: units) == 0)
-            let fips = Rule_Model::Rule.Repository.Coordinate(name: "fips-186-5", layer: .standards)
+            let fips = Rule::Rule.Repository.Coordinate(name: "fips-186-5", layer: .standards)
             #expect(Self.findings("extension NIST {\n    public enum Zebra {}\n}", in: fips) == 0)
             #expect(Self.findings("extension FIPS {\n    public enum Zebra {}\n}", in: fips) == 0)
         }
 
         @Test func `the authority counts only at the standards layer`() {
-            let unstated = Rule_Model::Rule.Repository.Coordinate(name: "ietf-rfc-3986")
+            let unstated = Rule::Rule.Repository.Coordinate(name: "ietf-rfc-3986")
             #expect(Self.findings(Self.splice, in: unstated) == 1)
         }
 
         @Test func `a molecule owns the root its name starts with`() {
-            let ring = Rule_Model::Rule.Repository.Coordinate(name: "buffer-ring", layer: .molecules)
-            let json = Rule_Model::Rule.Repository.Coordinate(name: "json", layer: .compositions)
+            let ring = Rule::Rule.Repository.Coordinate(name: "buffer-ring", layer: .molecules)
+            let json = Rule::Rule.Repository.Coordinate(name: "json", layer: .compositions)
             let splice = "extension Buffer {\n    public enum Zebra {}\n}"
             #expect(Self.findings(splice, in: ring) == 0)
             #expect(Self.findings(splice, in: json) == 1)
         }
 
         @Test func `controls hold for repositories in the new form`() {
-            let repos: [Rule_Model::Rule.Repository.Coordinate] = [
+            let repos: [Rule::Rule.Repository.Coordinate] = [
                 .init(name: "time", layer: .atoms),
                 .init(name: "buffer-linear", layer: .molecules),
                 .init(name: "ietf-rfc-3986", layer: .standards),

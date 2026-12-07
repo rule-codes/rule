@@ -2,13 +2,13 @@ import File_System
 import Package_Manager
 import Process
 import Rule_Composition
-public import Rule_Model
+public import Rule
 
 extension Rule.Application.Compose {
     /// What a build of the composition found: the composition that built, when one did, and a verdict for each
     /// member that did not build or was left out.
     struct Build {
-        var composition: Rule_Model::Rule.Composition?
+        var composition: Rule::Rule.Composition?
         var verdicts: [Verdict] = []
         /// The members left out, with the members that depend on them.
         var removed: Swift.Set<Swift.String> = []
@@ -21,14 +21,14 @@ extension Rule.Application.Compose {
 
         struct Verdict {
             var member: Package.Name
-            var state: Rule_Model::Rule.Composition.Result.State
+            var state: Rule::Rule.Composition.Result.State
             var detail: Swift.String
         }
 
         /// One verdict for a member; a later one for the same member is not kept.
         mutating func say(
             _ member: Package.Name,
-            _ state: Rule_Model::Rule.Composition.Result.State,
+            _ state: Rule::Rule.Composition.Result.State,
             _ detail: Swift.String
         ) {
             guard !verdicts.contains(where: { $0.member == member }) else { return }
@@ -38,8 +38,8 @@ extension Rule.Application.Compose {
         /// The compiler's errors of one build: a member whose tests do not compile stays without its tests; a member
         /// whose sources do not compile leaves, with every member that depends on it.
         mutating func absorb(
-            _ failures: [Rule_Model::Rule.Composition.Failure],
-            among members: [Rule_Model::Rule.Composition.Member]
+            _ failures: [Rule::Rule.Composition.Failure],
+            among members: [Rule::Rule.Composition.Member]
         ) {
             var leaving: [Package.Name] = []
             let unresolved = "Unable to resolve module dependency"
@@ -49,7 +49,7 @@ extension Rule.Application.Compose {
                 guard let member = members.first(where: { $0.name == failure.member }) else { continue }
                 if failure.message.contains(unresolved),
                     leaving.contains(where: { leaving in
-                        Rule_Model::Rule.Composition.dependents(of: [leaving], among: members).contains(
+                        Rule::Rule.Composition.dependents(of: [leaving], among: members).contains(
                             member.name
                         )
                     })
@@ -72,11 +72,11 @@ extension Rule.Application.Compose {
         /// A member leaves, with every member that depends on it, which is not built.
         mutating func remove(
             _ name: Package.Name,
-            among members: [Rule_Model::Rule.Composition.Member],
+            among members: [Rule::Rule.Composition.Member],
             because reason: Swift.String
         ) {
             removed.insert("\(name)")
-            for dependent in Rule_Model::Rule.Composition.dependents(of: [name], among: members) {
+            for dependent in Rule::Rule.Composition.dependents(of: [name], among: members) {
                 removed.insert("\(dependent)")
                 say(dependent, .notbuilt, reason)
             }
@@ -84,8 +84,8 @@ extension Rule.Application.Compose {
 
         /// The members still in, with their tests where they compile.
         func kept(
-            _ members: [Rule_Model::Rule.Composition.Member]
-        ) -> [Rule_Model::Rule.Composition
+            _ members: [Rule::Rule.Composition.Member]
+        ) -> [Rule::Rule.Composition
             .Member]
         {
             members.filter { !removed.contains("\($0.name)") }.map { member in
@@ -109,16 +109,16 @@ extension Rule.Application.Compose {
     /// layer by layer, by its products, so that each failure is named and a member is tried only when every member
     /// it depends on built.
     func building(
-        _ members: [Rule_Model::Rule.Composition.Member],
+        _ members: [Rule::Rule.Composition.Member],
         in directory: File.Directory,
         logs: Swift.String
-    ) async throws(Rule_Model::Rule.Error) -> Build {
+    ) async throws(Rule::Rule.Error) -> Build {
         var build = Build()
         let rounds = Swift.max(self.rounds ?? 16, 1)
         var layered = false
         for round in 1...rounds {
             let kept = build.kept(members)
-            let composition = try Rule_Model::Rule.Composition(
+            let composition = try Rule::Rule.Composition(
                 kept,
                 traits: defaults ? .defaults : .declared,
                 deprecations: lenient ? .warnings : .stated
@@ -127,7 +127,7 @@ extension Rule.Application.Compose {
                 build.removed.insert("\(departure.member)")
                 build.say(departure.member, departure.state, departure.detail)
             }
-            try await Self.blocking { () throws(Rule_Model::Rule.Error) in
+            try await Self.blocking { () throws(Rule::Rule.Error) in
                 try composition.write(into: directory)
             }
             let resolution = try await swift(
@@ -146,7 +146,7 @@ extension Rule.Application.Compose {
                 }
                 return build
             }
-            try await Self.blocking { () throws(Rule_Model::Rule.Error) in
+            try await Self.blocking { () throws(Rule::Rule.Error) in
                 try Self.refuse(fetched: directory, naming: composition.members)
             }
             let whole =
@@ -206,13 +206,13 @@ extension Rule.Application.Compose {
     /// out each that fails with the members that depend on it. A member whose products are built already costs
     /// one planning of the build for each product.
     private func alone(
-        _ composition: Rule_Model::Rule.Composition,
+        _ composition: Rule::Rule.Composition,
         into build: inout Build,
         in directory: File.Directory,
         logs: Swift.String
-    ) async throws(Rule_Model::Rule.Error) {
+    ) async throws(Rule::Rule.Error) {
         let members = composition.members
-        for layer in Rule_Model::Rule.Composition.layers(of: members) {
+        for layer in Rule::Rule.Composition.layers(of: members) {
             for name in layer where !build.removed.contains("\(name)") {
                 guard let member = members.first(where: { $0.name == name }) else { continue }
                 var products: [(name: Package.Product.Name, tests: Swift.Bool)] = []
@@ -264,7 +264,7 @@ extension Rule.Application.Compose {
     private func xcode(
         in directory: File.Directory,
         log: Swift.String
-    ) async throws(Rule_Model::Rule.Error) -> (status: Process.Status, text: Swift.String) {
+    ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
         let name = Swift.String("\(directory.path)".split(separator: "/").last ?? "")
         var result = try await xcode(scheme: "\(name)-Package", in: directory, log: log)
         if result.text.contains("does not contain a scheme named") {
@@ -277,7 +277,7 @@ extension Rule.Application.Compose {
         scheme: Swift.String,
         in directory: File.Directory,
         log: Swift.String
-    ) async throws(Rule_Model::Rule.Error) -> (status: Process.Status, text: Swift.String) {
+    ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
         let arguments = [
             "-scheme", scheme,
             "-destination", "platform=macOS",
@@ -303,7 +303,7 @@ extension Rule.Application.Compose {
     )] {
         var found: [(project: Swift.String, command: Swift.String)] = []
         var listing = false
-        for line in Rule_Model::Rule.Composition.Log.plain(text).split(
+        for line in Rule::Rule.Composition.Log.plain(text).split(
             separator: "\n",
             omittingEmptySubsequences: false
         ) {
@@ -325,7 +325,7 @@ extension Rule.Application.Compose {
 
     /// The first line of a tool's output that says `error:`, without colour.
     static func first(error text: Swift.String) -> Swift.String? {
-        Rule_Model::Rule.Composition.Log.plain(text).split(separator: "\n").first {
+        Rule::Rule.Composition.Log.plain(text).split(separator: "\n").first {
             $0.contains("error:")
         }.map(Swift.String.init)
     }

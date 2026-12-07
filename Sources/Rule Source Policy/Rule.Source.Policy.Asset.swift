@@ -1,15 +1,15 @@
-public import Rule_Model
+public import Rule
 public import Source_Profile
 
 extension Rule.Source.Policy {
     public struct Asset: Sendable, Equatable {
         public let name: Swift.String
-        public let digest: Rule_Model::Rule.Source.Profile.Digest
+        public let digest: Rule::Rule.Source.Profile.Digest
         public let origin: Origin
 
         public init(
             name: Swift.String,
-            digest: Rule_Model::Rule.Source.Profile.Digest,
+            digest: Rule::Rule.Source.Profile.Digest,
             origin: Origin
         ) {
             precondition(!name.isEmpty)

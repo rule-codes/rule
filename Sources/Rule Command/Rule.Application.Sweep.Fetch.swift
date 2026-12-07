@@ -1,7 +1,7 @@
 public import Command
 import Console
 import Process
-public import Rule_Model
+public import Rule
 
 extension Rule.Application.Sweep {
     /// `rule codes sweep fetch`: repositories of the organization at the sweep's heads, one commit deep.
@@ -57,9 +57,9 @@ extension Rule.Application.Sweep.Fetch {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
-        do throws(Rule_Model::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             let heads = try Rule.Application.Sweep.heads(self.heads)
             try Rule.Application.Compose.make(into)
             let names = names.isEmpty ? heads.keys.sorted() : names

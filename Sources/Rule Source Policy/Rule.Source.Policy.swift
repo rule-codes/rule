@@ -1,16 +1,16 @@
 import GitHub
-public import Rule_Model
+public import Rule
 public import Source_Profile
 
 extension Rule.Source {
     public struct Policy: Sendable {
 
         public let revision: Swift.String
-        public let requiredEngines: [Rule_Model::Rule.Source.Engine.ID]
+        public let requiredEngines: [Rule::Rule.Source.Engine.ID]
         public let swiftFormat: Document
         public let swiftFormatRepair: Document
         public let swiftLint: Document
-        public let swiftLintRules: [Rule_Model::Rule.Source.Rule.ID]
+        public let swiftLintRules: [Rule::Rule.Source.Check.ID]
         public let engines: [Engine]
         public let bundles: [Bundle]
         public let externallyStandardizedTargets: [Standard]
@@ -39,7 +39,7 @@ extension Rule.Source {
                 contents: Self.swiftLintConfiguration,
                 schema: "swiftlint:0.65.1"
             )
-            let swiftLintID = Rule_Model::Rule.Source.Engine.ID("swiftlint")
+            let swiftLintID = Rule::Rule.Source.Engine.ID("swiftlint")
             self.swiftLintRules = Self.swiftLintRuleTokens.map {
                 .init(engine: swiftLintID, token: $0)
             }
@@ -146,8 +146,8 @@ extension Rule.Source {
                 .init("CSS HTML Rendering"),
                 .init("HTML Attributes Rendering"),
             ]
-            let linterID = Rule_Model::Rule.Source.Engine.ID("swift-linter")
-            let swiftFormatID = Rule_Model::Rule.Source.Engine.ID("swift-format")
+            let linterID = Rule::Rule.Source.Engine.ID("swift-linter")
+            let swiftFormatID = Rule::Rule.Source.Engine.ID("swift-format")
             self.negativeControls = [
                 .init(
                     repository: .init(owner: "rule-codes", name: "linter"),
@@ -191,7 +191,7 @@ extension Rule.Source {
                     findings: 2
                 ),
             ]
-            let engine = Rule_Model::Rule.Source.Engine.ID("source-policy")
+            let engine = Rule::Rule.Source.Engine.ID("source-policy")
             self.configuration = .init(
                 engine: engine,
                 predicate: .init(engine: engine, token: "exact-configuration")
@@ -204,7 +204,7 @@ extension Rule.Source.Policy {
     /// The one pinned engine `id` for `platform`, or `nil` when the policy
     /// declares none, or more than one, for that pair.
     public func engine(
-        _ id: Rule_Model::Rule.Source.Engine.ID,
+        _ id: Rule::Rule.Source.Engine.ID,
         on platform: Platform
     ) -> Engine? {
         let matches = engines.filter { $0.id == id && $0.platform == platform }
@@ -251,9 +251,9 @@ extension Rule.Source.Policy {
 
     public func linter(
         bundle: Rule.Source.Bundle,
-        rules: [Rule_Model::Rule.Source.Rule.ID]
+        rules: [Rule::Rule.Source.Check.ID]
     ) -> Document {
-        let compoundIdentifier = Rule_Model::Rule.Source.Rule.ID(
+        let compoundIdentifier = Rule::Rule.Source.Check.ID(
             engine: .init("swift-linter"),
             token: "compound identifier"
         )
@@ -300,23 +300,23 @@ extension Rule.Source.Policy {
     }
 
     public func profile(
-        swiftFormat formatInstallation: (executable: Swift.String, tool: Rule_Model::Rule.Source.Profile.Digest, configurationPath: Swift.String),
-        swiftLint lintInstallation: (executable: Swift.String, tool: Rule_Model::Rule.Source.Profile.Digest, configurationPath: Swift.String),
-        linter linterInstallation: (executable: Swift.String, tool: Rule_Model::Rule.Source.Profile.Digest, configurationPath: Swift.String),
+        swiftFormat formatInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configurationPath: Swift.String),
+        swiftLint lintInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configurationPath: Swift.String),
+        linter linterInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configurationPath: Swift.String),
         bundle: Rule.Source.Bundle,
-        linterRules: [Rule_Model::Rule.Source.Rule.ID],
-        repository: Rule_Model::Rule.Repository.Coordinate? = nil,
+        linterRules: [Rule::Rule.Source.Check.ID],
+        repository: Rule::Rule.Repository.Coordinate? = nil,
         repair: Swift.Bool = false,
         linterEnvironment: [Swift.String: Swift.String] = [:]
-    ) -> Rule_Model::Rule.Source.Profile {
+    ) -> Rule::Rule.Source.Profile {
         let (swiftFormatExecutable, swiftFormatTool, swiftFormatConfigurationPath) = formatInstallation
         let (swiftLintExecutable, swiftLintTool, swiftLintConfigurationPath) = lintInstallation
         let (linterExecutable, linterTool, linterConfigurationPath) = linterInstallation
-        let swiftFormatID = Rule_Model::Rule.Source.Engine.ID("swift-format")
-        let swiftLintID = Rule_Model::Rule.Source.Engine.ID("swiftlint")
-        let linterID = Rule_Model::Rule.Source.Engine.ID("swift-linter")
+        let swiftFormatID = Rule::Rule.Source.Engine.ID("swift-format")
+        let swiftLintID = Rule::Rule.Source.Engine.ID("swiftlint")
+        let linterID = Rule::Rule.Source.Engine.ID("swift-linter")
         let formatConfiguration = repair ? swiftFormatRepair : swiftFormat
-        return Rule_Model::Rule.Source.Profile(
+        return Rule::Rule.Source.Profile(
             revision: revision,
             engines: [
                 .init(
@@ -344,7 +344,7 @@ extension Rule.Source.Policy {
                     configuration: linter(bundle: bundle, rules: linterRules).digest,
                     configurationPath: linterConfigurationPath,
                     environment: ["SWIFT_LINTER_BUNDLE": bundle.token].merging(
-                        repository.map { [Rule_Model::Rule.Repository.Coordinate.variable: $0.description] } ?? [:],
+                        repository.map { [Rule::Rule.Repository.Coordinate.variable: $0.description] } ?? [:],
                         uniquingKeysWith: { bundle, _ in bundle }
                     ).merging(linterEnvironment, uniquingKeysWith: { policy, _ in policy }),
                     artifactKinds: [.swift],

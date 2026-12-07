@@ -4,7 +4,7 @@ import File_System
 import JSON
 import Process
 import Rule_Composition
-public import Rule_Model
+public import Rule
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
@@ -70,8 +70,8 @@ extension Rule.Application.Sweep.Choose {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
-        do throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             let heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
             var state: JSON = .null
             do { state = try Rule.Application.Sweep.read("\(work)/last.json") } catch {}
@@ -80,7 +80,7 @@ extension Rule.Application.Sweep.Choose {
                 File.System.Stat.exists(at: try Rule.Application.Compose.path(graph))
                 ? try Rule.Application.Sweep.graph(graph).map(\.name)
                 : heads.keys.sorted()
-            let choice = Rule_Model::Rule.Sweep.Choice(
+            let choice = Rule::Rule.Sweep.Choice(
                 heads: heads,
                 names: unlinted ? [] : names,
                 state: state,
@@ -95,7 +95,7 @@ extension Rule.Application.Sweep.Choose {
             print("record=\(Swift.String(state["record"]))")
             print("shards=[\(choice.shards.indices.map { "\($0 + 1)" }.joined(separator: ","))]")
             if checks {
-                let shards = Rule_Model::Rule.Sweep.Choice.shards(names.filter { only.isEmpty || only.contains($0) })
+                let shards = Rule::Rule.Sweep.Choice.shards(names.filter { only.isEmpty || only.contains($0) })
                 let json = JSON.object([("shards", .array(shards.map { .array($0.map(JSON.string)) }))])
                 try Rule.Application.Compose.write(json.serialize() + "\n", at: "\(work)/checks.json")
                 print("checks=[\(shards.indices.map { "\($0 + 1)" }.joined(separator: ","))]")

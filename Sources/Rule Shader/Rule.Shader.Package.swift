@@ -2,7 +2,7 @@ import Byte
 public import File_System
 import Git
 import Process
-public import Rule_Model
+public import Rule
 import Shader_Compiler
 import W3C_WebAssembly
 

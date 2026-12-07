@@ -1,5 +1,5 @@
 public import Lint
-internal import Rule_Model
+internal import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -64,11 +64,11 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard let target = Rule_Model::Rule.Concept.target(of: source.file.name.path) else { return [] }
+            guard let target = Rule::Rule.Concept.target(of: source.file.name.path) else { return [] }
             let visitor = ConceptParallelVisitor(target: target)
             visitor.walk(source.tree)
             for statement in source.tree.statements {
-                guard let name = conceptParallelTypeName(statement.item), let owner = Rule_Model::Rule.Concept.types[name], owner != target
+                guard let name = conceptParallelTypeName(statement.item), let owner = Rule::Rule.Concept.types[name], owner != target
                 else { continue }
                 visitor.sites.append((statement.positionAfterSkippingLeadingTrivia, name, owner))
             }
@@ -111,7 +111,7 @@ private final class ConceptParallelVisitor: SyntaxVisitor {
 
     override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         let name = node.baseName.text
-        if let owner = Rule_Model::Rule.Concept.functions[name], owner != target { sites.append((node.positionAfterSkippingLeadingTrivia, name, owner)) }
+        if let owner = Rule::Rule.Concept.functions[name], owner != target { sites.append((node.positionAfterSkippingLeadingTrivia, name, owner)) }
         return .visitChildren
     }
 }

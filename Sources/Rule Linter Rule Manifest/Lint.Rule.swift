@@ -1,6 +1,6 @@
 public import Lint
 internal import Package
-public import Rule_Model
+public import Rule
 package import SwiftSyntax
 internal import File_System
 internal import Linter_Rule_Scope
@@ -576,7 +576,7 @@ extension Lint.Rule {
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            guard !source.index.documents.contains(Rule_Model::Rule.Markdown.commercialLicense) else {
+            guard !source.index.documents.contains(Rule::Rule.Markdown.commercialLicense) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured)
             }
             let finding = Diagnostic.Record(
@@ -717,7 +717,7 @@ extension Lint.Rule {
             guard manifestIsRootPackageManifest(source.path.underlying) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let findings = Rule_Model::Rule.Markdown.stray(source.index.documents, packages: source.index.packages).map { document in
+            let findings = Rule::Rule.Markdown.stray(source.index.documents, packages: source.index.packages).map { document in
                 Diagnostic.Record(
                     location: Source.Location(
                         fileID: source.file.name.id,
@@ -727,7 +727,7 @@ extension Lint.Rule {
                     ),
                     severity: severity,
                     identifier: "markdown file",
-                    message: Rule_Model::Rule.Markdown.message(document)
+                    message: Rule::Rule.Markdown.message(document)
                 )
             }
             return Lint.Rule.Observation(findings: findings, coverage: .measured)
@@ -1775,7 +1775,7 @@ extension Lint.Rule {
     /// each dependency's is the one the dependency states with `layer:` in its own `.github/metadata.yaml`, read from
     /// its checkout under `.build/checkouts/<identity>` or, failing that, its sibling checkout `../<identity>`. A
     /// dependency that states no layer (a package outside rule-codes, or one not checked out) is not judged.
-    public static func `upward layer edge`(in repository: Rule_Model::Rule.Repository.Coordinate?) -> Lint.Rule {
+    public static func `upward layer edge`(in repository: Rule::Rule.Repository.Coordinate?) -> Lint.Rule {
         Lint.Rule(
             id: "upward layer edge",
             default: .warning,
@@ -1805,7 +1805,7 @@ extension Lint.Rule {
 }
 
 private func manifestUpwardLayerEdgeApplicability(
-    _ repository: Rule_Model::Rule.Repository.Coordinate?
+    _ repository: Rule::Rule.Repository.Coordinate?
 ) -> Lint.Rule.Observation.Applicability {
     guard let layer = repository?.layer, layer != .control else { return .inapplicable }
     return .applicable
@@ -1822,27 +1822,27 @@ internal func manifestPackageRoot(_ source: borrowing Lint.Source.Parsed) -> Swi
 }
 
 /// The layer the package `identity` states in its own metadata, read from its checkout beside the package at `root`.
-internal func manifestStatedLayer(of identity: Swift::String, root: Swift::String) -> Rule_Model::Rule.Layer? {
+internal func manifestStatedLayer(of identity: Swift::String, root: Swift::String) -> Rule::Rule.Layer? {
     for checkout in [root + "/.build/checkouts/" + identity, root + "/../" + identity]
-    where Lint.Scope.File.isFile(checkout + "/" + Rule_Model::Rule.Repository.Policy.Deviation.path) {
-        return Rule_Model::Rule.Layer(name: Rule_Model::Rule.Repository.Policy.Deviation.read(root: checkout).layer)
+    where Lint.Scope.File.isFile(checkout + "/" + Rule::Rule.Repository.Policy.Deviation.path) {
+        return Rule::Rule.Layer(name: Rule::Rule.Repository.Policy.Deviation.read(root: checkout).layer)
     }
     return nil
 }
 
 /// A layer's rank for the direction of an edge. Atoms and molecules are one layer, so an edge between them, in either
 /// direction, is an edge within one layer.
-internal func manifestLayerRank(_ layer: Rule_Model::Rule.Layer) -> Swift::Int {
-    layer == .molecules ? Rule_Model::Rule.Layer.atoms.rawValue : layer.rawValue
+internal func manifestLayerRank(_ layer: Rule::Rule.Layer) -> Swift::Int {
+    layer == .molecules ? Rule::Rule.Layer.atoms.rawValue : layer.rawValue
 }
 
-private func manifestLayerName(_ layer: Rule_Model::Rule.Layer) -> Swift::String {
+private func manifestLayerName(_ layer: Rule::Rule.Layer) -> Swift::String {
     layer == .atoms || layer == .molecules ? "atoms and molecules" : layer.name
 }
 
 internal func manifestUpwardLayerEdgeFindings(
     _ graph: Manifest.Graph,
-    layer: Rule_Model::Rule.Layer,
+    layer: Rule::Rule.Layer,
     root: Swift::String
 ) -> [(position: AbsolutePosition, message: Swift::String)] {
     graph.dependencies.compactMap { dependency in

@@ -1,7 +1,6 @@
 import Environment
 import Process
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 import struct Swift.String
 
@@ -21,7 +20,7 @@ extension Rule.CI.Validation.Index {
     package static func paths(
         in root: String,
         environment: [String: String] = Environment.Snapshot.current().values
-    ) throws(Rule_Model::Rule.CI.Validation.Defect) -> [String] {
+    ) throws(Rule::Rule.CI.Validation.Defect) -> [String] {
         let result = try git(
             ["ls-files", "--stage", "-z"],
             in: root,
@@ -81,7 +80,7 @@ extension Rule.CI.Validation.Index {
         _ arguments: [String],
         in root: String,
         environment: [String: String] = Environment.Snapshot.current().values
-    ) throws(Rule_Model::Rule.CI.Validation.Defect) -> (
+    ) throws(Rule::Rule.CI.Validation.Defect) -> (
         status: Int32, output: [UInt8]
     ) {
         let executable: String

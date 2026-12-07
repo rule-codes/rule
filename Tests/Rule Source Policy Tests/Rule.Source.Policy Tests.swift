@@ -1,5 +1,5 @@
 import JSON
-import Rule_Model
+import Rule
 import Rule_Source_Policy
 import Source_Profile
 import Testing
@@ -195,8 +195,8 @@ extension Rule.Source.Policy {
             let policy = Rule.Source.Policy.current
             let linter = Rule.Source.Engine.ID("swift-linter")
             let rules = [
-                Rule.Source.Rule.ID(engine: linter, token: "b rule"),
-                Rule.Source.Rule.ID(engine: linter, token: "a rule"),
+                Rule.Source.Check.ID(engine: linter, token: "b rule"),
+                Rule.Source.Check.ID(engine: linter, token: "a rule"),
             ]
             let artifact = policy.linter(bundle: .rule, rules: rules)
             let document = try JSON.parse(artifact.contents)
@@ -212,7 +212,7 @@ extension Rule.Source.Policy {
         func `compound identifier profile carries exact externally standardized target identity`() throws {
             let policy = Rule.Source.Policy.current
             let linter = Rule.Source.Engine.ID("swift-linter")
-            let rules = [Rule.Source.Rule.ID(engine: linter, token: "compound identifier")]
+            let rules = [Rule.Source.Check.ID(engine: linter, token: "compound identifier")]
             let artifact = policy.linter(bundle: .rule, rules: rules)
             let document = try JSON.parse(artifact.contents)
             let object = try #require(document.dictionary)
@@ -229,7 +229,7 @@ extension Rule.Source.Policy {
         func `profile binds tool configuration and exact rules`() {
             let policy = Rule.Source.Policy.current
             let linter = Rule.Source.Engine.ID("swift-linter")
-            let rules = [Rule.Source.Rule.ID(engine: linter, token: "rule")]
+            let rules = [Rule.Source.Check.ID(engine: linter, token: "rule")]
             let profile = policy.profile(
                 swiftFormat: (executable: "/swift-format", tool: .init("format-tool"), configurationPath: "/.swift-format"),
                 swiftLint: (executable: "/swiftlint", tool: .init("swiftlint-tool"), configurationPath: "/.swiftlint.yml"),
@@ -265,7 +265,7 @@ extension Rule.Source.Policy {
         func `repair profile binds the repair-scoped configuration`() {
             let policy = Rule.Source.Policy.current
             let linter = Rule.Source.Engine.ID("swift-linter")
-            let rules = [Rule.Source.Rule.ID(engine: linter, token: "rule")]
+            let rules = [Rule.Source.Check.ID(engine: linter, token: "rule")]
             func profile(repair: Bool) -> Rule.Source.Profile {
                 policy.profile(
                     swiftFormat: (executable: "/swift-format", tool: .init("format-tool"), configurationPath: "/.swift-format"),

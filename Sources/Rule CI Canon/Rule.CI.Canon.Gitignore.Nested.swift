@@ -1,5 +1,4 @@
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 extension Rule.CI.Canon.Gitignore {
     /// Exact generated policy for a declared nested test or benchmark package.

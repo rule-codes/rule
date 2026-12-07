@@ -1,6 +1,6 @@
 public import GitHub
 public import Package_Manager
-public import Rule_Model
+public import Rule
 
 extension Rule.Repository.Policy {
     /// The root manifest documents of one package checkout: every

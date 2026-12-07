@@ -1,6 +1,6 @@
 import Console
 import File_System
-import Rule_Model
+import Rule
 
 extension Rule.Application.Allocations {
     /// The verdict of `--check` on one package.
@@ -53,7 +53,7 @@ extension Rule.Application.Allocations {
     }
 
     /// Builds the package's tests in release, runs its counted suites, and prints the verdict.
-    func verdict() async throws(Rule_Model::Rule.Error) -> Verdict {
+    func verdict() async throws(Rule::Rule.Error) -> Verdict {
         let suites = try Self.countedSuites(under: "Tests")
         guard !suites.isEmpty else { return .noSuite }
         let build = try await Rule.Application.Sweep.Lint.run([
@@ -78,7 +78,7 @@ extension Rule.Application.Allocations {
     /// The names of the suites in counted test files under `directory`: each file's `struct` that holds the counts.
     private static func countedSuites(
         under directory: Swift.String
-    ) throws(Rule_Model::Rule.Error)
+    ) throws(Rule::Rule.Error)
         -> [Swift.String]
     {
         let root = try Rule.Application.Compose.path(directory)

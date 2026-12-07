@@ -1,5 +1,4 @@
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 extension Rule.CI.Canon.Gitignore {
     /// The complete semantic vocabulary that may widen generated ignore

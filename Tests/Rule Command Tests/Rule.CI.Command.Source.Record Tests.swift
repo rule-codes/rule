@@ -1,7 +1,6 @@
 import File_System
 import GitHub
-import Rule_CI_Model
-import Rule_Model
+import Rule
 import Testing
 
 @testable import Rule_Command

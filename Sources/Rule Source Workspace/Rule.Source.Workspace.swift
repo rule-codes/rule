@@ -4,7 +4,7 @@ import File_System
 public import Git
 public import GitHub
 internal import Package_Manager_Model
-public import Rule_Model
+public import Rule
 internal import Rule_Source_Policy
 public import Source_Measurement
 
@@ -37,7 +37,7 @@ extension Rule.Source.Workspace {
         revision: Swift.String,
         root: Swift.String,
         using git: Git.Client = .init()
-    ) throws(Rule_Model::Rule.Error) -> Rule_Model::Rule.Source.Subject {
+    ) throws(Rule::Rule.Error) -> Rule::Rule.Source.Subject {
         let directory: File.Path
         do throws(File.Path.Error) {
             directory = try File.Path(root)
@@ -65,7 +65,7 @@ extension Rule.Source.Workspace {
         identity: Swift.String,
         root: Swift.String,
         using git: Git.Client = .init()
-    ) throws(Rule_Model::Rule.Error) -> Rule_Model::Rule.Source.Subject {
+    ) throws(Rule::Rule.Error) -> Rule::Rule.Source.Subject {
         let directory: File.Path
         do throws(File.Path.Error) {
             directory = try File.Path(root)
@@ -85,7 +85,7 @@ extension Rule.Source.Workspace {
         // REASON: a member root as the workspace lists it; this function is where it becomes a File.Directory, with a configuration error when it can't; looked at File.Directory, File.Path.
         root rootPath: Swift.String,
         paths: [Swift.String]
-    ) throws(Rule_Model::Rule.Error) -> Rule_Model::Rule.Source.Subject {
+    ) throws(Rule::Rule.Error) -> Rule::Rule.Source.Subject {
         let root: File.Directory
         do throws(File.Path.Error) { root = File.Directory(try .init(rootPath)) } catch {
             throw .configuration("invalid source member path \(rootPath)")
@@ -115,12 +115,12 @@ extension Rule.Source.Workspace {
             candidates.insert(path)
         }
         let controls =
-            repository(of: identity).map { Rule_Model::Rule.Source.Policy.current.negativeControls(for: $0) } ?? [:]
+            repository(of: identity).map { Rule::Rule.Source.Policy.current.negativeControls(for: $0) } ?? [:]
         for path in controls.keys.sorted() where !paths.isEmpty && !candidates.contains(path) {
             throw .configuration("declared negative control is not a source artifact: \(path)")
         }
         var canonicalFiles: Swift.Set<Swift.String> = []
-        var artifacts: [Rule_Model::Rule.Source.Artifact] = []
+        var artifacts: [Rule::Rule.Source.Artifact] = []
         for path in candidates.sorted() {
             guard valid(path) else { throw .configuration("invalid source artifact path \(path)") }
             let parsed: File.Path
@@ -173,7 +173,7 @@ extension Rule.Source.Workspace {
     private static func bytes(
         of path: Swift.String,
         under root: File.Directory
-    ) throws(Rule_Model::Rule.Error) -> [Byte] {
+    ) throws(Rule::Rule.Error) -> [Byte] {
         let parsed: File.Path
         do throws(File.Path.Error) { parsed = try .init(path) } catch {
             throw .configuration("invalid source artifact path \(path)")
@@ -189,7 +189,7 @@ extension Rule.Source.Workspace {
         } catch { throw .filesystem("cannot read source artifact \(file): \(error)") }
     }
 
-    private static func digest(_ file: File) throws(Rule_Model::Rule.Error) -> Rule_Model::Rule.Source.Artifact.Digest {
+    private static func digest(_ file: File) throws(Rule::Rule.Error) -> Rule::Rule.Source.Artifact.Digest {
         let bytes: [Byte]
         do throws(Either<File.System.Read.Full.Error, Never>) {
             bytes = try file.read.full { span in

@@ -2,7 +2,7 @@ import File_System
 import JSON
 import Process
 import Rule_Composition
-public import Rule_Model
+public import Rule
 import Rule_Sweep
 
 extension Rule.Application.Sweep.Part {
@@ -13,9 +13,9 @@ extension Rule.Application.Sweep.Part {
         let platform: Swift.String
         let started: Swift.ContinuousClock.Instant
         let end: Swift.ContinuousClock.Instant
-        let plan: Rule_Model::Rule.Composition.Plan.Part
+        let plan: Rule::Rule.Composition.Plan.Part
         let heads: [Swift.String: Swift.String]
-        let graph: [Swift.String: Rule_Model::Rule.Composition.Plan.Node]
+        let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
         /// The repositories whose `platforms:` leave this platform out.
         let offplatform: Swift.Set<Swift.String>
         /// What runs `swift` and other tools in the composition, with the part's configuration.
@@ -25,20 +25,20 @@ extension Rule.Application.Sweep.Part {
         var removed: Swift.Set<Swift.String> = []
         var untested: Swift.Set<Swift.String> = []
 
-        init(_ command: Rule.Application.Sweep.Part) throws(Rule_Model::Rule.Error) {
+        init(_ command: Rule.Application.Sweep.Part) throws(Rule::Rule.Error) {
             self.command = command
             self.started = .now
             self.end = started.advanced(by: .seconds(command.deadline))
             let work = try Rule.Application.Sweep.Part.absolute(command.work)
             self.work = work
             self.platform = command.platform.isEmpty ? Rule.Application.Compose.platformName : command.platform
-            let plan = Rule_Model::Rule.Composition.Plan(json: try Rule.Application.Sweep.read("\(work)/plan.json"))
+            let plan = Rule::Rule.Composition.Plan(json: try Rule.Application.Sweep.read("\(work)/plan.json"))
             guard let part = plan.parts.first(where: { $0.id == command.part }) else {
                 throw .configuration("plan.json has no part \(command.part)")
             }
             self.plan = part
             self.heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
-            var graph: [Swift.String: Rule_Model::Rule.Composition.Plan.Node] = [:]
+            var graph: [Swift.String: Rule::Rule.Composition.Plan.Node] = [:]
             for node in try Rule.Application.Sweep.graph("\(work)/graph.json") { graph[node.name] = node }
             self.graph = graph
             let os = platform.hasPrefix("linux") ? "linux" : "apple"
@@ -50,7 +50,7 @@ extension Rule.Application.Sweep.Part {
 
 extension Rule.Application.Sweep.Part {
     /// A directory as an absolute path; it is made when it is not there.
-    static func absolute(_ text: Swift.String) throws(Rule_Model::Rule.Error) -> Swift.String {
+    static func absolute(_ text: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
         try Rule.Application.Compose.make(text)
         let path = try Rule.Application.Compose.path(text)
         do throws(File.System.Canonical.Error) {
@@ -78,7 +78,7 @@ extension Rule.Application.Sweep.Part.Run {
     /// repository whose tests failed there, or gave no result, runs again alone, and that run decides. A start of
     /// `swift test` costs about 10 s in a large composition, so one start per repository cost most of a part's test
     /// time; a test that never ends costs only its own chunk.
-    mutating func test(fleet: Swift.String, logs: Swift.String) async throws(Rule_Model::Rule.Error) {
+    mutating func test(fleet: Swift.String, logs: Swift.String) async throws(Rule::Rule.Error) {
         let composed = File.Directory(try Rule.Application.Compose.path("\(work)/composed"))
         let listing = try await tool.swift(
             ["test", "--skip-build"] + tool.configurationArguments + ["--list-tests"],
@@ -142,12 +142,12 @@ extension Rule.Application.Sweep.Part.Run {
             print("chunk \(number): \(chunk.count) repositories, \(run.status) after \((Swift.ContinuousClock.now - started).components.seconds) s")
             let testing = xunit.replacing(".xml", with: "-swift-testing.xml")
             var report = ""
-            do { report = try Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path(testing)) } catch {}
+            do { report = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(testing)) } catch {}
             if !report.isEmpty {
                 reports.append(report)
             }
             report = ""
-            do { report = try Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path(xunit)) } catch {}
+            do { report = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(xunit)) } catch {}
             if !report.isEmpty {
                 reports.append(report)
                 reported.formUnion(names)
@@ -155,7 +155,7 @@ extension Rule.Application.Sweep.Part.Run {
             }
             if case .exited(code: 0) = run.status { continue }
             let signs = ["✘", ": error: ", "Fatal error", "Assertion failed", "Precondition failed", "exited with signal", "crashed"]
-            var failures = Rule_Model::Rule.Composition.Log.plain(run.text).split(separator: "\n").filter { line in
+            var failures = Rule::Rule.Composition.Log.plain(run.text).split(separator: "\n").filter { line in
                 signs.contains { line.contains($0) }
             }
             var timedOut = false
@@ -167,7 +167,7 @@ extension Rule.Application.Sweep.Part.Run {
             let named = Self.named(by: failures, among: names, fleet: fleet)
             if !timedOut, !named.isEmpty { failing.formUnion(named) } else { failing.formUnion(names) }
         }
-        let xunit = Rule_Model::Rule.Sweep.XUnit(reports: reports)
+        let xunit = Rule::Rule.Sweep.XUnit(reports: reports)
         for entry in map where !done.contains(entry.name) {
             var total = 0
             var failed = 0
@@ -196,7 +196,7 @@ extension Rule.Application.Sweep.Part.Run {
     }
 
     /// The repository's tests in a run of their own; this run decides its state.
-    mutating func alone(_ name: Swift.String, modules: [Swift.String], in composed: File.Directory, logs: Swift.String) async throws(Rule_Model::Rule.Error) {
+    mutating func alone(_ name: Swift.String, modules: [Swift.String], in composed: File.Directory, logs: Swift.String) async throws(Rule::Rule.Error) {
         let started = Swift.ContinuousClock.now
         let run = try await tool.swift(
             ["test", "--skip-build"] + tool.configurationArguments + ["--filter", "^(\(modules.joined(separator: "|")))\\."],
@@ -204,20 +204,20 @@ extension Rule.Application.Sweep.Part.Run {
             log: "\(logs)/test-\(name).log",
             timeout: .seconds(command.alone)
         )
-        let count = Rule_Model::Rule.Composition.Log.tests(in: run.text) ?? 0
+        let count = Rule::Rule.Composition.Log.tests(in: run.text) ?? 0
         let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
         print("\(name) alone: \(run.status), \(count) tests, \(seconds) s")
         switch run.status {
-        case .exited(code: 0) where !Rule_Model::Rule.Composition.Log.failed(in: run.text):
+        case .exited(code: 0) where !Rule::Rule.Composition.Log.failed(in: run.text):
             say(name, "green", "its tests pass", tests: count, seconds: seconds)
 
         case .signaled:
             say(name, "red", "a test fails: its tests did not end within \(command.alone) s", tests: count, seconds: seconds)
 
         default:
-            let last = Rule_Model::Rule.Composition.Log.plain(run.text).split(separator: "\n").last.map { Swift.String($0.prefix(400)) } ?? ""
+            let last = Rule::Rule.Composition.Log.plain(run.text).split(separator: "\n").last.map { Swift.String($0.prefix(400)) } ?? ""
             let first =
-                Rule_Model::Rule.Composition.Log.failure(in: run.text).map(Rule.Application.Sweep.Part.shortened)
+                Rule::Rule.Composition.Log.failure(in: run.text).map(Rule.Application.Sweep.Part.shortened)
                 ?? "swift test ended with \(run.status): \(last)"
             say(name, "red", "a test fails: \(first)", tests: count, seconds: seconds)
         }
@@ -322,7 +322,7 @@ extension Rule.Application.Sweep.Part.Run {
     }
 
     /// The whole part: fetch, build, test, and the results written.
-    mutating func go() async throws(Rule_Model::Rule.Error) {
+    mutating func go() async throws(Rule::Rule.Error) {
         let logs = "\(work)/logs"
         try Rule.Application.Compose.make(logs)
         let version = try await tool.swift(["--version"], in: File.Directory(try Rule.Application.Compose.path(work)), log: "\(logs)/swift.txt")
@@ -337,7 +337,7 @@ extension Rule.Application.Sweep.Part.Run {
             say(failure.name, "notrun", "its checkout could not be fetched at the sweep's head")
             remove(failure.name, because: "its checkout could not be fetched")
         }
-        do throws(Rule_Model::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             let built = try await build(fleet: fleet, logs: logs)
             var timing: [(Swift.String, JSON)] = [("part", .string(plan.id))]
             timing += [("build_seconds", .number(built.seconds)), ("rounds", .number(built.rounds))]
@@ -361,7 +361,7 @@ extension Rule.Application.Sweep.Part.Run {
     }
 
     /// Writes the results, and a copy named for the part.
-    func record() throws(Rule_Model::Rule.Error) {
+    func record() throws(Rule::Rule.Error) {
         let lines = results.map { $0.serialize() + "\n" }.joined()
         try Rule.Application.Compose.write(lines, at: "\(work)/results.jsonl")
         try Rule.Application.Compose.write(lines, at: "\(work)/results-\(plan.id).jsonl")

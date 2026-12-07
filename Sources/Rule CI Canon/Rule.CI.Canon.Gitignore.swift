@@ -1,5 +1,4 @@
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 extension Rule.CI.Canon {
     /// A complete generated repository `.gitignore` policy.

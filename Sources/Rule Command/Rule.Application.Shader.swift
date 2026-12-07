@@ -3,7 +3,7 @@ import Console
 import Environment
 import File_System
 import Process
-public import Rule_Model
+public import Rule
 import Rule_Shader
 
 extension Rule.Application {
@@ -28,7 +28,7 @@ extension Rule.Application.Shader {
                 Run it in a package directory. Every Swift file of Sources whose first line is \
                 "// rule shader: target, constant, condition", or "// rule shader (WGSL): ..." \
                 for WGSL, is written again: the target is compiled to WebAssembly with the swift.org \
-                release Rule_Model::Rule.Shader names, and its kernels are written in the file's language \
+                release Rule::Rule.Shader names, and its kernels are written in the file's language \
                 into the constant: Metal's shading language as one text, or WGSL as a module for each \
                 kernel by name. --check writes \
                 nothing. The exit status is 0 when every file is written or fresh, 1 when a checked \
@@ -47,9 +47,9 @@ extension Rule.Application.Shader {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
-        do throws(Rule_Model::Rule.Error) {
+        do throws(Rule::Rule.Error) {
             code = try outcome()
         } catch {
             Console.Output.error("rule codes shader: \(error)\n")
@@ -60,9 +60,9 @@ extension Rule.Application.Shader {
 
     /// The directory of the release's programs: swift.org's toolchain of that release on macOS, else the toolchain
     /// of the `swift` on the PATH (Linux), whose release the build then has to match.
-    private static func toolchain() throws(Rule_Model::Rule.Error) -> Swift.String {
+    private static func toolchain() throws(Rule::Rule.Error) -> Swift.String {
         guard let home = Environment.read("HOME") else { throw .configuration("HOME is not set") }
-        let name = "swift-\(Rule_Model::Rule.Shader.release)-RELEASE"
+        let name = "swift-\(Rule::Rule.Shader.release)-RELEASE"
         let installed = "\(home)/Library/Developer/Toolchains/\(name).xctoolchain/usr/bin"
         if Self.isFile("\(installed)/swift") { return installed }
         for directory in (Environment.read("PATH") ?? "").split(separator: ":") where Self.isFile("\(directory)/swift") {
@@ -84,7 +84,7 @@ extension Rule.Application.Shader {
         }
     }
 
-    private func outcome() throws(Rule_Model::Rule.Error) -> Swift.Int32 {
+    private func outcome() throws(Rule::Rule.Error) -> Swift.Int32 {
         let root: File.Path
         do throws(File.System.Canonical.Error) {
             root = try File.System.Canonical.resolve(".")
@@ -94,7 +94,7 @@ extension Rule.Application.Shader {
         guard File.Directory(root)[file: File.Path.Component(unchecked: "Package.swift")].stat.isFile else {
             throw .configuration("run it in a package directory; \(root) has no Package.swift")
         }
-        let package = Rule_Model::Rule.Shader.Package(root: root, toolchain: try Self.toolchain())
+        let package = Rule::Rule.Shader.Package(root: root, toolchain: try Self.toolchain())
         let generated = try package.generated()
         guard !generated.isEmpty else {
             throw .configuration("no file of Sources begins with \"// rule shader:\"")

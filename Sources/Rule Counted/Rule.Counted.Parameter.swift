@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// A parameter of a public declaration: its argument label (nil for `_`), its type as written without ownership

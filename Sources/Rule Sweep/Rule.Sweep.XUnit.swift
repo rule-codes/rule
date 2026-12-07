@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Sweep {
     /// What an xUnit report of `swift test --xunit-output` says of each test module: its test cases, XCTest's and

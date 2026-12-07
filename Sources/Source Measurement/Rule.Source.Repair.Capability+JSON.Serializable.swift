@@ -39,7 +39,7 @@ extension Rule.Source.Repair.Capability: JSON.Serializable {
                 throw .typeMismatch(expected: "unavailable repair capability keys", got: "foreign keys")
             }
             guard let reason = object["reason"] else { throw .missingKey("reason") }
-            return try .unavailable(Rule_Model::Rule.Source.Reason(json: reason))
+            return try .unavailable(Rule::Rule.Source.Reason(json: reason))
 
         default: throw .typeMismatch(expected: "repair capability", got: "unknown")
         }

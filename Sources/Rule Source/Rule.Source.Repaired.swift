@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Source {
     /// What one repair of a package did.
@@ -6,7 +6,7 @@ extension Rule.Source {
         /// The files rewritten, relative to the package root, sorted.
         public let rewritten: [Swift.String]
         /// The files a repair made, sorted.
-        public let created: [Swift.String]
+        public let added: [Swift.String]
         /// The files a repair removed, their text now in another file, sorted.
         public let deleted: [Swift.String]
         /// The files a repair renamed, sorted by the old name.
@@ -17,13 +17,13 @@ extension Rule.Source {
 
         public init(
             rewritten: [Swift.String],
-            created: [Swift.String] = [],
+            added: [Swift.String] = [],
             deleted: [Swift.String] = [],
             moved: [Moved] = [],
             declined: [Declined]
         ) {
             self.rewritten = rewritten.sorted()
-            self.created = created.sorted()
+            self.added = added.sorted()
             self.deleted = deleted.sorted()
             self.moved = moved.sorted { ($0.from, $0.to) < ($1.from, $1.to) }
             self.declined = declined.sorted { ($0.file, $0.reason) < ($1.file, $1.reason) }
@@ -34,6 +34,6 @@ extension Rule.Source {
 extension Rule.Source.Repaired {
     /// Whether the repair changed a file of the package.
     public var changed: Swift.Bool {
-        !(rewritten.isEmpty && created.isEmpty && deleted.isEmpty && moved.isEmpty)
+        !(rewritten.isEmpty && added.isEmpty && deleted.isEmpty && moved.isEmpty)
     }
 }

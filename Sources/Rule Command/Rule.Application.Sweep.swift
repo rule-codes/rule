@@ -4,7 +4,7 @@ import File_System
 import Git
 import JSON
 import Rule_Composition
-public import Rule_Model
+public import Rule
 import Rule_Sweep
 
 extension Rule.Application {
@@ -26,8 +26,8 @@ extension Rule.Application {
 
 extension Rule.Application.Sweep {
     /// The JSON a file of the work directory holds.
-    static func read(_ file: Swift.String) throws(Rule_Model::Rule.Error) -> JSON {
-        let text = try Rule_Model::Rule.Composition.text(at: try Rule.Application.Compose.path(file))
+    static func read(_ file: Swift.String) throws(Rule::Rule.Error) -> JSON {
+        let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))
         do throws(JSON.Error) {
             return try JSON.parse(text)
         } catch {
@@ -36,11 +36,11 @@ extension Rule.Application.Sweep {
     }
 
     /// The lines of a JSON Lines file, each parsed; a file that is not there has none.
-    static func lines(_ file: Swift.String) throws(Rule_Model::Rule.Error) -> [JSON] {
+    static func lines(_ file: Swift.String) throws(Rule::Rule.Error) -> [JSON] {
         let path = try Rule.Application.Compose.path(file)
         guard File.System.Stat.exists(at: path) else { return [] }
         var lines: [JSON] = []
-        for line in try Rule_Model::Rule.Composition.text(at: path).split(separator: "\n") where !line.isEmpty {
+        for line in try Rule::Rule.Composition.text(at: path).split(separator: "\n") where !line.isEmpty {
             do throws(JSON.Error) {
                 lines.append(try JSON.parse(Swift.String(line)))
             } catch {
@@ -51,15 +51,15 @@ extension Rule.Application.Sweep {
     }
 
     /// The heads of `heads.json`, `[{"name", "sha"}]`, by name.
-    static func heads(_ file: Swift.String) throws(Rule_Model::Rule.Error) -> [Swift.String: Swift.String] {
+    static func heads(_ file: Swift.String) throws(Rule::Rule.Error) -> [Swift.String: Swift.String] {
         var heads: [Swift.String: Swift.String] = [:]
         for head in try read(file).array ?? [] { heads[Swift.String(head["name"])] = Swift.String(head["sha"]) }
         return heads
     }
 
     /// The nodes of `graph.json`.
-    static func graph(_ file: Swift.String) throws(Rule_Model::Rule.Error) -> [Rule_Model::Rule.Composition.Plan.Node] {
-        (try read(file).array ?? []).map(Rule_Model::Rule.Composition.Plan.Node.init(json:))
+    static func graph(_ file: Swift.String) throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Plan.Node] {
+        (try read(file).array ?? []).map(Rule::Rule.Composition.Plan.Node.init(json:))
     }
 
     /// A checkout of `<organization>/<name>` at `sha`, one commit deep, in `<directory>/<name>`, with a branch
@@ -70,15 +70,15 @@ extension Rule.Application.Sweep {
         at sha: Swift.String,
         into directory: Swift.String,
         clock: some Swift.Clock<Swift.Duration> = Swift.ContinuousClock()
-    ) async throws(Rule_Model::Rule.Error) {
+    ) async throws(Rule::Rule.Error) {
         let root = "\(directory)/\(name)"
         guard !File(try Rule.Application.Compose.path("\(root)/.git")).stat.isDirectory else { return }
         guard let object = Git.Object.ID(rawValue: sha) else { throw .repository("\(sha) is not the commit of \(name)") }
         let path = try Rule.Application.Compose.path(root)
         var last = ""
         for attempt in 1...4 {
-            do throws(Rule_Model::Rule.Error) {
-                try await Rule.Application.Compose.blocking { () throws(Rule_Model::Rule.Error) in
+            do throws(Rule::Rule.Error) {
+                try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                     remove(root)
                     try Rule.Application.Compose.make(root)
                     do throws(Git.Client.Error) {
@@ -137,7 +137,7 @@ extension Rule.Application.Sweep {
     ) async -> [(name: Swift.String, error: Swift.String)] {
         let outcomes: [Swift.String?] = await Async.Fanout(jobs: 16).map(names) { name in
             guard let sha = heads[name] else { return "the heads do not name it" }
-            do throws(Rule_Model::Rule.Error) {
+            do throws(Rule::Rule.Error) {
                 try await fetch(name, at: sha, into: directory)
                 return nil
             } catch {
@@ -215,7 +215,7 @@ extension Rule.Application.Sweep {
         }
     }
 
-    public mutating func run() async throws(Rule_Model::Rule.Error) {
+    public mutating func run() async throws(Rule::Rule.Error) {
         switch self {
         case .fetch(var command):
             try await command.run()

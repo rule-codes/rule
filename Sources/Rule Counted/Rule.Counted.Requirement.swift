@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// One requirement on a generic parameter or on one of its associated types, as the source writes it: `T: P & Q`

@@ -1,5 +1,5 @@
 import Environment
-public import Rule_Model
+public import Rule
 import Rule_Source_Policy
 public import Source_Profile
 import File_System
@@ -7,19 +7,19 @@ import Thread
 
 extension Rule.Source {
     public struct Acquisition: Sendable {
-        let process: Rule_Model::Rule.Source.Engine.Process
+        let process: Rule::Rule.Source.Engine.Process
         /// The directories a toolchain tool is looked for in, in order: the
         /// entries of `PATH`.
         let search: [Swift.String]
 
-        public init(process: Rule_Model::Rule.Source.Engine.Process) {
+        public init(process: Rule::Rule.Source.Engine.Process) {
             self.init(
                 process: process,
                 search: (Environment.read("PATH") ?? "").split(separator: ":").map(Swift.String.init)
             )
         }
 
-        init(process: Rule_Model::Rule.Source.Engine.Process, search: [Swift.String]) {
+        init(process: Rule::Rule.Source.Engine.Process, search: [Swift.String]) {
             self.process = process
             self.search = search
         }
@@ -33,7 +33,7 @@ extension Rule.Source.Acquisition {
         into directory: File.Directory
     ) throws(Rule.Error) -> (
         file: File,
-        digest: Rule_Model::Rule.Source.Profile.Digest
+        digest: Rule::Rule.Source.Profile.Digest
     ) {
         let source: File
         do throws(File.Path.Error) { source = File(try .init(path)) } catch {
@@ -272,7 +272,7 @@ extension Rule.Source.Acquisition {
         asset: Rule.Source.Policy.Asset,
         base: Swift.String,
         archive: Swift.String,
-        archiveDigest: Rule_Model::Rule.Source.Profile.Digest,
+        archiveDigest: Rule::Rule.Source.Profile.Digest,
         member: Swift.String,
         to destination: File,
         under directory: File.Directory

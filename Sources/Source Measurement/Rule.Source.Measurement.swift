@@ -2,25 +2,25 @@ extension Rule.Source {
     public struct Measurement: Sendable {
         public let engine: Engine.ID
         public let subject: Subject
-        public let activeRules: [Rule.ID]
-        public let applicableRules: [Rule.ID]
+        public let activeRules: [Rule.Source.Check.ID]
+        public let applicableRules: [Rule.Source.Check.ID]
         public let files: [Swift.String]
-        public let observations: [Rule.Observation]
+        public let observations: [Rule.Source.Check.Observation]
         public let suppressions: [Finding]
         public let repairs: [Repair.Evidence]
-        public let controls: [Rule.Control.Evidence]
+        public let controls: [Rule.Source.Check.Control.Evidence]
         public let verdict: Verdict
 
         public init(
             engine: Engine.ID,
             subject: Subject,
-            activeRules: [Rule.ID],
-            applicableRules: [Rule.ID],
+            activeRules: [Rule.Source.Check.ID],
+            applicableRules: [Rule.Source.Check.ID],
             files: [Swift.String],
-            observations: [Rule.Observation] = [],
+            observations: [Rule.Source.Check.Observation] = [],
             suppressions: [Finding] = [],
             repairs: [Repair.Evidence] = [],
-            controls: [Rule.Control.Evidence] = [],
+            controls: [Rule.Source.Check.Control.Evidence] = [],
             verdict: Verdict
         ) {
             self.engine = engine
@@ -54,7 +54,7 @@ extension Rule.Source.Measurement {
     /// Warnings are reported and never fail a strict run, so demotion changes
     /// what a rule costs in a place without changing what the rule sees.
     public func demotingFindings(
-        where predicate: (Rule_Model::Rule.Source.Finding) -> Swift.Bool
+        where predicate: (Rule::Rule.Source.Finding) -> Swift.Bool
     ) -> Self {
         guard case .findings(let findings) = verdict else { return self }
         return .init(

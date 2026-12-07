@@ -1,5 +1,5 @@
 public import Lint
-public import Rule_Model
+public import Rule
 
 extension Rule {
     /// The catalog of lint rules a writer reads before the lint runs: every enabled rule of a bundle, with the sentence the rule gives a

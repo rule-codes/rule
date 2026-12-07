@@ -1,12 +1,12 @@
 internal import Lint
 internal import Rule_Linter_Rule_Manifest
-internal import Rule_Model
+internal import Rule
 internal import SwiftSyntax
 
 /// The allocation rules judge the code of atoms, molecules, standards and compositions, in the `Sources` of a
 /// library target. Tools (`control`), tests, benchmarks and macro targets run at build or test time, where an
 /// allocation does not matter (Coen, 5 December 2026, on rule-codes/Issues#106; scope recorded on rule-codes/rule#44).
-internal let allocationLayers: Swift::Set<Rule_Model::Rule.Layer> = [.atoms, .molecules, .standards, .compositions]
+internal let allocationLayers: Swift::Set<Rule::Rule.Layer> = [.atoms, .molecules, .standards, .compositions]
 
 /// The modules only a macro implementation imports.
 internal let allocationMacroModules: Swift::Set<Swift::String> = [
@@ -16,7 +16,7 @@ internal let allocationMacroModules: Swift::Set<Swift::String> = [
 /// Whether the allocation rules judge `source`, in `repository`.
 internal func allocationApplies(
     to source: borrowing Lint.Source.Parsed,
-    in repository: Rule_Model::Rule.Repository.Coordinate?
+    in repository: Rule::Rule.Repository.Coordinate?
 ) -> Swift::Bool {
     guard let layer = repository?.layer, allocationLayers.contains(layer),
         let target = manifestSourceTarget(ofPath: source.file.name.path)
@@ -52,7 +52,7 @@ extension Lint.Rule {
     /// An allocation rule: a note on a source shape that allocates, judged where `allocationApplies` says.
     internal static func allocation(
         id: Lint.Rule.ID,
-        in repository: Rule_Model::Rule.Repository.Coordinate?,
+        in repository: Rule::Rule.Repository.Coordinate?,
         controls: (_ root: Swift::String) -> [Lint.Rule.Control],
         visitor: @escaping @Sendable (Source.File, Diagnostic.Severity, SourceLocationConverter) -> AllocationVisitor
     ) -> Lint.Rule {

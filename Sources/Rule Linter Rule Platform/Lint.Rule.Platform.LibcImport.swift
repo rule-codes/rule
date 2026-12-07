@@ -1,13 +1,13 @@
 public import Lint
 internal import Rule_Linter_Rule_Manifest
-public import Rule_Model
+public import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `libc import in composition` = Lint.Rule.`libc import in composition`(in: nil)
 
     public static func `libc import in composition`(
-        in repository: Rule_Model::Rule.Repository.Coordinate?
+        in repository: Rule::Rule.Repository.Coordinate?
     ) -> Lint.Rule {
         Lint.Rule(
             id: "libc import in composition",
@@ -33,7 +33,7 @@ extension Lint.Rule {
 }
 
 private func platformLibcImportControls(
-    in repository: Rule_Model::Rule.Repository.Coordinate?
+    in repository: Rule::Rule.Repository.Coordinate?
 ) -> [Lint.Rule.Control] {
     let root = "/workspace/\(repository?.name ?? "swift-package")"
     guard repository?.layer == .compositions else {

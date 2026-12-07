@@ -1,6 +1,5 @@
 import GitHub
-import Rule_CI_Model
-import Rule_Model
+import Rule
 
 extension Rule.CI.Workflow.YAML {
     /// Reader for a single-line flow collection — `[main]`,

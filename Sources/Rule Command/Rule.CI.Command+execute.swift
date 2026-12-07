@@ -2,8 +2,7 @@ import Byte
 import Console
 import File_System
 import Process
-public import Rule_CI_Model
-public import Rule_Model
+public import Rule
 
 import struct Swift.String
 

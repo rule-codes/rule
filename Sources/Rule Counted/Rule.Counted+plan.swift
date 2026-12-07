@@ -1,4 +1,4 @@
-public import Rule_Model
+public import Rule
 
 extension Rule.Counted {
     /// The values and counted calls for a target's public declarations, and what it could not write. `shapes` are

@@ -1,5 +1,5 @@
 import File_System
-import Rule_Model
+import Rule
 import Rule_Source
 import Source_Profile
 import Testing
@@ -11,8 +11,9 @@ func `a file that has not changed is not hashed again`() throws {
     let root = Fixture.temporaryPath(Fixture.uniqueName())
     try Fixture.createDirectory(root)
     defer { try? Fixture.remove(root) }
-    let file = Fixture.join(root, "tool")
-    try Fixture.write(bytes: Swift.Array("one".utf8), to: file)
+    let path = Fixture.join(root, "tool")
+    let file = try File.Path(path)
+    try Fixture.write(bytes: Swift.Array("one".utf8), to: path)
 
     let digests = Rule.Source.Digests()
     var hashed = 0
@@ -34,12 +35,13 @@ func `a file that changed is hashed again`() throws {
     let root = Fixture.temporaryPath(Fixture.uniqueName())
     try Fixture.createDirectory(root)
     defer { try? Fixture.remove(root) }
-    let file = Fixture.join(root, "tool")
-    try Fixture.write(bytes: Swift.Array("one".utf8), to: file)
+    let path = Fixture.join(root, "tool")
+    let file = try File.Path(path)
+    try Fixture.write(bytes: Swift.Array("one".utf8), to: path)
 
     let digests = Rule.Source.Digests()
     _ = digests.digest(of: file) { () -> Rule.Source.Profile.Digest in digest("a") }
-    try Fixture.write(bytes: Swift.Array("two".utf8), to: file)
+    try Fixture.write(bytes: Swift.Array("two".utf8), to: path)
     let again = digests.digest(of: file) { () -> Rule.Source.Profile.Digest in digest("b") }
     #expect(again == digest("b"))
 }
@@ -49,8 +51,9 @@ func `the digests a run keeps in a tools directory serve the next run`() throws 
     let root = Fixture.temporaryPath(Fixture.uniqueName())
     try Fixture.createDirectory(root)
     defer { try? Fixture.remove(root) }
-    let file = Fixture.join(root, "tool")
-    try Fixture.write(bytes: Swift.Array("one".utf8), to: file)
+    let path = Fixture.join(root, "tool")
+    let file = try File.Path(path)
+    try Fixture.write(bytes: Swift.Array("one".utf8), to: path)
     let tools = File.Directory(try File.Path(root))
 
     let earlier = Rule.Source.Digests()
