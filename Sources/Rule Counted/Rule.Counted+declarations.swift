@@ -204,19 +204,9 @@ private final class Reader: SyntaxVisitor {
         return .skipChildren
     }
 
+    /// A macro is not a declaration of the count: it is expanded when its caller is compiled, and no call of it runs.
     override func visit(_ node: MacroDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard functionDepth == 0, memberIsPublic(node.modifiers), !Self.hidden(node.attributes) else { return .skipChildren }
-        found.append(
-            .init(
-                kind: .macro,
-                owner: owner,
-                name: node.name.text,
-                parameters: parameters(node.signature.parameterClause),
-                result: nil,
-                refusal: "a macro: it is expanded where it is used, so no call of it runs"
-            )
-        )
-        return .skipChildren
+        .skipChildren
     }
 
     override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {

@@ -16,7 +16,5 @@ extension Rule.Counted.Declaration {
         case infixOperator
         case prefixOperator
         case postfixOperator
-        /// A macro: it is expanded where it is used, so no call of it runs.
-        case macro
     }
 }

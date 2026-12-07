@@ -506,7 +506,7 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
-    func `subscripts and operators are counted, actor members and macros listed`() {
+    func `subscripts and operators are counted, actor members listed, and macros left out`() {
         let source = """
             public struct Grid: Sendable {
                 public init() {}
@@ -537,7 +537,8 @@ struct `Rule.Counted Tests` {
         #expect(calls["Store.init()"]?.expected == 1)
         #expect(calls["Store.name()"] != nil)
         #expect(refused["Store.read()"] == "a member isolated to an actor, called with await")
-        #expect(refused["Splat(_:)"] == "a macro: it is expanded where it is used, so no call of it runs")
+        #expect(calls["Splat(_:)"] == nil)
+        #expect(refused["Splat(_:)"] == nil)
     }
 
     @Test

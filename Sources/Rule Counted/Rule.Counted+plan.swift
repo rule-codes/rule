@@ -310,8 +310,8 @@ extension Planner {
             guard arguments.count == 1 else { return .failure(.init(declaration: declaration.spelled, reason: "an operator with defaulted operands")) }
             expression = "\(attempt)(\(arguments[0])\(declaration.name))"
 
-        case .enumCase, .macro:
-            return .failure(.init(declaration: declaration.spelled, reason: declaration.kind == .macro ? "a macro" : "a case"))
+        case .enumCase:
+            return .failure(.init(declaration: declaration.spelled, reason: "a case"))
         }
         if !declaration.generics.isEmpty, let result, result != "Void", result != "()" {
             expression = declaration.throwing ? "((\(expression)) as \(result)?)" : "(\(expression) as \(result))"

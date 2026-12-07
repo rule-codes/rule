@@ -51,7 +51,7 @@ func `allocations takes --check`() throws {
 }
 
 @Test
-func `--count excepts a package with no public call, and a hand-written call covers its declaration`() {
+func `--count excepts a package with no public call or only macros, and a hand-written call covers its declaration`() {
     let manifest = """
         let package = Package(name: "kit", products: [.library(name: "Kit", targets: ["Kit"])], targets: [.target(name: "Kit")])
         """
@@ -62,6 +62,19 @@ func `--count excepts a package with no public call, and a hand-written call cov
     let empty = Rule.Application.Allocations.Counting(library: library, plan: .init(values: [], calls: [], refusals: []), declared: 0, written: [])
     #expect(Rule.Application.Allocations.excepted([empty]))
     #expect(!empty.live)
+
+    let macro = """
+        @freestanding(expression)
+        public macro splat<each T>(_ value: repeat each T) -> (repeat each T) = #externalMacro(module: "M", type: "S")
+        """
+    let expanded = Rule_Model::Rule.Counted.declarations(in: macro)
+    let macroOnly = Rule.Application.Allocations.Counting(
+        library: library,
+        plan: Rule_Model::Rule.Counted.plan(expanded),
+        declared: expanded.count { $0.kind != .enumCase && !$0.stored },
+        written: []
+    )
+    #expect(Rule.Application.Allocations.excepted([macroOnly]))
 
     let source = """
         public enum Kit {

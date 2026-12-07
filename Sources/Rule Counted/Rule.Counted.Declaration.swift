@@ -72,7 +72,7 @@ extension Rule.Counted.Declaration {
             guard !parameters.isEmpty else { return base + name }
             return base + name + "(" + parameters.map { "\($0.label ?? "_"):" }.joined() + ")"
 
-        case .initializer, .staticFunction, .instanceFunction, .freeFunction, .macro:
+        case .initializer, .staticFunction, .instanceFunction, .freeFunction:
             let labels = parameters.map { "\($0.label ?? "_"):" }.joined()
             return base + "\(kind == .initializer ? "init" : name)(\(labels))"
 
