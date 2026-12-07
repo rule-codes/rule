@@ -21,6 +21,10 @@ extension Rule.Application.Allocations {
         /// the declaration a hand-written call names.
         var counts: [Swift.String: Swift.Int] = [:]
         var expected: [Swift.String: Swift.Int] = [:]
+        /// The target's public declarations, and what the compiler said of the platform conditions they are
+        /// declared under.
+        var declarations: [Rule::Rule.Counted.Declaration] = []
+        var decided: [Swift.String: Swift.Bool] = [:]
     }
 }
 
@@ -36,8 +40,16 @@ extension Rule.Application.Allocations.Counting {
         .init(module: module, imports: imports, plan: plan)
     }
 
+    /// The platform conditions its declarations are declared under, each once, in order.
+    var conditions: [Swift.String] { Swift.Set(declarations.compactMap(\.condition)).sorted() }
+
+    /// The public calls that do not exist on the platform of the count.
+    var absent: Swift.Set<Swift.String> {
+        Rule::Rule.Counted.Platform.absent(declarations.filter { $0.kind != .enumCase && !$0.stored }, decided: decided)
+    }
+
     /// Whether the scratch package builds a test target for it.
-    var live: Swift.Bool { !plan.calls.isEmpty || !written.isEmpty }
+    var live: Swift.Bool { !plan.calls.isEmpty || !written.isEmpty || !conditions.isEmpty }
 
     /// Each counted call: what it counts, its count, the count it expected, and whether it was written by hand.
     var results: [(call: Swift.String, count: Swift.Int, expected: Swift.Int, byHand: Swift.Bool)] {
@@ -54,8 +66,14 @@ extension Rule.Application.Allocations.Counting {
     }
 
     /// Each public declaration no count covers, and why: what the generator could not write and a hand-written
-    /// call does not name, what the compiler refused, and what stopped the run.
+    /// call does not name, what the compiler refused, and what stopped the run. A declaration that does not exist
+    /// on the platform of the count is not among them.
     var uncounted: [(declaration: Swift.String, reason: Swift.String, message: Swift.String?)] {
+        let absent = absent
+        return everyUncounted.filter { !absent.contains($0.declaration) }
+    }
+
+    private var everyUncounted: [(declaration: Swift.String, reason: Swift.String, message: Swift.String?)] {
         let named = Swift.Set(counts.keys)
         var uncounted: [(declaration: Swift.String, reason: Swift.String, message: Swift.String?)] =
             plan.refusals.filter { !named.contains($0.declaration) }.map { ($0.declaration, $0.reason, $0.detail) }

@@ -77,8 +77,11 @@ extension Rule.Application.Allocations {
                 --json prints instead one JSON object per line: one per call (target, call, count, expected, \
                 verdict held or over, written generated or by hand), one per declaration not counted (target, \
                 declaration, reason), and last the package's state (green, red or excepted) with its totals. The \
-                state is excepted when the package has no public call, green when every public call was counted \
-                and every count held, and red otherwise. The exit status is 0 when green or excepted, 1 when red, \
+                state is excepted when the package has no public call, or none on the platform of the count, \
+                green when every public call that exists on this platform was counted and every count held, and \
+                red otherwise. A declaration under `#if os(...)` or `#if canImport(...)` exists here when the \
+                compiler that builds the scratch package says its condition holds; the package's line counts the \
+                ones that do not as `absent`. The exit status is 0 when green or excepted, 1 when red, \
                 and 2 when it could not run.
                 """
         )
@@ -283,6 +286,7 @@ extension Rule.Application.Allocations {
                 written: written
             )
             counting.imports = imports.sorted()
+            counting.declarations = declarations
             counting.byHand = Swift.Array(Swift.Set(byHand.map(\.declaration))).sorted()
             countings.append(counting)
         }
@@ -299,14 +303,16 @@ extension Rule.Application.Allocations {
         var counted = 0
         var over = 0
         var uncounted = 0
+        var absent = 0
         for counting in countings {
+            absent += counting.absent.count
             let results = counting.results
             let missing = counting.uncounted
             counted += results.count
             uncounted += missing.count
             if !json {
                 print(
-                    "\(counting.library.target): \(results.count) calls counted (\(results.count { $0.byHand }) by hand), \(missing.count) public declarations not counted"
+                    "\(counting.library.target): \(results.count) calls counted (\(results.count { $0.byHand }) by hand), \(missing.count) public declarations not counted, \(counting.absent.count) not on this platform"
                 )
             }
             for result in results {
@@ -337,25 +343,30 @@ extension Rule.Application.Allocations {
             verdict = "red"
 
         case .ran:
-            verdict = over == 0 && uncounted == 0 && counted > 0 ? "green" : "red"
+            verdict = over > 0 || uncounted > 0 ? "red" : counted > 0 ? "green" : absent > 0 ? "excepted" : "red"
         }
         if json {
             print(
                 JSON.object([
                     ("package", .string(package)), ("state", .string(verdict)), ("counted", .number(counted)), ("over", .number(over)),
-                    ("not counted", .number(uncounted)),
+                    ("not counted", .number(uncounted)), ("absent", .number(absent)),
                 ]).serialize()
             )
         } else if case .failed = settled {
             print("red: the scratch package does not build or run; the compiler's messages are above")
         } else {
-            print(
-                verdict == "green"
-                    ? "green: \(counted) calls counted in a release build, every count held"
-                    : "red: \(counted) calls counted, \(over) over, \(uncounted) public declarations not counted"
-            )
+            switch verdict {
+            case "green":
+                print("green: \(counted) calls counted in a release build, every count held; \(absent) public declarations are not on this platform")
+
+            case "excepted":
+                print("excepted: \(package) has no public call on this platform; \(absent) public declarations are on others")
+
+            default:
+                print("red: \(counted) calls counted, \(over) over, \(uncounted) public declarations not counted")
+            }
         }
-        return verdict == "green" ? 0 : 1
+        return verdict == "red" ? 1 : 0
     }
 
     /// Whether the package has no public call and no hand-written counted call, so there is nothing to count.
@@ -426,6 +437,11 @@ extension Rule.Application.Allocations {
                 )
                 countings[index].counts = outcome.counted
                 countings[index].expected = outcome.expected
+                countings[index].decided = Rule::Rule.Counted.Platform.decided(
+                    run.out + run.err,
+                    conditions: countings[index].conditions,
+                    module: countings[index].module
+                )
                 if run.code != 0, let stopped = outcome.crashed { crashed = stopped }
             }
             guard let crashed else { return .ran }
@@ -454,6 +470,12 @@ extension Rule.Application.Allocations {
             let directory = "\(scratch)/Tests/\(Rule::Rule.Counted.Scratch.test(counting.library.target))"
             try Self.create(directory)
             try Rule.Application.Rename.write(counting.suite.text, to: Rule.Application.Compose.path("\(scratch)/\(counting.file)"))
+            if !counting.conditions.isEmpty {
+                try Rule.Application.Rename.write(
+                    Rule::Rule.Counted.Platform.probe(counting.conditions, module: counting.module),
+                    to: Rule.Application.Compose.path("\(directory)/Platform.swift")
+                )
+            }
             try Self.copy(counting.written, from: "Tests/Allocations/\(counting.library.target)", into: directory)
         }
     }

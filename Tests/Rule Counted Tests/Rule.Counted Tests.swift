@@ -567,4 +567,75 @@ struct `Rule.Counted Tests` {
             """
         #expect(Rule.Counted.recorded(in: text) == ["Kit.run(_:)", "Kit.size"])
     }
+
+    @Test
+    func `a declaration keeps the platform condition it is declared under`() {
+        let source = """
+            #if canImport(SwiftUI)
+                extension Kit {
+                    public func view() -> Int { 0 }
+                    #if os(macOS) || os(iOS)
+                        public func apple() -> Int { 0 }
+                    #else
+                        public func other() -> Int { 0 }
+                    #endif
+                }
+            #endif
+            extension Kit {
+                #if Coder
+                    public func coded() -> Int { 0 }
+                #elseif os(Linux)
+                    public func linux() -> Int { 0 }
+                #endif
+                public func everywhere() -> Int { 0 }
+            }
+            """
+        let conditions = Dictionary(
+            Rule.Counted.declarations(in: source).map { ($0.spelled, $0.condition) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        #expect(conditions["Kit.view()"] == "(canImport(SwiftUI))")
+        #expect(conditions["Kit.apple()"] == "(canImport(SwiftUI)) && (os(macOS) || os(iOS))")
+        #expect(conditions["Kit.other()"] == "(canImport(SwiftUI)) && !(os(macOS) || os(iOS))")
+        #expect(conditions["Kit.coded()"] == .some(nil))
+        #expect(conditions["Kit.linux()"] == "(os(Linux))")
+        #expect(conditions["Kit.everywhere()"] == .some(nil))
+    }
+
+    @Test
+    func `a condition names only the platform when it is made of platform tests`() {
+        #expect(Rule.Counted.Declaration.isPlatform("canImport(SwiftUI)"))
+        #expect(Rule.Counted.Declaration.isPlatform("os(macOS) || (os(Linux) && !arch(arm64))"))
+        #expect(!Rule.Counted.Declaration.isPlatform("Coder"))
+        #expect(!Rule.Counted.Declaration.isPlatform("Kernel && os(Windows)"))
+        #expect(!Rule.Counted.Declaration.isPlatform("hasFeature(Embedded)"))
+        #expect(!Rule.Counted.Declaration.isPlatform("compiler(>=6.4)"))
+        #expect(!Rule.Counted.Declaration.isPlatform("!()"))
+    }
+
+    @Test
+    func `a declaration whose every condition is false is absent, one with no answer is not`() {
+        let source = """
+            #if canImport(SwiftUI)
+                extension Kit {
+                    public func view() -> Int { 0 }
+                    public func both() -> Int { 0 }
+                }
+            #else
+                extension Kit { public func both() -> Int { 0 } }
+            #endif
+            #if os(Windows)
+                extension Kit { public func windows() -> Int { 0 } }
+            #endif
+            """
+        let declarations = Rule.Counted.declarations(in: source)
+        let conditions = Set(declarations.compactMap(\.condition)).sorted()
+        #expect(conditions == ["!(canImport(SwiftUI))", "(canImport(SwiftUI))", "(os(Windows))"])
+        let probe = Rule.Counted.Platform.probe(conditions, module: "Kit")
+        #expect(probe.contains("#if (canImport(SwiftUI))\n            print(\"platform\\t1\\ttrue\\tKit\")"))
+        let output = "platform\t0\ttrue\tKit\nplatform\t1\tfalse\tKit\nplatform\t2\tfalse\tOther\n"
+        let decided = Rule.Counted.Platform.decided(output, conditions: conditions, module: "Kit")
+        #expect(decided == ["!(canImport(SwiftUI))": true, "(canImport(SwiftUI))": false])
+        #expect(Rule.Counted.Platform.absent(declarations, decided: decided) == ["Kit.view()"])
+    }
 }

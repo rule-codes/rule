@@ -172,15 +172,30 @@ private final class Reader: SyntaxVisitor {
     override func visitPost(_ node: ActorDeclSyntax) { if functionDepth == 0 { scopes.removeLast() } }
 
     /// The count builds for macOS and Linux, never for Embedded Swift: a clause taken only under
-    /// `hasFeature(Embedded)`, or the clauses after `#if !hasFeature(Embedded)`, are not read.
+    /// `hasFeature(Embedded)`, or the clauses after `#if !hasFeature(Embedded)`, are not read. A declaration read
+    /// under a clause keeps the part of the clause's condition that names only the platform, so the compiler can
+    /// say whether the declaration exists where the count runs.
     override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
         var embeddedOnly = false
+        var earlier: [Swift.String] = []
         for clause in node.clauses {
-            let condition = clause.condition.map { $0.trimmedDescription.filter { !$0.isWhitespace } }
+            let written = clause.condition.map { $0.trimmedDescription.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+            let condition = written.map { $0.filter { !$0.isWhitespace } }
+            let platform = written.flatMap { Rule.Counted.Declaration.isPlatform($0) ? $0 : nil }
+            defer { if let platform { earlier.append("!(\(platform))") } }
             if condition == "hasFeature(Embedded)" {
                 continue
             }
-            if !embeddedOnly { walk(clause) }
+            if !embeddedOnly {
+                let start = found.count
+                walk(clause)
+                let terms = earlier + (platform.map { ["(\($0))"] } ?? [])
+                if !terms.isEmpty {
+                    for index in start..<found.count {
+                        found[index].condition = (terms + (found[index].condition.map { [$0] } ?? [])).joined(separator: " && ")
+                    }
+                }
+            }
             if condition == "!hasFeature(Embedded)" { embeddedOnly = true }
         }
         return .skipChildren

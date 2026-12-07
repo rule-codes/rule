@@ -36,7 +36,14 @@ extension Rule.Sweep.Checks {
         let counted = Swift.Int(package["counted"]) ?? 0
         let over = Swift.Int(package["over"]) ?? 0
         let uncounted = Swift.Int(package["not counted"]) ?? 0
-        var detail = state == "excepted" ? "no public call" : "\(counted) calls counted, \(over) over, \(uncounted) not counted"
+        let absent = Swift.Int(package["absent"]) ?? 0
+        var detail: Swift.String
+        switch (state, absent) {
+        case ("excepted", 0): detail = "no public call"
+        case ("excepted", _): detail = "no public call on the platform of the count, \(absent) on others"
+        case (_, 0): detail = "\(counted) calls counted, \(over) over, \(uncounted) not counted"
+        default: detail = "\(counted) calls counted, \(over) over, \(uncounted) not counted, \(absent) not on the platform of the count"
+        }
         if state == "red", !first(error).isEmpty { detail += "; \(first(error))" }
         return line(name: name, sha: sha, state: state, detail: detail, lines: lines)
     }

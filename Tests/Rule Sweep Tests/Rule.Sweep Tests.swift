@@ -170,6 +170,15 @@ extension `Rule.Sweep Tests` {
             error: ""
         )
         #expect(Swift.String(excepted["state"]) == "excepted")
+        #expect(Swift.String(excepted["detail"]) == "no public call")
+        let elsewhere = Rule.Sweep.Checks.allocations(
+            name: "kit",
+            sha: "1",
+            status: 0,
+            output: #"{"package":"kit","state":"excepted","counted":0,"over":0,"not counted":0,"absent":12}"#,
+            error: ""
+        )
+        #expect(Swift.String(elsewhere["detail"]) == "no public call on the platform of the count, 12 on others")
         let stopped = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 2, output: "", error: "\nPackage.swift names no package\n")
         #expect(Swift.String(stopped["state"]) == "notrun")
         #expect(Swift.String(stopped["detail"]) == "Package.swift names no package")
