@@ -338,6 +338,31 @@ extension `Lint.Rule Tests`.`untraited partial dependency Tests`.`Edge Case` {
     }
 
     @Test
+    func `two targets that share their one peer are each named for their role`() {
+        let observation = `Lint.Rule Tests`.`untraited partial dependency Tests`.observation(
+            """
+            let package = Package(
+                name: "swift-owner",
+                products: [.library(name: "Owner", targets: ["Owner"])],
+                traits: [.trait(name: "Directory"), .trait(name: "Environment")],
+                targets: [
+                    .target(name: "Owner"),
+                    .target(
+                        name: "Owner Directory",
+                        dependencies: [.product(name: "Text", package: "swift-text", condition: .when(traits: ["Directory"]))]
+                    ),
+                    .target(
+                        name: "Owner Environment",
+                        dependencies: [.product(name: "Text", package: "swift-text", condition: .when(traits: ["Environment"]))]
+                    ),
+                ]
+            )
+            """
+        )
+        #expect(observation.findings.isEmpty)
+    }
+
+    @Test
     func `a macro's declarations, its macro target and its implementation share one trait`() {
         let observation = `Lint.Rule Tests`.`untraited partial dependency Tests`.observation(
             """

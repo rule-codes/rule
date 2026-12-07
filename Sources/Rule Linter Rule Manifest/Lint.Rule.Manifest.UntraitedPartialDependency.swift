@@ -26,7 +26,8 @@ internal func manifestTargetSourceGate(
 }
 
 /// The findings of `untraited partial dependency` in `graph`, which has a primary target. `gate` gives the
-/// identifiers that gate a target's whole source.
+/// identifiers that gate a target's whole source. A target is glue to its one peer only when no other target outside
+/// its macro group takes that peer: targets that share a peer cannot all be named for it under one trait each.
 internal func manifestUntraitedPartialDependencyFindings(
     _ graph: ManifestGraph,
     gate: (Swift::String) -> Swift::Set<Swift::String>?
@@ -37,6 +38,14 @@ internal func manifestUntraitedPartialDependencyFindings(
     let declaredTraits = Swift::Set(graph.traits)
     var findings: [(position: AbsolutePosition, message: Swift::String)] = []
     var traitUsers: [Swift::String: [Swift::String]] = [:]
+    var peerUsers: [Swift::String: [Swift::String]] = [:]
+    for target in graph.targets where target.kind == .regular || target.kind == .macro {
+        guard !closure.contains(target.name) else { continue }
+        for edge in target.edges {
+            guard case .product(_, let package) = edge.reference, !reached.contains(package) else { continue }
+            peerUsers[package, default: []].append(target.name)
+        }
+    }
     for target in graph.targets where target.kind == .regular || target.kind == .macro {
         guard !closure.contains(target.name) else { continue }
         var foreign: [(package: Swift::String, product: Swift::String, edge: ManifestGraph.Edge)] = []
@@ -75,7 +84,9 @@ internal func manifestUntraitedPartialDependencyFindings(
             )
         }
         let peers = Swift::Set(foreign.map { $0.package })
-        if traits.count == 1, let trait = traits.first, peers.count == 1, let peer = peers.first {
+        if traits.count == 1, let trait = traits.first, peers.count == 1, let peer = peers.first,
+            peerUsers[peer, default: []].allSatisfy({ graph.macroGroup(of: target.name).contains($0) })
+        {
             let named =
                 Package.Concept(type: [trait]) == Package.Concept(Package.Name(_unchecked: peer))
                 || foreign.contains { Package.Concept(type: [$0.product]) == Package.Concept(type: [trait]) }
