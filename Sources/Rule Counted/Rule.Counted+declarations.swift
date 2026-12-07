@@ -71,13 +71,15 @@ private final class Reader: SyntaxVisitor {
         guard functionDepth == 0, scopes.isEmpty else { return .skipChildren }
         let name = node.extendedType.trimmedDescription
         let constrained = node.genericWhereClause != nil
-        scopes.append(.init(
-            name: name,
-            open: !Self.hidden(node.attributes) && !Self.isPrivate(node.modifiers),
-            defaultPublic: Self.isPublic(node.modifiers),
-            generic: constrained || name.contains("<"),
-            isClass: false
-        ))
+        scopes.append(
+            .init(
+                name: name,
+                open: !Self.hidden(node.attributes) && !Self.isPrivate(node.modifiers),
+                defaultPublic: Self.isPublic(node.modifiers),
+                generic: constrained || name.contains("<"),
+                isClass: false
+            )
+        )
         return .visitChildren
     }
     override func visitPost(_ node: ExtensionDeclSyntax) { if functionDepth == 0, scopes.count == 1 { scopes.removeLast() } }
@@ -106,10 +108,17 @@ private final class Reader: SyntaxVisitor {
         let parameters = Self.parameters(node.signature.parameterClause)
         if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
         let result = node.signature.returnClause.map { resolved($0.type.trimmedDescription) }
-        found.append(.init(
-            kind: kind, owner: owner, name: name, parameters: parameters, result: result, throwing: throwing,
-            refusal: refusal ?? resultRefusal(result)
-        ))
+        found.append(
+            .init(
+                kind: kind,
+                owner: owner,
+                name: name,
+                parameters: parameters,
+                result: result,
+                throwing: throwing,
+                refusal: refusal ?? resultRefusal(result)
+            )
+        )
         return .skipChildren
     }
     override func visitPost(_ node: FunctionDeclSyntax) { functionDepth -= 1 }
@@ -119,12 +128,19 @@ private final class Reader: SyntaxVisitor {
         guard functionDepth == 0, let owner, memberIsPublic(node.modifiers), !Self.hidden(node.attributes) else { return .skipChildren }
         var refusal = refusal(generic: node.genericParameterClause != nil || node.genericWhereClause != nil, effects: node.signature.effectSpecifiers)
         if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
-        found.append(.init(
-            kind: .initializer, owner: owner, name: "init", parameters: Self.parameters(node.signature.parameterClause),
-            result: owner, ownerIsClass: scopes.last?.isClass ?? false,
-            throwing: node.signature.effectSpecifiers?.throwsClause != nil, failable: node.optionalMark != nil,
-            refusal: refusal
-        ))
+        found.append(
+            .init(
+                kind: .initializer,
+                owner: owner,
+                name: "init",
+                parameters: Self.parameters(node.signature.parameterClause),
+                result: owner,
+                isOfClass: scopes.last?.isClass ?? false,
+                throwing: node.signature.effectSpecifiers?.throwsClause != nil,
+                failable: node.optionalMark != nil,
+                refusal: refusal
+            )
+        )
         return .skipChildren
     }
     override func visitPost(_ node: InitializerDeclSyntax) { functionDepth -= 1 }
@@ -137,7 +153,6 @@ private final class Reader: SyntaxVisitor {
             let name = pattern.identifier.text
             guard !name.hasPrefix("_") else { continue }
             let computed = binding.accessorBlock != nil
-            // A stored property's read makes no allocation; a static one is still a value to build calls from.
             guard computed || isStatic else { continue }
             let declared = binding.typeAnnotation.map { resolved($0.type.trimmedDescription) }
             let inferred = binding.initializer.flatMap { Self.inferred($0.value, owner: owner) }
@@ -145,10 +160,17 @@ private final class Reader: SyntaxVisitor {
             var refusal: Swift.String? = scopes.last?.generic == true ? "in a generic type" : nil
             if refusal == nil, let accessors = binding.accessorBlock, Self.effectful(accessors) { refusal = "throws or is async" }
             if refusal == nil, result == nil { refusal = "its type is not written" }
-            found.append(.init(
-                kind: isStatic ? .staticProperty : .instanceProperty, owner: owner, name: name, parameters: [],
-                result: result, stored: !computed, refusal: refusal ?? resultRefusal(result)
-            ))
+            found.append(
+                .init(
+                    kind: isStatic ? .staticProperty : .instanceProperty,
+                    owner: owner,
+                    name: name,
+                    parameters: [],
+                    result: result,
+                    stored: !computed,
+                    refusal: refusal ?? resultRefusal(result)
+                )
+            )
         }
         return .skipChildren
     }
@@ -156,18 +178,22 @@ private final class Reader: SyntaxVisitor {
     override func visit(_ node: EnumCaseDeclSyntax) -> SyntaxVisitorContinueKind {
         guard functionDepth == 0, let owner, let scope = scopes.last, scope.open else { return .skipChildren }
         for element in node.elements where element.parameterClause == nil {
-            found.append(.init(
-                kind: .enumCase, owner: owner, name: element.name.text, parameters: [], result: owner,
-                refusal: scope.generic ? "in a generic type" : nil
-            ))
+            found.append(
+                .init(
+                    kind: .enumCase,
+                    owner: owner,
+                    name: element.name.text,
+                    parameters: [],
+                    result: owner,
+                    refusal: scope.generic ? "in a generic type" : nil
+                )
+            )
         }
         return .skipChildren
     }
 
     override func visit(_ node: SubscriptDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
     override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-
-    // MARK: - Reading
 
     func refusal(generic: Swift.Bool, effects: FunctionEffectSpecifiersSyntax?) -> Swift.String? {
         if generic || scopes.last?.generic == true { return "generic" }
@@ -256,8 +282,8 @@ private final class Reader: SyntaxVisitor {
     }
 
     static func isIdentifier(_ name: Swift.String) -> Swift.Bool {
-        guard let first = name.unicodeScalars.first else { return false }
-        return first == "`" || first == "_" || first.properties.isAlphabetic
+        guard let first = name.first else { return false }
+        return first == "`" || first == "_" || first.isLetter
     }
 
     /// Whether the attributes keep a declaration out: deprecated, unavailable, or SPI.

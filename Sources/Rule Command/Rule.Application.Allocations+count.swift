@@ -13,31 +13,37 @@ extension Rule.Application.Allocations {
         var stopped: [Swift.String] = []
         /// The count each call made, by test.
         var counts: [Swift.String: Swift.Int] = [:]
+    }
+}
 
-        var file: Swift.String {
-            let test = Rule_Model::Rule.Counted.Scratch.test(library.target)
-            return "Tests/\(test)/\(test).swift"
-        }
-
-        var suite: Rule_Model::Rule.Counted.Suite {
-            .init(module: Swift.String(library.target.map { $0.isLetter || $0.isNumber ? $0 : "_" }), imports: [], plan: plan)
-        }
+extension Rule.Application.Allocations.Counting {
+    var file: Swift.String {
+        let test = Rule_Model::Rule.Counted.Scratch.test(library.target)
+        return "Tests/\(test)/\(test).swift"
     }
 
+    var suite: Rule_Model::Rule.Counted.Suite {
+        .init(module: Swift.String(library.target.map { $0.isLetter || $0.isNumber ? $0 : "_" }), imports: [], plan: plan)
+    }
+}
+
+extension Rule.Application.Allocations {
     /// Counts the allocations of the package's public calls from outside it: writes their counted suites into a
     /// scratch package under `<build>/allocations` that names the package by its GitHub URL, builds it in release,
     /// takes out each call the compiler refuses or whose run stops the process, runs it, and prints the count of
     /// each call. 0 when every count held, 1 when one did not or nothing was counted, 2 when it could not run.
     func counted() async throws(Rule_Model::Rule.Error) -> Swift.Int32 {
         let manifest = Rule_Model::Rule.Counted.Manifest(
-            try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift")))
+            try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
+        )
         guard let package = manifest.name else { throw .configuration("Package.swift names no package") }
         var countings: [Counting] = []
         for library in manifest.libraries {
             var declarations: [Rule_Model::Rule.Counted.Declaration] = []
             for file in try Self.swiftFiles(under: library.path) {
                 declarations += Rule_Model::Rule.Counted.declarations(
-                    in: try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file)))
+                    in: try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
+                )
             }
             countings.append(.init(library: library, plan: Rule_Model::Rule.Counted.plan(declarations)))
         }
@@ -46,7 +52,9 @@ extension Rule.Application.Allocations {
         var held = true
         var counted = 0
         for counting in countings {
-            print("\(counting.library.target): \(counting.counts.count) calls counted, \(counting.plan.refusals.count) declarations not written, \(counting.refused.count) calls the compiler refused, \(counting.stopped.count) calls that stopped the run")
+            print(
+                "\(counting.library.target): \(counting.counts.count) calls counted, \(counting.plan.refusals.count) declarations not written, \(counting.refused.count) calls the compiler refused, \(counting.stopped.count) calls that stopped the run"
+            )
             for call in counting.plan.calls.sorted(by: { $0.declaration < $1.declaration }) {
                 guard let count = counting.counts[call.test] else { continue }
                 let holds = call.expected == 0 ? count == 0 : count <= call.expected
@@ -104,7 +112,10 @@ extension Rule.Application.Allocations {
             var stopped = false
             for index in countings.indices where !countings[index].plan.calls.isEmpty {
                 let outcome = Rule_Model::Rule.Counted.Outcome.run(
-                    run.out + run.err, file: Self.basename(countings[index].file), suite: countings[index].suite)
+                    run.out + run.err,
+                    file: Self.basename(countings[index].file),
+                    suite: countings[index].suite
+                )
                 countings[index].counts = outcome.counted
                 guard run.code != 0, let crashed = outcome.crashed else { continue }
                 stopped = true

@@ -3,11 +3,6 @@ public import Rule_Model
 extension Rule.Counted {
     /// The text of a counted suite, and which value or call each of its lines belongs to.
     public struct Suite: Sendable, Hashable {
-        /// The name of the suite's `struct`, which `allocations --check` runs by filter.
-        public static let name = "Allocations"
-
-        /// The first field of the line each test prints: `counted<TAB>test<TAB>count<TAB>expected`.
-        public static let marker = "counted"
 
         public let text: Swift.String
         /// For each line, counted from 1: the name of the value or the test of the call written there.
@@ -73,4 +68,12 @@ extension Rule.Counted {
             self.owners = owners
         }
     }
+}
+
+extension Rule.Counted.Suite {
+    /// The name of the suite's `struct`, which `allocations --check` runs by filter.
+    public static let name = "Allocations"
+
+    /// The first field of the line each test prints: `counted<TAB>test<TAB>count<TAB>expected`.
+    public static let marker = "counted"
 }
