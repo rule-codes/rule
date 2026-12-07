@@ -1,8 +1,8 @@
 import File_System
 import Package_Manager
 import Process
-import Rule_Composition
 public import Rule
+import Rule_Composition
 
 extension Rule.Application.Compose {
     /// What a build of the composition found: the composition that built, when one did, and a verdict for each

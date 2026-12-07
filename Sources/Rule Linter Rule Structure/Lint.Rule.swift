@@ -1,8 +1,8 @@
+internal import Cardinal
 public import Lint
+internal import Linter_Rule_Structure
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
-internal import Cardinal
-internal import Linter_Rule_Structure
 
 extension Lint.Rule {
     public static let `file name nested path` = Lint.Rule(

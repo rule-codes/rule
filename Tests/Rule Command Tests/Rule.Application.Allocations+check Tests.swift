@@ -1,7 +1,7 @@
 import Command
 import File_System
-import Rule_Counted
 import Rule
+import Rule_Counted
 import Testing
 
 import struct Swift.String

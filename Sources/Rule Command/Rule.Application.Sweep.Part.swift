@@ -3,8 +3,8 @@ import Console
 import File_System
 import JSON
 import Process
-import Rule_Composition
 public import Rule
+import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {

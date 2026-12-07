@@ -1,6 +1,6 @@
 import JSON
-import Rule_Composition
 import Rule
+import Rule_Composition
 import Testing
 
 @testable import Rule_Sweep

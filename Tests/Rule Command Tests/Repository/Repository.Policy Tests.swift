@@ -1,6 +1,6 @@
 import FIPS_180_4
-import Rule_Command
 public import Rule
+import Rule_Command
 import Rule_Repository_Policy
 import Testing
 

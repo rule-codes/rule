@@ -1,6 +1,6 @@
 import Command
-import Rule_Command
 import Rule
+import Rule_Command
 
 if Runner.invoked {
     Runner.main()

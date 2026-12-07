@@ -2,8 +2,8 @@ import File_System
 import GitHub
 import JSON
 import Process
-import Rule_GitHub
 import Rule
+import Rule_GitHub
 import Rule_Source
 import Rule_Source_Policy
 import Rule_Source_Workspace

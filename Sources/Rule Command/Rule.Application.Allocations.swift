@@ -4,8 +4,8 @@ import File_System
 import JSON
 import Object_Code
 import Process
-import Rule_Counted
 public import Rule
+import Rule_Counted
 
 extension Rule.Application {
     /// `rule codes allocations` — which Swift functions of a release build can reach a heap allocation, read from

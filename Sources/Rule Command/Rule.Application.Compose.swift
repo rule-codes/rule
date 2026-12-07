@@ -9,8 +9,8 @@ import JSON
 import Kernel
 import Package_Manager
 import Process
-import Rule_Composition
 public import Rule
+import Rule_Composition
 import Rule_Repository_Policy
 import Thread
 

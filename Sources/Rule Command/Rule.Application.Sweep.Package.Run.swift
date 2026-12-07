@@ -4,8 +4,8 @@ import File_System
 import Git
 import JSON
 import Process
-import Rule_Composition
 import Rule
+import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep.Package {

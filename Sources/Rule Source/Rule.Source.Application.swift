@@ -1,21 +1,21 @@
+import Async_Fanout
+import Byte
+import FIPS_180_4
 public import File_System
 import JSON
 import Process
 public import Rule
+public import Rule_Source_Policy
 import Rule_Source_Profile
 import Rule_Source_Workspace
 import Source_Execution
+import Source_Linter
 public import Source_Measurement
 public import Source_Profile
 import Source_Repair
 public import Source_Report
-import Byte
-import FIPS_180_4
-public import Rule_Source_Policy
 import Source_Swift_Format
 import Thread
-import Source_Linter
-import Async_Fanout
 
 extension Rule.Source {
     /// The executable source-quality capability. It deliberately has no build

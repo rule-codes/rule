@@ -1,6 +1,6 @@
 public import JSON
-public import Rule_Composition
 public import Rule
+public import Rule_Composition
 
 extension Rule.Sweep {
     /// The groups of a daily sweep (Windows or Embedded), in which each package is built on its own, from nothing.

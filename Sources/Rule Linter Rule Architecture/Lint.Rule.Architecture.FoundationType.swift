@@ -291,4 +291,3 @@ private final class ArchitectureFoundationTypeVisitor: SyntaxVisitor {
         return .visitChildren
     }
 }
-

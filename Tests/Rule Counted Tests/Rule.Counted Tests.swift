@@ -1,5 +1,5 @@
-import Rule_Counted
 import Rule
+import Rule_Counted
 import Testing
 
 @Suite

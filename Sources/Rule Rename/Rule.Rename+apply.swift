@@ -45,7 +45,7 @@ extension Rule.Rename {
         let new = Name(site.new)
         let position = converter.position(
             ofLine: Swift.Int(site.line.underlying),
-            column: Swift.Int(site.column.underlying.rawValue)
+            column: Swift.Int(clamping: site.column)
         )
         guard let token = tree.token(at: position), token.positionAfterSkippingLeadingTrivia == position else {
             return .failure(.init(site: site, reason: "no token begins at \(site.line):\(site.column)"))

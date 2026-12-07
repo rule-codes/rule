@@ -1,8 +1,8 @@
 public import Cardinal
 public import File_System
 public import Rule
-public import Text
 import Standard_Library_Extensions
+public import Text
 
 extension Rule.Rename {
     /// One use of an old name, as a compiler's warning places it: the file, the line and the column (both from 1,

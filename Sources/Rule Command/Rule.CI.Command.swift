@@ -1,10 +1,11 @@
 public import Command
-public import Rule
 import File_System
 import GitHub
 import Package_Manager
+public import Rule
 import Rule_CI_Validation
 import Rule_Repository_Policy
+
 import struct Swift.String
 
 extension Rule.CI {

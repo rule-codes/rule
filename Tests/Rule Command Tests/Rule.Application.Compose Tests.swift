@@ -1,7 +1,7 @@
 import File_System
 import Package_Manager
-import Rule_Composition
 import Rule
+import Rule_Composition
 import Testing
 
 @testable import Rule_Command

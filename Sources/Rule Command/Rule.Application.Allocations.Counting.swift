@@ -1,5 +1,5 @@
-import Rule_Counted
 public import Rule
+import Rule_Counted
 
 extension Rule.Application.Allocations {
     /// One library target's counted calls while `--count` builds and runs them.

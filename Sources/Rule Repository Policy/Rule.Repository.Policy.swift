@@ -1,6 +1,7 @@
-public import Rule
 import Byte
 import File_System
+public import Rule
+
 import struct Swift.String
 
 extension Rule.Repository {

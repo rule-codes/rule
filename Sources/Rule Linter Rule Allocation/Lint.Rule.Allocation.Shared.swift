@@ -1,6 +1,6 @@
 internal import Lint
-internal import Rule_Linter_Rule_Manifest
 internal import Rule
+internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
 /// The allocation rules judge the code of atoms, molecules, standards and compositions, in the `Sources` of a

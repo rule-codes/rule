@@ -1,5 +1,5 @@
-import Rule_Command
 import Rule
+import Rule_Command
 import Testing
 
 @testable import Rule_CI_Canon

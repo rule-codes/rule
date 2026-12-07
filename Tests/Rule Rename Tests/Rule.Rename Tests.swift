@@ -25,13 +25,15 @@ extension `Rule.Rename Tests` {
             var offset = 0
             while let range = rest.range(of: needle) {
                 let column = offset + rest.utf8.distance(from: rest.startIndex, to: range.lowerBound) + 1
-                if seen == skip { return .init(
+                if seen == skip {
+                    return .init(
                         path: "a.swift",
                         line: Text.Line.Number(Swift.UInt(lineNumber)),
                         column: Text.Line.Column(_unchecked: Cardinal(Swift.UInt(column))),
                         old: old,
                         new: new
-                    ) }
+                    )
+                }
                 seen += 1
                 offset = column - 1 + needle.utf8.count
                 rest = rest[range.upperBound...]

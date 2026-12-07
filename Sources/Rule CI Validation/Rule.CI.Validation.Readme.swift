@@ -1,6 +1,6 @@
 import GitHub
-import Rule_CI_Workflow
 public import Rule
+import Rule_CI_Workflow
 import Standard_Library_Extensions
 
 import struct Swift.String

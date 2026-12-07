@@ -1,7 +1,8 @@
-public import Rule
-import struct Swift.String
 import Byte
 import File_System
+public import Rule
+
+import struct Swift.String
 
 extension Rule.CI {
     public enum Validation {}

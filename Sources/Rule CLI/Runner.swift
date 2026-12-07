@@ -7,8 +7,8 @@ import Linter_Product_Rules
 import Linter_Rule_Rules
 import Linter_Standards_Rules
 import Process
-import Rule_Linter_Catalog
 import Rule
+import Rule_Linter_Catalog
 import Rule_Repository_Policy
 import Rule_Source
 

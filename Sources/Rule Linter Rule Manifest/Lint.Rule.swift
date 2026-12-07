@@ -1,11 +1,11 @@
+internal import File_System
 public import Lint
+internal import Linter_Rule_Scope
 internal import Package
 public import Rule
-package import SwiftSyntax
-internal import File_System
-internal import Linter_Rule_Scope
-internal import SwiftParser
 internal import Rule_Repository_Policy
+internal import SwiftParser
+package import SwiftSyntax
 
 extension Lint.Rule {
     /// I7: in a package with a primary target, a target outside the primary target's closure takes a product from a
