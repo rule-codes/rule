@@ -22,7 +22,9 @@ extension Rule.Application {
     /// package is.
     ///
     /// The repository is read from the `origin` remote and the revision from
-    /// `HEAD`; the working tree is linted as it is, committed or not. The
+    /// `HEAD`; the working tree is linted as it is, committed or not. Its
+    /// class, which picks the rules, and whether it is public come from its
+    /// row in rule.codes' inventory. The
     /// tools are the ones the source policy pins for this platform, fetched
     /// once into a directory shared between packages and checked against
     /// their digests on every run. With `--fix`, what `Source.Repair` can
@@ -32,17 +34,23 @@ extension Rule.Application {
         public var report: Swift.String
         public var rules: Swift.Bool
         public var kind: Swift.String
+        public var inventory: Swift.String
+        public var `class`: Swift.String
 
         public init(
             fix: Swift.Bool = false,
             report: Swift.String = "",
             rules: Swift.Bool = false,
-            kind: Swift.String = ""
+            kind: Swift.String = "",
+            inventory: Swift.String = "",
+            class: Swift.String = ""
         ) {
             self.fix = fix
             self.report = report
             self.rules = rules
             self.kind = kind
+            self.inventory = inventory
+            self.class = `class`
         }
     }
 }
@@ -66,7 +74,12 @@ extension Rule.Application.Lint {
                 --rules lints nothing: it prints every rule of the package's bundle, as the pinned \
                 swift-linter states it, with the rule's id, its statement in one sentence and one \
                 example of code that passes. Read it before you write. --kind keeps the rules that \
-                give findings in that kind of file: manifest, source or test.
+                give findings in that kind of file: manifest, source or test. \
+                The rules follow the class of the repository that origin names, as its row in rule.codes' \
+                inventory states it; the inventory is fetched from rule.codes, or read from --inventory. A \
+                repository the inventory does not hold, such as a private product, is linted as not public, \
+                under the class --class gives; without --class, under the rule bundle. Its class comes from the \
+                signed-in tool census_placement.
                 """
         )
     }
@@ -95,6 +108,18 @@ extension Rule.Application.Lint {
                 placeholder: "manifest|source|test",
                 help: .init(abstract: "With --rules, only the rules for this kind of file.")
             )
+            Command::Command.Option(
+                \.inventory,
+                name: .long(.literal("inventory")),
+                placeholder: "file",
+                help: .init(abstract: Rule::Rule.Inventory.help)
+            )
+            Command::Command.Option(
+                \.class,
+                name: .long(.literal("class")),
+                placeholder: "class",
+                help: .init(abstract: "The class of a repository that rule.codes' inventory does not hold, from census_placement.")
+            )
         }
     }
 
@@ -109,13 +134,22 @@ extension Rule.Application.Lint {
         Process.Exit.normal(code)
     }
 
-    /// What the repository states in `.github/metadata.yaml` at the top of its checkout, so a package nested in
-    /// it, such as a product's app or server leaf, lints under the repository's class like its root does.
-    static func deviation(
-        at root: File.Path,
-        using git: Git.Client
-    ) throws(Git.Client.Error) -> Rule::Rule.Repository.Policy.Deviation {
-        .read(root: try git.top(at: root))
+    /// The standing of `repository`: its row in `inventory`, or, when the inventory holds none, not public and of
+    /// the class `stated`, with the line that says so. A package nested in the repository, such as a product's app
+    /// or server leaf, has the repository's standing, because origin names the repository.
+    static func standing(
+        of repository: Swift.String,
+        in inventory: Rule::Rule.Inventory,
+        stated: Swift.String
+    ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
+        let row = inventory[repository]
+        let standing = Rule::Rule.Repository.Standing(row, stated: stated)
+        guard row == nil, stated.isEmpty else { return (standing, nil) }
+        return (
+            standing,
+            "rule codes lint: \(repository) is not in rule.codes' public inventory, so it lints under the rule bundle; "
+                + "its class comes from the signed-in tool census_placement: pass it as --class <class>"
+        )
     }
 
     /// Lints the package in the current directory, prints the lines and
@@ -145,19 +179,21 @@ extension Rule.Application.Lint {
         guard let repository = Rule::Rule.Source.Workspace.repository(remote: remote) else {
             throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
         }
-        let deviation: Rule::Rule.Repository.Policy.Deviation
-        do throws(Git.Client.Error) { deviation = try Self.deviation(at: root, using: git) } catch {
-            throw .repository("cannot find the top of the Git checkout at \(root): \(error)")
-        }
+        let (standing, line) = Self.standing(
+            of: "\(repository)",
+            in: try await Rule::Rule.Inventory.obtain(inventory),
+            stated: self.class
+        )
+        if let line { print(line) }
         let bundle = try Rule::Rule.Source.Application.bundle(
-            Rule::Rule.Repository.Coordinate.bundle(kind: deviation.kind)
+            Rule::Rule.Repository.Coordinate.bundle(kind: standing.kind)
         )
         let identity = "\(repository)@\(revision)"
         let tools = Rule::Rule.Source.Application.tools(
             cache: Environment.read("XDG_CACHE_HOME"),
             home: Environment.read("HOME")
         )
-        let application = Rule::Rule.Source.Application()
+        let application = Rule::Rule.Source.Application(standing: standing)
         var subject = try Rule::Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
         let linter = try Rule::Rule.Source.Application.Executable.running()
         var preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
@@ -251,7 +287,8 @@ extension Rule.Application.Lint {
                     measurer: measurer,
                     xcodeApplication: nil,
                     tools: tools,
-                    linter: linter
+                    linter: linter,
+                    standing: standing
                 )
                 overruns = ratchet.failing
                 lines += ratchet.notes

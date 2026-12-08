@@ -17,22 +17,6 @@ extension Rule.Repository.Policy.Branch {
         }
 
         @Test
-        func `repository deviations come from its metadata`() {
-            let deviation = Rule.Repository.Policy.Deviation(
-                metadata: """
-                    description: "A kernel"
-                    platforms: apple,linux  # no Windows API
-                    embedded-target: 'Kernel'
-                    settings:
-                      platforms: ignored
-                    """
-            )
-            #expect(deviation == .init(platforms: "apple,linux", embeddedTarget: "Kernel"))
-            #expect(Rule.Repository.Policy.Deviation(metadata: "description: x\n") == .init())
-            #expect(Rule.Repository.Policy.Deviation.read(root: "/nonexistent") == .init())
-        }
-
-        @Test
         func `only non-main Rule branches refuse`() {
             let dependencies: [Package.Manifest.Dependency.Repository] = [
                 .init(

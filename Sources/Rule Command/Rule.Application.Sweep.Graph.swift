@@ -6,17 +6,18 @@ import JSON
 import Process
 public import Rule
 import Rule_Composition
-import Rule_Repository_Policy
 
 extension Rule.Application.Sweep {
     /// `rule codes sweep graph`: the graph of the fetched fleet.
     public struct Graph: Sendable, Command::Command.`Protocol` {
         public var fleet: Swift.String
         public var heads: Swift.String
+        public var inventory: Swift.String
 
-        public init(fleet: Swift.String = "fleet", heads: Swift.String = "work/heads.json") {
+        public init(fleet: Swift.String = "fleet", heads: Swift.String = "work/heads.json", inventory: Swift.String = "") {
             self.fleet = fleet
             self.heads = heads
+            self.inventory = inventory
         }
     }
 }
@@ -28,9 +29,10 @@ extension Rule.Application.Sweep.Graph {
             abstract: "Print the graph of the fetched fleet as JSON.",
             discussion: """
                 For each checkout in --fleet that has a Package.swift, by name: its commit from --heads, its class, \
-                platforms and Embedded target from its .github/metadata.yaml (no platforms is every platform), its \
-                Swift files under Sources and Tests, and the repositories of the fleet its manifests name. The exit \
-                status is 0, or 2 when the fleet or the heads could not be read.
+                platforms and Embedded target from its row in rule.codes' inventory (no platforms is every \
+                platform; the inventory is fetched from rule.codes, or read from --inventory), its Swift files under \
+                Sources and Tests, and the repositories of the fleet its manifests name. The exit status is 0, or 2 \
+                when the fleet, the heads or the inventory could not be read.
                 """
         )
     }
@@ -49,12 +51,22 @@ extension Rule.Application.Sweep.Graph {
                 placeholder: "file",
                 help: .init(abstract: "The sweep's heads (default: work/heads.json).")
             )
+            Command::Command.Option(
+                \.inventory,
+                name: .long(.literal("inventory")),
+                placeholder: "file",
+                help: .init(abstract: Rule::Rule.Inventory.help)
+            )
         }
     }
 
     public mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
-            let nodes = try await Self.nodes(fleet: fleet, heads: try Rule.Application.Sweep.heads(heads))
+            let nodes = try await Self.nodes(
+                fleet: fleet,
+                heads: try Rule.Application.Sweep.heads(heads),
+                inventory: try await Rule::Rule.Inventory.obtain(inventory)
+            )
             print(JSON.array(nodes.map(\.json)).serialize())
         } catch {
             Console.Output.error("rule codes sweep graph: \(error)\n")
@@ -65,7 +77,8 @@ extension Rule.Application.Sweep.Graph {
     /// The nodes of every checkout in `fleet` that has a `Package.swift`.
     static func nodes(
         fleet: Swift.String,
-        heads: [Swift.String: Swift.String]
+        heads: [Swift.String: Swift.String],
+        inventory: Rule::Rule.Inventory
     ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Plan.Node] {
         var names: [Swift.String] = []
         for name in try Self.entries(of: fleet).sorted()
@@ -76,7 +89,7 @@ extension Rule.Application.Sweep.Graph {
             do throws(Rule::Rule.Error) {
                 return .success(
                     try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-                        try Self.node(name, in: fleet, sha: heads[name] ?? "")
+                        try Self.node(name, in: fleet, sha: heads[name] ?? "", row: inventory["\(Rule.organization)/\(name)"])
                     }
                 )
             } catch {
@@ -98,10 +111,15 @@ extension Rule.Application.Sweep.Graph {
         }
     }
 
-    /// One checkout's node; its dependencies are every repository of the organization its manifests name.
-    static func node(_ name: Swift.String, in fleet: Swift.String, sha: Swift.String) throws(Rule::Rule.Error) -> Rule::Rule.Composition.Plan.Node {
+    /// One checkout's node, its class, platforms and Embedded target from `row`; its dependencies are every
+    /// repository of the organization its manifests name.
+    static func node(
+        _ name: Swift.String,
+        in fleet: Swift.String,
+        sha: Swift.String,
+        row: Rule::Rule.Inventory.Row?
+    ) throws(Rule::Rule.Error) -> Rule::Rule.Composition.Plan.Node {
         let root = "\(fleet)/\(name)"
-        let metadata = Rule::Rule.Repository.Policy.Deviation.read(root: root)
         var named: Swift.Set<Swift.String> = []
         for entry in try entries(of: root) where entry.hasPrefix("Package") && entry.hasSuffix(".swift") {
             let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/\(entry)"))
@@ -110,12 +128,12 @@ extension Rule.Application.Sweep.Graph {
         named.remove(name)
         return .init(
             name: name,
-            kind: Rule::Rule.Kind(name: metadata.kind),
+            kind: row?.kind.flatMap(Rule::Rule.Kind.init(name:)),
             files: try swiftFiles(in: root),
             dependencies: named.sorted(),
             sha: sha,
-            platforms: Rule::Rule.Composition.Plan.Node.platforms(metadata.platforms),
-            target: metadata.embeddedTarget
+            platforms: row?.platforms ?? [],
+            target: row?.embeddedTarget ?? ""
         )
     }
 

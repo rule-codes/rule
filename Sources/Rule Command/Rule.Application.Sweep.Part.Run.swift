@@ -101,7 +101,7 @@ extension Rule.Application.Sweep.Part.Run {
         for name in plan.tested where !done.contains(name) && !removed.contains(name) {
             if offplatform.contains(name) {
                 let platforms = graph[name]?.platforms.joined(separator: ",") ?? ""
-                say(name, "excepted", "its .github/metadata.yaml names platforms: \(platforms), not \(platform.hasPrefix("linux") ? "linux" : "apple")")
+                say(name, "excepted", "its inventory row names platforms \(platforms), not \(platform.hasPrefix("linux") ? "linux" : "apple")")
                 continue
             }
             if command.untested.contains(name) {

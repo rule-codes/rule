@@ -9,7 +9,6 @@ import Linter_Standards_Rules
 import Process
 import Rule
 import Rule_Linter_Catalog
-import Rule_Repository_Policy
 import Rule_Source
 
 /// `rule` as the linter runner: what the lint starts as its swift-linter
@@ -27,12 +26,11 @@ extension Runner {
     }
 
     static func main() {
-        let deviation = Rule.Repository.Policy.Deviation.read(root: ".")
-        let stated = Rule.Kind(name: deviation.kind)
+        let standing = Rule.Repository.Standing(environment: { Environment.read($0) })
         let repository = Environment.read(Rule.Repository.Coordinate.variable)
             .flatMap { GitHub.Repository.Slug($0) }
-            .flatMap { Rule.Repository.Coordinate($0, kind: stated) }
-        let published = deviation.published
+            .flatMap { Rule.Repository.Coordinate($0, kind: Rule.Kind(name: standing.kind)) }
+        let published = standing.published
         let bundles: [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]] = [
             "rule": Lint.Rule.Bundle.rule.located(in: repository, public: published),
             "primitives": Lint.Rule.Bundle.primitives.located(in: repository, public: published),

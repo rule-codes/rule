@@ -47,19 +47,21 @@ extension Rule.CI.Command {
 }
 
 extension Rule.CI.Command {
-    static func package(_ arguments: [Swift.String]) {
+    static func package(_ arguments: [Swift.String]) async {
         guard let operation = arguments.first else {
             refuse("package requires validate")
         }
         let rest = Array(arguments.dropFirst())
         switch operation {
-        case "validate": packageValidate(rest)
+        case "validate": await packageValidate(rest)
 
         default: refuse("package requires validate")
         }
     }
 
-    private static func packageValidate(_ arguments: [Swift.String]) {
+    /// Validates the package at `--root` of `--repository`; its README family comes from the repository's row in
+    /// rule.codes' inventory, fetched or read from `--inventory`.
+    private static func packageValidate(_ arguments: [Swift.String]) async {
         let root = value("--root", in: arguments)
         guard let repository = GitHub::GitHub.Repository.Slug(value("--repository", in: arguments)), !root.isEmpty else {
             refuse("package validate requires --repository and --root")
@@ -140,16 +142,26 @@ extension Rule.CI.Command {
             refuse("package validate could not read the tracked paths: \(error)")
         }
 
-        if readmeFindings(repository: repository, root: root) { refused = true }
+        let row: Rule.Inventory.Row?
+        do throws(Rule.Error) {
+            row = try await Rule.Inventory.obtain(value("--inventory", in: arguments))["\(repository)"]
+        } catch {
+            refuse("package validate could not read rule.codes' inventory: \(error)")
+        }
+        if readmeFindings(repository: repository, root: root, family: row?.readme) { refused = true }
 
         if refused { terminate(1) }
     }
 
     /// Prints each README finding, and says whether there were any.
-    private static func readmeFindings(repository: GitHub::GitHub.Repository.Slug, root: Swift.String) -> Swift.Bool {
+    private static func readmeFindings(
+        repository: GitHub::GitHub.Repository.Slug,
+        root: Swift.String,
+        family: Swift.String?
+    ) -> Swift.Bool {
         do throws(Rule.CI.Validation.Defect) {
             let subject = Rule.CI.Validation.Subject(repository: repository, root: root)
-            let findings = try Rule.CI.Validation.Readme().findings(in: subject)
+            let findings = try Rule.CI.Validation.Readme(family: family).findings(in: subject)
             for finding in findings { print(finding.tsv) }
             return !findings.isEmpty
         } catch {

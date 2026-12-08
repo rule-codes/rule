@@ -99,7 +99,7 @@ extension Rule.Source.Application {
             bundle: bundle,
             linterRules: bundle.rules,
             repository: subject.repository.flatMap { Rule.Repository.Coordinate($0) },
-            linterEnvironment: Self.runtime(swiftFormat: preparation.swiftFormatExecutable)
+            linterEnvironment: linterEnvironment(swiftFormat: preparation.swiftFormatExecutable)
         )
         let execution: Rule::Rule.Source.Execution
         do throws(Rule::Rule.Source.Execution.Error) {

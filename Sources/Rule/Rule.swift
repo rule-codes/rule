@@ -1,7 +1,7 @@
 public enum Rule {}
 
 extension Rule {
-    /// The one GitHub organization that holds the fleet. Each repository in it states what it is with `class:` in its
-    /// `.github/metadata.yaml`.
+    /// The one GitHub organization that holds the fleet. What each repository in it is, its class, is census's, in
+    /// rule.codes' inventory (`Rule.Inventory`).
     public static let organization: Swift.String = "rule-codes"
 }

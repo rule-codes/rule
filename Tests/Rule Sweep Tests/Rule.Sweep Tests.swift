@@ -24,7 +24,7 @@ import Testing
                 .init(id: "excepted", tested: ["d"], members: [], files: 0),
             ]
         )
-        #expect(groups.excepted == [.init(name: "d", detail: "its .github/metadata.yaml names platforms without windows: linux, macos")])
+        #expect(groups.excepted == [.init(name: "d", detail: "its inventory row names platforms without windows: linux, macos")])
         let embedded = Rule.Sweep.Groups(
             nodes: nodes + [.init(name: "f", kind: .standard, files: 5, dependencies: [], target: "F")],
             platform: "embedded",
@@ -40,10 +40,10 @@ import Testing
         )
         #expect(
             embedded.excepted == [
-                .init(name: "d", detail: "its .github/metadata.yaml names platforms without embedded: linux, macos"),
+                .init(name: "d", detail: "its inventory row names platforms without embedded: linux, macos"),
                 .init(
                     name: "e",
-                    detail: "Embedded applies to the atoms and to a package whose .github/metadata.yaml names it; this one states class standard and names it nowhere"
+                    detail: "Embedded applies to the atoms and to a package whose inventory row names it; this one has class standard and names it nowhere"
                 ),
             ]
         )

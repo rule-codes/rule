@@ -11,7 +11,6 @@ import Package_Manager
 import Process
 public import Rule
 import Rule_Composition
-import Rule_Repository_Policy
 import Thread
 
 extension Rule.Application {
@@ -38,6 +37,7 @@ extension Rule.Application {
         public var rounds: Swift.Int?
         public var parts: Swift.Int?
         public var loops: Swift.Bool
+        public var inventory: Swift.String
 
         public init(
             repositories: [Swift.String] = [],
@@ -56,8 +56,10 @@ extension Rule.Application {
             timeout: Swift.Int? = nil,
             rounds: Swift.Int? = nil,
             parts: Swift.Int? = nil,
-            loops: Swift.Bool = false
+            loops: Swift.Bool = false,
+            inventory: Swift.String = ""
         ) {
+            self.inventory = inventory
             self.loops = loops
             self.parts = parts
             self.rounds = rounds
@@ -123,7 +125,8 @@ extension Rule.Application.Compose {
                 results are written as JSON Lines to <directory>/results.jsonl and each run's output to \
                 <directory>/logs, where it arrives while the run goes on. --parts <files> writes no package and prints, as JSON, the parts one \
                 composition of all the repositories is split into so that each fits a machine's memory: each part \
-                tests some repositories of one layer group (atoms and molecules, standards, the rest) and holds \
+                tests some repositories of one group of classes (atoms, standards, the rest; a repository's class is \
+                its row's in rule.codes' inventory, fetched from rule.codes or read from --inventory) and holds \
                 every repository they depend on, within a budget of Swift files (or within its first repository's \
                 closure when that alone is larger). Run each part with its members, --with-tests for each tested \
                 repository, and --test. Two repositories that declare one target name cannot both be in the \
@@ -231,6 +234,12 @@ extension Rule.Application.Compose {
                 name: .long(.literal("loops")),
                 help: .init(abstract: "Write no package: name every loop in the repositories' dependencies, test dependencies included.")
             )
+            Command::Command.Option(
+                \.inventory,
+                name: .long(.literal("inventory")),
+                placeholder: "file",
+                help: .init(abstract: "With --parts, " + Rule::Rule.Inventory.help)
+            )
             Command::Command.Positional<Self, Swift.String>.Many(
                 \.repositories,
                 name: "repositories",
@@ -305,7 +314,7 @@ extension Rule.Application.Compose {
         }
         if let budget = parts {
             let plan = Rule::Rule.Composition.Plan(
-                nodes: try await Self.nodes(of: members),
+                nodes: try await Self.nodes(of: members, in: try await Rule::Rule.Inventory.obtain(inventory)),
                 budget: budget,
                 tested: tested.isEmpty ? nil : Swift.Set(tested),
                 prefix: platform.isEmpty ? Self.platformName : platform
@@ -445,9 +454,12 @@ extension Rule.Application.Compose {
 }
 
 extension Rule.Application.Compose {
-    /// What the plan needs of each member: its layer from its `.github/metadata.yaml`, the Swift files under its
-    /// `Sources` and `Tests`, and the members it depends on.
-    static func nodes(of members: [Rule::Rule.Composition.Member]) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Plan.Node] {
+    /// What the plan needs of each member: its class from the row of `rule-codes/<name>` in `inventory`, the Swift
+    /// files under its `Sources` and `Tests`, and the members it depends on.
+    static func nodes(
+        of members: [Rule::Rule.Composition.Member],
+        in inventory: Rule::Rule.Inventory
+    ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Plan.Node] {
         let names = Swift.Set(members.map { "\($0.name)" })
         let counted: [Swift.Result<Swift.Int, Rule::Rule.Error>] = await Async.Fanout().map(members) { member in
             do throws(Rule::Rule.Error) {
@@ -466,7 +478,7 @@ extension Rule.Application.Compose {
             nodes.append(
                 .init(
                     name: "\(member.name)",
-                    kind: Rule::Rule.Kind(name: Rule::Rule.Repository.Policy.Deviation.read(root: "\(member.checkout.path)").kind),
+                    kind: inventory["\(Rule.organization)/\(member.name)"]?.kind.flatMap(Rule::Rule.Kind.init(name:)),
                     files: files,
                     dependencies: member.dependencies.filter(names.contains).sorted()
                 )

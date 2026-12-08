@@ -1,8 +1,5 @@
 import Command
-import File_System
-import Git
 import Rule
-import Rule_Repository_Policy
 import Rule_Source
 import Testing
 
@@ -101,14 +98,38 @@ func `lint --fix names each file it wrote, made, moved or removed, then each fil
 }
 
 @Test
-func `a package nested in a repository lints under the class the repository states at its top`() throws {
-    let root = "/tmp/rule-lint-leaf-\(Swift.UInt.random(in: 0...Swift.UInt.max))"
-    defer { Rule.Application.Sweep.remove(root) }
-    try Rule.Application.Allocations.create("\(root)/.github")
-    try Rule.Application.Allocations.create("\(root)/acme-books-app")
-    try Rule.Application.Rename.write("class: product\n", to: Rule.Application.Compose.path("\(root)/.github/metadata.yaml"))
-    let git = Git.Client()
-    try git.initialize(at: try File.Path(root), worktree: .created)
-    let leaf = try File.System.Canonical.resolve(File.Path("\(root)/acme-books-app"))
-    #expect(try Rule.Application.Lint.deviation(at: leaf, using: git).kind == "product")
+func `lint takes its class from the inventory row of its repository`() {
+    let inventory = Rule.Inventory(rows: [.init(repository: "rule-codes/Byte", kind: "atom")])
+    let (standing, line) = Rule.Application.Lint.standing(of: "rule-codes/byte", in: inventory, stated: "product")
+    #expect(standing == .init(kind: "atom", published: true))
+    #expect(line == nil)
+}
+
+@Test
+func `a repository the inventory does not hold is not public, and --class gives its class`() {
+    let (standing, line) = Rule.Application.Lint.standing(of: "coenttb/acme-books", in: .init(rows: []), stated: "product")
+    #expect(standing == .init(kind: "product", published: false))
+    #expect(line == nil)
+}
+
+@Test
+func `without --class such a repository lints under the rule bundle, and one line says where its class is`() throws {
+    let (standing, line) = Rule.Application.Lint.standing(of: "coenttb/acme-books", in: .init(rows: []), stated: "")
+    #expect(standing == .init(kind: "", published: false))
+    #expect(Rule.Repository.Coordinate.bundle(kind: standing.kind) == "rule")
+    let said = try #require(line)
+    #expect(said.contains("not in rule.codes' public inventory"))
+    #expect(said.contains("census_placement"))
+    #expect(said.contains("--class"))
+}
+
+@Test
+func `lint takes --inventory and --class`() throws {
+    let lint = try Command.parse(
+        Rule.Application.Lint.self,
+        from: ["--inventory", "/tmp/placement.json", "--class", "product"],
+        initial: .init()
+    )
+    #expect(lint.inventory == "/tmp/placement.json")
+    #expect(lint.class == "product")
 }

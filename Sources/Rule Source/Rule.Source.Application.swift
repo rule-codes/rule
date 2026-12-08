@@ -22,14 +22,19 @@ extension Rule.Source {
     /// coordinator dependency: measuring source is independent of compiling it.
     public struct Application: Sendable {
         public let process: Rule::Rule.Source.Engine.Process
+        /// What the runner is told of the repository it lints: its class and
+        /// whether it is public. `nil` tells it nothing.
+        public let standing: Rule::Rule.Repository.Standing?
 
         /// An application whose engines run through `process`, for a caller
         /// that stands in for the tools.
-        init(process: Rule::Rule.Source.Engine.Process) {
+        init(process: Rule::Rule.Source.Engine.Process, standing: Rule::Rule.Repository.Standing? = nil) {
             self.process = process
+            self.standing = standing
         }
 
-        public init(timeout: Swift.Duration = .seconds(300)) {
+        public init(timeout: Swift.Duration = .seconds(300), standing: Rule::Rule.Repository.Standing? = nil) {
+            self.standing = standing
             self.process = .init { executable, arguments, directory, environment in
                 let workingDirectory: File.Path
                 do throws(File.Path.Error) {
@@ -120,7 +125,7 @@ extension Rule.Source.Application {
             linterRules: bundle.rules,
             repository: subject.repository.flatMap { Rule.Repository.Coordinate($0) },
             repair: true,
-            linterEnvironment: Self.runtime(swiftFormat: preparation.swiftFormatExecutable)
+            linterEnvironment: linterEnvironment(swiftFormat: preparation.swiftFormatExecutable)
         )
         guard let engine = profile.engines.first(where: { $0.id == format }) else {
             throw .configuration("the repair profile has no swift-format engine")
@@ -544,7 +549,7 @@ extension Rule.Source.Application {
         if let reason = Self.staleness(of: preparation) {
             throw .configuration("source preparation is stale: \(reason.code): \(reason.detail)")
         }
-        var environment = Self.runtime(swiftFormat: preparation.swiftFormatExecutable)
+        var environment = linterEnvironment(swiftFormat: preparation.swiftFormatExecutable)
         if let repository = subject.repository.flatMap({ Rule.Repository.Coordinate($0) }) {
             environment[Rule.Repository.Coordinate.variable] = repository.description
         }
@@ -874,7 +879,7 @@ extension Rule.Source.Application {
                 bundle: bundle,
                 linterRules: rules,
                 repository: subject.repository.flatMap { Rule.Repository.Coordinate($0) },
-                linterEnvironment: Self.runtime(swiftFormat: preparation.swiftFormatExecutable)
+                linterEnvironment: linterEnvironment(swiftFormat: preparation.swiftFormatExecutable)
             )
             guard preparation.profiles[bundle.rawValue] == profile.digest else {
                 return profile.engines.map {

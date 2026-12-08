@@ -79,8 +79,8 @@ extension Rule.Composition {
 
 extension Rule.Composition.Plan {
     /// A repository the plan may place: its name, its kind, its Swift files and the repositories it depends on;
-    /// for a sweep also its commit, the platforms its `.github/metadata.yaml` names with `platforms:` (none is
-    /// every platform) and the target it names with `embedded-target:`.
+    /// for a sweep also its commit, the platforms its row in rule.codes' inventory names in `platforms` (none is
+    /// every platform) and the target it names in `embedded-target`.
     public struct Node: Swift.Sendable, Swift.Equatable {
         public var name: Swift.String
         public var kind: Rule.Kind?
@@ -138,7 +138,7 @@ extension Rule.Composition.Plan {
 }
 
 extension Rule.Composition.Plan.Node {
-    /// Whether the repository is built and tested on `platform`: its `platforms:` names none, or names it.
+    /// Whether the repository is built and tested on `platform`: its `platforms` name none, or name it.
     public func runs(on platform: Swift.String) -> Swift.Bool {
         platforms.isEmpty || platforms.contains(platform)
     }
@@ -170,7 +170,8 @@ extension Rule.Composition.Plan.Node {
         )
     }
 
-    /// The platforms a `platforms:` value names: the names between its commas, without spaces or quotes.
+    /// The platforms a `platforms` value of `graph.json` names: the names between its commas, without spaces or
+    /// quotes.
     public static func platforms(_ value: Swift.String) -> [Swift.String] {
         value.split(separator: ",").map { name in
             Swift.String(name.filter { $0 != " " && $0 != "\"" && $0 != "'" })

@@ -150,7 +150,7 @@ extension Rule.Source.Application {
                     bundle: bundle,
                     linterRules: rules,
                     repository: repository,
-                    linterEnvironment: Self.runtime(swiftFormat: swiftFormatExecutable)
+                    linterEnvironment: linterEnvironment(swiftFormat: swiftFormatExecutable)
                 ).digest
         }
         let preparation = Rule.Source.Preparation(
@@ -230,6 +230,12 @@ extension Rule.Source.Application {
         return [
             "LD_LIBRARY_PATH": components.dropLast(2).joined(separator: "/") + "/lib/swift/linux"
         ]
+    }
+
+    /// What the runner runs with: the toolchain's ``runtime(swiftFormat:on:)``
+    /// and the repository's standing.
+    func linterEnvironment(swiftFormat executable: Swift.String) -> [Swift.String: Swift.String] {
+        Self.runtime(swiftFormat: executable).merging(standing?.environment ?? [:]) { runtime, _ in runtime }
     }
 
     public static func artifactDirectory(

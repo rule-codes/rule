@@ -174,6 +174,7 @@ let package = Package(
             dependencies: [
                 .product(name: "GitHub", package: "github"),
                 .product(name: "Async Fanout", package: "async"),
+                .product(name: "JSON", package: "json"),
                 .product(name: "Kernel System", package: "kernel"),
             ]
         ),

@@ -4,8 +4,8 @@ extension Rule.Repository {
     /// A repository of rule-codes.
     public struct Coordinate: Swift.Hashable, Swift.Sendable {
         public let name: Swift.String
-        /// What the repository is, as it states it with `class:` in its own `.github/metadata.yaml`, or `nil` when
-        /// it states no library kind.
+        /// What the repository is, its class in rule.codes' inventory, or `nil` when the inventory gives no library
+        /// kind.
         public let kind: Rule.Kind?
 
         public init(name: Swift.String, kind: Rule.Kind? = nil) {
@@ -31,7 +31,7 @@ extension Rule.Repository.Coordinate {
     /// The lint bundle the repository lints under: its kind's, and `rule` when it states none.
     public var bundle: Swift.String { kind?.bundle ?? "rule" }
 
-    /// The lint bundle of a repository that states `kind` with `class:`, in any organization: `product` for a
+    /// The lint bundle of a repository of class `kind`, in any organization: `product` for a
     /// product, the library kind's bundle for a library, and `rule` otherwise.
     public static func bundle(kind: Swift.String) -> Swift.String {
         if kind == "product" { return "product" }

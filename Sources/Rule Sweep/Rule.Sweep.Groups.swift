@@ -5,9 +5,9 @@ public import Rule_Composition
 extension Rule.Sweep {
     /// The groups of a daily sweep (Windows or Embedded), in which each package is built on its own, from nothing.
     ///
-    /// A package whose `platforms:` names other platforms only is excepted; a package that depends on it is not,
+    /// A package whose `platforms` name other platforms only is excepted; a package that depends on it is not,
     /// since such a dependency is declared for its platform only. Embedded applies to an atom and to a package whose
-    /// metadata names Embedded (`embedded-target:`, or `embedded` in `platforms:`); every other package is excepted
+    /// row in rule.codes' inventory names Embedded (`embedded-target`, or `embedded` in `platforms`); every other package is excepted
     /// there (rule-codes/Issues#119), so each package has an Embedded result. A group's
     /// cost is the Swift files of each of its packages with every repository it depends on, since each builds from
     /// nothing. There are as many groups as the cost over the budget, at least one and at most `most`; the costliest
@@ -85,8 +85,8 @@ extension Rule.Sweep {
                 .init(
                     name: package.node.name,
                     detail: package.node.runs(on: platform)
-                        ? "Embedded applies to the atoms and to a package whose .github/metadata.yaml names it; this one states class \(package.node.kind?.name ?? "none") and names it nowhere"
-                        : "its .github/metadata.yaml names platforms without \(platform): \(package.node.platforms.joined(separator: ", "))"
+                        ? "Embedded applies to the atoms and to a package whose inventory row names it; this one has class \(package.node.kind?.name ?? "none") and names it nowhere"
+                        : "its inventory row names platforms without \(platform): \(package.node.platforms.joined(separator: ", "))"
                 )
             }
         }
@@ -117,7 +117,7 @@ extension Rule.Sweep.Groups {
 extension Rule.Sweep.Groups {
 
     /// Whether a daily sweep on `platform` builds the package: its platforms allow it, and on Embedded it is an
-    /// atom or its metadata names an Embedded target or Embedded among its platforms.
+    /// atom or its inventory row names an Embedded target or Embedded among its platforms.
     static func applies(_ node: Rule.Composition.Plan.Node, on platform: Swift.String) -> Swift.Bool {
         guard node.runs(on: platform) else { return false }
         guard platform == "embedded" else { return true }

@@ -58,7 +58,7 @@ extension Rule.CI.Command {
 
     static func run(_ verb: Verb, _ rest: [Swift.String]) async {
         switch verb {
-        case .packageCommand: package(rest)
+        case .packageCommand: await package(rest)
         case .source: await source(rest)
         }
     }

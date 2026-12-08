@@ -43,7 +43,7 @@ extension Rule.Application.Sweep.Groups {
                 The groups of the graph --graph holds, in which each package is built on its own, from nothing: \
                 as many as their Swift files, each package counted with every repository it depends on, over \
                 --budget, and at most --most. A package whose platforms: names other platforms only is excepted, in \
-                the part "excepted"; on embedded an atom, or a package whose metadata names an Embedded target or embedded among its platforms, is built, and every other package is excepted. --only builds the packages it names only \
+                the part "excepted"; on embedded an atom, or a package whose row in rule.codes' inventory (in graph.json) names an Embedded target or embedded among its platforms, is built, and every other package is excepted. --only builds the packages it names only \
                 (repeat it). It prints {"parts": [{"id", "tested", "members", "files"}], "excepted": [{"name", \
                 "detail"}]}; --results writes one result line for each excepted package; --ids prints only the ids of the groups to build. The exit status is 0, or 2 when the graph could not be read.
                 """

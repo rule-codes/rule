@@ -6,7 +6,6 @@ import Package_Manager
 import Process
 public import Rule
 import Rule_Composition
-import Rule_Repository_Policy
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
@@ -15,11 +14,13 @@ extension Rule.Application.Sweep {
         public var shard: Swift.Int
         public var work: Swift.String
         public var rule: Swift.String
+        public var inventory: Swift.String
 
-        public init(shard: Swift.Int = 1, work: Swift.String = "work", rule: Swift.String = "") {
+        public init(shard: Swift.Int = 1, work: Swift.String = "work", rule: Swift.String = "", inventory: Swift.String = "") {
             self.shard = shard
             self.work = work
             self.rule = rule
+            self.inventory = inventory
         }
     }
 }
@@ -33,7 +34,9 @@ extension Rule.Application.Sweep.Lint {
                 The work directory holds lint.json ({"shards": [[names]]}) and heads.json. Each repository of the \
                 shard is fetched into <work>/lintfleet, and two checks run, both as advisory: the lint of the \
                 sources (rule codes ci -- source: swift-format, SwiftLint and rule's own linter) and the repository \
-                rules (rule codes ci -- package validate). A finding opens no issue: the record keeps each \
+                rules (rule codes ci -- package validate). A repository whose row in rule.codes' inventory states \
+                ci: per-issue gets the repository rules only. The inventory is fetched once from rule.codes, or read \
+                from --inventory, and both checks read it from <work>/inventory.json. A finding opens no issue: the record keeps each \
                 repository's counts. It writes one line for each repository to <work>/lint-<shard>.jsonl, and each \
                 check's output to <work>/lintlogs. The exit status is 0 when the lines are written, 2 when the work \
                 directory could not be read.
@@ -45,6 +48,7 @@ extension Rule.Application.Sweep.Lint {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.rule, name: .long(.literal("rule")), placeholder: "file", help: .init(abstract: "The rule program the checks run as (default: this program)."))
+            Command::Command.Option(\.inventory, name: .long(.literal("inventory")), placeholder: "file", help: .init(abstract: Rule::Rule.Inventory.help))
             Command::Command.Positional<Self, Swift.Int>(\.shard, name: "shard", placeholder: "shard", help: .init(abstract: "The shard, counted from 1."))
         }
     }
@@ -69,6 +73,10 @@ extension Rule.Application.Sweep.Lint {
         try Rule.Application.Compose.make(fleet)
         try Rule.Application.Compose.make(logs)
         let rule = rule.isEmpty ? (CommandLine.arguments.first ?? "rule") : rule
+        let document = try await Rule::Rule.Inventory.text(self.inventory)
+        let placed = try Rule::Rule.Inventory(Swift.Array(document.utf8))
+        let copy = "\(work)/inventory.json"
+        try Rule.Application.Compose.write(document, at: copy)
         let out = "\(work)/lint-\(shard).jsonl"
         try Rule.Application.Compose.write("", at: out)
         var lines = ""
@@ -85,10 +93,12 @@ extension Rule.Application.Sweep.Lint {
             }
             let root = "\(fleet)/\(name)"
             let repository = "\(Rule.organization)/\(name)"
-            if Rule::Rule.Repository.Policy.Deviation.read(root: root).ci == "per-issue" {
-                let package = try await Self.run([rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root])
+            if placed[repository]?.ci == "per-issue" {
+                let package = try await Self.run(
+                    [rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root, "--inventory", copy]
+                )
                 try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).package.txt")
-                let detail = "excepted: its metadata states ci: per-issue, reproducers its own workflow runs one by one"
+                let detail = "excepted: its inventory row states ci: per-issue, reproducers its own workflow runs one by one"
                 let line = Rule::Rule.Sweep.Lint.excepted(
                     name: name,
                     sha: sha,
@@ -104,11 +114,16 @@ extension Rule.Application.Sweep.Lint {
             }
             let t0 = Swift.ContinuousClock.now
             let source = try await Self.run(
-                [rule, "codes", "ci", "--", "source", "--repository", repository, "--revision", sha, "--root", root, "--exit-policy", "advisory"]
+                [
+                    rule, "codes", "ci", "--", "source", "--repository", repository, "--revision", sha, "--root", root,
+                    "--exit-policy", "advisory", "--inventory", copy,
+                ]
             )
             try Rule.Application.Compose.write(source.out, at: "\(logs)/\(name).source.json")
             try Rule.Application.Compose.write(source.err, at: "\(logs)/\(name).source.txt")
-            let package = try await Self.run([rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root])
+            let package = try await Self.run(
+                [rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root, "--inventory", copy]
+            )
             try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).package.txt")
             let seconds = Swift.Int((Swift.ContinuousClock.now - t0).components.seconds)
             var report: JSON = .null

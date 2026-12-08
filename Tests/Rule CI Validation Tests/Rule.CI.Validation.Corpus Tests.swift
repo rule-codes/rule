@@ -21,6 +21,10 @@ extension Rule.CI.Validation.Corpus {
 
         static var corpus: Validation.Corpus { .init(root: fixtureRoot) }
 
+        /// The README family each corpus directory's scenarios have, as a
+        /// caller gives it from rule.codes' inventory.
+        static let families: [String: String] = ["readme-017": "C", "readme-026": "C", "readme-160": "E"]
+
         /// Copy the read-only fixture data, so this suite owns its setup instead
         /// of relying on another suite's execution order or mutable fixture state.
         static func withPrivateCorpus<Result>(
@@ -64,12 +68,14 @@ extension Rule.CI.Validation.Corpus {
                 guard
                     let rule = Rule.CI.Validation.Registry
                         .rule(forCorpusDirectory: directory),
-                    let validator = Rule.CI.Validation.Registry
+                    let registered = Rule.CI.Validation.Registry
                         .validator(for: rule)
                 else {
                     unowned.append(directory)
                     continue
                 }
+                let validator: any Validation.Validator =
+                    registered is Validation.Readme ? Validation.Readme(family: families[directory]) : registered
                 for scenario in try corpus.scenarios(in: directory) {
                     let findings = try validator.findings(in: scenario.subject)
                         .filter { $0.rule == rule }

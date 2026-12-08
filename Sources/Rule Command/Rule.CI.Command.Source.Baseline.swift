@@ -43,7 +43,8 @@ extension Rule.CI.Command.Source.Baseline {
         measurer: Swift.String,
         xcodeApplication: Swift.String?,
         tools: File.Directory?,
-        linter: Rule.Source.Application.Executable
+        linter: Rule.Source.Application.Executable,
+        standing: Rule.Repository.Standing?
     ) async throws(Rule.Error) -> [Swift.String: Swift.Int]? {
         if let kept = Rule.CI.Command.Source.Record.counts(
             of: repository,
@@ -60,7 +61,8 @@ extension Rule.CI.Command.Source.Baseline {
                 bundle: bundle,
                 xcodeApplication: xcodeApplication,
                 tools: tools,
-                linter: linter
+                linter: linter,
+                standing: standing
             )
         else { return nil }
         Rule.CI.Command.Source.Record.keep(measured, of: repository, at: baseline, measurer: measurer, in: tools)
@@ -73,7 +75,8 @@ extension Rule.CI.Command.Source.Baseline {
         bundle: Rule.Source.Bundle,
         xcodeApplication: Swift.String?,
         tools: File.Directory?,
-        linter: Rule.Source.Application.Executable
+        linter: Rule.Source.Application.Executable,
+        standing: Rule.Repository.Standing?
     ) async throws(Rule.Error) -> [Swift.String: Swift.Int]? {
         let anchor: File.Path
         do throws(File.Path.Error) {
@@ -109,7 +112,7 @@ extension Rule.CI.Command.Source.Baseline {
         let report: Rule::Rule.Source.Report
         do throws(Rule.Error) {
             let subject = try Rule.Source.Workspace.subject(repository: repository, revision: baseline, root: root)
-            let application = Rule.Source.Application()
+            let application = Rule.Source.Application(standing: standing)
             let preparation = try await application.prepare(
                 subject: subject,
                 xcodeApplication: xcodeApplication,
@@ -166,7 +169,8 @@ extension Rule.CI.Command.Source.Baseline {
         measurer: Swift.String,
         xcodeApplication: Swift.String?,
         tools: File.Directory?,
-        linter: Rule.Source.Application.Executable
+        linter: Rule.Source.Application.Executable,
+        standing: Rule.Repository.Standing?
     ) async throws(Rule.Error) -> (failing: [Swift.String], notes: [Swift.String]) {
         guard let baseline = try Self.revision(for: revision, of: repository) else {
             return ([], ["ratchet: \(repository) has no earlier commit to compare with"])
@@ -179,7 +183,8 @@ extension Rule.CI.Command.Source.Baseline {
                 measurer: measurer,
                 xcodeApplication: xcodeApplication,
                 tools: tools,
-                linter: linter
+                linter: linter,
+                standing: standing
             )
         else {
             return ([], ["ratchet: baseline \(baseline.prefix(7)) of \(repository) could not be measured; nothing was compared"])

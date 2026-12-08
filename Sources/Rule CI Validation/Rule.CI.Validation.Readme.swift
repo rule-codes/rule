@@ -1,6 +1,5 @@
 import GitHub
 public import Rule
-import Rule_CI_Workflow
 import Standard_Library_Extensions
 
 import struct Swift.String
@@ -10,9 +9,9 @@ extension Rule.CI.Validation {
     /// rules.
     ///
     /// The Swift owner of `.github/scripts/validate-readme.py` (Wave 2b
-    /// finalization, 2026-05-10). The repository's `readme.family` in
-    /// `.github/metadata.yaml` — per Wave 2b Decision 7 — routes it to a
-    /// per-family rule subset:
+    /// finalization, 2026-05-10). The repository's README family, which its
+    /// caller gives from the `readme` of its row in rule.codes' inventory,
+    /// routes it to a per-family rule subset:
     ///
     /// - **Universal** — `README-017` (exactly one H1, first non-empty
     ///   line), `README-026` (no internal rule-ID citations outside code
@@ -41,21 +40,12 @@ extension Rule.CI.Validation {
     ///   repo-root `profile/README.md` when the subject IS the org's
     ///   `.github` repository, and at `.github/profile/README.md` otherwise.
     ///
-    /// A repository whose metadata declares `readme.exempt:
-    /// vendored-upstream` is skipped and emits nothing — out of scope by
-    /// decision, not unclassified by omission. A repository with neither
-    /// `family` nor a recognised exemption is `README-family-unset`,
-    /// which reads as an oversight rather than a pass.
-    ///
-    /// ## Correspondence surface
-    ///
-    /// `exemptions` and `families` mirror the `readme.exempt` and
-    /// `readme.family` enums in `metadata-schema.json`. The retired
-    /// script's copies (`EXEMPTIONS` / `FAMILIES`) are still the ones the
-    /// `[GH-REPO-063]` guard (`validate-schema-workflow-keys.py`) reads
-    /// with `ast`, which is why that script is retained after this port —
-    /// the guard's re-specification against a Swift consumer follows the
-    /// port rather than riding it.
+    /// A repository whose family is an exemption, `vendored-upstream`, is
+    /// skipped and emits nothing — out of scope by decision, not
+    /// unclassified by omission. A repository with neither a family nor a
+    /// recognised exemption, a repository the inventory does not hold
+    /// included, is `README-family-unset`, which reads as an oversight
+    /// rather than a pass.
     ///
     /// Message spellings that carry Python `repr` formatting are rendered
     /// through `Retired`, because byte-identity of the sorted TSV against
@@ -77,34 +67,22 @@ extension Rule.CI.Validation {
             "README-presence",
             "README-read-failed",
         ]
+        /// The family as the caller gives it: a letter, an exemption, or `nil` when none is stated.
+        public let family: String?
 
-        public init() {}
+        public init(family: String? = nil) {
+            self.family = family
+        }
     }
 }
 
 extension Rule.CI.Validation.Readme {
-    /// The family letter, `"exempt"`, or `nil` when unset — the retired
-    /// `detect_family`, including its posture that every way of
-    /// not-knowing (absent file, unreadable file, unparseable YAML, a
-    /// non-mapping where a mapping belongs) is `None`, not an error.
-    static func family(of subject: Rule::Rule.CI.Validation.Subject) -> String? {
-        let document: Rule::Rule.CI.Workflow.YAML.Node
-        do {
-            guard let text = try subject.text(at: ".github/metadata.yaml") else { return nil }
-            document = try Rule::Rule.CI.Workflow.YAML.Parser.parse(text)
-        } catch {
-            return nil
-        }
-        guard let top = document.mapping,
-            let readme = top["readme"]?.mapping
-        else { return nil }
-        if let exempt = readme["exempt"]?.text, exemptions.contains(exempt) {
-            return "exempt"
-        }
-        if let family = readme["family"]?.text, families.contains(family) {
-            return family
-        }
-        return nil
+    /// The family letter, `"exempt"`, or `nil` when the stated family is
+    /// none it knows.
+    static func family(_ stated: String?) -> String? {
+        guard let stated else { return nil }
+        if exemptions.contains(stated) { return "exempt" }
+        return families.contains(stated) ? stated : nil
     }
 
     /// Where the family's README lives, relative to the subject root.
@@ -444,12 +422,11 @@ extension Rule.CI.Validation.Readme {
 }
 
 extension Rule.CI.Validation.Readme {
-    /// Declared exemptions from family routing, per
-    /// `metadata-schema.json` `readme.exempt`.
+    /// Declared exemptions from family routing.
     public static let exemptions: Set<String> = ["vendored-upstream"]
 
-    /// Accepted `readme.family` letters, per `metadata-schema.json`
-    /// `readme.family`. B and D are deliberately absent, not retired.
+    /// Accepted family letters. B and D are deliberately absent, not
+    /// retired.
     public static let families: Set<String> = ["A", "C", "E", "F", "G"]
 
     static let statusValues: Set<String> = [
@@ -478,12 +455,12 @@ extension Rule.CI.Validation.Readme {
     static let statusLine = Rule.CI.Validation.Pattern(#">\s*\*\*Status:\s*([^*]+?)\*\*"#)
 
     public func findings(in subject: Rule.CI.Validation.Subject) throws(Rule.CI.Validation.Defect) -> [Rule.CI.Validation.Finding] {
-        guard let family = Self.family(of: subject) else {
+        guard let family = Self.family(family) else {
             return [
                 Rule.CI.Validation.Finding(
                     repository: subject.repository,
                     rule: "README-family-unset",
-                    message: ".github/metadata.yaml lacks readme.family field; "
+                    message: "rule.codes' inventory states no readme family for the repository; "
                         + "cannot apply per-family rules"
                 )
             ]

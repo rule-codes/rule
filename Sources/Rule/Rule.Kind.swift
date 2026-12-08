@@ -1,5 +1,5 @@
 extension Rule {
-    /// What a library is, as its repository states it with `class:` in its own `.github/metadata.yaml`. A kind is no
+    /// What a library is, its class in rule.codes' inventory. A kind is no
     /// level: where a package sits is its depth in the dependency graph, which nobody writes down.
     public enum Kind: Swift.CaseIterable, Swift.Sendable {
         /// What must exist, and what is built from it alone.
@@ -16,7 +16,7 @@ extension Rule {
 }
 
 extension Rule.Kind {
-    /// The kind as a repository states it with `class:`.
+    /// The kind as the inventory states it in `class`.
     public var name: Swift.String {
         switch self {
         case .atom: "atom"

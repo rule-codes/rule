@@ -1,12 +1,13 @@
 import GitHub
-public import Rule
+import Rule
 import Tagged
 import Testing
 
 @testable import Rule_CI_Validation
 
-/// The family-routing behaviour of `Rule.CI.Validation.Readme` that the
-/// fixture corpus (readme-017/026/160) does not carry: exemption,
+/// The family-routing behaviour of `Rule.CI.Validation.Readme`, with the
+/// family given as its caller gives it, that the fixture corpus
+/// (readme-017/026/160) does not carry: exemption,
 /// the unset family, the Family G profile paths, and Family F's implicit
 /// README. The per-rule predicates themselves are exercised by the
 /// shared harness over the corpus, and proved against the retired
@@ -15,66 +16,57 @@ import Testing
 extension Rule.CI.Validation.Readme {
     @Suite
     struct Test {
-        let validator = Rule.CI.Validation.Readme()
-
         @Test func `a declared exemption emits nothing`() throws {
             let repository = Scratch()
-            repository.write("readme:\n  exempt: vendored-upstream\n", to: ".github/metadata.yaml")
             repository.write("no H1 at all\n", to: "README.md")
-            #expect(try validator.findings(in: repository.subject).isEmpty)
+            #expect(try Rule.CI.Validation.Readme(family: "vendored-upstream").findings(in: repository.subject).isEmpty)
         }
 
         @Test func `an unset family is a finding not a pass`() throws {
             let repository = Scratch()
             repository.write("# Title\n", to: "README.md")
-            let findings = try validator.findings(in: repository.subject)
+            let findings = try Rule.CI.Validation.Readme().findings(in: repository.subject)
             #expect(findings.map(\.rule) == ["README-family-unset"])
         }
 
         @Test func `an unrecognised exemption falls through to unset`() throws {
             let repository = Scratch()
-            repository.write("readme:\n  exempt: did-not-get-to-it\n", to: ".github/metadata.yaml")
-            let findings = try validator.findings(in: repository.subject)
+            let findings = try Rule.CI.Validation.Readme(family: "did-not-get-to-it").findings(in: repository.subject)
             #expect(findings.map(\.rule) == ["README-family-unset"])
         }
 
         @Test func `a missing family E readme is a presence finding`() throws {
             let repository = Scratch()
-            repository.write("readme:\n  family: E\n", to: ".github/metadata.yaml")
-            let findings = try validator.findings(in: repository.subject)
+            let findings = try Rule.CI.Validation.Readme(family: "E").findings(in: repository.subject)
             #expect(findings.map(\.rule) == ["README-presence"])
             #expect(findings.first?.message.contains("family=E") == true)
         }
 
         @Test func `a missing family F readme is a namespace reservation`() throws {
             let repository = Scratch()
-            repository.write("readme:\n  family: F\n", to: ".github/metadata.yaml")
-            #expect(try validator.findings(in: repository.subject).isEmpty)
+            #expect(try Rule.CI.Validation.Readme(family: "F").findings(in: repository.subject).isEmpty)
         }
 
         @Test func `the org dot-github repo reads its profile at repo root`() throws {
             let repository = Scratch(repository: .init(owner: "rule-codes", name: ".github"))
-            repository.write("readme:\n  family: G\n", to: ".github/metadata.yaml")
             repository.write("# Org\n\nProfile.\n", to: "profile/README.md")
-            #expect(try validator.findings(in: repository.subject).isEmpty)
+            #expect(try Rule.CI.Validation.Readme(family: "G").findings(in: repository.subject).isEmpty)
         }
 
         @Test func `any other repo reads the nested org-relative path`() throws {
             let repository = Scratch(repository: .init(owner: "rule-codes", name: "other"))
-            repository.write("readme:\n  family: G\n", to: ".github/metadata.yaml")
             repository.write(
                 "# Org\n\n## Installation\n\nforbidden\n",
                 to: ".github/profile/README.md"
             )
-            let findings = try validator.findings(in: repository.subject)
+            let findings = try Rule.CI.Validation.Readme(family: "G").findings(in: repository.subject)
             #expect(findings.map(\.rule) == ["README-117"])
         }
 
         func findings(_ profile: String, repository: GitHub::GitHub.Repository.Slug = .init(owner: "rule-law", name: ".github")) throws -> [Rule.CI.Validation.Finding] {
             let temporary = Scratch(repository: repository)
-            temporary.write("readme:\n  family: G\n", to: ".github/metadata.yaml")
             temporary.write(profile, to: "profile/README.md")
-            return try validator.findings(in: temporary.subject)
+            return try Rule.CI.Validation.Readme(family: "G").findings(in: temporary.subject)
         }
 
         @Test func `a start here section is the one allowed`() throws {
@@ -95,9 +87,8 @@ extension Rule.CI.Validation.Readme {
 
         func rules(_ readme: String) throws -> [Rule.CI.Validation.Code] {
             let temporary = Scratch(repository: .init(owner: "rule-codes", name: "swift-example"))
-            temporary.write("readme:\n  family: E\n", to: ".github/metadata.yaml")
             temporary.write(readme, to: "README.md")
-            return try validator.findings(in: temporary.subject).map(\.rule)
+            return try Rule.CI.Validation.Readme(family: "E").findings(in: temporary.subject).map(\.rule)
         }
 
         @Test func `the finished shape has no findings`() throws {

@@ -6,7 +6,6 @@ import GitHub
 import JSON
 import Process
 public import Rule
-import Rule_Repository_Policy
 import Rule_Source
 import Rule_Source_Policy
 import Rule_Source_Workspace
@@ -20,6 +19,7 @@ extension Rule.CI.Command {
         public var xcodeApplication: Swift.String
         public var jobs: Swift.Int?
         public var exitPolicy: Swift.String
+        public var inventory: Swift.String
 
         public init(
             repository: Swift.String = "",
@@ -27,8 +27,10 @@ extension Rule.CI.Command {
             root: Swift.String = "",
             xcodeApplication: Swift.String = "",
             jobs: Swift.Int? = nil,
-            exitPolicy: Swift.String = Policy.strict.rawValue
+            exitPolicy: Swift.String = Policy.strict.rawValue,
+            inventory: Swift.String = ""
         ) {
+            self.inventory = inventory
             self.repository = repository
             self.revision = revision
             self.root = root
@@ -172,6 +174,7 @@ extension Rule.CI.Command.Source {
             --root <package-root>
             [--xcode-application </Applications/Xcode.app>]
             [--jobs <positive-count>] [--exit-policy <advisory|strict>]
+            [--inventory <file>]
 
         --revision is an exact lowercase 40-character commit and --root an
         absolute path. --exit-policy defaults to strict, the policy Rule.CI's
@@ -183,8 +186,10 @@ extension Rule.CI.Command.Source {
         only, names another application under /Applications that carries
         the same pinned Xcode. On Linux swift-format is the one of the
         pinned Swift toolchain, found on PATH.
-        The lint bundle follows the repository's organization; a repository
-        outside rule.codes' organizations gets the rule bundle.
+        The lint bundle follows the repository's class, and the licence rules
+        whether it is public, both as its row in rule.codes' inventory states
+        them: fetched from rule.codes, or read from --inventory. A repository
+        the inventory does not hold is not public and gets the rule bundle.
 
         The JSON report goes to standard output. A bounded summary goes to
         standard error: the outcome, every reason a report is unmeasured, and
@@ -233,6 +238,11 @@ extension Rule.CI.Command.Source {
                 name: .long(.literal("exit-policy")),
                 placeholder: "advisory|strict"
             )
+            Command::Command.Option(
+                \.inventory,
+                name: .long(.literal("inventory")),
+                placeholder: "file"
+            )
         }
     }
 
@@ -267,16 +277,16 @@ extension Rule.CI.Command.Source {
         guard let slug = GitHub::GitHub.Repository.Slug(self.repository) else {
             throw .configuration("--repository must be owner/name")
         }
-        let deviation = Rule.Repository.Policy.Deviation.read(root: root)
+        let standing = Rule.Repository.Standing(try await Rule.Inventory.obtain(inventory)["\(slug)"])
         let bundle = try Rule.Source.Application.bundle(
-            Rule.Repository.Coordinate.bundle(kind: deviation.kind)
+            Rule.Repository.Coordinate.bundle(kind: standing.kind)
         )
         let subject = try Rule.Source.Workspace.subject(
             repository: slug,
             revision: revision,
             root: root
         )
-        let application = Rule.Source.Application()
+        let application = Rule.Source.Application(standing: standing)
         let linter = try Rule.Source.Application.Executable.running()
         let local = try Rule.Source.Application.artifactDirectory(packageRoot: root)[
             directory: File.Path.Component(unchecked: "tools")
@@ -319,7 +329,8 @@ extension Rule.CI.Command.Source {
                 measurer: measurer,
                 xcodeApplication: xcodeApplication.isEmpty ? nil : xcodeApplication,
                 tools: tools,
-                linter: linter
+                linter: linter,
+                standing: standing
             )
         }
         let code = (Policy(rawValue: exitPolicy) ?? .strict).code(
