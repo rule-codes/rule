@@ -511,6 +511,7 @@ let package = Package(
         .testTarget(
             name: "Rule Command Tests",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .product(name: "GitHub", package: "github"),
                 .product(name: "FIPS 180-4", package: "nist-fips-180-4"),
                 .product(name: "ISO 8601", package: "iso-8601"),

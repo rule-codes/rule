@@ -109,6 +109,15 @@ extension Rule.Application.Lint {
         Process.Exit.normal(code)
     }
 
+    /// What the repository states in `.github/metadata.yaml` at the top of its checkout, so a package nested in
+    /// it, such as a product's app or server leaf, lints under the repository's class like its root does.
+    static func deviation(
+        at root: File.Path,
+        using git: Git.Client
+    ) throws(Git.Client.Error) -> Rule::Rule.Repository.Policy.Deviation {
+        .read(root: try git.top(at: root))
+    }
+
     /// Lints the package in the current directory, prints the lines and
     /// returns the exit status.
     private func outcome() async throws(Rule::Rule.Error) -> Swift.Int32 {
@@ -136,7 +145,10 @@ extension Rule.Application.Lint {
         guard let repository = Rule::Rule.Source.Workspace.repository(remote: remote) else {
             throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
         }
-        let deviation = Rule::Rule.Repository.Policy.Deviation.read(root: "\(root)")
+        let deviation: Rule::Rule.Repository.Policy.Deviation
+        do throws(Git.Client.Error) { deviation = try Self.deviation(at: root, using: git) } catch {
+            throw .repository("cannot find the top of the Git checkout at \(root): \(error)")
+        }
         let stated = Rule::Rule.Layer(name: deviation.layer)
         let bundle = try Rule::Rule.Source.Application.bundle(
             Rule::Rule.Repository.Coordinate.bundle(of: repository, layer: stated, kind: deviation.kind)

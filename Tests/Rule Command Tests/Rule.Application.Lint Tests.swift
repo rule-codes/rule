@@ -1,6 +1,8 @@
 import Command
 import File_System
+import Git
 import Rule
+import Rule_Repository_Policy
 import Rule_Source
 import Testing
 
@@ -96,4 +98,17 @@ func `lint --fix names each file it wrote, made, moved or removed, then each fil
             "not fixed: Sources/F.swift: no repair",
         ]
     )
+}
+
+@Test
+func `a package nested in a repository lints under the class the repository states at its top`() throws {
+    let root = "/tmp/rule-lint-leaf-\(Swift.UInt.random(in: 0...Swift.UInt.max))"
+    defer { Rule.Application.Sweep.remove(root) }
+    try Rule.Application.Allocations.create("\(root)/.github")
+    try Rule.Application.Allocations.create("\(root)/acme-books-app")
+    try Rule.Application.Rename.write("class: product\n", to: Rule.Application.Compose.path("\(root)/.github/metadata.yaml"))
+    let git = Git.Client()
+    try git.initialize(at: try File.Path(root), worktree: .created)
+    let leaf = try File.System.Canonical.resolve(File.Path("\(root)/acme-books-app"))
+    #expect(try Rule.Application.Lint.deviation(at: leaf, using: git).kind == "product")
 }
