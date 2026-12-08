@@ -34,3 +34,9 @@ func `hops takes --lines and --check`() throws {
     #expect(command.check)
     #expect(!command.all)
 }
+
+@Test
+func `hops takes --json`() throws {
+    let command = try Command.parse(Rule.Application.Hops.self, from: ["--json"], initial: .init())
+    #expect(command.json)
+}

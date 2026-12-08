@@ -1,6 +1,7 @@
 public import Command
 import Console
 import File_System
+import JSON
 import Object_Code
 import Process
 public import Rule
@@ -13,17 +14,20 @@ extension Rule.Application {
         public var lines: Swift.Bool
         public var all: Swift.Bool
         public var check: Swift.Bool
+        public var json: Swift.Bool
 
         public init(
             build: Swift.String = ".build",
             lines: Swift.Bool = false,
             all: Swift.Bool = false,
-            check: Swift.Bool = false
+            check: Swift.Bool = false,
+            json: Swift.Bool = false
         ) {
             self.build = build
             self.lines = lines
             self.all = all
             self.check = check
+            self.json = json
         }
     }
 }
@@ -42,7 +46,8 @@ extension Rule.Application.Hops {
                 each function that can change executor with the source lines of those calls, and --all prints the \
                 count of every package of the build. The verdicts are rule-codes/object-code's Object.Code.Hop. A \
                 switch to the executor a task is already on makes no hop, so the count is an upper bound. The exit \
-                status is 0, or 2 when the objects could not be read.
+                status is 0, or 2 when the objects could not be read. --json prints instead one JSON object \
+                per package shown: package, functions, switches, spawns, unknown and neither.
 
                 --check is the hop check of a package instead: it finds the counted hop suites under Tests (a file \
                 whose first line is an `#if` with `!DEBUG` and that reads an executor's or actor's `.hops`), \
@@ -71,6 +76,11 @@ extension Rule.Application.Hops {
                 \.all,
                 name: .long(.literal("all")),
                 help: .init(abstract: "Print the count of every package of the build.")
+            )
+            Command::Command.Flag(
+                \.json,
+                name: .long(.literal("json")),
+                help: .init(abstract: "Print one JSON object per package shown, with its counts.")
             )
             Command::Command.Flag(
                 \.check,
@@ -153,13 +163,24 @@ extension Rule.Application.Hops {
         let shown = all ? counts.keys.sorted() : [package]
         for name in shown {
             let count = counts[name] ?? Count()
+            let neither = count.functions - count.switches - count.spawns - count.unknown
+            if json {
+                print(
+                    JSON.object([
+                        ("package", .string(name)), ("functions", .number(count.functions)),
+                        ("switches", .number(count.switches)), ("spawns", .number(count.spawns)),
+                        ("unknown", .number(count.unknown)), ("neither", .number(neither)),
+                    ]).serialize()
+                )
+                continue
+            }
             print(
                 "\(name): \(count.switches) of \(count.functions) Swift functions can change executor; "
                     + "\(count.spawns) start a task; \(count.unknown) unknown; "
-                    + "\(count.functions - count.switches - count.spawns - count.unknown) with neither"
+                    + "\(neither) with neither"
             )
         }
-        if lines {
+        if lines, !json {
             for function in listed.sorted(by: { $0.name < $1.name }) {
                 print(function.name)
                 for line in function.lines { print("    \(line)") }
