@@ -390,7 +390,7 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
     @Test
     func `an override stays in the class body`() {
         // A declaration in an extension cannot override, so the override
-        // keeps its place and its finding; the other member moves.
+        // keeps its place, with no finding; the other member moves.
         let source = """
             final class Crate: Box {
                 override func doubled() -> Int { 4 }
@@ -403,7 +403,7 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
         }
         #expect(!Parser.parse(source: output).hasError)
         #expect(output.contains("extension Crate"))
-        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: output).count == 1)
+        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: output).isEmpty)
         #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.fixed(output) == nil)
     }
     @Test

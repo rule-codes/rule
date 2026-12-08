@@ -31,6 +31,12 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "minimal type body override",
+                source: "class Walker: Base { override func visit() -> Int { 0 } }",
+                path: "Sources/Structure Core/Walker.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "minimal type body extension method",
                 source: "extension Value { func read() -> Int { 0 } }",
                 path: "Sources/Structure Core/Value+Read.swift",
@@ -187,6 +193,12 @@ internal final class StructureMinimalTypeBodyVisitor: SyntaxVisitor {
         for member in Lint.Syntax.Conditional.members(block) {
             if structureMinimalTypeBodyIsTracked(member) { continue }
             let decl = member.decl
+            // WHY: Swift does not override a declaration from an extension, so an override stays in the class body.
+            if let modifiers = decl.asProtocol((any WithModifiersSyntax).self)?.modifiers,
+                modifiers.contains(where: { $0.name.tokenKind == .keyword(.override) })
+            {
+                continue
+            }
             if let variable = decl.as(VariableDeclSyntax.self) {
                 if structureMinimalTypeBodyIsPropertyWrapperRequirement(variable, in: block) {
                     continue

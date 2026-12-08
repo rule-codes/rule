@@ -40,6 +40,19 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.Unit {
     }
 
     @Test
+    func `override in a class body is not flagged`() {
+        let source = """
+            class Walker: Base {
+                var depth: Int = 0
+                override func visit(_ node: Node) -> Int { depth }
+                func leave() {}
+            }
+            """
+        let findings = `Lint.Rule Tests`.`minimal type body Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+
+    @Test
     func `computed property in type body is flagged`() {
         let source = """
             struct State {
