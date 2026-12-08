@@ -13,6 +13,7 @@ extension Rule.Application {
         case rename(Rule::Rule.Application.Rename)
         case retire(Rule::Rule.Application.Retire)
         case allocations(Rule::Rule.Application.Allocations)
+        case hops(Rule::Rule.Application.Hops)
         case sweep(Rule::Rule.Application.Sweep)
     }
 }
@@ -72,6 +73,12 @@ extension Rule.Application.CLI {
                     map: Self.allocations
                 )
                 Command::Command.Subcommand.Case(
+                    "hops",
+                    help: .init(abstract: "Say which Swift functions of a release build can change executor or start a task."),
+                    initial: { .init() },
+                    map: Self.hops
+                )
+                Command::Command.Subcommand.Case(
                     "sweep",
                     help: .init(abstract: "The steps of the fleet sweep around compose and the lint."),
                     initial: { .fetch(.init()) },
@@ -110,6 +117,10 @@ extension Rule.Application.CLI {
         case .allocations(var command):
             try await command.run()
             self = .allocations(command)
+
+        case .hops(var command):
+            try await command.run()
+            self = .hops(command)
 
         case .sweep(var command):
             try await command.run()

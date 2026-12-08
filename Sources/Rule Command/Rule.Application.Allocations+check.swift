@@ -54,30 +54,36 @@ extension Rule.Application.Allocations {
 
     /// Builds the package's tests in release, runs its counted suites, and prints the verdict.
     func verdict() async throws(Rule::Rule.Error) -> Verdict {
-        let suites = try Self.countedSuites(under: "Tests")
+        try await Self.verdict(suites: Self.countedSuites(under: "Tests", where: Self.isCountedSuite), flags: [])
+    }
+
+    /// Builds the package's tests in release with `flags`, runs `suites`, and gives the verdict.
+    static func verdict(suites: [Swift.String], flags: [Swift.String]) async throws(Rule::Rule.Error) -> Verdict {
         guard !suites.isEmpty else { return .noSuite }
-        let build = try await Rule.Application.Sweep.Lint.run([
-            "swift", "build", "-c", "release", "--build-tests",
-        ])
+        let build = try await Rule.Application.Sweep.Lint.run(
+            ["swift", "build", "-c", "release", "--build-tests"] + flags
+        )
         guard build.code == 0 else {
             Console.Output.error(Rule.Application.Sweep.Lint.first(build.err + build.out) + "\n")
             return .buildFails
         }
         var passed = 0
         for suite in suites {
-            let test = try await Rule.Application.Sweep.Lint.run([
-                "SWT_SWIFT_ERROR_BACKTRACING_ENABLED=0", "swift", "test", "-c", "release", "--skip-build",
-                "--filter", suite,
-            ])
+            let test = try await Rule.Application.Sweep.Lint.run(
+                ["SWT_SWIFT_ERROR_BACKTRACING_ENABLED=0", "swift", "test", "-c", "release"] + flags
+                    + ["--skip-build", "--filter", suite]
+            )
             guard test.code == 0 else { return .testsFail }
             passed += Self.passed(in: test.out + test.err)
         }
         return passed > 0 ? .pass(tests: passed) : .notRun
     }
 
-    /// The names of the suites in counted test files under `directory`: each file's `struct` that holds the counts.
-    private static func countedSuites(
-        under directory: Swift.String
+    /// The names of the suites in the test files under `directory` that `isCounted` accepts: each file's `struct`
+    /// that holds the counts.
+    static func countedSuites(
+        under directory: Swift.String,
+        where isCounted: (Swift.String) -> Swift.Bool
     ) throws(Rule::Rule.Error)
         -> [Swift.String]
     {
@@ -105,7 +111,7 @@ extension Rule.Application.Allocations {
             } catch {
                 throw .filesystem("cannot read \(path): \(error)")
             }
-            guard isCountedSuite(text) else { continue }
+            guard isCounted(text) else { continue }
             suites.insert(suite(in: text) ?? "Performance")
         }
         return suites.sorted()

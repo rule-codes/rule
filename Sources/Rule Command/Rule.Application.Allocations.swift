@@ -202,13 +202,13 @@ extension Rule.Application.Allocations {
     }
 
     /// A Swift function compiled from the package's own source: mangled, and not the standard library's.
-    private static func isOwnSwift(_ name: Swift.String) -> Swift.Bool {
+    static func isOwnSwift(_ name: Swift.String) -> Swift.Bool {
         guard name.hasPrefix("_$s"), !name.hasPrefix("_$ss") else { return false }
         return !name.hasPrefix("_$sS") || name.hasPrefix("_$sSo")
     }
 
     /// The package an object file was built for: the folder after `Intermediates.noindex`, without `.build`.
-    private static func package(of object: Swift.String) -> Swift.String {
+    static func package(of object: Swift.String) -> Swift.String {
         let parts = object.split(separator: "/")
         guard let index = parts.firstIndex(of: "Intermediates.noindex"), index + 1 < parts.count else { return "" }
         let folder = parts[index + 1]
@@ -216,7 +216,7 @@ extension Rule.Application.Allocations {
     }
 
     /// Every object file of a release configuration under `directory`, by path.
-    private static func objects(under directory: Swift.String) throws(Rule::Rule.Error) -> [(label: Swift.String, bytes: [Swift.UInt8])] {
+    static func objects(under directory: Swift.String) throws(Rule::Rule.Error) -> [(label: Swift.String, bytes: [Swift.UInt8])] {
         let root = try Rule.Application.Compose.path(directory)
         guard File(root).stat.isDirectory else { return [] }
         var paths: [File.Path] = []
