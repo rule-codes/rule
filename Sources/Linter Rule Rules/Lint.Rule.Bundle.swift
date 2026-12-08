@@ -174,6 +174,7 @@ extension Lint.Rule.Bundle {
             .enable(.`transform then join`),
             .enable(.`append loop without reserve`),
             .enable(.`split then pick`),
+            .enable(.`actor call in loop`),
         ]).map { configuration in
             guard Lint.Rule.Bundle.signature.contains(configuration.rule.id) else { return configuration }
             return Lint.Rule.Configuration(

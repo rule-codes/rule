@@ -29,6 +29,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "array of utf8 view",
     "sort then extreme",
     "split then pick",
+    "actor call in loop",
     "transform then join",
     "transform then reduce",
     "ad hoc box class",

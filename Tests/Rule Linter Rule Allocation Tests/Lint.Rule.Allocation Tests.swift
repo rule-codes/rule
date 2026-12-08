@@ -26,6 +26,7 @@ extension `Lint.Rule Tests`.`allocation Tests` {
             .`transform then join`(in: repository),
             .`append loop without reserve`(in: repository),
             .`split then pick`(in: repository),
+            .`actor call in loop`(in: repository),
         ]
     }
 
