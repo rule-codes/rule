@@ -41,10 +41,8 @@ extension Rule.Repository.Policy.Deviation.Test {
         #expect(Rule.Kind(name: deviation.kind) == .atom)
     }
 
-    @Test func `a repository that still states only the retired layer reads as its class`() {
-        #expect(Rule.Repository.Policy.Deviation(metadata: "layer: molecules\n").kind == "atom")
-        #expect(Rule.Repository.Policy.Deviation(metadata: "layer: standards\n").kind == "standard")
-        #expect(Rule.Repository.Policy.Deviation(metadata: "class: extensions\nlayer: atoms\n").kind == "extensions")
+    @Test func `the retired layer states no class`() {
+        #expect(Rule.Repository.Policy.Deviation(metadata: "layer: molecules\n").kind == "")
     }
 
     @Test func `a repository states its ci, and a comment after it is not read`() {

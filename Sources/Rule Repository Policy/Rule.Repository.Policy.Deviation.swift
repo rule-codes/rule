@@ -61,7 +61,7 @@ extension Rule.Repository.Policy.Deviation {
             platforms: values["platforms"] ?? "",
             embeddedTarget: values["embedded-target"] ?? "",
             timeout: values["timeout-minutes"] ?? "",
-            kind: values["class"] ?? Rule.Kind.stated(layer: values["layer"] ?? ""),
+            kind: values["class"] ?? "",
             visibility: values["visibility"] ?? "",
             ci: values["ci"] ?? ""
         )

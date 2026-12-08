@@ -42,17 +42,3 @@ extension Rule.Kind {
         }
     }
 }
-
-extension Rule.Kind {
-    /// The `class:` a repository that still states the retired `layer:` and no class has. Removed once every
-    /// metadata.yaml states its class.
-    public static func stated(layer: Swift.String) -> Swift.String {
-        switch layer {
-        case "atoms", "molecules": "atom"
-        case "standards": "standard"
-        case "compositions": "composition"
-        case "control": "control"
-        default: ""
-        }
-    }
-}
