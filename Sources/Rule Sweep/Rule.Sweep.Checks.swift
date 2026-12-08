@@ -61,6 +61,44 @@ extension Rule.Sweep.Checks {
         return .object([("name", .string(name)), ("sha", .string(sha)), ("state", .string(state)), ("detail", .string(detail))])
     }
 
+    /// The line of the hop count: `name`, `sha`, `key`, `state` (green when `rule codes hops --json` printed the count of
+    /// the package, notrun otherwise), `detail`, and the `functions`, `switches`, `spawns`, `unknown` and `neither` it
+    /// printed.
+    ///
+    /// - Parameters:
+    ///   - key: What the count read, as `rule codes sweep choose --hops` keys it; the state keeps it after a count.
+    ///   - status: The count's exit status: 0 when it read the objects, 2 when it could not.
+    ///   - output: What it wrote on standard output, one JSON object per package.
+    ///   - error: What it wrote on standard error: why it could not run.
+    public static func hops(
+        name: Swift.String,
+        sha: Swift.String,
+        key: Swift.String = "",
+        status: Swift.Int,
+        output: Swift.String,
+        error: Swift.String
+    ) -> JSON {
+        let counts = output.split(separator: "\n").filter { $0.hasPrefix("{") }.compactMap { text -> JSON? in
+            do { return try JSON.parse(Swift.String(text)) } catch { return nil }
+        }
+        let keys = ["functions", "switches", "spawns", "unknown", "neither"]
+        guard status == 0,
+            let count = counts.first(where: { Swift.String($0["package"]) == name }),
+            keys.allSatisfy({ Swift.Int(count[$0]) != nil })
+        else {
+            let why = first(error).isEmpty ? "rule codes hops --json ended with \(status)" : first(error)
+            return .object([("name", .string(name)), ("sha", .string(sha)), ("key", .string(key)), ("state", .string("notrun")), ("detail", .string(why))])
+        }
+        let functions = Swift.Int(count["functions"]) ?? 0
+        let switches = Swift.Int(count["switches"]) ?? 0
+        return .object(
+            [
+                ("name", .string(name)), ("sha", .string(sha)), ("key", .string(key)), ("state", .string("green")),
+                ("detail", .string("\(switches) of \(functions) functions can change executor")),
+            ] + keys.map { ($0, .number(Swift.Int(count[$0]) ?? 0)) }
+        )
+    }
+
     /// The lines of both checks for a repository the sweep could not check, such as one it could not fetch.
     public static func notrun(name: Swift.String, sha: Swift.String, detail: Swift.String) -> (allocations: JSON, validate: JSON) {
         (

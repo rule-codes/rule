@@ -15,11 +15,13 @@ extension Rule.Application.Sweep {
         public var shard: Swift.Int
         public var work: Swift.String
         public var rule: Swift.String
+        public var hops: Swift.Bool
 
-        public init(shard: Swift.Int = 1, work: Swift.String = "work", rule: Swift.String = "") {
+        public init(shard: Swift.Int = 1, work: Swift.String = "work", rule: Swift.String = "", hops: Swift.Bool = false) {
             self.shard = shard
             self.work = work
             self.rule = rule
+            self.hops = hops
         }
     }
 }
@@ -31,12 +33,15 @@ extension Rule.Application.Sweep.Checks {
             abstract: "Run the two checks, allocations and validate, of the repositories of one shard at the sweep's heads.",
             discussion: """
                 The work directory holds checks.json ({"shards": [[names]]}, which `rule codes sweep choose \
-                --checks` writes) and heads.json. Each repository of the shard is fetched into <work>/checkfleet, \
+                --checks` writes), or hops.json with --hops, and heads.json. Each repository of the shard is fetched into <work>/checkfleet, \
                 and two checks run in it: rule codes allocations --count --json, with one build directory for the \
                 whole shard at <work>/checkbuild, and rule codes ci -- package validate. It writes one line for \
                 each repository to <work>/allocations-<shard>.jsonl and <work>/validate-<shard>.jsonl, in the shape \
-                census record reads, and each check's output to <work>/checklogs. The exit status is 0 when the \
-                lines are written, 2 when the work directory could not be read.
+                census record reads, and each check's output to <work>/checklogs. With --hops, on macOS, it runs the \
+                hop count instead: swift build -c release, with one build directory for the whole shard at \
+                <work>/hopbuild, and rule codes hops --json, with one line for each repository to \
+                <work>/hops-<shard>.jsonl. The exit status is 0 when the lines are written, 2 when the work \
+                directory could not be read.
                 """
         )
     }
@@ -45,6 +50,7 @@ extension Rule.Application.Sweep.Checks {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.rule, name: .long(.literal("rule")), placeholder: "file", help: .init(abstract: "The rule program the checks run as (default: this program)."))
+            Command::Command.Flag(\.hops, name: .long(.literal("hops")), help: .init(abstract: "Run the hop count of each repository instead of the two checks."))
             Command::Command.Positional<Self, Swift.Int>(\.shard, name: "shard", placeholder: "shard", help: .init(abstract: "The shard, counted from 1."))
         }
     }
@@ -60,8 +66,9 @@ extension Rule.Application.Sweep.Checks {
 
     private func check() async throws(Rule::Rule.Error) {
         let work = try Rule.Application.Sweep.Part.absolute(self.work)
-        let shards = try Rule.Application.Sweep.read("\(work)/checks.json")["shards"].array ?? []
-        guard shard >= 1, shard <= shards.count else { throw .configuration("checks.json has no shard \(shard)") }
+        let chosen = try Rule.Application.Sweep.read("\(work)/\(hops ? "hops" : "checks").json")
+        let shards = chosen["shards"].array ?? []
+        guard shard >= 1, shard <= shards.count else { throw .configuration("\(hops ? "hops" : "checks").json has no shard \(shard)") }
         let names = (shards[shard - 1].array ?? []).map { Swift.String($0) }
         let heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
         let fleet = "\(work)/checkfleet"
@@ -70,6 +77,12 @@ extension Rule.Application.Sweep.Checks {
         try Rule.Application.Compose.make(fleet)
         try Rule.Application.Compose.make(logs)
         let rule = rule.isEmpty ? (CommandLine.arguments.first ?? "rule") : rule
+        if hops {
+            var keys: [Swift.String: Swift.String] = [:]
+            for (name, key) in chosen["keys"].object ?? [] { keys[name] = Swift.String(key) }
+            try await count(names, heads: heads, keys: keys, fleet: fleet, logs: logs, build: "\(work)/hopbuild", rule: rule, file: "\(work)/hops-\(shard).jsonl")
+            return
+        }
         let allocationsFile = "\(work)/allocations-\(shard).jsonl"
         let validateFile = "\(work)/validate-\(shard).jsonl"
         var allocations = ""
@@ -109,6 +122,45 @@ extension Rule.Application.Sweep.Checks {
             Rule.Application.Sweep.remove(root)
         }
         print("shard \(shard): \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
+    }
+
+    /// The hop count of each of `names`: a release build at its head, then `rule codes hops --json`, one line each to
+    /// `file`, with the `key` `rule codes sweep choose --hops` gave it.
+    private func count(
+        _ names: [Swift.String],
+        heads: [Swift.String: Swift.String],
+        keys: [Swift.String: Swift.String],
+        fleet: Swift.String,
+        logs: Swift.String,
+        build: Swift.String,
+        rule: Swift.String,
+        file: Swift.String
+    ) async throws(Rule::Rule.Error) {
+        var lines = ""
+        for name in names {
+            let sha = heads[name] ?? ""
+            let root = "\(fleet)/\(name)"
+            let line: JSON
+            do throws(Rule::Rule.Error) {
+                try await Rule.Application.Sweep.fetch(name, at: sha, into: fleet)
+                let built = try await Self.run(["swift", "build", "-c", "release", "--build-path", build], in: root)
+                try Rule.Application.Compose.write(built.out + built.err, at: "\(logs)/\(name).hopbuild.txt")
+                if built.code != 0 {
+                    line = Rule::Rule.Sweep.Checks.hops(name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: "not built in release")
+                } else {
+                    let counted = try await Self.run([rule, "codes", "hops", "--json", "--build", build], in: root)
+                    try Rule.Application.Compose.write(counted.out + counted.err, at: "\(logs)/\(name).hops.txt")
+                    line = Rule::Rule.Sweep.Checks.hops(name: name, sha: sha, key: keys[name] ?? "", status: counted.code, output: counted.out, error: counted.err)
+                }
+            } catch {
+                try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
+                line = Rule::Rule.Sweep.Checks.hops(name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: "not fetched")
+            }
+            lines += line.serialize() + "\n"
+            try Rule.Application.Compose.write(lines, at: file)
+            print("\(name): hops \(Swift.String(line["state"])) (\(Swift.String(line["detail"]))))")
+            Rule.Application.Sweep.remove(root)
+        }
     }
 
     /// Runs a program in `directory` and gives its exit code (128 and the signal when a signal ended it) and what it

@@ -186,5 +186,36 @@ extension `Rule.Sweep Tests` {
         #expect(Swift.String(Rule.Sweep.Checks.validate(name: "kit", sha: "1", status: 1, output: "a finding\n")["detail"]) == "a finding")
         #expect(Swift.String(Rule.Sweep.Checks.validate(name: "kit", sha: "1", status: 2, output: "")["state"]) == "notrun")
         #expect(Rule.Sweep.Choice.shards((0..<30).map { "n\($0)" }).count == 2)
+        let counted = Rule.Sweep.Checks.hops(
+            name: "kit",
+            sha: "1",
+            status: 0,
+            output: #"{"package":"kit","functions":9,"switches":3,"spawns":1,"unknown":2,"neither":3}"#,
+            error: ""
+        )
+        #expect(Swift.String(counted["state"]) == "green")
+        #expect(Swift.String(counted["detail"]) == "3 of 9 functions can change executor")
+        #expect(Swift.Int(counted["neither"]) == 3)
+        let unread = Rule.Sweep.Checks.hops(name: "kit", sha: "1", status: 2, output: "", error: "no release object files\n")
+        #expect(Swift.String(unread["state"]) == "notrun")
+        #expect(Swift.String(unread["detail"]) == "no release object files")
+        let heads = ["a": "1", "b": "2", "c": "3"]
+        let dependencies = ["a": ["b"], "b": ["c"], "c": []]
+        let first = Rule.Sweep.Choice.Hops(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: .null, toolchain: "Xcode 27.2")
+        #expect(first.owed == ["a", "b", "c"])
+        let state = JSON.object([("hops", .object(first.keys.map { ($0.key, .string($0.value)) }))])
+        let same = Rule.Sweep.Choice.Hops(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2")
+        #expect(same.owed.isEmpty)
+        var moved = heads
+        moved["c"] = "4"
+        let below = Rule.Sweep.Choice.Hops(heads: moved, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2")
+        #expect(below.owed == ["a", "b", "c"])
+        let newer = Rule.Sweep.Choice.Hops(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.3")
+        #expect(newer.owed == ["a", "b", "c"])
+        moved = heads
+        moved["a"] = "5"
+        #expect(Rule.Sweep.Choice.Hops(heads: moved, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2").owed == ["a"])
+        let other = Rule.Sweep.Checks.hops(name: "kit", sha: "1", status: 0, output: #"{"package":"other","functions":1,"switches":0,"spawns":0,"unknown":0,"neither":1}"#, error: "")
+        #expect(Swift.String(other["state"]) == "notrun")
     }
 }

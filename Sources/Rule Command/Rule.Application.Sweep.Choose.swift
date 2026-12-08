@@ -16,6 +16,8 @@ extension Rule.Application.Sweep {
         public var relint: Swift.Bool
         public var unlinted: Swift.Bool
         public var checks: Swift.Bool
+        public var hops: Swift.Bool
+        public var toolchain: Swift.String
 
         public init(
             work: Swift.String = "work",
@@ -23,7 +25,9 @@ extension Rule.Application.Sweep {
             only: [Swift.String] = [],
             relint: Swift.Bool = false,
             unlinted: Swift.Bool = false,
-            checks: Swift.Bool = false
+            checks: Swift.Bool = false,
+            hops: Swift.Bool = false,
+            toolchain: Swift.String = ""
         ) {
             self.work = work
             self.linter = linter
@@ -31,6 +35,8 @@ extension Rule.Application.Sweep {
             self.relint = relint
             self.unlinted = unlinted
             self.checks = checks
+            self.hops = hops
+            self.toolchain = toolchain
         }
     }
 }
@@ -49,7 +55,10 @@ extension Rule.Application.Sweep.Choose {
                 outputs: moved=true|false, owed=<count>, started=<when the last sweep started>, record=<its record> and \
                 shards=[1, …]. With --checks it also writes <work>/checks.json, the shards of the two checks \
                 (allocations and validate) of every repository or of those --only names, and prints checks=[1, …]. \
-                The exit status is 0, or 2 when the work directory could not be read.
+                With --hops it also writes <work>/hops.json, the shards of the hop counts owed and the key of each \
+                ({"shards": [[names]], "keys": {name: key}}), and prints hops=[1, …]: a count is owed for a \
+                repository whose head, a dependency's head or --toolchain is not what its last count read, which \
+                the state keeps under hops; with --only, for those it names. The exit status is 0, or 2 when the work directory could not be read.
                 """
         )
     }
@@ -67,6 +76,8 @@ extension Rule.Application.Sweep.Choose {
             Command::Command.Flag(\.relint, name: .long(.literal("relint")), help: .init(abstract: "Lint every repository, also one whose head was linted."))
             Command::Command.Flag(\.unlinted, name: .long(.literal("without-lint")), help: .init(abstract: "Owe no lint."))
             Command::Command.Flag(\.checks, name: .long(.literal("checks")), help: .init(abstract: "Write the shards of the two checks, allocations and validate."))
+            Command::Command.Flag(\.hops, name: .long(.literal("hops")), help: .init(abstract: "Write the shards of the hop counts owed."))
+            Command::Command.Option(\.toolchain, name: .long(.literal("toolchain")), placeholder: "name", help: .init(abstract: "The toolchain the hop count builds with."))
         }
     }
 
@@ -76,10 +87,11 @@ extension Rule.Application.Sweep.Choose {
             var state: JSON = .null
             do { state = try Rule.Application.Sweep.read("\(work)/last.json") } catch {}
             let graph = "\(work)/graph.json"
-            let names =
+            let nodes =
                 File.System.Stat.exists(at: try Rule.Application.Compose.path(graph))
-                ? try Rule.Application.Sweep.graph(graph).map(\.name)
-                : heads.keys.sorted()
+                ? try Rule.Application.Sweep.graph(graph)
+                : []
+            let names = nodes.isEmpty ? heads.keys.sorted() : nodes.map(\.name)
             let choice = Rule::Rule.Sweep.Choice(
                 heads: heads,
                 names: unlinted ? [] : names,
@@ -99,6 +111,19 @@ extension Rule.Application.Sweep.Choose {
                 let json = JSON.object([("shards", .array(shards.map { .array($0.map(JSON.string)) }))])
                 try Rule.Application.Compose.write(json.serialize() + "\n", at: "\(work)/checks.json")
                 print("checks=[\(shards.indices.map { "\($0 + 1)" }.joined(separator: ","))]")
+            }
+            if hops {
+                let owed = Rule::Rule.Sweep.Choice.Hops(
+                    heads: heads,
+                    names: names,
+                    dependencies: Swift.Dictionary(nodes.map { ($0.name, $0.dependencies) }, uniquingKeysWith: { first, _ in first }),
+                    state: state,
+                    toolchain: toolchain,
+                    only: only
+                )
+                try Rule.Application.Compose.write(owed.json.serialize() + "\n", at: "\(work)/hops.json")
+                let count = Rule::Rule.Sweep.Choice.shards(owed.owed).count
+                print("hops=[\((0..<count).map { "\($0 + 1)" }.joined(separator: ","))]")
             }
         } catch {
             Console.Output.error("rule codes sweep choose: \(error)\n")
