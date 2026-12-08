@@ -64,6 +64,7 @@ extension Rule.Repository.Policy.Branch.Test {
         #expect(Rule.Repository.Coordinate.bundle(kind: "standard") == "standards")
         #expect(Rule.Repository.Coordinate.bundle(kind: "atom") == "primitives")
         #expect(Rule.Repository.Coordinate.bundle(kind: "composition") == "rule")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "house") == "product")
     }
 
     @Test
