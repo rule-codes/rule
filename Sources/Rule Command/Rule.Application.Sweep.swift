@@ -21,6 +21,7 @@ extension Rule.Application {
         case checks(Checks)
         case choose(Choose)
         case package(Package)
+        case harness(Harness)
     }
 }
 
@@ -93,6 +94,8 @@ extension Rule.Application.Sweep {
                         )
                         try client.checkout(detached: object, at: path)
                         try client.branch("main", at: object, in: path)
+                        // rule reads a checkout's repository from origin's URL.
+                        try client.remote("origin", url: "https://github.com/\(Rule.organization)/\(name)", at: path)
                     } catch {
                         throw .repository("\(error)")
                     }
@@ -151,7 +154,7 @@ extension Rule.Application.Sweep {
 extension Rule.Application.Sweep {
 
     public static var configuration: Command::Command.Configuration {
-        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, choose and package.")
+        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, choose, package and harness.")
     }
 
     public static var schema: Command::Command.Schema.Definition<Self> {
@@ -211,6 +214,12 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.package
                 )
+                Command::Command.Subcommand.Case(
+                    "harness",
+                    help: .init(abstract: "Change the repositories one part of a sweep tests with a tool, and keep each change only when it is proven."),
+                    initial: { .init() },
+                    map: Self.harness
+                )
             }
         }
     }
@@ -252,6 +261,10 @@ extension Rule.Application.Sweep {
         case .package(var command):
             try await command.run()
             self = .package(command)
+
+        case .harness(var command):
+            try await command.run()
+            self = .harness(command)
         }
     }
 }
