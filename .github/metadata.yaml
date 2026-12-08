@@ -3,4 +3,4 @@ description: "The rule.codes central CI planner and GitHub organization policy c
 homepage: "https://rule.codes"
 readme:
   family: E
-layer: control
+class: control
