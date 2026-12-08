@@ -1,6 +1,6 @@
 name: Release
 
-# rule for Linux, built from each push to main and kept as one asset of the release `build`, so that a session
+# rule for Linux and for Windows, built from each push to main and kept as assets of the release `build`, so that a session
 # without a built rule downloads it:
 #   https://github.com/rule-codes/rule/releases/download/build/rule-linux-x86_64
 # The release's notes name the commit it was built from. The build is the sweep's own (rule-codes/.github,
@@ -67,3 +67,34 @@ jobs:
             gh release create build --title "rule, built from main" --notes "$notes"
           fi
           gh release upload build "$RUNNER_TEMP/out/rule-linux-x86_64" --clobber
+
+  # rule for Windows, for the Windows sweep (rule-codes/.github, sweep-daily.yml), which runs it on the same
+  # toolchain: the standard library comes from the toolchain installed there. rule#48.
+  windows:
+    if: ${{ !github.event.repository.private }}
+    name: rule for Windows
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: SwiftyLab/setup-swift@38f54a76b70d989321de9dc7c840618c08cf56e9 # v1.14.0
+        with:
+          swift-version: "6.4"
+          cache-snapshot: false
+      # A short build folder keeps Windows paths under their limit; the native build system keeps each link's
+      # command under Windows' length (rule-codes/.github#498).
+      - name: Build rule
+        run: |
+          git config --global core.longpaths true
+          swift --version
+          swift build -c release --product rule --build-system native --scratch-path C:/b
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$(swift build -c release --build-system native --scratch-path C:/b --show-bin-path)/rule.exe" "$RUNNER_TEMP/out/rule-windows-x86_64.exe"
+          "$RUNNER_TEMP/out/rule-windows-x86_64.exe" codes sweep --help
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload build "$RUNNER_TEMP/out/rule-windows-x86_64.exe" --clobber
