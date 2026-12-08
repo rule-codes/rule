@@ -24,7 +24,7 @@ internal func architectureClaims(
 ) -> Swift::Bool {
     let name = Package.Name(_unchecked: repository.name)
     if Package.Concept(type: declaration.path) == manifestConcept(of: name) { return true }
-    if extendsStandard, repository.layer == .compositions,
+    if extendsStandard, repository.kind == .composition,
         (1..<declaration.path.count).contains(where: { end in
             Package.Concept(type: declaration.path[..<end]) == manifestConcept(of: name)
         })
@@ -71,7 +71,7 @@ internal func architectureClaimedPathOwnerControls(
     let words = architectureClaimWords(of: Package.Name(_unchecked: name))
     let owner = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
     let target = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
-    guard let repository, (repository.layer ?? .control) != .control else {
+    guard let repository, (repository.kind ?? .control) != .control else {
         return [
             .init(
                 id: "claimed path owner outside the layers",

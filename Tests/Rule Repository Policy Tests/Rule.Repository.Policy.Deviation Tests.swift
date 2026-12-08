@@ -28,17 +28,23 @@ extension Rule.Repository.Policy.Deviation {
 }
 
 extension Rule.Repository.Policy.Deviation.Test {
-    @Test func `a repository states its own layer`() {
+    @Test func `a repository states what it is with class`() {
         let deviation = Rule.Repository.Policy.Deviation(
             metadata: """
                 description: "Buffers."
-                layer: molecules
+                class: atom
                 readme:
                   family: A
                 """
         )
-        #expect(deviation.layer == "molecules")
-        #expect(Rule.Layer(name: deviation.layer) == .molecules)
+        #expect(deviation.kind == "atom")
+        #expect(Rule.Kind(name: deviation.kind) == .atom)
+    }
+
+    @Test func `a repository that still states only the retired layer reads as its class`() {
+        #expect(Rule.Repository.Policy.Deviation(metadata: "layer: molecules\n").kind == "atom")
+        #expect(Rule.Repository.Policy.Deviation(metadata: "layer: standards\n").kind == "standard")
+        #expect(Rule.Repository.Policy.Deviation(metadata: "class: extensions\nlayer: atoms\n").kind == "extensions")
     }
 
     @Test func `a repository states its ci, and a comment after it is not read`() {
@@ -46,10 +52,10 @@ extension Rule.Repository.Policy.Deviation.Test {
         #expect(deviation.ci == "per-issue")
     }
 
-    @Test func `an absent layer reads as empty and names no layer`() {
+    @Test func `an absent class reads as empty and names no kind`() {
         let deviation = Rule.Repository.Policy.Deviation(metadata: "platforms: linux\n")
-        #expect(deviation.layer.isEmpty)
-        #expect(Rule.Layer(name: deviation.layer) == nil)
+        #expect(deviation.kind.isEmpty)
+        #expect(Rule.Kind(name: deviation.kind) == nil)
     }
 }
 
@@ -57,8 +63,10 @@ extension Rule.Repository.Policy.Deviation.Test {
     @Test func `a product lints under the product bundle`() {
         let deviation = Rule.Repository.Policy.Deviation(metadata: "class: product\n")
         #expect(deviation.kind == "product")
-        #expect(Rule.Repository.Coordinate.bundle(of: nil, layer: nil, kind: deviation.kind) == "product")
-        #expect(Rule.Repository.Coordinate.bundle(of: nil, layer: nil) == "rule")
+        #expect(Rule.Repository.Coordinate.bundle(kind: deviation.kind) == "product")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "") == "rule")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "atom") == "primitives")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "standard") == "standards")
     }
 }
 
@@ -70,6 +78,6 @@ extension Rule.Repository.Policy.Deviation.Test {
     }
 
     @Test func `a repository that states no visibility is published`() {
-        #expect(Rule.Repository.Policy.Deviation(metadata: "layer: molecules\n").published)
+        #expect(Rule.Repository.Policy.Deviation(metadata: "class: atom\n").published)
     }
 }

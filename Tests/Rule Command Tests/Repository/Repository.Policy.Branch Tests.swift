@@ -14,8 +14,6 @@ extension Rule.Repository.Policy.Branch {
             #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.description == "rule-codes/buffer")
             #expect(Rule.Repository.Coordinate(.init(owner: "swift-atoms", name: "swift-bool")) == nil)
             #expect(Rule.Repository.Coordinate(.init(owner: "apple", name: "swift-syntax")) == nil)
-            #expect(Rule.Repository.Coordinate.bundle(of: nil, layer: nil) == "rule")
-            #expect(Rule.Repository.Coordinate.bundle(of: .init(owner: "swift-ietf", name: "swift-rfc-3986"), layer: .standards) == "rule")
         }
 
         @Test
@@ -74,29 +72,30 @@ extension Rule.Repository.Policy.Branch {
 
 extension Rule.Repository.Policy.Branch.Test {
     @Test
-    func `a repository in rule-codes lints under the layer it states`() {
-        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"), layer: .molecules)?.layer == .molecules)
-        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"), layer: .molecules)?.bundle == "primitives")
-        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "ietf-rfc-3986"), layer: .standards)?.bundle == "standards")
-        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "json"), layer: .compositions)?.bundle == "rule")
-        #expect(Rule.Repository.Coordinate.bundle(of: .init(owner: "rule-codes", name: "ietf-rfc-3986"), layer: .standards) == "standards")
-        #expect(Rule.Repository.Coordinate.bundle(of: .init(owner: "rule-codes", name: "byte"), layer: .atoms) == "primitives")
-        #expect(Rule.Repository.Coordinate.bundle(of: .init(owner: "coenttb", name: "example"), layer: .atoms) == "rule")
+    func `a repository lints under the kind it states, in any organization`() {
+        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"), kind: .atom)?.kind == .atom)
+        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"), kind: .atom)?.bundle == "primitives")
+        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "ietf-rfc-3986"), kind: .standard)?.bundle == "standards")
+        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "json"), kind: .composition)?.bundle == "rule")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "standard") == "standards")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "atom") == "primitives")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "composition") == "rule")
     }
 
     @Test
-    func `a repository in rule-codes that states no layer has none`() {
-        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.layer == nil)
+    func `a repository that states no library kind has none`() {
+        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.kind == nil)
         #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.bundle == "rule")
-        #expect(Rule.Repository.Coordinate.bundle(of: .init(owner: "rule-codes", name: "ietf-rfc-3986"), layer: nil) == "rule")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "") == "rule")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "host") == "rule")
     }
 
     @Test
-    func `every layer reads back from its name`() {
-        for layer in Rule.Layer.allCases {
-            #expect(Rule.Layer(name: layer.name) == layer)
+    func `every kind reads back from its name`() {
+        for kind in Rule.Kind.allCases {
+            #expect(Rule.Kind(name: kind.name) == kind)
         }
-        #expect(Rule.Layer(name: "primitives") == nil)
-        #expect(Rule.Layer(name: "") == nil)
+        #expect(Rule.Kind(name: "primitives") == nil)
+        #expect(Rule.Kind(name: "") == nil)
     }
 }

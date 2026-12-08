@@ -347,10 +347,10 @@ extension `Rule.Composition Tests`.Test.Unit {
     @Test func `a plan splits by layer group and holds each tested repository's closure`() {
         typealias Node = Rule.Composition.Plan.Node
         let nodes: [Node] = [
-            .init(name: "c", layer: .standards, files: 100, dependencies: ["a", "outside"]),
-            .init(name: "a", layer: .atoms, files: 10, dependencies: []),
-            .init(name: "b", layer: .molecules, files: 10, dependencies: ["a"]),
-            .init(name: "d", layer: nil, files: 5, dependencies: []),
+            .init(name: "c", kind: .standard, files: 100, dependencies: ["a", "outside"]),
+            .init(name: "a", kind: .atom, files: 10, dependencies: []),
+            .init(name: "b", kind: .atom, files: 10, dependencies: ["a"]),
+            .init(name: "d", kind: nil, files: 5, dependencies: []),
         ]
         let plan = Rule.Composition.Plan(nodes: nodes, budget: 40, prefix: "linux")
         #expect(
@@ -370,8 +370,8 @@ extension `Rule.Composition Tests`.Test.Unit {
 
     @Test func `two repositories that together pass the budget go in two parts`() {
         let nodes: [Rule.Composition.Plan.Node] = [
-            .init(name: "e", layer: .atoms, files: 20, dependencies: []),
-            .init(name: "f", layer: .atoms, files: 20, dependencies: []),
+            .init(name: "e", kind: .atom, files: 20, dependencies: []),
+            .init(name: "f", kind: .atom, files: 20, dependencies: []),
         ]
         let plan = Rule.Composition.Plan(nodes: nodes, budget: 40, prefix: "p")
         #expect(plan.parts.map(\.tested) == [["e"], ["f"]])

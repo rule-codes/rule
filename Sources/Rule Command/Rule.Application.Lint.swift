@@ -149,9 +149,8 @@ extension Rule.Application.Lint {
         do throws(Git.Client.Error) { deviation = try Self.deviation(at: root, using: git) } catch {
             throw .repository("cannot find the top of the Git checkout at \(root): \(error)")
         }
-        let stated = Rule::Rule.Layer(name: deviation.layer)
         let bundle = try Rule::Rule.Source.Application.bundle(
-            Rule::Rule.Repository.Coordinate.bundle(of: repository, layer: stated, kind: deviation.kind)
+            Rule::Rule.Repository.Coordinate.bundle(kind: deviation.kind)
         )
         let identity = "\(repository)@\(revision)"
         let tools = Rule::Rule.Source.Application.tools(

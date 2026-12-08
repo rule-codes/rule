@@ -9,10 +9,8 @@ extension Rule.Repository.Policy {
         /// `timeout-minutes:` as written; empty when absent. Validated by
         /// `Rule.CI.Timeout` when the plan reads it.
         public let timeout: Swift.String
-        /// `layer:` as written; empty when absent. A repository in rule-codes states its layer here; one in another
-        /// Rule organization may, and the stated layer comes before its organization's.
-        public let layer: Swift.String
-        /// `class:` as written; empty when absent. A product states `class: product`.
+        /// `class:` as written; empty when absent: what the repository is (`atom`, `standard`, `composition`,
+        /// `extensions`, `control`, `product`, `host`, `house`, `film`, `fork`).
         public let kind: Swift.String
         /// `visibility:` as written; empty when absent. A repository that is not public states `visibility: private`,
         /// and the licence rules read nothing there (rule-codes/rule#47).
@@ -25,7 +23,6 @@ extension Rule.Repository.Policy {
             platforms: Swift.String = "",
             embeddedTarget: Swift.String = "",
             timeout: Swift.String = "",
-            layer: Swift.String = "",
             kind: Swift.String = "",
             visibility: Swift.String = "",
             ci: Swift.String = ""
@@ -33,7 +30,6 @@ extension Rule.Repository.Policy {
             self.platforms = platforms
             self.embeddedTarget = embeddedTarget
             self.timeout = timeout
-            self.layer = layer
             self.kind = kind
             self.visibility = visibility
             self.ci = ci
@@ -65,8 +61,7 @@ extension Rule.Repository.Policy.Deviation {
             platforms: values["platforms"] ?? "",
             embeddedTarget: values["embedded-target"] ?? "",
             timeout: values["timeout-minutes"] ?? "",
-            layer: values["layer"] ?? "",
-            kind: values["class"] ?? "",
+            kind: values["class"] ?? Rule.Kind.stated(layer: values["layer"] ?? ""),
             visibility: values["visibility"] ?? "",
             ci: values["ci"] ?? ""
         )

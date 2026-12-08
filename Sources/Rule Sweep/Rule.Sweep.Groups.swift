@@ -85,7 +85,7 @@ extension Rule.Sweep {
                 .init(
                     name: package.node.name,
                     detail: package.node.runs(on: platform)
-                        ? "Embedded applies to the atoms and to a package whose .github/metadata.yaml names it; this one is of the \(package.node.layer?.name ?? "no") layer and names it nowhere"
+                        ? "Embedded applies to the atoms and to a package whose .github/metadata.yaml names it; this one states class \(package.node.kind?.name ?? "none") and names it nowhere"
                         : "its .github/metadata.yaml names platforms without \(platform): \(package.node.platforms.joined(separator: ", "))"
                 )
             }
@@ -121,6 +121,6 @@ extension Rule.Sweep.Groups {
     static func applies(_ node: Rule.Composition.Plan.Node, on platform: Swift.String) -> Swift.Bool {
         guard node.runs(on: platform) else { return false }
         guard platform == "embedded" else { return true }
-        return node.layer == .atoms || !node.target.isEmpty || node.platforms.contains("embedded")
+        return node.kind == .atom || !node.target.isEmpty || node.platforms.contains("embedded")
     }
 }

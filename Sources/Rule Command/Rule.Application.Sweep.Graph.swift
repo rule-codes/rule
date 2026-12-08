@@ -27,7 +27,7 @@ extension Rule.Application.Sweep.Graph {
             name: "graph",
             abstract: "Print the graph of the fetched fleet as JSON.",
             discussion: """
-                For each checkout in --fleet that has a Package.swift, by name: its commit from --heads, its layer, \
+                For each checkout in --fleet that has a Package.swift, by name: its commit from --heads, its class, \
                 platforms and Embedded target from its .github/metadata.yaml (no platforms is every platform), its \
                 Swift files under Sources and Tests, and the repositories of the fleet its manifests name. The exit \
                 status is 0, or 2 when the fleet or the heads could not be read.
@@ -110,7 +110,7 @@ extension Rule.Application.Sweep.Graph {
         named.remove(name)
         return .init(
             name: name,
-            layer: Rule::Rule.Layer(name: metadata.layer),
+            kind: Rule::Rule.Kind(name: metadata.kind),
             files: try swiftFiles(in: root),
             dependencies: named.sorted(),
             sha: sha,

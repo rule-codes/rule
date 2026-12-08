@@ -13,7 +13,7 @@ extension Lint.Rule {
             default: .warning,
             controls: architectureTopLevelTypeOwnerControls(in: repository),
             observe: { source, severity in
-                guard let repository, (repository.layer ?? .control) != .control,
+                guard let repository, (repository.kind ?? .control) != .control,
                     let target = manifestSourceTarget(ofPath: source.file.name.path),
                     !target.hasSuffix("Test Support"),
                     !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
@@ -41,7 +41,7 @@ private func architectureTopLevelTypeOwnerControls(
     let words = architectureClaimWords(of: Package.Name(_unchecked: name))
     let owner = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
     let target = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
-    guard let repository, (repository.layer ?? .control) != .control else {
+    guard let repository, (repository.kind ?? .control) != .control else {
         return [
             .init(
                 id: "top level type owner outside the layers",

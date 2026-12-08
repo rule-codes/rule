@@ -4,22 +4,21 @@ extension Rule.Repository {
     /// A repository of rule-codes.
     public struct Coordinate: Swift.Hashable, Swift.Sendable {
         public let name: Swift.String
-        /// The layer the repository states with `layer:` in its own `.github/metadata.yaml`, or `nil` when it states
-        /// none.
-        public let layer: Rule.Layer?
+        /// What the repository is, as it states it with `class:` in its own `.github/metadata.yaml`, or `nil` when
+        /// it states no library kind.
+        public let kind: Rule.Kind?
 
-        public init(name: Swift.String, layer: Rule.Layer? = nil) {
+        public init(name: Swift.String, kind: Rule.Kind? = nil) {
             self.name = name
-            self.layer = layer
+            self.kind = kind
         }
 
-        /// The repository `repository` names when it states `layer` in its own `.github/metadata.yaml`, or `nil` when
-        /// it is outside rule-codes.
-        public init?(_ repository: GitHub::GitHub.Repository.Slug, layer: Rule.Layer? = nil) {
+        /// The repository `repository` names, of kind `kind`, or `nil` when it is outside rule-codes.
+        public init?(_ repository: GitHub::GitHub.Repository.Slug, kind: Rule.Kind? = nil) {
             let components = repository.description.split(separator: "/", omittingEmptySubsequences: false)
             guard components.count == 2, !components[1].isEmpty, components[0] == Rule.organization
             else { return nil }
-            self.init(name: Swift.String(components[1]), layer: layer)
+            self.init(name: Swift.String(components[1]), kind: kind)
         }
     }
 }
@@ -29,18 +28,13 @@ extension Rule.Repository.Coordinate {
 
     public var description: Swift.String { "\(Rule.organization)/\(name)" }
 
-    /// The lint bundle the repository lints under: its layer's, and `rule` when it states none.
-    public var bundle: Swift.String { layer?.bundle ?? "rule" }
+    /// The lint bundle the repository lints under: its kind's, and `rule` when it states none.
+    public var bundle: Swift.String { kind?.bundle ?? "rule" }
 
-    /// The lint bundle `repository` lints under when it states `layer` in its own `.github/metadata.yaml`: a
-    /// repository outside rule-codes, or none named, is `rule`. A repository that states `class: product` lints
-    /// under `product`, in any organization.
-    public static func bundle(
-        of repository: GitHub::GitHub.Repository.Slug?,
-        layer: Rule.Layer?,
-        kind: Swift.String = ""
-    ) -> Swift.String {
+    /// The lint bundle of a repository that states `kind` with `class:`, in any organization: `product` for a
+    /// product, the library kind's bundle for a library, and `rule` otherwise.
+    public static func bundle(kind: Swift.String) -> Swift.String {
         if kind == "product" { return "product" }
-        return repository.flatMap { Self($0, layer: layer) }?.bundle ?? "rule"
+        return Rule.Kind(name: kind)?.bundle ?? "rule"
     }
 }

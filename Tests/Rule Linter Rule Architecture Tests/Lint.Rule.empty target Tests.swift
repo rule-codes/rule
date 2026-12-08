@@ -139,20 +139,20 @@ extension `Lint.Rule Tests`.`duplicate type path Tests`.Unit {
 }
 
 extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
-    static let atoms = Rule.Repository.Coordinate(name: "owner", layer: .atoms)
+    static let atoms = Rule.Repository.Coordinate(name: "owner", kind: .atom)
 
     @Test
     func `controls hold in each layer`() {
         let repositories: [Rule.Repository.Coordinate] = [
             Self.atoms,
-            .init(name: "buffer-ring", layer: .molecules),
-            .init(name: "ietf-rfc-3986", layer: .standards),
-            .init(name: "iso-9945", layer: .standards),
-            .init(name: "github-standard", layer: .standards),
-            .init(name: "yaml-org-yaml", layer: .standards),
-            .init(name: "ogp-me-open-graph", layer: .standards),
-            .init(name: "zebra", layer: .compositions),
-            .init(name: "rule", layer: .control),
+            .init(name: "buffer-ring", kind: .atom),
+            .init(name: "ietf-rfc-3986", kind: .standard),
+            .init(name: "iso-9945", kind: .standard),
+            .init(name: "github-standard", kind: .standard),
+            .init(name: "yaml-org-yaml", kind: .standard),
+            .init(name: "ogp-me-open-graph", kind: .standard),
+            .init(name: "zebra", kind: .composition),
+            .init(name: "rule", kind: .control),
         ]
         for repository in repositories {
             for outcome in Lint.Rule.`claimed path owner`(in: repository).outcomes() {
@@ -169,7 +169,7 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
             "Sources/Owners/B.swift": "extension Owner {\n    public struct Value {}\n}",
         ])
         let rule = Lint.Rule.`claimed path owner`(
-            in: .init(name: "owners", layer: .atoms)
+            in: .init(name: "owners", kind: .atom)
         )
         let first = rule.observe(fixture.parsed("Sources/Owners/A.swift"), .warning).findings
         #expect(first.count == 1)
@@ -187,9 +187,9 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
 extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
     @Test
     func `an authority's namespace is owned only by the package named for it, and compositions are judged`() {
-        let authority = Rule.Repository.Coordinate(name: "ietf", layer: .standards)
-        let standard = Rule.Repository.Coordinate(name: "github-standard", layer: .standards)
-        let composition = Rule.Repository.Coordinate(name: "json", layer: .compositions)
+        let authority = Rule.Repository.Coordinate(name: "ietf", kind: .standard)
+        let standard = Rule.Repository.Coordinate(name: "github-standard", kind: .standard)
+        let composition = Rule.Repository.Coordinate(name: "json", kind: .composition)
         let file = "/workspace/repo/Sources/Owner/Owner.swift"
         #expect(
             Lint.Rule.`top level type owner`(in: authority)
@@ -212,7 +212,7 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
 
     @Test
     func `a top-level typealias at another package's path is found, and one of the package's own type is not`() {
-        let space = Rule.Repository.Coordinate(name: "space", layer: .compositions)
+        let space = Rule.Repository.Coordinate(name: "space", kind: .composition)
         let file = "/workspace/space/Sources/Space/Space.swift"
         let rule = Lint.Rule.`top level type owner`(in: space)
         let found = rule.observe(
@@ -231,7 +231,7 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
 
     @Test
     func `a top-level typealias of the package's nested protocol is allowed under its -able name`() {
-        let initialization = Rule.Repository.Coordinate(name: "initialization", layer: .atoms)
+        let initialization = Rule.Repository.Coordinate(name: "initialization", kind: .atom)
         let file = "/workspace/initialization/Sources/Initialization/Initiable.swift"
         let rule = Lint.Rule.`top level type owner`(in: initialization)
         let allowed = "public typealias Initiable = Initialization.`Protocol`"
@@ -247,7 +247,7 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
 
     @Test
     func `a package named for a publisher's domain declares the publisher's namespace`() {
-        let vendor = Rule.Repository.Coordinate(name: "openai-com-chat-completions", layer: .standards)
+        let vendor = Rule.Repository.Coordinate(name: "openai-com-chat-completions", kind: .standard)
         let file = "/workspace/openai-com-chat-completions/Sources/OpenAI Chat Completions/OpenAI.swift"
         let rule = Lint.Rule.`top level type owner`(in: vendor)
         #expect(rule.observe(Lint.Source.parsed(from: "public enum OpenAI {}", file: file), .warning).findings.isEmpty)
@@ -262,30 +262,30 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
     @Test
     func `a name claims its path at the layer the repository states`() {
         let cases: [(Rule.Repository.Coordinate, Swift::String, Swift::Bool)] = [
-            (.init(name: "buffer-ring", layer: .molecules), "extension Buffer {\n    public struct Ring {}\n}", true),
-            (.init(name: "ietf-rfc-3986", layer: .standards), "extension IETF.RFC {\n    public enum `3986` {}\n}", true),
-            (.init(name: "iso-9945", layer: .standards), "extension ISO {\n    public enum `9945` {}\n}", true),
-            (.init(name: "rfc-3986", layer: .standards), "extension IETF.RFC {\n    public enum `3986` {}\n}", false),
-            (.init(name: "github-standard", layer: .standards), "public enum GitHub {}", false),
+            (.init(name: "buffer-ring", kind: .atom), "extension Buffer {\n    public struct Ring {}\n}", true),
+            (.init(name: "ietf-rfc-3986", kind: .standard), "extension IETF.RFC {\n    public enum `3986` {}\n}", true),
+            (.init(name: "iso-9945", kind: .standard), "extension ISO {\n    public enum `9945` {}\n}", true),
+            (.init(name: "rfc-3986", kind: .standard), "extension IETF.RFC {\n    public enum `3986` {}\n}", false),
+            (.init(name: "github-standard", kind: .standard), "public enum GitHub {}", false),
             (
-                .init(name: "openai-com-chat-completions", layer: .standards),
+                .init(name: "openai-com-chat-completions", kind: .standard),
                 "extension OpenAI.Chat {\n    public enum Completions {}\n}", true
             ),
-            (.init(name: "lettermint-co-api", layer: .standards), "extension Lettermint {\n    public enum API {}\n}", true),
-            (.init(name: "openai-com-chat-completions", layer: .standards), "public enum Zebra {}", false),
-            (.init(name: "yaml-org-yaml", layer: .standards), "public enum YAML {}", true),
-            (.init(name: "jsonfeed-org-json-feed", layer: .standards), "public enum JSONFeed {}", true),
-            (.init(name: "jsonfeed-org-json-feed", layer: .standards), "extension Jsonfeed {\n    public enum JSONFeed {}\n}", false),
-            (.init(name: "msgpack-org-messagepack", layer: .standards), "public enum Msgpack {}", false),
-            (.init(name: "msgpack-org-messagepack", layer: .standards), "extension Msgpack {\n    public enum MessagePack {}\n}", true),
-            (.init(name: "ogp-me-open-graph", layer: .standards), "extension Ogp {\n    public enum OpenGraph {}\n}", true),
-            (.init(name: "ogp-me-open-graph", layer: .standards), "public enum Ogp {}", false),
-            (.init(name: "fips-180-4", layer: .standards), "extension NIST.FIPS.`180` {\n    public enum `4` {}\n}", false),
-            (.init(name: "nist-fips-180-4", layer: .standards), "extension NIST.FIPS.`180` {\n    public enum `4` {}\n}", true),
-            (.init(name: "intel-sdm", layer: .standards), "extension CPU {\n    public enum X86 {}\n}", false),
-            (.init(name: "lettermint-co-api", layer: .standards), "public enum Lettermint {}", false),
-            (.init(name: "uri", layer: .compositions), "extension URI {\n    public struct Parser {}\n}", false),
-            (.init(name: "processes", layer: .atoms), "public enum Process {}", false),
+            (.init(name: "lettermint-co-api", kind: .standard), "extension Lettermint {\n    public enum API {}\n}", true),
+            (.init(name: "openai-com-chat-completions", kind: .standard), "public enum Zebra {}", false),
+            (.init(name: "yaml-org-yaml", kind: .standard), "public enum YAML {}", true),
+            (.init(name: "jsonfeed-org-json-feed", kind: .standard), "public enum JSONFeed {}", true),
+            (.init(name: "jsonfeed-org-json-feed", kind: .standard), "extension Jsonfeed {\n    public enum JSONFeed {}\n}", false),
+            (.init(name: "msgpack-org-messagepack", kind: .standard), "public enum Msgpack {}", false),
+            (.init(name: "msgpack-org-messagepack", kind: .standard), "extension Msgpack {\n    public enum MessagePack {}\n}", true),
+            (.init(name: "ogp-me-open-graph", kind: .standard), "extension Ogp {\n    public enum OpenGraph {}\n}", true),
+            (.init(name: "ogp-me-open-graph", kind: .standard), "public enum Ogp {}", false),
+            (.init(name: "fips-180-4", kind: .standard), "extension NIST.FIPS.`180` {\n    public enum `4` {}\n}", false),
+            (.init(name: "nist-fips-180-4", kind: .standard), "extension NIST.FIPS.`180` {\n    public enum `4` {}\n}", true),
+            (.init(name: "intel-sdm", kind: .standard), "extension CPU {\n    public enum X86 {}\n}", false),
+            (.init(name: "lettermint-co-api", kind: .standard), "public enum Lettermint {}", false),
+            (.init(name: "uri", kind: .composition), "extension URI {\n    public struct Parser {}\n}", false),
+            (.init(name: "processes", kind: .atom), "public enum Process {}", false),
         ]
         for (repository, source, claims) in cases {
             let observation = Lint.Rule.`claimed path owner`(in: repository).observe(
@@ -313,8 +313,8 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
 extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
     @Test
     func `a package named for a root's agent noun owns that root and claims the rest of its name under it`() {
-        let linterRule = Rule.Repository.Coordinate(name: "linter-rule", layer: .compositions)
-        let other = Rule.Repository.Coordinate(name: "fixture-rule", layer: .compositions)
+        let linterRule = Rule.Repository.Coordinate(name: "linter-rule", kind: .composition)
+        let other = Rule.Repository.Coordinate(name: "fixture-rule", kind: .composition)
         let file = "/workspace/linter-rule/Sources/Linter Rule/Lint.Scope.swift"
         let nested = Lint.Source.parsed(from: "extension Lint.Rule {\n    public enum Package {}\n}", file: file)
         let beside = Lint.Source.parsed(from: "extension Lint {\n    public enum Scope {}\n}", file: file)
@@ -332,9 +332,9 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
 extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
     @Test
     func `a composition named for a publisher or document extends that namespace and claims what it declares there`() {
-        let html = Rule.Repository.Coordinate(name: "html", layer: .compositions)
-        let lettermint = Rule.Repository.Coordinate(name: "lettermint", layer: .compositions)
-        let standard = Rule.Repository.Coordinate(name: "html", layer: .standards)
+        let html = Rule.Repository.Coordinate(name: "html", kind: .composition)
+        let lettermint = Rule.Repository.Coordinate(name: "lettermint", kind: .composition)
+        let standard = Rule.Repository.Coordinate(name: "html", kind: .standard)
         let file = "/workspace/html/Sources/HTML/WHATWG.HTML.Anchor.swift"
         let layer = Lint.Source.parsed(from: "extension WHATWG.HTML {\n    public struct Anchor {}\n}", file: file)
         let sender = Lint.Source.parsed(
@@ -350,7 +350,7 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
             from: "extension URI {\n    public struct Parser {}\n}",
             file: "/workspace/uri/Sources/URI/URI.Parser.swift"
         )
-        let uri = Rule.Repository.Coordinate(name: "uri", layer: .compositions)
+        let uri = Rule.Repository.Coordinate(name: "uri", kind: .composition)
         #expect(Lint.Rule.`claimed path owner`(in: uri).observe(concept, .warning).findings.count == 1)
         let elsewhere = Lint.Source.parsed(from: "extension WHATWG.DOM {\n    public struct Node {}\n}", file: file)
         #expect(!Lint.Rule.`cross package type splice`(in: html).observe(elsewhere, .warning).findings.isEmpty)

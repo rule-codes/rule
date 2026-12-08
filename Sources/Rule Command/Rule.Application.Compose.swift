@@ -466,7 +466,7 @@ extension Rule.Application.Compose {
             nodes.append(
                 .init(
                     name: "\(member.name)",
-                    layer: Rule::Rule.Layer(name: Rule::Rule.Repository.Policy.Deviation.read(root: "\(member.checkout.path)").layer),
+                    kind: Rule::Rule.Kind(name: Rule::Rule.Repository.Policy.Deviation.read(root: "\(member.checkout.path)").kind),
                     files: files,
                     dependencies: member.dependencies.filter(names.contains).sorted()
                 )

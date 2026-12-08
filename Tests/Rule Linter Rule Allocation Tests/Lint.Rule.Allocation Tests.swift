@@ -46,13 +46,13 @@ extension `Lint.Rule Tests`.`allocation Tests` {
         )
     }
 
-    static let standards = Rule.Repository.Coordinate(name: "fips-180-4", layer: .standards)
+    static let standards = Rule.Repository.Coordinate(name: "fips-180-4", kind: .standard)
 }
 
 extension `Lint.Rule Tests`.`allocation Tests`.Unit {
-    @Test(arguments: [Rule.Layer.atoms, .molecules, .standards, .compositions])
-    func `every control holds in a library layer`(layer: Rule.Layer) {
-        let repository = Rule.Repository.Coordinate(name: "kernel", layer: layer)
+    @Test(arguments: [Rule.Kind.atom, .standard, .composition, .extensions])
+    func `every control holds for every library kind`(kind: Rule.Kind) {
+        let repository = Rule.Repository.Coordinate(name: "kernel", kind: kind)
         for rule in `Lint.Rule Tests`.`allocation Tests`.rules(in: repository) {
             for control in rule.controls {
                 let observation = `Lint.Rule Tests`.`allocation Tests`.observe(rule, control)
@@ -84,9 +84,9 @@ extension `Lint.Rule Tests`.`allocation Tests`.Unit {
 }
 
 extension `Lint.Rule Tests`.`allocation Tests`.`Edge Case` {
-    @Test(arguments: [Rule.Layer.control, nil])
-    func `tools and repositories without a layer are not judged`(layer: Rule.Layer?) {
-        let repository = Rule.Repository.Coordinate(name: "rule", layer: layer)
+    @Test(arguments: [Rule.Kind.control, nil])
+    func `tools and repositories without a library kind are not judged`(kind: Rule.Kind?) {
+        let repository = Rule.Repository.Coordinate(name: "rule", kind: kind)
         for rule in `Lint.Rule Tests`.`allocation Tests`.rules(in: repository) {
             let observation = `Lint.Rule Tests`.`allocation Tests`.observe(
                 rule,

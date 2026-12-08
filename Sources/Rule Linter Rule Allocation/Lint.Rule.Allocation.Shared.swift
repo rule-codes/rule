@@ -3,10 +3,10 @@ internal import Rule
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
-/// The allocation rules judge the code of atoms, molecules, standards and compositions, in the `Sources` of a
+/// The allocation rules judge the code of every library kind (atom, standard, composition, extensions), in the `Sources` of a
 /// library target. Tools (`control`), tests, benchmarks and macro targets run at build or test time, where an
 /// allocation does not matter (Coen, 5 December 2026, on rule-codes/Issues#106; scope recorded on rule-codes/rule#44).
-internal let allocationLayers: Swift::Set<Rule::Rule.Layer> = [.atoms, .molecules, .standards, .compositions]
+internal let allocationKinds: Swift::Set<Rule::Rule.Kind> = [.atom, .standard, .composition, .extensions]
 
 /// The modules only a macro implementation imports.
 internal let allocationMacroModules: Swift::Set<Swift::String> = [
@@ -18,7 +18,7 @@ internal func allocationApplies(
     to source: borrowing Lint.Source.Parsed,
     in repository: Rule::Rule.Repository.Coordinate?
 ) -> Swift::Bool {
-    guard let layer = repository?.layer, allocationLayers.contains(layer),
+    guard let kind = repository?.kind, allocationKinds.contains(kind),
         let target = manifestSourceTarget(ofPath: source.file.name.path)
     else { return false }
     return !allocationIsMacroTarget(target, source: source)
@@ -58,7 +58,7 @@ extension Lint.Rule {
     ) -> Lint.Rule {
         let root = "/workspace/\(repository?.name ?? "swift-package")"
         let scoped: [Lint.Rule.Control]
-        if let layer = repository?.layer, allocationLayers.contains(layer) {
+        if let kind = repository?.kind, allocationKinds.contains(kind) {
             scoped =
                 controls(root) + [
                     .init(

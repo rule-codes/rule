@@ -14,7 +14,7 @@ extension Lint.Rule {
             default: .warning,
             controls: platformLibcImportControls(in: repository),
             observe: { source, severity in
-                guard repository?.layer == .compositions,
+                guard repository?.kind == .composition,
                     let target = manifestSourceTarget(ofPath: source.file.name.path),
                     !target.hasSuffix("Shims")
                 else {
@@ -36,7 +36,7 @@ private func platformLibcImportControls(
     in repository: Rule::Rule.Repository.Coordinate?
 ) -> [Lint.Rule.Control] {
     let root = "/workspace/\(repository?.name ?? "swift-package")"
-    guard repository?.layer == .compositions else {
+    guard repository?.kind == .composition else {
         return [
             .init(
                 id: "libc import in composition outside compositions",

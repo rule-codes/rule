@@ -10,11 +10,11 @@ import Testing
 
     @Test func `the groups build the costliest package first, each in the lightest group, and except other platforms`() {
         let nodes: [Node] = [
-            .init(name: "a", layer: .atoms, files: 30, dependencies: []),
-            .init(name: "b", layer: .atoms, files: 10, dependencies: ["a"]),
-            .init(name: "c", layer: .atoms, files: 20, dependencies: []),
-            .init(name: "d", layer: .standards, files: 5, dependencies: [], platforms: ["linux", "macos"]),
-            .init(name: "e", layer: .standards, files: 5, dependencies: ["d"]),
+            .init(name: "a", kind: .atom, files: 30, dependencies: []),
+            .init(name: "b", kind: .atom, files: 10, dependencies: ["a"]),
+            .init(name: "c", kind: .atom, files: 20, dependencies: []),
+            .init(name: "d", kind: .standard, files: 5, dependencies: [], platforms: ["linux", "macos"]),
+            .init(name: "e", kind: .standard, files: 5, dependencies: ["d"]),
         ]
         let groups = Rule.Sweep.Groups(nodes: nodes, platform: "windows", budget: 50, most: 40)
         #expect(
@@ -26,7 +26,7 @@ import Testing
         )
         #expect(groups.excepted == [.init(name: "d", detail: "its .github/metadata.yaml names platforms without windows: linux, macos")])
         let embedded = Rule.Sweep.Groups(
-            nodes: nodes + [.init(name: "f", layer: .standards, files: 5, dependencies: [], target: "F")],
+            nodes: nodes + [.init(name: "f", kind: .standard, files: 5, dependencies: [], target: "F")],
             platform: "embedded",
             budget: 1000,
             most: 1,
@@ -43,7 +43,7 @@ import Testing
                 .init(name: "d", detail: "its .github/metadata.yaml names platforms without embedded: linux, macos"),
                 .init(
                     name: "e",
-                    detail: "Embedded applies to the atoms and to a package whose .github/metadata.yaml names it; this one is of the standards layer and names it nowhere"
+                    detail: "Embedded applies to the atoms and to a package whose .github/metadata.yaml names it; this one states class standard and names it nowhere"
                 ),
             ]
         )
@@ -55,7 +55,7 @@ import Testing
     }
 
     @Test func `the graph's node keeps its platforms, target and commit through JSON`() throws {
-        let node = Node(name: "a", layer: .standards, files: 3, dependencies: ["b"], sha: "0a", platforms: Node.platforms(" linux, 'macos'"), target: "A")
+        let node = Node(name: "a", kind: .standard, files: 3, dependencies: ["b"], sha: "0a", platforms: Node.platforms(" linux, 'macos'"), target: "A")
         #expect(node.platforms == ["linux", "macos"])
         #expect(node.runs(on: "macos") && !node.runs(on: "windows"))
         #expect(Node(json: try JSON.parse(node.json.serialize())) == node)

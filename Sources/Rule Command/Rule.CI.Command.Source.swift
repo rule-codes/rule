@@ -268,9 +268,8 @@ extension Rule.CI.Command.Source {
             throw .configuration("--repository must be owner/name")
         }
         let deviation = Rule.Repository.Policy.Deviation.read(root: root)
-        let stated = Rule.Layer(name: deviation.layer)
         let bundle = try Rule.Source.Application.bundle(
-            Rule.Repository.Coordinate.bundle(of: slug, layer: stated, kind: deviation.kind)
+            Rule.Repository.Coordinate.bundle(kind: deviation.kind)
         )
         let subject = try Rule.Source.Workspace.subject(
             repository: slug,

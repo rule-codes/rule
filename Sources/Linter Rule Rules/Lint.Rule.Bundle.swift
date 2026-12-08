@@ -78,7 +78,6 @@ extension Lint.Rule.Bundle {
             .enable(.`statement where expression fits`),
             .enable(.`existential parameter`),
             .enable(.`platform floor`),
-            .enable(.`upward layer edge`),
             .enable(.`untraited partial dependency`),
             .enable(.`unnamed product trait`),
             .enable(.`no primary target`),

@@ -45,7 +45,7 @@ extension Rule.Composition {
             }
             var parts: [Part] = []
             for group in 0..<3 {
-                var rest = ordered.filter { Self.group(of: $0.layer) == group && (tested?.contains($0.name) ?? true) }.map(\.name)
+                var rest = ordered.filter { Self.group(of: $0.kind) == group && (tested?.contains($0.name) ?? true) }.map(\.name)
                 while !rest.isEmpty {
                     var seed = rest[0]
                     for name in rest where weight(closures[name] ?? []) > weight(closures[seed] ?? []) { seed = name }
@@ -78,12 +78,12 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition.Plan {
-    /// A repository the plan may place: its name, its layer, its Swift files and the repositories it depends on;
+    /// A repository the plan may place: its name, its kind, its Swift files and the repositories it depends on;
     /// for a sweep also its commit, the platforms its `.github/metadata.yaml` names with `platforms:` (none is
     /// every platform) and the target it names with `embedded-target:`.
     public struct Node: Swift.Sendable, Swift.Equatable {
         public var name: Swift.String
-        public var layer: Rule.Layer?
+        public var kind: Rule.Kind?
         public var files: Swift.Int
         public var dependencies: [Swift.String]
         public var sha: Swift.String
@@ -92,7 +92,7 @@ extension Rule.Composition.Plan {
 
         public init(
             name: Swift.String,
-            layer: Rule.Layer?,
+            kind: Rule.Kind?,
             files: Swift.Int,
             dependencies: [Swift.String],
             sha: Swift.String = "",
@@ -100,7 +100,7 @@ extension Rule.Composition.Plan {
             target: Swift.String = ""
         ) {
             self.name = name
-            self.layer = layer
+            self.kind = kind
             self.files = files
             self.dependencies = dependencies
             self.sha = sha
@@ -149,7 +149,7 @@ extension Rule.Composition.Plan.Node {
         .object([
             ("name", .string(name)),
             ("sha", .string(sha)),
-            ("layer", .string(layer?.name ?? "")),
+            ("class", .string(kind?.name ?? "")),
             ("platforms", .string(platforms.joined(separator: ","))),
             ("target", .string(target)),
             ("files", .number(files)),
@@ -161,7 +161,7 @@ extension Rule.Composition.Plan.Node {
     public init(json: JSON) {
         self.init(
             name: Swift.String(json["name"]),
-            layer: Rule.Layer(name: Swift.String(json["layer"])),
+            kind: Rule.Kind(name: Swift.String(json["class"])),
             files: Swift.Int(json["files"]) ?? 0,
             dependencies: (json["deps"].array ?? []).map { Swift.String($0) },
             sha: Swift.String(json["sha"]),
@@ -202,12 +202,12 @@ extension Rule.Composition.Plan.Part {
 
 extension Rule.Composition.Plan {
 
-    /// The layer group a repository is planned in: 0 for atoms and molecules, 1 for standards, 2 for the rest.
-    static func group(of layer: Rule.Layer?) -> Swift.Int {
-        switch layer {
-        case .atoms, .molecules: 0
-        case .standards: 1
-        case .compositions, .control, nil: 2
+    /// The group a repository is planned in: 0 for atoms and extensions, 1 for standards, 2 for the rest.
+    static func group(of kind: Rule.Kind?) -> Swift.Int {
+        switch kind {
+        case .atom, .extensions: 0
+        case .standard: 1
+        case .composition, .control, nil: 2
         }
     }
 }

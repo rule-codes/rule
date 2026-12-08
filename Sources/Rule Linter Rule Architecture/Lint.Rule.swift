@@ -209,7 +209,7 @@ extension Lint.Rule {
             default: .warning,
             controls: architectureClaimedPathOwnerControls(in: repository),
             observe: { source, severity in
-                guard let repository, (repository.layer ?? .control) != .control,
+                guard let repository, (repository.kind ?? .control) != .control,
                     let target = manifestSourceTarget(ofPath: source.file.name.path),
                     !target.hasSuffix("Test Support")
                 else {

@@ -18,12 +18,12 @@ extension Rule.Catalog {
 }
 
 extension Rule.Catalog.Test {
-    /// One package of each layer, as it states its layer in its own metadata.
-    static let layers: [Swift::String: Rule.Layer] = [
-        "rule-codes/byte": .atoms,
-        "rule-codes/lint": .molecules,
-        "rule-codes/ietf-rfc-3339": .standards,
-        "rule-codes/json": .compositions,
+    /// One package of each kind, as it states its class in its own metadata.
+    static let layers: [Swift::String: Rule.Kind] = [
+        "rule-codes/byte": .atom,
+        "rule-codes/lint": .atom,
+        "rule-codes/ietf-rfc-3339": .standard,
+        "rule-codes/json": .composition,
         "rule-codes/rule": .control,
     ]
 
@@ -32,8 +32,8 @@ extension Rule.Catalog.Test {
     /// The bundle `repository` is linted with, as the runner bakes it for that repository.
     static func bundle(for repository: Swift::String) -> [Lint.Rule.Configuration] {
         let slug = GitHub.Repository.Slug(repository)
-        let coordinate = slug.flatMap { Rule.Repository.Coordinate($0, layer: layers[repository]) }
-        switch Rule.Repository.Coordinate.bundle(of: slug, layer: layers[repository]) {
+        let coordinate = slug.flatMap { Rule.Repository.Coordinate($0, kind: layers[repository]) }
+        switch Rule.Repository.Coordinate.bundle(kind: layers[repository]?.name ?? "") {
         case "primitives": return Lint.Rule.Bundle.primitives.located(in: coordinate)
         case "standards": return Lint.Rule.Bundle.standards.located(in: coordinate)
         default: return Lint.Rule.Bundle.rule.located(in: coordinate)
@@ -43,7 +43,7 @@ extension Rule.Catalog.Test {
     /// The rules that state nothing here, because no control of theirs gives a finding: they read a package on disk
     /// and carry only a control with nothing to read.
     static let unstated: Swift::Set<Swift::String> = [
-        "conflicting dependency url", "target import edge", "unnamed product trait", "upward layer edge",
+        "conflicting dependency url", "target import edge", "unnamed product trait",
     ]
 
     /// The rules of swift-linter-rules that carry no control expecting a clean result, and so no example.

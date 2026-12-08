@@ -219,7 +219,7 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
             if Package.Concept(name) == rootConcept {
                 return
             }
-            if (repository.layer ?? .control) <= .molecules, architecturePackageWords(of: name).first == rootConcept.text {
+            if repository.kind == .atom, architecturePackageWords(of: name).first == rootConcept.text {
                 return
             }
         }

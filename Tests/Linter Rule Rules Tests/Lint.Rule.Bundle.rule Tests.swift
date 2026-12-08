@@ -167,7 +167,6 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "unlabeled lifecycle closure",
     "unsafe assignment granularity",
     "untyped throws",
-    "upward layer edge",
     "variable named impl",
     "wrapper backing exposed",
     "forwarder",

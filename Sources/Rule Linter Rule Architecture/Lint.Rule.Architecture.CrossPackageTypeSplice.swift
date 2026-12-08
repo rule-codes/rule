@@ -154,7 +154,7 @@ internal func architectureCompositionNamespace(
     _ path: [Swift::String],
     repository: Rule::Rule.Repository.Coordinate
 ) -> Swift::Bool {
-    guard repository.layer == .compositions, path.count >= 2 else { return false }
+    guard repository.kind == .composition, path.count >= 2 else { return false }
     let packageKey = Package.Concept(Package.Name(_unchecked: repository.name)).text
     for start in 1..<path.count {
         for end in (start + 1)...path.count where Package.Concept(type: path[start..<end]).text == packageKey {
@@ -190,7 +190,7 @@ private func architectureSpliceOwns(
     if packageKey == rootKey + "s" || packageKey == rootKey + "es" || packageKey == rootKey + "er" { return true }
     if packageKey == rootKey + "standard" || packageKey == rootKey + "primitives" { return true }
 
-    if (repository.layer ?? .control) <= .molecules {
+    if repository.kind == .atom {
         if let first = words.first, first == rootKey { return true }
         if words.count >= 2, (words[0] + words[1]) == rootKey { return true }
     }
@@ -204,7 +204,7 @@ private func architectureSpliceOwns(
     }
     if rootKey == "package", packageKey == "spmstandard" { return true }
 
-    if repository.layer == .standards {
+    if repository.kind == .standard {
         switch architectureAuthority(words: words) ?? "" {
         case "whatwg":
             if rootKey == "whatwg" { return true }
