@@ -170,7 +170,7 @@ extension Rule.CI.Workflow.YAML {
 
                     jobs:
                       ci:
-                        uses: swift-primitives/.github/.github/workflows/swift-ci.yml@main
+                        uses: rule-codes/.github/.github/workflows/swift-ci.yml@main
                         secrets: inherit
                     """
                 )
@@ -178,7 +178,7 @@ extension Rule.CI.Workflow.YAML {
                 #expect(
                     YAML.Canonical.json(node) == """
                         {"jobs":{"ci":{"secrets":"inherit",\
-                        "uses":"swift-primitives/.github/.github/workflows/swift-ci.yml@main"}},\
+                        "uses":"rule-codes/.github/.github/workflows/swift-ci.yml@main"}},\
                         "name":"CI","true":{"push":{"branches":["main"]}}}
                         """
                 )

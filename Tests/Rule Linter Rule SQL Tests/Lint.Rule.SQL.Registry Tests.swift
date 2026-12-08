@@ -216,15 +216,15 @@ extension `Lint.Rule.SQL.Registry Tests`.Unit {
         ])
         #expect(unlinked.count == 1)
         let wrongRepository = try Self.registryFindings([
-            .init(file: "Sources/Almanac SQLite/Library.swift", declaration: "a", reason: "missing json_each, swift-compositions/swift-sqlite")
+            .init(file: "Sources/Almanac SQLite/Library.swift", declaration: "a", reason: "missing json_each, rule-codes/sqlite")
         ])
         #expect(wrongRepository.count == 1)
         let noNumber = try Self.registryFindings([
-            .init(file: "Sources/Almanac SQLite/Library.swift", declaration: "a", reason: "missing API, swift-compositions/swift-sql#")
+            .init(file: "Sources/Almanac SQLite/Library.swift", declaration: "a", reason: "missing API, rule-codes/sql#")
         ])
         #expect(noNumber.count == 1)
         let linked = try Self.registryFindings([
-            .init(file: "Sources/Almanac SQLite/Library.swift", declaration: "a", reason: "Missing json_each (swift-compositions/swift-sql#12)")
+            .init(file: "Sources/Almanac SQLite/Library.swift", declaration: "a", reason: "Missing json_each (rule-codes/sql#12)")
         ])
         #expect(linked.isEmpty)
         let dismissing = try Self.registryFindings([

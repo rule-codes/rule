@@ -4,7 +4,7 @@
     "repository": {
       "id": 1,
       "name": "swift-example",
-      "full_name": "swift-foundations/swift-example",
+      "full_name": "rule-codes/example",
       "visibility": "public",
       "archived": false,
       "disabled": false,
@@ -20,7 +20,7 @@
     "repository": {
       "id": 2,
       "name": "swift-example",
-      "full_name": "swift-foundations/swift-example",
+      "full_name": "rule-codes/example",
       "visibility": "public",
       "archived": false,
       "disabled": false,
@@ -36,7 +36,7 @@
     "repository": {
       "id": 3,
       "name": "swift-private",
-      "full_name": "swift-foundations/swift-private",
+      "full_name": "rule-codes/private",
       "visibility": "private",
       "archived": false,
       "disabled": false,
@@ -52,7 +52,7 @@
     "repository": {
       "id": 4,
       "name": "swift-archived",
-      "full_name": "swift-foundations/swift-archived",
+      "full_name": "rule-codes/archived",
       "visibility": "public",
       "archived": true,
       "disabled": false,
@@ -68,7 +68,7 @@
     "repository": {
       "id": 5,
       "name": "swift-disabled",
-      "full_name": "swift-foundations/swift-disabled",
+      "full_name": "rule-codes/disabled",
       "visibility": "public",
       "archived": false,
       "disabled": true,
@@ -84,7 +84,7 @@
     "repository": {
       "id": 6,
       "name": "swift-fork",
-      "full_name": "swift-foundations/swift-fork",
+      "full_name": "rule-codes/fork",
       "visibility": "public",
       "archived": false,
       "disabled": false,
@@ -100,7 +100,7 @@
     "repository": {
       "id": 7,
       "name": "swift-empty",
-      "full_name": "swift-foundations/swift-empty",
+      "full_name": "rule-codes/empty",
       "visibility": "public",
       "archived": false,
       "disabled": false,
@@ -116,7 +116,7 @@
     "repository": {
       "id": 8,
       "name": "website",
-      "full_name": "swift-institute/website",
+      "full_name": "rule-codes/website",
       "visibility": "public",
       "archived": false,
       "disabled": false,

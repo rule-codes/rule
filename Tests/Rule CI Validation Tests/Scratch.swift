@@ -20,7 +20,7 @@ struct Scratch: ~Copyable {
     let repository: GitHub::GitHub.Repository.Slug
     let root: String
 
-    init(repository: GitHub::GitHub.Repository.Slug = .init(owner: "swift-institute-test", name: "fixture")) {
+    init(repository: GitHub::GitHub.Repository.Slug = .init(owner: "rule-codes-test", name: "fixture")) {
         self.repository = repository
         self.root = NSTemporaryDirectory() + "rule-ci-tests/" + UUID().uuidString
         do {

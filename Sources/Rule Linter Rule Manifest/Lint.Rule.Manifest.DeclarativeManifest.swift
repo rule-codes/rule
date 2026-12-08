@@ -129,7 +129,7 @@ internal final class ManifestDeclarativeVisitor: SyntaxVisitor {
                     + "declarative manifest parser nor rule.codes' manifest rules can read. Write the package out: "
                     + "literal Package(...) arguments, `let` constants, package.<property>.append(...) or += at top "
                     + "level, and #if; one .library per product instead of a map over names. The canonical settings "
-                    + "tail is the one sanctioned loop (swift-institute/institute#249)."
+                    + "tail is the one sanctioned loop."
             )
         )
     }

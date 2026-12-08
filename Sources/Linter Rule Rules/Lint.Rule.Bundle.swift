@@ -70,7 +70,6 @@ extension Lint.Rule.Bundle {
             .enable(.`unknown default`),
             .enable(.`bare string dependency`),
             .enable(.`path dependency`, severity: .error),
-            .enable(.`redirected dependency url`, severity: .error),
             .enable(.`agpl license`, severity: .error),
             .enable(.`commercial license`),
             .enable(.`canonical settings tail`),

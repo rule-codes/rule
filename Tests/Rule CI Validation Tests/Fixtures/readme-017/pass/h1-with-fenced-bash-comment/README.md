@@ -1,6 +1,6 @@
 # Widget Server
 
-Workflow scope for the swift-institute example org. Exactly one real H1; the
+Workflow scope for the rule-codes example organization. Exactly one real H1; the
 `#` lines below live inside a fenced shell block and must not be counted.
 
 ```bash

@@ -9,7 +9,7 @@ private let repairCoverageRoot = "/subjects/example"
 
 private func repairCoverageSubject() -> Rule.Source.Subject {
     .init(
-        identity: "swift-institute/swift-example@revision",
+        identity: "rule-codes/example@revision",
         root: repairCoverageRoot,
         artifacts: ["Sources/A.swift", "Sources/B.swift"].map {
             .init(

@@ -227,7 +227,7 @@ extension `Lint.Rule Tests`.`count minus one Tests`.`Edge Case` {
 }
 
 // Count-vs-count comparison false positive — ruled
-// swift-institute/.github#90 comment 5150641576 item 1(b). Predicate 2
+// an earlier ruling item 1(b). Predicate 2
 // (algebraic flip) targets an INDEX compared against a count; when both
 // sides are cardinalities the expression compiles unchanged under a typed
 // `Cardinal`, so [INFRA-200]'s "the typed form would not compile" test

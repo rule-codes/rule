@@ -30,7 +30,7 @@ extension `Lint.Rule Tests`.`path dependency Tests`.Unit {
             let package = Package(
                 name: "Fixture",
                 dependencies: [
-                    .package(url: "https://github.com/swift-atoms/swift-owner.git", branch: "main"),
+                    .package(url: "https://github.com/rule-codes/owner.git", branch: "main"),
                     .package(path: "../swift-other"),
                 ]
             )
@@ -48,7 +48,7 @@ extension `Lint.Rule Tests`.`path dependency Tests`.Unit {
             let package = Package(
                 name: "Fixture",
                 dependencies: [
-                    .package(url: "https://github.com/swift-atoms/swift-owner.git", branch: "main"),
+                    .package(url: "https://github.com/rule-codes/owner.git", branch: "main"),
                 ]
             )
             """
@@ -246,7 +246,7 @@ extension `Lint.Rule Tests`.`path dependency Tests`.Integration {
 }
 
 // A leaf linted by a relative root is the same leaf: its parent's manifest is found from a relative path too
-// (swift-institute/institute#286).
+// (an earlier issue).
 extension `Lint.Rule Tests`.`path dependency Tests`.Unit {
     @Test(arguments: [
         ("Package.swift", "../Package.swift"),
@@ -285,7 +285,7 @@ extension `Lint.Rule Tests`.`path dependency Tests`.Integration {
 }
 
 // A product's film leaf, `<parent>-film`, may name its sibling app leaf, `<parent>-app`, and nothing else
-// (swift-institute/institute#297).
+// (an earlier issue).
 extension `Lint.Rule Tests`.`path dependency Tests`.Integration {
     @Test
     func `a film leaf may name its sibling app leaf by path`() throws(Lint.Source.Fixture.Failure) {

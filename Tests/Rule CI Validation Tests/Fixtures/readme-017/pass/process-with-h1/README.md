@@ -1,3 +1,3 @@
 # Widget Process
 
-Workflow scope for the swift-institute example org.
+Workflow scope for the rule-codes example organization.

@@ -22,7 +22,7 @@ extension Lint.Rule {
             .init(
                 id: "path dependency by URL",
                 source: "let package = Package(name: \"Fixture\", dependencies: ["
-                    + ".package(url: \"https://github.com/swift-atoms/swift-owner.git\", branch: \"main\")])",
+                    + ".package(url: \"https://github.com/rule-codes/owner\", branch: \"main\")])",
                 path: "Package.swift",
                 expectation: .clean
             ),
@@ -57,7 +57,7 @@ extension Lint.Rule {
             .init(
                 id: "path dependency url",
                 source: "let package = Package(name: \"Fixture\", dependencies: ["
-                    + ".package(url: \"https://github.com/swift-atoms/swift-owner.git\", branch: \"main\")])",
+                    + ".package(url: \"https://github.com/rule-codes/owner\", branch: \"main\")])",
                 path: "Package.swift",
                 expectation: .clean
             ),
@@ -110,7 +110,7 @@ internal let manifestPathDependencyMessage: Swift::String =
     + "`.package(name: \"<parent>-app\", path: \"../<parent>-app\")`."
 
 /// The sibling a film leaf may name, `<parent>-app`, when the manifest is a leaf whose package is named
-/// `<parent>-film` after its parent's package; `nil` for any other manifest (swift-institute/institute#297).
+/// `<parent>-film` after its parent's package; `nil` for any other manifest.
 internal func manifestFilmSiblingName(tree: SourceFileSyntax, parentPackageName: Swift::String?) -> Swift::String? {
     guard let parentPackageName else { return nil }
     let visitor = ManifestPackageNameVisitor(viewMode: .sourceAccurate)

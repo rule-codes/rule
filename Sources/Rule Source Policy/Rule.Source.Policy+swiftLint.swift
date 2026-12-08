@@ -9,17 +9,8 @@ extension Rule.Source.Policy {
   internal static let swiftLintConfiguration = #"""
 # Tier 1 — rule.codes ecosystem-wide canonical SwiftLint configuration.
 #
-# This is the root of the parent_config: chain for the rule.codes
-# ecosystem. Org-specific canonicals (e.g. swift-primitives/.github/.swiftlint.yml)
-# inherit from this file via:
-#
-#   parent_config: https://raw.githubusercontent.com/swift-institute/.github/main/.swiftlint.yml
-#
-# Per-repo .swiftlint.yml files inherit from their org canonical and are
-# the natural home for per-repo overrides only.
-#
-# Phase 1 changes (2026-05-05) — see swift-institute/Research/
-# rollout-phase-1-results.md for the rationale.
+# The one SwiftLint configuration of the fleet. A repository's own
+# .swiftlint.yml holds per-repository overrides only.
 #
 # [API-IMPL-005] one_declaration_per_file was originally part of Phase 1's
 # opt_in_rules but was DROPPED after canary testing surfaced an
@@ -50,7 +41,7 @@ disabled_rules:
   - closure_parameter_position   # Conflicts with swift-format line breaking
   - opening_brace                # Conflicts with swift-format for long declarations
   - comma  # Conflicts with swift-format (@_implements attribute-argument spacing); swift-format owns comma spacing
-  # trailing_comma (ruled swift-institute/.github#135, 2026-07-30): swift-format
+  # trailing_comma (ruled 2026-07-30): swift-format
   # owns collection-comma PLACEMENT exactly as it owns comma SPACING (see the
   # `comma` entry above). The two tools use different predicates for "multiline
   # collection literal": swift-format's is element-COUNT based
@@ -67,7 +58,7 @@ disabled_rules:
   # 57f03cc set out to enforce. Verified on swift-ietf/swift-rfc-2822@8d7f192
   # (9 sites) with swiftlint 0.65.0 / swift-format 6.3.3.
   - trailing_comma
-  # function_name_whitespace (ruled swift-institute/.github#135, 2026-07-30):
+  # function_name_whitespace (ruled 2026-07-30):
   # swift-format MANUFACTURES this violation. A [TEST-005] backticked test name
   # inside the nested `@Suite struct Test` shape can exceed lineLength on its
   # own; swift-format then wraps BETWEEN `func` and the name, and SwiftLint
@@ -144,7 +135,7 @@ excluded:
   # excluded ecosystem-wide ([Phase 1.5] 2026-05-05).
   - "**/*.docc/Resources"
 
-# inclusive_language (swift-institute/.github#268, principal ruling
+# inclusive_language (principal ruling
 # recommendation (a), 2026-08-04; corrected per review 4850697512): `
 # inclusive_language` is not itself a Tier 1 opt_in_rules member — it is
 # enabled per-repo, e.g. by swift-ietf/swift-rfc-8446's own

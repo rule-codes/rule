@@ -188,8 +188,8 @@ private let namingCompoundSwiftNativeIdiomCitations: [Swift::String: Swift::Stri
     "removeAll": "Swift.Array.removeAll(keepingCapacity:)",
     "reserveCapacity": "Swift.Array.reserveCapacity(_:)",
     "withElement":
-        "stdlib withX scoped-borrow family — 8 declaring packages across swift-molecules",
-    "freeCapacity": "L1 container-family vocabulary — 4 declaring packages across swift-molecules",
+        "stdlib withX scoped-borrow family — 8 declaring packages across the fleet",
+    "freeCapacity": "L1 container-family vocabulary — 4 declaring packages across the fleet",
     "callAsFunction": "SE-0253 — compiler-recognised callable-as-function informal protocol",
     "swapAt": "Swift.MutableCollection.swapAt(_:_:)",
     "storeBytes": "Swift.UnsafeMutableRawPointer.storeBytes(of:toByteOffset:as:)",

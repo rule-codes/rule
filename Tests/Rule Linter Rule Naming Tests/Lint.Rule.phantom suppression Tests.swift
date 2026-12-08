@@ -253,7 +253,7 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
 }
 
 // Prescribed-fix-does-not-compile defect — ruled
-// swift-institute/.github#90 comment 5150641576 item 1 (batch-1 backlog,
+// an earlier ruling item 1 (batch-1 backlog,
 // comment 5150595934: "ordinal: phantom-suppression prescribed
 // fix doesn't compile (UnsafeMutablePointer Pointee structurally
 // Escapable)"). `UnsafeMutablePointer.Pointee` has no `~Escapable`

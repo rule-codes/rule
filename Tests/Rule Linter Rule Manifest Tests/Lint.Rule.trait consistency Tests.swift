@@ -24,7 +24,7 @@ extension `Lint.Rule Tests`.`trait consistency Tests` {
                 .trait(name: "Serializer"),
             ],
             dependencies: [
-                .package(url: "https://github.com/swift-atoms/swift-parser.git", branch: "main",
+                .package(url: "https://github.com/rule-codes/parser", branch: "main",
                          traits: [.trait(name: "Map", condition: .when(traits: ["Parser"]))]),
             ],
             targets: [

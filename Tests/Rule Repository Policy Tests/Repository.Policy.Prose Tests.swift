@@ -34,7 +34,7 @@ extension `Rule.Repository.Policy.Prose Tests` {
                 "Tests/Core Tests/NOTES.md",
                 "Fixtures/notes.md",
             ]
-            let repository: GitHub::GitHub.Repository.Slug = .init(owner: "swift-atoms", name: "swift-affine")
+            let repository: GitHub::GitHub.Repository.Slug = .init(owner: "rule-codes", name: "affine")
             let findings = Rule.Repository.Policy.Prose.findings(in: tracked, repository: repository)
             #expect(
                 findings == [
@@ -65,7 +65,7 @@ extension `Rule.Repository.Policy.Prose Tests` {
                 "brand/README.md",
                 "profile/NOTES.md",
             ]
-            let repository: GitHub::GitHub.Repository.Slug = .init(owner: "swift-molecules", name: ".github")
+            let repository: GitHub::GitHub.Repository.Slug = .init(owner: "rule-codes", name: ".github")
             let findings = Rule.Repository.Policy.Prose.findings(in: tracked, repository: repository)
             #expect(findings == ["brand/README.md", "profile/NOTES.md"])
         }
@@ -92,7 +92,7 @@ extension `Rule.Repository.Policy.Prose Tests` {
             let tracked = ["README.md", "Documentation/Usage.md", "CHANGELOG.md"]
             let prose = Rule.Repository.Policy.Prose.self
             let pullRequests = prose.findings(in: tracked, repository: .init(owner: "coenttb", name: "swift-package-manager"))
-            let package = prose.findings(in: tracked, repository: .init(owner: "swift-compositions", name: "swift-sqlite"))
+            let package = prose.findings(in: tracked, repository: .init(owner: "rule-codes", name: "sqlite"))
             #expect(pullRequests.isEmpty)
             #expect(package == ["CHANGELOG.md", "Documentation/Usage.md"])
         }

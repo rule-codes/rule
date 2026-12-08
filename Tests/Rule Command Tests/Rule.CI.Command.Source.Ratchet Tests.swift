@@ -12,7 +12,7 @@ extension Rule.CI.Command.Source.Ratchet {
         static let revision = "0123456789abcdef0123456789abcdef01234567"
 
         static func overruns(_ counts: [String: Int], baseline: [String: Int] = baseline) -> [String] {
-            Ratchet.overruns(repository: "swift-atoms/swift-a", counts: counts, baseline: baseline, at: revision)
+            Ratchet.overruns(repository: "rule-codes/a", counts: counts, baseline: baseline, at: revision)
         }
 
         @Test func `counts at or under the baseline's pass`() {

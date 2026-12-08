@@ -19,7 +19,7 @@ extension Rule.Repository.Policy.Tooling {
     // REASON: a tracked entry as the git index lists it, only quoted back; git admits names with control characters, which File.Path refuses, and such a file must still be reported.
     public static func message(_ path: Swift.String) -> Swift.String {
         "`\(path)` is SwiftPM and Xcode tool state: a shared scheme here appears in every workspace that depends on "
-            + "this package and can become its active scheme (swift-compositions/swift-sqlite#2). Untrack it; a test "
+            + "this package and can become its active scheme. Untrack it; a test "
             + "timeout is a Swift Testing `.timeLimit` trait, not a test plan."
     }
 }

@@ -233,7 +233,7 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
         let findings = `Lint.Rule Tests`.`platform layer import Tests`.findings(
             in: "import POSIX_Kernel",
             file:
-                "checkouts/swift-institute/swift-compositions/swift-kernel/Sources/Kernel/File.swift"
+                "checkouts/rule-codes/compositions/swift-kernel/Sources/Kernel/File.swift"
         )
         #expect(findings.isEmpty)
     }

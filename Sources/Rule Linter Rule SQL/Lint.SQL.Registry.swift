@@ -23,7 +23,7 @@ extension Lint.SQL.Registry {
     package static let scope: Swift::String =
         "This rule checks that every `#sql` site outside a `… Schema` target is listed in "
         + "`Lint.SQL.Exceptions` with a one-line reason, and that a reason saying \"missing\" or "
-        + "\"lacks\" carries a `swift-compositions/swift-sql#<n>` link; it does not check that the "
+        + "\"lacks\" carries a `rule-codes/sql#<n>` link; it does not check that the "
         + "reason is sound."
 
     package func observe(
@@ -162,7 +162,7 @@ extension Lint.SQL.Registry {
         }
         if Self.missing(reason), !Self.linked(reason) {
             problems.append(
-                "the reason names a missing API but carries no `swift-compositions/swift-sql#<n>` "
+                "the reason names a missing API but carries no `rule-codes/sql#<n>` "
                     + "reference. Fix: file or find the swift-sql issue and cite it in the reason."
             )
         }
@@ -190,7 +190,7 @@ extension Lint.SQL.Registry {
     }
 
     package static func linked(_ reason: Swift::String) -> Swift::Bool {
-        let marker = "swift-compositions/swift-sql#"
+        let marker = "rule-codes/sql#"
         var remainder = reason[...]
         while let range = remainder.range(of: marker) {
             let after = remainder[range.upperBound...]

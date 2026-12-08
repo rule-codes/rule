@@ -20,8 +20,7 @@ extension Rule.CI.Validation {
     /// - **Family E** (sub-package) — `README-016` (no Roadmap/TODO/Changelog),
     ///   `README-160` (only what Swift cannot express: no section but
     ///   `## Laws`, no code block, no `.package(` snippet). `README-003`
-    ///   was removed 2026-07-30, superseded in full by
-    ///   swift-institute/.github#126. `README-001` (License section),
+    ///   was removed 2026-07-30, superseded in full. `README-001` (License section),
     ///   `README-008` (Installation section) and `README-013` (Error
     ///   Handling section) were removed 2026-11-03: the code is meant to be
     ///   self-evident, and a README holds only what the language cannot
@@ -56,7 +55,7 @@ extension Rule.CI.Validation {
     /// `[GH-REPO-063]` guard (`validate-schema-workflow-keys.py`) reads
     /// with `ast`, which is why that script is retained after this port —
     /// the guard's re-specification against a Swift consumer follows the
-    /// port (swift-institute/.github#404) rather than riding it.
+    /// port rather than riding it.
     ///
     /// Message spellings that carry Python `repr` formatting are rendered
     /// through `Retired`, because byte-identity of the sorted TSV against

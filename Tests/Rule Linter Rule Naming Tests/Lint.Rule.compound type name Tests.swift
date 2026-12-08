@@ -372,7 +372,7 @@ extension `Lint.Rule Tests`.`compound type name Tests`.`Edge Case` {
 
 // Scan-scope gate, symmetric with `compound identifier` — a SwiftPM
 // manifest is build configuration, not API surface. Ruled
-// swift-institute/.github#90 comment 5150641576 item 1(a).
+// an earlier ruling item 1(a).
 extension `Lint.Rule Tests`.`compound type name Tests`.`Edge Case` {
     @Test
     func `bare Package swift filename is out of scan scope`() {

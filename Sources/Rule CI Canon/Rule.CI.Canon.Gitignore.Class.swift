@@ -77,7 +77,6 @@ extension Rule.CI.Canon.Gitignore.Class {
     /// default.
     public static func of(repository: GitHub::GitHub.Repository.Slug, manifest: String?) -> Self {
         if let assigned = assignments[repository] { return assigned }
-        if repository.description.hasPrefix("swift-institute/") { return .rule }
         if ["rule-codes/.github", "rule-codes/rule"].contains(repository.description) { return .rule }
         guard let manifest else { return .scaffold }
         if manifest.contains("Generation\"") || manifest.contains("Generator\"") {

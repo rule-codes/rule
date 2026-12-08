@@ -660,7 +660,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
     @Test
     func `withElement is NOT flagged`() {
         // Stdlib withX scoped-borrow family — 8 declaring packages across
-        // swift-molecules.
+        // the fleet.
         let source = """
             extension MyArray {
                 public func withElement<R: ~Copyable, E: Error>(
@@ -677,7 +677,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
     @Test
     func `freeCapacity is NOT flagged`() {
         // L1 container-family vocabulary — 4 declaring packages across
-        // swift-molecules (Array, SlotMap, Queue, Queue.DoubleEnded).
+        // the fleet (Array, SlotMap, Queue, Queue.DoubleEnded).
         let source = """
             extension MyArray {
                 public var freeCapacity: Index<Element>.Count { capacity - count }
@@ -706,7 +706,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
 
     @Test
     func `narrative backticked test name with embedded API reference is NOT flagged`() {
-        // Cohort precedent from swift-compositions/swift-json:
+        // Cohort precedent from rule-codes/json:
         //   func `next emits objectStart and objectEnd for empty object`()
         // The embedded `objectStart` / `objectEnd` API references carry
         // internal uppercase that pre-exemption would fire the rule.
@@ -898,7 +898,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
 }
 
 // API-NAME-002 private-visibility exemption — extension of a same-file
-// private type. Ruled swift-institute/.github#90 comment 5150641576 item 1
+// private type. Ruled an earlier ruling item 1
 // (confirmed instance: compound `Codable` payload properties inside
 // `extension BulkTrackJob { struct Payload { … } }` where
 // `private struct BulkTrackJob` is declared earlier in the same file).
@@ -989,7 +989,7 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
 }
 
 // Scan-scope gate — a SwiftPM manifest is build configuration, not API
-// surface. Ruled swift-institute/.github#90 comment 5150641576 item 1(a).
+// surface. Ruled an earlier ruling item 1(a).
 extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
     /// The manifest shape that produced the 3 confirmed findings.
     static let manifestSource = """

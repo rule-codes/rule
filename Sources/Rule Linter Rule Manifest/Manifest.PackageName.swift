@@ -18,7 +18,7 @@ internal func manifestParentPackageName(_ filePath: Swift::String) -> Swift::Str
 /// The path of the `Package.swift` one folder above the folder of the manifest at `filePath`, or `nil` for a manifest
 /// in the file system's root. A relative `filePath` gives a relative path, which the file system reads from the
 /// working directory as it does `filePath` itself: `Package.swift` gives `../Package.swift`, and `leaf/Package.swift`
-/// gives `Package.swift` (swift-institute/institute#286).
+/// gives `Package.swift`.
 internal func manifestParentManifestPath(_ filePath: Swift::String) -> Swift::String? {
     let path = Swift::String(filePath.map { $0 == "\\" ? "/" : $0 })
     let rooted = path.hasPrefix("/")

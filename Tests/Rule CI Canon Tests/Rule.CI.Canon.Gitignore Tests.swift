@@ -85,18 +85,12 @@ extension Rule.CI.Canon.Gitignore {
             // Assignments are empty today; the derivations carry the
             // fleet. The control-plane org outranks manifest facts, and
             // the manifest's generator fact outranks the package default.
-            #expect(Class.of(repository: .init(owner: "swift-institute", name: "Research"), manifest: nil) == .rule)
+            #expect(Class.of(repository: .init(owner: "rule-codes", name: "rule"), manifest: nil) == .rule)
+            #expect(Class.of(repository: .init(owner: "rule-codes", name: "x"), manifest: "…") == .package)
+            #expect(Class.of(repository: .init(owner: "rule-codes", name: "x"), manifest: nil) == .scaffold)
             #expect(
                 Class.of(
-                    repository: .init(owner: "swift-institute", name: "institute-continuous-integration"),
-                    manifest: "// swift-tools-version: 6.3"
-                ) == .rule
-            )
-            #expect(Class.of(repository: .init(owner: "swift-primitives", name: "x"), manifest: "…") == .package)
-            #expect(Class.of(repository: .init(owner: "swift-primitives", name: "x"), manifest: nil) == .scaffold)
-            #expect(
-                Class.of(
-                    repository: .init(owner: "swift-standards", name: "x"),
+                    repository: .init(owner: "rule-codes", name: "x"),
                     manifest: #".executableTarget(name: "SVG Generator")"#
                 ) == .generator
             )

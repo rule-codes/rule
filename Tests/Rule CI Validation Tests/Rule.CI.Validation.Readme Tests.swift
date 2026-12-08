@@ -53,14 +53,14 @@ extension Rule.CI.Validation.Readme {
         }
 
         @Test func `the org dot-github repo reads its profile at repo root`() throws {
-            let repository = Scratch(repository: .init(owner: "swift-institute", name: ".github"))
+            let repository = Scratch(repository: .init(owner: "rule-codes", name: ".github"))
             repository.write("readme:\n  family: G\n", to: ".github/metadata.yaml")
             repository.write("# Org\n\nProfile.\n", to: "profile/README.md")
             #expect(try validator.findings(in: repository.subject).isEmpty)
         }
 
         @Test func `any other repo reads the nested org-relative path`() throws {
-            let repository = Scratch(repository: .init(owner: "swift-institute", name: "other"))
+            let repository = Scratch(repository: .init(owner: "rule-codes", name: "other"))
             repository.write("readme:\n  family: G\n", to: ".github/metadata.yaml")
             repository.write(
                 "# Org\n\n## Installation\n\nforbidden\n",
@@ -70,7 +70,7 @@ extension Rule.CI.Validation.Readme {
             #expect(findings.map(\.rule) == ["README-117"])
         }
 
-        func findings(_ profile: String, repository: GitHub::GitHub.Repository.Slug = .init(owner: "swift-atoms", name: ".github")) throws -> [Rule.CI.Validation.Finding] {
+        func findings(_ profile: String, repository: GitHub::GitHub.Repository.Slug = .init(owner: "rule-law", name: ".github")) throws -> [Rule.CI.Validation.Finding] {
             let temporary = Scratch(repository: repository)
             temporary.write("readme:\n  family: G\n", to: ".github/metadata.yaml")
             temporary.write(profile, to: "profile/README.md")
@@ -94,7 +94,7 @@ extension Rule.CI.Validation.Readme {
         }
 
         func rules(_ readme: String) throws -> [Rule.CI.Validation.Code] {
-            let temporary = Scratch(repository: .init(owner: "swift-atoms", name: "swift-example"))
+            let temporary = Scratch(repository: .init(owner: "rule-codes", name: "swift-example"))
             temporary.write("readme:\n  family: E\n", to: ".github/metadata.yaml")
             temporary.write(readme, to: "README.md")
             return try validator.findings(in: temporary.subject).map(\.rule)

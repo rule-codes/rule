@@ -33,7 +33,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "transform then join",
     "transform then reduce",
     "ad hoc box class",
-    // Architecture pack (TX-A2, swift-compositions/swift-linter#44).
+    // Architecture pack (TX-A2).
     "architecture foundation type",
     "architecture namespace shape",
     "associated type shadows namespace",
@@ -58,7 +58,6 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "manifest naming grammar",
     "macro expansion short name",
     "path dependency",
-    "redirected dependency url",
     "agpl license",
     "commercial license",
     "type name capital",
@@ -355,7 +354,6 @@ extension Lint.Rule.Bundle.Test.Unit {
         "hoisted protocol alias",
         "mock factory zero collision",
         "nested tag",
-        "redirected dependency url",
         "uint8 ascii extension",
         "byte conforms to arithmetic protocol",
         "convention c representability",
@@ -394,7 +392,7 @@ extension Lint.Source.Index {
 }
 
 // A rule whose message tells the author to suppress a site with `swift-linter:disable:next` sanctions that directive:
-// with the default policy the linter ignores it and the finding stays (swift-institute/institute#285).
+// with the default policy the linter ignores it and the finding stays.
 extension Lint.Rule.Bundle.Test {
 }
 

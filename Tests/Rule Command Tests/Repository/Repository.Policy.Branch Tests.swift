@@ -12,7 +12,7 @@ extension Rule.Repository.Policy.Branch {
         @Test
         func `only a repository of rule-codes has a coordinate`() {
             #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.description == "rule-codes/buffer")
-            #expect(Rule.Repository.Coordinate(.init(owner: "swift-atoms", name: "swift-bool")) == nil)
+            #expect(Rule.Repository.Coordinate(.init(owner: "coenttb", name: "bool")) == nil)
             #expect(Rule.Repository.Coordinate(.init(owner: "apple", name: "swift-syntax")) == nil)
         }
 
@@ -36,12 +36,12 @@ extension Rule.Repository.Policy.Branch {
         func `only non-main Rule branches refuse`() {
             let dependencies: [Package.Manifest.Dependency.Repository] = [
                 .init(
-                    url: Package.Manifest.Dependency.Location("https://github.com/swift-foundations/swift-alpha.git")!,
+                    url: Package.Manifest.Dependency.Location("https://github.com/rule-consortium/alpha")!,
                     branch: "feature/x",
                     document: "Package.swift"
                 ),
                 .init(
-                    url: Package.Manifest.Dependency.Location("https://github.com/swift-foundations/swift-beta.git")!,
+                    url: Package.Manifest.Dependency.Location("https://github.com/rule-consortium/beta")!,
                     branch: "main",
                     document: "Package.swift"
                 ),
@@ -54,14 +54,14 @@ extension Rule.Repository.Policy.Branch {
 
             let findings = Rule.Repository.Policy.Branch.findings(
                 in: dependencies,
-                organizations: ["swift-foundations"]
+                organizations: ["rule-consortium"]
             )
 
             #expect(
                 findings == [
                     .init(
                         document: "Package.swift",
-                        url: Package.Manifest.Dependency.Location("https://github.com/swift-foundations/swift-alpha.git")!,
+                        url: Package.Manifest.Dependency.Location("https://github.com/rule-consortium/alpha")!,
                         branch: "feature/x"
                     )
                 ]

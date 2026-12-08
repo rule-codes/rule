@@ -14,17 +14,17 @@ func `CI source parses one exact package subject`() throws {
     let command = try Command.parse(
         Rule.CI.Command.Source.self,
         from: [
-            "--repository", "swift-standards/swift-iso-639",
+            "--repository", "rule-codes/iso-639",
             "--revision", String(repeating: "a", count: 40),
-            "--root", "/work/swift-iso-639",
+            "--root", "/work/iso-639",
             "--jobs", "3",
         ],
         initial: .init()
     )
 
-    #expect(command.repository == "swift-standards/swift-iso-639")
+    #expect(command.repository == "rule-codes/iso-639")
     #expect(command.revision == String(repeating: "a", count: 40))
-    #expect(command.root == "/work/swift-iso-639")
+    #expect(command.root == "/work/iso-639")
     #expect(command.xcodeApplication.isEmpty)
     #expect(command.jobs == 3)
 }
@@ -56,24 +56,24 @@ func `CI source takes an Xcode application on macOS only, and needs none anywher
 
 @Test(arguments: [
     [
-        "--repository", "swift-standards/swift-iso-639",
+        "--repository", "rule-codes/iso-639",
         "--revision", "not-a-commit",
-        "--root", "/work/swift-iso-639",
+        "--root", "/work/iso-639",
     ],
     [
-        "--repository", "swift-standards/swift-iso-639",
+        "--repository", "rule-codes/iso-639",
         "--revision", String(repeating: "a", count: 40),
-        "--root", "/work/swift-iso-639",
+        "--root", "/work/iso-639",
         "--xcode-application", "/tmp/Xcode.app",
     ],
     [
-        "--repository", "swift-standards/swift-iso-639",
+        "--repository", "rule-codes/iso-639",
         "--revision", String(repeating: "a", count: 40),
-        "--root", "/work/swift-iso-639",
+        "--root", "/work/iso-639",
         "--bundle", "standards",
     ],
     [
-        "--repository", "swift-standards/swift-iso-639",
+        "--repository", "rule-codes/iso-639",
         "--revision", String(repeating: "a", count: 40),
         "--root", "relative/swift-iso-639",
     ],
@@ -91,9 +91,9 @@ func `CI source refuses inexact policy inputs`(_ arguments: [String]) {
 @Test
 func `CI source exit policy defaults to strict as CI runs it and parses advisory`() throws {
     let base = [
-        "--repository", "swift-standards/swift-iso-639",
+        "--repository", "rule-codes/iso-639",
         "--revision", String(repeating: "a", count: 40),
-        "--root", "/work/swift-iso-639",
+        "--root", "/work/iso-639",
     ]
     let strict = try Command.parse(Rule.CI.Command.Source.self, from: base, initial: .init())
     let advisory = try Command.parse(
@@ -137,7 +137,7 @@ private enum PolicyReport {
     static let engine = Rule.Source.Engine.ID("swift-format")
     static let rule = Rule.Source.Check.ID(engine: engine, token: "AlwaysUseLowerCamelCase")
     static let predicate = Rule.Source.Check.ID(engine: engine, token: "PolicyIdentity")
-    static let root = "/work/swift-iso-639"
+    static let root = "/work/iso-639"
     static let path = "Sources/ISO639.swift"
     static let file = root + "/" + path
     static let control = "fixture-control"
@@ -150,7 +150,7 @@ private enum PolicyReport {
         digest: .init(digest)
     )
     static let subject = Rule.Source.Subject(
-        identity: "swift-standards/swift-iso-639",
+        identity: "rule-codes/iso-639",
         root: root,
         artifacts: [artifact]
     )
@@ -349,12 +349,12 @@ func `a clean report is one line that says CI would pass`() {
         PolicyReport.report(),
         root: PolicyReport.root,
         overruns: [],
-        subject: "swift-standards/swift-iso-639@aaaaaaaaaaaa",
+        subject: "rule-codes/iso-639@aaaaaaaaaaaa",
         exitCode: 0
     )
     #expect(
         lines == [
-            "rule codes lint: swift-standards/swift-iso-639@aaaaaaaaaaaa: clean; Quality · source would pass (exit 0)"
+            "rule codes lint: rule-codes/iso-639@aaaaaaaaaaaa: clean; Quality · source would pass (exit 0)"
         ]
     )
 }
@@ -371,7 +371,7 @@ func `each finding is location, severity, rule and message, with errors last`() 
         report,
         root: PolicyReport.root,
         overruns: [],
-        subject: "swift-standards/swift-iso-639@aaaaaaaaaaaa, working tree",
+        subject: "rule-codes/iso-639@aaaaaaaaaaaa, working tree",
         exitCode: 1
     )
     #expect(
@@ -380,7 +380,7 @@ func `each finding is location, severity, rule and message, with errors last`() 
             "Sources/ISO639.swift:3:1: note: [swift-format AlwaysUseLowerCamelCase] fixture finding",
             "Sources/ISO639.swift:10:1: warning: [swift-format AlwaysUseLowerCamelCase] fixture finding",
             "Sources/ISO639.swift:1:1: error: [swift-format AlwaysUseLowerCamelCase] fixture finding",
-            "rule codes lint: swift-standards/swift-iso-639@aaaaaaaaaaaa, working tree: 1 errors, 2 warnings, 1 notes, "
+            "rule codes lint: rule-codes/iso-639@aaaaaaaaaaaa, working tree: 1 errors, 2 warnings, 1 notes, "
                 + "0 rules over their limit; Quality · source would fail (exit 1)",
         ]
     )
@@ -388,12 +388,12 @@ func `each finding is location, severity, rule and message, with errors last`() 
 
 @Test
 func `a rule over its limit is listed and fails, though every finding is a warning`() {
-    let overrun = "ratchet: swift-standards/swift-iso-639 has 1 `fixture` findings, limit 0. Fix them; a limit doesn't rise."
+    let overrun = "ratchet: rule-codes/iso-639 has 1 `fixture` findings, limit 0. Fix them; a limit doesn't rise."
     let lines = Rule.Application.Lint.lines(
         PolicyReport.report(findings: [PolicyReport.finding(.warning)]),
         root: PolicyReport.root,
         overruns: [overrun],
-        subject: "swift-standards/swift-iso-639@aaaaaaaaaaaa",
+        subject: "rule-codes/iso-639@aaaaaaaaaaaa",
         exitCode: 1
     )
     #expect(lines.count == 3)
@@ -407,7 +407,7 @@ func `artifact and control findings are errors of their own`() {
         PolicyReport.report(artifactFinding: true, controlFinding: true),
         root: PolicyReport.root,
         overruns: [],
-        subject: "swift-standards/swift-iso-639@aaaaaaaaaaaa",
+        subject: "rule-codes/iso-639@aaaaaaaaaaaa",
         exitCode: 1
     )
     #expect(lines.count == 3)
@@ -425,12 +425,12 @@ func `an incomplete report says so, never that CI would pass`() {
         report,
         root: PolicyReport.root,
         overruns: [],
-        subject: "swift-standards/swift-iso-639@aaaaaaaaaaaa",
+        subject: "rule-codes/iso-639@aaaaaaaaaaaa",
         exitCode: 2
     )
     #expect(
         lines.first
-            == "rule codes lint: swift-standards/swift-iso-639@aaaaaaaaaaaa: UNMEASURED, the report is incomplete (exit 2)"
+            == "rule codes lint: rule-codes/iso-639@aaaaaaaaaaaa: UNMEASURED, the report is incomplete (exit 2)"
     )
     #expect(lines.contains("unmeasured: swift-format: malformed-output: Package.swift:83:23: expected value"))
     #expect(!lines.contains { $0.contains("would pass") })

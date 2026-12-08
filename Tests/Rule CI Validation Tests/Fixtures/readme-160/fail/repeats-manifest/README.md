@@ -10,6 +10,6 @@ A package whose README restates what the code and manifest already say.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/swift-compositions/swift-example-broken.git", branch: "main")
+    .package(url: "https://github.com/rule-codes/example-broken.git", branch: "main")
 ]
 ```

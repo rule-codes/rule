@@ -27,7 +27,7 @@ func `lint takes no argument, and --fix and --report when given`() throws {
     #expect(throws: Command.Error.self) {
         _ = try Command.parse(
             Rule.Application.Lint.self,
-            from: ["--repository", "swift-atoms/swift-geometry"],
+            from: ["--repository", "rule-codes/geometry"],
             initial: .init()
         )
     }

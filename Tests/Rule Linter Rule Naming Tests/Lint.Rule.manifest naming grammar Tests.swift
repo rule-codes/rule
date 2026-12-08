@@ -92,7 +92,7 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
     func `spaced names and kebab slug are permitted`() {
         let source = """
             let package = Package(
-              name: "swift-institute-linter-rules",
+              name: "rule-codes-linter-rules",
               products: [
                 .library(name: "Rule Linter Rule Naming", targets: ["Rule Linter Rule Naming"]),
                 .executable(name: "Rule Architecture CLI", targets: ["Rule Architecture CLI"]),

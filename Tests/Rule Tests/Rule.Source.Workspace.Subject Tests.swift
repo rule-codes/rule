@@ -12,12 +12,12 @@ func `Package source subject binds the exact clean revision`() throws {
     defer { try? Fixture.remove(fixture.root) }
 
     let subject = try Rule.Source.Workspace.subject(
-        repository: .init(owner: "swift-standards", name: "swift-example"),
+        repository: .init(owner: "rule-codes", name: "example"),
         revision: fixture.revision,
         root: fixture.root
     )
 
-    #expect(subject.identity == "swift-standards/swift-example@\(fixture.revision)")
+    #expect(subject.identity == "rule-codes/example@\(fixture.revision)")
 }
 
 @Test
@@ -27,7 +27,7 @@ func `Package source subject refuses a claimed revision that is not HEAD`() thro
 
     #expect(throws: Rule.Error.self) {
         _ = try Rule.Source.Workspace.subject(
-            repository: .init(owner: "swift-standards", name: "swift-example"),
+            repository: .init(owner: "rule-codes", name: "example"),
             revision: Swift.String(repeating: "0", count: 40),
             root: fixture.root
         )
@@ -42,7 +42,7 @@ func `Package source subject refuses changes outside the claimed revision`() thr
 
     #expect(throws: Rule.Error.self) {
         _ = try Rule.Source.Workspace.subject(
-            repository: .init(owner: "swift-standards", name: "swift-example"),
+            repository: .init(owner: "rule-codes", name: "example"),
             revision: fixture.revision,
             root: fixture.root
         )

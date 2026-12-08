@@ -37,7 +37,7 @@ private func renderedConfigurationPreparation(
         return Rule.Source.Preparation(
             policyRevision: policy.revision,
             binding: .package(
-                .init(identity: "swift-institute/swift-example@revision", digest: NIST.FIPS.`180`.`4`.SHA256.digest([]))
+                .init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180`.`4`.SHA256.digest([]))
             ),
             swiftFormatExecutable: "/tools/swift-format",
             swiftFormatTool: .init("format-tool"),
@@ -171,7 +171,7 @@ func `Package scope source report with generated configuration is complete and c
 
     let report = configurationReport(
         configuration: configuration,
-        measured: [measuredSourceSubject(identity: "swift-institute/swift-example@revision")]
+        measured: [measuredSourceSubject(identity: "rule-codes/example@revision")]
     )
 
     #expect(throws: Never.self) {
@@ -193,7 +193,7 @@ func `Workspace scope source report with a control row and generated configurati
     let report = configurationReport(
         configuration: configuration,
         measured: [
-            measuredSourceSubject(identity: "swift-institute/swift-example"),
+            measuredSourceSubject(identity: "rule-codes/example"),
             measuredSourceSubject(identity: "control:continuous-integration"),
         ]
     )
@@ -248,7 +248,7 @@ func `Source report whose generated configuration names an absent owner is unmea
 
     let report = configurationReport(
         configuration: (subject, evidence),
-        measured: [measuredSourceSubject(identity: "swift-institute/swift-example@revision")]
+        measured: [measuredSourceSubject(identity: "rule-codes/example@revision")]
     )
 
     #expect(throws: Rule::Rule.Source.Report.Complete.Error.self) {

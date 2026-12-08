@@ -9,9 +9,9 @@ extension Rule.CI.Validation {
     ///
     /// `repository` is the `owner/name` string findings cite; `root` is
     /// where the bytes are. They are separate because they diverge in
-    /// every real invocation — a sweep checks out `swift-primitives/…`
+    /// every real invocation — a sweep checks out `rule-codes/…`
     /// into a scratch path, and the fixture corpus reports
-    /// `swift-institute-test/<fixture>` for a directory under `tests/`.
+    /// `rule-codes-test/<fixture>` for a directory under `tests/`.
     public struct Subject: Sendable, Equatable {
         public let repository: GitHub::GitHub.Repository.Slug
         public let root: String

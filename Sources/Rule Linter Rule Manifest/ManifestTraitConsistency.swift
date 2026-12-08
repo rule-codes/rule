@@ -33,7 +33,7 @@ extension Lint.Rule {
             .init(
                 id: "trait consistency conditioned import under a trait-defined condition",
                 source: "let package = Package(name: \"swift-owner\", traits: [.trait(name: \"Parser\")], "
-                    + "dependencies: [.package(url: \"https://github.com/swift-atoms/swift-parser.git\", branch: \"main\")], "
+                    + "dependencies: [.package(url: \"https://github.com/rule-codes/parser\", branch: \"main\")], "
                     + "targets: [.target(name: \"Owner\", dependencies: ["
                     + ".product(name: \"Parser\", package: \"swift-parser\", condition: .when(traits: [\"Parser\"]))], "
                     + "swiftSettings: [.define(\"OWNER_PARSER\", .when(traits: [\"Parser\"]))])])",
@@ -91,7 +91,7 @@ extension Lint.Rule {
 
 internal func manifestTraitConsistencyFixture(condition: Swift::String) -> Swift::String {
     "let package = Package(name: \"swift-owner\", traits: [.trait(name: \"Parser\")], "
-        + "dependencies: [.package(url: \"https://github.com/swift-atoms/swift-parser.git\", branch: \"main\")], "
+        + "dependencies: [.package(url: \"https://github.com/rule-codes/parser\", branch: \"main\")], "
         + "targets: [.target(name: \"Owner\", dependencies: ["
         + ".product(name: \"Parser\", package: \"swift-parser\"\(condition))])])"
 }

@@ -10,7 +10,7 @@ import Text
 extension `Lint.Rule Tests` {
     /// A declaration that hands its body to a callee taking an untyped-throwing closure cannot name a typed error, so
     /// the author suppresses the site with a reason. The rule sanctions exactly that directive, as
-    /// `do throws for typed catch` does (#238; swift-molecules/swift-lint#2: a violation, an exempt and a near-miss
+    /// `do throws for typed catch` does (#238: a violation, an exempt and a near-miss
     /// fixture).
     @Suite struct `untyped throws suppression Tests` {
         static let rule = Lint.Rule.`untyped throws`

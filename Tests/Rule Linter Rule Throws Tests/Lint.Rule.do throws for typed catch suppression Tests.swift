@@ -10,7 +10,7 @@ import Text
 extension `Lint.Rule Tests` {
     /// A site the author has judged lawful, such as an untyped callee whose failure is handled rather than rethrown,
     /// is suppressed with a reason. The rule sanctions exactly that directive
-    /// (swift-molecules/swift-lint#2: a violation, an exempt and a near-miss fixture).
+    /// (a violation, an exempt and a near-miss fixture).
     @Suite struct `do throws for typed catch suppression Tests` {
         static let rule = Lint.Rule.`do throws for typed catch`
 

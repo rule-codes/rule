@@ -20,7 +20,7 @@ func `Rule source subject includes every Swift file outside build products`() th
         try Fixture.write(bytes: Array(contents.utf8), to: Fixture.join(root, path))
     }
     let subject = try Rule.Source.Workspace.subject(
-        identity: "swift-atoms/swift-example",
+        identity: "rule-codes/example",
         root: root,
         paths: [
             "Package.swift",
@@ -58,7 +58,7 @@ func `Rule source subject excludes descendant package ownership`() throws {
         try Fixture.write(bytes: Array(contents.utf8), to: Fixture.join(root, path))
     }
     let subject = try Rule.Source.Workspace.subject(
-        identity: "swift-compositions/swift-example",
+        identity: "rule-codes/example",
         root: root,
         paths: [
             "Package.swift",
@@ -97,7 +97,7 @@ func `Rule source subject keeps a Package.swift that is not a manifest`() throws
         try Fixture.write(bytes: Array(contents.utf8), to: Fixture.join(root, path))
     }
     let subject = try Rule.Source.Workspace.subject(
-        identity: "swift-compositions/swift-example",
+        identity: "rule-codes/example",
         root: root,
         paths: [
             "Package.swift",

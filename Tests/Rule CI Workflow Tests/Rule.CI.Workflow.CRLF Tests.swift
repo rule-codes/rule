@@ -31,7 +31,7 @@ extension Rule.CI.Workflow {
 
             jobs:
               ci:
-                uses: swift-primitives/.github/.github/workflows/swift-ci.yml@main
+                uses: rule-codes/.github/.github/workflows/swift-ci.yml@main
                 secrets: inherit
               lint:
                 runs-on: ubuntu-latest

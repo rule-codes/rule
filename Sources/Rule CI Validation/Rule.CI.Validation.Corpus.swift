@@ -49,7 +49,7 @@ extension Rule.CI.Validation {
             /// The reporting name the retired harness used. Preserved
             /// byte-for-byte: it appears in the TSV the differential gate
             /// compares.
-            public var repository: GitHub::GitHub.Repository.Slug { .init(owner: "swift-institute-test", name: .init(_unchecked: name)) }
+            public var repository: GitHub::GitHub.Repository.Slug { .init(owner: "rule-codes-test", name: .init(_unchecked: name)) }
 
             public var subject: Subject {
                 Subject(repository: repository, root: root)

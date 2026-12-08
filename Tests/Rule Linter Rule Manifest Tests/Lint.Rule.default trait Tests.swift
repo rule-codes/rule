@@ -58,7 +58,7 @@ extension `Lint.Rule Tests`.`default trait Tests`.`Edge Case` {
             let package = Package(
                 name: "Fixture",
                 dependencies: [
-                    .package(url: "https://github.com/swift-atoms/swift-manifest.git", branch: "main", traits: [.defaults, "Parser"]),
+                    .package(url: "https://github.com/rule-codes/manifest.git", branch: "main", traits: [.defaults, "Parser"]),
                 ]
             )
             """

@@ -221,7 +221,7 @@ extension `Lint.Rule Tests`.`package policy revision 1 Tests`.`Edge Case` {
             """
         let observation = `Lint.Rule Tests`.`package policy revision 1 Tests`.observation(
             source,
-            file: "/workspace/swift-atoms/macro-fixture/Package.swift"
+            file: "/workspace/rule-codes/macro-fixture/Package.swift"
         )
         #expect(observation.coverage == .measured)
         #expect(observation.findings.isEmpty)

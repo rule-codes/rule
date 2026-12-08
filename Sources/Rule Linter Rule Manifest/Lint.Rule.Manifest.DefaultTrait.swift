@@ -22,7 +22,7 @@ extension Lint.Rule {
             .init(
                 id: "default trait dependency request",
                 source: "let package = Package(name: \"Fixture\", dependencies: ["
-                    + ".package(url: \"https://github.com/swift-atoms/swift-manifest.git\", "
+                    + ".package(url: \"https://github.com/rule-codes/manifest\", "
                     + "branch: \"main\", traits: [.defaults, \"Parser\"])])",
                 path: "Package.swift",
                 expectation: .clean
