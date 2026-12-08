@@ -1,6 +1,8 @@
 public import Lint
 internal import Linter_Rule_Scope
+internal import Rule_Linter_Rule_Adapter
 internal import Rule_Linter_Rule_Manifest
+internal import Rule_Linter_Rule_Seam
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -565,8 +567,11 @@ internal func productIsInterfaceTarget(_ name: Swift::String) -> Swift::Bool {
 }
 
 extension Lint.Rule {
-    /// L7, X5: a test target in a product's root depends on no adapter that only a leaf may hold: a target or product
-    /// whose last word is `WebKit`, `CloudKit`, `AppKit`, `UIKit` or `SwiftUI`. A root's tests never use a leaf.
+    /// L1, L7, X5: features, views and adapters work through the product's client contracts. A Feature or SwiftUI
+    /// target imports no store, schema, SQL or SQLite module and no Apple framework adapter, and an adapter imports no
+    /// `Store`; in a manifest, a feature, view, adapter or store depends only on the roles its layer admits; and a test
+    /// target in a product's root depends on no adapter that only a leaf may hold: a target or product whose last word
+    /// is `WebKit`, `CloudKit`, `AppKit`, `UIKit` or `SwiftUI`. A root's tests never use a leaf.
     public static let `layer import` = Lint.Rule(
         id: "layer import",
         default: .warning,
@@ -593,13 +598,80 @@ extension Lint.Rule {
                     + "path: \"..\")], targets: [.testTarget(name: \"Census SwiftUI Tests\", dependencies: ["
                     + "\"Census SwiftUI\"]), .target(name: \"Census SwiftUI\")])",
                 path: "census-app/Package.swift",
-                expectation: .clean,
-                applicability: .inapplicable
+                expectation: .clean
+            ),
+            .init(
+                id: "the database and an adapter in a Feature target",
+                source: "import Lookout_SQLite\nimport SQLite\nimport GRDB\nimport Lookout_Schema\nimport Spindles_AppKit",
+                path: "Sources/Lookout Feature/Settings.swift",
+                expectation: .findings(5)
+            ),
+            .init(
+                id: "the database in a SwiftUI target",
+                source: "import Almanac_SQL",
+                path: "Sources/Almanac SwiftUI/Inbox.View.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "interfaces, the bridge and the Composable Architecture in a Feature target",
+                source: "import Lookout_Dependency\nimport Interface_ComposableArchitecture\nimport ComposableArchitecture\nimport Spindles",
+                path: "Sources/Lookout Feature/Settings.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "the database in its composition",
+                source: "import Lookout_SQLite\nimport SQLite",
+                path: "Sources/Lookout/Storage.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "the store in a Feature target",
+                source: "import Acme_Books_Store",
+                path: "Sources/Acme Books Feature/Desk.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "the store in an adapter",
+                source: "import Almanac_Store\nimport WebKit",
+                path: "Sources/Almanac WebKit/Lector.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "a manifest's feature, view and adapter that depend on the store",
+                source: #"""
+                    let package = Package(name: "acme.books", targets: [
+                        .target(name: "Acme Books Feature", dependencies: [.target(name: "Acme Books"), .target(name: "Acme Books Store")]),
+                        .target(name: "Acme Books Mail", dependencies: ["Acme Books Store", "Acme Books"]),
+                        .target(name: "Acme Books Store", dependencies: [.target(name: "Acme Books SQL"), .target(name: "Acme Books Feature")]),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .findings(3)
+            ),
+            .init(
+                id: "a manifest whose layers hold",
+                source: #"""
+                    let package = Package(name: "acme-books-app", targets: [
+                        .target(name: "Acme Books SwiftUI", dependencies: [.product(name: "Acme Books Feature", package: "acme.books")]),
+                        .target(name: "Acme Books App", dependencies: [.product(name: "Acme Books Store", package: "acme.books")]),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .clean
             ),
         ],
         observe: { source, severity in
+            guard Lint.Seam.Manifest.prefix(of: source.path.underlying) != nil else {
+                return Lint.Framework.layers(source, severity)
+            }
+            let layers = Lint.Seam.Manifest.observation(
+                of: source,
+                severity: severity,
+                identifier: "layer import",
+                findings: Lint.Seam.Manifest.layers
+            )
             let nested = !manifestIsRootManifest(source)
-            return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "layer import") { graph in
+            let tests = Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "layer import") { graph in
                 guard !productManifestIsLeaf(nested: nested, graph) else { return nil }
                 return graph.targets.filter { $0.kind == .test }.flatMap { target in
                     target.edges.compactMap { edge -> (position: AbsolutePosition, message: Swift::String)? in
@@ -620,7 +692,20 @@ extension Lint.Rule {
                     }
                 }
             }
+            return productMerged(layers, tests)
         }
+    )
+}
+
+/// One observation of two halves of a rule over the same file: the findings of both, unmeasured when either is, and
+/// applicable when either is.
+internal func productMerged(_ first: Lint.Rule.Observation, _ second: Lint.Rule.Observation) -> Lint.Rule.Observation {
+    let coverage: Lint.Rule.Coverage = first.coverage == .measured ? second.coverage : first.coverage
+    let applicable = first.applicability == .applicable || second.applicability == .applicable
+    return Lint.Rule.Observation(
+        findings: first.findings + second.findings,
+        coverage: coverage,
+        applicability: applicable ? .applicable : .inapplicable
     )
 }
 

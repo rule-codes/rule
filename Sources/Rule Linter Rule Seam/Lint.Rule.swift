@@ -1,0 +1,446 @@
+public import Lint
+internal import Linter_Rule_Scope
+internal import SwiftSyntax
+
+extension Lint.Rule {
+
+    public static let `core seam` = Lint.Rule(
+        id: "core seam",
+        default: .warning,
+        controls: [
+            .init(
+                id: "core seam engine in a core beside its SQL target",
+                source: #"let package = Package(name: "dossier", targets: [.target(name: "Dossier"), .target(name: "Dossier SQL")])"#,
+                path: "Package.swift",
+                expectation: .findings(1),
+                files: ["Sources/Dossier/Access.Error.swift": "public import ISO_9075_Call_Level_Interface"]
+            ),
+            .init(
+                id: "core seam framework in the package's own target",
+                source: #"let package = Package(name: "swift-spindles", targets: [.target(name: "Spindles")])"#,
+                path: "Package.swift",
+                expectation: .findings(2),
+                files: ["Sources/Spindles/Process.swift": "import SwiftUI\nimport PDFKit"]
+            ),
+            .init(
+                id: "core seam adapter and portable imports",
+                source: #"let package = Package(name: "dossier", targets: [.target(name: "Dossier"), .target(name: "Dossier Store")])"#,
+                path: "Package.swift",
+                expectation: .clean,
+                files: [
+                    "Sources/Dossier/Reading.swift": "import Foundation\nimport Dependencies",
+                    "Sources/Dossier Store/Store.swift": "import ISO_9075_Call_Level_Interface\nimport SQL",
+                ]
+            ),
+            .init(
+                id: "core seam outside the manifest",
+                source: "import SQLite",
+                path: "Sources/Dossier/Reading.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Seam.observation(of: source, severity: severity, identifier: "core seam") { site in
+                guard let target = site.target, Lint.Seam.Manifest.isCore(target, in: site.manifest),
+                    Lint.Seam.engines.contains(site.module) || Lint.Seam.interfaces.contains(site.module)
+                        || Lint.Seam.platforms.contains(site.module)
+                else { return nil }
+                return "[core seam] [R2]: `\(site.module)` is imported by \(target), the package's core. A core target holds "
+                    + "values and contracts, with no storage engine, UI framework or platform framework "
+                    + ". Fix: move the code that needs it into `\(target) Store` or an "
+                    + "adapter `\(target) <Framework>` behind a contract the core declares, and give the core its own type "
+                    + "where it now names the module's."
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+
+    public static let `sql seam` = Lint.Rule(
+        id: "sql seam",
+        default: .warning,
+        controls: [
+            .init(
+                id: "sql seam the engine in a SQL target",
+                source: #"let package = Package(name: "burrow", targets: [.target(name: "Burrow SQL")])"#,
+                path: "Package.swift",
+                expectation: .findings(1),
+                files: ["Sources/Burrow SQL/Burrow.Item.Text.swift": "public import SQLite"]
+            ),
+            .init(
+                id: "sql seam SQLite's dialect in a SQL target",
+                source: #"let package = Package(name: "Almanac", targets: [.target(name: "Almanac SQL")])"#,
+                path: "Package.swift",
+                expectation: .clean,
+                files: ["Sources/Almanac SQL/Search.Text.swift": "public import SQL\nimport SQL_Macros\npublic import SQLite_SQL"]
+            ),
+            .init(
+                id: "sql seam outside the manifest",
+                source: "import SQLite",
+                path: "Sources/Burrow SQL/Burrow.Item.Text.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Seam.observation(of: source, severity: severity, identifier: "sql seam") { site in
+                guard let target = site.target, target.hasSuffix(" SQL"), Lint.Seam.executors.contains(site.module)
+                else { return nil }
+                return "[sql seam]: `\(site.module)` is imported by \(target). A SQL target holds rows and builders and "
+                    + "executes nothing. Fix: import `SQLite_SQL` for SQLite's dialect (FTS5, JSON, dates, pragmas), which "
+                    + "runs nothing, and move what executes a statement into the package's Store target."
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+
+    public static let `presentation seam` = Lint.Rule(
+        id: "presentation seam",
+        default: .warning,
+        controls: [
+            .init(
+                id: "presentation seam the database in a Feature target",
+                source: #"let package = Package(name: "orchard", targets: [.target(name: "Orchard Feature")])"#,
+                path: "Package.swift",
+                expectation: .findings(3),
+                files: ["Sources/Orchard Feature/Organizer.swift": "import Orchard_SQL\nimport Orchard_Schema\nimport SQLite"]
+            ),
+            .init(
+                id: "presentation seam the database in an executable named by its product",
+                source: #"let package = Package(name: "lector", products: [.executable(name: "lector", targets: ["Lector Tool"])], targets: [.target(name: "Lector Tool")])"#,
+                path: "Package.swift",
+                expectation: .findings(1),
+                files: ["Sources/Lector Tool/main.swift": "import SQL"]
+            ),
+            .init(
+                id: "presentation seam the database in a host",
+                source: #"let package = Package(name: "almanac", targets: [.target(name: "Almanac")])"#,
+                path: "Package.swift",
+                expectation: .findings(1),
+                files: ["Hosts/Share/ShareViewController.swift": "import Almanac_SQLite"]
+            ),
+            .init(
+                id: "presentation seam the database in a host of a leaf nested in the repository",
+                source: #"let package = Package(name: "almanac-app", targets: [.target(name: "Almanac SwiftUI")])"#,
+                path: "almanac-app/Package.swift",
+                expectation: .findings(2),
+                files: [
+                    "almanac-app/Hosts/Share/ShareViewController.swift": "import Almanac_SQLite",
+                    "almanac-app/Sources/Almanac SwiftUI/Inbox.swift": "import Almanac_Store",
+                    "Sources/Almanac SwiftUI/Inbox.swift": "import Almanac_Store",
+                ]
+            ),
+            .init(
+                id: "presentation seam a DEBUG fixture and a command's schema",
+                source: #"let package = Package(name: "trailmark", targets: [.target(name: "Trailmark Command"), .target(name: "Trailmark App")])"#,
+                path: "Package.swift",
+                expectation: .clean,
+                files: [
+                    "Sources/Trailmark Command/Fixture.swift": "#if DEBUG\nimport Trailmark_Store\n#endif",
+                    "Sources/Trailmark Command/Command.swift": "import Command_Schema\nimport Trailmark",
+                    "Sources/Trailmark App/Composition.swift": "import Trailmark_Store\nimport SQLite",
+                ]
+            ),
+            .init(
+                id: "presentation seam outside the manifest",
+                source: "import SQLite",
+                path: "Hosts/Share/ShareViewController.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Seam.observation(of: source, severity: severity, identifier: "presentation seam") { site in
+                guard site.isHost || site.target.map({ Lint.Seam.Manifest.isPresentation($0, in: site.manifest) }) == true,
+                    Lint.Seam.isStorage(site.module), !Lint.Seam.isDebug(site.entry)
+                else { return nil }
+                let holder = site.isHost ? "a host" : site.target ?? "a target"
+                return "[presentation seam] [L1]: `\(site.module)` is imported by \(holder). A Feature, SwiftUI, Command or MCP "
+                    + "target, an executable and a host reach the database through the core's contracts, and only the "
+                    + "composition (`X App`, `X Server`) plugs the store in. Fix: call "
+                    + "the contract, and move the code that needs the module into `X Store` or the composition. An import "
+                    + "inside `#if DEBUG` is allowed for fixtures."
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+
+    public static let `server seam` = Lint.Rule(
+        id: "server seam",
+        default: .warning,
+        controls: [
+            .init(
+                id: "server seam a UI framework in the server's composition",
+                source: #"let package = Package(name: "dossier-server", targets: [.target(name: "Dossier Server")])"#,
+                path: "Package.swift",
+                expectation: .findings(1),
+                files: ["Sources/Dossier Server/Composition.swift": "import SwiftUI"]
+            ),
+            .init(
+                id: "server seam the database in the server's composition",
+                source: #"let package = Package(name: "dossier-server", targets: [.target(name: "Dossier Server")])"#,
+                path: "Package.swift",
+                expectation: .clean,
+                files: ["Sources/Dossier Server/Composition.swift": "import Dossier_Store\nimport PostgreSQL\nimport Dossier_Site"]
+            ),
+            .init(
+                id: "server seam the app's composition has UI",
+                source: #"let package = Package(name: "dossier-app", targets: [.target(name: "Dossier App")])"#,
+                path: "Package.swift",
+                expectation: .clean,
+                files: ["Sources/Dossier App/Composition.swift": "import SwiftUI\nimport Dossier_Store"]
+            ),
+            .init(
+                id: "server seam outside the manifest",
+                source: "import SwiftUI",
+                path: "Sources/Dossier Server/Composition.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Seam.observation(of: source, severity: severity, identifier: "server seam") { site in
+                guard let target = site.target, target.hasSuffix(" Server"), Lint.Seam.interfaces.contains(site.module)
+                else { return nil }
+                return "[server seam]: `\(site.module)` is imported by \(target). `X Server` composes the server: it "
+                    + "opens the stores and mounts Site, and has no UI. Fix: move the code "
+                    + "that needs the framework into the app leaf, its `X App` composition or an adapter there."
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+
+    public static let `store connection seam` = Lint.Rule(
+        id: "store connection seam",
+        default: .warning,
+        controls: [
+            .init(
+                id: "store connection seam a query that takes a connection",
+                source: "extension Scope {\n    public func excludedFiles(_ db: SQLite.Connection) throws -> Set<Int> { [] }\n}",
+                path: "Sources/Almanac Store/Scope+Exclusion.swift",
+                expectation: .findings(1),
+                files: ["Sources/Almanac/Inbox.swift": "public protocol Interface {}"]
+            ),
+            .init(
+                id: "store connection seam adapter, lifecycle and internal functions",
+                source: """
+                    extension Desk {
+                        public static func sqlite(_ database: SQLite.Database) -> Self { Self() }
+                        public static func migrate(_ database: SQLite.Database) throws {}
+                        func rows(_ db: SQLite.Connection) throws -> [Int] { [] }
+                    }
+                    """,
+                path: "Sources/Dossier Store/Desk.swift",
+                expectation: .clean,
+                files: ["Sources/Dossier/Desk.swift": "public protocol Interface {}"]
+            ),
+            .init(
+                id: "store connection seam a request's protocol witness",
+                source: "public struct Recording: SQLite.Transaction {\n    public func run(_ db: SQLite.Connection) throws {}\n}",
+                path: "Sources/Almanac Store/Finance.swift",
+                expectation: .clean,
+                files: ["Sources/Almanac/Inbox.swift": "public protocol Interface {}"]
+            ),
+            .init(
+                id: "store connection seam a package with no contract",
+                source: "extension Ruling {\n    public static func all(_ database: SQLite.Database) async throws -> [Self] { [] }\n}",
+                path: "Sources/Tally Store/Tally.Ruling.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            guard !Lint.Scope.Target.isTest(source.path), Lint.Scope.Target.named(source.path, suffix: " Store"),
+                source.index.requirements["Interface"] != nil
+            else { return [] }
+            let visitor = Lint.Seam.Connection.Visitor(viewMode: .sourceAccurate)
+            visitor.walk(source.tree)
+            return visitor.sites.map { site in
+                Lint.Scope.record(
+                    at: site,
+                    in: source,
+                    severity: severity,
+                    identifier: "store connection seam",
+                    message: "[store connection seam]: `\(site.name.text)` is public and takes a database or a "
+                        + "connection, in a package whose contracts are the way in. A Store target publishes open, "
+                        + "migrate and contract adapters, the non-throwing static factories that return `Self`. Fix: "
+                        + "make it internal and reach it through an adapter of the contract, adding a contract method "
+                        + "if none says this."
+                )
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+
+    public static let `target role` = Lint.Rule(
+        id: "target role",
+        default: .warning,
+        controls: [
+            .init(
+                id: "target role a leaf's role and a retired seam in a root",
+                source: #"""
+                    let package = Package(name: "acme.books", targets: [
+                        .target(name: "Acme Books"), .target(name: "Acme Books SwiftUI"), .target(name: "Acme Books Live"),
+                        .target(name: "Acme Books SQLite"), .target(name: "Tally"),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .findings(4)
+            ),
+            .init(
+                id: "target role the roles of a root and of a leaf",
+                source: #"""
+                    let package = Package(name: "acme-books-app", dependencies: [.package(name: "acme.books", path: "..")], targets: [
+                        .target(name: "Acme Books SwiftUI"), .target(name: "Acme Books App"), .target(name: "Acme Books WebKit"),
+                        .executableTarget(name: "acme-books"), .testTarget(name: "Acme Books App Tests"),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "target role an instance opens with its code and its product's name",
+                source: #"""
+                    let package = Package(name: "nl.acme.books", dependencies: [.package(url: "https://github.com/acme/acme.books.git", branch: "main")], targets: [
+                        .target(name: "NL Acme Books"), .target(name: "NL Acme Books Fixture"), .target(name: "Nl Acme Books Words"),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "target role outside the manifest",
+                source: "import SwiftUI",
+                path: "Sources/Acme Books SwiftUI/View.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Seam.Manifest.observation(of: source, severity: severity, identifier: "target role") { manifest in
+                guard let product = Lint.Seam.Role.product(of: manifest) else { return [] }
+                let isLeaf = Lint.Seam.Role.isLeaf(manifest)
+                return manifest.libraries.sorted().compactMap { target in
+                    guard let node = manifest.declarations[target] else { return nil }
+                    guard let role = Lint.Seam.Role.role(of: target, product: product) else {
+                        return .init(
+                            node: node,
+                            message: "[target role] [G2]: `\(target)` does not open with the product's name, `\(product)`. A "
+                                + "target is the product's name plus its role. Fix: "
+                                + "rename it, or move a library that is true of no one product to its own repository (R13)."
+                        )
+                    }
+                    let last = role.split(separator: " ").last.map(Swift::String.init) ?? role
+                    if Lint.Seam.Role.retired.contains(last) {
+                        return .init(
+                            node: node,
+                            message: "[target role] [G2]: `\(target)` carries a retired role, `\(last)`. The core takes the "
+                                + "product's name alone, and a composition is `\(product) App` or `\(product) Server` in "
+                                + "its leaf. Fix: rename it to its role."
+                        )
+                    }
+                    guard !isLeaf, Lint.Seam.Role.leaf.contains(last) || Lint.Seam.Role.heavy.contains(last) else {
+                        return nil
+                    }
+                    return .init(
+                        node: node,
+                        message: "[target role] [G2] [R3]: `\(target)` is a leaf's role in the root. `SwiftUI`, `Intents`, `App`, "
+                            + "`Server` and a target named for a driver or a UI framework live in a leaf, "
+                            + "`<product>-app` or `<product>-server`. Fix: move it "
+                            + "into its leaf."
+                    )
+                }
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+
+    public static let `product edge` = Lint.Rule(
+        id: "product edge",
+        default: .warning,
+        controls: [
+            .init(
+                id: "product edge another product's store, features and fixtures",
+                source: #"""
+                    let package = Package(name: "orchard", dependencies: [.package(url: "https://github.com/acme/dossier.git", branch: "main")], targets: [
+                        .target(name: "Orchard", dependencies: [
+                            .product(name: "Dossier Store", package: "dossier"), .product(name: "Dossier Test Support", package: "dossier"),
+                        ]),
+                        .target(name: "Orchard Feature", dependencies: [.product(name: "Dossier Feature", package: "dossier")]),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .findings(3)
+            ),
+            .init(
+                id: "product edge another product's core and remote, its fixtures in tests, a rule.codes library and the leaf's root",
+                source: #"""
+                    let package = Package(name: "orchard-server", dependencies: [
+                        .package(url: "https://github.com/acme/dossier.git", branch: "main"),
+                        .package(name: "orchard", path: ".."),
+                    ], targets: [
+                        .target(name: "Orchard Server", dependencies: [
+                            .product(name: "Dossier", package: "dossier"), .product(name: "Dossier Remote", package: "dossier"),
+                            .product(name: "Orchard Store", package: "orchard"), .product(name: "SQL Test Support", package: "swift-sql"),
+                        ]),
+                        .testTarget(name: "Orchard Server Tests", dependencies: [.product(name: "Dossier Test Support", package: "dossier")]),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "product edge an instance uses its product's store, and a host composes stores",
+                source: #"""
+                    let package = Package(name: "nl.acme.books", dependencies: [.package(url: "https://github.com/acme/acme.books.git", branch: "main")], targets: [
+                        .target(name: "NL Acme Books Fixture", dependencies: [.product(name: "Acme Books Store", package: "acme.books")]),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "product edge a host repository composes stores",
+                source: #"""
+                    let package = Package(name: "acme-books-host", dependencies: [.package(url: "https://github.com/rule-codes/identity", branch: "main")], targets: [
+                        .target(name: "Acme Books Host", dependencies: [.product(name: "Identity Store", package: "identity")]),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Seam.Manifest.observation(of: source, severity: severity, identifier: "product edge") { manifest in
+                guard !Lint.Seam.Role.isHost(manifest) else { return [] }
+                let own = Swift::Set(manifest.packages.filter { $0.path != nil }.map(\.identity))
+                    .union(Lint.Seam.Role.instance(of: manifest).map { [$0.product] } ?? [])
+                return Lint.Seam.Manifest.targets(of: manifest).sorted().flatMap { target in
+                    (manifest.dependencies[target] ?? []).compactMap { dependency -> Lint.Seam.Manifest.Finding? in
+                        guard let package = dependency.package, !own.contains(package), !Lint.Seam.Role.isLibrary(package, in: manifest),
+                            let role = Lint.Seam.Role.forbidden.first(where: { dependency.name.hasSuffix(" " + $0) })
+                        else { return nil }
+                        return .init(
+                            node: dependency.node,
+                            message: "[product edge] [R13]: `\(target)` uses `\(dependency.name)`, another product's \(role). A "
+                                + "product uses another product's root only for its core and its `Remote`, and its Test "
+                                + "Support only in a test target. Fix: go through its "
+                                + "client contracts, or move what both need into a library of its own."
+                        )
+                    }
+                }
+            }
+        }
+    )
+}

@@ -42,6 +42,10 @@ let package = Package(
             targets: ["Rule Linter Rule Manifest"]
         ),
         .library(
+            name: "Rule Linter Rule SQL",
+            targets: ["Rule Linter Rule SQL"]
+        ),
+        .library(
             name: "Rule",
             targets: ["Rule"]
         ),
@@ -914,9 +918,101 @@ let linterRuleTargets: [Target] = [
         ]
     ),
     .target(
+        name: "Rule Linter Rule Seam",
+        dependencies: [
+            .product(name: "Lint", package: "lint"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+        ]
+    ),
+    .testTarget(
+        name: "Rule Linter Rule Seam Tests",
+        dependencies: [
+            .target(name: "Rule Linter Rule Seam"),
+            .product(name: "Lint", package: "lint"),
+            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
+        ]
+    ),
+    .target(
+        name: "Rule Linter Rule Adapter",
+        dependencies: [
+            .target(name: "Rule Linter Rule Seam"),
+            .product(name: "Lint", package: "lint"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+        ]
+    ),
+    .testTarget(
+        name: "Rule Linter Rule Adapter Tests",
+        dependencies: [
+            .target(name: "Rule Linter Rule Adapter"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
+        ]
+    ),
+    .target(
+        name: "Rule Linter Rule SQL",
+        dependencies: [
+            .product(name: "Lint", package: "lint"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+        ]
+    ),
+    .testTarget(
+        name: "Rule Linter Rule SQL Tests",
+        dependencies: [
+            .target(name: "Rule Linter Rule SQL"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
+        ]
+    ),
+    .target(
+        name: "Rule Linter Rule View",
+        dependencies: [
+            .product(name: "Lint", package: "lint"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+        ]
+    ),
+    .testTarget(
+        name: "Rule Linter Rule View Tests",
+        dependencies: [
+            .target(name: "Rule Linter Rule View"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+        ]
+    ),
+    .target(
+        name: "Rule Linter Rule Feature",
+        dependencies: [
+            .target(name: "Rule Linter Rule Seam"),
+            .target(name: "Rule Linter Rule View"),
+            .product(name: "File System", package: "file-system"),
+            .product(name: "Lint", package: "lint"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
+        ]
+    ),
+    .testTarget(
+        name: "Rule Linter Rule Feature Tests",
+        dependencies: [
+            .target(name: "Rule Linter Rule Feature"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
+        ]
+    ),
+    .target(
         name: "Rule Linter Rule Product",
         dependencies: [
+            .target(name: "Rule Linter Rule Adapter"),
             .target(name: "Rule Linter Rule Manifest"),
+            .target(name: "Rule Linter Rule Seam"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Linter Rule Scope", package: "linter-rule"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -933,8 +1029,13 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Linter Product Rules",
         dependencies: [
+            .target(name: "Rule Linter Rule Adapter"),
+            .target(name: "Rule Linter Rule Feature"),
             .target(name: "Rule Linter Rule Naming"),
             .target(name: "Rule Linter Rule Product"),
+            .target(name: "Rule Linter Rule Seam"),
+            .target(name: "Rule Linter Rule SQL"),
+            .target(name: "Rule Linter Rule View"),
             .target(name: "Linter Rule Rules"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Linter Rule", package: "linter-rule"),
