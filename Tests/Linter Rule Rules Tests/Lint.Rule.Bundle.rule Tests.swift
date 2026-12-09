@@ -182,6 +182,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "target kind",
     "unused package dependency",
     "trait conditional product dependency",
+    "raw html tag element",
 ]
 
 /// Rule ids declared in the package that are deliberately NOT enabled in
