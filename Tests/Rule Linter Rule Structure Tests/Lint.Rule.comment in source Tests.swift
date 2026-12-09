@@ -154,12 +154,12 @@ extension `Lint.Rule Tests`.`comment in source Tests`.`Edge Case` {
     }
 
     @Test
-    func `tests are out of scope`() {
+    func `tests are checked too`() {
         let findings = `Lint.Rule Tests`.`comment in source Tests`.findings(
             "// note\nstruct Value {}",
             file: "Tests/Fixture Tests/Fixture Tests.swift"
         )
-        #expect(findings.isEmpty)
+        #expect(findings.count == 1)
     }
 }
 

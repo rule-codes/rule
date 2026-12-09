@@ -95,6 +95,7 @@ extension Lint.Rule.Bundle {
             .enable(.`ascii identifier`),
             .enable(.`exported import`),
             .enable(.`comment in source`),
+            .enable(.`raw html tag element`),
             .enable(.`fatal error outside tests`),
             .enable(.`task sleep`),
             .enable(.`lock value escape`),

@@ -80,12 +80,15 @@ extension Lint.Rule {
                 id: "comment in source test",
                 source: "// Test note\nstruct Value {}",
                 path: "Tests/Structure Core Tests/Value.swift",
-                expectation: .clean
+                expectation: .findings(1)
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
             let path = source.file.name.path
-            guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
+            guard
+                path.hasPrefix("Sources/") || path.contains("/Sources/")
+                    || path.hasPrefix("Tests/") || path.contains("/Tests/")
+            else {
                 return []
             }
             let visitor = StructureCommentInSourceVisitor(
@@ -98,7 +101,10 @@ extension Lint.Rule {
         },
         repair: { source in
             let path = source.file.name.path
-            guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
+            guard
+                path.hasPrefix("Sources/") || path.contains("/Sources/")
+                    || path.hasPrefix("Tests/") || path.contains("/Tests/")
+            else {
                 return .unchanged
             }
             let original = source.tree.description
