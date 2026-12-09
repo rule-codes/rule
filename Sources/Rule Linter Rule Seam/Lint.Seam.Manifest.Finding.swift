@@ -59,6 +59,10 @@ extension Lint.Seam.Manifest {
 extension Lint.Seam.Role {
 
     package static func admits(_ role: Swift::String, _ used: Swift::String) -> Swift::Bool {
+        if role == "Schema" {
+            return used != "" && used != "SQL" && used != "Store" && !isFeature(used) && !isView(used) && !leaf.contains(used)
+        }
+        if role == "View" { return ["", "Words", "View"].contains(used) }
         if isFeature(role) { return ["", "Words", "View", "Dependency"].contains(used) || isFeature(used) }
         if isView(role) { return ["", "Words", "View", "Dependency"].contains(used) || isFeature(used) || isView(used) }
         if isAdapter(role) { return used != "Store" }

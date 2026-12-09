@@ -13,6 +13,11 @@ extension Lint.Seam {
 
     package static let interfaces: Swift::Set<Swift::String> = ["SwiftUI", "AppKit", "UIKit"]
 
+    /// Modules a host repository never imports: domain SQL authoring, page/style authoring, and UI frameworks (R6, L8).
+    package static let hostForbidden: Swift::Set<Swift::String> = [
+        "SQL_Macros", "SQLite_SQL", "CSS", "HTML_CSS", "SVG", "SwiftUI", "AppKit", "UIKit",
+    ]
+
     package static let platforms: Swift::Set<Swift::String> = [
         "PDFKit", "Vision", "FoundationModels", "CloudKit", "CryptoKit", "Security", "WebKit",
     ]

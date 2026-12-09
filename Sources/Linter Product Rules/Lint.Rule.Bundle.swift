@@ -45,6 +45,7 @@ extension Lint.Rule.Bundle {
         .enable(.`server seam`),
         .enable(.`store connection seam`),
         .enable(.`target role`),
+        .enable(.`host boundary`),
         .enable(.`product edge`),
     ]
 

@@ -316,7 +316,7 @@ extension `Lint.Rule.Seam Tests`.`Edge Case` {
 extension `Lint.Rule.Seam Tests`.Integration {
     @Test(arguments: [
         Lint.Rule.`core seam`, .`sql seam`, .`presentation seam`, .`server seam`, .`store connection seam`, .`target role`,
-        .`product edge`,
+        .`host boundary`, .`product edge`,
     ])
     func `controls fire and stay quiet`(rule: Lint.Rule) {
         let outcomes = rule.outcomes()
@@ -383,7 +383,9 @@ extension `Lint.Rule.Seam Tests`.Unit {
         ("Feature", "", true), ("Feature", "Words", true), ("Feature", "Dependency", true), ("Feature", "Inbox Feature", true),
         ("Feature", "Store", false), ("Feature", "Mail", false), ("Feature", "Remote", false), ("Feature", "SwiftUI", false),
         ("SwiftUI", "Feature", true), ("SwiftUI", "Store", false), ("SwiftUI", "Test Support", false),
-        ("SwiftUI", "View", true), ("Feature", "View", true), ("View", "Store", false),
+        ("SwiftUI", "View", true), ("Feature", "View", true), ("View", "", true), ("View", "Words", true),
+        ("View", "Store", false), ("View", "Feature", false), ("View", "HTML", false),
+        ("Schema", "", false), ("Schema", "SQL", false), ("Schema", "Store", false), ("Schema", "Words", true),
         ("Mail", "Store", false), ("Mail", "", true),
         ("Store", "SQL", true), ("Store", "Feature", false), ("Store", "App", false),
         ("App", "Store", true), ("Server", "Store", true),

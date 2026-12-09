@@ -32,9 +32,10 @@ extension Rule.Repository.Coordinate {
     public var bundle: Swift.String { kind?.bundle ?? "rule" }
 
     /// The lint bundle of a repository of class `kind`, in any organization: `product` for a
-    /// product and for a film house, the library kind's bundle for a library, and `rule` otherwise.
+    /// product, an instance, a host repository, a film house, a film or a statute composition,
+    /// the library kind's bundle for a library, and `rule` otherwise.
     public static func bundle(kind: Swift.String) -> Swift.String {
-        if kind == "product" || kind == "house" { return "product" }
+        if ["product", "instance", "host", "house", "film", "statute-composition"].contains(kind) { return "product" }
         return Rule.Kind(name: kind)?.bundle ?? "rule"
     }
 }

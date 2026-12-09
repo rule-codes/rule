@@ -8,8 +8,21 @@ extension Lint.Seam {
 extension Lint.Seam.Role {
 
     package static let root: Swift::Set<Swift::String> = [
-        "Words", "SQL", "Schema", "API", "Remote", "Store", "HTML", "Site", "MCP", "Command", "Dependency", "Feature",
+        "Words", "View", "SQL", "Schema", "API", "Remote", "Store", "HTML", "Site", "MCP", "Command", "Dependency", "Feature",
         "Test Support",
+    ]
+
+    /// Root roles that compile without a leaf's heavy dependency and never belong in a leaf (R3, L8).
+    package static let rootOnly: Swift::Set<Swift::String> = [
+        "Words", "View", "SQL", "Schema", "API", "Remote", "Store", "HTML", "Site", "MCP", "Dependency", "Feature",
+    ]
+
+    /// Product roles that never belong in a host repository (R6, L8).
+    package static let hostForbidden: Swift::Set<Swift::String> = rootOnly.union(["SwiftUI", "Intents", "App"])
+
+    /// Behavior, persistence and UI roles that never belong in an instance repository (R9, L8).
+    package static let instanceForbidden: Swift::Set<Swift::String> = [
+        "SQL", "Schema", "Store", "HTML", "Site", "API", "Remote", "MCP", "Feature", "SwiftUI", "Intents", "App", "Server",
     ]
 
     package static let leaf: Swift::Set<Swift::String> = ["SwiftUI", "Intents", "App", "Server"]
@@ -82,6 +95,8 @@ extension Lint.Seam.Role {
 
     package static let forbidden: [Swift::String] = [
         "Test Support", "Store", "Feature", "SwiftUI", "SQL", "Schema", "SQLite", "Live", "App", "Server",
+        "HTML", "Site", "MCP", "Command", "Dependency", "Intents", "PostgreSQL", "Postgres", "GRDB", "WebKit",
+        "CloudKit", "AppKit", "UIKit",
     ]
 
     /// Whether `module` is the Composable Architecture or its bridge: a state library other than rule.codes'

@@ -318,6 +318,26 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "target role a root role in a leaf",
+                source: #"""
+                    let package = Package(name: "acme-books-app", dependencies: [.package(name: "acme.books", path: "..")], targets: [
+                        .target(name: "Acme Books Feature"), .target(name: "Acme Books Store"), .target(name: "Acme Books SwiftUI"),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "target role a product role in a host or instance",
+                source: #"""
+                    let package = Package(name: "acme-host", targets: [
+                        .target(name: "Acme Host"), .target(name: "Acme Host SQL"), .target(name: "Acme Host HTML"),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .findings(2)
+            ),
+            .init(
                 id: "target role outside the manifest",
                 source: "import SwiftUI",
                 path: "Sources/Acme Books SwiftUI/View.swift",
@@ -329,6 +349,8 @@ extension Lint.Rule {
             Lint.Seam.Manifest.observation(of: source, severity: severity, identifier: "target role") { manifest in
                 guard let product = Lint.Seam.Role.product(of: manifest) else { return [] }
                 let isLeaf = Lint.Seam.Role.isLeaf(manifest)
+                let isHost = Lint.Seam.Role.isHost(manifest)
+                let isInstance = Lint.Seam.Role.instance(of: manifest) != nil
                 return manifest.libraries.sorted().compactMap { target in
                     guard let node = manifest.declarations[target] else { return nil }
                     guard let role = Lint.Seam.Role.role(of: target, product: product) else {
@@ -348,6 +370,30 @@ extension Lint.Rule {
                                 + "its leaf. Fix: rename it to its role."
                         )
                     }
+                    if isHost, Lint.Seam.Role.hostForbidden.contains(last) {
+                        return .init(
+                            node: node,
+                            message: "[target role] [R6] [L8]: `\(target)` carries the product role `\(last)` in a host "
+                                + "repository. A host repository holds multi-product assembly only, never domain types, "
+                                + "SQL, pages or features. Fix: move it into the owning product root."
+                        )
+                    }
+                    if isInstance, Lint.Seam.Role.instanceForbidden.contains(last) {
+                        return .init(
+                            node: node,
+                            message: "[target role] [R9] [L8]: `\(target)` carries the role `\(last)` in an instance "
+                                + "repository. An instance holds owner- or jurisdiction-specific values and fixtures only. "
+                                + "Fix: add a typed configuration knob in the product root and move this target upstream."
+                        )
+                    }
+                    if isLeaf, role.isEmpty || Lint.Seam.Role.rootOnly.contains(last) {
+                        return .init(
+                            node: node,
+                            message: "[target role] [R3] [L8]: `\(target)` is a root role in a leaf. Code that compiles "
+                                + "without the leaf's heavy dependency belongs in the product root so every client and "
+                                + "server shares it. Fix: move it into the root package."
+                        )
+                    }
                     guard !isLeaf, Lint.Seam.Role.leaf.contains(last) || Lint.Seam.Role.heavy.contains(last) else {
                         return nil
                     }
@@ -359,6 +405,55 @@ extension Lint.Rule {
                             + "into its leaf."
                     )
                 }
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+
+    public static let `host boundary` = Lint.Rule(
+        id: "host boundary",
+        default: .warning,
+        controls: [
+            .init(
+                id: "host boundary SQL macros and HTML CSS in a host repository",
+                source: #"let package = Package(name: "acme-host", targets: [.target(name: "Acme Host")])"#,
+                path: "Package.swift",
+                expectation: .findings(3),
+                files: ["Sources/Acme Host/Assembly.swift": "import SQL_Macros\nimport HTML_CSS\nimport SwiftUI"]
+            ),
+            .init(
+                id: "host boundary assembly imports in a host repository",
+                source: #"let package = Package(name: "acme-host", targets: [.target(name: "Acme Host")])"#,
+                path: "Package.swift",
+                expectation: .clean,
+                files: ["Sources/Acme Host/Assembly.swift": "import HTML_Site\nimport HTTP_Server\nimport PostgreSQL"]
+            ),
+            .init(
+                id: "host boundary product repository is not a host",
+                source: #"let package = Package(name: "acme.books", targets: [.target(name: "Acme Books HTML")])"#,
+                path: "Package.swift",
+                expectation: .clean,
+                files: ["Sources/Acme Books HTML/Page.swift": "import HTML_CSS\nimport SVG"]
+            ),
+            .init(
+                id: "host boundary outside the manifest",
+                source: "import SQL_Macros",
+                path: "Sources/Acme Host/Assembly.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Seam.observation(of: source, severity: severity, identifier: "host boundary") { site in
+                guard Lint.Seam.Role.isHost(site.manifest), let target = site.target,
+                    Lint.Seam.hostForbidden.contains(site.module)
+                else { return nil }
+                return "[host boundary] [R6] [L8]: `\(site.module)` is imported by `\(target)` in a host repository. "
+                    + "A host repository holds multi-product assembly only: opening stores, mapping hosts to instances, "
+                    + "and mounting each product's `Site`. Fix: move SQL queries, HTML/CSS/SVG pages and UI code into "
+                    + "the owning product root or `rule.codes`."
             }
         }
     )

@@ -14,7 +14,7 @@ extension Rule.Source.Bundle {
                 (.rule, 168, "d2499bbe599d663534e491071c0e632977cbd0dce36ad79f8ebbe40508e0aff9"),
                 (.primitives, 171, "d56408dbaa2cb916ba423d658e741eabec5161c4486147ad07a01e62c715c56e"),
                 (.standards, 164, "735df9647ed90417939a56e3a21ba070a2409fa33d060d1003c9cc2ca9f4adf3"),
-                (.product, 212, "6a3a12a25004f2e09a8ecd1fada93a890931462146a177dafd7298be4d956bb6"),
+                (.product, 213, "514f9b69ea79bd17229c37050708656b44167e8fb1b7147cfd83e7c80c577316"),
             ]
             for (bundle, count, digest) in expected {
                 let rules = bundle.rules

@@ -28,6 +28,7 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "server seam",
     "store connection seam",
     "target role",
+    "host boundary",
     "product edge",
     "framework import",
     "owned api",

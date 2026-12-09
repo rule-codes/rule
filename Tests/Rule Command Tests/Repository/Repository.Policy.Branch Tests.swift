@@ -64,7 +64,12 @@ extension Rule.Repository.Policy.Branch.Test {
         #expect(Rule.Repository.Coordinate.bundle(kind: "standard") == "standards")
         #expect(Rule.Repository.Coordinate.bundle(kind: "atom") == "primitives")
         #expect(Rule.Repository.Coordinate.bundle(kind: "composition") == "rule")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "product") == "product")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "instance") == "product")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "host") == "product")
         #expect(Rule.Repository.Coordinate.bundle(kind: "house") == "product")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "film") == "product")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "statute-composition") == "product")
     }
 
     @Test
@@ -72,7 +77,7 @@ extension Rule.Repository.Policy.Branch.Test {
         #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.kind == nil)
         #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.bundle == "rule")
         #expect(Rule.Repository.Coordinate.bundle(kind: "") == "rule")
-        #expect(Rule.Repository.Coordinate.bundle(kind: "host") == "rule")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "control") == "rule")
     }
 
     @Test
