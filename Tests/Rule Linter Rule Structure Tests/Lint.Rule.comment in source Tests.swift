@@ -28,7 +28,7 @@ extension `Lint.Rule Tests`.`comment in source Tests` {
 
 extension `Lint.Rule Tests`.`comment in source Tests`.Unit {
     @Test
-    func `line and block comments are each flagged and documentation comments are not`() {
+    func `line, block, and documentation comments are each flagged`() {
         let findings = `Lint.Rule Tests`.`comment in source Tests`.findings(
             """
             // Note
@@ -41,22 +41,20 @@ extension `Lint.Rule Tests`.`comment in source Tests`.Unit {
             }
             """
         )
-        #expect(findings.count == 3)
+        #expect(findings.count == 5)
         #expect(findings[0].message.hasPrefix("[comment in source] [SOURCE-NO-COMMENTS]:"))
     }
 
     @Test
-    func `the disclosure markers the skills require are admitted`() {
+    func `the disclosure markers the skills require are admitted and WHY is rejected`() {
         let findings = `Lint.Rule Tests`.`comment in source Tests`.findings(
             """
             // SAFETY: Allocated once and never mutated.
             nonisolated(unsafe) let sentinel = 0
-            // WHY: Category D — compiler workaround.
             // WHEN TO REMOVE: When structural inference lands.
             // TRACKING: rule-codes/toolchain-issues#1
             extension Container: @unchecked Sendable {}
             struct Storage {
-                // WHY: The C API takes a raw pointer.
                 // REMOVE-WHEN: The compiler accepts a span here.
                 let pointer: UnsafeRawPointer
                 let count = 1 // SAFETY: never negative
@@ -64,6 +62,8 @@ extension `Lint.Rule Tests`.`comment in source Tests`.Unit {
             """
         )
         #expect(findings.isEmpty)
+        let why = `Lint.Rule Tests`.`comment in source Tests`.findings("// WHY: Routine narration.\nstruct Value {}")
+        #expect(why.count == 1)
     }
 
     @Test
@@ -191,7 +191,7 @@ extension `Lint.Rule Tests`.`comment in source Tests`.Integration {
     }
 
     @Test
-    func `repair removes whole-line and trailing comments and keeps documentation and markers`() {
+    func `repair removes whole-line, trailing, and documentation comments and keeps markers`() {
         let repaired = Self.repaired(
             """
             // Header
@@ -212,9 +212,7 @@ extension `Lint.Rule Tests`.`comment in source Tests`.Integration {
             repaired == """
                 import Lint
 
-                /// A value.
                 struct Value {
-                    /// The count.
                     let count = 1
                     let name = ""
                     // SAFETY: Never mutated.

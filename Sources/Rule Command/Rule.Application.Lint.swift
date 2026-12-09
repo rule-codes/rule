@@ -31,6 +31,7 @@ extension Rule.Application {
     /// rewrite is rewritten first, and what is left is reported.
     public struct Lint: Sendable, Command::Command.`Protocol` {
         public var fix: Swift.Bool
+        public var changed: Swift.Bool
         public var report: Swift.String
         public var rules: Swift.Bool
         public var kind: Swift.String
@@ -39,6 +40,7 @@ extension Rule.Application {
 
         public init(
             fix: Swift.Bool = false,
+            changed: Swift.Bool = false,
             report: Swift.String = "",
             rules: Swift.Bool = false,
             kind: Swift.String = "",
@@ -46,6 +48,7 @@ extension Rule.Application {
             class: Swift.String = ""
         ) {
             self.fix = fix
+            self.changed = changed
             self.report = report
             self.rules = rules
             self.kind = kind
@@ -90,6 +93,11 @@ extension Rule.Application.Lint {
                 \.fix,
                 name: .long(.literal("fix")),
                 help: .init(abstract: "Rewrite what Source Repair can before reporting.")
+            )
+            Command::Command.Flag(
+                \.changed,
+                name: .long(.literal("changed")),
+                help: .init(abstract: "Lint (and with --fix, repair) only Swift files changed in the working tree.")
             )
             Command::Command.Option(
                 \.report,
@@ -168,16 +176,35 @@ extension Rule.Application.Lint {
         let git = Git.Client()
         let remote: Swift.String
         let revision: Swift.String
-        let uncommitted: Swift.Bool
+        let statusEntries: [Git.Status.Entry]
         do throws(Git.Client.Error) {
             remote = try git.remote("origin", at: root)
             revision = try git.head(at: root).description
-            uncommitted = try !git.status(at: root).isEmpty
+            statusEntries = try git.status(at: root)
         } catch {
             throw .repository("cannot read the Git checkout at \(root): \(error)")
         }
+        let uncommitted = !statusEntries.isEmpty
         guard let repository = Rule::Rule.Source.Workspace.repository(remote: remote) else {
             throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
+        }
+        let changedPaths: [Swift.String]?
+        if changed {
+            var selectedPaths: [Swift.String] = []
+            for entry in statusEntries {
+                let relative = Swift.String(decoding: entry.path, as: Swift.UTF8.self)
+                guard relative.hasSuffix(".swift") else { continue }
+                if let parsed = try? File.Path(relative), File(root / parsed).stat.isFile {
+                    selectedPaths.append(relative)
+                }
+            }
+            if selectedPaths.isEmpty {
+                print("rule codes lint: \(repository)@\(revision.prefix(12)), changed files: clean; Quality · source would pass (exit 0)")
+                return 0
+            }
+            changedPaths = selectedPaths
+        } else {
+            changedPaths = nil
         }
         let (standing, line) = Self.standing(
             of: "\(repository)",
@@ -194,7 +221,12 @@ extension Rule.Application.Lint {
             home: Environment.read("HOME")
         )
         let application = Rule::Rule.Source.Application(standing: standing)
-        var subject = try Rule::Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
+        var subject =
+            if let changedPaths {
+                try Rule::Rule.Source.Workspace.subject(identity: identity, root: "\(root)", paths: changedPaths)
+            } else {
+                try Rule::Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
+            }
         let linter = try Rule::Rule.Source.Application.Executable.running()
         var preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
         if rules {
@@ -211,8 +243,12 @@ extension Rule.Application.Lint {
         var lines: [Swift.String] = []
         if fix {
             let paths: [Swift.String]
-            do throws(Git.Client.Error) { paths = try git.paths(at: root) } catch {
-                throw .repository("cannot list the files of the Git checkout at \(root): \(error)")
+            if let changedPaths {
+                paths = changedPaths
+            } else {
+                do throws(Git.Client.Error) { paths = try git.paths(at: root) } catch {
+                    throw .repository("cannot list the files of the Git checkout at \(root): \(error)")
+                }
             }
             let mended = try await application.mend(
                 subject: subject,
@@ -230,13 +266,23 @@ extension Rule.Application.Lint {
                 )
             }
             if mended.changed {
-                subject = try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
+                subject =
+                    if let changedPaths {
+                        try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", paths: changedPaths)
+                    } else {
+                        try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
+                    }
                 preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
             }
             let repaired = try await application.repair(subject: subject, bundle: bundle, preparation: preparation)
             lines += Self.lines(repaired)
             if repaired.changed {
-                subject = try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
+                subject =
+                    if let changedPaths {
+                        try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", paths: changedPaths)
+                    } else {
+                        try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
+                    }
                 preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
             }
         }
@@ -266,7 +312,7 @@ extension Rule.Application.Lint {
             }
         }
         var overruns: [Swift.String] = []
-        if Rule::Rule.Source.Report.Status(parsed, expected: parsed.commitment) != .unmeasured {
+        if !changed, Rule::Rule.Source.Report.Status(parsed, expected: parsed.commitment) != .unmeasured {
             let measurer = Rule::Rule.Source.Application.measurer(of: preparation, bundle: bundle)
             let counts = Rule::Rule.CI.Command.Source.Ratchet.counts(parsed)
             if !uncommitted && !fix {

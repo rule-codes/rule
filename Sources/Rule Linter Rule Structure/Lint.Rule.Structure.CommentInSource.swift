@@ -4,7 +4,7 @@ internal import SwiftSyntax
 extension Lint.Rule {
     public static let `comment in source` = Lint.Rule(
         id: "comment in source",
-        default: .warning,
+        default: .error,
         controls: [
             .init(
                 id: "comment in source line",
@@ -16,15 +16,21 @@ extension Lint.Rule {
                 id: "comment in source documentation",
                 source: "/// A value.\n/** A block. */\nstruct Value {}",
                 path: "Sources/Structure Core/Value.swift",
-                expectation: .clean
+                expectation: .findings(2)
             ),
             .init(
                 id: "comment in source disclosure markers",
-                source: "// SAFETY: Allocated once.\n// and never freed.\n// WHY: The C API takes a pointer.\n"
+                source: "// SAFETY: Allocated once.\n// and never freed.\n"
                     + "// WHEN TO REMOVE: When the compiler lands it.\n// REMOVE-WHEN: Fixed upstream.\n"
                     + "// TRACKING: rule-codes/toolchain-issues#1\nstruct Value {}",
                 path: "Sources/Structure Core/Value.swift",
                 expectation: .clean
+            ),
+            .init(
+                id: "comment in source why marker",
+                source: "// WHY: Routine narration.\nstruct Value {}",
+                path: "Sources/Structure Core/Value.swift",
+                expectation: .findings(1)
             ),
             .init(
                 id: "comment in source marker near miss",
@@ -119,14 +125,14 @@ extension Lint.Rule {
 
 @usableFromInline
 internal let structureCommentInSourceMessage: Swift::String =
-    "[comment in source] [SOURCE-NO-COMMENTS]: sources carry no plain `//` or "
-    + "`/* */` comments; names, types and tests carry the meaning. Admitted: `///` "
-    + "and `/** */` documentation, the disclosure lines the skills require "
-    + "(`// SAFETY:`, `// WHY:`, `// TRACKING:`, `// WHEN TO REMOVE:`, "
-    + "`// REMOVE-WHEN:`, with their continuation lines), `// swift-linter:` "
-    + "directives with their `// REASON:` line, and the `// swift-format-ignore` and "
-    + "`// swiftlint:` directives the source gate's other engines read. This checks that a comment is one "
-    + "of these, not that what it says is true."
+    "[comment in source] [SOURCE-NO-COMMENTS]: sources carry no comments (`//`, "
+    + "`///`, `/* */`, `/** */`); names, types and tests carry the meaning. Admitted: "
+    + "the disclosure lines the skills require (`// SAFETY:`, `// TRACKING:`, "
+    + "`// WHEN TO REMOVE:`, `// REMOVE-WHEN:`, with their continuation lines), "
+    + "`// swift-linter:` directives with their `// REASON:` line, and the "
+    + "`// swift-format-ignore` and `// swiftlint:` directives the source gate's "
+    + "other engines read. This checks that a comment is one of these, not that "
+    + "what it says is true."
 
 internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
     let source: Source.File
@@ -219,7 +225,7 @@ internal final class StructureCommentInSourceRewriter: SyntaxRewriter {
 }
 
 internal let structureCommentInSourceMarkers: [Swift::String] = [
-    "SAFETY:", "WHY:", "TRACKING:", "WHEN TO REMOVE:", "REMOVE-WHEN:",
+    "SAFETY:", "TRACKING:", "WHEN TO REMOVE:", "REMOVE-WHEN:",
 ]
 
 /// The directive prefixes of the engines the source gate runs: swift-linter's own, and swift-format's and SwiftLint's,
@@ -243,9 +249,6 @@ internal func structureCommentInSourceAdmittedIndices(_ trivia: Trivia) -> Swift
     var admitted: Swift::Set<Swift::Int> = []
     for (index, piece) in pieces.enumerated() {
         switch piece {
-        case .docLineComment, .docBlockComment:
-            admitted.insert(index)
-
         case .lineComment(let text):
             if structureCommentInSourceIsMarker(text) {
                 admitted.insert(index)
