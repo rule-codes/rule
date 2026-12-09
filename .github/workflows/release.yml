@@ -90,7 +90,13 @@ jobs:
         run: |
           git config --global core.longpaths true
           swift --version
-          swift build -c release --product rule --build-system native --scratch-path C:/b
+          # SwiftPM on Windows can crash while it resolves (132 or 139); the sweep tries once more then too.
+          swift build -c release --product rule --build-system native --scratch-path C:/b || status=$?
+          if [ "${status:-0}" -eq 132 ] || [ "${status:-0}" -eq 139 ]; then
+            swift build -c release --product rule --build-system native --scratch-path C:/b
+          elif [ "${status:-0}" -ne 0 ]; then
+            exit "$status"
+          fi
           mkdir -p "$RUNNER_TEMP/out"
           cp "$(swift build -c release --build-system native --scratch-path C:/b --show-bin-path)/rule.exe" "$RUNNER_TEMP/out/rule-windows-x86_64.exe"
           "$RUNNER_TEMP/out/rule-windows-x86_64.exe" codes sweep --help
