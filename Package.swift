@@ -521,6 +521,8 @@ let package = Package(
         .target(
             name: "Rule Fork",
             dependencies: [
+                .product(name: "Compiler", package: "compiler"),
+                .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
                 .target(name: "Rule Composition"),
                 .target(name: "Rule"),
                 .target(name: "Rule Sweep"),
@@ -530,6 +532,8 @@ let package = Package(
         .testTarget(
             name: "Rule Fork Tests",
             dependencies: [
+                .product(name: "Compiler", package: "compiler"),
+                .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
                 .target(name: "Rule Fork"),
                 .target(name: "Rule"),
                 .target(name: "Rule Sweep"),

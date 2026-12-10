@@ -1,0 +1,46 @@
+public import JSON
+public import Rule
+
+extension Rule.Fork.Surface {
+    public struct Gap: Swift.Sendable, Swift.Hashable {
+        public var kind: Kind
+        public var module: Swift.String
+        public var symbol: Swift.String
+        public var upstream: Swift.String
+        public var fork: Swift.String
+        public var message: Swift.String
+
+        public init(
+            kind: Kind,
+            module: Swift.String,
+            symbol: Swift.String,
+            upstream: Swift.String = "",
+            fork: Swift.String = "",
+            message: Swift.String
+        ) {
+            self.kind = kind
+            self.module = module
+            self.symbol = symbol
+            self.upstream = upstream
+            self.fork = fork
+            self.message = message
+        }
+    }
+}
+
+extension Rule.Fork.Surface.Gap {
+    public func json(of subject: Rule.Fork.Oracle.Subject) -> JSON {
+        .object([
+            ("repository", .string(subject.repository)),
+            ("revision", .string(subject.revision)),
+            ("upstream", .string(subject.upstream)),
+            ("matches", .string(subject.matches)),
+            ("kind", .string(kind.rawValue)),
+            ("module", .string(module)),
+            ("symbol", .string(symbol)),
+            ("message", .string(message)),
+            ("upstreamDeclaration", .string(upstream)),
+            ("forkDeclaration", .string(fork)),
+        ])
+    }
+}

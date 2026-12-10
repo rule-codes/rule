@@ -114,30 +114,12 @@ extension Rule.Application.Fork.Oracle {
     static let rounds: Swift.Int = 40
 
     private func check(_ directory: Swift.String) async throws(Rule::Rule.Error) -> (lines: Swift.String, work: Swift.String) {
-        let checkout = try Rule.Application.Rename.resolved(directory)
-        let git = Git.Client()
-        let remote: Swift.String
-        let revision: Swift.String
-        do throws(Git.Client.Error) {
-            remote = try git.remote("origin", at: checkout)
-            revision = try git.head(at: checkout).description
-        } catch {
-            throw .repository("cannot read the Git checkout at \(checkout): \(error)")
-        }
-        guard let repository = Rule::Rule.Source.Workspace.repository(remote: remote) else {
-            throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
-        }
-        let row = try await Rule.Inventory.obtain(inventory)["\(repository)"]
-        guard let row, row.kind == "fork", let upstream = row.upstream, let matches = row.matches else {
-            throw .configuration("rule.codes' inventory states no fork \(repository) with an upstream and the version it matches")
-        }
-        let subject = Rule::Rule.Fork.Oracle.Subject(
-            repository: "\(repository)",
-            revision: revision,
-            upstream: upstream,
-            matches: matches
-        )
-        let work = try Self.work(self.work, for: "\(repository)")
+        let (subject, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
+        let repository = subject.repository
+        let revision = subject.revision
+        let upstream = subject.upstream
+        let matches = subject.matches
+        let work = try Rule.Application.Fork.work(self.work, tool: "oracle", for: repository)
         let package = "\(work)/package"
         let clone = "\(work)/upstream"
         let logs = "\(work)/logs"
@@ -148,7 +130,7 @@ extension Rule.Application.Fork.Oracle {
             }
             try Rule.Application.Compose.make(package)
             try Rule.Application.Compose.make(logs)
-            try Self.clone(upstream, at: matches, to: clone)
+            try Rule.Application.Fork.clone(upstream, at: matches, to: clone)
             let theirs = try Self.tests(of: clone)
             let ours = try Self.tests(of: "\(checkout)")
             for target in theirs {
@@ -230,33 +212,6 @@ extension Rule.Application.Fork.Oracle {
                 + "\(gaps.count) gaps"
         )
         return (gaps.map { $0.json(of: subject).serialize() + "\n" }.joined(), work)
-    }
-
-    private static func work(_ stated: Swift.String, for repository: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
-        var base = stated
-        if base.isEmpty {
-            base = Environment.read("TMPDIR") ?? "/tmp"
-            while base.count > 1, base.hasSuffix("/") { base.removeLast() }
-            base += "/rule-fork-oracle"
-        }
-        let text = "\(base)/\(repository.replacing("/", with: "-"))"
-        try Rule.Application.Compose.make(text)
-        return "\(try Rule.Application.Rename.resolved(text))"
-    }
-
-    private static func clone(_ upstream: Swift.String, at version: Swift.String, to directory: Swift.String) throws(Rule::Rule.Error) {
-        let path = try Rule.Application.Compose.path(directory)
-        var last = ""
-        for tag in [version, "v\(version)"] {
-            Rule.Application.Sweep.remove(directory)
-            do throws(Git.Client.Error) {
-                try Git.Client().clone(upstream, branch: tag, depth: .one, to: path)
-                return
-            } catch {
-                last = "\(error)"
-            }
-        }
-        throw .repository("cannot clone \(upstream) at the tag \(version) or v\(version): \(last)")
     }
 
     private static func tests(of checkout: Swift.String) throws(Rule::Rule.Error) -> [(name: Swift.String, directory: Swift.String)] {

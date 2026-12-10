@@ -1,0 +1,201 @@
+public import Command
+import Compiler
+import Compiler_Symbol_Graph
+import Console
+import File_System
+import JSON
+import Process
+public import Rule
+import Rule_Composition
+import Rule_Fork
+
+extension Rule.Application.Fork {
+    public struct Surface: Sendable, Command::Command.`Protocol` {
+        public var directories: [Swift.String]
+        public var work: Swift.String
+        public var output: Swift.String
+        public var inventory: Swift.String
+
+        public init(
+            directories: [Swift.String] = [],
+            work: Swift.String = "",
+            output: Swift.String = "",
+            inventory: Swift.String = ""
+        ) {
+            self.directories = directories
+            self.work = work
+            self.output = output
+            self.inventory = inventory
+        }
+    }
+}
+
+extension Rule.Application.Fork.Surface {
+    public static var configuration: Command::Command.Configuration {
+        .init(
+            name: "surface",
+            abstract: "Compare the fork's public API with its upstream's, and write each difference.",
+            discussion: """
+                Each directory is the checkout of a fork (default: the current directory). A fork's row in \
+                rule.codes' inventory, found by origin's address, names its upstream and the version it matches. \
+                The command clones the upstream at that version's tag into the work directory, and has the \
+                compiler write the symbol graphs of both packages (`swift package dump-symbol-graph`, public and \
+                SPI symbols, no synthesized members); the fork is built from a package of links in the work \
+                directory, so nothing in its checkout is written. A graph holds what a module declares and what \
+                it re-exports. Symbols are matched by the compiler's identifier, which holds the module, the \
+                names and a function's types. A gap is an upstream symbol the fork lacks (missing); one it \
+                declares with another access, declaration or extension requirement, in another module, or \
+                deprecated, obsoleted, unavailable or renamed otherwise (different); an upstream conformance, inheritance or default implementation the fork \
+                lacks (relationship); or a symbol or relationship only the fork has (added). A stored `var` \
+                equals a property to get and set. An `async` function without `@concurrent` or \
+                `nonisolated(nonsending)` is compared as what its package's default makes it: the default is \
+                read from `Package.swift` as a whole (`NonisolatedNonsendingByDefault`), a member of an actor or \
+                of a type with a global actor is not told apart, and for a re-exported function only an explicit \
+                mark is compared, since its own package's comparison judges the rest. The version that introduces a symbol and an \
+                attribute the graph does not print are not compared. The gaps are \
+                written as JSON Lines to --output (default: surface.jsonl in the first fork's work directory). \
+                The exit status is 0 when no gap is missing, different or relationship, 1 when one is, 2 when \
+                the comparison could not run.
+                """
+        )
+    }
+
+    public static var schema: Command::Command.Schema.Definition<Self> {
+        .init {
+            Command::Command.Option(
+                \.work,
+                name: .long(.literal("work")),
+                placeholder: "directory",
+                help: .init(abstract: "Where each fork gets a directory for its upstream's clone and the builds (default: under TMPDIR).")
+            )
+            Command::Command.Option(
+                \.output,
+                name: .long(.literal("output")),
+                placeholder: "file",
+                help: .init(abstract: "The file the gaps are written to, as JSON Lines.")
+            )
+            Command::Command.Option(
+                \.inventory,
+                name: .long(.literal("inventory")),
+                placeholder: "path",
+                help: .init(abstract: Rule.Inventory.help)
+            )
+            Command::Command.Positional<Self, Swift.String>.Many(
+                \.directories,
+                name: "directories",
+                placeholder: "directory",
+                arity: .atLeast(0),
+                help: .init(abstract: "A fork's checkout (default: the current directory).")
+            )
+        }
+    }
+
+    public mutating func run() async throws(Rule::Rule.Error) {
+        let code: Swift.Int32
+        do throws(Rule::Rule.Error) {
+            var lines = ""
+            var file = output
+            var failed = false
+            for directory in directories.isEmpty ? ["."] : directories {
+                let checked = try await check(directory)
+                lines += checked.lines
+                if checked.failed { failed = true }
+                if file.isEmpty { file = "\(checked.work)/surface.jsonl" }
+                try Rule.Application.Compose.write(lines, at: file)
+            }
+            print("rule codes fork surface: the gaps are in \(file)")
+            code = failed ? 1 : 0
+        } catch {
+            Console.Output.error("rule codes fork surface: \(error)\n")
+            code = 2
+        }
+        Process.Exit.normal(code)
+    }
+}
+
+extension Rule.Application.Fork.Surface {
+    static let left: Swift.Set<Swift.String> = [".build", ".git", ".source", ".swiftpm", "Package.resolved"]
+
+    static let dump = ["dump-symbol-graph", "--minimum-access-level", "public", "--skip-synthesized-members", "--include-spi-symbols"]
+
+    private func check(_ directory: Swift.String) async throws(Rule::Rule.Error) -> (lines: Swift.String, work: Swift.String, failed: Swift.Bool) {
+        let (subject, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
+        let work = try Rule.Application.Fork.work(self.work, tool: "surface", for: subject.repository)
+        let package = "\(work)/package"
+        let clone = "\(work)/upstream"
+        let logs = "\(work)/logs"
+        try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+            for stale in [package, clone, logs] { Rule.Application.Sweep.remove(stale) }
+            try Rule.Application.Compose.make(package)
+            try Rule.Application.Compose.make(logs)
+            try Rule.Application.Fork.clone(subject.upstream, at: subject.matches, to: clone)
+            for entry in try Rule.Application.Sweep.Graph.entries(of: checkout) where !Self.left.contains(entry) {
+                if entry.hasPrefix("Package"), entry.hasSuffix(".swift") {
+                    let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(entry)"))
+                    try Rule.Application.Compose.write(text, at: "\(package)/\(entry)")
+                } else {
+                    try Rule::Rule.Composition.link(at: "\(package)/\(entry)", to: "\(checkout)/\(entry)")
+                }
+            }
+        }
+        let theirs = try await graphs(of: clone, named: "upstream", logs: logs)
+        let ours = try await graphs(of: package, named: "fork", logs: logs)
+        let sides = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+            (
+                upstream: Rule::Rule.Fork.Surface.Side(nonsending: try Self.nonsending(clone), roots: [clone]),
+                fork: Rule::Rule.Fork.Surface.Side(nonsending: try Self.nonsending(package), roots: [package, checkout])
+            )
+        }
+        let gaps = Rule::Rule.Fork.Surface.gaps(upstream: theirs, fork: ours, sides: sides)
+        var counts: [Rule::Rule.Fork.Surface.Gap.Kind: Swift.Int] = [:]
+        for gap in gaps { counts[gap.kind, default: 0] += 1 }
+        let symbols = Swift.Set(theirs.flatMap { $0.symbols.filter { !$0.isSynthesized }.map(\.identifier) }).count
+        print(
+            "rule codes fork surface: \(subject.repository)@\(subject.revision.prefix(12)) against \(subject.upstream) "
+                + "\(subject.matches): \(symbols) upstream symbols, \(counts[.missing] ?? 0) missing, "
+                + "\(counts[.different] ?? 0) different, \(counts[.relationship] ?? 0) relationships missing, "
+                + "\(counts[.added] ?? 0) added"
+        )
+        let failed = gaps.contains { $0.kind != .added }
+        return (gaps.map { $0.json(of: subject).serialize() + "\n" }.joined(), work, failed)
+    }
+
+    static func nonsending(_ directory: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
+        try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(directory)/Package.swift"))
+            .contains("enableUpcomingFeature(\"NonisolatedNonsendingByDefault\")")
+    }
+
+    private func graphs(
+        of directory: Swift.String,
+        named name: Swift.String,
+        logs: Swift.String
+    ) async throws(Rule::Rule.Error) -> [Compiler.Symbol.Graph] {
+        let log = "\(logs)/\(name).log"
+        let run = try await Rule.Application.Compose().swift(
+            ["package"] + Self.dump,
+            in: File.Directory(try Rule.Application.Compose.path(directory)),
+            log: log,
+            timeout: .seconds(3600)
+        )
+        guard case .exited(code: 0) = run.status else {
+            throw .process("the compiler wrote no symbol graphs of the \(name); see \(log)")
+        }
+        let marker = "Files written to "
+        guard let line = run.text.split(separator: "\n").last(where: { $0.hasPrefix(marker) }) else {
+            throw .process("the output of the \(name)'s dump names no directory; see \(log)")
+        }
+        let written = Swift.String(line.dropFirst(marker.count))
+        return try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+            var graphs: [Compiler.Symbol.Graph] = []
+            for entry in try Rule.Application.Sweep.Graph.entries(of: written).sorted() where entry.hasSuffix(".symbols.json") {
+                let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(written)/\(entry)"))
+                do throws(Compiler.Symbol.Graph.Error) {
+                    graphs.append(try Compiler.Symbol.Graph(parsing: Swift.Array(text.utf8)))
+                } catch {
+                    throw .process("cannot read the symbol graph \(written)/\(entry): \(error)")
+                }
+            }
+            return graphs
+        }
+    }
+}

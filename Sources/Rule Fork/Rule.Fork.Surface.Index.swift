@@ -1,0 +1,46 @@
+import Compiler
+import Compiler_Symbol_Graph
+import Rule
+
+extension Rule.Fork.Surface {
+    struct Index {
+        var entries: [(module: Swift.String, symbol: Compiler.Symbol)] = []
+        var symbols: [Swift.String: (module: Swift.String, symbol: Compiler.Symbol)] = [:]
+        var relationships: [Compiler.Symbol.Relationship] = []
+        var related: Swift.Set<Compiler.Symbol.Relationship> = []
+        var fallbacks: [Swift.String: Swift.String] = [:]
+
+        init(_ graphs: [Compiler.Symbol.Graph]) {
+            for graph in graphs {
+                for symbol in graph.symbols where !symbol.isSynthesized && symbols[symbol.identifier] == nil {
+                    symbols[symbol.identifier] = (module: graph.module, symbol: symbol)
+                }
+                for relationship in graph.relationships where !relationship.source.contains("::SYNTHESIZED::") {
+                    if !relationship.fallback.isEmpty { fallbacks[relationship.target] = relationship.fallback }
+                    let plain = Compiler.Symbol.Relationship(
+                        kind: relationship.kind,
+                        source: relationship.source,
+                        target: relationship.target,
+                        requirements: relationship.requirements
+                    )
+                    if related.insert(plain).inserted { relationships.append(plain) }
+                }
+            }
+            entries = symbols.values.sorted {
+                ($0.module, $0.symbol.name, $0.symbol.identifier) < ($1.module, $1.symbol.name, $1.symbol.identifier)
+            }
+            relationships.sort { ($0.source, $0.kind, $0.target, $0.requirements) < ($1.source, $1.kind, $1.target, $1.requirements) }
+        }
+    }
+}
+
+extension Rule.Fork.Surface.Index {
+    func name(_ identifier: Swift.String) -> Swift.String {
+        symbols[identifier]?.symbol.name ?? fallbacks[identifier] ?? identifier
+    }
+
+    func text(_ relationship: Compiler.Symbol.Relationship) -> Swift.String {
+        let text = "\(name(relationship.source)) \(relationship.kind) \(name(relationship.target))"
+        return relationship.requirements.isEmpty ? text : "\(text) where \(relationship.requirements)"
+    }
+}

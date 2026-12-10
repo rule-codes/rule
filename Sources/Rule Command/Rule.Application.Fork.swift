@@ -1,9 +1,16 @@
 public import Command
+import Environment
+import File_System
+import Git
 public import Rule
+import Rule_Composition
+import Rule_Fork
+import Rule_Source_Workspace
 
 extension Rule.Application {
     public enum Fork: Sendable, Command::Command.`Protocol` {
         case oracle(Oracle)
+        case surface(Surface)
     }
 }
 
@@ -21,6 +28,12 @@ extension Rule.Application.Fork {
                     initial: { .init() },
                     map: Self.oracle
                 )
+                Command::Command.Subcommand.Case(
+                    "surface",
+                    help: .init(abstract: "Compare the fork's public API with its upstream's, and write each difference."),
+                    initial: { .init() },
+                    map: Self.surface
+                )
             }
         }
     }
@@ -30,6 +43,69 @@ extension Rule.Application.Fork {
         case .oracle(var command):
             try await command.run()
             self = .oracle(command)
+
+        case .surface(var command):
+            try await command.run()
+            self = .surface(command)
         }
+    }
+}
+
+extension Rule.Application.Fork {
+    static func subject(
+        of directory: Swift.String,
+        inventory: Swift.String
+    ) async throws(Rule::Rule.Error) -> (subject: Rule::Rule.Fork.Oracle.Subject, checkout: Swift.String) {
+        let checkout = try Rule.Application.Rename.resolved(directory)
+        let git = Git.Client()
+        let remote: Swift.String
+        let revision: Swift.String
+        do throws(Git.Client.Error) {
+            remote = try git.remote("origin", at: checkout)
+            revision = try git.head(at: checkout).description
+        } catch {
+            throw .repository("cannot read the Git checkout at \(checkout): \(error)")
+        }
+        guard let repository = Rule::Rule.Source.Workspace.repository(remote: remote) else {
+            throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
+        }
+        let row = try await Rule.Inventory.obtain(inventory)["\(repository)"]
+        guard let row, row.kind == "fork", let upstream = row.upstream, let matches = row.matches else {
+            throw .configuration("rule.codes' inventory states no fork \(repository) with an upstream and the version it matches")
+        }
+        let subject = Rule::Rule.Fork.Oracle.Subject(
+            repository: "\(repository)",
+            revision: revision,
+            upstream: upstream,
+            matches: matches
+        )
+        return (subject, "\(checkout)")
+    }
+
+    static func work(_ stated: Swift.String, tool: Swift.String, for repository: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
+        var base = stated
+        if base.isEmpty {
+            base = Environment.read("TMPDIR") ?? "/tmp"
+            while base.count > 1, base.hasSuffix("/") { base.removeLast() }
+            base += "/rule-fork-\(tool)"
+        }
+        let text = "\(base)/\(repository.replacing("/", with: "-"))"
+        try Rule.Application.Compose.make(text)
+        return "\(try Rule.Application.Rename.resolved(text))"
+    }
+
+    static func clone(_ upstream: Swift.String, at version: Swift.String, to directory: Swift.String) throws(Rule::Rule.Error) {
+        let path = try Rule.Application.Compose.path(directory)
+        var last = ""
+        for tag in [version, "v\(version)"] {
+            Rule.Application.Sweep.remove(directory)
+            do throws(Git.Client.Error) {
+                try Git.Client().clone(upstream, branch: tag, depth: .one, to: path)
+                return
+            } catch {
+                last = "\(error)"
+            }
+        }
+        throw .repository("cannot clone \(upstream) at the tag \(version) or v\(version): \(last)")
     }
 }
