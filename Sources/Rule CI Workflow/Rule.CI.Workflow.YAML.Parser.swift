@@ -3,6 +3,7 @@ import Lexer
 public import Rule
 import Text
 import YAML
+import YAML_YAML
 
 extension Rule.CI.Workflow.YAML {
     /// Parses a YAML workflow document using `rule-codes/yaml-org-yaml` and resolves plain scalars
