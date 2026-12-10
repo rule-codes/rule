@@ -8,8 +8,6 @@ internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Platform
 
 extension Array where Element == Lint.Rule.Configuration {
-    /// These rules for `repository`, and for a repository that is public (`published`) or not. `compound type name` and
-    /// `path name grammar` spare the root `repository`'s name claims, spelled out as one word.
     public func located(in repository: Rule.Repository.Coordinate?, public published: Swift.Bool = true) -> Self {
         let located: [Lint.Rule.ID: Lint.Rule] = [
             Lint.Rule.`agpl license`.id: .`agpl license`(public: published),
@@ -18,7 +16,6 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`top level type owner`.id: .`top level type owner`(in: repository),
             Lint.Rule.`claimed path owner`.id: .`claimed path owner`(in: repository),
             Lint.Rule.`capability before noun`.id: .`capability before noun`(in: repository),
-            Lint.Rule.`cross package type splice`.id: .`cross package type splice`(in: repository),
             Lint.Rule.`transform then reduce`.id: .`transform then reduce`(in: repository),
             Lint.Rule.`sort then extreme`.id: .`sort then extreme`(in: repository),
             Lint.Rule.`array of literal count`.id: .`array of literal count`(in: repository),

@@ -88,7 +88,6 @@ extension Lint.Rule.Bundle {
             .enable(.`claimed path owner`),
             .enable(.`duplicate type path`),
             .enable(.`capability before noun`),
-            .enable(.`cross package type splice`),
             .enable(.`libc import in composition`),
             .enable(.`module selector spelling`),
             .enable(.`type name capital`),
@@ -183,9 +182,6 @@ extension Lint.Rule.Bundle {
             )
         }.`skipping deprecated`
 
-    /// The naming and type rules: those that judge how a declaration is spelled or what types its signature
-    /// holds. A declaration that satisfies a requirement of a protocol keeps the requirement's spelling and types
-    /// (Coen, 4 December 2026, on rule-codes/Issues#102), so these rules give no finding on a witness.
     public static let signature: Swift::Set<Lint.Rule.ID> = [
         Lint.Rule.`ad hoc box class`.id,
         Lint.Rule.`ascii identifier`.id,

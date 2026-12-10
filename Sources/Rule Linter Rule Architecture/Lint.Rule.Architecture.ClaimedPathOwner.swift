@@ -4,19 +4,6 @@ internal import Rule
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
-/// Whether `declaration` is at the path `repository`'s name claims, read whole from its first component:
-/// `swift-ietf-rfc-3986` claims `IETF.RFC.3986`, `swift-iso-9945` claims `ISO.9945`, and the vendor form
-/// `openai-com-chat-completions` claims `OpenAI.Chat.Completions`. A publisher and a document that share a name
-/// say it once: `jsonfeed-org-json-feed` claims `JSONFeed`.
-///
-/// A composition named for a publisher or a document claims what it declares under the namespace it extends
-/// (organization page; Issues#125): `html`'s ``WHATWG.HTML.Element``, and `lettermint`'s `Lettermint.Sender` when
-/// `extendsStandard`, because the package imports that publisher's standards module (`Lettermint_Co_API`). A
-/// composition named for a concept, `uri`, still declares `URI` itself.
-///
-/// A package whose first word is the agent noun of a root, as `linter` is of `Lint`, claims that root followed by
-/// the rest of its name: `linter-rule` claims `Lint.Rule`. The root's own package declares that path, so a
-/// declaration at it or nested below it is the claim.
 internal func architectureClaims(
     _ declaration: Manifest.Facts.Declaration,
     repository: Rule.Repository.Coordinate,
@@ -44,9 +31,6 @@ internal func architectureClaims(
     }
 }
 
-/// The words of the path a package's name claims: the vendor form leaves out the publisher's domain ending.
-/// Whether `modules` holds a standards module of the publisher or document `repository` is named for: its name
-/// starts with the package's and goes on, as `Lettermint_Co_API` does for `lettermint`.
 internal func architectureImportsItsStandard(
     _ modules: some Swift::Sequence<Swift::String>,
     repository: Rule.Repository.Coordinate
@@ -110,4 +94,23 @@ internal func architectureClaimedPathOwnerControls(
             applicability: .inapplicable
         ),
     ]
+}
+
+internal func architecturePackageWords(of name: Package.Name) -> [Swift::String] {
+    let words = name.underlying.split(separator: "-").map { Package.Concept(type: [$0]).text }
+    return words.joined() == Package.Concept(name).text ? words : Swift::Array(words.dropFirst())
+}
+
+internal func architectureCompositionNamespace(
+    _ path: [Swift::String],
+    repository: Rule::Rule.Repository.Coordinate
+) -> Swift::Bool {
+    guard repository.kind == .composition, path.count >= 2 else { return false }
+    let packageKey = Package.Concept(Package.Name(_unchecked: repository.name)).text
+    for start in 1..<path.count {
+        for end in (start + 1)...path.count where Package.Concept(type: path[start..<end]).text == packageKey {
+            return true
+        }
+    }
+    return false
 }

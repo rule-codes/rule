@@ -6,24 +6,7 @@ import Testing
 
 @testable import Linter_Rule_Rules
 
-/// Converts every rule declared across the 18 rule.codes rule packs to a
-/// hand-maintained master list. This is the same enumeration the #1
-/// source-level review performed by hand, since amended: 90 declared
-/// rules at #26 origination, +3 (#29/#30/#31 — sending return conditional
-/// sendable state, protocol sentinel under generic front door, foundation
-/// integration leaf target) landed enabled without a matching update
-/// here, discovered and backfilled here — 93 declared rules, 92 enabled +
-/// 1 deliberate exclusion — this test converts that receipt into a
-/// standing gate: whoever adds or removes a rule from a pack MUST update
-/// this list in the same change, or the composition-drift test below
-/// fails and says exactly which id is missing or extra.
-///
-/// NOTE: this list is deliberately NOT derived by any form of runtime
-/// reflection — Swift has none for static members — so it is exactly as
-/// current as the last person who touched a rule pack kept it. That is
-/// the property this test exists to enforce.
 private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
-    // Allocation pack (rule-codes/rule#44).
     "append loop without reserve",
     "array of literal count",
     "array of utf8 view",
@@ -33,7 +16,6 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "transform then join",
     "transform then reduce",
     "ad hoc box class",
-    // Architecture pack (TX-A2).
     "architecture foundation type",
     "architecture namespace shape",
     "associated type shadows namespace",
@@ -51,10 +33,8 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "chained rawvalue access",
     "closure typed throws annotation",
     "compound identifier",
-    // Concept map pair (coenttb/work#239).
     "concept parallel",
     "raw concept",
-    // Naming grammar pair (#65, principal directive 2026-08-09).
     "manifest naming grammar",
     "macro expansion short name",
     "path dependency",
@@ -70,7 +50,6 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "claimed path owner",
     "duplicate type path",
     "capability before noun",
-    "cross package type splice",
     "libc import in composition",
     "untraited partial dependency",
     "unnamed product trait",
@@ -185,24 +164,11 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "raw html tag element",
 ]
 
-/// Rule ids declared in the package that are deliberately NOT enabled in
-/// `Lint.Rule.Bundle.rule`, with the citation to why. Distinguishes
-/// "deliberately deferred" from "accidentally dropped" — nothing else in
-/// the source tells a reader which one a missing id means.
 private let deliberateExclusions: Swift::Set<Swift::String> = [
-    // [BENCH-003] deferred 2026-05-18 — depends on swift-testing's
-    // `.timed()` trait, which isn't production-ready yet. See the
-    // re-enable condition documented at the `.enable` call site's comment
-    // in Lint.Rule.Bundle.rule.swift.
     "benchmark timed required",
-    // TEST-005's mandatory category scaffold is obsolete. The active suite
-    // naming rule now enforces only the `<Domain>.Test` subdomain.
     "suite categories",
-    // License-header policy is intentionally undecided.
     "forbidden license header",
-    // Semantic argument order can be clearer than trailing-closure order.
     "parameter position",
-    // Swift 6.4 accepts and optimizes nested generic-owner Error types.
     "phantom generic error in typed throws",
 ]
 
@@ -215,12 +181,6 @@ extension Lint.Rule.Bundle {
     }
 }
 
-/// `Lint.Rule.Bundle.rule` is `Lint.Rule.Bundle.universal + [...]` —
-/// the FULL enabled-id set therefore always contains every universal id
-/// too, by construction. Every test below that means to reason about
-/// "what THIS package's 18 rule packs contribute" first subtracts the
-/// universal tier's own ids back out, or it would be comparing the
-/// master list against a set it can never equal.
 private func ruleContributedEnabledIDs() -> Swift::Set<Swift::String> {
     let universalIDs = Swift::Set(Lint.Rule.Bundle.universal.map(\.rule.id.underlying))
     let enabledIDs = Swift::Set(
@@ -244,10 +204,6 @@ extension Lint.Rule.Bundle.Test.Unit {
 
     @Test
     func `every id this test tracks is actually declared by some rule in the package`() {
-        // Regression guard on the master list itself: an id that's been
-        // renamed or removed from a pack but not updated here would let the
-        // composition-drift test above pass for the wrong reason (both sides
-        // silently missing the same stale id).
         let accountedFor = ruleContributedEnabledIDs().union(deliberateExclusions)
         let extra = accountedFor.subtracting(allDeclaredRuleIDs)
         #expect(
@@ -281,9 +237,6 @@ extension Lint.Rule.Bundle.Test.Unit {
 
     @Test
     func `rule-declared ids do not collide with the universal-tier bundle`() {
-        // Compares the 18 rule.codes packs' OWN declared ids (not the
-        // concatenated bundle, which trivially contains every universal id)
-        // against the universal tier.
         let universalIDs = Swift::Set(Lint.Rule.Bundle.universal.map(\.rule.id.underlying))
         let collisions = allDeclaredRuleIDs.intersection(universalIDs)
         #expect(
@@ -392,8 +345,6 @@ extension Lint.Source.Index {
     }
 }
 
-// A rule whose message tells the author to suppress a site with `swift-linter:disable:next` sanctions that directive:
-// with the default policy the linter ignores it and the finding stays.
 extension Lint.Rule.Bundle.Test {
 }
 
@@ -415,7 +366,6 @@ extension Lint.Rule.Bundle.Test.Unit {
         #expect(rule?.suppression.sanctions(.next) == true, "\(id)")
     }
 
-    /// Only the rules this package declares: a universal-tier rule is declared, and fixed, in swift-linter-rules.
     @Test
     func `every rule of the bundle whose message advertises disable next sanctions it`() {
         for entry in Lint.Rule.Bundle.rule where allDeclaredRuleIDs.contains(entry.rule.id.underlying) {
