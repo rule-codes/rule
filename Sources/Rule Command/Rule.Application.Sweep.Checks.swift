@@ -9,9 +9,7 @@ import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
-    /// `rule codes sweep checks`: the two checks of the repositories of one shard at the sweep's heads, the
-    /// allocation counts of their public calls and their repository rules.
-    public struct Checks: Sendable, Command::Command.`Protocol` {
+    @frozen public struct Checks: Sendable, Command::Command.`Protocol` {
         public var shard: Swift.Int
         public var work: Swift.String
         public var rule: Swift.String
@@ -30,13 +28,14 @@ extension Rule.Application.Sweep.Checks {
     public static var configuration: Command::Command.Configuration {
         .init(
             name: "checks",
-            abstract: "Run the two checks, allocations and validate, of the repositories of one shard at the sweep's heads.",
+            abstract: "Run the checks allocations, validate and readme of the repositories of one shard at the sweep's heads.",
             discussion: """
                 The work directory holds checks.json ({"shards": [[names]]}, which `rule codes sweep choose \
                 --checks` writes), or hops.json with --hops, and heads.json. Each repository of the shard is fetched into <work>/checkfleet, \
                 and two checks run in it: rule codes allocations --count --json, with one build directory for the \
-                whole shard at <work>/checkbuild, and rule codes ci -- package validate. It writes one line for \
-                each repository to <work>/allocations-<shard>.jsonl and <work>/validate-<shard>.jsonl, in the shape \
+                whole shard at <work>/checkbuild, rule codes ci -- package validate, and rule codes readme --check \
+                --json. It writes one line for each repository to <work>/allocations-<shard>.jsonl, \
+                <work>/validate-<shard>.jsonl and <work>/readme-<shard>.jsonl, in the shape \
                 census record reads, and each check's output to <work>/checklogs. With --hops, on macOS, it runs the \
                 hop count instead: swift build -c release, with one build directory for the whole shard at \
                 <work>/hopbuild, and rule codes hops --json, with one line for each repository to \
@@ -85,8 +84,10 @@ extension Rule.Application.Sweep.Checks {
         }
         let allocationsFile = "\(work)/allocations-\(shard).jsonl"
         let validateFile = "\(work)/validate-\(shard).jsonl"
+        let readmeFile = "\(work)/readme-\(shard).jsonl"
         var allocations = ""
         var validate = ""
+        var readme = ""
         let started = Swift.ContinuousClock.now
         for name in names {
             let sha = heads[name] ?? ""
@@ -97,8 +98,10 @@ extension Rule.Application.Sweep.Checks {
                 let lines = Rule::Rule.Sweep.Checks.notrun(name: name, sha: sha, detail: "not fetched")
                 allocations += lines.allocations.serialize() + "\n"
                 validate += lines.validate.serialize() + "\n"
+                readme += lines.readme.serialize() + "\n"
                 try Rule.Application.Compose.write(allocations, at: allocationsFile)
                 try Rule.Application.Compose.write(validate, at: validateFile)
+                try Rule.Application.Compose.write(readme, at: readmeFile)
                 continue
             }
             let root = "\(fleet)/\(name)"
@@ -111,21 +114,29 @@ extension Rule.Application.Sweep.Checks {
                 in: root
             )
             try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).validate.txt")
+            let checked = try await Self.run(
+                [rule, "codes", "readme", "--repository", "\(Rule.organization)/\(name)", "--check", "--json"],
+                in: root
+            )
+            try Rule.Application.Compose.write(checked.out + checked.err, at: "\(logs)/\(name).readme.txt")
             let counted = Rule::Rule.Sweep.Checks.allocations(name: name, sha: sha, status: count.code, output: count.out, error: count.err)
             let validated = Rule::Rule.Sweep.Checks.validate(name: name, sha: sha, status: package.code, output: package.out + package.err)
+            let read = Rule::Rule.Sweep.Checks.readme(name: name, sha: sha, status: checked.code, output: checked.out, error: checked.err)
             allocations += counted.serialize() + "\n"
             validate += validated.serialize() + "\n"
+            readme += read.serialize() + "\n"
             try Rule.Application.Compose.write(allocations, at: allocationsFile)
             try Rule.Application.Compose.write(validate, at: validateFile)
+            try Rule.Application.Compose.write(readme, at: readmeFile)
             let seconds = (Swift.ContinuousClock.now - t0).components.seconds
-            print("\(name): allocations \(Swift.String(counted["state"])) (\(Swift.String(counted["detail"]))), validate \(Swift.String(validated["state"])), \(seconds) s")
+            print(
+                "\(name): allocations \(Swift.String(counted["state"])) (\(Swift.String(counted["detail"]))), validate \(Swift.String(validated["state"])), readme \(Swift.String(read["state"])), \(seconds) s"
+            )
             Rule.Application.Sweep.remove(root)
         }
         print("shard \(shard): \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
     }
 
-    /// The hop count of each of `names`: a release build at its head, then `rule codes hops --json`, one line each to
-    /// `file`, with the `key` `rule codes sweep choose --hops` gave it.
     private func count(
         _ names: [Swift.String],
         heads: [Swift.String: Swift.String],
@@ -163,8 +174,6 @@ extension Rule.Application.Sweep.Checks {
         }
     }
 
-    /// Runs a program in `directory` and gives its exit code (128 and the signal when a signal ended it) and what it
-    /// wrote on each stream.
     static func run(
         _ program: [Swift.String],
         in directory: Swift.String
