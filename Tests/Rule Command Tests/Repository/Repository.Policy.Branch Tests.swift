@@ -20,12 +20,12 @@ extension Rule.Repository.Policy.Branch {
         func `only non-main Rule branches refuse`() {
             let dependencies: [Package.Manifest.Dependency.Repository] = [
                 .init(
-                    url: Package.Manifest.Dependency.Location("https://github.com/rule-consortium/alpha")!,
+                    url: Package.Manifest.Dependency.Location("https://github.com/rule-forks/alpha")!,
                     branch: "feature/x",
                     document: "Package.swift"
                 ),
                 .init(
-                    url: Package.Manifest.Dependency.Location("https://github.com/rule-consortium/beta")!,
+                    url: Package.Manifest.Dependency.Location("https://github.com/rule-forks/beta")!,
                     branch: "main",
                     document: "Package.swift"
                 ),
@@ -38,14 +38,14 @@ extension Rule.Repository.Policy.Branch {
 
             let findings = Rule.Repository.Policy.Branch.findings(
                 in: dependencies,
-                organizations: ["rule-consortium"]
+                organizations: ["rule-forks"]
             )
 
             #expect(
                 findings == [
                     .init(
                         document: "Package.swift",
-                        url: Package.Manifest.Dependency.Location("https://github.com/rule-consortium/alpha")!,
+                        url: Package.Manifest.Dependency.Location("https://github.com/rule-forks/alpha")!,
                         branch: "feature/x"
                     )
                 ]

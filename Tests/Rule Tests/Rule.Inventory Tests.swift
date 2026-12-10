@@ -8,7 +8,7 @@ extension Rule.Inventory {
               {"repository": "rule-codes/byte", "owner": "rule-codes", "visibility": "public", "archived": false,
                "class": "atom", "readme": "E", "platforms": ["apple", "linux"], "embedded-target": "Byte",
                "ci": "per-issue", "depth": 0},
-              {"repository": "rule-consortium/swift-case-paths", "owner": "rule-consortium", "visibility": "public",
+              {"repository": "rule-forks/swift-case-paths", "owner": "rule-forks", "visibility": "public",
                "archived": true, "class": "fork", "upstream": "https://github.com/pointfreeco/swift-case-paths",
                "matches": "1.7.0"},
               {"repository": "coenttb/notes", "owner": "coenttb", "visibility": "public", "archived": false, "class": null}
@@ -30,7 +30,7 @@ extension Rule.Inventory {
                         depth: 0
                     )
             )
-            let fork = try #require(inventory["rule-consortium/swift-case-paths"])
+            let fork = try #require(inventory["rule-forks/swift-case-paths"])
             #expect(fork.archived)
             #expect(fork.upstream == "https://github.com/pointfreeco/swift-case-paths")
             #expect(fork.matches == "1.7.0")

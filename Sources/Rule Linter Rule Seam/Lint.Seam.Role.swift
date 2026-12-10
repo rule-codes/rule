@@ -12,15 +12,12 @@ extension Lint.Seam.Role {
         "Test Support",
     ]
 
-    /// Root roles that compile without a leaf's heavy dependency and never belong in a leaf (R3, L8).
     package static let rootOnly: Swift::Set<Swift::String> = [
         "Words", "View", "SQL", "Schema", "API", "Remote", "Store", "HTML", "Site", "MCP", "Dependency", "Feature",
     ]
 
-    /// Product roles that never belong in a host repository (R6, L8).
     package static let hostForbidden: Swift::Set<Swift::String> = rootOnly.union(["SwiftUI", "Intents", "App"])
 
-    /// Behavior, persistence and UI roles that never belong in an instance repository (R9, L8).
     package static let instanceForbidden: Swift::Set<Swift::String> = [
         "SQL", "Schema", "Store", "HTML", "Site", "API", "Remote", "MCP", "Feature", "SwiftUI", "Intents", "App", "Server",
     ]
@@ -35,14 +32,10 @@ extension Lint.Seam.Role {
 
     package static let leaves: Swift::Set<Swift::String> = ["app", "server", "film", "cli"]
 
-    /// Whether the package is a leaf (R3): a package nested in the repository's root, or one that builds on its root
-    /// by the path `..`.
     package static func isLeaf(_ manifest: Lint.Seam.Manifest) -> Swift::Bool {
         manifest.nested || manifest.packages.contains { $0.path == ".." || $0.path == "../" }
     }
 
-    /// The product a manifest belongs to, in words: its name without the leaf words it ends in (`-app`, `-server`,
-    /// `-film`, `-cli`), or an instance's code and its product's name.
     package static func product(of manifest: Lint.Seam.Manifest) -> Swift::String? {
         guard let name = manifest.name else { return nil }
         if let instance = instance(of: manifest) {
@@ -99,17 +92,12 @@ extension Lint.Seam.Role {
         "CloudKit", "AppKit", "UIKit",
     ]
 
-    /// Whether `module` is the Composable Architecture or its bridge: a state library other than rule.codes'
-    /// `feature`.
     package static func isStateLibrary(_ module: Swift::String) -> Swift::Bool {
         module.hasPrefix("ComposableArchitecture") || module.hasPrefix("Interface_ComposableArchitecture")
     }
 
-    /// The organizations whose packages are libraries: rule.codes and its thin forks.
-    package static let libraries: Swift::Set<Swift::String> = ["rule-codes", "rule-consortium"]
+    package static let libraries: Swift::Set<Swift::String> = ["rule-codes", "rule-forks"]
 
-    /// Whether the package `identity` that `manifest` names is a library: one of rule.codes' organizations, or a
-    /// pre-rule.codes library, whose name starts with `swift-`.
     package static func isLibrary(_ identity: Swift::String, in manifest: Lint.Seam.Manifest) -> Swift::Bool {
         if identity.hasPrefix("swift-") { return true }
         guard let url = manifest.packages.first(where: { $0.identity == identity })?.url else { return false }
