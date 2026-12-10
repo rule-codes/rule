@@ -91,6 +91,19 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "comment in source ceiling of a counted call",
+                source: "extension Allocations {\n    // CEILING: The stream keeps the iterator in one object.\n"
+                    + "    //   It is part of the stream the caller asks for.\n    @Test\n    func `count`() {}\n}",
+                path: "Tests/Allocations/Structure Core/Allocations+Value Tests.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "comment in source ceiling outside counted calls",
+                source: "// CEILING: Not a counted call.\nstruct Value {}",
+                path: "Tests/Structure Core Tests/Value Tests.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "comment in source test",
                 source: "// Test note\nstruct Value {}",
                 path: "Tests/Structure Core Tests/Value.swift",
@@ -108,7 +121,8 @@ extension Lint.Rule {
             let visitor = StructureCommentInSourceVisitor(
                 source: source.file,
                 severity: severity,
-                converter: source.converter
+                converter: source.converter,
+                ceiling: structureCommentInSourceIsCounted(path)
             )
             visitor.walk(source.tree)
             return visitor.matches
@@ -122,7 +136,7 @@ extension Lint.Rule {
                 return .unchanged
             }
             let original = source.tree.description
-            let contents = StructureCommentInSourceRewriter(viewMode: .sourceAccurate)
+            let contents = StructureCommentInSourceRewriter(ceiling: structureCommentInSourceIsCounted(path))
                 .rewrite(Syntax(source.tree)).description
             return contents == original
                 ? .unchanged
@@ -139,19 +153,28 @@ internal let structureCommentInSourceMessage: Swift::String =
     + "`// WHEN TO REMOVE:`, `// REMOVE-WHEN:`, with their continuation lines), "
     + "`// swift-linter:` directives with their `// REASON:` line, and the "
     + "`// swift-format-ignore` and `// swiftlint:` directives the source gate's "
-    + "other engines read. This checks that a comment is one of these, not that "
-    + "what it says is true."
+    + "other engines read, and in a counted call under Tests/Allocations the "
+    + "`// CEILING:` line that says why its count is what it is (`--fix` writes a "
+    + "`///` comment of a counted test as one). This checks that a comment is one "
+    + "of these, not that what it says is true."
 
 internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
+    let ceiling: Swift::Bool
     var matches: [Diagnostic.Record] = []
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
+    init(
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter,
+        ceiling: Swift::Bool
+    ) {
         self.source = source
         self.severity = severity
         self.converter = converter
+        self.ceiling = ceiling
         super.init(viewMode: .sourceAccurate)
     }
 
@@ -163,7 +186,7 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
 
     private func scan(_ trivia: Trivia, from start: AbsolutePosition, invariant: Swift::Bool) {
         var position = start
-        let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant)
+        let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant, ceiling: ceiling)
         for (index, piece) in trivia.enumerated() {
             defer { position = position.advanced(by: piece.sourceLength.utf8Length) }
             guard !admitted.contains(index) else { continue }
@@ -193,16 +216,28 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
 }
 
 internal final class StructureCommentInSourceRewriter: SyntaxRewriter {
+    let ceiling: Swift::Bool
+
+    init(ceiling: Swift::Bool) {
+        self.ceiling = ceiling
+        super.init(viewMode: .sourceAccurate)
+    }
+
     override func visit(_ token: TokenSyntax) -> TokenSyntax {
-        token
-            .with(\.leadingTrivia, stripped(token.leadingTrivia, leading: true, invariant: structureCommentInSourceOpensUnsafe(token)))
+        let leading =
+            ceiling && structureCommentInSourceStartsCountedTest(token)
+            ? structureCommentInSourceCeiling(token.leadingTrivia)
+            : token.leadingTrivia
+        return
+            token
+            .with(\.leadingTrivia, stripped(leading, leading: true, invariant: structureCommentInSourceOpensUnsafe(token)))
             .with(\.trailingTrivia, stripped(token.trailingTrivia, leading: false, invariant: false))
     }
 
     private func stripped(_ trivia: Trivia, leading: Swift::Bool, invariant: Swift::Bool) -> Trivia {
         var pieces: [TriviaPiece] = []
         var skipNewline = false
-        let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant)
+        let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant, ceiling: ceiling)
         for (index, piece) in trivia.enumerated() {
             if skipNewline {
                 skipNewline = false
@@ -244,19 +279,60 @@ internal func structureCommentInSourceIsDirective(_ text: Swift::String) -> Swif
     structureCommentInSourceDirectivePrefixes.contains { text.hasPrefix($0) }
 }
 
-internal func structureCommentInSourceIsMarker(_ text: Swift::String) -> Swift::Bool {
+internal let structureCommentInSourceCeilingMarker: Swift::String = "CEILING:"
+
+internal func structureCommentInSourceIsMarker(_ text: Swift::String, ceiling: Swift::Bool) -> Swift::Bool {
     guard text.hasPrefix("//") else { return false }
     let body = text.dropFirst(2).drop { $0 == " " || $0 == "\t" }
+    if ceiling, body.hasPrefix(structureCommentInSourceCeilingMarker) { return true }
     return structureCommentInSourceMarkers.contains { body.hasPrefix($0) }
 }
 
-internal func structureCommentInSourceAdmittedIndices(_ trivia: Trivia, invariant: Swift::Bool = false) -> Swift::Set<Swift::Int> {
+internal func structureCommentInSourceIsCounted(_ path: Swift::String) -> Swift::Bool {
+    path.hasPrefix("Tests/Allocations/") || path.contains("/Tests/Allocations/")
+}
+
+internal func structureCommentInSourceStartsCountedTest(_ token: TokenSyntax) -> Swift::Bool {
+    var current = token.parent
+    while let node = current {
+        if let function = node.as(FunctionDeclSyntax.self) {
+            return function.firstToken(viewMode: .sourceAccurate)?.id == token.id
+                && function.attributes.contains { element in
+                    element.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Test"
+                }
+        }
+        guard node.firstToken(viewMode: .sourceAccurate)?.id == token.id else { return false }
+        current = node.parent
+    }
+    return false
+}
+
+internal func structureCommentInSourceCeiling(_ trivia: Trivia) -> Trivia {
+    var pieces: [TriviaPiece] = []
+    var opened = false
+    for piece in trivia {
+        guard case .docLineComment(let text) = piece else {
+            pieces.append(piece)
+            continue
+        }
+        let body = text.dropFirst(3).drop { $0 == " " }
+        pieces.append(.lineComment(opened ? "//   \(body)" : "// \(structureCommentInSourceCeilingMarker) \(body)"))
+        opened = true
+    }
+    return Trivia(pieces: pieces)
+}
+
+internal func structureCommentInSourceAdmittedIndices(
+    _ trivia: Trivia,
+    invariant: Swift::Bool = false,
+    ceiling: Swift::Bool = false
+) -> Swift::Set<Swift::Int> {
     let pieces = Array(trivia)
     var admitted: Swift::Set<Swift::Int> = invariant ? structureCommentInSourceInvariantBlock(pieces) : []
     for (index, piece) in pieces.enumerated() {
         switch piece {
         case .lineComment(let text):
-            if structureCommentInSourceIsMarker(text) {
+            if structureCommentInSourceIsMarker(text, ceiling: ceiling) {
                 admitted.insert(index)
                 continue
             }

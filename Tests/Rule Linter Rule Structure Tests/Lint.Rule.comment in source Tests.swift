@@ -279,3 +279,59 @@ extension `Lint.Rule Tests`.`comment in source Tests`.Integration {
         )
     }
 }
+
+extension `Lint.Rule Tests`.`comment in source Tests`.Integration {
+    static let counted = "Tests/Allocations/Fixture/Allocations+Fixture Tests.swift"
+
+    @Test
+    func `a ceiling line is admitted in a counted call and nowhere else`() {
+        let source = """
+            extension Allocations {
+                // CEILING: The stream keeps the iterator in one object
+                //   of its own.
+                @Test
+                func `stream`() {}
+            }
+            """
+        #expect(`Lint.Rule Tests`.`comment in source Tests`.findings(source, file: Self.counted).isEmpty)
+        #expect(`Lint.Rule Tests`.`comment in source Tests`.findings(source).count == 2)
+    }
+
+    @Test
+    func `repair writes the documentation of a counted test as its ceiling and removes the rest`() {
+        let proposal = Lint.Rule.`comment in source`.repair(
+            Lint.Source.parsed(
+                from: """
+                    /// The counted calls.
+                    extension Allocations {
+                        /// A stream keeps the iterator in one object of its own: part of the
+                        /// stream the caller asks for.
+                        @Test
+                        func `stream`() {}
+
+                        /// A value kept.
+                        struct Kept {}
+                    }
+                    """,
+                file: Self.counted
+            )
+        )
+        guard case .edits(let edits) = proposal, case .rewrite(_, let repaired) = edits.first else {
+            Issue.record("no rewrite")
+            return
+        }
+        #expect(
+            repaired == """
+                extension Allocations {
+                    // CEILING: A stream keeps the iterator in one object of its own: part of the
+                    //   stream the caller asks for.
+                    @Test
+                    func `stream`() {}
+
+                    struct Kept {}
+                }
+                """
+        )
+        #expect(`Lint.Rule Tests`.`comment in source Tests`.findings(repaired, file: Self.counted).isEmpty)
+    }
+}

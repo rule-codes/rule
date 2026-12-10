@@ -1,0 +1,168 @@
+public import Lint
+internal import SwiftSyntax
+
+extension Lint.Rule {
+    public static let `unsafe pointer in public signature` = Lint.Rule(
+        id: "unsafe pointer in public signature",
+        default: .error,
+        suppression: .next,
+        controls: [
+            .init(
+                id: "unsafe pointer in public signature closure parameter",
+                source: "extension Buffer {\n    public func withBytes<R>(_ body: (UnsafeRawBufferPointer) -> R) -> R { fatalError() }\n}",
+                path: "Sources/Memory Core/Buffer.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "unsafe pointer in public signature property and initializer",
+                source: "public struct Buffer {\n    public init(start: UnsafeMutablePointer<UInt8>) {}\n"
+                    + "    public var base: Swift.UnsafeRawPointer? { nil }\n}",
+                path: "Sources/Memory Core/Buffer.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "unsafe pointer in public signature span",
+                source: "public struct Buffer {\n    public var bytes: RawSpan { fatalError() }\n"
+                    + "    func withBytes<R>(_ body: (UnsafeRawBufferPointer) -> R) -> R { fatalError() }\n"
+                    + "    private let base: UnsafeRawPointer\n}",
+                path: "Sources/Memory Core/Buffer.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "unsafe pointer in public signature body",
+                source: "public func sum(_ values: [Int]) -> Int {\n"
+                    + "    values.withUnsafeBufferPointer { (pointer: UnsafeBufferPointer<Int>) in pointer.reduce(0, +) }\n}",
+                path: "Sources/Memory Core/Sum.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "unsafe pointer in public signature test",
+                source: "public func fixture(_ pointer: UnsafeRawPointer) {}",
+                path: "Tests/Memory Core Tests/Fixture.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            let path = source.file.name.path
+            guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return [] }
+            let visitor = MemoryUnsafePointerInPublicSignatureVisitor(viewMode: .sourceAccurate)
+            visitor.walk(source.tree)
+            return visitor.found.map { position in
+                let location = source.converter.location(for: position)
+                return Diagnostic.Record(
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: source.file.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
+                    severity: severity,
+                    identifier: "unsafe pointer in public signature",
+                    message: memoryUnsafePointerInPublicSignatureMessage
+                )
+            }
+        }
+    )
+}
+
+@usableFromInline
+internal let memoryUnsafePointerInPublicSignatureMessage: Swift::String =
+    "[unsafe pointer in public signature]: a public declaration names no `Unsafe…Pointer` in its "
+    + "signature, closures it takes included. Give a `Span`, `MutableSpan`, `RawSpan` or `MutableRawSpan` "
+    + "instead. Where a pointer is the point of the declaration, write `// swift-linter:disable:next unsafe "
+    + "pointer in public signature` with a `// REASON:` line."
+
+internal func memoryNamesUnsafePointer(_ node: some SyntaxProtocol) -> Swift::Bool {
+    for token in node.tokens(viewMode: .sourceAccurate) {
+        guard case .identifier(let name) = token.tokenKind else { continue }
+        if name.hasPrefix("Unsafe"), name.hasSuffix("Pointer") { return true }
+    }
+    return false
+}
+
+internal func memoryAccess(_ modifiers: DeclModifierListSyntax) -> Swift::String? {
+    for modifier in modifiers where modifier.detail == nil {
+        switch modifier.name.tokenKind {
+        case .keyword(.public), .keyword(.open): return "public"
+        case .keyword(.package), .keyword(.internal), .keyword(.fileprivate), .keyword(.private): return "hidden"
+        default: continue
+        }
+    }
+    return nil
+}
+
+internal func memoryIsEffectivelyPublic(_ node: Syntax, modifiers: DeclModifierListSyntax) -> Swift::Bool {
+    let own = memoryAccess(modifiers)
+    if own == "hidden" { return false }
+    var current = node.parent
+    while let candidate = current {
+        if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
+            return own == "public" || memoryAccess(extensionDecl.modifiers) == "public"
+        }
+        if let decl = candidate.asProtocol((any DeclGroupSyntax).self) {
+            if candidate.is(ProtocolDeclSyntax.self) {
+                return memoryIsEffectivelyPublic(candidate, modifiers: decl.modifiers)
+            }
+            guard own == "public" else { return false }
+            return memoryIsEffectivelyPublic(candidate, modifiers: decl.modifiers)
+        }
+        if candidate.is(FunctionDeclSyntax.self) || candidate.is(ClosureExprSyntax.self)
+            || candidate.is(AccessorBlockSyntax.self) || candidate.is(CodeBlockSyntax.self)
+        {
+            return false
+        }
+        current = candidate.parent
+    }
+    return own == "public"
+}
+
+internal final class MemoryUnsafePointerInPublicSignatureVisitor: SyntaxVisitor {
+    var found: [AbsolutePosition] = []
+
+    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        check(Syntax(node), modifiers: node.modifiers, signature: [Syntax(node.signature)], at: node.name)
+        return .skipChildren
+    }
+
+    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
+        check(Syntax(node), modifiers: node.modifiers, signature: [Syntax(node.signature)], at: node.initKeyword)
+        return .skipChildren
+    }
+
+    override func visit(_ node: SubscriptDeclSyntax) -> SyntaxVisitorContinueKind {
+        check(
+            Syntax(node),
+            modifiers: node.modifiers,
+            signature: [Syntax(node.parameterClause), Syntax(node.returnClause)],
+            at: node.subscriptKeyword
+        )
+        return .skipChildren
+    }
+
+    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+        let types = node.bindings.compactMap { $0.typeAnnotation.map(Syntax.init) }
+        check(Syntax(node), modifiers: node.modifiers, signature: types, at: node.bindingSpecifier)
+        return .skipChildren
+    }
+
+    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
+        check(Syntax(node), modifiers: node.modifiers, signature: [Syntax(node.initializer)], at: node.name)
+        return .skipChildren
+    }
+
+    override func visit(_ node: EnumCaseDeclSyntax) -> SyntaxVisitorContinueKind {
+        guard let enumDecl = node.parent?.parent?.parent?.parent?.as(EnumDeclSyntax.self),
+            memoryIsEffectivelyPublic(Syntax(enumDecl), modifiers: enumDecl.modifiers),
+            memoryNamesUnsafePointer(node)
+        else { return .skipChildren }
+        found.append(node.caseKeyword.positionAfterSkippingLeadingTrivia)
+        return .skipChildren
+    }
+
+    private func check(_ node: Syntax, modifiers: DeclModifierListSyntax, signature: [Syntax], at token: TokenSyntax) {
+        guard memoryIsEffectivelyPublic(node, modifiers: modifiers),
+            signature.contains(where: { memoryNamesUnsafePointer($0) })
+        else { return }
+        found.append(token.positionAfterSkippingLeadingTrivia)
+    }
+}
