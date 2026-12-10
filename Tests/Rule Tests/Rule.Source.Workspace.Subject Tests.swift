@@ -49,6 +49,17 @@ func `Package source subject refuses changes outside the claimed revision`() thr
     }
 }
 
+@Test
+func `A working tree subject leaves out a tracked file that was removed`() throws {
+    let fixture = try sourcePackageFixture()
+    defer { try? Fixture.remove(fixture.root) }
+    try Fixture.remove(Fixture.join(fixture.root, "Sources/Example.swift"))
+
+    let subject = try Rule.Source.Workspace.subject(identity: "working tree", root: fixture.root)
+
+    #expect(subject.artifacts.map(\.path) == ["Package.swift"])
+}
+
 private func sourcePackageFixture() throws(Fixture.Fault) -> (root: Swift.String, revision: Swift.String) {
     do {
         let rootName = Fixture.uniqueName()

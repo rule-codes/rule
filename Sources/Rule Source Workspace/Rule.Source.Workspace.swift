@@ -13,9 +13,6 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Workspace {
-    /// The `owner/name` a Git remote URL names: its last two path segments,
-    /// without `.git`, whatever the host and the scheme (`https://`, `ssh://`,
-    /// `git@host:owner/name`, or a local proxy's `/git/owner/name`).
     public static func repository(remote: Swift.String) -> GitHub::GitHub.Repository.Slug? {
         var path = Swift.Substring(remote)
         var hosted = false
@@ -76,7 +73,12 @@ extension Rule.Source.Workspace {
         do throws(Git.Client.Error) { paths = try git.paths(at: directory) } catch {
             throw .filesystem("cannot enumerate Git paths for \(identity): \(error)")
         }
-        return try subject(identity: identity, root: root, paths: paths)
+        let present = paths.filter { path in
+            guard let parsed = try? File.Path(path) else { return true }
+            let stat = File(directory / parsed).stat
+            return stat.isFile || stat.isSymlink
+        }
+        return try subject(identity: identity, root: root, paths: present)
     }
 
     public static func subject(
@@ -164,8 +166,6 @@ extension Rule.Source.Workspace {
         return .init(identity: identity, root: rootPath, artifacts: artifacts)
     }
 
-    /// The `owner/name` a subject identity measures: a CI subject is named
-    /// `repository@revision`. Any other identity names no repository.
     private static func repository(of identity: Swift.String) -> GitHub::GitHub.Repository.Slug? {
         GitHub::GitHub.Repository.Slug(identity.prefix { $0 != "@" })
     }
