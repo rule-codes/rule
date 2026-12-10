@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -33,13 +34,18 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = TryOptionalVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            Lint.Syntax.collect(TryExprSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
+                guard let mark = node.questionOrExclamationMark,
+                    mark.tokenKind == .postfixQuestionMark,
+                    !TryOptionalVisitor.isCleanup(Syntax(node))
+                else { return nil }
+                return source.record(
+                    at: mark,
+                    severity: severity,
+                    identifier: "try optional",
+                    message: tryOptionalMessage
+                )
+            }
         }
     )
 }
@@ -59,21 +65,9 @@ internal let tryOptionalMessage: Swift::String =
     + "`do { try ... } catch { throw .wrapped(error) }` inside a function declared "
     + "`throws(E)` passes [IMPL-075]."
 
-internal final class TryOptionalVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
+internal enum TryOptionalVisitor {
     /// `defer { try? handle.close() }`: cleanup on the way out has no caller left to report a failure to.
-    private static func isCleanup(_ syntax: Syntax) -> Swift::Bool {
+    static func isCleanup(_ syntax: Syntax) -> Swift::Bool {
         var current = syntax.parent
         while let candidate = current {
             if candidate.is(DeferStmtSyntax.self) { return true }
@@ -85,29 +79,5 @@ internal final class TryOptionalVisitor: SyntaxVisitor {
             current = candidate.parent
         }
         return false
-    }
-
-    override func visit(_ node: TryExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let mark = node.questionOrExclamationMark,
-            mark.tokenKind == .postfixQuestionMark
-        else {
-            return .visitChildren
-        }
-        if Self.isCleanup(Syntax(node)) { return .visitChildren }
-        let location = converter.location(for: mark.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "try optional",
-                message: tryOptionalMessage
-            )
-        )
-        return .visitChildren
     }
 }
