@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -30,13 +31,13 @@ extension Lint.Rule {
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
                 return []
             }
-            let visitor = TryUncheckedOutsideTestsVisitor(
-                source: source.file,
+            return source.records(
+                for: TryExprSyntax.self,
+                where: { $0.questionOrExclamationMark?.tokenKind == .exclamationMark },
                 severity: severity,
-                converter: source.converter
+                identifier: "unchecked try outside tests",
+                message: tryUncheckedOutsideTestsMessage
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -46,40 +47,3 @@ internal let tryUncheckedOutsideTestsMessage: Swift::String =
     "[unchecked try outside tests] [SOURCE-UNCHECKED-TRY]: `try!` traps on any "
     + "thrown error; library and executable sources propagate the typed error "
     + "instead. `try!` is admitted only in tests and fixtures."
-
-internal final class TryUncheckedOutsideTestsVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: TryExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let mark = node.questionOrExclamationMark,
-            mark.tokenKind == .exclamationMark
-        else {
-            return .visitChildren
-        }
-        let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "unchecked try outside tests",
-                message: tryUncheckedOutsideTestsMessage
-            )
-        )
-        return .visitChildren
-    }
-}
