@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -56,13 +57,21 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            let visitor = UncheckedVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return Lint.Syntax.collect(LabeledExprSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
+                guard let label = node.label, label.text == "__unchecked",
+                    let call = node.parent?.parent?.as(FunctionCallExprSyntax.self),
+                    !uncheckedIsExtensionInitBottomOut(call: call, at: Syntax(node)),
+                    uncheckedIsConstruction(call.calledExpression),
+                    !uncheckedIsOwnConstant(call: call, at: Syntax(node)),
+                    !uncheckedIsOwnConstruction(call: call, at: Syntax(node))
+                else { return nil }
+                return source.record(
+                    at: label,
+                    severity: severity,
+                    identifier: "unchecked call site",
+                    message: uncheckedCallSiteMessage
+                )
+            }
         }
     )
 }
@@ -231,55 +240,5 @@ internal func uncheckedIsOwnConstruction(
 extension Swift::String {
     fileprivate var trimmingBackticks: Swift::String {
         Swift::String(filter { $0 != "`" })
-    }
-}
-
-internal final class UncheckedVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: LabeledExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let label = node.label, label.text == "__unchecked" else {
-            return .visitChildren
-        }
-        guard let call = node.parent?.parent?.as(FunctionCallExprSyntax.self) else {
-            return .visitChildren
-        }
-        if uncheckedIsExtensionInitBottomOut(call: call, at: Syntax(node)) {
-            return .visitChildren
-        }
-        if !uncheckedIsConstruction(call.calledExpression) {
-            return .visitChildren
-        }
-        if uncheckedIsOwnConstant(call: call, at: Syntax(node)) {
-            return .visitChildren
-        }
-        if uncheckedIsOwnConstruction(call: call, at: Syntax(node)) {
-            return .visitChildren
-        }
-        let location = converter.location(for: label.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "unchecked call site",
-                message: uncheckedCallSiteMessage
-            )
-        )
-        return .visitChildren
     }
 }
