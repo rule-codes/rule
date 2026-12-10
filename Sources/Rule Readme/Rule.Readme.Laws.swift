@@ -3,7 +3,7 @@ import SwiftParser
 import SwiftSyntax
 
 extension Rule.Readme {
-    public struct Laws: Sendable, Hashable {
+    @frozen public struct Laws: Sendable, Hashable {
         public let functions: [Function]
         public let statements: [Swift.String]
 
@@ -24,9 +24,10 @@ extension Rule.Readme.Laws {
             functions += visitor.functions
             statements += visitor.statements
         }
-        var seen: Swift.Set<Swift.String> = []
+        var merged: [Swift.String: Swift.Set<Swift.String>] = [:]
+        for function in functions { merged[function.name, default: []].formUnion(function.types) }
         self.init(
-            functions: functions.sorted { $0.name < $1.name }.filter { seen.insert($0.name).inserted },
+            functions: merged.keys.sorted().map { Function(name: $0, types: merged[$0] ?? []) },
             statements: statements.filter { !$0.isEmpty }
         )
     }

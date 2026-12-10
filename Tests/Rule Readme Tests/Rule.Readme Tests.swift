@@ -202,4 +202,19 @@ struct `Rule.Readme Tests` {
         #expect(!laws.covers(protocol: "Carrier.Bitwise.`Protocol`"))
         #expect(laws.covers(protocol: "Swift.Equatable"))
     }
+
+    @Test
+    func `overloads of one name are listed once and each covers its protocol`() {
+        let laws = Rule.Readme.Laws(sources: [
+            """
+            extension Initialization.Laws {
+                public static func determinism<T: Initialization.`Protocol`>(_ value: T, observe: (T) -> Int) -> Bool { true }
+                public static func determinism<S: Initialization.Source>(_ value: S, observe: (S) -> Int) -> Bool { true }
+            }
+            """
+        ])
+        #expect(laws.functions.map(\.name) == ["Initialization.Laws.determinism(_:observe:)"])
+        #expect(laws.covers(protocol: "Initialization.`Protocol`"))
+        #expect(laws.covers(protocol: "Initialization.Source"))
+    }
 }
