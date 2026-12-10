@@ -9,6 +9,7 @@ extension Lint.Seam.Manifest {
         override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
             if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package" {
                 manifest.name = Self.text(of: "name", in: node)
+                manifest.anchor = Syntax(node)
             }
             if let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
                 record(member.declName.baseName.text, node)
@@ -32,6 +33,7 @@ extension Lint.Seam.Manifest {
                 if let path = Self.text(of: "path", in: node) { manifest.paths[name] = path }
                 manifest.dependencies[name] = Self.dependencies(of: node)
                 manifest.declarations[name] = Syntax(node)
+
             case "package":
                 guard let url = Self.text(of: "url", in: node) ?? Self.text(of: "path", in: node) else { return }
                 let isPath = Self.text(of: "url", in: node) == nil
@@ -45,8 +47,10 @@ extension Lint.Seam.Manifest {
                         node: Syntax(node)
                     )
                 )
+
             case "executable":
                 manifest.executables.formUnion(Self.strings(of: "targets", in: node))
+
             default:
                 break
             }

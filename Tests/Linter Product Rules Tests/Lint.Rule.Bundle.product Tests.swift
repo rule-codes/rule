@@ -7,7 +7,6 @@ import Testing
 
 @testable import Linter_Product_Rules
 
-/// Every rule the product rule set declares, by id; a rule added to the set is added here in the same change.
 private let productRuleIDs: Swift::Set<Swift::String> = [
     "heavy dependency",
     "core import",
@@ -22,6 +21,8 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "markup as text",
     "markdown file",
     "product root type",
+    "package readme",
+    "package name affix",
     "core seam",
     "sql seam",
     "presentation seam",
@@ -30,6 +31,10 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "target role",
     "host boundary",
     "product edge",
+    "leaf root",
+    "instance dependency",
+    "host repository",
+    "intents store",
     "framework import",
     "owned api",
     "sql label",

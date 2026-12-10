@@ -1778,3 +1778,94 @@ internal func manifestPackageRoot(_ source: borrowing Lint.Source.Parsed) -> Swi
     return "."
 }
 
+extension Lint.Rule {
+    public static let `package name affix` = Lint.Rule(
+        id: "package name affix",
+        default: .warning,
+        controls: [
+            .init(
+                id: "package name affix prefix",
+                source: "let package = Package(name: \"swift-census\")",
+                path: "Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "package name affix suffix",
+                source: "let package = Package(name: \"census-standard\")",
+                path: "census-standard/Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "package name affix concept alone",
+                source: "let package = Package(name: \"census\")",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "package name affix") { graph in
+                guard let name = graph.name, let position = graph.namePosition,
+                    name.lowercased().hasPrefix("swift-") || name.lowercased().hasSuffix("-standard")
+                else { return [] }
+                return [
+                    (
+                        position,
+                        "[package name affix]: a package is named for its concept alone, with no `swift-` prefix "
+                            + "and no `-standard` suffix. Rename `\(name)` to its concept."
+                    )
+                ]
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+    public static let `package readme` = Lint.Rule(
+        id: "package readme",
+        default: .warning,
+        controls: [
+            .init(
+                id: "package readme missing in the root and a leaf",
+                source: "let package = Package(name: \"census\")",
+                path: "Package.swift",
+                expectation: .findings(2),
+                documents: ["census-server/README.md"],
+                packages: ["census-server", "census-app"]
+            ),
+            .init(
+                id: "package readme in every package folder",
+                source: "let package = Package(name: \"census\")",
+                path: "Package.swift",
+                expectation: .clean,
+                documents: ["README.md", "census-server/README.md"],
+                packages: ["census-server", "Tests/Fixtures/Valid"]
+            ),
+            .init(
+                id: "package readme a nested manifest",
+                source: "let package = Package(name: \"census-server\")",
+                path: "census-server/Package.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            guard manifestIsRootPackageManifest(source.path.underlying) else {
+                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
+            }
+            let folders = [""] + source.index.packages.filter { !$0.split(separator: "/").contains("Tests") }.sorted()
+            let missing = folders.filter { !source.index.documents.contains($0.isEmpty ? "README.md" : $0 + "/README.md") }
+            return Lint.Rule.Observation(
+                findings: missing.map { folder in
+                    manifestPackageRecord(
+                        source,
+                        severity: severity,
+                        identifier: "package readme",
+                        message: "[package readme] [K1]: every package folder holds a `README.md`. "
+                            + (folder.isEmpty ? "The repository's root" : "The leaf `\(folder)`") + " has none; add one."
+                    )
+                },
+                coverage: .measured
+            )
+        }
+    )
+}

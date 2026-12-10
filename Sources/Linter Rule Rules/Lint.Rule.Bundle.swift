@@ -79,6 +79,7 @@ extension Lint.Rule.Bundle {
             .enable(.`platform floor`),
             .enable(.`untraited partial dependency`),
             .enable(.`unnamed product trait`),
+            .enable(.`nested library package`),
             .enable(.`no primary target`),
             .enable(.`product name`),
             .enable(.`stratum target`),

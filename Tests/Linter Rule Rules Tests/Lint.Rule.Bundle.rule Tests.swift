@@ -53,6 +53,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "libc import in composition",
     "untraited partial dependency",
     "unnamed product trait",
+    "nested library package",
     "no primary target",
     "product name",
     "stratum target",

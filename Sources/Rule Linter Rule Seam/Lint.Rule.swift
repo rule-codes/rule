@@ -479,6 +479,19 @@ extension Lint.Rule {
                 expectation: .findings(3)
             ),
             .init(
+                id: "product edge another product's words, view, api and adapter",
+                source: #"""
+                    let package = Package(name: "orchard", dependencies: [.package(url: "https://github.com/acme/dossier.git", branch: "main")], targets: [
+                        .target(name: "Orchard", dependencies: [
+                            .product(name: "Dossier Words", package: "dossier"), .product(name: "Dossier View", package: "dossier"),
+                            .product(name: "Dossier API", package: "dossier"), .product(name: "Dossier Mail", package: "dossier"),
+                        ]),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .findings(4)
+            ),
+            .init(
                 id: "product edge another product's core and remote, its fixtures in tests, a rule.codes library and the leaf's root",
                 source: #"""
                     let package = Package(name: "orchard-server", dependencies: [
@@ -523,9 +536,11 @@ extension Lint.Rule {
                     .union(Lint.Seam.Role.instance(of: manifest).map { [$0.product] } ?? [])
                 return Lint.Seam.Manifest.targets(of: manifest).sorted().flatMap { target in
                     (manifest.dependencies[target] ?? []).compactMap { dependency -> Lint.Seam.Manifest.Finding? in
-                        guard let package = dependency.package, !own.contains(package), !Lint.Seam.Role.isLibrary(package, in: manifest),
-                            let role = Lint.Seam.Role.forbidden.first(where: { dependency.name.hasSuffix(" " + $0) })
+                        guard let package = dependency.package, !own.contains(package), !Lint.Seam.Role.isLibrary(package, in: manifest)
                         else { return nil }
+                        let primary = Lint.Seam.Role.words(of: package).joined(separator: " ")
+                        guard dependency.name != primary, dependency.name != primary + " Remote" else { return nil }
+                        let role = Lint.Seam.Role.role(of: dependency.name, product: primary).map { "`\($0)`" } ?? "product"
                         return .init(
                             node: dependency.node,
                             message: "[product edge] [R13]: `\(target)` uses `\(dependency.name)`, another product's \(role). A "
@@ -534,6 +549,113 @@ extension Lint.Rule {
                                 + "client contracts, or move what both need into a library of its own."
                         )
                     }
+                }
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+    public static let `intents store` = Lint.Rule(
+        id: "intents store",
+        default: .warning,
+        controls: [
+            .init(
+                id: "intents store store and sql",
+                source: #"""
+                    let package = Package(name: "census-app", dependencies: [.package(name: "census", path: "..")], targets: [
+                        .target(name: "Census Intents", dependencies: [
+                            .product(name: "Census Store", package: "census"), .product(name: "Census SQL", package: "census"),
+                            .product(name: "Census", package: "census"),
+                        ]),
+                    ])
+                    """#,
+                path: "census-app/Package.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "intents store contracts only",
+                source: #"""
+                    let package = Package(name: "census-app", dependencies: [.package(name: "census", path: "..")], targets: [
+                        .target(name: "Census Intents", dependencies: [
+                            .product(name: "Census", package: "census"), .product(name: "Census Feature", package: "census"),
+                        ]),
+                        .target(name: "Census App", dependencies: [.product(name: "Census Store", package: "census")]),
+                    ])
+                    """#,
+                path: "census-app/Package.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Seam.Manifest.observation(of: source, severity: severity, identifier: "intents store") { manifest in
+                Lint.Seam.Manifest.targets(of: manifest).sorted().filter { $0 == "Intents" || $0.hasSuffix(" Intents") }
+                    .flatMap { target in
+                        (manifest.dependencies[target] ?? []).compactMap { dependency -> Lint.Seam.Manifest.Finding? in
+                            let last = dependency.name.split(separator: " ").last.map(Swift::String.init) ?? ""
+                            guard ["Store", "SQL", "Schema"].contains(last) else { return nil }
+                            return .init(
+                                node: dependency.node,
+                                message: "[intents store] [N5]: an `Intents` target reaches the store through the "
+                                    + "core's client contracts, as a feature does, never through a `Store`, `SQL` or "
+                                    + "`Schema` target. `\(target)` depends on `\(dependency.name)`; call a contract, "
+                                    + "and let the app's composition plug the store in."
+                            )
+                        }
+                    }
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+    public static let `leaf root` = Lint.Rule(
+        id: "leaf root",
+        default: .warning,
+        controls: [
+            .init(
+                id: "leaf root by url",
+                source: #"""
+                    let package = Package(name: "census-server", dependencies: [
+                        .package(url: "https://github.com/rule-codes/census", branch: "main"),
+                    ], targets: [.target(name: "Census Server", dependencies: [.product(name: "Census", package: "census")])])
+                    """#,
+                path: "census-server/Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "leaf root by path",
+                source: #"""
+                    let package = Package(name: "census-server", dependencies: [.package(name: "census", path: "..")],
+                        targets: [.target(name: "Census Server", dependencies: [.product(name: "Census", package: "census")])])
+                    """#,
+                path: "census-server/Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "leaf root a root names others by url",
+                source: #"let package = Package(name: "census", dependencies: [.package(url: "https://github.com/rule-codes/sql", branch: "main")])"#,
+                path: "Package.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Seam.Manifest.observation(of: source, severity: severity, identifier: "leaf root") { manifest in
+                guard manifest.nested, let name = manifest.name else { return [] }
+                var words = name.split(separator: "-").map(Swift::String.init)
+                guard words.count > 1, let last = words.last, Lint.Seam.Role.leaves.contains(last) else { return [] }
+                words.removeLast()
+                let root = words.joined(separator: "-")
+                return manifest.packages.compactMap { package in
+                    guard let url = package.url,
+                        Swift::String(package.identity.map { $0 == "." ? "-" : $0 }) == root
+                    else { return nil }
+                    return .init(
+                        node: package.node,
+                        message: "[leaf root] [R4]: a leaf names its root by path, as `.package(name: "
+                            + "\"\(package.identity)\", path: \"..\")`, so it builds against the root of its own "
+                            + "checkout. `\(name)` names it by URL, `\(url)`; name it by path."
+                    )
                 }
             }
         }

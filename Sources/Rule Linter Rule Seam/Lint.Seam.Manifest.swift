@@ -13,8 +13,8 @@ extension Lint.Seam {
         package var declarations: [Swift::String: Syntax] = [:]
         package var packages: [Package] = []
         package var unsupported: Swift::String?
-        /// Whether the manifest is a package nested in the repository's root: a leaf.
         package var nested: Swift::Bool = false
+        package var anchor: Syntax?
     }
 }
 
@@ -22,8 +22,6 @@ extension Lint.Seam.Manifest {
 
     package static let name: Swift::String = "Package.swift"
 
-    /// The folder of the manifest at `path`, relative to the repository's root and ending in `/` (empty for the root's
-    /// own manifest), or `nil` when `path` is no manifest.
     package static func prefix(of path: Swift::String) -> Swift::String? {
         if path == name { return "" }
         guard path.hasSuffix("/" + name) else { return nil }
