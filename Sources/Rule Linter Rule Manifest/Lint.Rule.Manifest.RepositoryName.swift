@@ -19,6 +19,12 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "repository name a framework's extensions",
+                source: "let package = Package(name: \"standard-library-extensions\")",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "repository name words that end in s",
                 source: "let package = Package(name: \"acoustics-analysis\")",
                 path: "Package.swift",
@@ -35,7 +41,7 @@ extension Lint.Rule {
                     + "programming language."
                 let words = name.lowercased().split(separator: "-").map(Swift::String.init)
                 var findings: [(position: AbsolutePosition, message: Swift::String)] = []
-                if let last = words.last, repositoryNameIsPlural(last) {
+                if let last = words.last, repositoryNameIsPlural(last), !(last == "extensions" && words.count > 1) {
                     findings.append((position, statement + " `\(name)` ends in the plural `\(last)`; name the one thing."))
                 }
                 if let language = words.first(where: { repositoryNameLanguages.contains($0) }) {

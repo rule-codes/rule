@@ -24,6 +24,14 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "fleet word result builder methods",
+                source: "@resultBuilder\npublic enum All {\n  public static func buildPartialBlock(first: Bool) -> Bool { first }\n"
+                    + "  public static func buildPartialBlock(accumulated: Bool, next: Bool) -> Bool { accumulated && next }\n"
+                    + "  public static func buildEither(second: Bool) -> Bool { second }\n}",
+                path: "Sources/All/All.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "fleet word in tests",
                 source: "func pushBack() {}",
                 path: "Tests/Deque Tests/Deque Tests.swift",
@@ -71,8 +79,14 @@ private final class FleetWordVisitor: SyntaxVisitor {
         return index
     }
 
+    private static let builderMethods: Swift::Set<Swift::String> = [
+        "buildBlock", "buildPartialBlock", "buildExpression", "buildOptional", "buildEither", "buildArray",
+        "buildLimitedAvailability", "buildFinalResult",
+    ]
+
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         let name = node.name.text
+        guard !Self.builderMethods.contains(name) else { return .visitChildren }
         if let word = Self.members[name] { found.append((Syntax(node.name), name, word)) }
         let isPublic = node.modifiers.contains { $0.name.tokenKind == .keyword(.public) || $0.name.tokenKind == .keyword(.open) }
         for parameter in node.signature.parameterClause.parameters {
