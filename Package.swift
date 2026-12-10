@@ -66,6 +66,8 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/shader-compiler", branch: "main"),
         .package(url: "https://github.com/rule-codes/linter", branch: "main"),
         .package(url: "https://github.com/rule-codes/linter-rule", branch: "main"),
+        .package(url: "https://github.com/rule-codes/compiler", branch: "main"),
+        .package(url: "https://github.com/rule-codes/compiler-symbol-graph", branch: "main"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", "604.0.0"..<"605.0.0"),
         .package(
             url: "https://github.com/rule-codes/standard-library-extensions",
@@ -474,6 +476,25 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Rule Usage",
+            dependencies: [
+                .target(name: "Rule"),
+                .product(name: "Compiler", package: "compiler"),
+                .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Usage Tests",
+            dependencies: [
+                .target(name: "Rule Usage"),
+                .target(name: "Rule"),
+                .product(name: "Compiler", package: "compiler"),
+                .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
+            ]
+        ),
+        .target(
             name: "Rule Rename",
             dependencies: [
                 .product(name: "Cardinal", package: "cardinal"),
@@ -528,6 +549,9 @@ let package = Package(
                 .target(name: "Rule Counted"),
                 .target(name: "Rule Coverage"),
                 .target(name: "Rule Fork"),
+                .target(name: "Rule Usage"),
+                .product(name: "Compiler", package: "compiler"),
+                .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
                 .target(name: "Rule GitHub"),
                 .target(name: "Rule"),
                 .target(name: "Rule Rename"),

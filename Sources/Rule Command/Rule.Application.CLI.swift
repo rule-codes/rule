@@ -12,6 +12,7 @@ extension Rule.Application {
         case allocations(Rule::Rule.Application.Allocations)
         case coverage(Rule::Rule.Application.Coverage)
         case conformances(Rule::Rule.Application.Conformances)
+        case unused(Rule::Rule.Application.Unused)
         case hops(Rule::Rule.Application.Hops)
         case sweep(Rule::Rule.Application.Sweep)
         case fork(Rule::Rule.Application.Fork)
@@ -86,6 +87,12 @@ extension Rule.Application.CLI {
                     map: Self.conformances
                 )
                 Command::Command.Subcommand.Case(
+                    "unused",
+                    help: .init(abstract: "List the public names of the package's library targets that no other repository of the fleet uses."),
+                    initial: { .init() },
+                    map: Self.unused
+                )
+                Command::Command.Subcommand.Case(
                     "hops",
                     help: .init(abstract: "Say which Swift functions of a release build can change executor or start a task."),
                     initial: { .init() },
@@ -150,6 +157,10 @@ extension Rule.Application.CLI {
         case .conformances(var command):
             try await command.run()
             self = .conformances(command)
+
+        case .unused(var command):
+            try await command.run()
+            self = .unused(command)
 
         case .hops(var command):
             try await command.run()
