@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,18 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ByteUInt8ConformsToByteProtocolVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            Lint.Syntax.collect(ExtensionDeclSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
+                guard let inheritance = node.inheritanceClause,
+                    extensionIsOnUInt8(node.extendedType),
+                    inheritanceContainsByteProtocol(inheritance)
+                else { return nil }
+                return source.record(
+                    at: node.extensionKeyword,
+                    severity: severity,
+                    identifier: "uint8 conforms to byte protocol",
+                    message: byteUInt8ConformsToByteProtocolMessage
+                )
+            }
         }
     )
 }
@@ -45,45 +51,6 @@ internal let byteUInt8ConformsToByteProtocolMessage: Swift::String =
     + "form per the byte-protocol capability-marker note v1.1.0; adding the "
     + "conformance dissolves the separation. Either remove the conformance "
     + "or migrate consumers to `Byte` substrate."
-
-internal final class ByteUInt8ConformsToByteProtocolVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard let inheritance = node.inheritanceClause else { return .visitChildren }
-        guard extensionIsOnUInt8(node.extendedType) else { return .visitChildren }
-        guard inheritanceContainsByteProtocol(inheritance) else { return .visitChildren }
-        emit(at: node.extensionKeyword.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "uint8 conforms to byte protocol",
-                message: byteUInt8ConformsToByteProtocolMessage
-            )
-        )
-    }
-}
 
 internal func extensionIsOnUInt8(_ type: TypeSyntax) -> Swift::Bool {
     if let identifier = type.as(IdentifierTypeSyntax.self) {

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,33 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ByteConformsToArithmeticVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            var matches: [Diagnostic.Record] = []
+            Lint.Syntax.walk(in: source.tree) { node in
+                let inheritance: InheritanceClauseSyntax? =
+                    if let ext = node.as(ExtensionDeclSyntax.self), extensionIsOnByte(ext.extendedType) {
+                        ext.inheritanceClause
+                    } else if let decl = node.as(StructDeclSyntax.self),
+                        Lint.Syntax.Identifier.unescaped(decl.name.text) == "Byte"
+                    {
+                        decl.inheritanceClause
+                    } else {
+                        nil
+                    }
+                if let inheritance {
+                    for inherited in inheritance.inheritedTypes where arithmeticProtocolLeafName(inherited.type) != nil {
+                        matches.append(
+                            source.record(
+                                at: inherited,
+                                severity: severity,
+                                identifier: "byte conforms to arithmetic protocol",
+                                message: byteConformsToArithmeticMessage
+                            )
+                        )
+                    }
+                }
+                return .visitChildren
+            }
+            return matches
         }
     )
 }
@@ -58,59 +79,6 @@ private let byteArithmeticProtocolNames: Swift::Set<Swift::String> = [
     "UnsignedInteger",
     "Strideable",
 ]
-
-internal final class ByteConformsToArithmeticVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard let inheritance = node.inheritanceClause else { return .visitChildren }
-        guard extensionIsOnByte(node.extendedType) else { return .visitChildren }
-        for inherited in inheritance.inheritedTypes {
-            guard arithmeticProtocolLeafName(inherited.type) != nil else { continue }
-            emit(at: inherited.positionAfterSkippingLeadingTrivia)
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard let inheritance = node.inheritanceClause else { return .visitChildren }
-        guard Lint.Syntax.Identifier.unescaped(node.name.text) == "Byte" else {
-            return .visitChildren
-        }
-        for inherited in inheritance.inheritedTypes {
-            guard arithmeticProtocolLeafName(inherited.type) != nil else { continue }
-            emit(at: inherited.positionAfterSkippingLeadingTrivia)
-        }
-        return .visitChildren
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "byte conforms to arithmetic protocol",
-                message: byteConformsToArithmeticMessage
-            )
-        )
-    }
-}
 
 internal func extensionIsOnByte(_ type: TypeSyntax) -> Swift::Bool {
     if let identifier = type.as(IdentifierTypeSyntax.self) {
