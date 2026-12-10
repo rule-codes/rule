@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -34,13 +35,19 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            let visitor = RawValueBitPatternVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree).flatMap { node in
+                node.arguments.compactMap { arg -> Diagnostic.Record? in
+                    guard let label = arg.label, label.text == "bitPattern",
+                        RawValueBitPatternVisitor.containsRawValueAccess(arg.expression)
+                    else { return nil }
+                    return source.record(
+                        at: label,
+                        severity: severity,
+                        identifier: "bitpattern rawvalue chain",
+                        message: bitpatternRawvalueChainMessage
+                    )
+                }
+            }
         }
     )
 }
@@ -57,48 +64,10 @@ private let bitpatternRawvalueChainMessage: Swift::String =
     + "`// swift-linter:disable:next bitpattern rawvalue chain` with a "
     + "`// REASON: <citation>` continuation."
 
-internal final class RawValueBitPatternVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        for arg in node.arguments {
-            guard let label = arg.label, label.text == "bitPattern" else { continue }
-            guard Self.containsRawValueAccess(arg.expression) else { continue }
-            let location = converter.location(for: label.positionAfterSkippingLeadingTrivia)
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "bitpattern rawvalue chain",
-                    message: bitpatternRawvalueChainMessage
-                )
-            )
-        }
-        return .visitChildren
-    }
-
+internal enum RawValueBitPatternVisitor {
     /// The argument *is* a `.rawValue` access (through parentheses), not an
     /// expression that merely uses one, such as `UInt8(v.rawValue >> 8)`.
-    private static func containsRawValueAccess(_ expr: ExprSyntax) -> Swift::Bool {
+    static func containsRawValueAccess(_ expr: ExprSyntax) -> Swift::Bool {
         var current = expr
         while let tuple = current.as(TupleExprSyntax.self), tuple.elements.count == 1,
             let only = tuple.elements.first, only.label == nil
