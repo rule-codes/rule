@@ -147,6 +147,13 @@ extension Lint.Rule {
                 ]
             ),
             .init(
+                id: "method sugar primary target beside its feature",
+                source: "struct Book {\n  var title: String { \"\" + \"\" }\n}",
+                path: "Sources/Acme Books/Book.swift",
+                expectation: .findings(1),
+                files: ["Sources/Acme Books Feature/Shelf.swift": "import Acme_Books"]
+            ),
+            .init(
                 id: "method sugar override objc and coordinator",
                 source: "final class Window: NSPanel {\n  override func close() { print(1) }\n  @objc func quit() { print(1) }\n}\n"
                     + "extension Field {\n  final class Coordinator {\n    func changed() { print(1) }\n  }\n}",
@@ -161,7 +168,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard Lint.Rule.Sugar.isCore(source.path, index: source.index) else { return [] }
+            guard Lint.Rule.Sugar.isCore(source.path) else { return [] }
             return Lint.Rule.Sugar.members(in: source.tree, index: source.index).map { member in
                 let location = source.converter.location(for: member.position)
                 return Diagnostic.Record(
@@ -196,11 +203,10 @@ extension Lint.Rule.Sugar {
             + "protocol requirements and their witnesses, `override`, `@objc`, coordinators."
     }
 
-    static func isCore(_ path: Lint.Source.Path, index: Lint.Source.Index) -> Swift::Bool {
+    static func isCore(_ path: Lint.Source.Path) -> Swift::Bool {
         guard !Lint.Scope.Target.isTest(path), let target = Lint.Scope.Target.name(of: path) else { return false }
-        if [" Feature", " SwiftUI", " App", " Server"].contains(where: target.hasSuffix) { return false }
-        let targets = Swift::Set(index.imports.keys.compactMap { Lint.Scope.Target.name(of: Lint.Source.Path($0)) })
-        return !targets.contains(target + " Feature") && !targets.contains(target + " SwiftUI")
+        let role = target.split(separator: " ").last.map(Swift::String.init) ?? target
+        return !["Feature", "SwiftUI", "App", "Server"].contains(role)
     }
 
     static func members(in tree: SourceFileSyntax, index: Lint.Source.Index) -> [Member] {
@@ -215,6 +221,7 @@ extension Lint.Rule.Sugar {
         switch owner {
         case .actor, .protocol:
             return false
+
         case .extension(let type, let named), .type(let type, let named):
             if Self.isProtocol(type, index: index, file: member.declaration.root) { return false }
             if Self.leaf(type) == "Coordinator" { return false }
@@ -338,8 +345,6 @@ extension Lint.Rule.Sugar {
         return protocols.contains(type) || protocols.contains(leaf)
     }
 
-    /// Whether `name` meets a requirement of `conformance` or of a protocol it refines, each protocol asked once. A
-    /// protocol unknown to the package (declared in another) may require anything, so it counts as met.
     static func isWitness(
         _ name: Swift::String,
         of conformance: Swift::String,
@@ -357,8 +362,6 @@ extension Lint.Rule.Sugar {
             }
     }
 
-    /// The protocols `conformance` refines. A protocol's leaf name is shared with a parent of the same leaf
-    /// (`Fairytale.Place: Story.Painting.Place`), so that parent is taken as written, from the qualified record.
     static func parents(of conformance: Swift::String, index: Lint.Source.Index) -> Swift::Set<Swift::String> {
         if let written = index.refinements[conformance], conformance.contains(".") { return written }
         let leaves = index.conformances[conformance] ?? []
@@ -400,9 +403,11 @@ extension Lint.Rule.Sugar {
     }
 
     static func protocols(in file: SourceFileSyntax) -> Swift::Set<Swift::String> {
-        Swift::Set(file.tokens(viewMode: .sourceAccurate).compactMap { token in
-            token.parent?.as(ProtocolDeclSyntax.self).flatMap { $0.name == token ? token.text : nil }
-        })
+        Swift::Set(
+            file.tokens(viewMode: .sourceAccurate).compactMap { token in
+                token.parent?.as(ProtocolDeclSyntax.self).flatMap { $0.name == token ? token.text : nil }
+            }
+        )
     }
 
     static func conformances(_ clause: InheritanceClauseSyntax?) -> [Swift::String] {
@@ -417,6 +422,7 @@ extension Lint.Rule.Sugar {
         switch block.accessors {
         case .getter(let items):
             return .some(items)
+
         case .accessors(let accessors):
             let kinds = accessors.map(\.accessorSpecifier.tokenKind)
             guard kinds.contains(.keyword(.get)) || kinds.contains(.keyword(.set)) else { return nil }

@@ -1,4 +1,5 @@
 public import Lint
+internal import Rule_Linter_Rule_Seam
 
 extension Lint.Rule {
 
@@ -42,6 +43,7 @@ extension Lint.Rule {
             .userDefaults,
             identifier: "user defaults",
             citation: "S1",
+            statement: "An app persists nothing in `UserDefaults` or `@AppStorage`: what it keeps lives in SQLite.",
             message: "This rule checks for `UserDefaults` references, `@AppStorage` and `.appStorage` keys "
                 + "\(Lint.Feature.reach). Everything an app persists lives in SQLite. Fix: "
                 + "store the value in a table and read it through the screen's `Observing<…>.State` field; a "
@@ -90,6 +92,7 @@ extension Lint.Rule {
             .withAnimation,
             identifier: "feature with animation",
             citation: "A1 A2",
+            statement: "A feature names no SwiftUI type: no `withAnimation`.",
             message: "This rule checks for `withAnimation` calls \(Lint.Feature.scope). A feature names no "
                 + "SwiftUI type. Fix: a change from the database or a stream animates "
                 + "through `Observing(...).animation()`; state an effect sets after an `await` lands through "
@@ -165,6 +168,7 @@ extension Lint.Rule {
             .observingUnanimated,
             identifier: "observing animation",
             citation: "A1",
+            statement: "A feature's `Observing(…)` ends in `.animation(…)`, so a change from the database animates where it lands.",
             message: "This rule checks for an `Observing(…)` whose chain of calls does not end in `.animation(…)` "
                 + "\(Lint.Feature.scope). A change from the database or a stream reaches the main "
                 + "actor on a later turn than the write, so it can only animate where it lands. Fix: "
@@ -255,6 +259,7 @@ extension Lint.Rule {
             .unlandedModify,
             identifier: "unlanded modify",
             citation: "A2",
+            statement: "A `store.modify { }` after an `await` says how it lands: `.animated` or `.immediate`.",
             message: "This rule checks for `store.modify { }` after an `await` in a `store.addTask` closure "
                 + "\(Lint.Feature.scope). Such a change lands outside the transaction of the send "
                 + "that started it. Fix: say how it lands, `try store.modify(.animated) { }`, or `.immediate` for a "
@@ -304,6 +309,7 @@ extension Lint.Rule {
         observe: Lint.Feature.observe(
             .derivedState,
             identifier: "derived state",
+            statement: "A feature's `State` stores what it derives from a collection; no computed property filters, maps, sorts, groups or searches one.",
             message: "This rule checks for a computed property on a feature's `State` that filters, maps, sorts, "
                 + "groups or searches a collection \(Lint.Feature.scope). It runs on every read, "
                 + "and a view reading it re-runs it on every body evaluation. Fix: store the "
@@ -349,6 +355,7 @@ extension Lint.Rule {
         observe: Lint.Feature.observe(
             .changeOfComputed,
             identifier: "change of computed",
+            statement: "A view observes stored state with `onChange(of:)`, never a computed property of the feature's `State`.",
             message: "This rule checks for `onChange(of: store.x)` where `x` is "
                 + "computed on a feature's `State` \(Lint.Feature.scope). The store evaluates the value "
                 + "on every body evaluation, not once per action. Fix: observe the stored properties it is made of."
@@ -385,12 +392,102 @@ extension Lint.Rule {
             .deviceCheck,
             identifier: "device check",
             citation: "T6",
+            statement: "An app reads no device: no `UIDevice`, `userInterfaceIdiom` or `UIScreen.main`.",
             message: "This rule checks for device checks, `UIDevice`, `userInterfaceIdiom` and `UIScreen.main`, "
                 + "\(Lint.Feature.reach). iOS and macOS stay at parity from one declaration. Fix: "
                 + "let the system adapt (size classes, `NavigationSplitView`); a platform branch only for an API that "
-                + "differs, with a comment saying which."
-            ,
+                + "differs, with a comment saying which.",
             reach: .app
         )
+    )
+}
+
+extension Lint.Rule {
+    public static let `state library` = Lint.Rule(
+        id: "state library",
+        default: .warning,
+        controls: [
+            .init(
+                id: "state library imported in a root",
+                source: #"let package = Package(name: "acme-books", targets: [.target(name: "Acme Books Feature")])"#,
+                path: "Package.swift",
+                expectation: .findings(2),
+                files: [
+                    "Sources/Acme Books Feature/Shelf.swift":
+                        "import ComposableArchitecture\nimport Interface_ComposableArchitecture"
+                ]
+            ),
+            .init(
+                id: "state library in an app leaf",
+                source: #"""
+                    let package = Package(name: "acme-books-app", dependencies: [.package(name: "acme-books", path: "..")], targets: [
+                        .target(name: "Acme Books Feature")
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .findings(1),
+                files: ["Sources/Acme Books Feature/Shelf.swift": "import ComposableArchitecture\nimport Feature"]
+            ),
+            .init(
+                id: "state library in a leaf nested in the repository",
+                source: #"let package = Package(name: "acme-books-app", targets: [.target(name: "Acme Books SwiftUI")])"#,
+                path: "acme-books-app/Package.swift",
+                expectation: .findings(1),
+                files: ["acme-books-app/Sources/Acme Books SwiftUI/Shelf.swift": "import ComposableArchitecture"]
+            ),
+            .init(
+                id: "state library feature imported in a root",
+                source: #"let package = Package(name: "acme-books", targets: [.target(name: "Acme Books Feature")])"#,
+                path: "Package.swift",
+                expectation: .clean,
+                files: ["Sources/Acme Books Feature/Shelf.swift": "import Feature\nimport Feature_Interface"]
+            ),
+            .init(
+                id: "state library the first Composable Architecture",
+                source: """
+                    import ComposableArchitecture1
+                    @Reducer struct Sweep {
+                      @ObservableState struct State {}
+                      var body: some Reducer<State, Action> { Reduce { state, action in .none } }
+                    }
+                    struct Row { let store: ViewStoreOf<Sweep> }
+                    """,
+                path: "Sources/Acme Books Feature/Sweep.swift",
+                expectation: .findings(5)
+            ),
+            .init(
+                id: "state library a feature",
+                source: """
+                    import Feature
+                    @Feature struct Sweep {
+                      struct State {}
+                      var body: some Feature { Update { state, action in } }
+                    }
+                    """,
+                path: "Sources/Acme Books Feature/Sweep.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            guard Lint.Seam.Manifest.prefix(of: source.path.underlying) == nil else {
+                return Lint.Seam.observation(of: source, severity: severity, identifier: "state library") { site in
+                    guard Lint.Seam.Role.isStateLibrary(site.module),
+                        site.module != "ComposableArchitecture1"
+                    else { return nil }
+                    return "[state library] [L3]: Logic lives in rule.codes' `feature`, and no code of a product, "
+                        + "root or leaf, names another state library. Here: `\(site.module)` is imported. Fix: write "
+                        + "the feature with `feature`'s `@Feature`."
+                }
+            }
+            return Lint.Feature.observe(
+                .composableArchitecture1,
+                identifier: "state library",
+                statement: "Logic lives in rule.codes' `feature`: no code uses the first Composable Architecture.",
+                message: "[L3] This rule checks for the first Composable Architecture: `import ComposableArchitecture1`, "
+                    + "`@Reducer`, `Reduce`, `@ObservableState`, `ViewStore` \(Lint.Feature.reach). Logic lives in "
+                    + "rule.codes' `feature`. Fix: `@Feature` and `Update` from `feature`.",
+                reach: .app
+            )(source, severity)
+        }
     )
 }

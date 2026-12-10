@@ -60,6 +60,7 @@ extension Lint.Rule {
         observe: Lint.SwiftUI.observe(
             .withAnimation,
             identifier: "with animation",
+            statement: "A view animates only store sends: `withAnimation` wraps `store.send(…)` and nothing else.",
             message: "This rule checks for `withAnimation` calls \(Lint.SwiftUI.scope) whose body is "
                 + "anything other than `store.send(...)` calls. `withAnimation { store.send(.case) }` is how "
                 + "every gesture animates, whether or not the action writes the database. Fix: "
@@ -129,6 +130,8 @@ extension Lint.Rule {
             .animationModifier,
             identifier: "animation modifier",
             citation: "A4",
+            statement:
+                "A view animates where a change happens: no `.animation(_:)`, `.animation(_:value:)` or `.animation(_:body:)`, and no `Binding.animation(_:)` on a binding not rooted at `$store`.",
             message: "This rule checks for `.animation(_:)`, `.animation(_:value:)`, `.animation(_:body:)` and "
                 + "`Binding.animation(_:)` on a binding not rooted at `$store` \(Lint.SwiftUI.scope). An animation "
                 + "scoped to a subtree cannot animate a change outside it, such as a panel's size, and animates "
@@ -169,6 +172,7 @@ extension Lint.Rule {
             .stateIdentity,
             identifier: "state identity",
             citation: "S5",
+            statement: "A view's `.id(_:)` takes a literal or a static member, never state.",
             message: "This rule checks `.id(_:)` whose argument is neither a literal nor a static "
                 + "member, \(Lint.SwiftUI.scope). Identity driven by state discards the view's identity on "
                 + "every change, so rows cannot move and transitions replay. Fix: drop the `.id`, or use a "
@@ -237,7 +241,8 @@ extension Lint.Rule {
                         in: source,
                         severity: severity,
                         identifier: "view state",
-                        message: "[view state] [S2] [S3]: \(hit.detail). \(message)"
+                        message: "[view state] [S2] [S3]: A view holds no state: no `@State` or other stored wrapper, "
+                            + "no `@Observable` class and no stored closure. Here: \(hit.detail). \(message)"
                     )
                 }
         }
@@ -293,6 +298,7 @@ extension Lint.Rule {
             .viewLogic,
             identifier: "view logic",
             citation: "S3 T7 D3",
+            statement: "A view computes nothing: no collection work, no task, no lifecycle modifier, no clock, no identifier and no service.",
             message: "This rule checks calls to filter, sorted, sort, reduce, map, compactMap, flatMap, "
                 + "first(where:), last(where:), contains(where:), min, max and allSatisfy (including "
                 + "`.map` passed to `ForEach`); Set and Dictionary construction; `Task`; the `.task`, "
@@ -376,6 +382,7 @@ extension Lint.Rule {
         observe: Lint.SwiftUI.observe(
             .unanimatedSend,
             identifier: "unanimated send",
+            statement: "A view sends to the store inside `withAnimation`.",
             message: "This rule checks for `store.send(...)` outside `withAnimation` \(Lint.SwiftUI.scope). Every "
                 + "gesture animates where it happens, in one form, whether or not the action writes the database; "
                 + "the store runs a send's synchronous work inside the caller's transaction. Fix: "
@@ -424,6 +431,7 @@ extension Lint.Rule {
         observe: Lint.SwiftUI.observe(
             .unanimatedBinding,
             identifier: "unanimated binding",
+            statement: "A binding rooted at `$store` is handed on with `.animation()`.",
             message: "This rule checks for a binding rooted at `$store` handed on without `.animation()` "
                 + "\(Lint.SwiftUI.scope). Fix: `$store.x.animation()`."
         )
@@ -467,6 +475,7 @@ extension Lint.Rule {
         observe: Lint.SwiftUI.observe(
             .collectionReread,
             identifier: "collection reread",
+            statement: "A `ForEach` row reads its element, never the collection it iterates.",
             message: "This rule checks for the collection a `ForEach(store.xs)` iterates, read again inside its "
                 + "content \(Lint.SwiftUI.scope). Each row then reads the whole collection on every "
                 + "body evaluation. Fix: read what the row needs from its element, or store "
@@ -509,6 +518,7 @@ extension Lint.Rule {
             .toolbarIdentity,
             identifier: "toolbar identity",
             citation: "T3",
+            statement: "A toolbar has no identity of its own: no `.toolbar(id:)`, and no `.id` on a view that declares `.toolbar`.",
             message: "This rule checks for `.toolbar(id:)` and for `.id` on a view that declares `.toolbar` "
                 + "\(Lint.SwiftUI.scope). A customizable toolbar or a toolbar owner whose identity "
                 + "changes makes items move and reappear. Fix: one `.toolbar { }` per column root, with no `.id`."
@@ -549,10 +559,260 @@ extension Lint.Rule {
             .toolbarHidden,
             identifier: "toolbar hidden",
             citation: "T3",
+            statement: "A toolbar item is included or omitted, never hidden with `.hidden()`.",
             message: "This rule checks for `.hidden()` inside a `toolbar { }`, `ToolbarItem` or "
                 + "`ToolbarItemGroup` builder, \(Lint.SwiftUI.scope). A hidden "
                 + "toolbar item still takes its slot. Fix: include or omit the item with `if` over `store` "
                 + "state inside the builder."
+        )
+    )
+}
+
+extension Lint.Rule {
+    public static let `toolbar condition` = Lint.Rule(
+        id: "toolbar condition",
+        default: .warning,
+        controls: [
+            .init(
+                id: "toolbar condition optional and nil",
+                source: """
+                    struct Detail: View {
+                      var body: some View {
+                        List { }.toolbar {
+                          if let note = store.note { ToolbarItem { Button("Share") { } } }
+                          if store.draft != nil { ToolbarItem { Button("Send") { } } }
+                        }
+                      }
+                    }
+                    """,
+                path: "Controls/ToolbarCondition.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "toolbar condition a state flag",
+                source: """
+                    struct Detail: View {
+                      var body: some View {
+                        List { }.toolbar { if store.canShare { ToolbarItem { Button("Share") { } } } }
+                      }
+                    }
+                    """,
+                path: "Controls/ToolbarConditionFlag.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.SwiftUI.observe(
+            .toolbarCondition,
+            identifier: "toolbar condition",
+            citation: "T2",
+            statement: "A toolbar builder includes or omits an item on a flag of the feature's state, never on an "
+                + "optional it unwraps or compares with `nil`.",
+            message: "Fix: give the state a flag, `canShare`, and test it."
+        )
+    )
+
+    public static let `toolbar item style` = Lint.Rule(
+        id: "toolbar item style",
+        default: .warning,
+        controls: [
+            .init(
+                id: "toolbar item style styled and empty items",
+                source: """
+                    struct Detail: View {
+                      var body: some View {
+                        List { }.toolbar {
+                          ToolbarItem { Button("Share") { }.tint(.blue).frame(width: 44) }
+                          ToolbarItem { EmptyView() }
+                          ToolbarItem { Label("", systemImage: "square.and.arrow.up") }
+                        }
+                      }
+                    }
+                    """,
+                path: "Controls/ToolbarItemStyle.swift",
+                expectation: .findings(4)
+            ),
+            .init(
+                id: "toolbar item style plain items",
+                source: """
+                    struct Detail: View {
+                      var body: some View {
+                        List { }.toolbar { ToolbarItem { Button("Share", systemImage: "square.and.arrow.up") { } } }
+                          .background(.thinMaterial)
+                      }
+                    }
+                    """,
+                path: "Controls/ToolbarItemPlain.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.SwiftUI.observe(
+            .toolbarItemStyle,
+            identifier: "toolbar item style",
+            citation: "T3",
+            statement: "A toolbar item is a plain control with a title: the system draws its glass, background, tint, "
+                + "size, place and opacity, and an empty label or `EmptyView` is no item.",
+            message: "Fix: take the modifier off, and leave an item out with `if` over the feature's state."
+        )
+    )
+
+    public static let `toolbar symbol` = Lint.Rule(
+        id: "toolbar symbol",
+        default: .warning,
+        controls: [
+            .init(
+                id: "toolbar symbol circle, ellipsis, twice and untitled",
+                source: """
+                    struct Detail: View {
+                      var body: some View {
+                        List { }.toolbar {
+                          ToolbarItem { Button("Add", systemImage: "plus.circle") { } }
+                          ToolbarItem { Button("More", systemImage: "ellipsis") { } }
+                          ToolbarItem { Button("Share", systemImage: "square.and.arrow.up") { } }
+                          ToolbarItem { Button { } label: { Image(systemName: "square.and.arrow.up") } }
+                        }
+                      }
+                    }
+                    """,
+                path: "Controls/ToolbarSymbol.swift",
+                expectation: .findings(4)
+            ),
+            .init(
+                id: "toolbar symbol plain symbols and an overflow menu",
+                source: """
+                    struct Detail: View {
+                      var body: some View {
+                        List { }.toolbar {
+                          ToolbarItem { Button("Add", systemImage: "plus") { } }
+                          ToolbarItem { Menu("More", systemImage: "ellipsis") { Button("Rename") { } } }
+                        }
+                      }
+                    }
+                    """,
+                path: "Controls/ToolbarSymbolPlain.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.SwiftUI.observe(
+            .toolbarSymbol,
+            identifier: "toolbar symbol",
+            citation: "T4",
+            statement: "A toolbar names each symbol once, plain and with a title: no `.circle` symbol, `ellipsis` only "
+                + "for an overflow menu, and no image without a title.",
+            message: "Fix: `Button(\"Share\", systemImage: \"square.and.arrow.up\")`."
+        )
+    )
+
+    public static let `animation curve` = Lint.Rule(
+        id: "animation curve",
+        default: .warning,
+        controls: [
+            .init(
+                id: "animation curve chosen curves",
+                source: """
+                    struct Detail: View {
+                      var body: some View {
+                        Toggle("On", isOn: $store.isOn.animation(.spring))
+                          .onTapGesture { withAnimation(.easeInOut) { store.send(.tapped) } }
+                      }
+                    }
+                    """,
+                path: "Controls/AnimationCurve.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "animation curve the default",
+                source: """
+                    struct Detail: View {
+                      var body: some View {
+                        Toggle("On", isOn: $store.isOn.animation())
+                          .onTapGesture { withAnimation { store.send(.tapped) } }
+                      }
+                    }
+                    """,
+                path: "Controls/AnimationCurveDefault.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.SwiftUI.observe(
+            .animationCurve,
+            identifier: "animation curve",
+            citation: "A4",
+            statement: "An app animates with the system's default animation: `withAnimation`, `Binding.animation` and "
+                + "`Observing(…).animation` take no curve.",
+            message: "Fix: drop the argument."
+        )
+    )
+
+    public static let `view border` = Lint.Rule(
+        id: "view border",
+        default: .warning,
+        controls: [
+            .init(
+                id: "view border border and stroke",
+                source: """
+                    struct Card: View {
+                      var body: some View {
+                        Text("A").border(.gray)
+                        RoundedRectangle(cornerRadius: 8).stroke(.gray)
+                      }
+                    }
+                    """,
+                path: "Controls/ViewBorder.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "view border a grouped list",
+                source: "struct Card: View {\n  var body: some View { List { Text(\"A\") }.listStyle(.insetGrouped) }\n}",
+                path: "Controls/ViewBorderNone.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.SwiftUI.observe(
+            .viewBorder,
+            identifier: "view border",
+            citation: "D10",
+            statement: "A view draws no line around its content: the system's containers set things apart.",
+            message: "Fix: a `List`, a `Form` or a `GroupBox` in place of `.border` and `.stroke`."
+        )
+    )
+
+    public static let `row identity` = Lint.Rule(
+        id: "row identity",
+        default: .warning,
+        controls: [
+            .init(
+                id: "row identity self and a tag",
+                source: """
+                    struct Shelf: View {
+                      var body: some View {
+                        ForEach(store.titles, id: \\.self) { title in Text(title) }
+                        ForEach(store.books) { book in Text(book.title).tag(book.title) }
+                      }
+                    }
+                    """,
+                path: "Controls/RowIdentity.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "row identity the row's id",
+                source: """
+                    struct Shelf: View {
+                      var body: some View {
+                        ForEach(store.books) { book in Text(book.title).tag(book.id) }
+                      }
+                    }
+                    """,
+                path: "Controls/RowIdentityID.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.SwiftUI.observe(
+            .rowIdentity,
+            identifier: "row identity",
+            citation: "S5",
+            statement: "A row is known by its element's `id`: no `ForEach(…, id: \\.self)`, and a row's `.tag` is its "
+                + "element's `id`.",
+            message: "Fix: make the element `Identifiable`, and tag the row with `.id`."
         )
     )
 }

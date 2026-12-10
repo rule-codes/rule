@@ -13,5 +13,11 @@ extension Lint.SwiftUI {
         case toolbarHidden
         case viewState
         case viewLogic
+        case toolbarCondition
+        case toolbarItemStyle
+        case toolbarSymbol
+        case animationCurve
+        case viewBorder
+        case rowIdentity
     }
 }

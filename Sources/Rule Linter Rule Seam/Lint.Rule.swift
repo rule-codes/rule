@@ -661,3 +661,52 @@ extension Lint.Rule {
         }
     )
 }
+
+extension Lint.Rule {
+    public static let `dependencies import` = Lint.Rule(
+        id: "dependencies import",
+        default: .warning,
+        controls: [
+            .init(
+                id: "dependencies import in a store and a core",
+                source: #"let package = Package(name: "acme-books", targets: [.target(name: "Acme Books"), .target(name: "Acme Books Store")])"#,
+                path: "Package.swift",
+                expectation: .findings(2),
+                files: [
+                    "Sources/Acme Books/Shelf.swift": "import Dependency",
+                    "Sources/Acme Books Store/Store.swift": "import Dependencies",
+                ]
+            ),
+            .init(
+                id: "dependencies import in its targets",
+                source: #"""
+                    let package = Package(name: "acme-books", targets: [
+                        .target(name: "Acme Books Dependency"), .target(name: "Acme Books Feature"),
+                        .target(name: "Acme Books App"), .executableTarget(name: "acme-books"),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .clean,
+                files: [
+                    "Sources/Acme Books Dependency/Keys.swift": "import Dependency",
+                    "Sources/Acme Books Feature/Shelf.swift": "import Dependency",
+                    "Sources/Acme Books App/App.swift": "import Dependency",
+                    "Sources/acme-books/main.swift": "import Dependency",
+                ]
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Seam.observation(of: source, severity: severity, identifier: "dependencies import") { site in
+                guard ["Dependency", "Dependencies", "DependenciesMacros"].contains(site.module), let target = site.target,
+                    !site.manifest.executables.contains(target)
+                else { return nil }
+                let role = target.split(separator: " ").last.map(Swift::String.init) ?? target
+                guard !["Dependency", "Feature", "App", "Server"].contains(role) else { return nil }
+                return "[dependencies import] [L6]: a dependency is declared in a `Dependency` target, read in a "
+                    + "`Feature` target and set in a composition (`App`, `Server`, an executable); no other target "
+                    + "imports the dependencies library. `\(target)` imports `\(site.module)`; take what it needs as "
+                    + "a parameter."
+            }
+        }
+    )
+}

@@ -993,3 +993,45 @@ extension Lint.Rule {
         }
     )
 }
+
+extension Lint.Rule {
+    public static let `capital type name` = Lint.Rule(
+        id: "capital type name",
+        default: .warning,
+        controls: [
+            .init(
+                id: "capital type name top-level",
+                source: "enum API {}\nstruct HTML {}\nprotocol MCP {}",
+                path: "Sources/Census/API.swift",
+                expectation: .findings(3)
+            ),
+            .init(
+                id: "capital type name nested and aliased",
+                source: "enum Census { enum API {} }\ntypealias URL = Census.Address\nstruct Page {}",
+                path: "Sources/Census/Census.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            guard let place = ProductPlace(source), !place.test else { return [] }
+            return source.tree.statements.compactMap { item -> Diagnostic.Record? in
+                guard let declaration = item.item.as(DeclSyntax.self), !declaration.is(TypeAliasDeclSyntax.self),
+                    declaration.is(StructDeclSyntax.self) || declaration.is(ClassDeclSyntax.self)
+                        || declaration.is(EnumDeclSyntax.self) || declaration.is(ActorDeclSyntax.self)
+                        || declaration.is(ProtocolDeclSyntax.self),
+                    let name = declaration.asProtocol((any NamedDeclSyntax).self)?.name.text,
+                    name.count(where: \.isUppercase) >= 2, !name.contains(where: \.isLowercase)
+                else { return nil }
+                return Lint.Scope.record(
+                    at: declaration,
+                    in: source,
+                    severity: severity,
+                    identifier: "capital type name",
+                    message: "[capital type name]: a top-level type is named as a word, never in capitals. Rename "
+                        + "`\(name)`, or nest it in the type named for the product; a `typealias` may keep the "
+                        + "capitals."
+                )
+            }
+        }
+    )
+}

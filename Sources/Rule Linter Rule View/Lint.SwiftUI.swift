@@ -18,6 +18,7 @@ extension Lint.SwiftUI {
         _ kind: Kind,
         identifier: Swift::String,
         citation: Swift::String? = nil,
+        statement: Swift::String? = nil,
         message: Swift::String
     ) -> @Sendable (borrowing Lint.Source.Parsed, Diagnostic.Severity) -> Lint.Rule.Observation {
         Lint.Rule.measured { source, severity in
@@ -29,7 +30,7 @@ extension Lint.SwiftUI {
                     in: source,
                     severity: severity,
                     identifier: identifier,
-                    message: "\(head(identifier, citation)): \(hit.detail). \(message)"
+                    message: "\(head(identifier, citation)): " + (statement.map { "\($0) Here: " } ?? "") + "\(hit.detail). \(message)"
                 )
             }
         }
@@ -38,7 +39,6 @@ extension Lint.SwiftUI {
 
 extension Lint.SwiftUI {
 
-    /// A finding's head: the rule's id in brackets, then each id of the architecture the rule enforces, in brackets.
     package static func head(_ identifier: Swift::String, _ citation: Swift::String?) -> Swift::String {
         (["[\(identifier)]"] + (citation?.split(separator: " ").map { "[\($0)]" } ?? [])).joined(separator: " ")
     }

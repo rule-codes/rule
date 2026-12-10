@@ -71,52 +71,53 @@ extension Lint.SwiftUI {
             representable.removeLast()
         }
 
-        public override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
             enter(node, inheritance: node.inheritanceClause, extending: false)
             return .visitChildren
         }
 
-        public override func visitPost(_ node: StructDeclSyntax) { leave() }
+        override public func visitPost(_ node: StructDeclSyntax) { leave() }
 
-        public override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
             enter(node, inheritance: node.inheritanceClause, extending: false)
             return .visitChildren
         }
 
-        public override func visitPost(_ node: ClassDeclSyntax) { leave() }
+        override public func visitPost(_ node: ClassDeclSyntax) { leave() }
 
-        public override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
             enter(node, inheritance: node.inheritanceClause, extending: false)
             return .visitChildren
         }
 
-        public override func visitPost(_ node: EnumDeclSyntax) { leave() }
+        override public func visitPost(_ node: EnumDeclSyntax) { leave() }
 
-        public override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
             enter(node, inheritance: node.inheritanceClause, extending: false)
             return .visitChildren
         }
 
-        public override func visitPost(_ node: ActorDeclSyntax) { leave() }
+        override public func visitPost(_ node: ActorDeclSyntax) { leave() }
 
-        public override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
             frames.append(false)
             representable.append(false)
             return .visitChildren
         }
 
-        public override func visitPost(_ node: ProtocolDeclSyntax) { leave() }
+        override public func visitPost(_ node: ProtocolDeclSyntax) { leave() }
 
-        public override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
             enter(node, inheritance: node.inheritanceClause, extending: true)
             return .visitChildren
         }
 
-        public override func visitPost(_ node: ExtensionDeclSyntax) { leave() }
+        override public func visitPost(_ node: ExtensionDeclSyntax) { leave() }
 
-        public override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
             guard inScope else { return .visitChildren }
             if Lint.SwiftUI.Expression.isWithAnimation(node) {
+                withAnimation(node)
                 if !Lint.SwiftUI.Expression.animates(node) {
                     hit(node, .withAnimation, "`withAnimation` call")
                 }
@@ -134,23 +135,29 @@ extension Lint.SwiftUI {
         }
 
         func call(_ node: FunctionCallExprSyntax, named name: Swift::String) {
+            extra(node, named: name)
             let empty = node.arguments.isEmpty && node.trailingClosure == nil
             if name == "ForEach" { reread(node) }
             switch name {
             case "Task":
                 hit(node, .viewLogic, "`Task { }`")
+
             case "Set", "Dictionary":
                 hit(node, .viewLogic, "\(name) construction")
+
             case "Date" where empty, "UUID" where empty:
                 hit(node, .viewLogic, "`\(name)()`")
+
             case "Store", "StoreOf":
                 hit(node, .viewLogic, "`Store(` initialisation")
+
             default:
                 break
             }
         }
 
         func method(_ node: FunctionCallExprSyntax, member: MemberAccessExprSyntax) {
+            extra(node, member: member)
             let name = member.declName.baseName.text
             let arguments = Swift::Array(node.arguments)
             let closure = node.trailingClosure != nil
@@ -262,14 +269,14 @@ extension Lint.SwiftUI {
             return names
         }
 
-        public override func visit(_ node: KeyPathExprSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: KeyPathExprSyntax) -> SyntaxVisitorContinueKind {
             if node.components.last?.trimmedDescription == ".defaultDatabase" {
                 hit(node, .viewState, "`\\.defaultDatabase`")
             }
             return .visitChildren
         }
 
-        public override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
             guard inScope else { return .visitChildren }
             if node.declName.baseName.text == "navigationBarDrawer" {
                 hit(node, .viewLogic, "`.navigationBarDrawer` search placement")
@@ -287,7 +294,7 @@ extension Lint.SwiftUI {
             return .visitChildren
         }
 
-        public override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
             let name = node.baseName.text
             if Self.services.contains(name) {
                 hit(node, .viewLogic, "`\(name)`")
@@ -295,7 +302,7 @@ extension Lint.SwiftUI {
             return .visitChildren
         }
 
-        public override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
             let name = node.name.text
             if Self.services.contains(name) {
                 hit(node, .viewLogic, "`\(name)`")
@@ -303,7 +310,7 @@ extension Lint.SwiftUI {
             return .visitChildren
         }
 
-        public override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+        override public func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
             guard inScope, node.parent?.is(MemberBlockItemSyntax.self) == true else {
                 return .visitChildren
             }

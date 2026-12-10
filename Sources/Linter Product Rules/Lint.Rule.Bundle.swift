@@ -29,6 +29,10 @@ extension Lint.Rule.Bundle {
             .enable(.`product root type`),
             .enable(.`package readme`),
             .enable(.`package name affix`),
+            .enable(.`executable declaration`),
+            .enable(.`stored task`),
+            .enable(.`concurrent requirement`),
+            .enable(.`capital type name`),
         ]
         + seams + adapters + sql + features + views).`skipping deprecated`
 
@@ -45,6 +49,7 @@ extension Lint.Rule.Bundle {
         .enable(.`instance dependency`),
         .enable(.`host repository`),
         .enable(.`intents store`),
+        .enable(.`dependencies import`),
     ]
 
     static let adapters: [Lint.Rule.Configuration] = [
@@ -86,6 +91,12 @@ extension Lint.Rule.Bundle {
         .enable(.`toolbar hidden`),
         .enable(.`view state`, severity: .error),
         .enable(.`view logic`, severity: .error),
+        .enable(.`toolbar condition`),
+        .enable(.`toolbar item style`),
+        .enable(.`toolbar symbol`),
+        .enable(.`animation curve`),
+        .enable(.`view border`),
+        .enable(.`row identity`),
     ]
 
     static let library: Swift.Set<Swift.String> = [
