@@ -706,6 +706,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Cardinal",
         dependencies: [
             .product(name: "Lint", package: "lint"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftOperators", package: "swift-syntax"),
         ]

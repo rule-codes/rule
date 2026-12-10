@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -28,13 +29,16 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Lint.Brand.owned(["Cardinal"], in: source) { return [] }
-            let visitor = CardinalConstructorVisitor(
-                source: source.file,
+            return source.records(
+                for: FunctionCallExprSyntax.self,
+                where: {
+                    CardinalConstructorVisitor.accessor(of: $0) != nil
+                        && $0.calledExpression.firstToken(viewMode: .sourceAccurate) != nil
+                },
                 severity: severity,
-                converter: source.converter
+                identifier: "zero or one literal",
+                message: cardinalZeroOneConstructorMessage
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         },
         repair: { source in
             if Lint.Brand.owned(["Cardinal"], in: source) { return .unchanged }

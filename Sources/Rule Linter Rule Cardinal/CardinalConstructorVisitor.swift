@@ -1,19 +1,6 @@
-import Lint
 internal import SwiftSyntax
 
-internal final class CardinalConstructorVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
+internal enum CardinalConstructorVisitor {
     /// `zero` or `one` for a call `Cardinal(0)` or `Cardinal(1)`; `nil` for any other call.
     static func accessor(of node: FunctionCallExprSyntax) -> Swift::String? {
         guard calleeTypeName(node.calledExpression) == "Cardinal", node.trailingClosure == nil,
@@ -25,28 +12,6 @@ internal final class CardinalConstructorVisitor: SyntaxVisitor {
         case "1": return "one"
         default: return nil
         }
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard Self.accessor(of: node) != nil else { return .visitChildren }
-        guard let token = node.calledExpression.firstToken(viewMode: .sourceAccurate) else {
-            return .visitChildren
-        }
-        let location = converter.location(for: token.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "zero or one literal",
-                message: cardinalZeroOneConstructorMessage
-            )
-        )
-        return .visitChildren
     }
 
     static func calleeTypeName(_ expr: ExprSyntax) -> Swift::String? {
