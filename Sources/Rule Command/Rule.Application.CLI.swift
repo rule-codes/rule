@@ -2,9 +2,6 @@ public import Command
 public import Rule
 
 extension Rule.Application {
-    /// `rule codes`: one typed subcommand per family verb, and nothing else. Every option, every validation, and every
-    /// execution body lives with its family; this type only names the
-    /// grammar's first token.
     public enum CLI: Sendable, Command::Command.`Protocol` {
         case lint(Rule::Rule.Application.Lint)
         case ci(Rule::Rule.CI.Command)
@@ -15,6 +12,7 @@ extension Rule.Application {
         case allocations(Rule::Rule.Application.Allocations)
         case hops(Rule::Rule.Application.Hops)
         case sweep(Rule::Rule.Application.Sweep)
+        case fork(Rule::Rule.Application.Fork)
     }
 }
 
@@ -84,6 +82,12 @@ extension Rule.Application.CLI {
                     initial: { .fetch(.init()) },
                     map: Self.sweep
                 )
+                Command::Command.Subcommand.Case(
+                    "fork",
+                    help: .init(abstract: "Check a fork against the library from outside whose API it gives."),
+                    initial: { .oracle(.init()) },
+                    map: Self.fork
+                )
             }
         }
     }
@@ -125,6 +129,10 @@ extension Rule.Application.CLI {
         case .sweep(var command):
             try await command.run()
             self = .sweep(command)
+
+        case .fork(var command):
+            try await command.run()
+            self = .fork(command)
         }
     }
 }

@@ -465,6 +465,24 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Rule Fork",
+            dependencies: [
+                .target(name: "Rule Composition"),
+                .target(name: "Rule"),
+                .target(name: "Rule Sweep"),
+                .product(name: "JSON", package: "json"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Fork Tests",
+            dependencies: [
+                .target(name: "Rule Fork"),
+                .target(name: "Rule"),
+                .target(name: "Rule Sweep"),
+                .product(name: "JSON", package: "json"),
+            ]
+        ),
+        .target(
             name: "Rule Command",
             dependencies: [
                 .product(name: "GitHub", package: "github"),
@@ -472,6 +490,7 @@ let package = Package(
                 .target(name: "Rule CI Validation"),
                 .target(name: "Rule Composition"),
                 .target(name: "Rule Counted"),
+                .target(name: "Rule Fork"),
                 .target(name: "Rule GitHub"),
                 .target(name: "Rule"),
                 .target(name: "Rule Rename"),

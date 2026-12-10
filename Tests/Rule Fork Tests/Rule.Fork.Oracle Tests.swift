@@ -1,0 +1,125 @@
+import JSON
+import Rule
+import Rule_Sweep
+import Testing
+
+@testable import Rule_Fork
+
+@Suite struct `Rule.Fork.Oracle Tests` {
+    typealias Oracle = Rule.Fork.Oracle
+
+    let roots = ["/work/package": "", "/fork": "", "/work/upstream/Tests": "Tests"]
+
+    @Test func `an error in a test file is a gap with its place, its quoted name and its round, and the file is set aside`() {
+        let output = """
+            /work/upstream/Tests/ATests/One.swift:3:8: error: no such module 'ConcurrencyExtras'
+            /work/package/Tests/ATests/Two.swift:12:5: error: value of type 'Values' has no member 'uuid'
+            /work/package/Tests/ATests/Two.swift:12:5: error: value of type 'Values' has no member 'uuid'
+            /work/package/Tests/ATests/Two.swift:20:1: warning: unused
+            error: fatalError
+            """
+        let round = Oracle.Round(output: output, succeeded: false, roots: roots, number: 2)
+        #expect(
+            round
+                == .aside(
+                    gaps: [
+                        .init(
+                            kind: .compile,
+                            file: "Tests/ATests/One.swift",
+                            line: 3,
+                            column: 8,
+                            symbol: "ConcurrencyExtras",
+                            message: "no such module 'ConcurrencyExtras'",
+                            round: 2
+                        ),
+                        .init(
+                            kind: .compile,
+                            file: "Tests/ATests/Two.swift",
+                            line: 12,
+                            column: 5,
+                            symbol: "Values",
+                            message: "value of type 'Values' has no member 'uuid'",
+                            round: 2
+                        ),
+                    ],
+                    files: ["Tests/ATests/One.swift", "Tests/ATests/Two.swift"]
+                )
+        )
+    }
+
+    @Test func `a module the scan for dependencies cannot find is a gap of the file that imports it`() {
+        let output = "error: /work/package/Tests/ATests/Key Tests.swift:2:8 unable to resolve module dependency: 'IssueReporting'\n"
+        let round = Oracle.Round(output: output, succeeded: false, roots: roots, number: 1)
+        #expect(
+            round
+                == .aside(
+                    gaps: [
+                        .init(
+                            kind: .compile,
+                            file: "Tests/ATests/Key Tests.swift",
+                            line: 2,
+                            column: 8,
+                            symbol: "IssueReporting",
+                            message: "unable to resolve module dependency: 'IssueReporting'",
+                            round: 1
+                        )
+                    ],
+                    files: ["Tests/ATests/Key Tests.swift"]
+                )
+        )
+    }
+
+    @Test func `an error in the fork's own files stops the oracle, whatever the test files say`() {
+        let output = """
+            /work/package/Tests/ATests/One.swift:3:8: error: no such module 'X'
+            /fork/Sources/A/A.swift:7:1: error: cannot find 'b' in scope
+            """
+        let round = Oracle.Round(output: output, succeeded: false, roots: roots, number: 1)
+        #expect(round == .stopped("Sources/A/A.swift:7:1: error: cannot find 'b' in scope"))
+    }
+
+    @Test func `a build that fails and names no file stops the oracle with its first error`() {
+        let failed = Oracle.Round(output: "error: no such package\n", succeeded: false, roots: roots, number: 1)
+        #expect(failed == .stopped("error: no such package"))
+        #expect(Oracle.Round(output: "Build complete!\n", succeeded: true, roots: roots, number: 1) == .compiled)
+    }
+
+    @Test func `a test target of the upstream that the fork does not declare is a gap`() {
+        let gaps = Oracle.gaps(targets: ["BTests", "ATests", "CTests"], declared: ["ATests"])
+        #expect(gaps.map(\.symbol) == ["BTests", "CTests"])
+        #expect(gaps.allSatisfy { $0.kind == .target && $0.round == 0 })
+    }
+
+    @Test func `a failed test case of a report is a gap, once, with what its failure says`() {
+        let report = """
+            <testsuite name="TestResults" errors="0" tests="3" failures="2">
+            <testcase classname="ATests.OneTests" name="testPasses" time="0.1"></testcase>
+            <testcase classname="ATests.OneTests" name="testFails" time="0.2">
+            <failure message="XCTAssertEqual failed: (&quot;1&quot;) is not equal to (&quot;2&quot;)"></failure>
+            <failure message="second"></failure>
+            </testcase>
+            <testcase classname="ATests.Two" name="body()" time="0.2"><failure>Expectation failed: a &lt; b
+            at Two.swift:4</failure></testcase>
+            </testsuite>
+            """
+        let gaps = Oracle.gaps(failures: Rule.Sweep.XUnit.failures(in: [report]))
+        #expect(
+            gaps == [
+                .init(kind: .test, symbol: "ATests.OneTests.testFails", message: "XCTAssertEqual failed: (\"1\") is not equal to (\"2\")"),
+                .init(kind: .test, symbol: "ATests.Two.body()", message: "Expectation failed: a < b at Two.swift:4"),
+            ]
+        )
+    }
+
+    @Test func `a gap is one JSON object with the fork it was found in`() {
+        let subject = Oracle.Subject(repository: "rule-forks/a-b", revision: "abc", upstream: "https://github.com/a/b", matches: "1.2.3")
+        let gap = Oracle.Gap(kind: .compile, file: "Tests/T/F.swift", line: 3, column: 8, symbol: "X", message: "no such module 'X'", round: 1)
+        let json = gap.json(of: subject)
+        #expect(Swift.String(json["repository"]) == "rule-forks/a-b")
+        #expect(Swift.String(json["matches"]) == "1.2.3")
+        #expect(Swift.String(json["kind"]) == "compile")
+        #expect(Swift.Int(json["line"]) == 3)
+        #expect(Swift.Int(json["round"]) == 1)
+        #expect(!json.serialize().contains("\n"))
+    }
+}

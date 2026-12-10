@@ -3,12 +3,9 @@ public import Package_Manager
 public import Rule
 
 extension Rule.Composition {
-    /// The first error the compiler gives in one member's files.
     public struct Failure: Swift.Sendable, Swift.Equatable {
         public var member: Package.Name
-        /// Whether the file is one of the member's tests: then the member can stay without its tests.
         public var inTests: Swift.Bool
-        /// The compiler's line, from the member's directory on.
         public var message: Swift.String
 
         public init(member: Package.Name, inTests: Swift.Bool, message: Swift.String) {
@@ -20,14 +17,6 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition {
-    /// The first error in each member's files that a build's output names, in the order of the members' names.
-    ///
-    /// A compiler names a file by its path in the member's package of the composition (under `root`'s
-    /// `packages`) or in the member's checkout, which the package links to. A file is one of the tests when it is
-    /// in the directory of one of the member's test targets, or of a twin of a macro, which only tests use.
-    ///
-    /// A compiler that crashes names no line: its command (`swift-frontend -frontend -c <files> …`) names the files
-    /// of the module it compiled, and the first of them names the member, with the crash's reason as the message.
     public func failures(in output: Swift.String, root: Swift.String) -> [Failure] {
         var found: [Package.Name: Failure] = [:]
         let lines = Log.plain(output).split(separator: "\n")
@@ -50,7 +39,6 @@ extension Rule.Composition {
         return found.values.sorted { "\($0.member)" < "\($1.member)" }
     }
 
-    /// The member whose package or checkout holds `path`, with the path from the member's directory on.
     func member(of path: Swift.String, root: Swift.String) -> (Member, Swift.String)? {
         for member in members {
             let prefixes = ["\(root)/\(Self.packages)/\(member.name)/", "\(member.checkout.path)/"]
@@ -60,9 +48,6 @@ extension Rule.Composition {
         return nil
     }
 
-    /// The first file a crashed compiler's command compiles: the first input after `-frontend -c`. The stack dump
-    /// quotes a path with spaces (`Program arguments: … "/a b.swift"`), and the line after `Failed frontend
-    /// command:` escapes them (`/a\ b.swift`).
     static func path(inCrash line: Swift.Substring) -> Swift.String? {
         guard let command = line.firstRange(of: "swift-frontend -frontend -c ") else { return nil }
         for argument in arguments(line[command.upperBound...]) {
@@ -73,7 +58,6 @@ extension Rule.Composition {
         return nil
     }
 
-    /// The words of a command line, with quotes and backslashes as a shell reads them.
     static func arguments(_ text: Swift.Substring) -> [Swift.String] {
         var words: [Swift.String] = []
         var word = ""
@@ -103,8 +87,6 @@ extension Rule.Composition {
         return words
     }
 
-    /// Why the compiler crashed: the failed assertion just before its stack dump, else the crash line after it.
-    /// An assertion before an earlier crash's command is that crash's.
     static func reason(ofCrashAt index: Swift.Int, in lines: [Swift.Substring]) -> Swift.String {
         var start = Swift.max(0, index - 8)
         if let earlier = lines[start..<index].lastIndex(where: { path(inCrash: $0) != nil }) {
@@ -121,9 +103,7 @@ extension Rule.Composition {
         return "swift-frontend crashed"
     }
 
-    /// The path of the file a compiler's error names: the text before `:<line>:<column>: error: `, when it is
-    /// absolute.
-    static func path(inError line: Swift.Substring) -> Swift.String? {
+    public static func path(inError line: Swift.Substring) -> Swift.String? {
         guard line.hasPrefix("/"), let error = line.firstRange(of: ": error: ") else { return nil }
         var head = line[..<error.lowerBound]
         for _ in 0..<2 {
@@ -138,8 +118,6 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition.Member {
-    /// Whether a path in the member's directory is in one of its tests: in a test target's directory, or in a
-    /// twin of a macro.
     func isTest(_ inside: Swift.String) -> Swift.Bool {
         if inside.hasPrefix("\(Rule.Composition.testable)/") { return true }
         return manifest.targets.contains { target in
@@ -147,15 +125,12 @@ extension Rule.Composition.Member {
         }
     }
 
-    /// The names of the packages the member depends on: their identities, which for a member is its name.
     public var dependencies: Swift.Set<Swift.String> {
         Swift.Set(manifest.dependencies.map { "\($0.identity)".lowercased() })
     }
 }
 
 extension Rule.Composition {
-    /// The members that depend on one of `names`, directly or through other members, in the order of their names.
-    /// `names` themselves are not among them.
     public static func dependents(of names: Swift.Set<Package.Name>, among members: [Member]) -> [Package.Name] {
         var reached = Swift.Set(names.map { "\($0)" })
         var found: [Package.Name] = []
@@ -174,11 +149,6 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition {
-    /// The members in layers: the first holds those that depend on no other member, and each later one those whose
-    /// members all lie in earlier layers. Within a layer no member depends on another, except the members of one
-    /// loop (`loops(among:)`), which have no order among them and lie in one layer, after every member the loop
-    /// depends on. A build of one layer needs only what is built before it and in its own loop. Each layer is in the
-    /// order of the names.
     public static func layers(of members: [Member]) -> [[Package.Name]] {
         let names = Swift.Set(members.map { "\($0.name)" })
         var unit: [Swift.String: Swift.Set<Swift.String>] = [:]
