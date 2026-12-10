@@ -17,6 +17,7 @@ extension Rule.Application {
         case sweep(Rule::Rule.Application.Sweep)
         case fork(Rule::Rule.Application.Fork)
         case words(Rule::Rule.Application.Words)
+        case readme(Rule::Rule.Application.Readme)
     }
 }
 
@@ -116,6 +117,12 @@ extension Rule.Application.CLI {
                     initial: { .init() },
                     map: Self.words
                 )
+                Command::Command.Subcommand.Case(
+                    "readme",
+                    help: .init(abstract: "Print the package's generated README, or check README.md against it."),
+                    initial: { .init() },
+                    map: Self.readme
+                )
             }
         }
     }
@@ -177,6 +184,10 @@ extension Rule.Application.CLI {
         case .words(var command):
             try await command.run()
             self = .words(command)
+
+        case .readme(var command):
+            try await command.run()
+            self = .readme(command)
         }
     }
 }

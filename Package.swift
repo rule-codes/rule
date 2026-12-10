@@ -476,6 +476,22 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Rule Readme",
+            dependencies: [
+                .target(name: "Rule"),
+                .product(name: "JSON", package: "json"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Readme Tests",
+            dependencies: [
+                .target(name: "Rule Readme"),
+                .target(name: "Rule"),
+            ]
+        ),
+        .target(
             name: "Rule Usage",
             dependencies: [
                 .target(name: "Rule"),
@@ -543,6 +559,7 @@ let package = Package(
         .target(
             name: "Rule Command",
             dependencies: [
+                .target(name: "Rule Readme"),
                 .target(name: "Rule Linter Rule Naming"),
                 .product(name: "Lint", package: "lint"),
                 .product(name: "GitHub", package: "github"),

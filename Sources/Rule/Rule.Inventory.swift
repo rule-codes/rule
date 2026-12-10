@@ -1,11 +1,7 @@
 internal import JSON
 
 extension Rule {
-    /// census's inventory as rule.codes serves it at ``location``: one row for each public repository of every owner
-    /// census places. A repository it holds no row for is private, or not placed: it is not public, and it has no
-    /// class unless its caller gives one.
     public struct Inventory: Swift.Sendable, Swift.Equatable {
-        /// The rows, by repository in lower case.
         private let rows: [Swift.String: Row]
 
         public init(rows: [Row]) {
@@ -17,13 +13,8 @@ extension Rule {
 }
 
 extension Rule.Inventory {
-    /// Where rule.codes serves the document.
     public static let location: Swift.String = "https://rule.codes/repositories/placement.json"
 
-    /// The document `{"placement": [row, …]}`, parsed from its bytes.
-    ///
-    /// - Throws: `.configuration` when the bytes are not JSON, hold no `placement` array, or hold a row without
-    ///   `repository`.
     public init(_ bytes: [Swift.UInt8]) throws(Rule.Error) {
         let document: JSON
         do throws(JSON.Error) {
@@ -47,6 +38,7 @@ extension Rule.Inventory {
                     visibility: Swift.String(row["visibility"] as JSON?) ?? "",
                     archived: Swift.Bool(row["archived"]) ?? false,
                     kind: Swift.String(row["class"] as JSON?),
+                    description: Swift.String(row["description"] as JSON?),
                     readme: Swift.String(row["readme"] as JSON?),
                     platforms: (row["platforms"].array ?? []).compactMap { Swift.String($0 as JSON?) },
                     embeddedTarget: Swift.String(row["embedded-target"] as JSON?),
@@ -60,7 +52,6 @@ extension Rule.Inventory {
         self.init(rows: rows)
     }
 
-    /// The row of `repository`, `owner/name` matched without regard to case, or `nil` when the inventory holds none.
     public subscript(repository: Swift.String) -> Row? {
         rows[repository.lowercased()]
     }
