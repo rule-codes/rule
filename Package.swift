@@ -137,7 +137,11 @@ let package = Package(
             dependencies: [
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
+                .product(name: "File System", package: "file-system"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "Lint", package: "lint"),
+                .product(name: "Linter", package: "linter"),
+                .product(name: "Path", package: "path"),
             ],
             swiftSettings: vendoredSourceSettings
         ),
