@@ -96,8 +96,8 @@ extension Rule.Application.Fork.Oracle {
                 let checked = try await check(directory)
                 lines += checked.lines
                 if file.isEmpty { file = "\(checked.work)/gaps.jsonl" }
+                try Rule.Application.Compose.write(lines, at: file)
             }
-            try Rule.Application.Compose.write(lines, at: file)
             print("rule codes fork oracle: the gaps are in \(file)")
             code = lines.isEmpty ? 0 : 1
         } catch {
