@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -32,13 +33,23 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = RawValueTaggedUncheckedVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree).flatMap { node in
+                guard RawValueTaggedUncheckedVisitor.calleeIsTagged(node.calledExpression),
+                    !RawValueTaggedUncheckedVisitor.isInsideExemptOperation(Syntax(node))
+                else { return [Diagnostic.Record]() }
+                return node.arguments.compactMap { argument -> Diagnostic.Record? in
+                    guard let label = argument.label,
+                        label.tokenKind == .identifier("_unchecked"),
+                        RawValueTaggedUncheckedVisitor.isLiteral(argument.expression)
+                    else { return nil }
+                    return source.record(
+                        at: argument,
+                        severity: severity,
+                        identifier: "tagged unchecked with typed alternative",
+                        message: rawValueTaggedUncheckedMessage
+                    )
+                }
+            }
         }
     )
 }
@@ -63,66 +74,16 @@ internal let rawValueTaggedUncheckedExemptAttributes: [Swift::String: Swift::Str
     "Test": "swift-testing test function; tests exercise the full API surface including _unchecked"
 ]
 
-internal final class RawValueTaggedUncheckedVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard Self.calleeIsTagged(node.calledExpression) else {
-            return .visitChildren
-        }
-        if Self.isInsideExemptOperation(Syntax(node)) {
-            return .visitChildren
-        }
-        for argument in node.arguments {
-            guard
-                let label = argument.label,
-                label.tokenKind == .identifier("_unchecked"),
-                Self.isLiteral(argument.expression)
-            else { continue }
-            let location = converter.location(
-                for: argument.positionAfterSkippingLeadingTrivia
-            )
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "tagged unchecked with typed alternative",
-                    message: rawValueTaggedUncheckedMessage
-                )
-            )
-            break
-        }
-        return .visitChildren
-    }
-
+internal enum RawValueTaggedUncheckedVisitor {
     /// Only a literal has the typed alternative, `let x: Tagged<Tag, Int> = 42`; a computed value has none.
-    private static func isLiteral(_ expression: ExprSyntax) -> Swift::Bool {
+    static func isLiteral(_ expression: ExprSyntax) -> Swift::Bool {
         if let prefix = expression.as(PrefixOperatorExprSyntax.self) { return isLiteral(prefix.expression) }
         return expression.is(IntegerLiteralExprSyntax.self) || expression.is(FloatLiteralExprSyntax.self)
             || expression.is(StringLiteralExprSyntax.self) || expression.is(BooleanLiteralExprSyntax.self)
             || expression.is(ArrayExprSyntax.self) || expression.is(DictionaryExprSyntax.self)
     }
 
-    private static func isInsideExemptOperation(_ node: Syntax) -> Swift::Bool {
+    static func isInsideExemptOperation(_ node: Syntax) -> Swift::Bool {
         var current: Syntax? = node.parent
         while let candidate = current {
             if let fn = candidate.as(FunctionDeclSyntax.self) {
@@ -157,7 +118,7 @@ internal final class RawValueTaggedUncheckedVisitor: SyntaxVisitor {
         return false
     }
 
-    private static func calleeIsTagged(_ expression: ExprSyntax) -> Bool {
+    static func calleeIsTagged(_ expression: ExprSyntax) -> Bool {
         if let decl = expression.as(DeclReferenceExprSyntax.self) {
             return decl.baseName.text == "Tagged"
         }
