@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,23 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = FrameworkSuiteCategoriesVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return Lint.Syntax.collect(
+                StructDeclSyntax.self,
+                in: source.tree,
+                where: { node in
+                    suiteCategoriesHasSuiteAttribute(node.attributes)
+                        && suiteCategoriesIsTopLevel(Syntax(node))
+                }
+            ).compactMap { node in
+                let missing = suiteCategoriesMissingFromBody(node.memberBlock)
+                guard !missing.isEmpty else { return nil }
+                return source.record(
+                    at: node.name.positionAfterSkippingLeadingTrivia,
+                    severity: severity,
+                    identifier: "suite categories",
+                    message: frameworkSuiteCategoriesMessage + " Missing: \(missing.joined(separator: ", "))."
+                )
+            }
         },
         repair: { source in
             guard let contents = frameworkSuiteCategoriesFixed(source) else { return .unchanged }
@@ -51,52 +62,6 @@ internal let frameworkSuiteCategoriesMessage: Swift::String =
     + "via separate benchmark packages per the `benchmark` skill. A "
     + "`Performance` sub-suite may still exist (rule won't fire on extras) "
     + "but is no longer required."
-
-internal final class FrameworkSuiteCategoriesVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard suiteCategoriesHasSuiteAttribute(node.attributes) else {
-            return .visitChildren
-        }
-        guard suiteCategoriesIsTopLevel(Syntax(node)) else {
-            return .visitChildren
-        }
-        let missing = suiteCategoriesMissingFromBody(node.memberBlock)
-        if !missing.isEmpty {
-            emit(at: node.name.positionAfterSkippingLeadingTrivia, missing: missing)
-        }
-        return .visitChildren
-    }
-
-    private func emit(at position: AbsolutePosition, missing: [Swift::String]) {
-        let location = converter.location(for: position)
-        let missingList = missing.joined(separator: ", ")
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "suite categories",
-                message: frameworkSuiteCategoriesMessage + " Missing: \(missingList)."
-            )
-        )
-    }
-}
 
 internal func suiteCategoriesHasSuiteAttribute(_ attrs: AttributeListSyntax) -> Swift::Bool {
     for attr in attrs {

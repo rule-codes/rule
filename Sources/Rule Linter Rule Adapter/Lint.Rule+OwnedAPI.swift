@@ -102,18 +102,42 @@ extension Lint.Rule {
         observe: Lint.Rule.measured { source, severity in
             guard !Lint.Scope.Target.isTest(source.path) else { return [] }
             let target = Lint.Scope.Target.name(of: source.path)
-            let visitor = OwnedAPIVisitor()
-            visitor.walk(source.tree)
-            return visitor.sites.compactMap { site in
-                guard !Lint.Framework.API.owns(target, site.name) else { return nil }
-                return Lint.Scope.record(
-                    at: site.node,
-                    in: source,
-                    severity: severity,
-                    identifier: "owned api",
-                    message: `owned api message`(site.name)
-                )
+            var records: [Diagnostic.Record] = []
+            Lint.Syntax.walk(in: source.tree) { node in
+                let name: Swift::String?
+                if let ref = node.as(DeclReferenceExprSyntax.self) {
+                    let text = ref.baseName.text
+                    name = (text != "contentsOf" && Lint.Framework.API.owners[text] != nil) ? text : nil
+                } else if let ident = node.as(IdentifierTypeSyntax.self) {
+                    let text = ident.name.text
+                    name = (text != "contentsOf" && Lint.Framework.API.owners[text] != nil) ? text : nil
+                } else if let call = node.as(FunctionCallExprSyntax.self) {
+                    let labels = call.arguments.compactMap { $0.label?.text }
+                    if labels.contains("resolvingBookmarkData") {
+                        name = "resolvingBookmarkData"
+                    } else if labels.isEmpty, call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Process" {
+                        name = "Process()"
+                    } else if labels.first == "contentsOf", ownedAPICallee(call) == "Data" {
+                        name = "contentsOf"
+                    } else {
+                        name = nil
+                    }
+                } else {
+                    name = nil
+                }
+                if let name, !Lint.Framework.API.owns(target, name) {
+                    records.append(
+                        source.record(
+                            at: node,
+                            severity: severity,
+                            identifier: "owned api",
+                            message: `owned api message`(name)
+                        )
+                    )
+                }
+                return .visitChildren
             }
+            return records
         }
     )
 }
@@ -126,49 +150,12 @@ package func `owned api message`(_ name: Swift::String) -> Swift::String {
         + "(swift-file-system, the core's interfaces) instead. Uses through a typealias are not tracked."
 }
 
-internal final class OwnedAPIVisitor: SyntaxVisitor {
-    struct Site {
-        let node: Syntax
-        let name: Swift::String
+private func ownedAPICallee(_ node: FunctionCallExprSyntax) -> Swift::String? {
+    if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self) { return reference.baseName.text }
+    if let member = node.calledExpression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "init",
+        let base = member.base?.as(DeclReferenceExprSyntax.self)
+    {
+        return base.baseName.text
     }
-
-    var sites: [Site] = []
-
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-        let name = node.baseName.text
-        if name != "contentsOf", Lint.Framework.API.owners[name] != nil { sites.append(Site(node: Syntax(node), name: name)) }
-        return .visitChildren
-    }
-
-    override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
-        let name = node.name.text
-        if name != "contentsOf", Lint.Framework.API.owners[name] != nil { sites.append(Site(node: Syntax(node), name: name)) }
-        return .visitChildren
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        let labels = node.arguments.compactMap { $0.label?.text }
-        if labels.contains("resolvingBookmarkData") {
-            sites.append(Site(node: Syntax(node), name: "resolvingBookmarkData"))
-        } else if labels.isEmpty, node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Process" {
-            sites.append(Site(node: Syntax(node), name: "Process()"))
-        } else if labels.first == "contentsOf", Self.callee(node) == "Data" {
-            sites.append(Site(node: Syntax(node), name: "contentsOf"))
-        }
-        return .visitChildren
-    }
-
-    static func callee(_ node: FunctionCallExprSyntax) -> Swift::String? {
-        if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self) { return reference.baseName.text }
-        if let member = node.calledExpression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "init",
-            let base = member.base?.as(DeclReferenceExprSyntax.self)
-        {
-            return base.baseName.text
-        }
-        return nil
-    }
+    return nil
 }

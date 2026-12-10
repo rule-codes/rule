@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -45,13 +46,35 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             guard frameworkXCUITestIsUITestTarget(source.file.name.path) else { return [] }
-            let visitor = FrameworkXCUITestVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            var matches: [Diagnostic.Record] = []
+            for node in Lint.Syntax.collect(
+                ImportDeclSyntax.self,
+                in: source.tree,
+                where: { $0.path.trimmedDescription.split(separator: ".").first == "XCTest" }
+            ) {
+                matches.append(
+                    source.record(
+                        at: node.path.positionAfterSkippingLeadingTrivia,
+                        severity: severity,
+                        identifier: "xcuitest reference",
+                        message: frameworkXCUITestMessage
+                    )
+                )
+            }
+            for token in source.tree.tokens(viewMode: .sourceAccurate) {
+                guard case .identifier = token.tokenKind,
+                    frameworkXCUITestNames.contains(token.text)
+                else { continue }
+                matches.append(
+                    source.record(
+                        at: token.positionAfterSkippingLeadingTrivia,
+                        severity: severity,
+                        identifier: "xcuitest reference",
+                        message: frameworkXCUITestMessage
+                    )
+                )
+            }
+            return matches
         }
     )
 }
@@ -73,52 +96,4 @@ private func frameworkXCUITestIsUITestTarget(_ filePath: Swift::String) -> Swift
     let target = components.index(after: tests)
     guard target < components.endIndex else { return false }
     return components[target].hasSuffix(" UI Tests")
-}
-
-internal final class FrameworkXCUITestVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-        let module = node.path.trimmedDescription.split(separator: ".").first
-        guard module == "XCTest" else { return .visitChildren }
-        record(at: node.path.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-
-    override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
-        guard case .identifier = token.tokenKind,
-            frameworkXCUITestNames.contains(token.text)
-        else {
-            return .visitChildren
-        }
-        record(at: token.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-
-    private func record(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "xcuitest reference",
-                message: frameworkXCUITestMessage
-            )
-        )
-    }
 }

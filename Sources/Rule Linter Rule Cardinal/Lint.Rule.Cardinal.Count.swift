@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftOperators
 internal import SwiftSyntax
 
@@ -44,13 +45,42 @@ extension Lint.Rule {
                 source.tree,
                 errorHandler: { _ in }
             )
-            let visitor = CardinalCountVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(folded)
-            return visitor.matches
+            var matches: [Diagnostic.Record] = []
+            Lint.Syntax.walk(in: folded) { syntax in
+                guard let node = syntax.as(InfixOperatorExprSyntax.self),
+                    let binOp = node.operator.as(BinaryOperatorExprSyntax.self)
+                else {
+                    return .visitChildren
+                }
+                let opText = binOp.operator.text
+                let isMatch: Swift::Bool
+                if opText == "-",
+                    CardinalCountHelpers.isLiteralOne(node.rightOperand),
+                    CardinalCountHelpers.isCountDerivedExpression(node.leftOperand)
+                {
+                    isMatch = true
+                } else if opText == "==" || opText == "!=" {
+                    isMatch =
+                        (CardinalCountHelpers.isIndexPlusOne(node.leftOperand)
+                            && CardinalCountHelpers.isCountDerivedExpression(node.rightOperand))
+                        || (CardinalCountHelpers.isIndexPlusOne(node.rightOperand)
+                            && CardinalCountHelpers.isCountDerivedExpression(node.leftOperand))
+                } else {
+                    isMatch = false
+                }
+                if isMatch {
+                    matches.append(
+                        source.record(
+                            at: binOp.operator.positionAfterSkippingLeadingTrivia,
+                            severity: severity,
+                            identifier: "count minus one",
+                            message: cardinalCountMinusOneMessage
+                        )
+                    )
+                }
+                return .visitChildren
+            }
+            return matches
         }
     )
 }
@@ -68,66 +98,7 @@ internal let cardinalCountMinusOneMessage: Swift::String =
     + "`// swift-linter:disable:next count minus one` with a "
     + "`// REASON: <citation>` continuation."
 
-internal final class CardinalCountVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    /// An equality `i + 1 == seq.count` tests for the last index and is reported; an ordering
-    /// `i + 1 < seq.count` is a lookahead bounds guard and isn't.
-    override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let binOp = node.operator.as(BinaryOperatorExprSyntax.self) else {
-            return .visitChildren
-        }
-        let opText = binOp.operator.text
-
-        if opText == "-",
-            Self.isLiteralOne(node.rightOperand),
-            Self.isCountDerivedExpression(node.leftOperand)
-        {
-            report(at: binOp.operator)
-            return .visitChildren
-        }
-
-        if opText == "==" || opText == "!=" {
-            if Self.isIndexPlusOne(node.leftOperand),
-                Self.isCountDerivedExpression(node.rightOperand)
-            {
-                report(at: binOp.operator)
-            } else if Self.isIndexPlusOne(node.rightOperand),
-                Self.isCountDerivedExpression(node.leftOperand)
-            {
-                report(at: binOp.operator)
-            }
-        }
-
-        return .visitChildren
-    }
-
-    func report(at token: TokenSyntax) {
-        let location = converter.location(for: token.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "count minus one",
-                message: cardinalCountMinusOneMessage
-            )
-        )
-    }
+private enum CardinalCountHelpers {
 
     static func isLiteralOne(_ expr: ExprSyntax) -> Bool {
         guard let lit = expr.as(IntegerLiteralExprSyntax.self) else { return false }
@@ -163,7 +134,6 @@ internal final class CardinalCountVisitor: SyntaxVisitor {
         return false
     }
 
-    /// An integer literal, or a sum of them such as `1 + 2`: a total written out, with no index in it.
     static func isLiteralSum(_ expr: ExprSyntax) -> Bool {
         let unwrapped = peelCountWrappers(expr)
         if unwrapped.is(IntegerLiteralExprSyntax.self) { return true }
