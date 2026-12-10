@@ -32,18 +32,41 @@ extension Rule.Readme.Laws {
     }
 
     public func covers(protocol name: Swift.String) -> Swift.Bool {
-        let last = Self.last(name)
-        return functions.contains { $0.types.contains(last) }
+        let full = name.filter { $0 != "`" }
+        return functions.contains { function in
+            function.types.contains { $0 == full || full.hasSuffix("." + $0) }
+        }
     }
 
-    static func last(_ name: Swift.String) -> Swift.String {
-        Swift.String(name.split(separator: ".").last ?? Substring(name)).filter { $0 != "`" }
+    static func chains(_ tokens: [TokenSyntax]) -> Swift.Set<Swift.String> {
+        var chains: Swift.Set<Swift.String> = []
+        var chain: [Swift.String] = []
+        var dotted = false
+        for token in tokens {
+            if token.tokenKind.isIdentifier || (dotted && token.tokenKind.isKeyword) {
+                if !dotted, !chain.isEmpty {
+                    chains.insert(chain.joined(separator: "."))
+                    chain = []
+                }
+                chain.append(token.text.filter { $0 != "`" })
+                dotted = false
+            } else if token.tokenKind == .period, !chain.isEmpty {
+                dotted = true
+            } else {
+                if !chain.isEmpty { chains.insert(chain.joined(separator: ".")) }
+                chain = []
+                dotted = false
+            }
+        }
+        if !chain.isEmpty { chains.insert(chain.joined(separator: ".")) }
+        return chains
     }
 
     final class Visitor: SyntaxVisitor {
         var functions: [Function] = []
         var statements: [Swift.String] = []
         var scope: [Swift.String] = []
+        var clauses: [[TokenSyntax]] = []
 
         init() {
             super.init(viewMode: .sourceAccurate)
@@ -51,10 +74,14 @@ extension Rule.Readme.Laws {
 
         override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
             scope.append(node.extendedType.trimmedDescription)
+            clauses.append(Swift.Array(node.extendedType.tokens(viewMode: .sourceAccurate)) + (node.genericWhereClause.map { Swift.Array($0.tokens(viewMode: .sourceAccurate)) } ?? []))
             return .visitChildren
         }
 
-        override func visitPost(_ node: ExtensionDeclSyntax) { scope.removeLast() }
+        override func visitPost(_ node: ExtensionDeclSyntax) {
+            scope.removeLast()
+            clauses.removeLast()
+        }
 
         override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
             scope.append(node.name.text)
@@ -72,18 +99,23 @@ extension Rule.Readme.Laws {
 
         override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
             let isPublic = node.modifiers.contains { $0.name.tokenKind == .keyword(.public) }
+            let isStatic = node.modifiers.contains { $0.name.tokenKind == .keyword(.static) }
             let result = node.signature.returnClause?.type.trimmedDescription ?? ""
-            if isPublic, result.contains("Violation") {
+            let inLaws = scope.last.map { $0 == "Laws" || $0.hasSuffix(".Laws") } ?? false
+            let violations = result.contains("Violation")
+            let boolean = isStatic && inLaws && (result == "Bool" || result == "Swift.Bool")
+            if isPublic, violations || boolean {
                 let labels = node.signature.parameterClause.parameters.map { "\($0.firstName.text):" }.joined()
                 let name = (scope + ["\(node.name.text)(\(labels))"]).joined(separator: ".")
-                var types: Swift.Set<Swift.String> = []
                 var tokens = Swift.Array(node.signature.parameterClause.tokens(viewMode: .sourceAccurate))
                 if let generic = node.genericParameterClause { tokens += generic.tokens(viewMode: .sourceAccurate) }
                 if let clause = node.genericWhereClause { tokens += clause.tokens(viewMode: .sourceAccurate) }
-                for token in tokens where token.tokenKind.isIdentifier {
-                    types.insert(token.text.filter { $0 != "`" })
+                if boolean { tokens += clauses.joined() }
+                functions.append(Function(name: name, types: Rule.Readme.Laws.chains(tokens)))
+                if boolean {
+                    let words = node.signature.parameterClause.parameters.map(\.firstName.text).filter { $0 != "_" }
+                    statements.append(([node.name.text] + words).joined(separator: " "))
                 }
-                functions.append(Function(name: name, types: types))
             }
             return .visitChildren
         }
@@ -108,6 +140,13 @@ extension Rule.Readme.Laws {
 extension TokenKind {
     fileprivate var isIdentifier: Swift.Bool {
         if case .identifier = self { return true }
+        return false
+    }
+}
+
+extension TokenKind {
+    fileprivate var isKeyword: Swift.Bool {
+        if case .keyword = self { return true }
         return false
     }
 }

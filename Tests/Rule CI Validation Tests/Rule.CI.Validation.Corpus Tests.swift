@@ -4,29 +4,19 @@ import Testing
 
 @testable import Rule_CI_Validation
 
-/// Every validator registered in `Rule.CI.Validation.Registry` runs
-/// against the fixture corpus copied into a private temporary root, and each
-/// scenario must meet the expectation its directory declares.
 extension Rule.CI.Validation.Corpus {
     @Suite
     struct Test {
         typealias Validation = Rule.CI.Validation
 
-        /// The corpus, located from this file rather than from a working
-        /// directory, so the suite behaves the same under SwiftPM, Xcode,
-        /// and CI.
         static var fixtureRoot: String {
             Fixture.sibling(of: #filePath, "Fixtures")
         }
 
         static var corpus: Validation.Corpus { .init(root: fixtureRoot) }
 
-        /// The README family each corpus directory's scenarios have, as a
-        /// caller gives it from rule.codes' inventory.
-        static let families: [String: String] = ["readme-017": "C", "readme-026": "C", "readme-160": "E"]
+        static let families: [String: String] = ["readme-017": "C", "readme-026": "C"]
 
-        /// Copy the read-only fixture data, so this suite owns its setup instead
-        /// of relying on another suite's execution order or mutable fixture state.
         static func withPrivateCorpus<Result>(
             _ body: (Validation.Corpus) throws -> Result
         ) throws(Fixture.Fault) -> Result {
@@ -42,9 +32,6 @@ extension Rule.CI.Validation.Corpus {
             }
         }
 
-        /// One corpus run over the registry: only
-        /// findings for the directory's own rule count, `fail/` scenarios
-        /// expect at least one, `pass/` and `edge/` expect none.
         struct Outcome {
             let rule: Validation.Code
             let scenario: Validation.Corpus.Scenario
@@ -105,10 +92,9 @@ extension Rule.CI.Validation.Corpus {
 
         @Test func `the fixture corpus is where the suite expects it`() throws {
             let directories = try Self.corpus.ruleDirectories()
-            // The README rules' directories.
             #expect(
-                directories.count == 3,
-                "expected the 3-directory corpus, found \(directories.count)"
+                directories.count == 2,
+                "expected the 2-directory corpus, found \(directories.count)"
             )
         }
 
@@ -120,14 +106,10 @@ extension Rule.CI.Validation.Corpus {
                 }
                 let allSatisfied = outcomes.allSatisfy { $0.isSatisfied }
                 #expect(allSatisfied)
-                // Guard against a silently empty run: a harness that checks
-                // nothing passes everything.
                 #expect(!outcomes.isEmpty)
                 #expect(
                     outcomes.contains { $0.scenario.expectation == .violating && !$0.findings.isEmpty }
                 )
-                // Port residue is named, not silently skipped: every directory is
-                // either owned by this registry or listed as residue.
                 let directories = try corpus.ruleDirectories()
                 let owned = Set(
                     directories.filter {

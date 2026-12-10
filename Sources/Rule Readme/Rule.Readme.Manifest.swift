@@ -7,11 +7,18 @@ extension Rule.Readme {
         public let products: [Product]
         public let traits: [Swift.String]
         public let platforms: [Swift.String]
+        public let supports: [Swift.String]
 
-        public init(products: [Product] = [], traits: [Swift.String] = [], platforms: [Swift.String] = []) {
+        public init(
+            products: [Product] = [],
+            traits: [Swift.String] = [],
+            platforms: [Swift.String] = [],
+            supports: [Swift.String] = []
+        ) {
             self.products = products
             self.traits = traits
             self.platforms = platforms
+            self.supports = supports
         }
     }
 }
@@ -60,7 +67,14 @@ extension Rule.Readme.Manifest {
             }
             platforms.append("\(platform) \(spelled)")
         }
-        self.init(products: products, traits: traits, platforms: platforms)
+        var supports: [Swift.String] = []
+        for element in elements("targets") {
+            guard let call = element.as(FunctionCallExprSyntax.self), Self.member(call) == "target",
+                let name = Self.argument(call, "name").flatMap(Self.literal), name.hasSuffix("Test Support")
+            else { continue }
+            supports.append(Self.argument(call, "path").flatMap(Self.literal) ?? "Sources/\(name)")
+        }
+        self.init(products: products, traits: traits, platforms: platforms, supports: supports)
     }
 
     static func member(_ call: FunctionCallExprSyntax) -> Swift.String? {

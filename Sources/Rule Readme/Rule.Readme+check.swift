@@ -18,6 +18,10 @@ extension Rule.Readme {
         return findings
     }
 
+    public static func state(of findings: [Finding], measured: Swift.Bool) -> Swift.String {
+        findings.isEmpty ? (measured ? "green" : "not measured") : "red"
+    }
+
     public static func bullets(in text: Swift.String) -> [Swift.String] {
         var bullets: [Swift.String] = []
         var inside = false

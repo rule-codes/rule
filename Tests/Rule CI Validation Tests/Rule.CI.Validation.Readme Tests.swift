@@ -5,14 +5,6 @@ import Testing
 
 @testable import Rule_CI_Validation
 
-/// The family-routing behaviour of `Rule.CI.Validation.Readme`, with the
-/// family given as its caller gives it, that the fixture corpus
-/// (readme-017/026/160) does not carry: exemption,
-/// the unset family, the Family G profile paths, and Family F's implicit
-/// README. The per-rule predicates themselves are exercised by the
-/// shared harness over the corpus, and proved against the retired
-/// implementation by the differential gate — these tests do not repeat
-/// that.
 extension Rule.CI.Validation.Readme {
     @Suite
     struct Test {
@@ -103,12 +95,8 @@ extension Rule.CI.Validation.Readme {
             #expect(try rules("# Example\n\nUse this.\n") == ["README-161"])
         }
 
-        @Test func `two paragraphs are a finding`() throws {
-            #expect(try rules("# swift-example\n\nUse this.\n\nAnd this.\n\n## Laws\n\n- A law.\n") == ["README-162"])
-        }
-
-        @Test func `no paragraph is a finding`() throws {
-            #expect(try rules("# swift-example\n\n## Laws\n\n- A law.\n") == ["README-162"])
+        @Test func `the generated shape has no findings`() throws {
+            #expect(try rules("# swift-example\n\nUse this.\n\nClass: atom.\n\n## Products\n\n- `Example` (library)\n").isEmpty)
         }
 
         @Test func `text after the laws heading doesn't count`() throws {
@@ -116,7 +104,7 @@ extension Rule.CI.Validation.Readme {
         }
 
         @Test func `every corpus directory resolves to a registered rule`() {
-            for directory in ["readme-017", "readme-026", "readme-160"] {
+            for directory in ["readme-017", "readme-026"] {
                 #expect(
                     Rule.CI.Validation.Registry.rule(
                         forCorpusDirectory: directory

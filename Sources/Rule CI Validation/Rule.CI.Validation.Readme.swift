@@ -5,51 +5,6 @@ import Standard_Library_Extensions
 import struct Swift.String
 
 extension Rule.CI.Validation {
-    /// `[README-*]` — README files conform to the readme skill family
-    /// rules.
-    ///
-    /// The Swift owner of `.github/scripts/validate-readme.py` (Wave 2b
-    /// finalization, 2026-05-10). The repository's README family, which its
-    /// caller gives from the `readme` of its row in rule.codes' inventory,
-    /// routes it to a per-family rule subset:
-    ///
-    /// - **Universal** — `README-017` (exactly one H1, first non-empty
-    ///   line), `README-026` (no internal rule-ID citations outside code
-    ///   blocks).
-    /// - **Family E** (sub-package) — `README-016` (no Roadmap/TODO/Changelog),
-    ///   `README-160` (only what Swift cannot express: no section but
-    ///   `## Laws`, no code block, no `.package(` snippet). `README-003`
-    ///   was removed 2026-07-30, superseded in full. `README-001` (License section),
-    ///   `README-008` (Installation section) and `README-013` (Error
-    ///   Handling section) were removed 2026-11-03: the code is meant to be
-    ///   self-evident, and a README holds only what the language cannot
-    ///   say; an error type is already in `throws(...)` (Coen, 3 Nov).
-    ///   Retired rule IDs are never recycled. `README-161` (the first line is
-    ///   `# <repository name>`) and `README-162` (one paragraph before
-    ///   `## Laws`) complete the shape (Coen, 4 Nov).
-    /// - **Family C** (process) — `README-137` (no Installation, badges,
-    ///   or Quick Start), `README-138` (length budget).
-    /// - **Family F** (placeholder) — `README-150` (H1 + status
-    ///   blockquote only), `README-151` (status value in the canonical
-    ///   set). A Family F repository without a README is clean: absence
-    ///   *is* the namespace reservation.
-    /// - **Family G** (org profile) — `README-117` (no section but
-    ///   `## Start here`, no code block), which supersedes `README-116`. The
-    ///   control organization's profile is rule.codes' entry point, so
-    ///   it is the one profile the shape doesn't bind. The profile lives at
-    ///   repo-root `profile/README.md` when the subject IS the org's
-    ///   `.github` repository, and at `.github/profile/README.md` otherwise.
-    ///
-    /// A repository whose family is an exemption, `vendored-upstream`, is
-    /// skipped and emits nothing — out of scope by decision, not
-    /// unclassified by omission. A repository with neither a family nor a
-    /// recognised exemption, a repository the inventory does not hold
-    /// included, is `README-family-unset`, which reads as an oversight
-    /// rather than a pass.
-    ///
-    /// Message spellings that carry Python `repr` formatting are rendered
-    /// through `Retired`, because byte-identity of the sorted TSV against
-    /// the retired implementation is the port's one unwaived gate.
     public struct Readme: Validator {
         public let rules: [Code] = [
             "README-016",
@@ -60,14 +15,11 @@ extension Rule.CI.Validation {
             "README-138",
             "README-150",
             "README-151",
-            "README-160",
             "README-161",
-            "README-162",
             "README-family-unset",
             "README-presence",
             "README-read-failed",
         ]
-        /// The family as the caller gives it: a letter, an exemption, or `nil` when none is stated.
         public let family: String?
 
         public init(family: String? = nil) {
@@ -77,21 +29,12 @@ extension Rule.CI.Validation {
 }
 
 extension Rule.CI.Validation.Readme {
-    /// The family letter, `"exempt"`, or `nil` when the stated family is
-    /// none it knows.
     static func family(_ stated: String?) -> String? {
         guard let stated else { return nil }
         if exemptions.contains(stated) { return "exempt" }
         return families.contains(stated) ? stated : nil
     }
 
-    /// Where the family's README lives, relative to the subject root.
-    ///
-    /// Family G org profiles live in the org's special `.github` repo at
-    /// `profile/README.md`. When the repository under validation IS that
-    /// `.github` repo, the profile is at repo-root `profile/README.md` —
-    /// not a nested `.github/profile/README.md`, which is the
-    /// org-relative view and wrong inside the repo itself.
     static func readmePath(family: String, repository: GitHub::GitHub.Repository.Slug) -> String {
         guard family == "G" else { return "README.md" }
         let lastComponent = repository.description.split(separator: "/").last.map(String.init) ?? repository.description
@@ -100,8 +43,6 @@ extension Rule.CI.Validation.Readme {
             : ".github/profile/README.md"
     }
 
-    /// Fenced ``` … ``` code blocks removed, for the rule-citation and
-    /// H1 scans.
     static func strippingCodeBlocks(_ text: String) -> String {
         var result = ""
         var cursor = text.startIndex
@@ -113,9 +54,6 @@ extension Rule.CI.Validation.Readme {
         return result
     }
 
-    /// `str.splitlines()` — no trailing empty line for a trailing
-    /// newline, and `\r`, `\n`, `\r\n` each terminate a line. The
-    /// distinction is load-bearing for `README-138`'s line count.
     static func splitLines(_ text: String) -> [Substring] {
         var lines: [Substring] = []
         var start = text.startIndex
@@ -134,8 +72,6 @@ extension Rule.CI.Validation.Readme {
         return lines
     }
 
-    /// The first `limit` code points, as Python's `[:n]` slices: a code point starts at every UTF-8 byte that is
-    /// not a continuation byte (10xxxxxx).
     static func prefix(_ text: some StringProtocol, _ limit: Int) -> String {
         var starts = 0
         var end = text.utf8.endIndex
@@ -210,37 +146,6 @@ extension Rule.CI.Validation.Readme {
     ) -> [Rule::Rule.CI.Validation.Finding] {
         typealias Finding = Rule::Rule.CI.Validation.Finding
         var findings: [Rule.CI.Validation.Finding] = []
-        for line in splitLines(content) where h2OrDeeper.firstMatch(in: String(line)) != nil {
-            let heading = String(line).trimmedWhitespace
-            guard heading != "## Laws" else { continue }
-            findings.append(
-                Rule.CI.Validation.Finding(
-                    repository: subject.repository,
-                    rule: "README-160",
-                    message: "\(name): contains section "
-                        + Rule::Rule.CI.Validation.Retired.quoted(heading)
-                        + "; a README's only section is `## Laws`"
-                )
-            )
-        }
-        if content.contains("```") {
-            findings.append(
-                Rule.CI.Validation.Finding(
-                    repository: subject.repository,
-                    rule: "README-160",
-                    message: "\(name): contains a code block; the tests are the examples"
-                )
-            )
-        }
-        if installDependency.firstMatch(in: content) != nil {
-            findings.append(
-                Rule.CI.Validation.Finding(
-                    repository: subject.repository,
-                    rule: "README-160",
-                    message: "\(name): contains a `.package(` snippet, which repeats Package.swift"
-                )
-            )
-        }
         let repository =
             subject.repository.description.split(separator: "/").last.map(String.init)
             ?? subject.repository.description
@@ -258,16 +163,6 @@ extension Rule.CI.Validation.Readme {
                 )
             )
         }
-        let paragraphs = paragraphCount(in: lines)
-        if paragraphs != 1 {
-            findings.append(
-                Rule.CI.Validation.Finding(
-                    repository: subject.repository,
-                    rule: "README-162",
-                    message: "\(name): has \(paragraphs) paragraphs before `## Laws`; it must have one"
-                )
-            )
-        }
         for forbidden in ["## Roadmap", "## TODO", "## Changelog"]
         where content.contains(forbidden) {
             findings.append(
@@ -280,23 +175,6 @@ extension Rule.CI.Validation.Readme {
             )
         }
         return findings
-    }
-
-    /// The paragraphs after the title and before the first section.
-    static func paragraphCount(in lines: [Substring]) -> Int {
-        var count = 0
-        var inParagraph = false
-        for line in lines {
-            let text = String(line)
-            if h2OrDeeper.firstMatch(in: text) != nil { break }
-            if h1Line.firstMatch(in: text) != nil || line.trimmedWhitespace.isEmpty {
-                inParagraph = false
-            } else if !inParagraph {
-                inParagraph = true
-                count += 1
-            }
-        }
-        return count
     }
 
     static func familyC(
@@ -422,21 +300,14 @@ extension Rule.CI.Validation.Readme {
 }
 
 extension Rule.CI.Validation.Readme {
-    /// Declared exemptions from family routing.
     public static let exemptions: Set<String> = ["vendored-upstream"]
 
-    /// Accepted family letters. B and D are deliberately absent, not
-    /// retired.
     public static let families: Set<String> = ["A", "C", "E", "F", "G"]
 
     static let statusValues: Set<String> = [
         "Pre-implementation", "Namespace-reservation", "Unnecessary", "Archived",
     ]
 
-    /// Internal rule-ID citations — `[README-017]`,
-    /// `[PLAT-ARCH-008e]` — as the retired `FORBIDDEN_RULE_ID` spelled
-    /// them. The curated first segment separates an internal ID from
-    /// an external standards citation such as `[RFC-7231]`.
     static let forbiddenRuleID = Rule.CI.Validation.Pattern(
         #"\[(README|MEM|DOC|API|MOD|PRIM|IMPL|PLAT|ARCH|TEST|SWIFT-TEST|BENCH|INST-TEST|"#
             + #"PATTERN|GH-REPO|SKILL|RES|EXP|BLOG|REFL|AUDIT|CONV|IDX|LEG|NL-WET|RL|"#
@@ -451,7 +322,6 @@ extension Rule.CI.Validation.Readme {
     static let h2Line = Rule.CI.Validation.Pattern(#"^##\s+\S"#)
     static let h2OrDeeper = Rule.CI.Validation.Pattern(#"^#{2,6}\s+\S"#)
     static let fencedBlock = Rule.CI.Validation.Pattern(#"```.*?```"#, dotMatchesNewlines: true)
-    static let installDependency = Rule.CI.Validation.Pattern(#"\.package\("#)
     static let statusLine = Rule.CI.Validation.Pattern(#">\s*\*\*Status:\s*([^*]+?)\*\*"#)
 
     public func findings(in subject: Rule.CI.Validation.Subject) throws(Rule.CI.Validation.Defect) -> [Rule.CI.Validation.Finding] {

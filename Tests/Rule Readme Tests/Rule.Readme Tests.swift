@@ -16,7 +16,11 @@ struct `Rule.Readme Tests` {
                 .executable(name: "rfc3339", targets: ["CLI"]),
             ],
             traits: [.trait(name: "ISO_8601"), "RFC_5322", .default(enabledTraits: [])],
-            targets: []
+            targets: [
+                .target(name: "IETF RFC 3339"),
+                .target(name: "IETF RFC 3339 Test Support", path: "Tests/Support"),
+                .target(name: "Store Test Support"),
+            ]
         )
         """
 
@@ -57,6 +61,7 @@ struct `Rule.Readme Tests` {
         #expect(manifest.products == [.init(name: "IETF RFC 3339", kind: "library"), .init(name: "rfc3339", kind: "executable")])
         #expect(manifest.traits == ["ISO_8601", "RFC_5322"])
         #expect(manifest.platforms == ["macOS 26", "iOS 26.0"])
+        #expect(manifest.supports == ["Tests/Support", "Sources/Store Test Support"])
     }
 
     @Test
@@ -157,5 +162,44 @@ struct `Rule.Readme Tests` {
         #expect(Rule.Readme.states("a write that throws rolls back", "A write that throws rolls back every statement.") == .strict)
         #expect(Rule.Readme.states("a read sees every write before it", "Every write before a read is seen by that read.") == .loose)
         #expect(Rule.Readme.states("a read sees every write before it", "Parsing accepts t.") == nil)
+    }
+
+    @Test
+    func `a check without an interface record is not measured, never green`() {
+        #expect(Rule.Readme.state(of: [], measured: true) == "green")
+        #expect(Rule.Readme.state(of: [], measured: false) == "not measured")
+        #expect(Rule.Readme.state(of: [.differs], measured: false) == "red")
+    }
+
+    static let pair = """
+        extension Pair where First: ~Copyable, Second: ~Copyable {
+            @frozen
+            public enum Laws {}
+        }
+
+        extension Pair.Laws where First: Equatable & ~Copyable {
+            @inlinable
+            public static func equality(_ lhs: borrowing Pair<First, Second>, _ rhs: borrowing Pair<First, Second>) -> Bool {
+                true
+            }
+
+            public static func identity(first make: () -> Pair<First, Second>) -> Bool { true }
+
+            static func helper() -> Bool { true }
+        }
+
+        extension Carrier.Laws {
+            public static func wrap<C: Carrier.`Protocol` & ~Copyable>(_ value: C) -> Bool { true }
+        }
+        """
+
+    @Test
+    func `a static Bool function in a Laws type is a law, stated by its name and labels`() {
+        let laws = Rule.Readme.Laws(sources: [Self.pair])
+        #expect(laws.functions.map(\.name) == ["Carrier.Laws.wrap(_:)", "Pair.Laws.equality(_:_:)", "Pair.Laws.identity(first:)"])
+        #expect(laws.statements == ["equality", "identity first", "wrap"])
+        #expect(laws.covers(protocol: "Carrier.`Protocol`"))
+        #expect(!laws.covers(protocol: "Carrier.Bitwise.`Protocol`"))
+        #expect(laws.covers(protocol: "Swift.Equatable"))
     }
 }

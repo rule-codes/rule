@@ -1,6 +1,7 @@
 public import Command
 import Console
 import File_System
+import JSON
 import Process
 public import Rule
 import Rule_Readme
@@ -11,12 +12,20 @@ extension Rule.Application {
         public var inventory: Swift.String
         public var interface: Swift.String
         public var check: Swift.Bool
+        public var json: Swift.Bool
 
-        public init(repository: Swift.String = "", inventory: Swift.String = "", interface: Swift.String = "", check: Swift.Bool = false) {
+        public init(
+            repository: Swift.String = "",
+            inventory: Swift.String = "",
+            interface: Swift.String = "",
+            check: Swift.Bool = false,
+            json: Swift.Bool = false
+        ) {
             self.repository = repository
             self.inventory = inventory
             self.interface = interface
             self.check = check
+            self.json = json
         }
     }
 }
@@ -30,11 +39,17 @@ extension Rule.Application.Readme {
                 Run it in a package directory. The README holds the repository's description and class from \
                 rule.codes' inventory, the products, traits and platforms of Package.swift, the types and \
                 protocols of the public interface rule.codes records for the repository, and the law functions \
-                of its Test Support targets: their public functions whose result names Violation. A repository \
+                of its Test Support targets, in the directories Package.swift gives them: their public functions \
+                whose result names Violation, and the public static functions returning Bool in a type named \
+                Laws. A Bool law states its name and argument labels as words. A repository \
                 with no interface record gets no Interface section, and no protocol is judged. --check prints \
                 README-GENERATED when README.md is not the generated text, README-PROTOCOL-LAW for a public \
                 protocol no law function takes a conformer of, and README-LAW-BULLET for a bullet of README.md's \
-                Laws section that no law function states. The exit status is 0 when it printed the README or \
+                Laws section that no law function states. --check --json prints instead one JSON object, as \
+                coverage and conformances print theirs: package, state (green, red, or not measured when nothing \
+                was found but the repository has no interface record), the count of each finding under its code, \
+                with README-PROTOCOL-LAW "not measured" when there is no record, and the counts of protocols (or \
+                "not measured"), law functions and law bullets. The exit status is 0 when it printed the README or \
                 found nothing, 1 when it found something, and 2 when it could not run.
                 """
         )
@@ -65,6 +80,11 @@ extension Rule.Application.Readme {
                 name: .long(.literal("check")),
                 help: .init(abstract: "Check README.md against the generated README and the laws.")
             )
+            Command::Command.Flag(
+                \.json,
+                name: .long(.literal("json")),
+                help: .init(abstract: "With --check, print one JSON object with the counted findings.")
+            )
         }
     }
 
@@ -86,8 +106,8 @@ extension Rule.Application.Readme {
         let record = try await Self.record(of: repository, at: interface)
         let interface = try record.map { text throws(Rule::Rule.Error) in try Rule::Rule.Readme.Interface(json: text) }
         var sources: [Swift.String] = []
-        for entry in try Self.entries(of: "Sources") where entry.hasSuffix("Test Support") {
-            for file in try Rule.Application.Allocations.swiftFiles(under: "Sources/\(entry)") {
+        for directory in manifest.supports {
+            for file in try Rule.Application.Allocations.swiftFiles(under: directory) {
                 sources.append(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file)))
             }
         }
@@ -100,13 +120,25 @@ extension Rule.Application.Readme {
         let path = try Rule.Application.Compose.path("README.md")
         let existing = File(path).stat.isFile ? try Rule.Application.Rename.text(at: path) : nil
         let findings = Rule::Rule.Readme.findings(existing: existing, generated: generated, interface: interface, laws: laws)
-        for finding in findings { print("\(repository)\t\(finding.code)\t\(finding.message)") }
+        if json {
+            func count(_ code: Swift.String) -> JSON { .number(findings.count { $0.code == code }) }
+            let measured = interface != nil
+            print(
+                JSON.object([
+                    ("package", .string(repository)),
+                    ("state", .string(Rule::Rule.Readme.state(of: findings, measured: measured))),
+                    ("README-GENERATED", count("README-GENERATED")),
+                    ("README-PROTOCOL-LAW", measured ? count("README-PROTOCOL-LAW") : .string("not measured")),
+                    ("README-LAW-BULLET", count("README-LAW-BULLET")),
+                    ("protocols", interface.map { .number($0.protocols.count) } ?? .string("not measured")),
+                    ("law functions", .number(laws.functions.count)),
+                    ("law bullets", .number(Rule::Rule.Readme.bullets(in: existing ?? "").count)),
+                ]).serialize()
+            )
+        } else {
+            for finding in findings { print("\(repository)\t\(finding.code)\t\(finding.message)") }
+        }
         return findings.isEmpty ? 0 : 1
-    }
-
-    private static func entries(of directory: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {
-        guard File(try Rule.Application.Compose.path(directory)).stat.isDirectory else { return [] }
-        return try Rule.Application.Sweep.Graph.entries(of: directory).sorted()
     }
 
     private static func record(of repository: Swift.String, at path: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
