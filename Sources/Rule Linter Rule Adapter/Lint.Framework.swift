@@ -79,17 +79,15 @@ extension Lint.Framework {
             let presentation = target.hasSuffix(" Feature") || target.hasSuffix(" SwiftUI")
             let adapter = target.split(separator: " ").last.map { Lint.Framework.apple.contains(Swift::String($0)) } ?? false
             guard presentation || (adapter && target.contains(" ")) else { return [] }
-            let visitor = FrameworkImportVisitor()
-            visitor.walk(source.tree)
-            return visitor.sites.compactMap { site in
-                guard presentation ? Lint.Framework.isBehindInterface(site.module) : site.module.hasSuffix("_Store")
+            return Lint.Syntax.collect(ImportDeclSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
+                guard let module = node.path.first?.name.text,
+                    presentation ? Lint.Framework.isBehindInterface(module) : module.hasSuffix("_Store")
                 else { return nil }
-                return Lint.Scope.record(
-                    at: site.node,
-                    in: source,
+                return source.record(
+                    at: node,
                     severity: severity,
                     identifier: "layer import",
-                    message: "[layer import] [L1] [L7]: `\(site.module)` is imported by \(target). This rule checks a Feature or "
+                    message: "[layer import] [L1] [L7]: `\(module)` is imported by \(target). This rule checks a Feature or "
                         + "SwiftUI target's imports for the database (swift-sqlite, GRDB, a `… Store`, `… SQLite`, "
                         + "`… Schema` or `… SQL` target) and Apple framework adapters, and an adapter's for a `… Store` "
                         + ". Features, views and adapters work through the "

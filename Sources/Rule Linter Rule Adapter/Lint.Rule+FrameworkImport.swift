@@ -98,16 +98,15 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = FrameworkImportVisitor()
-            visitor.walk(source.tree)
-            return visitor.sites.compactMap { site in
-                guard !Lint.Framework.admits(site.module, at: source.path) else { return nil }
-                return Lint.Scope.record(
-                    at: site.node,
-                    in: source,
+            Lint.Syntax.collect(ImportDeclSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
+                guard let module = node.path.first?.name.text,
+                    !Lint.Framework.admits(module, at: source.path)
+                else { return nil }
+                return source.record(
+                    at: node,
                     severity: severity,
                     identifier: "framework import",
-                    message: `framework import message`(site.module)
+                    message: `framework import message`(module)
                 )
             }
         }
@@ -119,22 +118,4 @@ package func `framework import message`(_ module: Swift::String) -> Swift::Strin
         + "named '… \(module)' may import it (or its test target). Fix: move the code into that adapter, "
         + "behind the core interface it implements. This checks the import, not that the adapter implements an "
         + "interface."
-}
-
-internal final class FrameworkImportVisitor: SyntaxVisitor {
-    struct Site {
-        let node: Syntax
-        let module: Swift::String
-    }
-
-    var sites: [Site] = []
-
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-        if let module = node.path.first?.name.text { sites.append(Site(node: Syntax(node), module: module)) }
-        return .skipChildren
-    }
 }
