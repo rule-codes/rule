@@ -25,7 +25,7 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`split then pick`.id: .`split then pick`(in: repository),
             Lint.Rule.`actor call in loop`.id: .`actor call in loop`(in: repository),
         ]
-        let claimed: Swift.Set<Lint.Rule.ID> = [Lint.Rule.`compound type name`.id, Lint.Rule.`path name grammar`.id]
+        let claimed: Swift.Set<Lint.Rule.ID> = [Lint.Rule.`path name grammar`.id]
         return map { configuration in
             if let repository, claimed.contains(configuration.rule.id) {
                 return Lint.Rule.Configuration(

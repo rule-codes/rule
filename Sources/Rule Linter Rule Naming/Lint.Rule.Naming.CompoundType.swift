@@ -4,8 +4,6 @@ internal import SwiftSyntax
 extension Lint.Rule {
     public static let `compound type name` = Lint.Rule.`compound type name`(words: [])
 
-    /// The rule for code that names types after words of its own, such as the Apple frameworks an app's
-    /// adapters are named for: each of `words` reads as one word.
     public static func `compound type name`(words: Swift::Set<Swift::String>) -> Lint.Rule {
         Lint.Rule(
             id: "compound type name",
@@ -22,6 +20,18 @@ extension Lint.Rule {
                     source: "public struct FileDirectory {}",
                     path: "Sources/Naming Core/CompoundType.swift",
                     expectation: .findings(1)
+                ),
+                .init(
+                    id: "compound type name top-level compound",
+                    source: "public enum PortableDocumentFormat {}\npublic typealias PDF = PortableDocumentFormat",
+                    path: "Sources/Portable Document Format/PortableDocumentFormat.swift",
+                    expectation: .findings(1)
+                ),
+                .init(
+                    id: "compound type name top-level raw identifier",
+                    source: "public enum `Portable Document Format` {}\npublic typealias PDF = `Portable Document Format`",
+                    path: "Sources/Portable Document Format/Portable Document Format.swift",
+                    expectation: .clean
                 ),
                 .init(
                     id: "compound type name xunit brand",
@@ -80,6 +90,12 @@ private let namingCompoundTypeMessage: Swift::String =
     + "`IPv4`, …) are exempt per the #16 Option C ledger — see "
     + "`namingCompoundTypeBrandTokenCitations`; propose additions there "
     + "with the authority that fixes the spelling."
+
+private let namingCompoundTypeTopLevelMessage: Swift::String =
+    "[compound type name] [API-NAME-001]: a top-level type MUST NOT run words together. Write a spelled-out "
+    + "compound name as a raw identifier with spaces, with its abbreviation as the typealias that code writes "
+    + "(`public enum `Portable Document Format` {}` with `public typealias PDF = `Portable Document Format``), "
+    + "or nest it (`File.Directory.Walk`). " + namingCompoundTypeMessage
 
 private let namingCompoundTypeStdlibMethodMirrorCitations: [Swift::String: Swift::String] = [
     "CompactMap": "Swift.Sequence.compactMap(_:) / Swift.Optional.compactMap(_:)",
@@ -229,12 +245,11 @@ internal final class NamingCompoundTypeVisitor: SyntaxVisitor {
                 ),
                 severity: severity,
                 identifier: "compound type name",
-                message: namingCompoundTypeMessage
+                message: Self.isTopLevel(syntax) ? namingCompoundTypeTopLevelMessage : namingCompoundTypeMessage
             )
         )
     }
 
-    /// A type declared in a function, closure or accessor body has no surface outside it.
     private static func isLocal(_ syntax: Syntax) -> Swift::Bool {
         var current = syntax.parent
         while let candidate = current {
@@ -244,6 +259,16 @@ internal final class NamingCompoundTypeVisitor: SyntaxVisitor {
                 return true
             }
             if candidate.is(MemberBlockSyntax.self) || candidate.is(SourceFileSyntax.self) { return false }
+            current = candidate.parent
+        }
+        return false
+    }
+
+    private static func isTopLevel(_ syntax: Syntax) -> Swift::Bool {
+        var current = syntax.parent
+        while let candidate = current {
+            if candidate.is(MemberBlockSyntax.self) { return false }
+            if candidate.is(SourceFileSyntax.self) { return true }
             current = candidate.parent
         }
         return false
