@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -42,14 +43,24 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            let visitor = RawValueChainVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                index: source.index
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return Lint.Syntax.collect(MemberAccessExprSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
+                guard let base = node.base else { return nil }
+                let unwrapped = RawValueChainVisitor.peelParens(base)
+                guard let baseAccess = unwrapped.as(MemberAccessExprSyntax.self),
+                    baseAccess.declName.baseName.text == "rawValue"
+                else { return nil }
+                if let receiver = baseAccess.base,
+                    rawValueReceiverIsRawValuedEnum(receiver, at: Syntax(node), index: source.index)
+                {
+                    return nil
+                }
+                return source.record(
+                    at: node.declName.baseName,
+                    severity: severity,
+                    identifier: "chained rawvalue access",
+                    message: chainedRawvalueAccessMessage
+                )
+            }
         }
     )
 }
@@ -65,56 +76,8 @@ private let chainedRawvalueAccessMessage: Swift::String =
     + "(`enum Token: String`) does not fire when the receiver is a parameter of that type or is "
     + "named for it: its raw value is its spelling, not a wrapper's storage."
 
-internal final class RawValueChainVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    let index: Lint.Source.Index
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        index: Lint.Source.Index
-    ) {
-        self.index = index
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let base = node.base else { return .visitChildren }
-        let unwrapped = Self.peelParens(base)
-        guard let baseAccess = unwrapped.as(MemberAccessExprSyntax.self),
-            baseAccess.declName.baseName.text == "rawValue"
-        else { return .visitChildren }
-        if let receiver = baseAccess.base,
-            rawValueReceiverIsRawValuedEnum(receiver, at: Syntax(node), index: index)
-        {
-            return .visitChildren
-        }
-        let token = node.declName.baseName
-        let location = converter.location(for: token.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "chained rawvalue access",
-                message: chainedRawvalueAccessMessage
-            )
-        )
-        return .visitChildren
-    }
-
-    private static func peelParens(_ expr: ExprSyntax) -> ExprSyntax {
+internal enum RawValueChainVisitor {
+    static func peelParens(_ expr: ExprSyntax) -> ExprSyntax {
         var current = expr
         while true {
             if let tuple = current.as(TupleExprSyntax.self),
