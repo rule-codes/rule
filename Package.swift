@@ -258,6 +258,7 @@ let package = Package(
         .target(
             name: "Rule Source Profile",
             dependencies: [
+                .product(name: "GitHub", package: "github"),
                 .product(name: "Lint", package: "lint"),
                 .product(name: "Linter", package: "linter"),
                 .target(name: "Linter Primitives Rules"),

@@ -1,3 +1,4 @@
+internal import GitHub
 public import Lint
 public import Linter
 internal import Linter_Primitives_Rules
@@ -9,7 +10,6 @@ public import Rule_Source_Policy
 public import Source_Measurement
 
 extension Rule::Rule.Source.Bundle {
-    /// The baked rule configurations of the bundle.
     public var configurations: [Lint.Rule.Configuration] {
         switch self {
         case .standards: Lint.Rule.Bundle.standards
@@ -19,20 +19,24 @@ extension Rule::Rule.Source.Bundle {
         }
     }
 
-    /// All baked bundles keyed by their baked identifier.
     public static func bundles(
-        environment _: [Swift.String: Swift.String]
+        environment: [Swift.String: Swift.String]
     ) -> [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]] {
-        [
-            "standards": Self.standards.configurations,
-            "rule": Self.rule.configurations,
-            "primitives": Self.primitives.configurations,
-            "product": Self.product.configurations,
+        let standing = Rule::Rule.Repository.Standing(environment: { environment[$0] })
+        let repository = environment[Rule::Rule.Repository.Coordinate.variable]
+            .flatMap { GitHub.Repository.Slug($0) }
+            .flatMap { Rule::Rule.Repository.Coordinate($0, kind: Rule::Rule.Kind(name: standing.kind)) }
+        func located(_ bundle: Self) -> [Lint.Rule.Configuration] {
+            bundle.configurations.located(in: repository, public: standing.published)
+        }
+        return [
+            "standards": located(.standards),
+            "rule": located(.rule),
+            "primitives": located(.primitives),
+            "product": located(.product),
         ]
     }
 
-    /// The rules of the bundle, read from the bundle the runner bakes: every entry of it, sorted by id. The
-    /// runner accepts a profile only when it names exactly these.
     public var rules: [Rule::Rule.Source.Check.ID] {
         configurations.map(\.rule.id.underlying).sorted().map {
             .init(engine: .init("swift-linter"), token: $0)
