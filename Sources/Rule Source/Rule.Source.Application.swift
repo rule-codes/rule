@@ -798,7 +798,7 @@ extension Rule.Source.Application {
 
         let execution: Rule::Rule.Source.Execution
         do throws(Rule::Rule.Source.Execution.Error) {
-            execution = try .init(process: process, generated: { Self.generated(in: $0) })
+            execution = try .init(process: process, bundles: Rule.Source.Bundle.bundles, generated: { Self.generated(in: $0) })
         } catch {
             throw .configuration("cannot register source engines: \(error)")
         }

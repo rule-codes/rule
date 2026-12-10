@@ -103,7 +103,7 @@ extension Rule.Source.Application {
         )
         let execution: Rule::Rule.Source.Execution
         do throws(Rule::Rule.Source.Execution.Error) {
-            execution = try .init(drivers: [.linter(process: process, generated: { Self.generated(in: $0) })])
+            execution = try .init(drivers: [.linter(bundles: Rule.Source.Bundle.bundles, generated: { Self.generated(in: $0) })])
         } catch {
             throw .configuration("cannot register the swift-linter engine: \(error)")
         }

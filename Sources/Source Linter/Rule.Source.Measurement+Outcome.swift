@@ -37,6 +37,16 @@ extension Rule.Source.Measurement {
 
         let files = outcome.files.map(\.string)
         var unmeasured: [Rule::Rule.Source.Reason] = []
+        let rootPrefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
+        let expectedFiles = Swift.Set(linted.map { $0.hasPrefix("/") ? $0 : rootPrefix + $0 })
+        if Swift.Set(files) != expectedFiles {
+            unmeasured.append(
+                .init(
+                    code: "file-mismatch",
+                    detail: "linter measured \(files.count) files, expected \(expectedFiles.count)"
+                )
+            )
+        }
         let observations: [Rule::Rule.Source.Check.Observation] = outcome.observations.map { obs in
             let coverage: Rule::Rule.Source.Check.Coverage
             switch obs.coverage {

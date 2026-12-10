@@ -20,13 +20,14 @@ extension Rule.Source.Execution {
     ///   files that say they are generated; swift-linter does not read them.
     public init(
         process: Rule::Rule.Source.Engine.Process,
+        bundles: @escaping @Sendable ([Swift.String: Swift.String]) -> [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]],
         generated: @escaping @Sendable (Rule::Rule.Source.Subject) -> Swift.Set<Swift.String>
     ) throws(Error) {
         try self.init(
             drivers: [
                 .swiftFormat(process: process),
                 .swiftLint(process: process),
-                .linter(process: process, generated: generated),
+                .linter(bundles: bundles, generated: generated),
             ]
         )
     }

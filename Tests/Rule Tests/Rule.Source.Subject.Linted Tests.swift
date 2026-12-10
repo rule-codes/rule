@@ -1,3 +1,7 @@
+import File_System
+import Lint
+import Linter
+import Path
 import Rule
 import Rule_Source
 import Source_Linter
@@ -53,39 +57,47 @@ func `the linted paths leave out generated files and the directories swift-linte
     )
 }
 
-/// The structured report of swift-linter for one rule that found nothing in `files`.
-private func report(files: [Swift.String], rule: Swift.String) -> Swift.String {
-    let quoted = files.map { "\"\($0)\"" }.joined(separator: ",")
-    let observations = files.map {
-        "{\"file\":\"\($0)\",\"rule\":\"\(rule)\",\"applicable\":true,\"coverage\":{\"status\":\"measured\"}}"
-    }.joined(separator: ",")
-    return """
-        {"schema":2,"files":[\(quoted)],"activeRules":["\(rule)"],"applicableRules":["\(rule)"],\
-        "observations":[\(observations)],"findings":[],"suppressions":[],"repairProposals":[],\
-        "controls":[{"identity":"control","rule":"\(rule)","expectation":{"status":"clean"},\
-        "actualFindings":0,"coverage":{"status":"measured"}}],\
-        "summary":{"files":\(files.count),"activeRules":1,"applicableRules":1,\
-        "applicableObservations":\(files.count),"measuredObservations":\(files.count),\
-        "unmeasuredObservations":0,"findings":0,"suppressions":0,"repairProposals":0,\
-        "controls":1,"failedControls":0,"unmeasuredControls":0}}
-        """
+/// The typed outcome of swift-linter for one rule that found nothing in `files`.
+private func outcome(files: [Swift.String], rule: Swift.String) throws -> Lint.Run.Outcome {
+    let ruleID = Lint.Rule.ID(rule)
+    let paths = try files.map { try File.Path($0) }
+    let observations: [Lint.Run.Observation] = paths.map {
+        .init(
+            file: $0,
+            rule: ruleID,
+            coverage: .measured,
+            applicability: .applicable
+        )
+    }
+    return Lint.Run.Outcome(
+        files: paths,
+        rules: [ruleID],
+        observations: observations,
+        controls: [
+            .init(
+                identity: .init("control"),
+                rule: ruleID,
+                expectation: .clean,
+                actualFindings: 0,
+                coverage: .measured
+            )
+        ]
+    )
 }
 
 @Test
-func `a generated file the linter did not read is not a file mismatch`() {
+func `a generated file the linter did not read is not a file mismatch`() throws {
     let engine = Rule.Source.Engine.ID("swift-linter")
     let rule = Rule.Source.Check.ID(engine: engine, token: "comment in source")
     let subject = subject(["Package.swift", "Sources/A/A.swift", "Sources/A/Policy.swift"])
-    let output = report(files: ["/repo/Package.swift", "/repo/Sources/A/A.swift"], rule: rule.token)
+    let result = try outcome(files: ["/repo/Package.swift", "/repo/Sources/A/A.swift"], rule: rule.token)
 
     let measured = Rule.Source.Measurement.linter(
         engine: engine,
         subject: subject,
         rules: [rule],
         generated: ["Sources/A/Policy.swift"],
-        status: 0,
-        output: output,
-        diagnostics: ""
+        outcome: result
     )
     #expect(measured.files == ["/repo/Package.swift", "/repo/Sources/A/A.swift"])
     guard case .clean = measured.verdict else {
@@ -97,9 +109,7 @@ func `a generated file the linter did not read is not a file mismatch`() {
         engine: engine,
         subject: subject,
         rules: [rule],
-        status: 0,
-        output: output,
-        diagnostics: ""
+        outcome: result
     )
     guard case .unmeasured(let reasons) = mismatched.verdict else {
         Issue.record("a file the linter skipped without cause must stay a mismatch")
