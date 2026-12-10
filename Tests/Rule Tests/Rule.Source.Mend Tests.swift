@@ -83,11 +83,15 @@ private struct Mended {
 
     func remove() { Fixture.discard(root) }
 
-    func mend(rounds: Swift.Int = 24) async throws(Rule.Error) -> Rule.Source.Repaired {
+    func mend(
+        only: Swift.Set<Swift.String>? = nil,
+        rounds: Swift.Int = 24
+    ) async throws(Rule.Error) -> Rule.Source.Repaired {
         try await Rule.Source.Application(process: process, linter: linter).mend(
             subject: subject,
             bundle: .primitives,
             paths: paths,
+            only: only,
             preparation: preparation,
             rounds: rounds
         )
@@ -290,6 +294,30 @@ func `mend applies a rewrite, a rename and a split, and SwiftLint's correction, 
     #expect(package.text("Sources/Clean.swift") == "let clean = 1\n")
     #expect(package.text("README.md") == "# Example\n")
     #expect(!Fixture.exists(Fixture.join(package.root, ".source/repair")))
+    package.remove()
+}
+
+@Test
+func `mend with a selection of files repairs those and the files their repairs make, and no other`() async throws {
+    let package = try Mended(files: [
+        "Sources/A.swift": "let a = \"BAD\"\n",
+        "Sources/B.swift": "let b = \"BAD\"\n",
+        "Sources/First.swift": "let first = 1\nTWO\n",
+        "Sources/L.swift": "let l = \"LOOSE\"\n",
+        "Sources/M.swift": "let m = \"LOOSE\"\n",
+        "Sources/Wrong.swift": "let right = 1\n",
+    ])
+
+    let repaired = try await package.mend(only: ["Sources/A.swift", "Sources/First.swift", "Sources/L.swift"])
+
+    #expect(repaired.rewritten == ["Sources/A.swift", "Sources/First.swift", "Sources/L.swift"])
+    #expect(repaired.added == ["Sources/Second.swift"])
+    #expect(repaired.moved.isEmpty)
+    #expect(package.text("Sources/A.swift") == "let a = \"GOOD\"\n")
+    #expect(package.text("Sources/B.swift") == "let b = \"BAD\"\n")
+    #expect(package.text("Sources/L.swift") == "let l = \"TIGHT\"\n")
+    #expect(package.text("Sources/M.swift") == "let m = \"LOOSE\"\n")
+    #expect(package.text("Sources/Wrong.swift") == "let right = 1\n")
     package.remove()
 }
 

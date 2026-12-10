@@ -40,6 +40,9 @@ extension Rule.Source.Application {
         // swift-linter:disable:next raw concept
         // REASON: paths inside the repository as Git lists them, with / on every platform, compared whole with a subject's artifact paths; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
         paths: [Swift.String],
+        // swift-linter:disable:next raw concept
+        // REASON: paths inside the repository as Git lists them, compared whole with the paths above; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
+        only: Swift.Set<Swift.String>? = nil,
         preparation: Rule.Source.Preparation,
         rounds: Swift.Int = 24
     ) async throws(Rule.Error) -> Rule.Source.Repaired {
@@ -124,6 +127,11 @@ extension Rule.Source.Application {
             throw .filesystem("cannot read \(path)")
         }
 
+        func selected(_ path: Swift.String) -> Swift.Bool {
+            guard let only else { return true }
+            return only.contains(path) || originals[path] == nil
+        }
+
         var state = originals
         var pending: [Edit] = []
         var refused: Swift.Set<Swift.String> = []
@@ -196,6 +204,7 @@ extension Rule.Source.Application {
                     continue
                 }
                 let file = Swift.String(evidence.file.dropFirst(prefix.count))
+                guard selected(file) else { continue }
                 let key = Self.key(evidence.rule, file)
                 guard let before = counts[key], before > 0, let contents = state[file] else { continue }
                 guard !excused.contains(key) else {
@@ -238,6 +247,7 @@ extension Rule.Source.Application {
             if pending.isEmpty { break }
         }
 
+        governed = governed.filter(selected)
         if let engine = profile.engines.first(where: { $0.id == swiftLint }), !governed.isEmpty {
             let corrected = await process.run(
                 engine.executable,
@@ -274,7 +284,7 @@ extension Rule.Source.Application {
                 engine.environment
             )
             for (path, disables) in Self.superfluousDisables(in: linted.output, prefix: prefix) {
-                guard let contents = state[path] else { continue }
+                guard selected(path), let contents = state[path] else { continue }
                 let text = Swift.String(decoding: contents, as: Swift.UTF8.self)
                 let mended = Swift.Array(Self.withoutSuperfluousDisables(text, disables).utf8)
                 guard mended != contents else { continue }

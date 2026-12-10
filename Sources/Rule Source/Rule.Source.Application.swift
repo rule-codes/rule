@@ -90,6 +90,9 @@ extension Rule.Source.Application {
     public func repair(
         subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
+        // swift-linter:disable:next raw concept
+        // REASON: paths inside the repository as Git lists them, compared whole with a subject's artifact paths; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
+        only: Swift.Set<Swift.String>? = nil,
         preparation: Rule.Source.Preparation
     ) async throws(Rule.Error) -> Rule.Source.Repaired {
         guard preparation.binding == .package(subject.binding) else {
@@ -142,11 +145,14 @@ extension Rule.Source.Application {
         let proposal = await driver.repair(subject.governed, engine)
         var proposed: [Swift.String: [Swift.UInt8]] = [:]
         for edit in proposal.edits where edit.path.hasPrefix(prefix) {
-            proposed[Swift.String(edit.path.dropFirst(prefix.count))] = edit.replacement
+            let path = Swift.String(edit.path.dropFirst(prefix.count))
+            guard only?.contains(path) ?? true else { continue }
+            proposed[path] = edit.replacement
         }
         var declined: [Swift.String: Swift.String] = [:]
         for refusal in proposal.refusals {
             let file = refusal.detail.hasPrefix(prefix) ? Swift.String(refusal.detail.dropFirst(prefix.count)) : refusal.detail
+            guard only?.contains(file) ?? true else { continue }
             declined[file] = "swift-format could not rewrite it: \(refusal.code)"
         }
 

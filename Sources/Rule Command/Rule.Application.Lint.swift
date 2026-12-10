@@ -17,18 +17,6 @@ import Source_Report
 import Thread
 
 extension Rule.Application {
-    /// `rule codes lint` — the source lint of the package in the current
-    /// directory, as `Quality · source` runs it, without being told what the
-    /// package is.
-    ///
-    /// The repository is read from the `origin` remote and the revision from
-    /// `HEAD`; the working tree is linted as it is, committed or not. Its
-    /// class, which picks the rules, and whether it is public come from its
-    /// row in rule.codes' inventory. The
-    /// tools are the ones the source policy pins for this platform, fetched
-    /// once into a directory shared between packages and checked against
-    /// their digests on every run. With `--fix`, what `Source.Repair` can
-    /// rewrite is rewritten first, and what is left is reported.
     public struct Lint: Sendable, Command::Command.`Protocol` {
         public var fix: Swift.Bool
         public var changed: Swift.Bool
@@ -97,7 +85,7 @@ extension Rule.Application.Lint {
             Command::Command.Flag(
                 \.changed,
                 name: .long(.literal("changed")),
-                help: .init(abstract: "Lint (and with --fix, repair) only Swift files changed in the working tree.")
+                help: .init(abstract: "Lint the package whole; report, and with --fix repair, only the Swift files changed in the working tree.")
             )
             Command::Command.Option(
                 \.report,
@@ -142,9 +130,6 @@ extension Rule.Application.Lint {
         Process.Exit.normal(code)
     }
 
-    /// The standing of `repository`: its row in `inventory`, or, when the inventory holds none, not public and of
-    /// the class `stated`, with the line that says so. A package nested in the repository, such as a product's app
-    /// or server leaf, has the repository's standing, because origin names the repository.
     static func standing(
         of repository: Swift.String,
         in inventory: Rule::Rule.Inventory,
@@ -160,8 +145,6 @@ extension Rule.Application.Lint {
         )
     }
 
-    /// Lints the package in the current directory, prints the lines and
-    /// returns the exit status.
     private func outcome() async throws(Rule::Rule.Error) -> Swift.Int32 {
         let selected = try Self.selection(rules: rules, kind: kind, fix: fix, report: report)
         let root: File.Path
@@ -188,23 +171,24 @@ extension Rule.Application.Lint {
         guard let repository = Rule::Rule.Source.Workspace.repository(remote: remote) else {
             throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
         }
-        let changedPaths: [Swift.String]?
+        var only: Swift.Set<Swift.String>?
         if changed {
-            var selectedPaths: [Swift.String] = []
-            for entry in statusEntries {
-                let relative = Swift.String(decoding: entry.path, as: Swift.UTF8.self)
-                guard relative.hasSuffix(".swift") else { continue }
-                if let parsed = try? File.Path(relative), File(root / parsed).stat.isFile {
-                    selectedPaths.append(relative)
-                }
+            let paths: [Swift.String]
+            do throws(Git.Client.Error) { paths = try git.paths(at: root) } catch {
+                throw .repository("cannot list the files of the Git checkout at \(root): \(error)")
             }
-            if selectedPaths.isEmpty {
+            let selected = Self.changed(
+                statusEntries.map { Swift.String(decoding: $0.path, as: Swift.UTF8.self) },
+                among: paths
+            )
+            .filter { relative in
+                if let parsed = try? File.Path(relative) { File(root / parsed).stat.isFile } else { false }
+            }
+            if selected.isEmpty {
                 print("rule codes lint: \(repository)@\(revision.prefix(12)), changed files: clean; Quality · source would pass (exit 0)")
                 return 0
             }
-            changedPaths = selectedPaths
-        } else {
-            changedPaths = nil
+            only = Swift.Set(selected)
         }
         let (standing, line) = Self.standing(
             of: "\(repository)",
@@ -221,12 +205,7 @@ extension Rule.Application.Lint {
             home: Environment.read("HOME")
         )
         let application = Rule::Rule.Source.Application(standing: standing)
-        var subject =
-            if let changedPaths {
-                try Rule::Rule.Source.Workspace.subject(identity: identity, root: "\(root)", paths: changedPaths)
-            } else {
-                try Rule::Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
-            }
+        var subject = try Rule::Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
         let linter = try Rule::Rule.Source.Application.Executable.running()
         var preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
         if rules {
@@ -243,20 +222,18 @@ extension Rule.Application.Lint {
         var lines: [Swift.String] = []
         if fix {
             let paths: [Swift.String]
-            if let changedPaths {
-                paths = changedPaths
-            } else {
-                do throws(Git.Client.Error) { paths = try git.paths(at: root) } catch {
-                    throw .repository("cannot list the files of the Git checkout at \(root): \(error)")
-                }
+            do throws(Git.Client.Error) { paths = try git.paths(at: root) } catch {
+                throw .repository("cannot list the files of the Git checkout at \(root): \(error)")
             }
             let mended = try await application.mend(
                 subject: subject,
                 bundle: bundle,
                 paths: paths,
+                only: only,
                 preparation: preparation
             )
             lines += Self.lines(mended)
+            only?.formUnion(mended.added + mended.moved.map(\.to))
             let gone = mended.deleted + mended.moved.map(\.from)
             if !gone.isEmpty {
                 try await application.unlist(gone, root: "\(root)", git: git.executable)
@@ -266,23 +243,18 @@ extension Rule.Application.Lint {
                 )
             }
             if mended.changed {
-                subject =
-                    if let changedPaths {
-                        try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", paths: changedPaths)
-                    } else {
-                        try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
-                    }
+                subject = try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
                 preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
             }
-            let repaired = try await application.repair(subject: subject, bundle: bundle, preparation: preparation)
+            let repaired = try await application.repair(
+                subject: subject,
+                bundle: bundle,
+                only: only,
+                preparation: preparation
+            )
             lines += Self.lines(repaired)
             if repaired.changed {
-                subject =
-                    if let changedPaths {
-                        try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", paths: changedPaths)
-                    } else {
-                        try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
-                    }
+                subject = try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
                 preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
             }
         }
@@ -344,22 +316,52 @@ extension Rule.Application.Lint {
         }
         let code = Rule::Rule.CI.Command.Source.Policy.strict.code(
             status: Rule::Rule.Source.Report.Status(parsed, expected: parsed.commitment),
-            errors: parsed.errors || !overruns.isEmpty
+            errors: Self.errors(in: parsed, root: "\(root)", only: only) || !overruns.isEmpty
         )
         lines += Self.lines(
             parsed,
             root: "\(root)",
+            only: only,
             overruns: overruns,
-            subject: "\(repository)@\(revision.prefix(12))" + (uncommitted || fix ? ", working tree" : ""),
+            subject: "\(repository)@\(revision.prefix(12))" + (uncommitted || fix ? ", working tree" : "")
+                + (changed ? ", changed files" : ""),
             exitCode: code
         )
         for line in lines { print(line) }
         return code
     }
 
-    /// The kind of file `--kind` names, or `nil` for every rule. `--kind`
-    /// belongs to `--rules`, and `--rules` goes with neither `--fix` nor
-    /// `--report`, since it lints nothing.
+    static func changed(_ entries: [Swift.String], among paths: [Swift.String]) -> [Swift.String] {
+        let files = Swift.Set(entries.filter { !$0.hasSuffix("/") })
+        let directories = entries.filter { $0.hasSuffix("/") }
+        return paths.filter { path in
+            path.hasSuffix(".swift") && (files.contains(path) || directories.contains { path.hasPrefix($0) })
+        }
+    }
+
+    static func errors(
+        in report: Rule::Rule.Source.Report,
+        root: Swift.String,
+        only: Swift.Set<Swift.String>?
+    ) -> Swift.Bool {
+        guard let only else { return report.errors }
+        let prefix = root.hasSuffix("/") ? root : root + "/"
+        return report.measurements.contains { measurement in
+            guard case .findings(let findings) = measurement.verdict else { return false }
+            return findings.contains { finding in
+                let file = finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id
+                return finding.diagnostic.severity == .error
+                    && only.contains(file.hasPrefix(prefix) ? Swift.String(file.dropFirst(prefix.count)) : file)
+            }
+        }
+            || report.artifactEvidence.contains { evidence in
+                if case .findings = evidence.verdict { only.contains(evidence.artifact.path) } else { false }
+            }
+            || report.controlEvidence.contains { evidence in
+                if case .findings = evidence.verdict { true } else { false }
+            }
+    }
+
     static func selection(
         rules: Swift.Bool,
         kind: Swift.String,
@@ -381,9 +383,6 @@ extension Rule.Application.Lint {
         return selected
     }
 
-    /// The lines `rule codes lint --fix` prints for what a repair did: one
-    /// for each file it rewrote, made, moved or removed, then one for each
-    /// file it left as it was, with the reason.
     static func lines(_ repaired: Rule.Source.Repaired) -> [Swift.String] {
         repaired.rewritten.map { "fixed: \($0)" }
             + repaired.added.map { "fixed: \($0) (new file)" }
@@ -392,13 +391,10 @@ extension Rule.Application.Lint {
             + repaired.declined.map { "not fixed: \($0.file): \($0.reason)" }
     }
 
-    /// The lines `rule codes lint` prints for `report`: one per finding as
-    /// `location: severity: [engine rule] message`, with paths relative to
-    /// `root`, warnings and notes before errors so the errors end the list;
-    /// then each rule over its limit; then the outcome.
     static func lines(
         _ report: Rule::Rule.Source.Report,
         root: Swift.String,
+        only: Swift.Set<Swift.String>? = nil,
         overruns: [Swift.String],
         subject: Swift.String,
         exitCode: Swift.Int32
@@ -419,6 +415,7 @@ extension Rule.Application.Lint {
             for finding in found {
                 let diagnostic = finding.diagnostic
                 let file = relative(diagnostic.location.file.path ?? diagnostic.location.file.id)
+                guard only?.contains(file) ?? true else { continue }
                 switch diagnostic.severity {
                 case .error: counts.errors += 1
                 case .warning: counts.warnings += 1
@@ -444,6 +441,7 @@ extension Rule.Application.Lint {
         var lines = findings.map(\.text)
         for evidence in report.artifactEvidence {
             guard case .findings(let reasons) = evidence.verdict else { continue }
+            guard only?.contains(evidence.artifact.path) ?? true else { continue }
             counts.errors += reasons.count
             lines += reasons.map { "\(evidence.artifact.path): error: [\(evidence.predicate.token)] \($0.code): \($0.detail)" }
         }

@@ -127,11 +127,6 @@ func `CI source exit policy fails only strict runs with error findings`() {
     #expect(strict.code(status: .unmeasured, errors: true) == 2)
 }
 
-/// Real `Source.Report` values that `Source.Report.Complete` accepts: one
-/// subject with one governed Swift file, one engine with one measured rule
-/// and its transported control, and one artifact predicate on the same file.
-/// Each case varies exactly one evidence channel; production `Status` and
-/// `errors(in:)` classify it.
 private enum PolicyReport {
     static let digest = String(repeating: "0", count: 64)
     static let engine = Rule.Source.Engine.ID("swift-format")
@@ -255,9 +250,6 @@ func `CI source exit policy classifies complete real reports per evidence channe
     }
 }
 
-/// The measurement-error report without its transported control evidence:
-/// the committed `fixture-control` has no evidence row, so the report is
-/// incomplete and both policies exit 2 despite the error finding.
 @Test
 func `CI source exit policy keeps an incomplete real report at two under both policies`() {
     typealias Policy = Rule.CI.Command.Source.Policy
@@ -434,4 +426,40 @@ func `an incomplete report says so, never that CI would pass`() {
     )
     #expect(lines.contains("unmeasured: swift-format: malformed-output: Package.swift:83:23: expected value"))
     #expect(!lines.contains { $0.contains("would pass") })
+}
+
+@Test
+func `--changed shows the findings of the changed files and no other, and every control`() {
+    typealias Lint = Rule.Application.Lint
+    let root = PolicyReport.root
+    let report = PolicyReport.report(
+        findings: [PolicyReport.finding(.error, line: 1), PolicyReport.finding(.warning, line: 2)],
+        artifactFinding: true
+    )
+
+    let other: Set<String> = ["Sources/Other.swift"]
+    #expect(!Lint.errors(in: report, root: root, only: other))
+    #expect(
+        Lint.lines(report, root: root, only: other, overruns: [], subject: "s", exitCode: 0)
+            == ["rule codes lint: s: clean; Quality · source would pass (exit 0)"]
+    )
+
+    let same: Set<String> = [PolicyReport.path]
+    #expect(Lint.errors(in: report, root: root, only: same))
+    let lines = Lint.lines(report, root: root, only: same, overruns: [], subject: "s", exitCode: 1)
+    #expect(lines.count == 4)
+    #expect(lines[3].contains("2 errors, 1 warnings, 0 notes"))
+
+    let control = PolicyReport.report(controlFinding: true)
+    #expect(Lint.errors(in: control, root: root, only: other))
+    #expect(Lint.lines(control, root: root, only: other, overruns: [], subject: "s", exitCode: 1).count == 2)
+}
+
+@Test
+func `the changed files are the Swift files Git's status names, and those under a new directory`() {
+    let changed = Rule.Application.Lint.changed(
+        ["Sources/A.swift", "Sources/New/", "README.md", "Sources/Gone.swift"],
+        among: ["Package.swift", "README.md", "Sources/A.swift", "Sources/B.swift", "Sources/New/C.swift", "Sources/New/notes.md"]
+    )
+    #expect(changed == ["Sources/A.swift", "Sources/New/C.swift"])
 }
