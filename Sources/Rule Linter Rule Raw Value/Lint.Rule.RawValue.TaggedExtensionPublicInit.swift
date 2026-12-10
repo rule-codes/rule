@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -28,13 +29,7 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            let visitor = RawValueTaggedExtensionPublicInitVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return RawValueTaggedExtensionPublicInitVisitor.collect(in: source, severity: severity)
         }
     )
 }
@@ -76,20 +71,8 @@ private let taggedExtensionPublicInitProtocolWitnessCitations: [Swift::String: S
         "Rule hoisted-protocol witness ([API-IMPL-009] pattern; e.g., Carrier.`Protocol`)",
 ]
 
-internal final class RawValueTaggedExtensionPublicInitVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func extendsTagged(_ extendedType: TypeSyntax) -> Bool {
+internal enum RawValueTaggedExtensionPublicInitVisitor {
+    private static func extendsTagged(_ extendedType: TypeSyntax) -> Bool {
         if let identifier = extendedType.as(IdentifierTypeSyntax.self) {
             return Lint.Syntax.Identifier.unescaped(identifier.name.text) == "Tagged"
         }
@@ -99,7 +82,7 @@ internal final class RawValueTaggedExtensionPublicInitVisitor: SyntaxVisitor {
         return false
     }
 
-    private func hasPublicModifier(_ modifiers: DeclModifierListSyntax) -> Bool {
+    private static func hasPublicModifier(_ modifiers: DeclModifierListSyntax) -> Bool {
         for modifier in modifiers {
             if modifier.name.tokenKind == .keyword(.public)
                 || modifier.name.tokenKind == .keyword(.open)
@@ -110,7 +93,7 @@ internal final class RawValueTaggedExtensionPublicInitVisitor: SyntaxVisitor {
         return false
     }
 
-    private func hasExplicitNonPublicAccessModifier(_ modifiers: DeclModifierListSyntax) -> Bool {
+    private static func hasExplicitNonPublicAccessModifier(_ modifiers: DeclModifierListSyntax) -> Bool {
         for modifier in modifiers {
             switch modifier.name.tokenKind {
             case .keyword(.private), .keyword(.fileprivate), .keyword(.internal):
@@ -123,7 +106,7 @@ internal final class RawValueTaggedExtensionPublicInitVisitor: SyntaxVisitor {
         return false
     }
 
-    private func isEffectivelyPublicInit(
+    private static func isEffectivelyPublicInit(
         initModifiers: DeclModifierListSyntax,
         extensionModifiers: DeclModifierListSyntax
     ) -> Bool {
@@ -136,7 +119,7 @@ internal final class RawValueTaggedExtensionPublicInitVisitor: SyntaxVisitor {
         return hasPublicModifier(extensionModifiers)
     }
 
-    private func inheritanceLeafNames(_ clause: InheritanceClauseSyntax?) -> [Swift::String] {
+    private static func inheritanceLeafNames(_ clause: InheritanceClauseSyntax?) -> [Swift::String] {
         guard let clause else { return [] }
         var names: [Swift::String] = []
         for inherited in clause.inheritedTypes {
@@ -149,7 +132,7 @@ internal final class RawValueTaggedExtensionPublicInitVisitor: SyntaxVisitor {
         return names
     }
 
-    private func isFreeGenericTagDomainExtension(_ clause: GenericWhereClauseSyntax?) -> Swift::Bool {
+    private static func isFreeGenericTagDomainExtension(_ clause: GenericWhereClauseSyntax?) -> Swift::Bool {
         guard let clause else { return false }
         var bindsUnderlying = false
         var bindsTag = false
@@ -167,49 +150,33 @@ internal final class RawValueTaggedExtensionPublicInitVisitor: SyntaxVisitor {
         return bindsUnderlying && !bindsTag
     }
 
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard extendsTagged(node.extendedType) else {
-            return .visitChildren
-        }
-        let conformingProtocols = inheritanceLeafNames(node.inheritanceClause)
-        let isProtocolWitnessExtension = conformingProtocols.contains { proto in
-            taggedExtensionPublicInitProtocolWitnessCitations[proto] != nil
-        }
-        if isProtocolWitnessExtension {
-            return .visitChildren
-        }
-        if isFreeGenericTagDomainExtension(node.genericWhereClause) {
-            return .visitChildren
-        }
-        for member in node.memberBlock.members {
-            guard let initDecl = member.decl.as(InitializerDeclSyntax.self) else {
-                continue
+    static func collect(
+        in source: borrowing Lint.Source.Parsed,
+        severity: Diagnostic.Severity
+    ) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(ExtensionDeclSyntax.self, in: source.tree).flatMap { node -> [Diagnostic.Record] in
+            guard extendsTagged(node.extendedType) else { return [] }
+            let conformingProtocols = inheritanceLeafNames(node.inheritanceClause)
+            let isProtocolWitnessExtension = conformingProtocols.contains { proto in
+                taggedExtensionPublicInitProtocolWitnessCitations[proto] != nil
             }
-            guard
-                isEffectivelyPublicInit(
-                    initModifiers: initDecl.modifiers,
-                    extensionModifiers: node.modifiers
-                )
-            else {
-                continue
+            if isProtocolWitnessExtension || isFreeGenericTagDomainExtension(node.genericWhereClause) {
+                return []
             }
-            let location = converter.location(
-                for: initDecl.initKeyword.positionAfterSkippingLeadingTrivia
-            )
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+            return node.memberBlock.members.compactMap { member -> Diagnostic.Record? in
+                guard let initDecl = member.decl.as(InitializerDeclSyntax.self),
+                    isEffectivelyPublicInit(
+                        initModifiers: initDecl.modifiers,
+                        extensionModifiers: node.modifiers
+                    )
+                else { return nil }
+                return source.record(
+                    at: initDecl.initKeyword,
                     severity: severity,
                     identifier: "tagged extension public init",
                     message: taggedExtensionPublicInitMessage
                 )
-            )
+            }
         }
-        return .visitChildren
     }
 }
