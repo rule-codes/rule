@@ -18,23 +18,25 @@ import Source_Swift_Format
 import Thread
 
 extension Rule.Source {
-    /// The executable source-quality capability. It deliberately has no build
-    /// coordinator dependency: measuring source is independent of compiling it.
     public struct Application: Sendable {
         public let process: Rule::Rule.Source.Engine.Process
-        /// What the runner is told of the repository it lints: its class and
-        /// whether it is public. `nil` tells it nothing.
         public let standing: Rule::Rule.Repository.Standing?
 
-        /// An application whose engines run through `process`, for a caller
-        /// that stands in for the tools.
-        init(process: Rule::Rule.Source.Engine.Process, standing: Rule::Rule.Repository.Standing? = nil) {
+        public let linter: Rule::Rule.Source.Engine.Driver
+
+        init(
+            process: Rule::Rule.Source.Engine.Process,
+            standing: Rule::Rule.Repository.Standing? = nil,
+            linter: Rule::Rule.Source.Engine.Driver = Self.baked
+        ) {
             self.process = process
             self.standing = standing
+            self.linter = linter
         }
 
         public init(timeout: Swift.Duration = .seconds(300), standing: Rule::Rule.Repository.Standing? = nil) {
             self.standing = standing
+            self.linter = Self.baked
             self.process = .init { executable, arguments, directory, environment in
                 let workingDirectory: File.Path
                 do throws(File.Path.Error) {
@@ -85,16 +87,6 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Application {
-    /// Applies what `Source.Repair` can to `subject`: the rewrite `swift-format`
-    /// proposes, under the policy's repair configuration, for each file it has
-    /// a finding in under that configuration (spacing, indentation, import
-    /// order and the other correctable rules).
-    ///
-    /// A file is rewritten only when its proposed text has no finding left
-    /// under the repair configuration; any other file is left as it was and
-    /// named in the result. The rewrites are staged, measured again as one
-    /// tree, and applied as one `Source.Repair.Transaction`, which changes
-    /// every file or none.
     public func repair(
         subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
@@ -270,9 +262,6 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    /// Measures `contents`, written out under `scratch`, and reports the
-    /// result as a measurement of `subject`: the same tree with other text,
-    /// every path named where it is in the subject.
     private static func measure(
         _ contents: [Swift.String: [Swift.UInt8]],
         in scratch: File.Directory,
@@ -314,8 +303,6 @@ extension Rule.Source.Application {
         return relocated(measured, from: scratch.description, to: subject)
     }
 
-    /// `measurement`, made of a copy of `subject` under `scratch`, with every
-    /// path named under the subject's own root.
     static func relocated(
         _ measurement: Rule::Rule.Source.Measurement,
         from scratch: Swift.String,
@@ -380,8 +367,6 @@ extension Rule.Source.Application {
         )
     }
 
-    /// The files under `prefix` that `measurement` has a finding in, relative
-    /// to it.
     private static func unrepaired(
         in measurement: Rule::Rule.Source.Measurement,
         prefix: Swift.String
@@ -408,8 +393,6 @@ extension Rule.Source.Application {
         reasons.map { "\($0.code): \($0.detail)" }.joined(separator: "; ")
     }
 
-    /// The files under `root`, by path relative to it, as `Source.Repair`
-    /// reads and writes them.
     static func files(root: Swift.String) -> Rule::Rule.Source.Repair.Disk {
         @Sendable func file(_ path: Swift.String) -> Result<File, Rule::Rule.Source.Reason> {
             guard !path.isEmpty, !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else {
@@ -504,10 +487,6 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    /// Where the pinned tools are kept between packages:
-    /// `$XDG_CACHE_HOME/rule/source-tools`, else
-    /// `$HOME/.cache/rule/source-tools`, else `nil`, and each package
-    /// keeps its own.
     public static func tools(cache: Swift.String?, home: Swift.String?) -> File.Directory? {
         let kept = File.Path("rule/source-tools")
         if let cache = absolute(cache) { return File.Directory(cache / kept) }
@@ -515,8 +494,6 @@ extension Rule.Source.Application {
         return nil
     }
 
-    /// `text` as a path, when it is one and names its root: what the
-    /// platform calls absolute, `/…` on POSIX and `C:\…` on Windows.
     private static func absolute(_ text: Swift.String?) -> File.Path? {
         guard let text else { return nil }
         do throws(File.Path.Error) {
@@ -529,14 +506,6 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    /// The rules of `bundle` as the pinned swift-linter states them: for each
-    /// rule its id, the first sentence of the message it gives a finding
-    /// with, and one of its own controls that it passes; only the rules that
-    /// give findings in a file of `kind`, when one is named.
-    ///
-    /// The text is the runner's, made from the rules it lints with, so it is
-    /// the lint of `measure` and no copy of it. A runner published before it
-    /// could print them refuses the request, and that is an error here.
     public func rules(
         subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
@@ -718,11 +687,12 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    /// The Swift paths of `subject`, as it lists them, whose files say that a
-    /// program writes them (`// swift-format-ignore-file` before the first
-    /// token). swift-linter does not read them, so its measurement and its
-    /// requirement leave them out. A file that cannot be read is not counted
-    /// as generated: the linter then reads it or the measurement fails.
+    static var baked: Rule::Rule.Source.Engine.Driver {
+        .linter(bundles: Rule.Source.Bundle.bundles, generated: { Self.generated(in: $0) })
+    }
+}
+
+extension Rule.Source.Application {
     public static func generated(in subject: Rule::Rule.Source.Subject) -> Swift.Set<Swift.String> {
         var generated: Swift.Set<Swift.String> = []
         for path in subject.paths(of: .swift) {
@@ -798,7 +768,7 @@ extension Rule.Source.Application {
 
         let execution: Rule::Rule.Source.Execution
         do throws(Rule::Rule.Source.Execution.Error) {
-            execution = try .init(process: process, bundles: Rule.Source.Bundle.bundles, generated: { Self.generated(in: $0) })
+            execution = try .init(process: process, linter: linter)
         } catch {
             throw .configuration("cannot register source engines: \(error)")
         }
@@ -1012,11 +982,6 @@ extension Rule.Source.Application {
         )
     }
 
-    /// Why `preparation` can no longer back a measurement under the current
-    /// policy, or `nil` when it still can.
-    ///
-    /// The one place a preparation is judged current: measurement refuses on
-    /// it before running any engine.
     public static func staleness(
         of preparation: Rule.Source.Preparation
     ) -> Rule::Rule.Source.Reason? {
@@ -1077,11 +1042,6 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    /// What a measurement with `preparation` of a package in `bundle`
-    /// depends on besides the package's own files, as one SHA-256 digest:
-    /// the policy revision, the digests of the three tools, and the rules
-    /// of the bundle's linter profile. Two measurements of the same commit
-    /// with the same measurer give the same counts, wherever the checkout is.
     public static func measurer(
         of preparation: Rule.Source.Preparation,
         bundle: Rule.Source.Bundle

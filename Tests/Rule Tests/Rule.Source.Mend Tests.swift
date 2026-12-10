@@ -3,6 +3,7 @@ import Rule
 import Rule_Source_Policy
 import Rule_Source_Profile
 import Rule_Source_Workspace
+import Source_Linter
 import Source_Measurement
 import Source_Profile
 import Source_Repair
@@ -11,20 +12,6 @@ import Testing
 
 @testable import Rule_Source
 
-/// `Rule.Source.Application.mend` over a package on disk, with stand-ins
-/// for the linter runner and for SwiftLint.
-///
-/// The stand-in linter reports in the runner's own format. Its first rule
-/// finds `BAD` and `STUCK` in a file's text: its repair turns `BAD` into
-/// `GOOD`, and adds a space after `STUCK`, which clears nothing. A finding on
-/// a line that holds `EXCUSED` is a suppressed one. Its second rule finds a
-/// file named `Wrong.swift`, which its repair moves to `Right.swift`, and a
-/// line `TWO`, which its repair takes out into a new file `Second.swift`.
-/// A line `TRADE` is a finding of the first rule whose repair writes `OTHER`,
-/// a finding of the second rule.
-/// The stand-in SwiftLint's `--fix` turns `LOOSE` into `TIGHT`.
-/// Like the linter, the stand-in does not read a file that begins with
-/// `// swift-format-ignore-file`.
 private final class MendedRuns: Swift.Sendable {
     let count = Mutex<Swift.Int>(0)
     let corrected = Mutex<[Swift.String]>([])
@@ -97,7 +84,7 @@ private struct Mended {
     func remove() { Fixture.discard(root) }
 
     func mend(rounds: Swift.Int = 24) async throws(Rule.Error) -> Rule.Source.Repaired {
-        try await Rule.Source.Application(process: process).mend(
+        try await Rule.Source.Application(process: process, linter: linter).mend(
             subject: subject,
             bundle: .primitives,
             paths: paths,
@@ -107,31 +94,54 @@ private struct Mended {
     }
 
     var process: Rule.Source.Engine.Process {
-        .init { [self] executable, arguments, directory, _ in
-            if executable == preparation.swiftLintExecutable {
-                guard arguments.contains("--fix") else {
-                    return .init(status: 64, output: "", diagnostics: "unexpected command")
-                }
-                runs.corrected.withLock { rules in
-                    for (index, argument) in arguments.enumerated() where argument == "--only-rule" {
-                        rules.append(arguments[index + 1])
-                    }
-                }
-                for file in arguments where file.hasSuffix(".swift") {
-                    guard let bytes = Fixture.readBytesIfPresent(file) else { continue }
-                    let text = Swift.String(decoding: bytes, as: Swift.UTF8.self)
-                    guard text.contains("LOOSE") else { continue }
-                    let fixed = Fixture.replacingAll("LOOSE", with: "TIGHT", in: text)
-                    #expect(Fixture.createFile(file, contents: Swift.Array(fixed.utf8)))
-                }
-                return .init(status: 0, output: "", diagnostics: "")
+        .init { [self] executable, arguments, _, _ in
+            guard executable == preparation.swiftLintExecutable, arguments.contains("--fix") else {
+                return .init(status: 64, output: "", diagnostics: "unexpected command")
             }
-            guard executable == preparation.linterExecutable else {
-                return .init(status: 64, output: "", diagnostics: "unexpected tool")
+            runs.corrected.withLock { rules in
+                for (index, argument) in arguments.enumerated() where argument == "--only-rule" {
+                    rules.append(arguments[index + 1])
+                }
             }
-            runs.count.withLock { $0 += 1 }
-            return .init(status: 0, output: Self.report(of: directory), diagnostics: "")
+            for file in arguments where file.hasSuffix(".swift") {
+                guard let bytes = Fixture.readBytesIfPresent(file) else { continue }
+                let text = Swift.String(decoding: bytes, as: Swift.UTF8.self)
+                guard text.contains("LOOSE") else { continue }
+                let fixed = Fixture.replacingAll("LOOSE", with: "TIGHT", in: text)
+                #expect(Fixture.createFile(file, contents: Swift.Array(fixed.utf8)))
+            }
+            return .init(status: 0, output: "", diagnostics: "")
         }
+    }
+
+    var linter: Rule.Source.Engine.Driver {
+        let id = Rule.Source.Engine.ID("swift-linter")
+        return .init(
+            id: id,
+            measure: { [runs] subject, engine in
+                runs.count.withLock { $0 += 1 }
+                let generated = Rule.Source.Application.generated(in: subject)
+                do {
+                    return .linter(
+                        engine: id,
+                        subject: subject,
+                        rules: engine.rules,
+                        generated: generated,
+                        outcome: try Self.outcome(of: subject.root)
+                    )
+                } catch {
+                    return .init(
+                        engine: id,
+                        subject: subject,
+                        activeRules: engine.rules,
+                        applicableRules: [],
+                        files: subject.linted(generated: generated),
+                        verdict: .unmeasured([.init(code: "stand-in", detail: "\(error)")])
+                    )
+                }
+            },
+            repair: { _, _ in .init(edits: [], refusals: []) }
+        )
     }
 
     private static func sources(under root: Swift.String, _ relative: Swift.String = "") -> [Swift.String] {
@@ -150,43 +160,30 @@ private struct Mended {
         return found
     }
 
-    private static func quoted(_ text: Swift.String) -> Swift.String {
-        var result = "\""
-        for character in text {
-            switch character {
-            case "\"": result += "\\\""
-            case "\\": result += "\\\\"
-            case "\n": result += "\\n"
-            default: result.append(character)
-            }
-        }
-        return result + "\""
-    }
-
-    /// The runner's structured report of the package at `root`.
-    private static func report(of root: Swift.String) -> Swift.String {
-        let rules = Rule.Source.Bundle.primitives.rules.map(\.token)
+    private static func outcome(of root: Swift.String) throws -> Lint.Run.Outcome {
+        let rules = Rule.Source.Bundle.primitives.rules.map { Lint.Rule.ID($0.token) }
         let first = rules[0]
         let second = rules[1]
         let relative = sources(under: root).sorted().filter { path in
             let bytes = Fixture.readBytesIfPresent(root + "/" + path) ?? []
             return !Swift.String(decoding: bytes, as: Swift.UTF8.self).hasPrefix("// swift-format-ignore-file")
         }
-        var findings: [Swift.String] = []
-        var suppressions: [Swift.String] = []
-        var proposals: [Swift.String] = []
-        func finding(_ rule: Swift.String, _ file: Swift.String) -> Swift.String {
-            "{\"rule\":\(quoted(rule)),\"severity\":\"warning\",\"message\":\"found\",\"fileID\":\(quoted(file)),"
-                + "\"filePath\":\(quoted(file)),\"line\":1,\"column\":1}"
-        }
-        func proposal(_ rule: Swift.String, _ file: Swift.String, _ edits: [Swift.String]) -> Swift.String {
-            "{\"file\":\(quoted(file)),\"rule\":\(quoted(rule)),\"proposal\":"
-                + (edits.isEmpty
-                    ? "{\"status\":\"unchanged\"}"
-                    : "{\"status\":\"edits\",\"edits\":[\(edits.joined(separator: ","))]}") + "}"
+        var findings: [Lint.Finding] = []
+        var suppressed: [Lint.Finding] = []
+        var repairs: [Lint.Run.Repair.Proposal] = []
+        func finding(_ rule: Lint.Rule.ID, _ file: Swift.String) -> Lint.Finding {
+            .init(
+                record: .init(
+                    location: .init(fileID: file, filePath: file, line: 1, column: 1),
+                    severity: .warning,
+                    identifier: rule.underlying,
+                    message: "found"
+                )
+            )
         }
         for path in relative {
             let file = root + "/" + path
+            let located = try File.Path(file)
             let text = Swift.String(
                 decoding: Fixture.readBytesIfPresent(file) ?? [],
                 as: Swift.UTF8.self
@@ -195,12 +192,12 @@ private struct Mended {
             let marked = lines.filter { $0.contains("BAD") || $0.contains("STUCK") || $0.contains("TRADE") }
             if lines.contains("OTHER") {
                 findings.append(finding(second, file))
-                proposals.append(proposal(second, file, []))
+                repairs.append(.init(file: located, rule: second, proposal: .unchanged))
             }
             if !marked.isEmpty {
                 for line in marked {
                     if line.contains("EXCUSED") {
-                        suppressions.append(finding(first, file))
+                        suppressed.append(finding(first, file))
                     } else {
                         findings.append(finding(first, file))
                     }
@@ -214,64 +211,55 @@ private struct Mended {
                         in: Fixture.replacingAll("BAD", with: "GOOD", in: text)
                     )
                 )
-                proposals.append(
-                    proposal(first, file, ["{\"operation\":\"rewrite\",\"path\":\(quoted(path)),\"contents\":\(quoted(fixed))}"])
+                repairs.append(
+                    .init(file: located, rule: first, proposal: .edits([.rewrite(path: .init(path), contents: fixed)]))
                 )
             }
             let folder = path.split(separator: "/").dropLast().joined(separator: "/")
             if lines.contains("TWO") {
                 findings.append(finding(second, file))
                 let kept = lines.filter { $0 != "TWO" }.joined(separator: "\n")
-                proposals.append(
-                    proposal(
-                        second,
-                        file,
-                        [
-                            "{\"operation\":\"rewrite\",\"path\":\(quoted(path)),\"contents\":\(quoted(kept))}",
-                            "{\"operation\":\"create\",\"path\":\(quoted(folder + "/Second.swift")),"
-                                + "\"contents\":\"let second = 2\\n\"}",
-                        ]
+                repairs.append(
+                    .init(
+                        file: located,
+                        rule: second,
+                        proposal: .edits([
+                            .rewrite(path: .init(path), contents: kept),
+                            .create(path: .init(folder + "/Second.swift"), contents: "let second = 2\n"),
+                        ])
                     )
                 )
             } else if path.hasSuffix("/Wrong.swift") {
                 findings.append(finding(second, file))
-                proposals.append(
-                    proposal(
-                        second,
-                        file,
-                        ["{\"operation\":\"move\",\"from\":\(quoted(path)),\"to\":\(quoted(folder + "/Right.swift"))}"]
+                repairs.append(
+                    .init(
+                        file: located,
+                        rule: second,
+                        proposal: .edits([.move(from: .init(path), to: .init(folder + "/Right.swift"))])
                     )
                 )
             }
         }
-        let files = relative.map { root + "/" + $0 }
-        var observations: [Swift.String] = []
-        for file in files {
-            for rule in rules {
-                observations.append(
-                    "{\"file\":\(quoted(file)),\"rule\":\(quoted(rule)),\"applicable\":true,"
-                        + "\"coverage\":{\"status\":\"measured\"}}"
+        let files = try relative.map { try File.Path(root + "/" + $0) }
+        return .init(
+            findings: findings,
+            suppressed: suppressed,
+            files: files,
+            rules: rules,
+            observations: files.flatMap { file in
+                rules.map { .init(file: file, rule: $0, coverage: .measured, applicability: .applicable) }
+            },
+            repairs: repairs,
+            controls: rules.map {
+                .init(
+                    identity: .init("control of " + $0.underlying),
+                    rule: $0,
+                    expectation: .clean,
+                    actualFindings: 0,
+                    coverage: .measured
                 )
             }
-        }
-        let controls = rules.map {
-            "{\"identity\":\(quoted("control of " + $0)),\"rule\":\(quoted($0)),\"expectation\":{\"status\":\"clean\"},"
-                + "\"actualFindings\":0,\"coverage\":{\"status\":\"measured\"}}"
-        }
-        let names = rules.map(quoted).joined(separator: ",")
-        return "{\"schema\":2,\"files\":[\(files.map(quoted).joined(separator: ","))],"
-            + "\"activeRules\":[\(names)],\"applicableRules\":[\(files.isEmpty ? "" : names)],"
-            + "\"observations\":[\(observations.joined(separator: ","))],"
-            + "\"findings\":[\(findings.joined(separator: ","))],"
-            + "\"suppressions\":[\(suppressions.joined(separator: ","))],"
-            + "\"repairProposals\":[\(proposals.joined(separator: ","))],"
-            + "\"controls\":[\(controls.joined(separator: ","))],"
-            + "\"summary\":{\"files\":\(files.count),\"activeRules\":\(rules.count),"
-            + "\"applicableRules\":\(files.isEmpty ? 0 : rules.count),"
-            + "\"applicableObservations\":\(observations.count),\"measuredObservations\":\(observations.count),"
-            + "\"unmeasuredObservations\":0,\"findings\":\(findings.count),\"suppressions\":\(suppressions.count),"
-            + "\"repairProposals\":\(proposals.count),\"controls\":\(controls.count),\"failedControls\":0,"
-            + "\"unmeasuredControls\":0}}"
+        )
     }
 }
 

@@ -14,22 +14,11 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Execution {
-    /// The complete transitional source-measurement engine set.
-    ///
-    /// - Parameter generated: the paths, as a subject lists them, of its
-    ///   files that say they are generated; swift-linter does not read them.
     public init(
         process: Rule::Rule.Source.Engine.Process,
-        bundles: @escaping @Sendable ([Swift.String: Swift.String]) -> [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]],
-        generated: @escaping @Sendable (Rule::Rule.Source.Subject) -> Swift.Set<Swift.String>
+        linter: Rule::Rule.Source.Engine.Driver
     ) throws(Error) {
-        try self.init(
-            drivers: [
-                .swiftFormat(process: process),
-                .swiftLint(process: process),
-                .linter(bundles: bundles, generated: generated),
-            ]
-        )
+        try self.init(drivers: [.swiftFormat(process: process), .swiftLint(process: process), linter])
     }
 }
 
@@ -67,16 +56,6 @@ extension Rule.Source.Execution {
         return measurements.sorted { $0.engine.token < $1.engine.token }
     }
 
-    /// Separates an engine's measurement of the whole subject into the
-    /// governed measurement and the evidence of the control artifacts.
-    ///
-    /// Engines measure the subject as one tree — swift-linter enumerates
-    /// the package itself and refuses a partial file set — so controls are
-    /// split out of the result rather than out of the input. Everything
-    /// reported in a control artifact leaves the governed measurement; the
-    /// control's predicate findings there, if this engine owns the
-    /// predicate, are compared with the declared expectation. Its other
-    /// findings are evidence of nothing and are dropped.
     private static func split(
         _ measurement: Rule.Source.Measurement,
         of subject: Rule.Source.Subject,

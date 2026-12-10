@@ -13,16 +13,8 @@ import Source_Repair
 import Thread
 
 extension Rule.Source.Application {
-    /// The SwiftLint rules whose own correction is not applied.
-    ///
-    /// `syntactic_sugar` writes `Array<T>` as `[T]`, which names the standard library's array; in a package that
-    /// has a type of its own named `Array`, the corrected code names another type and may not build.
     static let uncorrected: Swift.Set<Swift.String> = ["syntactic_sugar"]
 
-    /// Takes `paths`, relative to `root`, out of the Git index of the checkout there.
-    ///
-    /// Git lists a file a repair moved or removed until its path leaves the index, and a lint reads the files Git
-    /// lists. The working tree is not touched, and a path the index does not hold is passed over.
     public func unlist(
         // swift-linter:disable:next raw concept
         // REASON: paths inside the repository as Git lists them, handed to Git as they are; looked at Path and File.Path, which add a parse that can fail.
@@ -42,29 +34,6 @@ extension Rule.Source.Application {
         }
     }
 
-    /// Applies the repairs the linter's rules propose for `subject`, and then
-    /// SwiftLint's own corrections.
-    ///
-    /// The package's files, `paths` relative to its root, are copied to a
-    /// directory of the package's name under the temporary directory and
-    /// repaired there. The copy is not under `.source`: rules pass over a
-    /// file whose path has a hidden directory, and the copy must lint as the
-    /// package does. The linter is run on the copy;
-    /// each file and rule that has a finding and a proposed edit gets that
-    /// edit, one edit for a file in a round, and the linter is run again. An
-    /// edit stays only when the rule then has fewer findings in the files the
-    /// edit touched, and no other rule has more there, so that a repair does
-    /// not trade its finding for another rule's; any other edit is taken
-    /// back and named in the result.
-    /// A file where a finding of the rule is suppressed keeps that rule's
-    /// findings: a person excused them. The rounds end when nothing is
-    /// proposed, when a state repeats, or after `rounds`. SwiftLint then
-    /// corrects the copy with `--fix`, for the rules of the policy but
-    /// those in `uncorrected`.
-    ///
-    /// What differs between the copy and the package is applied to the
-    /// package as one `Source.Repair.Transaction`, which changes every file
-    /// or none. Only `.swift` files are rewritten, made, moved or removed.
     public func mend(
         subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
@@ -103,7 +72,7 @@ extension Rule.Source.Application {
         )
         let execution: Rule::Rule.Source.Execution
         do throws(Rule::Rule.Source.Execution.Error) {
-            execution = try .init(drivers: [.linter(bundles: Rule.Source.Bundle.bundles, generated: { Self.generated(in: $0) })])
+            execution = try .init(drivers: [self.linter])
         } catch {
             throw .configuration("cannot register the swift-linter engine: \(error)")
         }
@@ -375,8 +344,6 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    /// One proposal applied to the staged copy, until the next measurement
-    /// says whether it stays.
     private struct Edit {
         let rule: Rule::Rule.Source.Check.ID
         let file: Swift.String
@@ -407,8 +374,6 @@ extension Rule.Source.Application {
         return digest(Swift.Array(text.utf8))
     }
 
-    /// Writes `contents` at `path` of the staged copy, or removes the file
-    /// there when it is `nil`.
     private static func stage(
         _ contents: [Swift.UInt8]?,
         at path: Swift.String,
@@ -427,10 +392,6 @@ extension Rule.Source.Application {
         }
     }
 
-    /// What `edits` do to `state`, by path: the new text, or `nil` for a file
-    /// that goes. An edit that names a file outside the package or one that
-    /// is not Swift source, rewrites or moves a file that is not there, or
-    /// lands on a file that is, has no changes and a reason.
     static func changes(
         of edits: [Rule::Rule.Source.Repair.Evidence.Edit],
         prefix: Swift.String,
@@ -450,9 +411,6 @@ extension Rule.Source.Application {
             else { return nil }
             return relative
         }
-        /// Whether a file can land at `path`: no file is there, also when letter case is ignored, and no other
-        /// file of the same target has its name, which one module cannot hold twice. Files an earlier repair of
-        /// the round moved or made count (rule-codes/coder had two files moved to one name in one round).
         func free(_ path: Swift.String) -> Swift.Bool {
             guard current(path) == nil else { return false }
             let folded = path.lowercased().split(separator: "/")
