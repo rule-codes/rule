@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -101,13 +102,20 @@ extension Lint.Rule {
             guard !foundationImportIsPackageManifest(source.file.name.path) else {
                 return []
             }
-            let visitor = FoundationImportVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return Lint.Syntax.collect(
+                ImportDeclSyntax.self,
+                in: source.tree,
+                where: { node in
+                    foundationImportIsFoundationModule(node.path.trimmedDescription)
+                }
+            ).map { node in
+                source.record(
+                    at: node.path.positionAfterSkippingLeadingTrivia,
+                    severity: severity,
+                    identifier: "foundation import",
+                    message: foundationImportMessage
+                )
+            }
         }
     )
 }
@@ -159,42 +167,6 @@ internal let foundationImportMessage: Swift::String =
     + "opt into, never the main target; foundation-extensions' `Foundation "
     + "Extensions` target is the one exception. (`[PRIM-FOUND-001]` is the Layer-1 "
     + "specialization of this rule; it is not a primitives-only rule.)"
-
-internal final class FoundationImportVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-        let pathText = node.path.trimmedDescription
-        guard foundationImportIsFoundationModule(pathText) else {
-            return .visitChildren
-        }
-        let location = converter.location(for: node.path.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "foundation import",
-                message: foundationImportMessage
-            )
-        )
-        return .visitChildren
-    }
-}
 
 private let foundationModuleFamily: Swift::Set<Swift::String> = [
     "Foundation",
