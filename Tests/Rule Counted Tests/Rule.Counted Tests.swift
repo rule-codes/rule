@@ -638,4 +638,18 @@ struct `Rule.Counted Tests` {
         #expect(decided == ["!(canImport(SwiftUI))": true, "(canImport(SwiftUI))": false])
         #expect(Rule.Counted.Platform.absent(declarations, decided: decided) == ["Kit.view()"])
     }
+
+    @Test
+    func `the warnings of a typecheck decide the platform conditions`() {
+        let conditions = ["(os(Linux))", "(canImport(SwiftUI))"]
+        let file = Rule.Counted.Platform.warnings(conditions, module: "Kit")
+        #expect(file.contains("#if (os(Linux))\n#warning(\"platform\\t0\\ttrue\\tKit\")\n#else\n"))
+        let output = """
+            Platform.swift:2:10: warning: platform\t0\ttrue\tKit
+               |          `- warning: platform\t0\ttrue\tKit
+            Platform.swift:9:10: warning: platform\t1\tfalse\tKit
+            """
+        let decided = Rule.Counted.Platform.decided(output, conditions: conditions, module: "Kit")
+        #expect(decided == ["(os(Linux))": true, "(canImport(SwiftUI))": false])
+    }
 }

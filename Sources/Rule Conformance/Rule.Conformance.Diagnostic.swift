@@ -1,0 +1,65 @@
+public import Rule
+
+extension Rule.Conformance {
+    public struct Diagnostic: Sendable, Hashable {
+        public let file: Swift.String
+        public let line: Swift.Int
+        public let error: Swift.Bool
+        public let message: Swift.String
+
+        public init(file: Swift.String, line: Swift.Int, error: Swift.Bool, message: Swift.String) {
+            self.file = file
+            self.line = line
+            self.error = error
+            self.message = message
+        }
+    }
+}
+
+extension Rule.Conformance.Diagnostic {
+    public static func all(in output: Swift.String) -> [Self] {
+        var seen: Swift.Set<Self> = []
+        var found: [Self] = []
+        for line in plain(output).split(separator: "\n") {
+            for (marker, error) in [(": error: ", true), (": warning: ", false)] {
+                guard let range = line.firstRange(of: marker) else { continue }
+                let place = line[..<range.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
+                guard place.count >= 3, let number = Swift.Int(place[place.count - 2]), Swift.Int(place[place.count - 1]) != nil else { continue }
+                let file = place.dropLast(2).joined(separator: ":").trimmingPrefix(while: \.isWhitespace)
+                let diagnostic = Self(file: Swift.String(file), line: number, error: error, message: Swift.String(line[range.upperBound...]))
+                if seen.insert(diagnostic).inserted { found.append(diagnostic) }
+            }
+        }
+        return found
+    }
+
+    static func plain(_ text: Swift.String) -> Swift.String {
+        guard text.contains("\u{1B}") else { return text }
+        var result = ""
+        var escaping = false
+        for character in text {
+            if escaping {
+                if character.isLetter { escaping = false }
+                continue
+            }
+            if character == "\u{1B}" {
+                escaping = true
+                continue
+            }
+            result.append(character)
+        }
+        return result
+    }
+
+    public func refuses(_ conformance: Rule.Conformance.Name) -> Swift.Bool {
+        message.contains("conform to the '\(conformance.spelled)' protocol") || message.contains("conform to '\(conformance.spelled)'")
+            || message.contains("conform to protocol '\(conformance.spelled)'")
+    }
+
+    public var sendableSubject: Swift.String? {
+        guard let range = message.firstRange(of: "'Sendable'-conforming ") else { return nil }
+        let rest = message[range.upperBound...].drop { $0 != "'" }.dropFirst()
+        guard let end = rest.firstIndex(of: "'") else { return nil }
+        return Swift.String(rest[..<end])
+    }
+}

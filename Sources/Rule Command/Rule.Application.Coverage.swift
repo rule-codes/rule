@@ -1,0 +1,220 @@
+public import Command
+import Console
+import File_System
+import JSON
+import Process
+public import Rule
+import Rule_Counted
+import Rule_Coverage
+
+extension Rule.Application {
+    public struct Coverage: Sendable, Command::Command.`Protocol` {
+        public var build: Swift.String
+        public var json: Swift.Bool
+
+        public init(build: Swift.String = ".build", json: Swift.Bool = false) {
+            self.build = build
+            self.json = json
+        }
+    }
+}
+
+extension Rule.Application.Coverage {
+    public static var configuration: Command::Command.Configuration {
+        .init(
+            name: "coverage",
+            abstract: "Say which functions of the package's library targets its tests executed.",
+            discussion: """
+                Run it in a package directory. It runs `swift test --enable-code-coverage` in a debug build and \
+                reads the export of llvm-cov that SwiftPM writes (rule-codes/Issues#134). For each library target \
+                it prints every function with a coverage record, its file and line, and how often the tests ran \
+                it; a function with no record is not shown (a protocol requirement, a stored property, code the \
+                compiler did not emit). A public declaration under `#if os(...)` or `#if canImport(...)` whose \
+                condition does not hold where it runs does not exist there: it is printed as an exception, absent \
+                on this platform, and asked of the compiler with `swiftc -typecheck`. The state is green when every \
+                function with a record ran, red when one never ran, or when the tests gave no record while the \
+                libraries declare public functions, and excepted when they declare none. --json prints instead one \
+                JSON object per function (target, function, file, line, count, state executed or never executed), \
+                one per declaration absent on this platform (target, declaration, state absent), and last the \
+                package's state with its totals. The exit status is 0 when green or excepted, 1 when red, and 2 \
+                when it could not run.
+                """
+        )
+    }
+
+    public static var schema: Command::Command.Schema.Definition<Self> {
+        .init {
+            Command::Command.Option(
+                \.build,
+                name: .long(.literal("build")),
+                placeholder: "directory",
+                help: .init(abstract: "The build directory (default: .build).")
+            )
+            Command::Command.Flag(
+                \.json,
+                name: .long(.literal("json")),
+                help: .init(abstract: "Print one JSON object per function, per absent declaration, and for the package.")
+            )
+        }
+    }
+
+    public mutating func run() async throws(Rule::Rule.Error) {
+        let code: Swift.Int32
+        do throws(Rule::Rule.Error) {
+            code = try await measured()
+        } catch {
+            Console.Output.error("rule codes coverage: \(error)\n")
+            code = 2
+        }
+        Process.Exit.normal(code)
+    }
+
+    private func measured() async throws(Rule::Rule.Error) -> Swift.Int32 {
+        let root: Swift.String
+        do throws(File.System.Canonical.Error) {
+            root = "\(try File.System.Canonical.resolve("."))"
+        } catch {
+            throw .filesystem("cannot resolve the current directory: \(error)")
+        }
+        let manifest = Rule::Rule.Counted.Manifest(
+            try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
+        )
+        guard let package = manifest.name else { throw .configuration("Package.swift names no package") }
+        let libraries = manifest.libraries
+        var declarations: [Swift.String: [Rule::Rule.Counted.Declaration]] = [:]
+        for library in libraries {
+            for file in try Rule.Application.Allocations.swiftFiles(under: library.path) {
+                let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
+                declarations[library.target, default: []] += Rule::Rule.Counted.declarations(in: text)
+            }
+        }
+        let declared = declarations.values.joined().count { $0.kind != .enumCase && !$0.stored }
+        let absent = try await Self.absent(declarations, scratch: "\(build)/coverage")
+        let located = try await Rule.Application.Sweep.Lint.run([
+            "swift", "test", "--show-codecov-path", "--scratch-path", build,
+        ])
+        let path = located.out.split(separator: "\n").last.map(Swift.String.init) ?? ""
+        if !path.isEmpty { Rule.Application.Sweep.remove(path) }
+        let test = try await Rule.Application.Sweep.Lint.run([
+            "swift", "test", "--enable-code-coverage", "--scratch-path", build,
+        ])
+        var functions: [Rule::Rule.Coverage.Function]?
+        var lines: [Swift.String: (count: Swift.Int, covered: Swift.Int)] = [:]
+        if !path.isEmpty, File(try Rule.Application.Compose.path(path)).stat.isFile {
+            let export = Rule::Rule.Coverage.Export(try Self.parse(path))
+            let directories = try libraries.map { library throws(Rule::Rule.Error) in
+                (target: library.target, directory: "\(root)/\(library.path)")
+            }
+            var read = export.functions(root: root, libraries: directories)
+            lines = export.lines(root: root, libraries: directories)
+            let names = try await Self.demangle(read.map(\.mangled))
+            for index in read.indices { read[index].name = names[read[index].mangled] ?? read[index].mangled }
+            functions = read
+        }
+        var state = Rule::Rule.Coverage.State(functions: functions, declared: declared)
+        if test.code != 0, state == .green { state = .red }
+        let never = functions?.count { $0.count == 0 } ?? 0
+        for library in libraries {
+            let own = functions?.filter { $0.target == library.target } ?? []
+            let gone = absent[library.target] ?? []
+            if json {
+                for function in own {
+                    print(
+                        JSON.object([
+                            ("target", .string(function.target)), ("function", .string(function.name)), ("file", .string(function.file)),
+                            ("line", .number(function.line)), ("count", .number(function.count)),
+                            ("state", .string(function.count > 0 ? "executed" : "never executed")),
+                        ]).serialize()
+                    )
+                }
+                for declaration in gone {
+                    print(
+                        JSON.object([("target", .string(library.target)), ("declaration", .string(declaration)), ("state", .string("absent"))])
+                            .serialize()
+                    )
+                }
+            } else {
+                let line = lines[library.target] ?? (0, 0)
+                print(
+                    "\(library.target): \(own.count { $0.count > 0 }) of \(own.count) functions executed, \(line.covered) of \(line.count) lines; \(gone.count) public declarations not on this platform"
+                )
+                for function in own where function.count == 0 {
+                    print("    never executed\t\(function.name)\t\(function.file):\(function.line)")
+                }
+                for declaration in gone { print("    absent\t\(declaration)") }
+            }
+        }
+        let total = functions?.count ?? 0
+        let covered = lines.values.reduce(0) { $0 + $1.covered }
+        let count = lines.values.reduce(0) { $0 + $1.count }
+        let excused = absent.values.joined().count
+        if test.code != 0 {
+            Console.Output.error(
+                functions == nil ? "the tests gave no coverage record (swift test ended with \(test.code))\n" : "the tests failed (swift test ended with \(test.code))\n"
+            )
+            for line in (test.err + "\n" + test.out).split(separator: "\n").suffix(20) { Console.Output.error(line + "\n") }
+        }
+        if json {
+            print(
+                JSON.object([
+                    ("package", .string(package)), ("state", .string(state.spelled)), ("functions", .number(total)),
+                    ("executed", .number(total - never)), ("never executed", .number(never)), ("absent", .number(excused)),
+                    ("lines", .number(count)), ("lines executed", .number(covered)), ("tests passed", .bool(test.code == 0)),
+                ]).serialize()
+            )
+        } else {
+            switch state {
+            case .green:
+                print("green: \(total) functions, every one executed; \(covered) of \(count) lines; \(excused) public declarations are not on this platform")
+
+            case .excepted:
+                print("excepted: \(package) declares no function")
+
+            case .red:
+                print("red: \(never) of \(total) functions never executed; \(covered) of \(count) lines\(test.code != 0 ? "; the tests failed" : "")")
+            }
+        }
+        return state == .red ? 1 : 0
+    }
+
+    static func absent(
+        _ declarations: [Swift.String: [Rule::Rule.Counted.Declaration]],
+        scratch: Swift.String
+    ) async throws(Rule::Rule.Error) -> [Swift.String: [Swift.String]] {
+        let conditions = Swift.Array(Swift.Set(declarations.values.joined().compactMap(\.condition))).sorted()
+        guard !conditions.isEmpty else { return [:] }
+        try Rule.Application.Allocations.create(scratch)
+        let file = "\(scratch)/Platform.swift"
+        try Rule.Application.Rename.write(
+            Rule::Rule.Counted.Platform.warnings(conditions, module: "coverage"),
+            to: Rule.Application.Compose.path(file)
+        )
+        let typed = try await Rule.Application.Sweep.Lint.run(["swiftc", "-typecheck", file])
+        let decided = Rule::Rule.Counted.Platform.decided(typed.out + typed.err, conditions: conditions, module: "coverage")
+        guard decided.count == conditions.count else {
+            throw .process("swiftc -typecheck did not decide the platform conditions: \(typed.err.prefix(400))")
+        }
+        return declarations.mapValues { Rule::Rule.Counted.Platform.absent($0, decided: decided).sorted() }.filter { !$0.value.isEmpty }
+    }
+
+    static func parse(_ path: Swift.String) throws(Rule::Rule.Error) -> JSON {
+        let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))
+        do throws(JSON.Error) {
+            return try JSON.parse(text)
+        } catch {
+            throw .filesystem("cannot read the coverage export \(path): \(error)")
+        }
+    }
+
+    static func demangle(_ mangled: [Swift.String]) async throws(Rule::Rule.Error) -> [Swift.String: Swift.String] {
+        var names: [Swift.String: Swift.String] = [:]
+        var start = 0
+        while start < mangled.count {
+            let chunk = Swift.Array(mangled[start..<Swift.min(start + 200, mangled.count)])
+            start += chunk.count
+            let output = try await Rule.Application.Sweep.Lint.run(["swift", "demangle", "--simplified"] + chunk)
+            names.merge(Rule::Rule.Coverage.Export.demangled(output.out)) { first, _ in first }
+        }
+        return names
+    }
+}

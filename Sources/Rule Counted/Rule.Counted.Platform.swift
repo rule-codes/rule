@@ -1,19 +1,12 @@
 public import Rule
 
 extension Rule.Counted {
-    /// The platform conditions public declarations are declared under, put to the compiler where the count runs.
-    ///
-    /// Whether `canImport(SwiftUI)` holds cannot be read from source: the compiler that builds the counted suite
-    /// says so. A test in the suite's target prints each condition's answer, and a declaration whose every
-    /// condition is false does not exist on this platform, so it is no public call the count misses.
     public enum Platform {}
 }
 
 extension Rule.Counted.Platform {
     public static let marker = "platform"
 
-    /// The file that prints, for each of `conditions` by its place in the list, whether it holds: a line
-    /// `platform<TAB>place<TAB>true|false<TAB>module`.
     public static func probe(_ conditions: [Swift.String], module: Swift.String) -> Swift.String {
         var lines = [
             "#if (os(macOS) || os(Linux)) && !DEBUG",
@@ -36,8 +29,18 @@ extension Rule.Counted.Platform {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// What the probe of `conditions` for `module` printed in `output`: each condition it answered, and whether
-    /// it holds.
+    public static func warnings(_ conditions: [Swift.String], module: Swift.String) -> Swift.String {
+        var lines: [Swift.String] = []
+        for (place, condition) in conditions.enumerated() {
+            lines.append("#if \(condition)")
+            lines.append("#warning(\"\(marker)\\t\(place)\\ttrue\\t\(module)\")")
+            lines.append("#else")
+            lines.append("#warning(\"\(marker)\\t\(place)\\tfalse\\t\(module)\")")
+            lines.append("#endif")
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
     public static func decided(_ output: Swift.String, conditions: [Swift.String], module: Swift.String) -> [Swift.String: Swift.Bool] {
         var decided: [Swift.String: Swift.Bool] = [:]
         for line in Rule.Counted.Outcome.plain(output).split(separator: "\n") {
@@ -51,9 +54,6 @@ extension Rule.Counted.Platform {
         return decided
     }
 
-    /// The declarations of `declarations`, as spelled, that do not exist here: each one's every declaration is
-    /// under a condition `decided` says is false. One declared a second time under a condition that holds, or
-    /// under none, or under one with no answer, exists.
     public static func absent(_ declarations: [Rule.Counted.Declaration], decided: [Swift.String: Swift.Bool]) -> Swift.Set<Swift.String> {
         var absent: Swift.Set<Swift.String> = []
         var present: Swift.Set<Swift.String> = []

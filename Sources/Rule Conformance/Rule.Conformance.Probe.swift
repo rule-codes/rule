@@ -1,0 +1,54 @@
+public import Rule
+
+extension Rule.Conformance {
+    public struct Probe: Sendable {
+        public let text: Swift.String
+        public let lines: [Swift.Int: Question]
+
+        public init(imports: [Swift.String], questions: [Question]) {
+            var text: [Swift.String] = imports.sorted().map { "import \($0)" }
+            text += [
+                "",
+                "func ask<T: Swift.Sendable & ~Swift.Copyable & ~Swift.Escapable>(sendable: T.Type) {}",
+                "func ask<T: Swift.Equatable & ~Swift.Copyable & ~Swift.Escapable>(equatable: T.Type) {}",
+                "func ask<T: Swift.Hashable & ~Swift.Copyable & ~Swift.Escapable>(hashable: T.Type) {}",
+                "",
+                "func probe() {",
+            ]
+            var lines: [Swift.Int: Question] = [:]
+            for question in questions {
+                let call = "    ask(\(question.conformance.label): \(question.type).self)"
+                if let condition = question.subject.condition {
+                    text.append("    #if \(condition)")
+                    text.append(call)
+                    lines[text.count] = question
+                    text.append("    #else")
+                    text.append("    #warning(\"\(Self.absent)\")")
+                    lines[text.count] = question
+                    text.append("    #endif")
+                } else {
+                    text.append(call)
+                    lines[text.count] = question
+                }
+            }
+            text.append("}")
+            self.text = text.joined(separator: "\n") + "\n"
+            self.lines = lines
+        }
+    }
+}
+
+extension Rule.Conformance.Name {
+    var label: Swift.String {
+        switch self {
+        case .sendable: "sendable"
+        case .equatable: "equatable"
+        case .hashable: "hashable"
+        }
+    }
+}
+
+extension Rule.Conformance.Probe {
+
+    public static let absent = "absent on this platform"
+}

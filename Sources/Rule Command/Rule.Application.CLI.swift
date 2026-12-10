@@ -10,6 +10,8 @@ extension Rule.Application {
         case rename(Rule::Rule.Application.Rename)
         case retire(Rule::Rule.Application.Retire)
         case allocations(Rule::Rule.Application.Allocations)
+        case coverage(Rule::Rule.Application.Coverage)
+        case conformances(Rule::Rule.Application.Conformances)
         case hops(Rule::Rule.Application.Hops)
         case sweep(Rule::Rule.Application.Sweep)
         case fork(Rule::Rule.Application.Fork)
@@ -71,6 +73,18 @@ extension Rule.Application.CLI {
                     map: Self.allocations
                 )
                 Command::Command.Subcommand.Case(
+                    "coverage",
+                    help: .init(abstract: "Say which functions of the package's library targets its tests executed."),
+                    initial: { .init() },
+                    map: Self.coverage
+                )
+                Command::Command.Subcommand.Case(
+                    "conformances",
+                    help: .init(abstract: "Say which of Sendable, Equatable and Hashable hold for the package's public value types."),
+                    initial: { .init() },
+                    map: Self.conformances
+                )
+                Command::Command.Subcommand.Case(
                     "hops",
                     help: .init(abstract: "Say which Swift functions of a release build can change executor or start a task."),
                     initial: { .init() },
@@ -121,6 +135,14 @@ extension Rule.Application.CLI {
         case .allocations(var command):
             try await command.run()
             self = .allocations(command)
+
+        case .coverage(var command):
+            try await command.run()
+            self = .coverage(command)
+
+        case .conformances(var command):
+            try await command.run()
+            self = .conformances(command)
 
         case .hops(var command):
             try await command.run()

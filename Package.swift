@@ -443,6 +443,37 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Rule Conformance",
+            dependencies: [
+                .target(name: "Rule"),
+                .target(name: "Rule Counted"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Conformance Tests",
+            dependencies: [
+                .target(name: "Rule Conformance"),
+                .target(name: "Rule"),
+            ]
+        ),
+        .target(
+            name: "Rule Coverage",
+            dependencies: [
+                .target(name: "Rule"),
+                .product(name: "JSON", package: "json"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Coverage Tests",
+            dependencies: [
+                .target(name: "Rule Coverage"),
+                .target(name: "Rule"),
+                .product(name: "JSON", package: "json"),
+            ]
+        ),
+        .target(
             name: "Rule Rename",
             dependencies: [
                 .product(name: "Cardinal", package: "cardinal"),
@@ -491,7 +522,9 @@ let package = Package(
                 .target(name: "Rule CI Canon"),
                 .target(name: "Rule CI Validation"),
                 .target(name: "Rule Composition"),
+                .target(name: "Rule Conformance"),
                 .target(name: "Rule Counted"),
+                .target(name: "Rule Coverage"),
                 .target(name: "Rule Fork"),
                 .target(name: "Rule GitHub"),
                 .target(name: "Rule"),
