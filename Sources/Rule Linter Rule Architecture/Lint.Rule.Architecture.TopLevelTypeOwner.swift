@@ -158,13 +158,11 @@ private func architectureTopLevelTypeOwnerAllows(
     guard isProtocol else { return false }
     for suffix in ["ing", "able"] where key.text.hasSuffix(suffix) {
         let stem = key.text.dropLast(suffix.count)
-        if stem.count >= 3, owner.text.hasPrefix(stem) { return true }
+        if owner.text == stem || (stem.count >= 3 && owner.text.hasPrefix(stem)) { return true }
     }
     return false
 }
 
-/// The names of `type` from the outermost in, without backticks: `Initialization.Protocol` for
-/// ``Initialization.`Protocol` ``; `nil` when `type` is not a plain path of names.
 private func architectureTopLevelTypeOwnerPath(of type: TypeSyntax) -> [Swift::String]? {
     var path: [Swift::String] = []
     var current: TypeSyntax? = type
@@ -182,8 +180,6 @@ private func architectureTopLevelTypeOwnerPath(of type: TypeSyntax) -> [Swift::S
     return path
 }
 
-/// Whether `type`, the value of a typealias, is the package's own type: `typealias DNS = DomainNameSystem` in the
-/// package named for `DomainNameSystem` re-exports its own path.
 private func architectureTopLevelTypeOwnerReexportsOwnPath(
     _ type: TypeSyntax,
     package: Swift::String
@@ -192,8 +188,6 @@ private func architectureTopLevelTypeOwnerReexportsOwnPath(
     return Package.Concept(type: path) == manifestConcept(of: Package.Name(_unchecked: package))
 }
 
-/// Whether `type`, the value of a typealias, is the nested `Protocol` of the package's own type: a typealias of it
-/// names a protocol, and is judged as the protocol it names (`typealias Initiable = Initialization.Protocol`).
 private func architectureTopLevelTypeOwnerNamesOwnProtocol(
     _ type: TypeSyntax,
     package: Swift::String

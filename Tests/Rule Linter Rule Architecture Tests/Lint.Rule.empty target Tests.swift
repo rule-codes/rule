@@ -211,6 +211,21 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
     }
 
     @Test
+    func `a two-letter owner's own able protocol is owned, and a two-letter prefix is not`() {
+        let eu = Rule.Repository.Coordinate(name: "eu", kind: .composition)
+        let file = "/workspace/eu/Sources/EU/EU.swift"
+        let rule = Lint.Rule.`top level type owner`(in: eu)
+        let source = "public enum EU { public protocol `Protocol` {} }\npublic typealias EUable = EU.`Protocol`"
+        #expect(rule.observe(Lint.Source.parsed(from: source, file: file), .warning).findings.isEmpty)
+        for outcome in rule.outcomes() {
+            #expect(outcome.holds, "\(eu.name): \(outcome)")
+        }
+        let europe = Lint.Rule.`top level type owner`(in: .init(name: "europe", kind: .composition))
+        let prefix = Lint.Source.parsed(from: "public protocol Euable {}", file: "/workspace/europe/Sources/Europe/Euable.swift")
+        #expect(europe.observe(prefix, .warning).findings.count == 1)
+    }
+
+    @Test
     func `a top-level typealias at another package's path is found, and one of the package's own type is not`() {
         let space = Rule.Repository.Coordinate(name: "space", kind: .composition)
         let file = "/workspace/space/Sources/Space/Space.swift"
