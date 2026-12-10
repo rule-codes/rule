@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -59,12 +60,21 @@ internal final class ThrowsDoCatchTypedThrowVisitor: SyntaxVisitor {
     override func visit(_ node: DoStmtSyntax) -> SyntaxVisitorContinueKind {
         if node.throwsClause != nil { return .visitChildren }
         guard !node.catchClauses.isEmpty else { return .visitChildren }
-        let throwFinder = ThrowsDoCatchThrowFinder(viewMode: .sourceAccurate)
-        throwFinder.walk(node.body)
-        guard throwFinder.found else { return .visitChildren }
-        let tryFinder = ThrowsDoCatchTypedThrowTryFinder(viewMode: .sourceAccurate)
-        tryFinder.walk(node.body)
-        guard !tryFinder.found else { return .visitChildren }
+        guard
+            Lint.Syntax.contains(
+                ThrowStmtSyntax.self,
+                in: node.body,
+                skipping: { $0.is(DoStmtSyntax.self) || $0.is(ClosureExprSyntax.self) }
+            )
+        else { return .visitChildren }
+        guard
+            !Lint.Syntax.contains(
+                TryExprSyntax.self,
+                in: node.body,
+                skipping: { $0.is(DoStmtSyntax.self) || $0.is(ClosureExprSyntax.self) },
+                where: { $0.questionOrExclamationMark == nil }
+            )
+        else { return .visitChildren }
         let location = converter.location(for: node.doKeyword.positionAfterSkippingLeadingTrivia)
         matches.append(
             Diagnostic.Record(

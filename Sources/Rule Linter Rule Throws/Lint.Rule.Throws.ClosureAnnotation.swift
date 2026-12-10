@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -243,12 +244,18 @@ internal final class ThrowsClosureAnnotationVisitor: SyntaxVisitor {
         if !throwsClosureCalleeTakesTypedThrows(node) {
             return .visitChildren
         }
-        let finder = ThrowsClosureTryFinder(viewMode: .sourceAccurate)
-        for statement in node.statements {
-            finder.walk(statement)
-            if finder.found { break }
+        let hasTry = node.statements.contains { statement in
+            Lint.Syntax.contains(
+                TryExprSyntax.self,
+                in: statement,
+                skipping: { $0.is(ClosureExprSyntax.self) },
+                where: {
+                    $0.questionOrExclamationMark == nil
+                        && !throwsClosureTryIsInsideMaterializingDoCatch(Syntax($0))
+                }
+            )
         }
-        guard finder.found else { return .visitChildren }
+        guard hasTry else { return .visitChildren }
         let position: AbsolutePosition =
             if let signature = node.signature {
                 signature.positionAfterSkippingLeadingTrivia

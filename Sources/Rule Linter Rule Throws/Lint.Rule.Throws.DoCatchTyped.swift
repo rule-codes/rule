@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -126,9 +127,14 @@ internal final class ThrowsDoCatchTypedVisitor: SyntaxVisitor {
 internal func throwsDoCatchIsReported(_ node: DoStmtSyntax, typed: Swift::Set<Swift::String>) -> Swift::Bool {
     if node.throwsClause != nil { return false }
     guard !node.catchClauses.isEmpty else { return false }
-    let finder = ThrowsDoCatchTryFinder(viewMode: .sourceAccurate)
-    finder.walk(node.body)
-    guard finder.found else { return false }
+    guard
+        Lint.Syntax.contains(
+            TryExprSyntax.self,
+            in: node.body,
+            skipping: { $0.is(DoStmtSyntax.self) || $0.is(ClosureExprSyntax.self) },
+            where: { $0.questionOrExclamationMark == nil }
+        )
+    else { return false }
     guard node.catchClauses.allSatisfy({ $0.catchItems.isEmpty }) else { return false }
     let reader = ThrowsDoCatchErrorReader(viewMode: .sourceAccurate)
     for clause in node.catchClauses { reader.walk(clause.body) }
