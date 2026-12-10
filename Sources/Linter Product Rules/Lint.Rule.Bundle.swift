@@ -33,6 +33,11 @@ extension Lint.Rule.Bundle {
             .enable(.`stored task`),
             .enable(.`concurrent requirement`),
             .enable(.`capital type name`),
+            .enable(.`ui test target`),
+            .enable(.`contract shadow`),
+            .enable(.`string catalog`),
+            .enable(.`preconcurrency import`),
+            .enable(.`xcode package reference`),
         ]
         + seams + adapters + sql + features + views).`skipping deprecated`
 
@@ -66,6 +71,10 @@ extension Lint.Rule.Bundle {
         .enable(.`grdb import`),
         .enable(.`fetch call`),
         .enable(.`database closure type`),
+        .enable(.`schema migration`),
+        .enable(.`statement import`),
+        .enable(.`test support sql`),
+        .enable(.`write result`),
     ]
 
     static let features: [Lint.Rule.Configuration] = [
@@ -78,6 +87,7 @@ extension Lint.Rule.Bundle {
         .enable(.`state library`),
         .enable(.`device check`),
         .enable(.`method sugar`),
+        .enable(.`feature suite isolation`),
     ]
 
     static let views: [Lint.Rule.Configuration] = [

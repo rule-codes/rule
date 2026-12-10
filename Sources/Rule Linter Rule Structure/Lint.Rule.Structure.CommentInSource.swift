@@ -27,6 +27,14 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "comment in source the invariant of nonisolated unsafe",
+                source: "// WHY: Written once, before any task starts.\nnonisolated(unsafe) var table: [Int] = []\n"
+                    + "// Read on the main thread only.\n// SAFETY: the main thread writes it.\n"
+                    + "nonisolated(unsafe) let cache = Cache()",
+                path: "Sources/Structure Core/Value.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "comment in source why marker",
                 source: "// WHY: Routine narration.\nstruct Value {}",
                 path: "Sources/Structure Core/Value.swift",
@@ -148,14 +156,14 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
     }
 
     override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
-        scan(token.leadingTrivia, from: token.position)
-        scan(token.trailingTrivia, from: token.endPositionBeforeTrailingTrivia)
+        scan(token.leadingTrivia, from: token.position, invariant: structureCommentInSourceOpensUnsafe(token))
+        scan(token.trailingTrivia, from: token.endPositionBeforeTrailingTrivia, invariant: false)
         return .visitChildren
     }
 
-    private func scan(_ trivia: Trivia, from start: AbsolutePosition) {
+    private func scan(_ trivia: Trivia, from start: AbsolutePosition, invariant: Swift::Bool) {
         var position = start
-        let admitted = structureCommentInSourceAdmittedIndices(trivia)
+        let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant)
         for (index, piece) in trivia.enumerated() {
             defer { position = position.advanced(by: piece.sourceLength.utf8Length) }
             guard !admitted.contains(index) else { continue }
@@ -187,14 +195,14 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
 internal final class StructureCommentInSourceRewriter: SyntaxRewriter {
     override func visit(_ token: TokenSyntax) -> TokenSyntax {
         token
-            .with(\.leadingTrivia, stripped(token.leadingTrivia, leading: true))
-            .with(\.trailingTrivia, stripped(token.trailingTrivia, leading: false))
+            .with(\.leadingTrivia, stripped(token.leadingTrivia, leading: true, invariant: structureCommentInSourceOpensUnsafe(token)))
+            .with(\.trailingTrivia, stripped(token.trailingTrivia, leading: false, invariant: false))
     }
 
-    private func stripped(_ trivia: Trivia, leading: Swift::Bool) -> Trivia {
+    private func stripped(_ trivia: Trivia, leading: Swift::Bool, invariant: Swift::Bool) -> Trivia {
         var pieces: [TriviaPiece] = []
         var skipNewline = false
-        let admitted = structureCommentInSourceAdmittedIndices(trivia)
+        let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant)
         for (index, piece) in trivia.enumerated() {
             if skipNewline {
                 skipNewline = false
@@ -228,8 +236,6 @@ internal let structureCommentInSourceMarkers: [Swift::String] = [
     "SAFETY:", "TRACKING:", "WHEN TO REMOVE:", "REMOVE-WHEN:",
 ]
 
-/// The directive prefixes of the engines the source gate runs: swift-linter's own, and swift-format's and SwiftLint's,
-/// whose rules the gate also enforces and which those engines read from a line comment.
 internal let structureCommentInSourceDirectivePrefixes: [Swift::String] = [
     "// swift-linter:", "// swift-format-ignore", "// swiftlint:",
 ]
@@ -244,9 +250,9 @@ internal func structureCommentInSourceIsMarker(_ text: Swift::String) -> Swift::
     return structureCommentInSourceMarkers.contains { body.hasPrefix($0) }
 }
 
-internal func structureCommentInSourceAdmittedIndices(_ trivia: Trivia) -> Swift::Set<Swift::Int> {
+internal func structureCommentInSourceAdmittedIndices(_ trivia: Trivia, invariant: Swift::Bool = false) -> Swift::Set<Swift::Int> {
     let pieces = Array(trivia)
-    var admitted: Swift::Set<Swift::Int> = []
+    var admitted: Swift::Set<Swift::Int> = invariant ? structureCommentInSourceInvariantBlock(pieces) : []
     for (index, piece) in pieces.enumerated() {
         switch piece {
         case .lineComment(let text):
@@ -300,4 +306,47 @@ extension TriviaPiece {
         default: false
         }
     }
+}
+
+internal func structureCommentInSourceOpensUnsafe(_ token: TokenSyntax) -> Swift::Bool {
+    var node = Syntax(token)
+    while let parent = node.parent, parent.firstToken(viewMode: .sourceAccurate)?.id == token.id {
+        node = parent
+        let modifiers =
+            node.as(VariableDeclSyntax.self)?.modifiers ?? node.as(FunctionDeclSyntax.self)?.modifiers
+            ?? node.as(ClassDeclSyntax.self)?.modifiers ?? node.as(StructDeclSyntax.self)?.modifiers
+        if let modifiers,
+            modifiers.contains(where: { $0.name.tokenKind == .keyword(.nonisolated) && $0.detail?.detail.text == "unsafe" })
+        {
+            return true
+        }
+    }
+    return false
+}
+
+internal func structureCommentInSourceInvariantBlock(_ pieces: [TriviaPiece]) -> Swift::Set<Swift::Int> {
+    var block: Swift::Set<Swift::Int> = []
+    var marked = false
+    var cursor = pieces.count - 1
+    while cursor >= 0, pieces[cursor].isSpaceOrTab { cursor -= 1 }
+    guard cursor >= 0 else { return [] }
+    switch pieces[cursor] {
+    case .newlines(1), .carriageReturnLineFeeds(1): cursor -= 1
+    default: return []
+    }
+    while cursor >= 0 {
+        while cursor >= 0, pieces[cursor].isSpaceOrTab { cursor -= 1 }
+        guard cursor >= 0, case .lineComment(let text) = pieces[cursor] else { break }
+        let body = text.dropFirst(2).drop { $0 == " " || $0 == "\t" }
+        if body.hasPrefix("SAFETY:") || body.hasPrefix("WHY:") { marked = true }
+        block.insert(cursor)
+        cursor -= 1
+        while cursor >= 0, pieces[cursor].isSpaceOrTab { cursor -= 1 }
+        guard cursor >= 0 else { break }
+        switch pieces[cursor] {
+        case .newlines(1), .carriageReturnLineFeeds(1): cursor -= 1
+        default: cursor = -1
+        }
+    }
+    return marked ? block : []
 }

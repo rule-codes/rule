@@ -1,0 +1,104 @@
+public import Lint
+internal import Linter_Rule_Scope
+internal import SwiftSyntax
+
+extension Lint.Rule {
+    public static let `fleet word` = Lint.Rule(
+        id: "fleet word",
+        default: .warning,
+        controls: [
+            .init(
+                id: "fleet word replaced words",
+                source: "extension Deque {\n  public mutating func pushBack(_ element: Element) {}\n"
+                    + "  public func reserveCapacity(_ count: Int) {}\n"
+                    + "  public func render(prettyPrinted: Bool) {}\n}\nenum Verdict { case allow, deny }",
+                path: "Sources/Deque/Deque+push.swift",
+                expectation: .findings(5)
+            ),
+            .init(
+                id: "fleet word the fleet's words",
+                source: "extension Deque {\n  public mutating func push(_ element: Element, to position: Position) {}\n"
+                    + "  public mutating func reserve(minimum count: Cardinal) {}\n"
+                    + "  func render(layout: Layout, quiet: Bool) {}\n}\nenum Verdict { case allowed, forbidden }",
+                path: "Sources/Deque/Deque+push.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "fleet word in tests",
+                source: "func pushBack() {}",
+                path: "Tests/Deque Tests/Deque Tests.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            guard !Lint.Scope.Target.isTest(source.path) else {
+                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
+            }
+            let visitor = FleetWordVisitor(viewMode: .sourceAccurate)
+            visitor.walk(source.tree)
+            return Lint.Rule.Observation(
+                findings: visitor.found.map { found in
+                    Lint.Scope.record(
+                        at: found.node,
+                        in: source,
+                        severity: severity,
+                        identifier: "fleet word",
+                        message: "[fleet word] [I10]: one thing has one word across the fleet (`rule codes words`). "
+                            + "\(found.word.meaning): \(found.word.word). `\(found.name)` is the word it replaces; "
+                            + "rename it."
+                    )
+                },
+                coverage: .measured
+            )
+        }
+    )
+}
+
+private final class FleetWordVisitor: SyntaxVisitor {
+    var found: [(node: Syntax, name: Swift::String, word: Lint.Word)] = []
+
+    private static let members = index(\.members)
+    private static let labels = index(\.labels)
+    private static let cases = index(\.cases)
+    private static let types = index(\.types)
+
+    private static func index(_ names: KeyPath<Lint.Word, [Swift::String]>) -> [Swift::String: Lint.Word] {
+        var index: [Swift::String: Lint.Word] = [:]
+        for word in Lint.Word.fleet {
+            for name in word[keyPath: names] { index[name] = word }
+        }
+        return index
+    }
+
+    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        let name = node.name.text
+        if let word = Self.members[name] { found.append((Syntax(node.name), name, word)) }
+        let isPublic = node.modifiers.contains { $0.name.tokenKind == .keyword(.public) || $0.name.tokenKind == .keyword(.open) }
+        for parameter in node.signature.parameterClause.parameters {
+            let label = parameter.firstName.text
+            if let word = Self.labels[label] {
+                found.append((Syntax(parameter.firstName), label, word))
+            } else if isPublic, label != "_", let word = Self.types[parameter.type.trimmedDescription] {
+                found.append((Syntax(parameter), "\(label): \(parameter.type.trimmedDescription)", word))
+            }
+        }
+        return .visitChildren
+    }
+
+    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+        for binding in node.bindings {
+            guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                let word = Self.members[name]
+            else { continue }
+            found.append((Syntax(binding.pattern), name, word))
+        }
+        return .visitChildren
+    }
+
+    override func visit(_ node: EnumCaseElementSyntax) -> SyntaxVisitorContinueKind {
+        let name = node.name.text
+        if let word = Self.cases[name] { found.append((Syntax(node.name), name, word)) }
+        return .visitChildren
+    }
+}

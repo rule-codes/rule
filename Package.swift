@@ -518,6 +518,8 @@ let package = Package(
         .target(
             name: "Rule Command",
             dependencies: [
+                .target(name: "Rule Linter Rule Naming"),
+                .product(name: "Lint", package: "lint"),
                 .product(name: "GitHub", package: "github"),
                 .target(name: "Rule CI Canon"),
                 .target(name: "Rule CI Validation"),
@@ -1085,6 +1087,7 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Product",
         dependencies: [
+            .product(name: "File System", package: "file-system"),
             .target(name: "Rule Linter Rule Adapter"),
             .target(name: "Rule Linter Rule Manifest"),
             .target(name: "Rule Linter Rule Seam"),
@@ -1154,6 +1157,7 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Linter Standards Rules",
         dependencies: [
+            .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Linter Rule Rules"),
             .target(name: "Rule Linter Rule Naming"),

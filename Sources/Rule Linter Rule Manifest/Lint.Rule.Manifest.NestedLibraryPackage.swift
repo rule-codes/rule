@@ -50,7 +50,7 @@ extension Lint.Rule {
     )
 }
 
-internal func manifestPackageRecord(
+package func manifestPackageRecord(
     _ source: borrowing Lint.Source.Parsed,
     severity: Diagnostic.Severity,
     identifier: Swift::String,

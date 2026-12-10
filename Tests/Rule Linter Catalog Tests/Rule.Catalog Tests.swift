@@ -18,7 +18,6 @@ extension Rule.Catalog {
 }
 
 extension Rule.Catalog.Test {
-    /// One package of each kind, as it states its class in its own metadata.
     static let layers: [Swift::String: Rule.Kind] = [
         "rule-codes/byte": .atom,
         "rule-codes/lint": .atom,
@@ -29,7 +28,6 @@ extension Rule.Catalog.Test {
 
     static let repositories: [Swift::String] = layers.keys.sorted()
 
-    /// The bundle `repository` is linted with, as the runner bakes it for that repository.
     static func bundle(for repository: Swift::String) -> [Lint.Rule.Configuration] {
         let slug = GitHub.Repository.Slug(repository)
         let coordinate = slug.flatMap { Rule.Repository.Coordinate($0, kind: layers[repository]) }
@@ -40,13 +38,10 @@ extension Rule.Catalog.Test {
         }
     }
 
-    /// The rules that state nothing here, because no control of theirs gives a finding: they read a package on disk
-    /// and carry only a control with nothing to read.
     static let unstated: Swift::Set<Swift::String> = [
-        "conflicting dependency url", "target import edge", "unnamed product trait",
+        "unnamed product trait"
     ]
 
-    /// The rules of swift-linter-rules that carry no control expecting a clean result, and so no example.
     static let unexampled: Swift::Set<Swift::String> = [
         "malformed suppression directive", "redundant refinement", "unchecked sendable categorization",
         "unchecked sendable noncopyable",
@@ -235,11 +230,11 @@ extension Rule.Catalog.Test.`Edge Case` {
 
     @Test
     func `a rule with no control that gives a finding says so and is listed by its example's kind`() {
-        let entry = Rule.Catalog.Test.entry("target import edge")
+        let entry = Rule.Catalog.Test.entry("unnamed product trait")
         #expect(entry?.statement == nil)
         #expect(entry?.kinds == [.manifest])
         let lines = Rule.Catalog(Rule.Catalog.Test.bundle(for: "rule-codes/byte")).lines()
-        let head = lines.firstIndex { $0.hasPrefix("target import edge (") }
+        let head = lines.firstIndex { $0.hasPrefix("unnamed product trait (") }
         #expect(head.map { lines[$0 + 2].hasPrefix("  rule: not stated") } == true)
     }
 

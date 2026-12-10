@@ -100,17 +100,12 @@ extension Lint.Rule {
 
 @usableFromInline
 internal let manifestPathDependencyMessage: Swift::String =
-    "[path dependency] [PACKAGE-PATH-DEPENDENCY]: a package dependency must be "
-    + "declared by URL, never by `path:`; local checkouts are provided by the "
-    + "workspace, not by the manifest. Two exceptions: the nested test manifest, "
-    + "`Tests/Package.swift`, reaching its parent as `.package(path: \"..\")`; and a "
-    + "leaf, a manifest whose parent folder holds a `Package.swift`, naming that parent "
-    + "as `.package(name: \"<the parent's package name>\", path: \"..\")`; a film leaf, "
-    + "a leaf named `<parent>-film`, may also name its sibling app leaf as "
-    + "`.package(name: \"<parent>-app\", path: \"../<parent>-app\")`."
+    "[path dependency] [PACKAGE-PATH-DEPENDENCY]: a package dependency is declared by URL, or by path in one of "
+    + "three forms: the nested test manifest `Tests/Package.swift` naming its parent as `.package(path: \"..\")`; "
+    + "a leaf naming its parent as `.package(name: \"<the parent's package name>\", path: \"..\")`; and a film "
+    + "leaf `<parent>-film` naming its sibling app leaf as `.package(name: \"<parent>-app\", path: "
+    + "\"../<parent>-app\")`. Local checkouts are provided by the workspace, not by the manifest."
 
-/// The sibling a film leaf may name, `<parent>-app`, when the manifest is a leaf whose package is named
-/// `<parent>-film` after its parent's package; `nil` for any other manifest.
 internal func manifestFilmSiblingName(tree: SourceFileSyntax, parentPackageName: Swift::String?) -> Swift::String? {
     guard let parentPackageName else { return nil }
     let visitor = ManifestPackageNameVisitor(viewMode: .sourceAccurate)

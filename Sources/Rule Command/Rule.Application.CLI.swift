@@ -15,6 +15,7 @@ extension Rule.Application {
         case hops(Rule::Rule.Application.Hops)
         case sweep(Rule::Rule.Application.Sweep)
         case fork(Rule::Rule.Application.Fork)
+        case words(Rule::Rule.Application.Words)
     }
 }
 
@@ -102,6 +103,12 @@ extension Rule.Application.CLI {
                     initial: { .oracle(.init()) },
                     map: Self.fork
                 )
+                Command::Command.Subcommand.Case(
+                    "words",
+                    help: .init(abstract: "Print the fleet's fixed words and the names each one replaces."),
+                    initial: { .init() },
+                    map: Self.words
+                )
             }
         }
     }
@@ -155,6 +162,10 @@ extension Rule.Application.CLI {
         case .fork(var command):
             try await command.run()
             self = .fork(command)
+
+        case .words(var command):
+            try await command.run()
+            self = .words(command)
         }
     }
 }

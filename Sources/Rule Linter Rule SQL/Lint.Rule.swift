@@ -172,3 +172,53 @@ extension Lint.Rule {
         )
     }
 }
+
+extension Lint.Rule {
+    public static let `statement import` = Lint.Rule(
+        id: "statement import",
+        default: .warning,
+        controls: [
+            .init(
+                id: "statement import missing",
+                source: "import Census\nextension Census.Store {\n"
+                    + "  func pending() async throws -> [Letter] { try await database.read { db in try Letter.pending.fetchAll(db) } }\n}",
+                path: "Sources/Census Store/Store+pending.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "statement import present",
+                source: "import Census_SQL\nimport SQLite\nextension Census.Store {\n"
+                    + "  func pending() async throws -> [Letter] { try await database.read { db in try Letter.pending.fetchAll(db) } }\n}",
+                path: "Sources/Census Store/Store+pending.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            let directories = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true).dropLast()
+            let exempt = directories.first.map { Lint.SQL.Edge.exempt.contains(Swift::String($0)) } ?? false
+            guard !exempt, !Lint.Scope.Target.isTest(source.path),
+                !Lint.Scope.Target.named(source.path, suffix: " Schema"), !Lint.SQL.Edge.imports(source.tree)
+            else {
+                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
+            }
+            let visitor = Lint.SQL.Edge.Visitor()
+            visitor.walk(source.tree)
+            return Lint.Rule.Observation(
+                findings: visitor.executions.map { call in
+                    Lint.Scope.record(
+                        at: call,
+                        in: source,
+                        severity: severity,
+                        identifier: "statement import",
+                        message: "[statement import] [Q7]: a file that runs a statement imports the package that "
+                            + "names it, so `sql edge` judges where it runs. `\(Lint.SQL.Edge.spelling(of: call))` "
+                            + "runs one in a file that imports no SQL module; import the target that names the "
+                            + "statement."
+                    )
+                },
+                coverage: .measured
+            )
+        }
+    )
+}

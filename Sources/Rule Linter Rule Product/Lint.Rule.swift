@@ -1035,3 +1035,42 @@ extension Lint.Rule {
         }
     )
 }
+
+extension Lint.Rule {
+    public static let `preconcurrency import` = Lint.Rule(
+        id: "preconcurrency import",
+        default: .warning,
+        controls: [
+            .init(
+                id: "preconcurrency import in a product",
+                source: "@preconcurrency import AVFoundation\nimport Census",
+                path: "Sources/Census Camera/Camera.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "preconcurrency import plain imports",
+                source: "import AVFoundation\nimport Census",
+                path: "Sources/Census Camera/Camera.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            source.tree.statements.compactMap { item -> Diagnostic.Record? in
+                guard let declaration = item.item.as(ImportDeclSyntax.self),
+                    let attribute = declaration.attributes.first(where: {
+                        $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "preconcurrency"
+                    })
+                else { return nil }
+                return Lint.Scope.record(
+                    at: attribute,
+                    in: source,
+                    severity: severity,
+                    identifier: "preconcurrency import",
+                    message: "[preconcurrency import]: a product imports every module as it is, never with "
+                        + "`@preconcurrency`. `\(declaration.path.trimmedDescription)` is imported so; isolate what "
+                        + "is not `Sendable` in the adapter named for the framework, and state its isolation."
+                )
+            }
+        }
+    )
+}

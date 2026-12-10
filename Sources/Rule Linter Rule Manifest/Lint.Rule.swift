@@ -8,12 +8,6 @@ internal import SwiftParser
 package import SwiftSyntax
 
 extension Lint.Rule {
-    /// I7: in a package with a primary target, a target outside the primary target's closure takes a product from a
-    /// package the closure does not reach only under a trait condition, one trait per such target, named for the
-    /// peer when the target is glue to one package. A macro's declarations, its macro target and its implementation
-    /// share one trait. A target is glue to its one peer only when no other such target takes that peer. While rule-codes/toolchain-issues#1 is open, a target meets the rule by gating its source with
-    /// that trait and keeping its product dependency unconditional (`trait conditional product dependency`). Not judged here: that a trait of a target that is glue to
-    /// several packages, or to none, is named for the target's role.
     public static let `untraited partial dependency` = Lint.Rule(
         id: "untraited partial dependency",
         default: .warning,
@@ -141,8 +135,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// I4, first half: a library's root package has a regular target whose name claims the concept the package's
-    /// name claims, and a library product of that name.
     public static let `no primary target` = Lint.Rule(
         id: "no primary target",
         default: .warning,
@@ -231,8 +223,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// I4, second half: a library product that is not the primary product is named `<Primary> <Role>`. Asked only
-    /// where a primary product exists.
     public static let `product name` = Lint.Rule(
         id: "product name",
         default: .warning,
@@ -312,11 +302,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// A regular target named `<X> Primitive`, `<X> Core`, `<X> Shared`, `<X> Protocol` or `<X> Namespace` is a stratum
-    /// when `<X>` claims the concept of the package, of another of its targets, or of a public type or typealias the
-    /// package declares. A stratum is a position in a stack, not a role, and is never a target: it folds into the
-    /// target it is a stratum of, also when a product exposes it. A macro's implementation target folds into its
-    /// macro target.
     public static let `stratum target` = Lint.Rule(
         id: "stratum target",
         default: .warning,
@@ -520,8 +505,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// The rule for a repository that is public (`public`) or not: one that rule.codes' public inventory does not
-    /// hold holds no licence file, and the rule reads nothing there (rule-codes/rule#47).
     public static func `commercial license`(public published: Swift::Bool) -> Lint.Rule {
         guard !published else { return .`commercial license` }
         return Lint.Rule.`commercial license`.unpublished(control: "commercial license private repository")
@@ -598,10 +581,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// While rule-codes/toolchain-issues#1 is open, no `.product(...)` target dependency carries
-    /// `condition: .when(traits: [...])`: SwiftPM cannot resolve a package the graph reaches with two trait sets when a
-    /// trait gates a dependency. A trait still gates its target's source with `#if`. Removed, and the conditions may
-    /// come back, when rule-codes/toolchain-issues#1 is fixed.
     public static let `trait conditional product dependency` = Lint.Rule(
         id: "trait conditional product dependency",
         default: .warning,
@@ -736,8 +715,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// The observation of a rule that reads one package manifest's graph: inapplicable outside a manifest, and
-    /// unmeasured where the graph meets a shape it cannot read. `findings` gives each finding's position and message.
     package static func manifestGraphObservation(
         _ source: borrowing Lint.Source.Parsed,
         severity: Diagnostic.Severity,
@@ -780,6 +757,23 @@ extension Lint.Rule {
         default: .warning,
         controls: [
             .init(
+                id: "target import edge an undeclared import",
+                source: """
+                    import PackageDescription
+
+                    let package = Package(
+                        name: "Fixture",
+                        targets: [.target(name: "Fixture Core"), .target(name: "Fixture", dependencies: ["Fixture Core"])]
+                    )
+                    """,
+                path: "Package.swift",
+                expectation: .findings(1),
+                files: [
+                    "Sources/Fixture/Fixture.swift": "import Fixture_Core\nimport Fixture_Other",
+                    "Sources/Fixture Core/Core.swift": "import Foundation",
+                ]
+            ),
+            .init(
                 id: "target import edge absent materialized sources",
                 source: """
                     import PackageDescription
@@ -791,7 +785,7 @@ extension Lint.Rule {
                     """,
                 path: "/Controls/TargetImportEdge/Package.swift",
                 expectation: .clean
-            )
+            ),
         ],
         observe: Lint.Rule.measured { source, severity in
             packageTargetImportEdgeFindings(source: source, severity: severity)
@@ -834,9 +828,10 @@ package func packageTargetImportEdgeFindings(
     guard runPath == "Package.swift" || runPath.hasSuffix("/Package.swift") else { return [] }
 
     let filePath = source.file.name.path
-    guard filePath.hasSuffix("/Package.swift") else { return [] }
-    let root = Swift::String(filePath.dropLast("/Package.swift".count))
-    guard Lint.Scope.File.isDirectory(root) else { return [] }
+    let root = filePath.hasSuffix("/Package.swift") ? Swift::String(filePath.dropLast("/Package.swift".count)) : ""
+    guard !root.isEmpty, Lint.Scope.File.isDirectory(root) else {
+        return packageTargetImportEdgeIndexFindings(source: source, severity: severity)
+    }
 
     let visitor = PackageTargetImportEdgeManifestVisitor()
     visitor.walk(source.tree)
@@ -960,11 +955,7 @@ package func packageTargetImportEdgeFindings(
                     ),
                     severity: severity,
                     identifier: "target import edge",
-                    message: "[target import edge]: \(relative):\(line): target "
-                        + "'\(target.name)' imports '\(module)' without a declared "
-                        + "dependency edge ([TARGET-IMPORT-EDGE]: transitive-build "
-                        + "riding is a scheduling race; declare the target/product "
-                        + "dependency)"
+                    message: packageTargetImportEdgeMessage(relative: relative, line: line, target: target.name, module: module)
                 )
             )
         }
@@ -973,9 +964,6 @@ package func packageTargetImportEdgeFindings(
 }
 
 extension Lint.Rule {
-    /// This rule for a repository that is not public: such a repository grants no licence, so it holds no licence
-    /// file and the rule reads nothing there (rule-codes/rule#47). Its id, severity, suppression and repair are its
-    /// own; its one control is the private repository with no licence file.
     internal func unpublished(control: Lint.Rule.Control.ID) -> Lint.Rule {
         Lint.Rule(
             id: id,
@@ -1000,8 +988,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// The rule for a repository that is public (`public`) or not: one that rule.codes' public inventory does not
-    /// hold holds no licence file, and the rule reads nothing there (rule-codes/rule#47).
     public static func `agpl license`(public published: Swift::Bool) -> Lint.Rule {
         guard !published else { return .`agpl license` }
         return Lint.Rule.`agpl license`.unpublished(control: "agpl license private repository")
@@ -1130,7 +1116,7 @@ extension Lint.Rule {
     )
 }
 
-internal func manifestIsRootPackageManifest(_ path: Swift::String) -> Swift::Bool {
+package func manifestIsRootPackageManifest(_ path: Swift::String) -> Swift::Bool {
     path.split(separator: "/").filter { $0 != "." } == ["Package.swift"]
 }
 
@@ -1332,12 +1318,6 @@ internal func manifestCanonicalSettingsTailRewrite(_ text: Swift::String) -> Swi
     return nil
 }
 
-/// The first setting of `tail` that the canonical tail drops and that the package's code may need: anything but an
-/// upcoming feature, strict memory safety or the treatment of warnings. A `.define` that a source reads under `#if`
-/// decides which declarations exist, so taking it away can remove a conformance that only another package uses
-/// (rule-codes/tagged lost `AtomicRepresentable` so). An experimental feature admits syntax the code may use, so
-/// taking it away breaks the build (rule-codes/memory lost `RawLayout` so); which targets need it is not the
-/// repair's to decide.
 internal func manifestCanonicalSettingsTailDropped(_ tail: Swift::String) -> Swift::String? {
     let canonical = manifestCanonicalSettingsTailNormalized(manifestCanonicalSettingsTail) ?? ""
     let harmless = [".enableUpcomingFeature(", ".strictMemorySafety(", ".treatAllWarnings("]
@@ -1354,12 +1334,6 @@ internal func manifestCanonicalSettingsTailDropped(_ tail: Swift::String) -> Swi
 }
 
 extension Lint.Rule {
-    /// I6: a library package holds library targets and their tests, plus only a C target named `… Shims`, a dynamic
-    /// library product where the mechanism needs one, and an executable target as a test fixture that no product
-    /// vends. A library package is one with a primary product, a library named for the package. A product's leaf, a
-    /// package that names its root by `path: ".."`, is not a library package: its server or command is its
-    /// purpose. Not judged here: whether the README gives the reason for a dynamic product, and whether a `… Shims`
-    /// target holds logic.
     public static let `target kind` = Lint.Rule(
         id: "target kind",
         default: .warning,
@@ -1449,8 +1423,6 @@ internal let manifestTargetKindStatement: Swift::String =
     + "`… Shims` with no logic, a dynamic library product where the mechanism needs one, and an executable target "
     + "as a test fixture that no product vends."
 
-/// The findings of `target kind` in `graph`, a library package. `headers` tells whether a target's folder on disk
-/// holds an `include` folder.
 internal func manifestTargetKindFindings(
     _ graph: Manifest.Graph,
     headers: (Manifest.Graph.Target) -> Swift::Bool
@@ -1489,8 +1461,6 @@ internal func manifestTargetKindFindings(
 }
 
 extension Lint.Rule {
-    /// I5: `<Thing> Test Support` depends on its own package's targets and on other packages' Test Support products
-    /// only, and only test targets depend on a Test Support target or product.
     public static let `test support dependency` = Lint.Rule(
         id: "test support dependency",
         default: .warning,
@@ -1593,12 +1563,6 @@ internal func manifestTestSupportDependencyFindings(
 }
 
 extension Lint.Rule {
-    /// I7, the consumer's half: each consumer names the traits it uses. A product whose target's source is wholly
-    /// inside `#if <Trait>` is an empty module without that trait, so a manifest that takes the product names the
-    /// trait where it declares the package. The dependency is read from its sibling checkout `../<identity>` or,
-    /// failing that, from `.build/checkouts/<identity>`: every dependency is the head of `main`, and a resolved copy
-    /// can be days behind it. A local dependency is read from its `path:`. A dependency that is not on disk is not
-    /// judged.
     public static let `unnamed product trait` = Lint.Rule(
         id: "unnamed product trait",
         default: .warning,
@@ -1624,9 +1588,6 @@ extension Lint.Rule {
     )
 }
 
-/// The traits of the package at `checkout` that gate every file of `target` there: the identifiers every gated file's
-/// `#if` names, kept when the package declares them as traits. Empty when a file has content outside an `#if`, when
-/// the target has no content, or when the folder cannot be read.
 internal func manifestTargetTraitGate(
     of target: Manifest.Graph.Target,
     in graph: Manifest.Graph,
@@ -1691,10 +1652,6 @@ internal func manifestUnnamedProductTraitFindings(
 }
 
 extension Lint.Rule {
-    /// A `.package(...)` dependency that no target uses: no target's `.product(..., package:)` and no plugin names it.
-    /// SwiftPM still reads it in every consumer's graph, and when it asks for a trait that gates a dependency a
-    /// consumer can stop resolving (rule-codes/toolchain-issues#51). A nested package (a leaf), which nothing depends
-    /// on, may declare a package only to unify its traits (rule-codes/toolchain-issues#1), and is not judged.
     public static let `unused package dependency` = Lint.Rule(
         id: "unused package dependency",
         default: .warning,
@@ -1768,8 +1725,6 @@ internal func manifestUnusedPackageDependencyFindings(
     }
 }
 
-/// The folder that holds the manifest `source`: its absolute root, or the working directory when the linter reads it
-/// as `./Package.swift`.
 internal func manifestPackageRoot(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
     if let root = Lint.Scope.File.root(of: source) { return root }
     let file = Swift::String(source.file.name.path.map { $0 == "\\" ? "/" : $0 })
@@ -1866,6 +1821,193 @@ extension Lint.Rule {
                 },
                 coverage: .measured
             )
+        }
+    )
+}
+
+package func packageTargetImportEdgeMessage(
+    relative: Swift::String,
+    line: Swift::Int,
+    target: Swift::String,
+    module: Swift::String
+) -> Swift::String {
+    "[target import edge] [TARGET-IMPORT-EDGE]: a target imports only the modules its declared dependencies give; "
+        + "riding on another target's build is a scheduling race. Here: \(relative):\(line): target "
+        + "'\(target)' imports '\(module)'. Fix: declare the target or product dependency."
+}
+
+package func packageTargetImportEdgeIndexFindings(
+    source: borrowing Lint.Source.Parsed,
+    severity: Diagnostic.Severity
+) -> [Diagnostic.Record] {
+    let visitor = PackageTargetImportEdgeManifestVisitor()
+    visitor.walk(source.tree)
+    let manifest = visitor.manifest
+    guard manifest.pathDependencies.isEmpty, manifest.urlDependencies.isEmpty else { return [] }
+    var records: [Diagnostic.Record] = []
+    for target in manifest.targets {
+        let base = (target.kind == .testTarget ? "Tests/" : "Sources/") + target.name + "/"
+        var allowed: Swift::Set<Swift::String> = [packageTargetImportEdgeNormalize(target.name)]
+        for dependency in target.dependencies {
+            switch dependency {
+            case .target(let name), .product(let name), .byName(let name):
+                allowed.insert(packageTargetImportEdgeNormalize(name))
+            }
+        }
+        for path in source.index.imports.keys.sorted() where path.hasPrefix(base) {
+            for site in source.index.imports[path] ?? [] {
+                let module = site.module
+                guard !allowed.contains(module), !packageTargetImportEdgeToolchainModules.contains(module),
+                    !module.hasPrefix("_")
+                else { continue }
+                let location = source.converter.location(for: target.namePosition)
+                records.append(
+                    Diagnostic.Record(
+                        location: Source.Location(
+                            fileID: source.file.name.id,
+                            filePath: source.file.name.path,
+                            line: Text.Line.Number(UInt(location.line)),
+                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                        ),
+                        severity: severity,
+                        identifier: "target import edge",
+                        message: packageTargetImportEdgeMessage(
+                            relative: path,
+                            line: Swift::Int(site.line.underlying),
+                            target: target.name,
+                            module: module
+                        )
+                    )
+                )
+            }
+        }
+    }
+    return records
+}
+
+extension Lint.Rule {
+    public static let `package cycle` = Lint.Rule(
+        id: "package cycle",
+        default: .warning,
+        controls: [
+            .init(
+                id: "package cycle a package that names itself",
+                source: "let package = Package(name: \"buffer\", dependencies: ["
+                    + ".package(url: \"https://github.com/rule-codes/buffer\", branch: \"main\")])",
+                path: "Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "package cycle a dependency that is not checked out",
+                source: "let package = Package(name: \"buffer\", dependencies: ["
+                    + ".package(url: \"https://github.com/rule-codes/memory\", branch: \"main\")])",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            let root = Lint.Scope.File.root(of: source)
+            return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "package cycle") { graph in
+                guard manifestIsRootPackageManifest(source.path.underlying), let name = graph.name?.lowercased() else {
+                    return nil
+                }
+                let identity = root.flatMap { $0.split(separator: "/").last.map { Swift::String($0).lowercased() } }
+                let own = Swift::Set([name] + (identity.map { [$0] } ?? []))
+                return graph.dependencies.compactMap { dependency in
+                    let back: Swift::Bool
+                    if own.contains(dependency.identity) {
+                        back = true
+                    } else if let root {
+                        let places = [root + "/.build/checkouts/", root + "/../"]
+                        let other = places.lazy.compactMap { ManifestPackageSources.graph(root: $0 + dependency.identity) }.first
+                        back = other?.dependencies.contains { own.contains($0.identity) || own.contains($0.name ?? "") } ?? false
+                    } else {
+                        back = false
+                    }
+                    guard back else { return nil }
+                    return (
+                        dependency.position,
+                        "[package cycle] [I9]: no two packages depend on each other, through a trait or through tests "
+                            + "either. `\(name)` depends on `\(dependency.identity)`, which depends on `\(name)`; one "
+                            + "package holds the glue, or the shared part moves down into a third."
+                    )
+                }
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+    public static let `standard name` = Lint.Rule(
+        id: "standard name",
+        default: .warning,
+        controls: [
+            .init(
+                id: "standard name another spelling",
+                source: "let package = Package(name: \"swift-rfc-3986\", targets: [.target(name: \"RFC 3986\")])",
+                path: "Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "standard name body and number",
+                source: "let package = Package(name: \"ietf-rfc-3986\", targets: [.target(name: \"IETF RFC 3986\")])",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "standard name") { graph in
+                guard manifestIsRootPackageManifest(source.path.underlying), let name = graph.name,
+                    let position = graph.namePosition
+                else { return nil }
+                let lowercase = name.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
+                let spelled = Swift::String(name.map { $0 == "-" ? " " : $0 })
+                let primary = graph.targets.contains { $0.kind == .regular && $0.name.lowercased() == spelled }
+                guard !lowercase || !primary else { return [] }
+                return [
+                    (
+                        position,
+                        "[standard name]: a standards package is named for its standard's body and number, "
+                            + "`{body}-{identifier}` in lowercase words, and its primary target is the same words in "
+                            + "the standard's spelling. `\(name)` has no target `\(spelled.uppercased())` in the "
+                            + "standard's spelling; name the package and its primary target for the document."
+                    )
+                ]
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+    public static let `ui test target` = Lint.Rule(
+        id: "ui test target",
+        default: .warning,
+        controls: [
+            .init(
+                id: "ui test target declared",
+                source: "let package = Package(name: \"census-app\", targets: [.testTarget(name: \"Census UI Tests\")])",
+                path: "census-app/Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "ui test target feature tests",
+                source: "let package = Package(name: \"census\", targets: [.testTarget(name: \"Census Feature Tests\")])",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "ui test target") { graph in
+                graph.targets.filter { $0.kind == .test && ($0.name == "UI Tests" || $0.name.hasSuffix(" UI Tests")) }
+                    .map { target in
+                        (
+                            target.position,
+                            "[ui test target] [X1]: a product has no `… UI Tests` target; what a person does on "
+                                + "screen is tested on the feature the screen sends to. Fold `\(target.name)` into "
+                                + "the feature's tests."
+                        )
+                    }
+            }
         }
     )
 }
