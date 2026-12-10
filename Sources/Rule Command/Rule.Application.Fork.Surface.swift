@@ -10,7 +10,7 @@ import Rule_Composition
 import Rule_Fork
 
 extension Rule.Application.Fork {
-    public struct Surface: Sendable, Command::Command.`Protocol` {
+    @frozen public struct Surface: Sendable, Command::Command.`Protocol` {
         public var directories: [Swift.String]
         public var work: Swift.String
         public var output: Swift.String
@@ -39,8 +39,8 @@ extension Rule.Application.Fork.Surface {
                 Each directory is the checkout of a fork (default: the current directory). A fork's row in \
                 rule.codes' inventory, found by origin's address, names its upstream and the version it matches. \
                 The command clones the upstream at that version's tag into the work directory, and has the \
-                compiler write the symbol graphs of both packages (`swift package dump-symbol-graph`, public and \
-                SPI symbols, no synthesized members); the fork is built from a package of links in the work \
+                compiler write the symbol graphs of both packages (`swift package dump-symbol-graph`, public \
+                symbols, no synthesized members); the fork is built from a package of links in the work \
                 directory, so nothing in its checkout is written. A graph holds what a module declares and what \
                 it re-exports. Symbols are matched by the compiler's identifier, which holds the module, the \
                 names and a function's types. A gap is an upstream symbol the fork lacks (missing); one it \
@@ -50,9 +50,9 @@ extension Rule.Application.Fork.Surface {
                 equals a property to get and set. An `async` function without `@concurrent` or \
                 `nonisolated(nonsending)` is compared as what its package's default makes it: the default is \
                 read from `Package.swift` as a whole (`NonisolatedNonsendingByDefault`), a member of an actor or \
-                of a type with a global actor is not told apart, and for a re-exported function only an explicit \
-                mark is compared, since its own package's comparison judges the rest. The version that introduces a symbol and an \
-                attribute the graph does not print are not compared. The gaps are \
+                of a type with a global actor is not told apart, and where a re-exported function runs is not compared, \
+                since its own package's comparison judges it. A declaration marked `@_spi`, the version that \
+                introduces a symbol and an attribute the graph does not print are not compared. The gaps are \
                 written as JSON Lines to --output (default: surface.jsonl in the first fork's work directory). \
                 The exit status is 0 when no gap is missing, different or relationship, 1 when one is, 2 when \
                 the comparison could not run.
@@ -116,7 +116,7 @@ extension Rule.Application.Fork.Surface {
 extension Rule.Application.Fork.Surface {
     static let left: Swift.Set<Swift.String> = [".build", ".git", ".source", ".swiftpm", "Package.resolved"]
 
-    static let dump = ["dump-symbol-graph", "--minimum-access-level", "public", "--skip-synthesized-members", "--include-spi-symbols"]
+    static let dump = ["dump-symbol-graph", "--minimum-access-level", "public", "--skip-synthesized-members"]
 
     private func check(_ directory: Swift.String) async throws(Rule::Rule.Error) -> (lines: Swift.String, work: Swift.String, failed: Swift.Bool) {
         let (subject, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
