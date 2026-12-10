@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,18 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ByteUInt8AsciiExtensionVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            Lint.Syntax.collect(ExtensionDeclSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
+                guard extensionExtendsUInt8DotASCII(node.extendedType)
+                    || (extensionIsOnUInt8(node.extendedType)
+                        && memberBlockDeclaresAsciiNamespaceMember(node.memberBlock))
+                else { return nil }
+                return source.record(
+                    at: node.extensionKeyword,
+                    severity: severity,
+                    identifier: "uint8 ascii extension",
+                    message: byteUInt8AsciiExtensionMessage
+                )
+            }
         }
     )
 }
@@ -45,50 +51,6 @@ internal let byteUInt8AsciiExtensionMessage: Swift::String =
     + "of the broader L2/L3 byte-typing arc. Migrate consumers to "
     + "`ASCII.Code` substrate (e.g., `ASCII.Code.lf` instead of "
     + "`UInt8.ascii.lf`)."
-
-internal final class ByteUInt8AsciiExtensionVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if extensionExtendsUInt8DotASCII(node.extendedType) {
-            emit(at: node.extensionKeyword.positionAfterSkippingLeadingTrivia)
-            return .visitChildren
-        }
-        if extensionIsOnUInt8(node.extendedType),
-            memberBlockDeclaresAsciiNamespaceMember(node.memberBlock)
-        {
-            emit(at: node.extensionKeyword.positionAfterSkippingLeadingTrivia)
-        }
-        return .visitChildren
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "uint8 ascii extension",
-                message: byteUInt8AsciiExtensionMessage
-            )
-        )
-    }
-}
 
 private func extensionExtendsUInt8DotASCII(_ type: TypeSyntax) -> Swift::Bool {
     guard let memberType = type.as(MemberTypeSyntax.self) else { return false }
