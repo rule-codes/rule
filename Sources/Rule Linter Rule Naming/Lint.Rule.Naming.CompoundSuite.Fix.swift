@@ -1,10 +1,6 @@
 internal import Lint
 internal import SwiftSyntax
 
-/// The repair of a file-scope suite named `FooTests` for a subject of one word: it becomes the single-word fallback
-/// `` `Foo Tests` ``, and every unqualified use of the old name in the files of its target with it. A subject of
-/// several words (`MemoryBufferTests`) names a type path the syntax does not give, so it is left. Nothing is
-/// proposed when a file of the target cannot be read, or one of them declares the new name already.
 internal func namingCompoundSuiteRepair(_ source: borrowing Lint.Source.Parsed) -> Lint.Rule.Repair.Proposal {
     var renames: [Swift::String: Swift::String] = [:]
     for statement in source.tree.statements {
@@ -20,7 +16,7 @@ internal func namingCompoundSuiteRepair(_ source: borrowing Lint.Source.Parsed) 
     for file in files where taken.contains(where: { file.tree.description.contains($0) }) {
         return .unchanged
     }
-    var edits: [Lint.Rule.Repair.Edit] = []
+    var edits: [Lint.Rule.Repair.Edit<Lint.Source.Path, Swift::String>] = []
     for file in files {
         let rewriter = NamingCompoundSuiteRewriter(renames: renames)
         let rewritten = rewriter.visit(file.tree)
@@ -30,7 +26,6 @@ internal func namingCompoundSuiteRepair(_ source: borrowing Lint.Source.Parsed) 
     return edits.isEmpty ? .unchanged : .edits(edits)
 }
 
-/// `Foo Tests` for `FooTests` when `Foo` is one capitalised word; `nil` otherwise.
 internal func namingCompoundSuiteFallback(_ name: Swift::String) -> Swift::String? {
     guard !name.hasPrefix("`"), name.hasSuffix("Tests") else { return nil }
     let subject = name.dropLast("Tests".count)
@@ -48,7 +43,6 @@ private func namingCompoundSuiteDeclaration(_ decl: DeclSyntax) -> (attributes: 
     return nil
 }
 
-/// Each declaration and unqualified use of a renamed suite under its new name.
 private final class NamingCompoundSuiteRewriter: SyntaxRewriter {
     let renames: [Swift::String: Swift::String]
     var changed: Swift::Bool = false

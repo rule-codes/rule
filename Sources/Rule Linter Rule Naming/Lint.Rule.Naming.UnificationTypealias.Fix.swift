@@ -4,9 +4,6 @@ internal import Linter_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
 
-/// The repair of a reported alias that is internal and declared at file scope: every file of its target writes the
-/// canonical type in its place, and the alias goes. Nothing is proposed when a file of the target cannot be read or
-/// parsed, or declares another type, alias or generic parameter of the alias's name, which a use may mean instead.
 internal func namingUnificationTypealiasRepair(_ source: borrowing Lint.Source.Parsed) -> Lint.Rule.Repair.Proposal {
     let visitor = NamingUnificationTypealiasVisitor(
         source: source.file,
@@ -35,7 +32,7 @@ internal func namingUnificationTypealiasRepair(_ source: borrowing Lint.Source.P
         }
     }
 
-    var edits: [Lint.Rule.Repair.Edit] = []
+    var edits: [Lint.Rule.Repair.Edit<Lint.Source.Path, Swift::String>] = []
     for file in files {
         let rewriter = NamingUnificationTypealiasRewriter(aliases: aliases, removing: file.path == own)
         let rewritten = rewriter.visit(file.tree)
@@ -45,7 +42,6 @@ internal func namingUnificationTypealiasRepair(_ source: borrowing Lint.Source.P
     return edits.isEmpty ? .unchanged : .edits(edits)
 }
 
-/// How often each name is declared as a type, an alias, an associated type or a generic parameter.
 private final class NamingDeclaredNames: SyntaxVisitor {
     var counts: [Swift::String: Swift::Int] = [:]
 
@@ -87,7 +83,6 @@ private final class NamingDeclaredNames: SyntaxVisitor {
     }
 }
 
-/// Each unqualified use of an alias spelled as its canonical type; the aliases themselves go when `removing`.
 private final class NamingUnificationTypealiasRewriter: SyntaxRewriter {
     let aliases: [Swift::String: TypeSyntax]
     let removing: Swift::Bool
@@ -141,8 +136,6 @@ private final class NamingUnificationTypealiasRewriter: SyntaxRewriter {
     }
 }
 
-/// Every file of the target `source` is in, `source` first, each parsed, as the package's folder holds them; `nil` when
-/// the package's root is not known or a file cannot be read or parsed.
 internal func namingTargetFiles(
     of source: borrowing Lint.Source.Parsed
 ) -> [(path: Swift::String, tree: SourceFileSyntax)]? {

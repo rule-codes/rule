@@ -104,6 +104,7 @@ let package = Package(
                 .product(name: "Source", package: "source"),
                 .product(name: "Diagnostic", package: "diagnostic"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "Lint", package: "lint"),
             ],
             swiftSettings: vendoredSourceSettings
         ),

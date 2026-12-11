@@ -1,11 +1,12 @@
 extension Rule.Source.Repair.Operation: JSON.Serializable {
     public static func serialize(_ value: Self) -> JSON {
-        switch value {
-        case .rewrite(let path, let expected, let replacement):
+        let expected = (value.expected ?? "").json
+        return switch value.edit {
+        case .rewrite(let path, let replacement):
             [
                 "kind": "rewrite".json,
                 "path": path.json,
-                "expected": expected.json,
+                "expected": expected,
                 "replacement": replacement.map(Swift.Int.init).json,
             ]
 
@@ -16,16 +17,16 @@ extension Rule.Source.Repair.Operation: JSON.Serializable {
                 "contents": contents.map(Swift.Int.init).json,
             ]
 
-        case .move(let from, let to, let expected):
+        case .move(let from, let to):
             [
                 "kind": "move".json,
                 "from": from.json,
                 "to": to.json,
-                "expected": expected.json,
+                "expected": expected,
             ]
 
-        case .delete(let path, let expected):
-            ["kind": "delete".json, "path": path.json, "expected": expected.json]
+        case .delete(let path):
+            ["kind": "delete".json, "path": path.json, "expected": expected]
         }
     }
 

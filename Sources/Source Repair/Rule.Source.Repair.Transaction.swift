@@ -86,8 +86,9 @@ extension Rule.Source.Repair.Transaction {
         files: Rule.Source.Repair.Disk,
         journal: inout [(files: Rule.Source.Repair.Disk, operation: Rule.Source.Repair.Operation)]
     ) -> Result<Void, Rule::Rule.Source.Reason> {
-        switch operation {
-        case .rewrite(let path, let expected, let replacement):
+        let expected = operation.expected
+        switch operation.edit {
+        case .rewrite(let path, let replacement):
             switch files.read(path) {
             case .failure(let reason): return .failure(reason)
 
@@ -125,7 +126,7 @@ extension Rule.Source.Repair.Transaction {
                 return .success(())
             }
 
-        case .move(let from, let to, let expected):
+        case .move(let from, let to):
             guard !files.exists(to) else {
                 return .failure(.init(code: "move-collision", detail: to))
             }
@@ -140,12 +141,12 @@ extension Rule.Source.Repair.Transaction {
                 case .failure(let reason): return .failure(reason)
 
                 case .success:
-                    journal.append((files, .move(from: to, to: from, expected: expected)))
+                    journal.append((files, .move(from: to, to: from, expected: digest(contents))))
                     return .success(())
                 }
             }
 
-        case .delete(let path, let expected):
+        case .delete(let path):
             switch files.read(path) {
             case .failure(let reason): return .failure(reason)
 
@@ -189,14 +190,7 @@ extension Rule.Source.Repair.Transaction {
     private func validate(_ operations: [Rule.Source.Repair.Operation]) -> Rule::Rule.Source.Reason? {
         var paths: Set<Swift.String> = []
         for operation in operations {
-            let affected: [Swift.String]
-            switch operation {
-            case .rewrite(let path, _, _), .create(let path, _), .delete(let path, _):
-                affected = [path]
-
-            case .move(let from, let to, _): affected = [from, to]
-            }
-            for path in affected {
+            for path in operation.edit.paths {
                 guard !path.hasPrefix("/"),
                     !path.split(separator: "/").contains("..")
                 else {

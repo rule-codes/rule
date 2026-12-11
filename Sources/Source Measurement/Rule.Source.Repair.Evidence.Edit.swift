@@ -1,8 +1,5 @@
 extension Rule.Source.Repair.Evidence {
-    public enum Edit: Hashable, Sendable {
-        case rewrite(path: Swift.String, contents: Swift.String)
-        case create(path: Swift.String, contents: Swift.String)
-        case move(from: Swift.String, to: Swift.String)
-        case delete(path: Swift.String)
-    }
+    // swift-linter:disable:next raw concept
+    // REASON: the file as the engine named it, the subject's root, / and the artifact's path, compared by that prefix and written to the report; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
+    public typealias Edit = Lint.Rule.Repair.Edit<Swift.String, Swift.String>
 }

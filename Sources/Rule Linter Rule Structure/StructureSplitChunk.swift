@@ -1,23 +1,6 @@
 internal import Lint
 internal import SwiftSyntax
 
-/// The repair of a file that declares more than one type: each type but one goes to a file of its own, named for its
-/// nested path, with the file's imports.
-///
-/// A type is a top-level declaration, or a member of a top-level `extension`. An extension that declares a type next
-/// to other members is taken apart: each type gets the extension again around it, and the other members keep theirs.
-/// A type's extensions in the file, and those of the types nested in it, go with it. The type the file is named for
-/// stays, or else the first; so does every other declaration. A file that is one `#if` block is split inside the
-/// block, and each new file states the same condition.
-///
-/// A new file imports without `public` or `package`. A type that shows something to other modules, with `public`,
-/// `open`, `package`, `@usableFromInline` or `@inlinable`, stays when the file has such an import: which of them the
-/// new file would need, and which the old file would then no longer use, only the compiler knows, and an import that
-/// is `public` for nothing is a warning.
-///
-/// Nothing is proposed when a split could put a name out of reach or has no one answer: the file has a `fileprivate`
-/// declaration, a `private` one at file scope, or a `private extension`; a type would leave a file whose `private`
-/// members it names; a type is declared under an inner `#if`; a new file's name is taken.
 internal func structureSingleTypePerFileRepair(
     _ source: borrowing Lint.Source.Parsed
 ) -> Lint.Rule.Repair.Proposal {
@@ -180,7 +163,7 @@ internal func structureSingleTypePerFileRepair(
         }
     }
 
-    var edits: [Lint.Rule.Repair.Edit] = []
+    var edits: [Lint.Rule.Repair.Edit<Lint.Source.Path, Swift::String>] = []
     var taken: Swift::Set<Swift::String> = []
     let header = plainImports.isEmpty ? "" : plainImports.joined(separator: "\n") + "\n\n"
     for unit in units where unit != home && destination[unit] == unit {
@@ -204,7 +187,6 @@ internal func structureSingleTypePerFileRepair(
     )
 }
 
-/// Spells each import without `public` or `package`: the import of a file that shows nothing to other modules.
 private final class StructurePlainImportRewriter: SyntaxRewriter {
     override func visit(_ node: ImportDeclSyntax) -> DeclSyntax {
         let kept = node.modifiers.filter {
@@ -217,21 +199,14 @@ private final class StructurePlainImportRewriter: SyntaxRewriter {
     }
 }
 
-/// One piece of a file being split: a statement, or a part of an `extension` taken apart.
 private struct StructureSplitChunk {
     let text: Swift::String
-    /// The dotted path of the type the piece declares or extends.
     let path: Swift::String?
-    /// Whether the piece declares a type.
     let unit: Swift::Bool
-    /// Every identifier the piece spells.
     var names: Swift::Set<Swift::String> = []
-    /// The names of the `private` declarations in the piece.
     var privateNames: Swift::Set<Swift::String> = []
     var hasPrivate = false
-    /// A `private` declaration that code can use without its name: an initializer or a subscript.
     var opaque = false
-    /// The piece declares something other modules or inlined code can see, so it can need a `public import`.
     var exposed = false
 
     init(_ node: Syntax, path: Swift::String?, unit: Swift::Bool) {
@@ -275,7 +250,6 @@ private struct StructureSplitChunk {
     }
 }
 
-/// The name of the type `declaration` declares, when it declares one.
 internal func structureTypeName(_ declaration: DeclSyntax) -> Swift::String? {
     if let d = declaration.as(StructDeclSyntax.self) { return d.name.text }
     if let d = declaration.as(ClassDeclSyntax.self) { return d.name.text }
@@ -285,7 +259,6 @@ internal func structureTypeName(_ declaration: DeclSyntax) -> Swift::String? {
     return nil
 }
 
-/// A top-level `#if` whose every branch holds only imports.
 private func structureIsConditionalImport(_ statement: CodeBlockItemSyntax) -> Swift::Bool {
     guard let conditional = statement.item.as(IfConfigDeclSyntax.self) else { return false }
     var found = false
@@ -300,7 +273,6 @@ private func structureIsConditionalImport(_ statement: CodeBlockItemSyntax) -> S
     return found
 }
 
-/// Whether a type the rule counts is declared under `node`.
 private func structureDeclaresType(_ node: Syntax) -> Swift::Bool {
     final class Finder: SyntaxVisitor {
         var found = false
@@ -315,7 +287,6 @@ private func structureDeclaresType(_ node: Syntax) -> Swift::Bool {
     return finder.found
 }
 
-/// Whether a member of `block` is a `#if` that declares a type the rule counts.
 private func structureDeclaresConditionalType(_ block: MemberBlockSyntax) -> Swift::Bool {
     block.members.contains { member in
         member.decl.is(IfConfigDeclSyntax.self) && structureDeclaresType(Syntax(member.decl))
