@@ -147,4 +147,14 @@ extension `Rule.Fork.Oracle Tests` {
         #expect(Oracle.Count.module(of: "Clocks Fork Tests") == "Clocks_Fork_Tests")
         #expect(Oracle.Count.module(of: "2D Tests") == "_2D_Tests")
     }
+
+    @Test func `a test that fails the same way at the upstream's own tag is no gap of the fork, and is named apart`() {
+        typealias Failure = Rule.Sweep.XUnit.Failure
+        let record = Failure(suite: "RecordTests", name: "testRecordNever", message: "No reference was found on disk.")
+        let own = Failure(suite: "SnapshotTests", name: "testImage", message: "Snapshot does not match reference.")
+        let split = Oracle.gaps(failures: [record, own], upstream: [Failure(suite: "RecordTests", name: "testRecordNever", message: "other")])
+        #expect(split.fork == [.init(kind: .test, symbol: "SnapshotTests.testImage", message: "Snapshot does not match reference.")])
+        #expect(split.upstream == [.init(kind: .test, symbol: "RecordTests.testRecordNever", message: "No reference was found on disk.")])
+        #expect(Oracle.gaps(failures: [record], upstream: []).fork.count == 1)
+    }
 }

@@ -38,6 +38,7 @@ extension Rule.Fork.Surface {
             }
             let named = ours.entries.filter {
                 $0.symbol.components == symbol.components && theirs.symbols[$0.symbol.identifier] == nil
+                    && !matched.contains($0.symbol.identifier)
             }
             let near =
                 named.first(where: {
@@ -132,7 +133,7 @@ extension Rule.Fork.Surface {
             differences.append("the declaration differs")
         }
         let requirements = (upstream: indices.upstream.requirements(of: upstream), fork: indices.fork.requirements(of: fork))
-        if Swift.Set(requirements.upstream) != Swift.Set(requirements.fork) {
+        if Swift.Set(requirements.upstream.map(Self.existential)) != Swift.Set(requirements.fork.map(Self.existential)) {
             let shown = (upstream: requirements.upstream.joined(separator: ", "), fork: requirements.fork.joined(separator: ", "))
             differences.append("its extension requires \(Self.shown(shown.fork)), upstream \(Self.shown(shown.upstream))")
         }
@@ -146,7 +147,7 @@ extension Rule.Fork.Surface {
     static let marks = ["@concurrent", "nonisolated(nonsending)"]
 
     static func meaning(of symbol: Compiler.Symbol, on side: Side) -> Swift.String {
-        var text = symbol.signature.replacing("@frozen", with: "")
+        var text = Self.existential(symbol.signature.replacing("@frozen", with: ""))
         let words = symbol.declaration.split { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "@") }
         if words.contains("var"), !text.contains("{") { text += "{getset}" }
         guard words.contains("async"), words.contains("func") || words.contains("init") else { return text }
@@ -156,6 +157,23 @@ extension Rule.Fork.Surface {
         guard side.declares(symbol) else { return text }
         if mark.isEmpty, !isolated { mark = side.nonsending ? Self.marks[1] : Self.marks[0] }
         return mark + text
+    }
+
+    static func existential(_ text: Swift.String) -> Swift.String {
+        var result = ""
+        var rest = Swift.Substring(text)
+        while let range = rest.firstRange(of: "any") {
+            let before = rest[..<range.lowerBound]
+            let after = rest[range.upperBound...]
+            let previous = before.last ?? result.last
+            let starts = previous.map { !($0.isLetter || $0.isNumber || $0 == "_") } ?? true
+            let next = after.first
+            let ends = next == "<" || next == "(" || next == " " && after.dropFirst().first.map { $0.isLetter || $0 == "(" } == true
+            result += before
+            if !(starts && ends) { result += "any" }
+            rest = (starts && ends && next == " ") ? after.dropFirst() : after
+        }
+        return result + rest
     }
 
     static func lasting(_ availability: Swift.String) -> Swift.String {

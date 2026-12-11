@@ -135,6 +135,26 @@ import Testing
         #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("var value: Int { get }")])]).count == 1)
     }
 
+    @Test func `a bare protocol type is the same existential as one spelled with any`() {
+        func assert(_ declaration: Swift.String, _ signature: Swift.String, identifier: Swift.String = "s:3Box6assertyyF") -> Symbol {
+            Symbol(identifier: identifier, kind: "func", components: ["assert()"], declaration: declaration, signature: signature)
+        }
+        let bare = assert("func assert(macros: [String : Macro.Type])", "funcassert(macros:[<s:SS>:<s:5Macro0A0P>.Type])")
+        let spelled = assert("func assert(macros: [String : any Macro.Type])", "funcassert(macros:[<s:SS>:any<s:5Macro0A0P>.Type])")
+        #expect(Surface.gaps(upstream: [Self.graph([bare])], fork: [Self.graph([spelled])]).isEmpty)
+        #expect(Surface.existential("funcf(company<s:Si>)") == "funcf(company<s:Si>)")
+        #expect(Surface.existential("funcf(any:<s:Si>)") == "funcf(any:<s:Si>)")
+        #expect(Surface.existential("T == any Macro") == "T == Macro")
+        let other = assert("func assert(macros: [String : any Macro.Type])", "funcassert(macros:[<s:SS>:any<s:5Macro0A0P>.Type])", identifier: "s:3Box6assertyyF2")
+        let second = assert("func assert(macros: [String : Macro.Type], file: String)", "funcassert(macros:[<s:SS>:<s:5Macro0A0P>.Type],file:<s:SS>)", identifier: "s:3Box6assertyyF3")
+        let renamed = [
+            assert("func assert(macros: [String : any Macro.Type], file: String)", "funcassert(macros:[<s:SS>:any<s:5Macro0A0P>.Type],file:<s:SS>)", identifier: "s:3Box6assertyyF4"),
+            other,
+        ]
+        let gaps = Surface.gaps(upstream: [Self.graph([bare, second])], fork: [Self.graph(renamed)])
+        #expect(gaps.map(\.kind) == [.different, .different])
+    }
+
     @Test func `a type the fork marks frozen is not different: a package has no library evolution`() {
         let frozen = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "@frozen struct Box", signature: "@frozenstructBox")
         #expect(Surface.gaps(upstream: [Self.graph([Self.box])], fork: [Self.graph([frozen])]).isEmpty)

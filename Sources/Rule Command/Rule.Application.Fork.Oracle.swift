@@ -47,7 +47,8 @@ extension Rule.Application.Fork.Oracle {
                 fork's. Nothing in the fork's checkout is written. It builds the tests; each test file with a \
                 compiler's error is set aside and the rest is built again, round after round, until what is left \
                 compiles. Then it runs the tests in parallel, so that XCTest writes its report too, and counts \
-                the upstream's tests and the fork's own that ran. A gap is a test target of the upstream that the \
+                the upstream's tests and the fork's own that ran. When tests fail, it runs the upstream's tests at its tag \
+                the same way; a test that fails there too is named in the output and is no gap. A gap is a test target of the upstream that the \
                 fork's manifest does not declare, a compiler's error in a test file, a test case that fails, or a run that does \
                 not end. A file set aside in one round can break the files that use it, so a gap of a later round \
                 may follow from an earlier one; each gap says its round. The gaps are written as JSON Lines to \
@@ -135,7 +136,8 @@ extension Rule.Application.Fork.Oracle {
         let logs = "\(work)/logs"
         let report = "\(work)/xunit.xml"
         let targets = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-            for stale in [package, clone, logs, report, report.replacing(".xml", with: "-swift-testing.xml")] {
+            let reports = [report, "\(work)/upstream-xunit.xml"].flatMap { [$0, $0.replacing(".xml", with: "-swift-testing.xml")] }
+            for stale in [package, clone, logs] + reports {
                 Rule.Application.Sweep.remove(stale)
             }
             try Rule.Application.Compose.make(package)
@@ -204,7 +206,12 @@ extension Rule.Application.Fork.Oracle {
             do { reports.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))) } catch {}
         }
         let failures = Rule::Rule.Sweep.XUnit.failures(in: reports)
-        gaps += Rule::Rule.Fork.Oracle.gaps(failures: failures)
+        let theirs = failures.isEmpty ? [] : try await Self.failures(of: clone, report: "\(work)/upstream-xunit.xml", log: "\(logs)/upstream-test.log")
+        let split = Rule::Rule.Fork.Oracle.gaps(failures: failures, upstream: theirs)
+        gaps += split.fork
+        for shared in split.upstream {
+            print("test fails at \(upstream) \(matches) too, so it is no gap of the fork: \(shared.symbol): \(shared.message)")
+        }
         var ended = false
         if case .exited(code: 0) = run.status { ended = true }
         if failures.isEmpty, !ended || Rule::Rule.Composition.Log.failed(in: run.text) {
@@ -223,12 +230,31 @@ extension Rule.Application.Fork.Oracle {
         print(
             "rule codes fork oracle: \(repository)@\(revision.prefix(12)) against \(upstream) \(matches): "
                 + "\(aside.count) test files set aside in \(number) builds, \(count.upstream) upstream tests and "
-                + "\(count.own) of the fork's own run, \(failures.count) failed, \(gaps.count) gaps, "
+                + "\(count.own) of the fork's own run, \(failures.count) failed, \(split.upstream.count) of them at the upstream's tag too, "
+                + "\(gaps.count) gaps, "
                 + "\(review.unlisted.count) not listed in the README, \(review.stale.count) listed without a gap, "
                 + "\(accepted.unchecked.count) README differences not checked"
         )
         let written = gaps.map { $0.json(of: subject, in: review).serialize() + "\n" }.joined()
         return (written + readme, work, !review.unlisted.isEmpty || !review.stale.isEmpty)
+    }
+
+    private static func failures(
+        of clone: Swift.String,
+        report: Swift.String,
+        log: Swift.String
+    ) async throws(Rule::Rule.Error) -> [Rule::Rule.Sweep.XUnit.Failure] {
+        _ = try await Rule.Application.Compose().swift(
+            ["test", "--parallel", "--xunit-output", report],
+            in: File.Directory(try Rule.Application.Compose.path(clone)),
+            log: log,
+            timeout: .seconds(3600)
+        )
+        var reports: [Swift.String] = []
+        for file in [report, report.replacing(".xml", with: "-swift-testing.xml")] {
+            do { reports.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))) } catch {}
+        }
+        return Rule::Rule.Sweep.XUnit.failures(in: reports)
     }
 
     private static func tests(of checkout: Swift.String) throws(Rule::Rule.Error) -> [(name: Swift.String, directory: Swift.String)] {
