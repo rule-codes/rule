@@ -13,8 +13,6 @@ import Source_Repair
 import Thread
 
 extension Rule.Source.Application {
-    static let uncorrected: Swift.Set<Swift.String> = ["syntactic_sugar"]
-
     public func unlist(
         // swift-linter:disable:next raw concept
         // REASON: paths inside the repository as Git lists them, handed to Git as they are; looked at Path and File.Path, which add a parse that can fail.
@@ -255,7 +253,7 @@ extension Rule.Source.Application {
                     "lint", "--fix", "--quiet", "--no-cache", "--silence-deprecation-warnings",
                     "--config", engine.configurationPath,
                 ]
-                    + engine.rules.filter { !Self.uncorrected.contains($0.token) }
+                    + engine.rules.filter { policy.swiftLintRepairRules.contains($0) }
                     .flatMap { ["--only-rule", $0.token] }
                     + governed.map { prefix + $0 },
                 scratch.description,

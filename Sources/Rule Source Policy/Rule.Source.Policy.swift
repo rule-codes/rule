@@ -11,6 +11,7 @@ extension Rule.Source {
         public let swiftFormatRepair: Document
         public let swiftLint: Document
         public let swiftLintRules: [Rule::Rule.Source.Check.ID]
+        public let swiftLintRepairRules: [Rule::Rule.Source.Check.ID]
         public let engines: [Engine]
         public let bundles: [Bundle]
         public let externallyStandardizedTargets: [Standard]
@@ -42,6 +43,9 @@ extension Rule.Source {
             let swiftLintID = Rule::Rule.Source.Engine.ID("swiftlint")
             self.swiftLintRules = Self.swiftLintRuleTokens.map {
                 .init(engine: swiftLintID, token: $0)
+            }
+            self.swiftLintRepairRules = swiftLintRules.filter {
+                !Self.swiftLintUncorrectedRules.contains($0.token)
             }
             self.engines = [
                 .init(
@@ -439,6 +443,11 @@ extension Rule.Source.Policy {
 }
 
 extension Rule.Source.Policy {
+    internal static let swiftLintUncorrectedRules: Swift.Set<Swift.String> = [
+        "redundant_nil_coalescing",
+        "syntactic_sugar",
+    ]
+
     internal static let swiftLintRuleTokens: [Swift.String] = [
         "attribute_name_spacing",
         "blanket_disable_command",

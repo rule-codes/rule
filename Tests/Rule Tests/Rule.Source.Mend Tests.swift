@@ -547,7 +547,7 @@ func `unlist asks Git to take the paths out of its index, and nothing for no pat
 }
 
 @Test
-func `mend asks SwiftLint to correct the policy's rules but syntactic_sugar, which can name another type`() async throws {
+func `mend asks SwiftLint to correct the policy's rules but those whose correction can break the build`() async throws {
     let package = try Mended(files: ["Sources/L.swift": "let l = \"LOOSE\"\n"])
 
     _ = try await package.mend()
@@ -556,8 +556,11 @@ func `mend asks SwiftLint to correct the policy's rules but syntactic_sugar, whi
     #expect(corrected.contains("duplicate_imports"))
     #expect(corrected.contains("vertical_whitespace_between_cases"))
     #expect(!corrected.contains("syntactic_sugar"))
-    #expect(Rule.Source.Policy.current.swiftLintRules.map(\.token).contains("syntactic_sugar"))
-    #expect(Rule.Source.Application.uncorrected == ["syntactic_sugar"])
+    #expect(!corrected.contains("redundant_nil_coalescing"))
+    let policy = Rule.Source.Policy.current
+    #expect(policy.swiftLintRules.map(\.token).contains("syntactic_sugar"))
+    #expect(policy.swiftLintRules.map(\.token).contains("redundant_nil_coalescing"))
+    #expect(policy.swiftLintRepairRules.count == policy.swiftLintRules.count - 2)
     package.remove()
 }
 
