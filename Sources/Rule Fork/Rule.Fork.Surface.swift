@@ -3,7 +3,7 @@ public import Compiler_Symbol_Graph
 public import Rule
 
 extension Rule.Fork {
-    @frozen public enum Surface {}
+    public enum Surface {}
 }
 
 extension Rule.Fork.Surface {

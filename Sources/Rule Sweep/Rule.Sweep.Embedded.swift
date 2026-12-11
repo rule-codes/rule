@@ -2,7 +2,6 @@ public import JSON
 public import Rule
 
 extension Rule.Sweep {
-    @frozen
     public enum Embedded {
     }
 }

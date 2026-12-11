@@ -9,7 +9,8 @@ import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
-    @frozen public struct Checks: Sendable, Command::Command.`Protocol` {
+    // UNFROZEN: the command will gain options.
+    public struct Checks: Sendable, Command::Command.`Protocol` {
         public var shard: Swift.Int
         public var work: Swift.String
         public var rule: Swift.String

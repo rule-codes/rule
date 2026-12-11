@@ -10,7 +10,8 @@ import Rule_Composition
 import Rule_Fork
 
 extension Rule.Application.Fork {
-    @frozen public struct Surface: Sendable, Command::Command.`Protocol` {
+    // UNFROZEN: the command will gain options.
+    public struct Surface: Sendable, Command::Command.`Protocol` {
         public var directories: [Swift.String]
         public var work: Swift.String
         public var output: Swift.String

@@ -9,7 +9,7 @@ import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
-    @frozen
+    // UNFROZEN: the command will gain options.
     public struct Package: Sendable, Command::Command.`Protocol` {
         public var platform: Swift.String
         public var part: Swift.String

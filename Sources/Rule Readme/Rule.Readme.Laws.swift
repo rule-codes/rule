@@ -3,7 +3,8 @@ import SwiftParser
 import SwiftSyntax
 
 extension Rule.Readme {
-    @frozen public struct Laws: Sendable, Hashable {
+    // UNFROZEN: the laws record is still being designed and will gain fields.
+    public struct Laws: Sendable, Hashable {
         public let functions: [Function]
         public let statements: [Swift.String]
 

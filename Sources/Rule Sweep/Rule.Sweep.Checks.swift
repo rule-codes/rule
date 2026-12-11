@@ -2,7 +2,7 @@ public import JSON
 public import Rule
 
 extension Rule.Sweep {
-    @frozen public enum Checks {}
+    public enum Checks {}
 }
 
 extension Rule.Sweep.Checks {

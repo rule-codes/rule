@@ -9,7 +9,7 @@ internal import Rule_Source_Policy
 public import Source_Measurement
 
 extension Rule.Source {
-    @frozen public enum Workspace {}
+    public enum Workspace {}
 }
 
 extension Rule.Source.Workspace {
