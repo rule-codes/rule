@@ -15,8 +15,6 @@ extension `Rule.Composition Tests` {
         @Suite struct Integration {}
     }
 
-    /// An invented package with a library, a macro its tests import, two executables, one of them in a product the
-    /// manifest declares, and three test targets, one of which starts an executable.
     static func optics() -> Rule.Composition.Member {
         .init(
             name: "optics",
@@ -46,7 +44,6 @@ extension `Rule.Composition Tests` {
         )
     }
 
-    /// An invented package with one library and a test target whose name the other package has too.
     static func prisms(
         tools: Version.Tools = .init(major: 6, minor: 4, patch: 0),
         tests: Swift.Bool = true,
@@ -185,6 +182,22 @@ extension `Rule.Composition Tests`.Test.Unit {
         #expect(Rule.Composition.Log.tests(in: "Building for debugging...") == nil)
     }
 
+    @Test func `XCTest's count is the sum of each runner's whole count`() {
+        let log = """
+            Test Suite 'Selected tests' started at 2026-12-11 17:15:20.735
+            Test Suite 'Lens Tests' passed at 2026-12-11 17:15:20.736
+            \tExecuted 4 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+            Test Suite 'Selected tests' passed at 2026-12-11 17:15:20.736
+            \t Executed 4 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+            Test Suite 'All tests' failed at 2026-12-11 17:15:20.744
+            \t Executed 3 tests, with 1 failure (0 unexpected) in 0.0 (0.0) seconds
+            Test Suite 'Selected tests' passed at 2026-12-11 17:15:20.745
+            \t Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds
+            ✔ Test run with 6 tests in 2 suites passed after 2.759 seconds.
+            """
+        #expect(Rule.Composition.Log.tests(in: log) == 13)
+    }
+
     @Test func `a run failed when Swift Testing or XCTest says so, whatever its status`() {
         #expect(Rule.Composition.Log.failed(in: "􀢄  Test run with 64 tests in 64 suites failed after 11.666 seconds with 48 issues."))
         #expect(Rule.Composition.Log.failed(in: "\t Executed 3 tests, with 1 failure (0 unexpected) in 0.1 (0.1) seconds"))
@@ -274,7 +287,6 @@ extension `Rule.Composition Tests`.Test.Unit {
         #expect(Rule.Composition.dependents(of: ["optics"], among: members) == ["lenses", "prisms"])
         #expect(Rule.Composition.dependents(of: ["lenses"], among: members).isEmpty)
     }
-    /// Invented members, each a package with the dependencies `edges` gives it.
     static func graph(_ edges: [Swift.String: [Swift.String]]) -> [Rule.Composition.Member] {
         edges.keys.sorted().map { name in
             var member = `Rule.Composition Tests`.prisms(depending: edges[name] ?? [])
@@ -524,7 +536,6 @@ extension `Rule.Composition Tests`.Test.`Edge Case` {
 }
 
 extension `Rule.Composition Tests`.Test.Integration {
-    /// A directory of this test's own, with an invented checkout `prisms` in it.
     static func root() throws -> File.Directory {
         let anchor = try File.Path.Temporary.deterministic(prefix: "rule-composition-test", key: "", suffix: "")
         let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-composition-test-"))

@@ -1,12 +1,10 @@
 public import Rule
 
 extension Rule.Composition {
-    /// What the output of `swift build` and `swift test` in the composition says.
     public enum Log {}
 }
 
 extension Rule.Composition.Log {
-    /// The text without the escape sequences a tool writes for colour and for links.
     public static func plain(_ text: Swift.String) -> Swift.String {
         var plain: [Swift.UInt8] = []
         let bytes = Swift.Array(text.utf8)
@@ -45,21 +43,25 @@ extension Rule.Composition.Log {
         return Swift.String(decoding: plain, as: Swift.UTF8.self)
     }
 
-    /// The number of tests a run of `swift test` reports: the last count of Swift Testing ("Test run with 12
-    /// tests") and the last of XCTest ("Executed 3 tests"), added; `nil` when it reports neither.
     public static func tests(in text: Swift.String) -> Swift.Int? {
         var testing: Swift.Int?
         var xctest: Swift.Int?
+        var whole: Swift.Int?
+        var ended = false
         for line in plain(text).split(separator: "\n") {
             if let count = number(after: "Test run with ", in: line) { testing = count }
-            if let count = number(after: "Executed ", in: line) { xctest = count }
+            if let count = number(after: "Executed ", in: line) {
+                xctest = count
+                if ended { whole = (whole ?? 0) + count }
+            }
+            ended =
+                (line.hasPrefix("Test Suite 'All tests' ") || line.hasPrefix("Test Suite 'Selected tests' "))
+                && (line.contains("' passed at ") || line.contains("' failed at "))
         }
         guard testing != nil || xctest != nil else { return nil }
-        return (testing ?? 0) + (xctest ?? 0)
+        return (testing ?? 0) + (whole ?? xctest ?? 0)
     }
 
-    /// Whether a run's output says that a test run failed: a line of Swift Testing ("Test run with … failed") or
-    /// of XCTest ("Executed 3 tests, with 1 failure"). A runner may end with status 0 all the same.
     public static func failed(in text: Swift.String) -> Swift.Bool {
         for line in plain(text).split(separator: "\n") {
             if line.contains("Test run with "), line.contains(" failed after ") { return true }
@@ -71,8 +73,6 @@ extension Rule.Composition.Log {
         return false
     }
 
-    /// The first line of a run of `swift test` that says what failed, at most 600 characters long, with the path
-    /// before a member's directory taken out.
     public static func failure(in text: Swift.String) -> Swift.String? {
         let signs = ["✘", ": error: ", "Fatal error", "Assertion failed", "Precondition failed", "exited with signal", "crashed"]
         for line in plain(text).split(separator: "\n") where signs.contains(where: { line.contains($0) }) {
@@ -81,7 +81,6 @@ extension Rule.Composition.Log {
         return nil
     }
 
-    /// A line with the path before the composition's `packages/` taken out, so that it starts at the member.
     public static func shortened(_ line: Swift.String) -> Swift.String {
         let marker = "/\(Rule.Composition.packages)/"
         guard let range = line.firstRange(of: marker) else { return line }

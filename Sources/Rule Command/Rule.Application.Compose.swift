@@ -14,11 +14,6 @@ import Rule_Composition
 import Thread
 
 extension Rule.Application {
-    /// `rule codes compose` — one package over a list of repositories, so that one `swift build` builds all of
-    /// them and one `swift test` runs all of their tests.
-    ///
-    /// A repository is a checkout on disk or a name in rule-codes, which is cloned into the composition's
-    /// `checkouts` when it is not there yet. `Rule.Composition` says what is written and why.
     public struct Compose: Sendable, Command::Command.`Protocol` {
         public var repositories: [Swift.String]
         public var into: Swift.String
@@ -109,8 +104,11 @@ extension Rule.Application.Compose {
                 repository's executables are built beside the test binary, where a test that starts a helper \
                 program looks for it, and so are its dynamic libraries, for a test that loads one at run time; \
                 --without-executables <repository> leaves both out. \
-                Run it again after a manifest changed or a top-level file was added; a change to a \
-                source file needs no new run. --test also builds the package and runs each repository's tests \
+                Run it again after a manifest changed or a top-level file was added, and, outside Apple's \
+                platforms, after an XCTest case or test was added: there XCTest finds a case only in a test \
+                target's own sources, so the composition's test target for a repository declares a case for each \
+                XCTest case of the repository and runs its tests from there. Another change to a source file needs \
+                no new run. --test also builds the package and runs each repository's tests \
                 in a run of their own; on macOS that run starts the repository's test bundle itself, because a \
                 filtered swift test first lists every bundle of the package. --build builds the package and runs no \
                 test. Both build in rounds: a repository whose tests do not compile stays \
@@ -268,7 +266,6 @@ extension Rule.Application.Compose {
         }
     }
 
-    /// Writes the composition and, with `--test`, builds and tests it; whether a repository is not green.
     private func compose() async throws(Rule::Rule.Error) -> Swift.Bool {
         let into = into
         let repositories = repositories
@@ -355,9 +352,6 @@ extension Rule.Application.Compose {
         return false
     }
 
-    /// The members with every repository of the organization that one of them takes from its address and that the
-    /// list does not name: each is cloned into the composition's `checkouts`, read and named on standard output,
-    /// until none is left. A composition that leaves one at its address never ends loading its graph.
     private func close(
         _ given: [Rule::Rule.Composition.Member],
         under directory: File.Directory
@@ -385,8 +379,6 @@ extension Rule.Application.Compose {
         }
     }
 
-    /// Runs work that blocks its thread (a tool that is waited for, a file written) on a thread of the shared
-    /// pool, so that no thread of the async runtime waits.
     static func blocking<Value: Sendable>(
         _ work: @escaping @Sendable () throws(Rule::Rule.Error) -> Value
     ) async throws(Rule::Rule.Error) -> Value {
@@ -400,7 +392,6 @@ extension Rule.Application.Compose {
         }
     }
 
-    /// The composition's directory as an absolute path; it is made when it is not there.
     private static func directory(_ text: Swift.String) throws(Rule::Rule.Error) -> File.Directory {
         let stated = try path(text)
         do throws(File.System.Create.Directory.Error) {
@@ -415,7 +406,6 @@ extension Rule.Application.Compose {
         }
     }
 
-    /// The checkout an argument names: the directory it is, or the clone of the repository of that name.
     private static func checkout(
         of repository: Swift.String,
         under directory: File.Directory
@@ -454,8 +444,6 @@ extension Rule.Application.Compose {
 }
 
 extension Rule.Application.Compose {
-    /// What the plan needs of each member: its class from the row of `rule-codes/<name>` in `inventory`, the Swift
-    /// files under its `Sources` and `Tests`, and the members it depends on.
     static func nodes(
         of members: [Rule::Rule.Composition.Member],
         in inventory: Rule::Rule.Inventory
@@ -487,7 +475,6 @@ extension Rule.Application.Compose {
         return nodes
     }
 
-    /// The Swift files under a member's `Sources` and `Tests`.
     private static func files(in member: Rule::Rule.Composition.Member) throws(Rule::Rule.Error) -> Swift.Int {
         var count = 0
         for directory in ["Sources", "Tests"] {
@@ -507,7 +494,6 @@ extension Rule.Application.Compose {
 }
 
 extension Rule.Application.Compose {
-    /// The platform a result names when `--platform` names none.
     static var platformName: Swift.String {
         #if os(Linux)
             "linux"
@@ -520,13 +506,6 @@ extension Rule.Application.Compose {
         #endif
     }
 
-    /// Writes the composition, builds it, and runs the tests of each member alone; one result for each member,
-    /// or for each that `--with-tests` names when it names one.
-    ///
-    /// The build goes in rounds. A member whose tests do not compile stays without its tests; a member whose
-    /// sources do not compile leaves the composition with every member that depends on it; and the rest is
-    /// written and built again, until it builds or the rounds run out. Each run's output is kept in the
-    /// composition's `logs` directory.
     func test(
         _ members: [Rule::Rule.Composition.Member],
         in directory: File.Directory
@@ -582,8 +561,6 @@ extension Rule.Application.Compose {
         return ordered()
     }
 
-    /// Writes the composition and builds it, without its tests running: one result for each member, or for each
-    /// that `--with-tests` names when it names one. A member that builds is green.
     func built(
         _ members: [Rule::Rule.Composition.Member],
         in directory: File.Directory
@@ -608,7 +585,6 @@ extension Rule.Application.Compose {
         return results.sorted { "\($0.name)" < "\($1.name)" }
     }
 
-    /// The composition's `logs` directory, emptied of an earlier run's logs.
     static func logs(in directory: File.Directory) throws(Rule::Rule.Error) -> Swift.String {
         let logs = "\(directory.path)/logs"
         let earlier = try path(logs)
@@ -623,13 +599,6 @@ extension Rule.Application.Compose {
         return logs
     }
 
-    /// Runs one member's tests and gives the run's status and output.
-    ///
-    /// On macOS the member's test bundle is started directly, with `xcrun xctest`, which runs its XCTest and its
-    /// Swift Testing tests. `swift test --filter` is not used there: before it runs one test it opens every test
-    /// bundle of the package to list its tests, twice, so a run for each member lists the whole composition once
-    /// for each; with 542 bundles that was more than four minutes a member. Elsewhere the package's tests are one
-    /// program, and the filter costs no listing.
     private func tests(
         of member: Rule::Rule.Composition.Member,
         modules: [Swift.String],
@@ -650,6 +619,7 @@ extension Rule.Application.Compose {
                 )
             }
         #endif
+        let modules = modules + [Rule::Rule.Composition.Member.module(of: member.suite)]
         return try await swift(
             ["test", "--skip-build"] + configurationArguments + ["--filter", "^(\(modules.joined(separator: "|")))\\."],
             in: directory,
@@ -658,14 +628,10 @@ extension Rule.Application.Compose {
         )
     }
 
-    /// The arguments that choose the build configuration. A release build allows `@testable import` only with
-    /// testing enabled.
     var configurationArguments: [Swift.String] {
         configuration == "release" ? ["-c", "release", "-Xswiftc", "-enable-testing"] : ["-c", configuration]
     }
 
-    /// Writes the results as JSON Lines into the composition's `results.jsonl`, and one line for each to standard
-    /// output.
     static func record(
         _ results: [Rule::Rule.Composition.Result],
         in directory: File.Directory,
@@ -681,9 +647,6 @@ extension Rule.Application.Compose {
         try write(lines, at: "\(directory.path)/results.jsonl")
     }
 
-    /// Stops when a package SwiftPM fetched names a member by address: the composition has that member at a path,
-    /// and SwiftPM 6.4 then walks every path of the graph and does not end. The fetched packages are the
-    /// directories of the composition's `.build/checkouts`.
     static func refuse(
         fetched directory: File.Directory,
         naming members: [Rule::Rule.Composition.Member]
@@ -716,12 +679,6 @@ extension Rule.Application.Compose {
         }
     }
 
-    /// Runs `swift` with the arguments in the directory and gives its status and its output. What it writes goes
-    /// into the log as it arrives, so the log shows where a run is; the text is read from the log afterwards. It
-    /// blocks a thread of the shared pool, not one of the async runtime.
-    ///
-    /// GAP(process): rule-codes/process#1. `Process.Stream` has no case that writes a stream into a file, so
-    /// outside Windows a shell redirects both streams into the log. With that case this is one `Process.Spawn.run`.
     func swift(
         _ arguments: [Swift.String],
         in directory: File.Directory,
@@ -736,7 +693,6 @@ extension Rule.Application.Compose {
         return try await run(prefix + arguments, shown: "swift \(arguments.joined(separator: " "))", in: directory, log: log, timeout: timeout)
     }
 
-    /// Runs a program with its arguments in the directory, as `swift(_:in:log:timeout:)` does for `swift`.
     func run(
         _ program: [Swift.String],
         shown: Swift.String,
@@ -791,7 +747,6 @@ extension Rule.Application.Compose {
         #endif
     }
 
-    /// The commit of a member's checkout, or empty when it is not a Git checkout.
     static func sha(of member: Rule::Rule.Composition.Member) -> Swift.String {
         do throws(Git.Client.Error) {
             return try Git.Client().head(at: member.checkout.path).description

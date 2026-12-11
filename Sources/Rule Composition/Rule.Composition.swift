@@ -110,7 +110,8 @@ extension Rule.Composition {
             for executable in member.executables {
                 text += Self.product(executable, of: member)
             }
-            text += "            ],\n            path: \(Self.literal("Tests/\(member.name)"))\n        ),\n"
+            text += "            ],\n            path: \(Self.literal("Tests/\(member.name)"))"
+            text += tools >= .init(major: 6, minor: 0) ? ",\n            swiftSettings: [.swiftLanguageMode(.v5)]\n        ),\n" : "\n        ),\n"
         }
         text += "    ]\n)\n"
         return text
@@ -166,6 +167,29 @@ extension Rule.Composition {
             Member.module(of: renamed.contains(test.name) ? .init(_unchecked: "\(member.name) \(test.name)") : test.name)
         }
         .sorted()
+    }
+
+    public func cases(of member: Member) throws(Rule.Error) -> [(module: Swift.String, cases: [Case])] {
+        let renamed = Swift.Set(renamed(in: member))
+        var found: [(module: Swift.String, cases: [Case])] = []
+        for test in member.tests {
+            let module = Member.module(of: renamed.contains(test.name) ? .init(_unchecked: "\(member.name) \(test.name)") : test.name)
+            let directory = File.Directory(try Self.path("\(member.checkout.path)/\(test.path?.string ?? "Tests/\(test.name)")"))
+            guard File(directory.path).stat.isDirectory else { continue }
+            var texts: [Swift.String] = []
+            let files: [File.Directory.Entry]
+            do throws(File.Directory.Walk.Error) {
+                files = try directory.walk()
+            } catch {
+                throw .filesystem("cannot list \(directory.path): \(error)")
+            }
+            for entry in files where entry.type == .file && Swift.String(lossy: entry.name).hasSuffix(".swift") {
+                guard let path = entry.validPath else { continue }
+                texts.append(try Self.text(at: path))
+            }
+            found.append((module, Case.cases(in: texts)))
+        }
+        return found.sorted { $0.module < $1.module }
     }
 
     public func addition(to member: Member) -> Swift.String {
@@ -352,7 +376,7 @@ extension Rule.Composition {
             guard !member.tests.isEmpty else { continue }
             try Self.make(try Self.path("\(root)/Tests/\(member.name)"))
             try Self.write(
-                "\(Self.mark)\n// The tests of \(member.name) are in the products this target depends on.\n",
+                Self.suite(of: member.name, cases: try cases(of: member)),
                 at: "\(root)/Tests/\(member.name)/\(member.name).swift"
             )
         }
@@ -448,5 +472,78 @@ extension Rule.Composition {
         let slug = "\(target)".lowercased().split(separator: " ").joined(separator: "-")
         let begins = [earlier, later].filter { slug == "\($0)" || slug.hasPrefix("\($0)-") }
         return begins.max { "\($0)".count < "\($1)".count } ?? later
+    }
+}
+
+extension Rule.Composition {
+    static let framework = "XCTest"
+
+    public static func suite(of member: Package.Name, cases: [(module: Swift.String, cases: [Case])]) -> Swift.String {
+        var text = "\(mark)\n// The tests of \(member) are in the products this target depends on.\n"
+        let found = cases.filter { !$0.cases.isEmpty }
+        guard !found.isEmpty else { return text }
+        var counted: [Swift.String: Swift.Int] = [:]
+        for (_, cases) in found {
+            for found in cases { counted[found.name, default: 0] += 1 }
+        }
+        text += """
+            // Outside Apple's platforms XCTest finds no case outside a test target's own sources, so each of its XCTest
+            // cases is run from here.
+            #if !canImport(ObjectiveC) && canImport(\(framework))
+            import \(framework)
+
+            """
+        for (module, _) in found {
+            text += "@testable import \(module)\n"
+        }
+        text += """
+
+            private struct __ComposedFailure: Swift.Error, Swift.CustomStringConvertible {
+                let description: Swift.String
+            }
+
+            /// Runs a member's test as XCTest runs it, and fails or skips as it did.
+            private func __composed<Case: XCTest::XCTestCase>(
+                _ type: Case.Type,
+                _ name: Swift.String,
+                _ test: @escaping (Case) -> () throws -> Swift.Void
+            ) throws {
+                let inner = type.init(name: name, testClosure: { try test($0 as! Case)() })
+                inner.run()
+                guard let run = inner.testRun else { return }
+                if run.hasBeenSkipped { throw XCTest::XCTSkip("\\(type).\\(name) was skipped") }
+                if !run.hasSucceeded { throw __ComposedFailure(description: "\\(type).\\(name) failed") }
+            }
+
+            """
+        for (module, cases) in found {
+            for found in cases {
+                let name = counted[found.name, default: 0] > 1 ? "\(module)_\(found.name)" : found.name
+                let type = "\(module)::\(found.name)"
+                var namespace = "@MainActor\nprivate enum __\(name) {\n"
+                var forwarding = "final class \(name): XCTest::XCTestCase {\n"
+                for test in found.tests {
+                    let reference = "\(type).\(test.name)"
+                    let value = test.isAsync ? "XCTest::asyncTest(\(reference))" : reference
+                    namespace += conditioned(
+                        "    static nonisolated(unsafe) let \(test.name): (\(type)) -> () throws -> Swift.Void = \(value)\n",
+                        test.conditions,
+                        indent: "    "
+                    )
+                    forwarding += conditioned(
+                        "    func \(test.name)() throws { try __composed(\(type).self, \(literal(test.name)), __\(name).\(test.name)) }\n",
+                        test.conditions,
+                        indent: "    "
+                    )
+                }
+                text += "\n" + conditioned(namespace + "}\n\n" + forwarding + "}\n", found.conditions, indent: "")
+            }
+        }
+        return text + "#endif\n"
+    }
+
+    static func conditioned(_ text: Swift.String, _ conditions: [Swift.String], indent: Swift.String) -> Swift.String {
+        guard !conditions.isEmpty else { return text }
+        return "\(indent)#if \(conditions.joined(separator: " && "))\n\(text)\(indent)#endif\n"
     }
 }
