@@ -70,7 +70,7 @@ func `CI source takes an Xcode application on macOS only, and needs none anywher
         "--repository", "rule-codes/iso-639",
         "--revision", String(repeating: "a", count: 40),
         "--root", "/work/iso-639",
-        "--bundle", "standards",
+        "--bundle", "rule",
     ],
     [
         "--repository", "rule-codes/iso-639",

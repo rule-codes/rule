@@ -20,10 +20,10 @@ extension Rule.Source.Policy {
             #expect("\(policy.swiftFormatRepair.path)" == ".swift-format-repair")
             #expect(!policy.swiftLint.contents.isEmpty)
             #expect("\(policy.swiftLint.path)" == ".swiftlint.yml")
-            #expect(policy.swiftLintRules.count == 113)
+            #expect(policy.swiftLintRules.count == 112)
             #expect(policy.swiftLintRules.contains { $0.token == "no_existential_throws" })
             #expect(!policy.swiftLintRules.contains { $0.token == "custom_rules" })
-            #expect(policy.bundles == [.primitives, .standards, .rule, .product])
+            #expect(policy.bundles == [.rule, .product])
             for platform in Rule.Source.Policy.Platform.allCases {
                 #expect(
                     policy.engines.filter { $0.platform == platform }.map(\.id.token)
@@ -237,8 +237,6 @@ extension Rule.Source.Policy {
                 bundle: .rule,
                 linterRules: rules
             )
-            // The profile canonicalizes engine order by identifier; the
-            // policy's own required-engine order is asserted separately above.
             #expect(
                 profile.engines.map(\.id.token).sorted()
                     == ["swift-format", "swift-linter", "swiftlint"]

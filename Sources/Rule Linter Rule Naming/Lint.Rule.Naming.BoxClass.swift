@@ -48,7 +48,7 @@ extension Lint.Rule {
 
 private let namingBoxClassMessage: Swift::String =
     "[ad hoc box class] [IMPL-107]: ad-hoc `_Box` / `_Storage` reference "
-    + "wrapper duplicates ecosystem primitives. Prefer `Reference<T>` "
+    + "wrapper duplicates the fleet's ownership atoms. Prefer `Reference<T>` "
     + "(shared mutable indirection) or `Owned<T>` (unique-owner indirection) "
     + "from `swift-ownership` so the wrapper's ownership story "
     + "is checked by the type system, not ad-hoc."

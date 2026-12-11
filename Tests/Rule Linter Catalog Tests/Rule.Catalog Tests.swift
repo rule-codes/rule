@@ -1,8 +1,6 @@
 import GitHub
 import Lint
-import Linter_Primitives_Rules
 import Linter_Rule_Rules
-import Linter_Standards_Rules
 import Rule
 import Rule_Linter_Rule_Naming
 import Testing
@@ -31,11 +29,8 @@ extension Rule.Catalog.Test {
     static func bundle(for repository: Swift::String) -> [Lint.Rule.Configuration] {
         let slug = GitHub.Repository.Slug(repository)
         let coordinate = slug.flatMap { Rule.Repository.Coordinate($0, kind: layers[repository]) }
-        switch Rule.Repository.Coordinate.bundle(kind: layers[repository]?.name ?? "") {
-        case "primitives": return Lint.Rule.Bundle.primitives.located(in: coordinate)
-        case "standards": return Lint.Rule.Bundle.standards.located(in: coordinate)
-        default: return Lint.Rule.Bundle.rule.located(in: coordinate)
-        }
+        let standing = Rule.Repository.Standing(kind: layers[repository]?.name ?? "")
+        return Lint.Rule.Bundle.rule.located(in: coordinate, standing: standing)
     }
 
     static let unstated: Swift::Set<Swift::String> = [
@@ -194,7 +189,7 @@ extension Rule.Catalog.Test.Unit {
     func `a request names a bundle and at most one kind of file`() throws {
         typealias Request = Rule.Catalog.Request
         #expect(try Request(arguments: ["rule"]) == .init(bundle: "rule"))
-        #expect(try Request(arguments: ["primitives", "test"]) == .init(bundle: "primitives", kind: .test))
+        #expect(try Request(arguments: ["product", "test"]) == .init(bundle: "product", kind: .test))
         #expect(Request.usage == "usage: --catalog <bundle> [manifest | source | test]")
         #expect(throws: Rule.Error.self) { _ = try Request(arguments: []) }
         #expect(throws: Rule.Error.self) { _ = try Request(arguments: ["rule", "test", "more"]) }

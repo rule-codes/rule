@@ -558,7 +558,6 @@ extension Rule.Source.Policy {
         "no_impl_obj_inst_bindings",
         "no_unsafe_block_form",
         "no_typed_catch_let_error_where",
-        "no_thread_ismainthread_in_primitives",
         "no_macros_test_support_legacy",
         "workaround_marker_present",
         "no_int_bitpattern_arithmetic",

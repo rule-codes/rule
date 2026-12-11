@@ -46,7 +46,7 @@ extension `Lint.Rule Tests`.`allocation Tests` {
         )
     }
 
-    static let standards = Rule.Repository.Coordinate(name: "fips-180-4", kind: .standard)
+    static let standard = Rule.Repository.Coordinate(name: "fips-180-4", kind: .standard)
 }
 
 extension `Lint.Rule Tests`.`allocation Tests`.Unit {
@@ -65,7 +65,7 @@ extension `Lint.Rule Tests`.`allocation Tests`.Unit {
 
     @Test
     func `every rule is a note`() {
-        for rule in `Lint.Rule Tests`.`allocation Tests`.rules(in: `Lint.Rule Tests`.`allocation Tests`.standards) {
+        for rule in `Lint.Rule Tests`.`allocation Tests`.rules(in: `Lint.Rule Tests`.`allocation Tests`.standard) {
             #expect(rule.severity.default == .note, "\(rule.id.underlying)")
         }
     }
@@ -74,7 +74,7 @@ extension `Lint.Rule Tests`.`allocation Tests`.Unit {
     func `the measured sites of fips-180-4 and binary are found`() {
         let schedule = "func digest() { var w = [UInt32](repeating: 0, count: 80); w[0] = 1 }"
         let decode = "func decode(_ text: String) { let bytes = Array(text.utf8); let inverse = [UInt8](repeating: 0xFF, count: 256); _ = (bytes, inverse) }"
-        let repository = `Lint.Rule Tests`.`allocation Tests`.standards
+        let repository = `Lint.Rule Tests`.`allocation Tests`.standard
         let literal = Lint.Rule.`array of literal count`(in: repository)
         let utf8 = Lint.Rule.`array of utf8 view`(in: repository)
         #expect(`Lint.Rule Tests`.`allocation Tests`.observe(literal, schedule, path: "Sources/FIPS 180-4/SHA1.swift").findings.count == 1)
@@ -100,7 +100,7 @@ extension `Lint.Rule Tests`.`allocation Tests`.`Edge Case` {
 
     @Test
     func `a macro target file without the import is not judged when a sibling has it`() {
-        let rule = Lint.Rule.`transform then reduce`(in: `Lint.Rule Tests`.`allocation Tests`.standards)
+        let rule = Lint.Rule.`transform then reduce`(in: `Lint.Rule Tests`.`allocation Tests`.standard)
         let control = Lint.Rule.Control(
             id: "macro sibling",
             source: "func f(_ xs: [Int]) -> Int { xs.map { $0 }.count }",
@@ -114,7 +114,7 @@ extension `Lint.Rule Tests`.`allocation Tests`.`Edge Case` {
 
     @Test
     func `an append in a loop of an array declared elsewhere is not judged`() {
-        let rule = Lint.Rule.`append loop without reserve`(in: `Lint.Rule Tests`.`allocation Tests`.standards)
+        let rule = Lint.Rule.`append loop without reserve`(in: `Lint.Rule Tests`.`allocation Tests`.standard)
         let source = "func f(_ out: inout [Int], _ xs: [Int]) { for x in xs { out.append(x) } }"
         #expect(`Lint.Rule Tests`.`allocation Tests`.observe(rule, source, path: "Sources/Kernel/A.swift").findings.isEmpty)
     }

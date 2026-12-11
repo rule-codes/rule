@@ -1,7 +1,7 @@
 import Lint
 import Linter_Rule_Rules
 import Linter_Rule_Test_Support
-import Linter_Standards_Rules
+import Rule
 import Rule_Linter_Rule_Manifest
 import Rule_Linter_Rule_Naming
 import Rule_Linter_Rule_Raw_Value
@@ -9,67 +9,55 @@ import Rule_Linter_Rule_Structure
 import Rule_Linter_Rule_Testing
 import Testing
 
-enum `Lint.Rule.Bundle Tests` {}
-
-extension `Lint.Rule.Bundle Tests` {
+extension Lint.Rule.Bundle.Test {
     @Suite
-    struct `standards Tests` {
+    struct `standard Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
         @Suite struct Integration {}
     }
 }
 
-extension `Lint.Rule.Bundle Tests`.`standards Tests` {
-    @Test func `subtracts exactly the compound naming and file naming rules`() {
-        let ruleIDs = Set(Lint.Rule.Bundle.rule.map(\.rule.id))
-        let standardsIDs = Set(Lint.Rule.Bundle.standards.map(\.rule.id))
-        let removed = ruleIDs.subtracting(standardsIDs)
-        #expect(
-            removed == [
-                Lint.Rule.`compound identifier`.id,
-                Lint.Rule.`compound type name`.id,
-                Lint.Rule.`file name nested path`.id,
-                Lint.Rule.`extension file naming`.id,
-            ]
-        )
+extension Lint.Rule.Bundle.Test.`standard Tests` {
+    static let standard = Lint.Rule.Bundle.rule.located(
+        in: Rule.Repository.Coordinate(name: "iso-9945", kind: .standard),
+        standing: Rule.Repository.Standing(kind: "standard")
+    )
+
+    static let composition = Lint.Rule.Bundle.rule.located(
+        in: Rule.Repository.Coordinate(name: "json", kind: .composition),
+        standing: Rule.Repository.Standing(kind: "composition")
+    )
+
+    static func applies(_ id: Lint.Rule.ID, in bundle: [Lint.Rule.Configuration]) -> Swift::Bool? {
+        bundle.first { $0.rule.id == id }?.rule.controls.contains { $0.applicability.isApplicable }
     }
 
-    @Test func `count is rule minus four plus standard name`() {
-        #expect(Lint.Rule.Bundle.standards.count == Lint.Rule.Bundle.rule.count - 4 + 1)
+    @Test func `a standard lints under the rules of every other library`() {
+        #expect(Self.standard.map(\.rule.id) == Lint.Rule.Bundle.rule.map(\.rule.id))
+        #expect(Self.composition.map(\.rule.id) == Lint.Rule.Bundle.rule.map(\.rule.id))
     }
 
-    @Test func `excluded rules are absent`() {
-        let standardsIDs = Set(Lint.Rule.Bundle.standards.map(\.rule.id))
-        #expect(!standardsIDs.contains(Lint.Rule.`compound identifier`.id))
-        #expect(!standardsIDs.contains(Lint.Rule.`compound type name`.id))
-        #expect(!standardsIDs.contains(Lint.Rule.`file name nested path`.id))
-        #expect(!standardsIDs.contains(Lint.Rule.`extension file naming`.id))
-    }
-
-    @Test func `test file suffix is retained`() {
-        let standardsIDs = Set(Lint.Rule.Bundle.standards.map(\.rule.id))
-        #expect(standardsIDs.contains(Lint.Rule.`test file suffix`.id))
-    }
-
-    @Test func `all other rules of the rule bundle are retained`() {
-        let excluded: Set<Lint.Rule.ID> = [
-            Lint.Rule.`compound identifier`.id,
-            Lint.Rule.`compound type name`.id,
-            Lint.Rule.`file name nested path`.id,
-            Lint.Rule.`extension file naming`.id,
-        ]
-        let standardsIDs = Set(Lint.Rule.Bundle.standards.map(\.rule.id))
-        for configuration in Lint.Rule.Bundle.rule
-        where !excluded.contains(configuration.rule.id) {
-            #expect(standardsIDs.contains(configuration.rule.id))
+    @Test func `the compound naming and file naming rules do not apply to a standard`() {
+        for id in Lint.Rule.Bundle.compound {
+            #expect(Self.applies(id, in: Self.standard) == false, "\(id)")
+            #expect(Self.applies(id, in: Self.composition) == true, "\(id)")
         }
+        let source = "struct HTTPRequestHeader {}"
+        #expect(Self.findings(Lint.Rule.`compound type name`.id, source) == 0)
+        #expect(Self.findings(Lint.Rule.`compound type name`.id, source, in: Self.composition) == 1)
     }
-}
 
-extension `Lint.Rule.Bundle Tests`.`standards Tests` {
+    @Test func `standard name applies to a standard only`() {
+        #expect(Self.applies(Lint.Rule.`standard name`.id, in: Self.standard) == true)
+        #expect(Self.applies(Lint.Rule.`standard name`.id, in: Self.composition) == false)
+        let source = "let package = Package(name: \"swift-rfc-3986\", targets: [.target(name: \"RFC 3986\")])"
+        #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, source) == 1)
+        #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, source, in: Self.composition) == 0)
+    }
+
     @Test func `path name grammar checks directories only`() {
-        let rule = Lint.Rule.Bundle.standards.first { $0.rule.id == Lint.Rule.`path name grammar`.id }?.rule
+        let rule = Self.standard.first { $0.rule.id == Lint.Rule.`path name grammar`.id }?.rule
         let file = Lint.Source.parsed(
             from: "extension IETF.RFC.`8446`.Handshake.ClientHello { enum Error {} }",
             file: "Sources/IETF RFC 8446/IETF.RFC.8446.Handshake.ClientHello.Error.swift"
@@ -83,10 +71,10 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
     }
 }
 
-extension `Lint.Rule.Bundle Tests`.`standards Tests` {
+extension Lint.Rule.Bundle.Test.`standard Tests` {
     static func rule(
         _ id: Lint.Rule.ID,
-        in bundle: [Lint.Rule.Configuration] = Lint.Rule.Bundle.standards
+        in bundle: [Lint.Rule.Configuration] = Lint.Rule.Bundle.Test.`standard Tests`.standard
     )
         -> Lint.Rule?
     {
@@ -96,7 +84,7 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
     static func findings(
         _ id: Lint.Rule.ID,
         _ source: Swift::String,
-        in bundle: [Lint.Rule.Configuration] = Lint.Rule.Bundle.standards
+        in bundle: [Lint.Rule.Configuration] = Lint.Rule.Bundle.Test.`standard Tests`.standard
     ) -> Swift::Int? {
         let file = Lint.Source.parsed(from: source, file: "Sources/ISO 9945 Kernel/ISO.9945.Kernel.swift")
         return rule(id, in: bundle)?.observe(file, .warning).findings.count
@@ -105,7 +93,7 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
     @Test func `a naming rule spares a declaration that mirrors a C declaration`() {
         let source = "public struct stat { var raw: Glibc.stat }"
         #expect(Self.findings(Lint.Rule.`type name capital`.id, source) == 0)
-        #expect(Self.findings(Lint.Rule.`type name capital`.id, source, in: Lint.Rule.Bundle.rule) == 1)
+        #expect(Self.findings(Lint.Rule.`type name capital`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 1)
     }
 
     @Test func `a naming rule judges a declaration that names no C declaration`() {
@@ -127,18 +115,17 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
     }
 
     @Test func `the spared rules are rules of the bundle`() {
-        let standardsIDs = Set(Lint.Rule.Bundle.standards.map(\.rule.id))
-        #expect(Lint.Rule.Bundle.spelling.isSubset(of: standardsIDs))
+        #expect(Lint.Rule.Bundle.spelling.isSubset(of: Set(Self.standard.map(\.rule.id))))
     }
 
     @Test func `a nested type mirrors its C original`() {
         let alias = "enum Socket { public struct SocketType { var raw: WinSDK.SocketType } }"
-        #expect(Self.findings(Lint.Rule.`redundant prefix`.id, alias, in: Lint.Rule.Bundle.rule) == 1)
+        #expect(Self.findings(Lint.Rule.`redundant prefix`.id, alias, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 1)
         #expect(Self.findings(Lint.Rule.`redundant prefix`.id, alias) == 0)
     }
 }
 
-extension `Lint.Rule.Bundle Tests`.`standards Tests` {
+extension Lint.Rule.Bundle.Test.`standard Tests` {
     @Test func `a raw value handed to a C function is spared`() {
         let source = """
             extension Kernel {
@@ -151,7 +138,7 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
             }
             """
         #expect(Self.findings(Lint.Rule.`raw value access`.id, source) == 0)
-        #expect(Self.findings(Lint.Rule.`raw value access`.id, source, in: Lint.Rule.Bundle.rule) == 5)
+        #expect(Self.findings(Lint.Rule.`raw value access`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 5)
     }
 
     @Test func `a raw pointer bound on its way to a C function is spared`() {
@@ -162,7 +149,7 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
             """
         #expect(Self.findings(Lint.Rule.`chained rawvalue access`.id, source) == 0)
         #expect(Self.findings(Lint.Rule.`raw value access`.id, source) == 0)
-        #expect(Self.findings(Lint.Rule.`chained rawvalue access`.id, source, in: Lint.Rule.Bundle.rule) == 1)
+        #expect(Self.findings(Lint.Rule.`chained rawvalue access`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 1)
     }
 
     @Test func `a raw value not handed straight to a C function is judged`() {
@@ -182,7 +169,7 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
         let passed =
             "extension Kernel { public static func close(_ descriptor: Int) { _ = Glibc.close(Int32(descriptor)) } }"
         #expect(Self.findings(Lint.Rule.`int public parameter`.id, passed) == 0)
-        #expect(Self.findings(Lint.Rule.`int public parameter`.id, passed, in: Lint.Rule.Bundle.rule) == 1)
+        #expect(Self.findings(Lint.Rule.`int public parameter`.id, passed, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 1)
         let kept =
             "extension Kernel { public static func close(_ descriptor: Int, _ count: Int) "
             + "{ _ = Glibc.close(Int32(descriptor)) } }"
@@ -194,17 +181,16 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
     }
 
     @Test func `the boundary rules are rules of the bundle`() {
-        let standardsIDs = Set(Lint.Rule.Bundle.standards.map(\.rule.id))
-        #expect(Lint.Rule.Bundle.boundary.isSubset(of: standardsIDs))
+        #expect(Lint.Rule.Bundle.boundary.isSubset(of: Set(Self.standard.map(\.rule.id))))
         #expect(Lint.Rule.Bundle.boundary.isDisjoint(with: Lint.Rule.Bundle.spelling))
     }
 }
 
-extension `Lint.Rule.Bundle Tests`.`standards Tests` {
+extension Lint.Rule.Bundle.Test.`standard Tests` {
     static func manifestFindings(
         _ id: Lint.Rule.ID,
         _ source: Swift::String,
-        in bundle: [Lint.Rule.Configuration] = Lint.Rule.Bundle.standards
+        in bundle: [Lint.Rule.Configuration] = Lint.Rule.Bundle.Test.`standard Tests`.standard
     ) -> Swift::Int? {
         let file = Lint.Source.parsed(from: source, file: "Package.swift")
         return rule(id, in: bundle)?.observe(file, .warning).findings.count
@@ -213,7 +199,7 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
     @Test func `a repository named for its standards body alone is no plural`() {
         let source = "let package = Package(name: \"incits\")"
         #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source) == 0)
-        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: Lint.Rule.Bundle.rule) == 1)
+        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 1)
         let document = "let package = Package(name: \"incits-tables\")"
         #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, document) == 1)
     }

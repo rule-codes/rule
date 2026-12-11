@@ -10,12 +10,6 @@ import Testing
 
 @testable import Rule_Source
 
-/// `Rule.Source.Application.repair` over a package on disk, with a
-/// stand-in for swift-format: its `lint` reports one finding for each file
-/// whose text holds `BAD` or `STUCK`, and its `format` turns `BAD` into
-/// `GOOD` and leaves `STUCK` alone, so a file holding `STUCK` still has a
-/// finding after its rewrite.
-/// A package on disk with a preparation whose tools are stand-in files.
 private struct Package {
     let root: Swift.String
     let subject: Rule.Source.Subject
@@ -79,7 +73,6 @@ private struct Package {
     func remove() { Fixture.discard(root) }
 }
 
-/// The stand-in swift-format, and the commands it was run with.
 private final class Format: Sendable {
     let commands = Mutex<[[Swift.String]]>([])
 
@@ -132,7 +125,7 @@ func `repair rewrites each file whose rewrite leaves no finding, and only those`
 
     let repaired = try await Rule.Source.Application(process: format.process).repair(
         subject: package.subject,
-        bundle: .primitives,
+        bundle: .rule,
         preparation: package.preparation
     )
 
@@ -163,7 +156,7 @@ func `repair of a package with nothing to repair runs no rewrite and changes not
 
     let repaired = try await Rule.Source.Application(process: format.process).repair(
         subject: package.subject,
-        bundle: .primitives,
+        bundle: .rule,
         preparation: package.preparation
     )
 
@@ -179,7 +172,7 @@ func `repair leaves every file alone when no rewrite clears its findings`() asyn
 
     let repaired = try await Rule.Source.Application(process: Format().process).repair(
         subject: package.subject,
-        bundle: .primitives,
+        bundle: .rule,
         preparation: package.preparation
     )
 
@@ -196,7 +189,7 @@ func `repair refuses a preparation made for another subject`() async throws {
     await #expect(throws: Rule.Error.self) {
         _ = try await Rule.Source.Application(process: Format().process).repair(
             subject: package.subject,
-            bundle: .primitives,
+            bundle: .rule,
             preparation: other.preparation
         )
     }
@@ -215,7 +208,7 @@ func `repair refuses a preparation whose tool changed since it was made`() async
     await #expect(throws: Rule.Error.self) {
         _ = try await Rule.Source.Application(process: Format().process).repair(
             subject: package.subject,
-            bundle: .primitives,
+            bundle: .rule,
             preparation: package.preparation
         )
     }
@@ -269,30 +262,28 @@ func `a measurement of the staged copy is reported at the subject's own paths`()
     package.remove()
 }
 
-/// `Rule.Source.Application.rules` over the same package, with a
-/// stand-in for the pinned swift-linter.
 @Test
 func `the rules are what the pinned swift-linter prints for the bundle, the kind and the repository`() async throws {
     let package = try Package(files: ["Sources/A.swift": "let a = 1\n"])
     let calls = Mutex<[(executable: Swift.String, arguments: [Swift.String], repository: Swift.String?)]>([])
     let linter = Rule.Source.Engine.Process { executable, arguments, _, environment in
         calls.withLock { $0.append((executable, arguments, environment[Rule.Repository.Coordinate.variable])) }
-        return .init(status: 0, output: "bundle primitives: 1 rules\n", diagnostics: "")
+        return .init(status: 0, output: "bundle rule: 1 rules\n", diagnostics: "")
     }
     let application = Rule.Source.Application(process: linter)
 
-    let every = try await application.rules(subject: package.subject, bundle: .primitives, preparation: package.preparation)
+    let every = try await application.rules(subject: package.subject, bundle: .rule, preparation: package.preparation)
     let tests = try await application.rules(
         subject: package.subject,
-        bundle: .standards,
+        bundle: .product,
         kind: .test,
         preparation: package.preparation
     )
 
-    #expect(every == "bundle primitives: 1 rules\n")
+    #expect(every == "bundle rule: 1 rules\n")
     #expect(tests == every)
     let made = calls.withLock { $0 }
-    #expect(made.map(\.arguments) == [["--catalog", "primitives"], ["--catalog", "standards", "test"]])
+    #expect(made.map(\.arguments) == [["--catalog", "rule"], ["--catalog", "product", "test"]])
     #expect(made.allSatisfy { $0.executable == package.preparation.linterExecutable })
     #expect(made.allSatisfy { $0.repository == "rule-codes/example" })
     package.remove()
@@ -308,7 +299,7 @@ func `a pinned swift-linter that cannot print its rules is an error that says wh
     await #expect {
         _ = try await Rule.Source.Application(process: linter).rules(
             subject: package.subject,
-            bundle: .primitives,
+            bundle: .rule,
             preparation: package.preparation
         )
     } throws: { error in
@@ -326,7 +317,7 @@ func `the rules are refused for a preparation made for another subject`() async 
     await #expect(throws: Rule.Error.self) {
         _ = try await Rule.Source.Application(process: linter).rules(
             subject: package.subject,
-            bundle: .primitives,
+            bundle: .rule,
             preparation: other.preparation
         )
     }

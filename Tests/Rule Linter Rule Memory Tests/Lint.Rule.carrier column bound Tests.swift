@@ -4,9 +4,7 @@ import SwiftParser
 import SwiftSyntax
 import Testing
 
-@testable import Primitives_Linter_Rule_Tower
-
-enum `Lint.Rule Tests` {}
+@testable import Rule_Linter_Rule_Memory
 
 extension `Lint.Rule Tests` {
     @Suite

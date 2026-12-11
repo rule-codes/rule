@@ -2,8 +2,6 @@ public import Rule
 
 extension Rule.Source {
     public enum Bundle: Swift.String, CaseIterable, Sendable {
-        case primitives
-        case standards
         case rule
         case product
     }

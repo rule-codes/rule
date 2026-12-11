@@ -127,8 +127,8 @@ internal final class PlatformLibcImportVisitor: SyntaxVisitor {
                 severity: severity,
                 identifier: "libc import in composition",
                 message: "[libc import in composition] [PLAT-ARCH-009]: a compositions package imports "
-                    + "the C library `\(module)` directly. The C library is the Standards' surface: "
-                    + "the constant or call this file needs belongs in the Standard that encodes it "
+                    + "the C library `\(module)` directly. The C library is the standards packages' surface: "
+                    + "the constant or call this file needs belongs in the standards package that encodes it "
                     + "(errno codes in `swift-iso-9945`'s `Error.Code`, Darwin calls in "
                     + "`swift-darwin-standard`), reached through the platform package. Only a "
                     + "`… Shims` target may import it here."

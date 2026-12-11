@@ -35,7 +35,10 @@ extension Array where Element == Lint.Rule.Configuration {
             located[Lint.Rule.`default trait`.id] = .`default trait`(upstream: standing.defaults)
         }
         let claimed: Swift.Set<Lint.Rule.ID> = [Lint.Rule.`path name grammar`.id]
+        let standard = standing.kind == Rule.Kind.standard.name
         return map { configuration in
+            standard ? configuration.ofStandard : configuration.outsideStandards
+        }.map { configuration in
             if let repository, claimed.contains(configuration.rule.id) {
                 return Lint.Rule.Configuration(
                     rule: configuration.rule.`sparing claimed root`(manifestConcept(of: Package.Name(_unchecked: repository.name))),

@@ -180,6 +180,9 @@ extension Lint.Rule.Bundle {
             .enable(.`append loop without reserve`),
             .enable(.`split then pick`),
             .enable(.`actor call in loop`),
+            .enable(.`clone-less box`, severity: .error),
+            .enable(.`carrier column bound`, severity: .error),
+            .enable(.`standard name`),
         ]).map { configuration in
             guard Lint.Rule.Bundle.signature.contains(configuration.rule.id) else { return configuration }
             return Lint.Rule.Configuration(
@@ -212,5 +215,34 @@ extension Lint.Rule.Bundle {
         Lint.Rule.`unification typealias`.id,
         Lint.Rule.`untyped throws`.id,
         Lint.Rule.`variable named impl`.id,
+    ]
+
+    public static let spelling: Swift::Set<Lint.Rule.ID> = [
+        Lint.Rule.`ad hoc box class`.id,
+        Lint.Rule.`ascii identifier`.id,
+        Lint.Rule.`associated type shadows namespace`.id,
+        Lint.Rule.`hoisted name underscore`.id,
+        Lint.Rule.`namespace adoption typealias`.id,
+        Lint.Rule.`nested tag`.id,
+        Lint.Rule.`property named flags`.id,
+        Lint.Rule.`redundant prefix`.id,
+        Lint.Rule.`single type namespace`.id,
+        Lint.Rule.`tag suffix`.id,
+        Lint.Rule.`type name capital`.id,
+        Lint.Rule.`unification typealias`.id,
+        Lint.Rule.`variable named impl`.id,
+    ]
+
+    public static let boundary: Swift::Set<Lint.Rule.ID> = [
+        Lint.Rule.`raw value access`.id,
+        Lint.Rule.`chained rawvalue access`.id,
+        Lint.Rule.`int public parameter`.id,
+    ]
+
+    public static let compound: Swift::Set<Lint.Rule.ID> = [
+        Lint.Rule.`compound identifier`.id,
+        Lint.Rule.`compound type name`.id,
+        Lint.Rule.`file name nested path`.id,
+        Lint.Rule.`extension file naming`.id,
     ]
 }

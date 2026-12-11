@@ -132,7 +132,6 @@ private func foundationImportIsInsideFoundationIntegrationTarget(
     }
 }
 
-/// The target of foundation-extensions: its purpose is to extend Foundation, as SwiftUI Extensions extends SwiftUI.
 private let foundationExtensionsTarget: Swift::String = "Foundation Extensions"
 
 private let foundationImportNonMainTargetRoots: [Swift::String] = [
@@ -160,13 +159,12 @@ private func foundationImportIsPackageManifest(_ filePath: Swift::String) -> Swi
 internal let foundationImportMessage: Swift::String =
     "[foundation import] [ARCH-LAYER-007]: no package's main target may import "
     + "the Foundation module family (`Foundation`, `FoundationEssentials`, "
-    + "`FoundationNetworking`, `FoundationXML`) — at ANY of the five layers, not "
-    + "just primitives. Use rule.codes primitives (`Time`, "
+    + "`FoundationNetworking`, `FoundationXML`), whatever the package's class. "
+    + "Use rule.codes atoms (`Time`, "
     + "`Binary`, etc.) instead. Foundation-adjacent interop belongs in "
     + "a separately-declared `* Foundation Integration` subtarget that consumers "
     + "opt into, never the main target; foundation-extensions' `Foundation "
-    + "Extensions` target is the one exception. (`[PRIM-FOUND-001]` is the Layer-1 "
-    + "specialization of this rule; it is not a primitives-only rule.)"
+    + "Extensions` target is the one exception."
 
 private let foundationModuleFamily: Swift::Set<Swift::String> = [
     "Foundation",

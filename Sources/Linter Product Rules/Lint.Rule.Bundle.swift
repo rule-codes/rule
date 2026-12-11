@@ -115,6 +115,9 @@ extension Lint.Rule.Bundle {
         "target kind",
         "untraited partial dependency",
         "nested library package",
+        "clone-less box",
+        "carrier column bound",
+        "standard name",
     ]
 
     static let words: Swift.Set<Swift.String> = Lint.Framework.apple.union(["SQLite", "YouTube"])

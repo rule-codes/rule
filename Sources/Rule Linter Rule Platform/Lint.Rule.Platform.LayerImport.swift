@@ -111,7 +111,7 @@ internal let platformLayerImportMessage: Swift::String =
     + "`import IO`, etc.), never `Apple_Darwin`, "
     + "`Linux_Kernel`, `Microsoft_Windows_32`, `ISO_9945`, "
     + "`Darwin_Kernel`, `Linux`, `Windows_Kernel`, `POSIX` or `POSIX_Kernel`. "
-    + "The platform stack (L1 platform primitives, L2 spec, L3-policy, "
+    + "The platform stack (L1 platform atoms, L2 spec, L3-policy, "
     + "L3-unifier, `swift-file-system`) exists precisely so the rest of the "
     + "ecosystem doesn't need these imports."
 
@@ -127,8 +127,6 @@ internal let platformLayerImportForbiddenModules: [Swift::String: Swift::String]
     "POSIX_Kernel": "posix",
 ]
 
-/// The platform stack's packages by their names without `swift-`: a folder of that name, or of that name with
-/// `swift-` before it, is one of them.
 internal let platformLayerImportPlatformStackPackages: Swift::Set<Swift::String> = [
     "kernel",
     "cpu",

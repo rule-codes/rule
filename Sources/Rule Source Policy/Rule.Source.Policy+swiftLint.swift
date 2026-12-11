@@ -77,8 +77,7 @@ disabled_rules:
   # (`extension Foo { @Suite struct Test { @Test func ... } } }`): the rule
   # flags `@Test` MACRO ATTRIBUTES as static-member references, and its
   # autocorrect corrupts them (rewrites the attribute text, breaking the
-  # macro). Confirmed across swift-color, swift-lexer, swift-systems,
-  # swift-bitset-primitives, swift-time-primitives, swift-logic-primitives.
+  # macro). Confirmed across six packages of the fleet.
   # disabled_rules wins over opt_in_rules regardless of declaration order or
   # parent_config depth, so this single Tier 1 entry kills the false-positive
   # class fleet-wide for every repo in the parent_config chain.
@@ -207,7 +206,7 @@ custom_rules:
   # `@testable import <Module>` (for internal access — `@_exported public`
   # re-exports don't propagate @testable). The regex flags the @testable
   # import even when Test_Support is also imported in the same file (3/7
-  # such legitimate-dual-import false positives observed on swift-tagged-primitives).
+  # such legitimate-dual-import false positives observed on one package).
   # Rule needs file-context-aware design (e.g., flag @testable import X only
   # when import X_Test_Support is NOT also in the file). Deferred pending
   # redesign — likely a SwiftSyntax-based custom rule or per-file shape check.
@@ -325,13 +324,6 @@ custom_rules:
     regex: '\bcatch\s+let\s+error\s+where\b'
     message: "In typed-throws catch blocks, use the implicit 'error' binding with 'catch where ...', not 'catch let error where' ([PATTERN-009])."
     severity: warning
-  no_thread_ismainthread_in_primitives:
-    name: "No Thread.isMainThread in Primitives ([SWIFT-TEST-012], [PRIM-FOUND-001])"
-    regex: '\bThread\.isMainThread\b'
-    message: "Primitives MUST NOT use Foundation's Thread.isMainThread; use pthread_main_np() ([SWIFT-TEST-012])."
-    severity: error
-    included:
-      - 'Sources/.*'
   no_macros_test_support_legacy:
     name: "Use SwiftSyntaxMacrosGenericTestSupport ([SWIFT-TEST-016])"
     regex: '^[ \t]*import[ \t]+SwiftSyntaxMacrosTestSupport\b'
@@ -349,8 +341,7 @@ custom_rules:
     # four-part template no longer fires (retiring the per-site
     # `// swiftlint:disable:next workaround_marker_present` shields); a
     # truncated, bare, or out-of-order template still fires. Validated
-    # against the four real shielded template shapes (machine-primitives,
-    # swift-tests Assertions + Scope.Provider) plus truncated/bare/out-of-
+    # against the four real shielded template shapes of the fleet plus truncated/bare/out-of-
     # order negatives.
     regex: '//[ \t]*WORKAROUND:(?![^\n]*(?:\n[ \t]*//[^\n]*)*?\n[ \t]*//[ \t]*WHY:[^\n]*(?:\n[ \t]*//[^\n]*)*?\n[ \t]*//[ \t]*WHEN TO REMOVE:[^\n]*(?:\n[ \t]*//[^\n]*)*?\n[ \t]*//[ \t]*TRACKING:)'
     message: "Workarounds MUST be paired with the four-part // WHY: // WHEN TO REMOVE: // TRACKING: marker template, in that order, on the comment lines immediately following the // WORKAROUND: marker ([DOC-045], [PATTERN-016])."
@@ -375,7 +366,7 @@ custom_rules:
     # excluded. True division (`/` not opening a comment) still matches;
     # `+`, `-`, `*` are unambiguous and unchanged.
     regex: 'Int\(bitPattern:\s*\w+(\.\w+)*\)\s*(?:[+\-*]|/(?![/*]))'
-    message: "Arithmetic on Int(bitPattern:) defeats type safety. Use typed operators on primitives types; convert at the boundary, not in the middle of expressions ([CONV-010], [IMPL-010])."
+    message: "Arithmetic on Int(bitPattern:) defeats type safety. Use typed operators on the fleet's typed values; convert at the boundary, not in the middle of expressions ([CONV-010], [IMPL-010])."
     severity: warning
     excluded:
       - 'Sources/.*Standard_Library_Integration.*'

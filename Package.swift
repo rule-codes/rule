@@ -271,10 +271,8 @@ let package = Package(
                 .product(name: "GitHub", package: "github"),
                 .product(name: "Lint", package: "lint"),
                 .product(name: "Linter", package: "linter"),
-                .target(name: "Linter Primitives Rules"),
                 .target(name: "Linter Product Rules"),
                 .target(name: "Linter Rule Rules"),
-                .target(name: "Linter Standards Rules"),
                 .target(name: "Rule"),
                 .target(name: "Rule Source Policy"),
                 .target(name: "Source Measurement"),
@@ -623,9 +621,7 @@ let package = Package(
                 .target(name: "Rule Source"),
                 .target(name: "Rule Linter Catalog"),
                 .target(name: "Linter Rule Rules"),
-                .target(name: "Linter Primitives Rules"),
                 .target(name: "Linter Product Rules"),
-                .target(name: "Linter Standards Rules"),
                 .product(name: "Command", package: "command"),
                 .product(name: "Console", package: "console"),
                 .product(name: "Environment", package: "environment"),
@@ -1042,15 +1038,13 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .target(name: "Linter Rule Rules"),
             .target(name: "Rule"),
+            .target(name: "Rule Linter Rule Manifest"),
+            .target(name: "Rule Linter Rule Naming"),
+            .target(name: "Rule Linter Rule Raw Value"),
+            .target(name: "Rule Linter Rule Structure"),
+            .target(name: "Rule Linter Rule Testing"),
             .product(name: "Linter Rule", package: "linter-rule"),
             .product(name: "Linter Rule Test Support", package: "linter-rule"),
-        ]
-    ),
-    .target(
-        name: "Primitives Linter Rule Tower",
-        dependencies: [
-            .product(name: "Lint", package: "lint"),
-            .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
     .target(
@@ -1190,55 +1184,6 @@ let linterRuleTargets: [Target] = [
         ]
     ),
     .target(
-        name: "Linter Primitives Rules",
-        dependencies: [
-            .target(name: "Rule Linter Rule Naming"),
-            .product(name: "Lint", package: "lint"),
-            .target(name: "Primitives Linter Rule Tower"),
-            .target(name: "Linter Rule Rules"),
-        ]
-    ),
-    .testTarget(
-        name: "Linter Primitives Rules Tests",
-        dependencies: [
-            .target(name: "Linter Primitives Rules"),
-            .product(name: "Lint", package: "lint"),
-        ]
-    ),
-    .testTarget(
-        name: "Primitives Linter Rule Tower Tests",
-        dependencies: [
-            .target(name: "Primitives Linter Rule Tower"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
-            .product(name: "SwiftParser", package: "swift-syntax"),
-        ]
-    ),
-    .target(
-        name: "Linter Standards Rules",
-        dependencies: [
-            .target(name: "Rule Linter Rule Manifest"),
-            .product(name: "Lint", package: "lint"),
-            .target(name: "Linter Rule Rules"),
-            .target(name: "Rule Linter Rule Naming"),
-            .target(name: "Rule Linter Rule Raw Value"),
-            .target(name: "Rule Linter Rule Structure"),
-        ]
-    ),
-    .testTarget(
-        name: "Linter Standards Rules Tests",
-        dependencies: [
-            .target(name: "Linter Standards Rules"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
-            .product(name: "Lint", package: "lint"),
-            .target(name: "Linter Rule Rules"),
-            .target(name: "Rule Linter Rule Manifest"),
-            .target(name: "Rule Linter Rule Naming"),
-            .target(name: "Rule Linter Rule Raw Value"),
-            .target(name: "Rule Linter Rule Structure"),
-            .target(name: "Rule Linter Rule Testing"),
-        ]
-    ),
-    .target(
         name: "Rule Linter Catalog",
         dependencies: [
             .target(name: "Rule"),
@@ -1257,8 +1202,6 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Linter Rule Rules"),
-            .target(name: "Linter Primitives Rules"),
-            .target(name: "Linter Standards Rules"),
         ]
     ),
 ]

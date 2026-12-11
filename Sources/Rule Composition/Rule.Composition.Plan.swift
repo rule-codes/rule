@@ -2,28 +2,13 @@ public import JSON
 public import Rule
 
 extension Rule.Composition {
-    /// The parts a fleet is split into so that each composition fits a machine's memory: what the fleet sweep
-    /// runs, one part on each runner.
-    ///
-    /// A part tests some repositories of one layer group and holds every repository they depend on, with their
-    /// tests off: a repository that is not a member comes by address, and the graph would hold it twice. The
-    /// groups are the primitives (atoms and molecules), the standards, and the rest. Parts are filled greedily:
-    /// the repository with the heaviest closure left starts a part, and the repository that adds the fewest new
-    /// files joins it while the part stays within the budget, or within its first repository's closure when that
-    /// alone is larger. A repository weighs its Swift files and 5 more.
     public struct Plan: Swift.Sendable, Swift.Equatable {
         public let parts: [Part]
 
-        /// The plan of these parts.
         public init(parts: [Part]) {
             self.parts = parts
         }
 
-        /// - Parameters:
-        ///   - nodes: Every repository the parts may hold.
-        ///   - budget: The Swift files one part may hold, its dependencies included.
-        ///   - tested: The repositories to test; `nil` tests every node.
-        ///   - prefix: What each part's identifier starts with: `<prefix>-1`, `<prefix>-2`, …
         public init(nodes: [Node], budget: Swift.Int, tested: Swift.Set<Swift.String>? = nil, prefix: Swift.String) {
             let ordered = nodes.sorted { $0.name < $1.name }
             var by: [Swift.String: Node] = [:]
@@ -78,9 +63,6 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition.Plan {
-    /// A repository the plan may place: its name, its kind, its Swift files and the repositories it depends on;
-    /// for a sweep also its commit, the platforms its row in rule.codes' inventory names in `platforms` (none is
-    /// every platform) and the target it names in `embedded-target`.
     public struct Node: Swift.Sendable, Swift.Equatable {
         public var name: Swift.String
         public var kind: Rule.Kind?
@@ -109,7 +91,6 @@ extension Rule.Composition.Plan {
         }
     }
 
-    /// One composition of the plan: the repositories it tests, every repository it holds, and the files they weigh.
     public struct Part: Swift.Sendable, Swift.Equatable {
         public var id: Swift.String
         public var tested: [Swift.String]
@@ -126,25 +107,20 @@ extension Rule.Composition.Plan {
 }
 
 extension Rule.Composition.Plan {
-    /// The plan as the sweep reads it: `{"parts": [{"id", "tested", "members", "files"}, …]}`.
     public var json: JSON {
         .object([("parts", .array(parts.map(\.json)))])
     }
 
-    /// The plan a sweep's `plan.json` holds; its other members are not read.
     public init(json: JSON) {
         self.init(parts: (json["parts"].array ?? []).map(Part.init(json:)))
     }
 }
 
 extension Rule.Composition.Plan.Node {
-    /// Whether the repository is built and tested on `platform`: its `platforms` name none, or name it.
     public func runs(on platform: Swift.String) -> Swift.Bool {
         platforms.isEmpty || platforms.contains(platform)
     }
 
-    /// The node as a sweep's `graph.json` holds it: `name`, `sha`, `layer`, `platforms` (separated by commas, empty
-    /// for every platform), `target`, `files` and `deps`.
     public var json: JSON {
         .object([
             ("name", .string(name)),
@@ -157,7 +133,6 @@ extension Rule.Composition.Plan.Node {
         ])
     }
 
-    /// The node a line of `graph.json` describes.
     public init(json: JSON) {
         self.init(
             name: Swift.String(json["name"]),
@@ -170,8 +145,6 @@ extension Rule.Composition.Plan.Node {
         )
     }
 
-    /// The platforms a `platforms` value of `graph.json` names: the names between its commas, without spaces or
-    /// quotes.
     public static func platforms(_ value: Swift.String) -> [Swift.String] {
         value.split(separator: ",").map { name in
             Swift.String(name.filter { $0 != " " && $0 != "\"" && $0 != "'" })
@@ -180,7 +153,6 @@ extension Rule.Composition.Plan.Node {
 }
 
 extension Rule.Composition.Plan.Part {
-    /// The part as the sweep's `plan.json` holds it.
     public var json: JSON {
         .object([
             ("id", .string(id)),
@@ -190,7 +162,6 @@ extension Rule.Composition.Plan.Part {
         ])
     }
 
-    /// The part a member of the plan's `parts` describes.
     public init(json: JSON) {
         self.init(
             id: Swift.String(json["id"]),
@@ -203,7 +174,6 @@ extension Rule.Composition.Plan.Part {
 
 extension Rule.Composition.Plan {
 
-    /// The group a repository is planned in: 0 for atoms and extensions, 1 for standards, 2 for the rest.
     static func group(of kind: Rule.Kind?) -> Swift.Int {
         switch kind {
         case .atom, .extensions: 0

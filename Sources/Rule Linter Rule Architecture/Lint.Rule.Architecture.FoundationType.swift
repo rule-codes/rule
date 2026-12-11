@@ -7,12 +7,6 @@ extension Lint.Rule {
         delegates: false
     )
 
-    /// The rule for code that also builds on Apple's interface frameworks.
-    ///
-    /// In a file that imports one of `interfaces`, an `NS` name is judged that framework's, while a module-qualified
-    /// Foundation type is still flagged. With `delegates`, `NSObject` as the superclass of a `private` or
-    /// `fileprivate` class that also conforms to a protocol is the base an Objective-C framework requires of its
-    /// delegate (Sparkle's `SPUUpdaterDelegate`); Foundation types inside that class are still findings (#247).
     public static func `architecture foundation type`(
         interfaces: Swift::Set<Swift::String>,
         delegates: Swift::Bool
@@ -154,7 +148,6 @@ private func architectureFoundationTypeIsFoundationClassName(
     return remainder.contains { $0.isLowercase }
 }
 
-/// Whether the file imports one of `interfaces`.
 private func architectureFoundationTypeImports(
     _ interfaces: Swift::Set<Swift::String>,
     in tree: SourceFileSyntax
@@ -166,8 +159,6 @@ private func architectureFoundationTypeImports(
     }
 }
 
-/// Whether `node` is `NSObject` as the superclass of a `private` or `fileprivate` class that also conforms to a
-/// protocol.
 private func architectureFoundationTypeIsRequiredDelegateBase(_ node: IdentifierTypeSyntax) -> Swift::Bool {
     guard node.name.text == "NSObject", node.genericArgumentClause == nil,
         let inherited = node.parent?.as(InheritedTypeSyntax.self),
@@ -194,7 +185,6 @@ private func architectureFoundationTypeIsInsideFoundationIntegrationTarget(
     }
 }
 
-/// The target of foundation-extensions: its purpose is to extend Foundation, as SwiftUI Extensions extends SwiftUI.
 private let architectureFoundationTypeExtensionsTarget: Swift::String = "Foundation Extensions"
 
 private let architectureFoundationTypeNonMainTargetRoots: [Swift::String] = [
@@ -227,7 +217,7 @@ private let architectureFoundationTypeMessage: Swift::String =
     + "may USE Foundation types — Foundation-freedom governs use, not just the "
     + "import statement, and a transitively re-exported Foundation module makes "
     + "its types nameable without any local import for the import rule to see. "
-    + "Use rule.codes primitives instead; Foundation-adjacent interop belongs in "
+    + "Use rule.codes atoms instead; Foundation-adjacent interop belongs in "
     + "a separately-declared `* Foundation Integration` subtarget, or in "
     + "foundation-extensions' `Foundation Extensions` target."
 
@@ -235,7 +225,6 @@ private final class ArchitectureFoundationTypeVisitor: SyntaxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    /// Whether the file imports an interface framework, whose classes an `NS` name then names.
     let interface: Swift::Bool
     let delegates: Swift::Bool
     var matches: [Diagnostic.Record] = []

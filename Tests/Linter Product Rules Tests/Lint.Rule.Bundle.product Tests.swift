@@ -101,7 +101,7 @@ extension Lint.Rule.Bundle.Test.Unit {
         let enabled = Lint.Rule.Bundle.product.filter { $0.mode == .enabled }.map(\.rule.id.underlying)
         #expect(Swift::Set(enabled).subtracting(universal) == productRuleIDs)
         #expect(Lint.Rule.Bundle.library.isSubset(of: universal))
-        #expect(Lint.Rule.Bundle.library.count == 5)
+        #expect(Lint.Rule.Bundle.library.count == 8)
         #expect(Swift::Set(Lint.Rule.Bundle.product.map(\.rule.id.underlying)).isDisjoint(with: Lint.Rule.Bundle.library))
         let kept = Swift::Set(Lint.Rule.Bundle.rule.filter { $0.mode == .enabled }.map(\.rule.id.underlying)).subtracting(Lint.Rule.Bundle.library)
         #expect(kept.isSubset(of: Swift::Set(enabled)))

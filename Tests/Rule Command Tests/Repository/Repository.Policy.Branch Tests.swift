@@ -58,11 +58,10 @@ extension Rule.Repository.Policy.Branch.Test {
     @Test
     func `a repository lints under the kind it states, in any organization`() {
         #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"), kind: .atom)?.kind == .atom)
-        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"), kind: .atom)?.bundle == "primitives")
-        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "ietf-rfc-3986"), kind: .standard)?.bundle == "standards")
-        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "json"), kind: .composition)?.bundle == "rule")
-        #expect(Rule.Repository.Coordinate.bundle(kind: "standard") == "standards")
-        #expect(Rule.Repository.Coordinate.bundle(kind: "atom") == "primitives")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "standard") == "rule")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "atom") == "rule")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "extensions") == "rule")
+        #expect(Rule.Repository.Coordinate.bundle(kind: "fork") == "rule")
         #expect(Rule.Repository.Coordinate.bundle(kind: "composition") == "rule")
         #expect(Rule.Repository.Coordinate.bundle(kind: "product") == "product")
         #expect(Rule.Repository.Coordinate.bundle(kind: "instance") == "product")
@@ -75,7 +74,6 @@ extension Rule.Repository.Policy.Branch.Test {
     @Test
     func `a repository that states no library kind has none`() {
         #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.kind == nil)
-        #expect(Rule.Repository.Coordinate(.init(owner: "rule-codes", name: "buffer"))?.bundle == "rule")
         #expect(Rule.Repository.Coordinate.bundle(kind: "") == "rule")
         #expect(Rule.Repository.Coordinate.bundle(kind: "control") == "rule")
     }
@@ -85,7 +83,7 @@ extension Rule.Repository.Policy.Branch.Test {
         for kind in Rule.Kind.allCases {
             #expect(Rule.Kind(name: kind.name) == kind)
         }
-        #expect(Rule.Kind(name: "primitives") == nil)
+        #expect(Rule.Kind(name: "fork") == nil)
         #expect(Rule.Kind(name: "") == nil)
     }
 }

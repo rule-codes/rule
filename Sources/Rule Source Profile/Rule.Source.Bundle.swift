@@ -1,10 +1,8 @@
 internal import GitHub
 public import Lint
 public import Linter
-internal import Linter_Primitives_Rules
 internal import Linter_Product_Rules
 internal import Linter_Rule_Rules
-internal import Linter_Standards_Rules
 public import Rule
 public import Rule_Source_Policy
 public import Source_Measurement
@@ -12,9 +10,7 @@ public import Source_Measurement
 extension Rule::Rule.Source.Bundle {
     public var configurations: [Lint.Rule.Configuration] {
         switch self {
-        case .standards: Lint.Rule.Bundle.standards
         case .rule: Lint.Rule.Bundle.rule
-        case .primitives: Lint.Rule.Bundle.primitives
         case .product: Lint.Rule.Bundle.product
         }
     }
@@ -30,9 +26,7 @@ extension Rule::Rule.Source.Bundle {
             bundle.configurations.located(in: repository, standing: standing)
         }
         return [
-            "standards": located(.standards),
             "rule": located(.rule),
-            "primitives": located(.primitives),
             "product": located(.product),
         ]
     }

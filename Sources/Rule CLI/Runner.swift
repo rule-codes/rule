@@ -2,10 +2,8 @@ import Console
 import Environment
 import GitHub
 import Linter
-import Linter_Primitives_Rules
 import Linter_Product_Rules
 import Linter_Rule_Rules
-import Linter_Standards_Rules
 import Process
 import Rule
 import Rule_Linter_Catalog
@@ -28,9 +26,7 @@ extension Runner {
             .flatMap { Rule.Repository.Coordinate($0, kind: Rule.Kind(name: standing.kind)) }
         let bundles: [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]] = [
             "rule": Lint.Rule.Bundle.rule.located(in: repository, standing: standing),
-            "primitives": Lint.Rule.Bundle.primitives.located(in: repository, standing: standing),
             "product": Lint.Rule.Bundle.product.located(in: repository, standing: standing),
-            "standards": Lint.Rule.Bundle.standards.located(in: repository, standing: standing),
         ]
         let arguments = [Swift.String](Swift.CommandLine.arguments.dropFirst())
         guard arguments.first == Rule.Catalog.option else {

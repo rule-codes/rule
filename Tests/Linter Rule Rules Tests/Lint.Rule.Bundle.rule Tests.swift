@@ -9,6 +9,9 @@ import Testing
 
 private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "append loop without reserve",
+    "carrier column bound",
+    "clone-less box",
+    "standard name",
     "array of literal count",
     "array of utf8 view",
     "sort then extreme",

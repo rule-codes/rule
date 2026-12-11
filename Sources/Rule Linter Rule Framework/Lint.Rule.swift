@@ -110,7 +110,7 @@ internal let xctestImportMessage: Swift::String =
     + "not XCTest. Replace `import XCTest` + `XCTestCase` subclasses with "
     + "`import Testing` + `@Test` functions inside `@Suite struct Unit {}` "
     + "/ `@Suite struct \\`Edge Case\\` {}`. XCTest also pulls Foundation "
-    + "transitively, violating `[PRIM-FOUND-001]` / `[ARCH-LAYER-007]`."
+    + "transitively, violating `[ARCH-LAYER-007]`."
 
 @usableFromInline
 internal let xctestImportDisableMessage: Swift::String =

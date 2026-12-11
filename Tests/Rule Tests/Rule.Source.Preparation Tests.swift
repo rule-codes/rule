@@ -535,7 +535,7 @@ func `Source measurement refuses a tampered local linter snapshot`() async throw
     try Fixture.write(bytes: Array("tampered".utf8), to: linter)
     let report = try await Rule.Source.Application().measure(
         subject: subject,
-        bundle: .primitives,
+        bundle: .rule,
         preparation: preparation
     )
 

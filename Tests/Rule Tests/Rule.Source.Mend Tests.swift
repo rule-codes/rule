@@ -89,7 +89,7 @@ private struct Mended {
     ) async throws(Rule.Error) -> Rule.Source.Repaired {
         try await Rule.Source.Application(process: process, linter: linter).mend(
             subject: subject,
-            bundle: .primitives,
+            bundle: .rule,
             paths: paths,
             only: only,
             preparation: preparation,
@@ -165,7 +165,7 @@ private struct Mended {
     }
 
     private static func outcome(of root: Swift.String) throws -> Lint.Run.Outcome {
-        let rules = Rule.Source.Bundle.primitives.rules.map { Lint.Rule.ID($0.token) }
+        let rules = Rule.Source.Bundle.rule.rules.map { Lint.Rule.ID($0.token) }
         let first = rules[0]
         let second = rules[1]
         let relative = sources(under: root).sorted().filter { path in
@@ -423,7 +423,7 @@ func `mend refuses a preparation made for another subject`() async throws {
     await #expect(throws: Rule.Error.self) {
         _ = try await Rule.Source.Application(process: package.process).mend(
             subject: package.subject,
-            bundle: .primitives,
+            bundle: .rule,
             paths: package.paths,
             preparation: other.preparation
         )
