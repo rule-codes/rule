@@ -2,6 +2,7 @@ public import Command
 import Environment
 import File_System
 import Git
+import JSON
 public import Rule
 import Rule_Composition
 import Rule_Fork
@@ -108,6 +109,22 @@ extension Rule.Application.Fork {
             }
         }
         throw .repository("cannot clone \(upstream) at the tag \(version) or v\(version): \(last)")
+    }
+}
+
+extension Rule.Application.Fork {
+    static func accepted(of checkout: Swift.String) -> Rule::Rule.Fork.Accepted {
+        guard let readme = Rule.CI.Command.text(atPath: "\(checkout)/README.md") else { return .init() }
+        return Rule::Rule.Fork.Accepted(readme: readme)
+    }
+
+    static func lines(
+        _ accepted: Rule::Rule.Fork.Accepted,
+        stale: [Rule::Rule.Fork.Difference],
+        of subject: Rule::Rule.Fork.Oracle.Subject
+    ) -> Swift.String {
+        for difference in stale + accepted.unchecked { print(difference.message) }
+        return (stale + accepted.unchecked).map { $0.json(of: subject).serialize() + "\n" }.joined()
     }
 }
 

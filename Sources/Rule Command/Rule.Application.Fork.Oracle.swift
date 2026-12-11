@@ -52,8 +52,13 @@ extension Rule.Application.Fork.Oracle {
                 not end. A file set aside in one round can break the files that use it, so a gap of a later round \
                 may follow from an earlier one; each gap says its round. The gaps are written as JSON Lines to \
                 --output (default: gaps.jsonl in the first fork's work directory), and the builds' and the run's output to \
-                logs in the work directory. An error in the fork's own files stops the command. The exit status \
-                is 0 when there is no gap, 1 when there is one, 2 when the oracle could not run.
+                logs in the work directory. An error in the fork's own files stops the command. The fork's README \
+                lists its accepted differences under a heading `## What differs from …`, one item each, that \
+                starts with the gap's kind and its subject in code: "- test `Suite.name`: reason" (a target's \
+                name, a test file or its directory, a test or its suite; `run` with any subject). A gap that an \
+                item lists is written with `listed`; an item of these kinds without a gap is a finding of kind \
+                `listed`; an item of no gap kind is written as `unchecked`. The exit status is 0 when every gap \
+                is listed and every listed item has a gap, 1 otherwise, 2 when the oracle could not run.
                 """
         )
     }
@@ -93,14 +98,16 @@ extension Rule.Application.Fork.Oracle {
         do throws(Rule::Rule.Error) {
             var lines = ""
             var file = output
+            var failed = false
             for directory in directories.isEmpty ? ["."] : directories {
                 let checked = try await check(directory)
                 lines += checked.lines
+                if checked.failed { failed = true }
                 if file.isEmpty { file = "\(checked.work)/gaps.jsonl" }
                 try Rule.Application.Compose.write(lines, at: file)
             }
             print("rule codes fork oracle: the gaps are in \(file)")
-            code = lines.isEmpty ? 0 : 1
+            code = failed ? 1 : 0
         } catch {
             Console.Output.error("rule codes fork oracle: \(error)\n")
             code = 2
@@ -114,7 +121,9 @@ extension Rule.Application.Fork.Oracle {
 
     static let rounds: Swift.Int = 40
 
-    private func check(_ directory: Swift.String) async throws(Rule::Rule.Error) -> (lines: Swift.String, work: Swift.String) {
+    private func check(
+        _ directory: Swift.String
+    ) async throws(Rule::Rule.Error) -> (lines: Swift.String, work: Swift.String, failed: Swift.Bool) {
         let (subject, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
         let repository = subject.repository
         let revision = subject.revision
@@ -202,17 +211,24 @@ extension Rule.Application.Fork.Oracle {
             let line = Rule::Rule.Composition.Log.failure(in: run.text) ?? "swift test ended \(run.status) and reported no failed test"
             gaps.append(.init(kind: .run, message: line))
         }
+        let accepted = Rule.Application.Fork.accepted(of: checkout)
+        let review = accepted.review(gaps)
         for gap in gaps {
             let place = gap.file.isEmpty ? "" : " \(gap.file):\(gap.line):\(gap.column):"
-            print("\(gap.kind.rawValue)\(gap.round > 0 ? " (build \(gap.round))" : ""):\(place) \(gap.message)")
+            let listed = review.accepted.contains(gap) ? " (listed in the README)" : ""
+            print("\(gap.kind.rawValue)\(gap.round > 0 ? " (build \(gap.round))" : "")\(listed):\(place) \(gap.message)")
         }
+        let readme = Rule.Application.Fork.lines(accepted, stale: review.stale, of: subject)
         let count = Rule::Rule.Fork.Oracle.Count(reports: reports, upstream: targets.theirs)
         print(
             "rule codes fork oracle: \(repository)@\(revision.prefix(12)) against \(upstream) \(matches): "
                 + "\(aside.count) test files set aside in \(number) builds, \(count.upstream) upstream tests and "
-                + "\(count.own) of the fork's own run, \(failures.count) failed, \(gaps.count) gaps"
+                + "\(count.own) of the fork's own run, \(failures.count) failed, \(gaps.count) gaps, "
+                + "\(review.unlisted.count) not listed in the README, \(review.stale.count) listed without a gap, "
+                + "\(accepted.unchecked.count) README differences not checked"
         )
-        return (gaps.map { $0.json(of: subject).serialize() + "\n" }.joined(), work)
+        let written = gaps.map { $0.json(of: subject, in: review).serialize() + "\n" }.joined()
+        return (written + readme, work, !review.unlisted.isEmpty || !review.stale.isEmpty)
     }
 
     private static func tests(of checkout: Swift.String) throws(Rule::Rule.Error) -> [(name: Swift.String, directory: Swift.String)] {

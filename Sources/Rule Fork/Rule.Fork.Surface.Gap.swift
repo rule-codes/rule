@@ -29,7 +29,7 @@ extension Rule.Fork.Surface {
 }
 
 extension Rule.Fork.Surface.Gap {
-    public func json(of subject: Rule.Fork.Oracle.Subject) -> JSON {
+    public func json(of subject: Rule.Fork.Oracle.Subject, in review: Rule.Fork.Review<Self> = .init()) -> JSON {
         .object([
             ("repository", .string(subject.repository)),
             ("revision", .string(subject.revision)),
@@ -41,6 +41,7 @@ extension Rule.Fork.Surface.Gap {
             ("message", .string(message)),
             ("upstreamDeclaration", .string(upstream)),
             ("forkDeclaration", .string(fork)),
+            ("listed", .bool(review.accepted.contains(self))),
         ])
     }
 }

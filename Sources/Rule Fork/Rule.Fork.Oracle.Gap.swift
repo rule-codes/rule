@@ -32,7 +32,7 @@ extension Rule.Fork.Oracle {
 }
 
 extension Rule.Fork.Oracle.Gap {
-    public func json(of subject: Rule.Fork.Oracle.Subject) -> JSON {
+    public func json(of subject: Rule.Fork.Oracle.Subject, in review: Rule.Fork.Review<Self> = .init()) -> JSON {
         .object([
             ("repository", .string(subject.repository)),
             ("revision", .string(subject.revision)),
@@ -45,6 +45,7 @@ extension Rule.Fork.Oracle.Gap {
             ("symbol", .string(symbol)),
             ("message", .string(message)),
             ("round", .number(round)),
+            ("listed", .bool(review.accepted.contains(self))),
         ])
     }
 }

@@ -1,0 +1,41 @@
+public import Rule
+
+extension Rule.Fork.Difference {
+    public enum Kind: Swift.String, Swift.Sendable, Swift.Hashable, Swift.CaseIterable {
+        case target
+        case compile
+        case test
+        case run
+        case missing
+        case different
+        case relationship
+        case added
+    }
+}
+
+extension Rule.Fork.Difference.Kind {
+    public init(_ kind: Rule.Fork.Oracle.Gap.Kind) {
+        switch kind {
+        case .target: self = .target
+        case .compile: self = .compile
+        case .test: self = .test
+        case .run: self = .run
+        }
+    }
+
+    public init(_ kind: Rule.Fork.Surface.Gap.Kind) {
+        switch kind {
+        case .missing: self = .missing
+        case .different: self = .different
+        case .relationship: self = .relationship
+        case .added: self = .added
+        }
+    }
+
+    public var oracle: Swift.Bool {
+        switch self {
+        case .target, .compile, .test, .run: true
+        case .missing, .different, .relationship, .added: false
+        }
+    }
+}

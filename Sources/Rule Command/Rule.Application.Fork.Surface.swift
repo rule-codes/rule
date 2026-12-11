@@ -57,8 +57,13 @@ extension Rule.Application.Fork.Surface {
                 introduces a symbol and an attribute the graph does not print are not compared. The gaps are \
                 written as JSON Lines to --output (default: surface.jsonl in the first fork's work directory). \
                 Each fork gets one line: its counts, or why it was not compared, with the first compiler error \
-                when a build failed; the other forks are still compared. The exit status is 0 when no gap is \
-                missing, different or relationship, 1 when one is, 2 when a fork could not be compared.
+                when a build failed; the other forks are still compared. The fork's README lists its accepted \
+                differences under a heading `## What differs from …`, one item each, that starts with the gap's \
+                kind and the symbol in code, with or without its module: "- missing `Box.value`: reason". A \
+                gap that an item lists is written with `listed`; an item of these kinds without a gap is a \
+                finding of kind `listed`; an item of no gap kind is written as `unchecked`. The exit status is 0 \
+                when every gap that is missing, different or relationship is listed and every listed item has a \
+                gap, 1 otherwise, 2 when a fork could not be compared.
                 """
         )
     }
@@ -160,8 +165,16 @@ extension Rule.Application.Fork.Surface {
                 + "\(counts[.different] ?? 0) different, \(counts[.relationship] ?? 0) relationships missing, "
                 + "\(counts[.added] ?? 0) added"
         )
-        let failed = gaps.contains { $0.kind != .added }
-        return (gaps.map { $0.json(of: subject).serialize() + "\n" }.joined(), work, failed)
+        let accepted = Rule.Application.Fork.accepted(of: checkout)
+        let review = accepted.review(gaps)
+        let readme = Rule.Application.Fork.lines(accepted, stale: review.stale, of: subject)
+        print(
+            "rule codes fork surface: \(subject.repository): \(review.unlisted.count) gaps not listed in the README, "
+                + "\(review.stale.count) listed without a gap, \(accepted.unchecked.count) README differences not checked"
+        )
+        let failed = review.unlisted.contains { $0.kind != .added } || !review.stale.isEmpty
+        let written = gaps.map { $0.json(of: subject, in: review).serialize() + "\n" }.joined()
+        return (written + readme, work, failed)
     }
 
     static func nonsending(_ directory: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
