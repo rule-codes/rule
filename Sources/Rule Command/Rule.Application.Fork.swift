@@ -11,6 +11,7 @@ import Rule_Source_Workspace
 
 extension Rule.Application {
     public enum Fork: Sendable, Command::Command.`Protocol` {
+        case closure(Closure)
         case oracle(Oracle)
         case surface(Surface)
     }
@@ -24,6 +25,12 @@ extension Rule.Application.Fork {
     public static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Subcommand.Group {
+                Command::Command.Subcommand.Case(
+                    "closure",
+                    help: .init(abstract: "Print the upstream packages that must be forked before an upstream, bottom-up."),
+                    initial: { .init() },
+                    map: Self.closure
+                )
                 Command::Command.Subcommand.Case(
                     "oracle",
                     help: .init(abstract: "Build and run the upstream's tests against the fork, and write each gap."),
@@ -42,6 +49,10 @@ extension Rule.Application.Fork {
 
     public mutating func run() async throws(Rule::Rule.Error) {
         switch self {
+        case .closure(var command):
+            try await command.run()
+            self = .closure(command)
+
         case .oracle(var command):
             try await command.run()
             self = .oracle(command)
