@@ -7,8 +7,6 @@ internal let manifestUntraitedPartialDependencyStatement: Swift::String =
     + "target's closure takes a product from a package the closure does not reach only under a trait condition, "
     + "one trait per such target, named for the peer when the target is glue to one package."
 
-/// The identifiers that gate every file of `target` that has content, or nil when a file is not gated, the target
-/// has no file with content, or the package is not on disk.
 internal func manifestTargetSourceGate(
     _ target: Swift::String,
     in sources: ManifestPackageSources?
@@ -25,9 +23,6 @@ internal func manifestTargetSourceGate(
     return gates
 }
 
-/// The findings of `untraited partial dependency` in `graph`, which has a primary target. `gate` gives the
-/// identifiers that gate a target's whole source. A target is glue to its one peer only when no other target outside
-/// its macro group takes that peer: targets that share a peer cannot all be named for it under one trait each.
 internal func manifestUntraitedPartialDependencyFindings(
     _ graph: Manifest.Graph,
     gate: (Swift::String) -> Swift::Set<Swift::String>?
@@ -84,7 +79,8 @@ internal func manifestUntraitedPartialDependencyFindings(
             )
         }
         let peers = Swift::Set(foreign.map { $0.package })
-        if traits.count == 1, let trait = traits.first, peers.count == 1, let peer = peers.first,
+        let sourceGated = !sourceGate.isEmpty && foreign.allSatisfy { !$0.edge.gated }
+        if !sourceGated, traits.count == 1, let trait = traits.first, peers.count == 1, let peer = peers.first,
             peerUsers[peer, default: []].allSatisfy({ graph.macroGroup(of: target.name).contains($0) })
         {
             let named =

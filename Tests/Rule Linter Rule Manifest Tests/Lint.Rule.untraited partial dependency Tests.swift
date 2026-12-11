@@ -457,4 +457,33 @@ extension `Lint.Rule Tests`.`untraited partial dependency Tests`.Integration {
         #expect(observation.findings.count == 1)
         #expect(observation.findings.first?.message.contains("`Owner Path` takes `swift-path`") == true)
     }
+
+    @Test
+    func `while toolchain-issues#1 is open, a source-gated target's trait need not be named for its peer`() throws {
+        let manifest = """
+            let package = Package(
+                name: "swift-owner",
+                products: [
+                    .library(name: "Owner", targets: ["Owner"]),
+                    .library(name: "Owner Loader", targets: ["Owner Loader"]),
+                ],
+                traits: [.trait(name: "Loader")],
+                targets: [
+                    .target(name: "Owner"),
+                    .target(
+                        name: "Owner Loader",
+                        dependencies: ["Owner", .product(name: "Loader Vocabulary", package: "loader-vocabulary")]
+                    ),
+                ]
+            )
+            """
+        let fixture = try Lint.Source.Fixture(files: [
+            "Package.swift": manifest,
+            "Sources/Owner/Owner.swift": "public enum Owner {}",
+            "Sources/Owner Loader/Owner.Loader.swift":
+                "public import Owner\n#if Loader\nextension Owner {\n    public struct Loader {}\n}\n#endif",
+        ])
+        let observation = Lint.Rule.`untraited partial dependency`.observe(fixture.parsed("Package.swift"), .warning)
+        #expect(observation.findings.isEmpty)
+    }
 }

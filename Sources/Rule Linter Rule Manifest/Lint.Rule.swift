@@ -37,6 +37,23 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "untraited partial dependency source not gated",
+                source: "let package = Package(name: \"swift-owner\", products: ["
+                    + ".library(name: \"Owner\", targets: [\"Owner\"]), "
+                    + ".library(name: \"Owner Glob\", targets: [\"Owner Glob\"])], traits: ["
+                    + ".trait(name: \"Pattern\")], targets: ["
+                    + ".target(name: \"Owner\"), "
+                    + ".target(name: \"Owner Glob\", dependencies: [.target(name: \"Owner\"), "
+                    + ".product(name: \"Glob\", package: \"swift-glob\")])])",
+                path: "Package.swift",
+                expectation: .findings(1),
+                files: [
+                    "Sources/Owner/Owner.swift": "public enum Owner {}",
+                    "Sources/Owner Glob/Owner.Glob.swift":
+                        "public import Owner\n#if os(macOS)\nextension Owner {\n    public struct Glob {}\n}\n#endif",
+                ]
+            ),
+            .init(
                 id: "untraited partial dependency shared core",
                 source: "let package = Package(name: \"swift-owner\", products: ["
                     + ".library(name: \"Owner\", targets: [\"Owner\"]), "
@@ -604,6 +621,23 @@ extension Lint.Rule {
                     + ".product(name: \"Darwin\", package: \"swift-darwin\", condition: .when(platforms: [.macOS]))])])",
                 path: "Package.swift",
                 expectation: .clean
+            ),
+            .init(
+                id: "trait conditional product dependency source gated",
+                source: "let package = Package(name: \"swift-owner\", products: ["
+                    + ".library(name: \"Owner\", targets: [\"Owner\"]), "
+                    + ".library(name: \"Owner Glob\", targets: [\"Owner Glob\"])], traits: ["
+                    + ".trait(name: \"Pattern\")], targets: ["
+                    + ".target(name: \"Owner\"), "
+                    + ".target(name: \"Owner Glob\", dependencies: [.target(name: \"Owner\"), "
+                    + ".product(name: \"Glob\", package: \"swift-glob\")])])",
+                path: "Package.swift",
+                expectation: .clean,
+                files: [
+                    "Sources/Owner/Owner.swift": "public enum Owner {}",
+                    "Sources/Owner Glob/Owner.Glob.swift":
+                        "public import Owner\n#if Pattern\nextension Owner {\n    public struct Glob {}\n}\n#endif",
+                ]
             ),
             .init(
                 id: "trait conditional product dependency outside manifest",
