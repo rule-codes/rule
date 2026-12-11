@@ -46,12 +46,14 @@ extension Rule.Application.Sweep.Package {
             abstract: "Build the packages of one group of a daily sweep, each on its own, from nothing.",
             discussion: """
                 The work directory holds plan.json, heads.json and graph.json. <platform> is windows (every trait \
-                on, build and tests, and a package's second package of tests under Tests) or embedded (a build in \
+                on, build and tests, and a package's second package of tests under Tests), embedded (a build in \
                 Embedded Swift of the target embedded-target: names, or else of every library target that can be \
                 freestanding: not an integration, test support, a macro, one that links swift-syntax or one whose \
                 sources import Testing or XCTest), and then each executable target whose name ends in Embedded Tests, \
                 the package's Embedded test program: built in Embedded Swift and run, it passes when it exits with \
-                status 0, and the green line counts the programs in tests and their seconds in test_seconds. The Embedded flag comes from a toolset on SwiftPM's native build \
+                status 0, and the green line counts the programs in tests and their seconds in test_seconds; or ios, \
+                tvos, watchos or visionos, on macOS with Xcode (a build of the package's scheme, <package>-Package \
+                where Xcode makes one, for a generic device of that platform with xcodebuild, and no tests). The Embedded flag comes from a toolset on SwiftPM's native build \
                 system, which gives it to the package's targets and not to macros. Every repository of the \
                 organization a package depends on comes from a checkout at the sweep's head: each root's mirrors \
                 point SwiftPM at those checkouts, and a resolved checkout at any other commit makes the package \
@@ -76,14 +78,21 @@ extension Rule.Application.Sweep.Package {
             )
             Command::Command.Option(\.scratch, name: .long(.literal("scratch")), placeholder: "directory", help: .init(abstract: "The build folder (default: <work>/scratch)."))
             Command::Command.Option(\.image, name: .long(.literal("image")), placeholder: "name", help: .init(abstract: "The image or machine the group runs on, for its toolchain line."))
-            Command::Command.Positional<Self, Swift.String>(\.platform, name: "platform", placeholder: "windows|embedded", help: .init(abstract: "The platform of the sweep."))
+            Command::Command.Positional<Self, Swift.String>(
+                \.platform,
+                name: "platform",
+                placeholder: "windows|embedded|ios|tvos|watchos|visionos",
+                help: .init(abstract: "The platform of the sweep.")
+            )
             Command::Command.Positional<Self, Swift.String>(\.part, name: "group", placeholder: "group", help: .init(abstract: "The id of the group, as plan.json names it."))
         }
     }
 
     public mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
-            guard ["windows", "embedded"].contains(platform) else { throw .configuration("<platform> is windows or embedded, not \(platform)") }
+            guard ["windows", "embedded"].contains(platform) || Rule::Rule.Sweep.Device(rawValue: platform) != nil else {
+                throw .configuration("<platform> is windows, embedded, ios, tvos, watchos or visionos, not \(platform)")
+            }
             var run = try Run(self)
             try await run.go()
         } catch {

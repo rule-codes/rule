@@ -3,6 +3,7 @@ import Console
 import File_System
 import Git
 import JSON
+import Package_Manager
 import Process
 import Rule
 import Rule_Composition
@@ -67,6 +68,9 @@ extension Rule.Application.Sweep.Package.Run {
         if let mismatch = try mismatch() {
             say(name, "notrun", "a dependency did not resolve at the sweep's head: \(mismatch)", since: t0)
             return nil
+        }
+        if let device = Rule::Rule.Sweep.Device(rawValue: command.platform) {
+            return try await build(name, for: device, in: directory, logs: logs, since: t0)
         }
         switch command.platform {
         case "windows":
@@ -159,6 +163,46 @@ extension Rule.Application.Sweep.Package.Run {
             let detail = programs.count == 1 ? "its Embedded test program passes" : "its \(programs.count) Embedded test programs pass"
             return (detail, programs.count, seconds)
         }
+    }
+
+    mutating func build(
+        _ name: Swift.String,
+        for device: Rule::Rule.Sweep.Device,
+        in directory: File.Directory,
+        logs: Swift.String,
+        since t0: Swift.ContinuousClock.Instant
+    ) async throws(Rule::Rule.Error) -> (detail: Swift.String, tests: Swift.Int?, seconds: Swift.Int?)? {
+        let xcode = ["-derivedDataPath", "\(scratch)/xcode", "-clonedSourcePackagesDirPath", scratch]
+        let listed = try await tool.run(
+            [Package.Manager.launcher, "xcodebuild", "-list", "-json"] + xcode,
+            shown: "xcodebuild -list -json",
+            in: directory,
+            log: "\(logs)/\(name).list.log",
+            timeout: .seconds(1200)
+        )
+        guard listed.status == .exited(code: 0) else {
+            judge(name, step: "xcodebuild -list", run: listed, since: t0)
+            return nil
+        }
+        guard let scheme = Rule::Rule.Sweep.Device.scheme(listed: listed.text) else {
+            say(name, "notrun", "Xcode lists no scheme that builds the whole package", since: t0)
+            return nil
+        }
+        let arguments =
+            ["build", "-scheme", scheme, "-destination", "generic/platform=\(device.destination)", "-skipMacroValidation", "-skipPackagePluginValidation"]
+            + xcode + ["CODE_SIGNING_ALLOWED=NO"]
+        let build = try await tool.run(
+            [Package.Manager.launcher, "xcodebuild"] + arguments,
+            shown: "xcodebuild \(arguments.joined(separator: " "))",
+            in: directory,
+            log: "\(logs)/\(name).build.log",
+            timeout: .seconds(2700)
+        )
+        guard build.status == .exited(code: 0) else {
+            judge(name, step: "the \(device.destination) build", run: build, since: t0)
+            return nil
+        }
+        return ("built for \(device.destination) with the scheme \(scheme)", nil, nil)
     }
 
     func swiftpm(

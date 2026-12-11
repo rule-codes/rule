@@ -8,9 +8,6 @@ import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application {
-    /// `rule codes sweep`: the steps of the fleet sweep around `rule codes compose` and the lint, one subcommand
-    /// each, so that a sweep's workflow calls one command per step. Each reads and writes the sweep's work
-    /// directory; `Rule.Sweep` names its files.
     public enum Sweep: Sendable, Command::Command.`Protocol` {
         case fetch(Fetch)
         case graph(Graph)
@@ -19,6 +16,8 @@ extension Rule.Application {
         case part(Part)
         case lint(Lint)
         case checks(Checks)
+        case reports(Reports)
+        case settings(Settings)
         case choose(Choose)
         case package(Package)
         case harness(Harness)
@@ -26,7 +25,6 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Sweep {
-    /// The JSON a file of the work directory holds.
     static func read(_ file: Swift.String) throws(Rule::Rule.Error) -> JSON {
         let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))
         do throws(JSON.Error) {
@@ -36,7 +34,6 @@ extension Rule.Application.Sweep {
         }
     }
 
-    /// The lines of a JSON Lines file, each parsed; a file that is not there has none.
     static func lines(_ file: Swift.String) throws(Rule::Rule.Error) -> [JSON] {
         let path = try Rule.Application.Compose.path(file)
         guard File.System.Stat.exists(at: path) else { return [] }
@@ -51,21 +48,16 @@ extension Rule.Application.Sweep {
         return lines
     }
 
-    /// The heads of `heads.json`, `[{"name", "sha"}]`, by name.
     static func heads(_ file: Swift.String) throws(Rule::Rule.Error) -> [Swift.String: Swift.String] {
         var heads: [Swift.String: Swift.String] = [:]
         for head in try read(file).array ?? [] { heads[Swift.String(head["name"])] = Swift.String(head["sha"]) }
         return heads
     }
 
-    /// The nodes of `graph.json`.
     static func graph(_ file: Swift.String) throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Plan.Node] {
         (try read(file).array ?? []).map(Rule::Rule.Composition.Plan.Node.init(json:))
     }
 
-    /// A checkout of `<organization>/<name>` at `sha`, one commit deep, in `<directory>/<name>`, with a branch
-    /// `main` at that commit; four attempts, 5, 10 and 15 seconds apart on `clock`. A checkout already there is
-    /// kept. A failed last attempt leaves nothing, which a caller would take for a checkout.
     static func fetch(
         _ name: Swift.String,
         at sha: Swift.String,
@@ -94,7 +86,6 @@ extension Rule.Application.Sweep {
                         )
                         try client.checkout(detached: object, at: path)
                         try client.branch("main", at: object, in: path)
-                        // rule reads a checkout's repository from origin's URL.
                         try client.remote("origin", url: "https://github.com/\(Rule.organization)/\(name)", at: path)
                     } catch {
                         throw .repository("\(error)")
@@ -112,7 +103,6 @@ extension Rule.Application.Sweep {
         throw .repository("cannot fetch \(Rule.organization)/\(name) at \(sha): \(last)")
     }
 
-    /// A ref name the sweep writes, which is always valid.
     static func reference(_ name: Swift.String) throws(Git.Client.Error) -> Git.Ref.Name {
         do throws(Git.Ref.Name.Error) {
             return try Git.Ref.Name(name)
@@ -121,7 +111,6 @@ extension Rule.Application.Sweep {
         }
     }
 
-    /// Removes a file or directory with what it holds, when it is there.
     static func remove(_ text: Swift.String) {
         let path: File.Path
         do { path = try Rule.Application.Compose.path(text) } catch { return }
@@ -131,8 +120,6 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep {
-    /// Fetches each of `names` at its head, 16 at a time, into `directory`; the names that could not be fetched,
-    /// each with its error.
     static func fetch(
         _ names: [Swift.String],
         heads: [Swift.String: Swift.String],
@@ -154,7 +141,7 @@ extension Rule.Application.Sweep {
 extension Rule.Application.Sweep {
 
     public static var configuration: Command::Command.Configuration {
-        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, choose, package and harness.")
+        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, reports, settings, choose, package and harness.")
     }
 
     public static var schema: Command::Command.Schema.Definition<Self> {
@@ -198,9 +185,21 @@ extension Rule.Application.Sweep {
                 )
                 Command::Command.Subcommand.Case(
                     "checks",
-                    help: .init(abstract: "Run the two checks, allocations and validate, of the repositories of one shard at the sweep's heads."),
+                    help: .init(abstract: "Run the checks allocations, validate and readme of the repositories of one shard at the sweep's heads."),
                     initial: { .init() },
                     map: Self.checks
+                )
+                Command::Command.Subcommand.Case(
+                    "reports",
+                    help: .init(abstract: "Run the checks interface, coverage and conformances of the repositories of one shard at the sweep's heads."),
+                    initial: { .init() },
+                    map: Self.reports
+                )
+                Command::Command.Subcommand.Case(
+                    "settings",
+                    help: .init(abstract: "Read back from GitHub whether main and the tags are protected and private vulnerability reporting and secret scanning are on."),
+                    initial: { .init() },
+                    map: Self.settings
                 )
                 Command::Command.Subcommand.Case(
                     "choose",
@@ -253,6 +252,14 @@ extension Rule.Application.Sweep {
         case .checks(var command):
             try await command.run()
             self = .checks(command)
+
+        case .reports(var command):
+            try await command.run()
+            self = .reports(command)
+
+        case .settings(var command):
+            try await command.run()
+            self = .settings(command)
 
         case .choose(var command):
             try await command.run()

@@ -3,27 +3,10 @@ public import Rule
 public import Rule_Composition
 
 extension Rule.Sweep {
-    /// The groups of a daily sweep (Windows or Embedded), in which each package is built on its own, from nothing.
-    ///
-    /// A package whose `platforms` name other platforms only is excepted; a package that depends on it is not,
-    /// since such a dependency is declared for its platform only. Embedded applies to an atom and to a package whose
-    /// row in rule.codes' inventory names Embedded (`embedded-target`, or `embedded` in `platforms`); every other package is excepted
-    /// there (rule-codes/Issues#119), so each package has an Embedded result. A group's
-    /// cost is the Swift files of each of its packages with every repository it depends on, since each builds from
-    /// nothing. There are as many groups as the cost over the budget, at least one and at most `most`; the costliest
-    /// package goes first, each to the lightest group.
     public struct Groups: Swift.Sendable, Swift.Equatable {
-        /// The groups, `<platform>-01` and on, and a part `excepted` that holds the excepted packages.
         public let parts: [Rule.Composition.Plan.Part]
-        /// Each excepted package, by name, with why.
         public let excepted: [Exception]
 
-        /// - Parameters:
-        ///   - nodes: The graph of the fleet.
-        ///   - platform: `windows` or `embedded`.
-        ///   - budget: The Swift files one group may build.
-        ///   - most: The most groups.
-        ///   - tested: The packages to build; `nil` builds every one.
         public init(
             nodes: [Rule.Composition.Plan.Node],
             platform: Swift.String,
@@ -84,7 +67,7 @@ extension Rule.Sweep {
             self.excepted = out.map { package in
                 .init(
                     name: package.node.name,
-                    detail: package.node.runs(on: platform)
+                    detail: Self.runs(package.node, on: platform)
                         ? "Embedded applies to the atoms and to a package whose inventory row names it; this one has class \(package.node.kind?.name ?? "none") and names it nowhere"
                         : "its inventory row names platforms without \(platform): \(package.node.platforms.joined(separator: ", "))"
                 )
@@ -94,7 +77,6 @@ extension Rule.Sweep {
 }
 
 extension Rule.Sweep.Groups {
-    /// A package a daily sweep does not build, and why.
     public struct Exception: Swift.Sendable, Swift.Equatable {
         public var name: Swift.String
         public var detail: Swift.String
@@ -105,7 +87,6 @@ extension Rule.Sweep.Groups {
         }
     }
 
-    /// The groups as the sweep's `plan.json` holds them: `{"parts": [...], "excepted": [{"name", "detail"}]}`.
     public var json: JSON {
         .object([
             ("parts", .array(parts.map(\.json))),
@@ -116,10 +97,13 @@ extension Rule.Sweep.Groups {
 
 extension Rule.Sweep.Groups {
 
-    /// Whether a daily sweep on `platform` builds the package: its platforms allow it, and on Embedded it is an
-    /// atom or its inventory row names an Embedded target or Embedded among its platforms.
+    static func runs(_ node: Rule.Composition.Plan.Node, on platform: Swift.String) -> Swift.Bool {
+        guard let device = Rule.Sweep.Device(rawValue: platform) else { return node.runs(on: platform) }
+        return device.admits(node.platforms)
+    }
+
     static func applies(_ node: Rule.Composition.Plan.Node, on platform: Swift.String) -> Swift.Bool {
-        guard node.runs(on: platform) else { return false }
+        guard runs(node, on: platform) else { return false }
         guard platform == "embedded" else { return true }
         return node.kind == .atom || !node.target.isEmpty || node.platforms.contains("embedded")
     }
