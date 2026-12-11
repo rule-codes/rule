@@ -32,6 +32,18 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "fleet word a perimeter is a length",
+                source: "extension Polygon {\n  public var perimeter: Perimeter { .zero }\n}",
+                path: "Sources/Polygon/Polygon.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "fleet word a rim is a boundary",
+                source: "extension Polygon {\n  public var rim: Polyline { .init() }\n}",
+                path: "Sources/Polygon/Polygon.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "fleet word in tests",
                 source: "func pushBack() {}",
                 path: "Tests/Deque Tests/Deque Tests.swift",

@@ -87,6 +87,6 @@ extension Lint.Word {
             word: "`depth:`",
             labels: ["maxDepth", "maximumDepth", "depthLimit", "nestingLimit", "maxNesting"]
         ),
-        .init(meaning: "The rim of a region", word: "`boundary`", members: ["rim", "perimeter"]),
+        .init(meaning: "The rim of a region", word: "`boundary`", members: ["rim"]),
     ]
 }
