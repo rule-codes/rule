@@ -123,3 +123,28 @@ import Testing
         #expect(!json.serialize().contains("\n"))
     }
 }
+
+extension `Rule.Fork.Oracle Tests` {
+    @Test func `the count names the upstream's test cases and the fork's own, of both reports`() {
+        let xctest = """
+            <testsuites><testsuite name="TestResults" tests="2">
+            <testcase classname="ClocksTests.TestClockTests" name="testTimer" time="0.01"></testcase>
+            <testcase classname="ClocksTests.ImmediateClockTests" name="testNow" time="0.02"></testcase>
+            </testsuite></testsuites>
+            """
+        let testing = """
+            <testsuites><testsuite name="TestResults" tests="3">
+            <testcase classname="ClocksTests.UnimplementedClockTests" name="now()" time="0.01"></testcase>
+            <testcase classname="Clocks_Fork_Tests.Suite" name="sleep()" time="0.01"></testcase>
+            <testcase classname="Clocks_Fork_Tests.Suite" name="advance()" time="0.01"></testcase>
+            </testsuite></testsuites>
+            """
+        let count = Oracle.Count(reports: [xctest, testing], upstream: ["ClocksTests"])
+        #expect(count == .init(upstream: 3, own: 2))
+    }
+
+    @Test func `a target's module has an underscore for each space and before a first digit`() {
+        #expect(Oracle.Count.module(of: "Clocks Fork Tests") == "Clocks_Fork_Tests")
+        #expect(Oracle.Count.module(of: "2D Tests") == "_2D_Tests")
+    }
+}

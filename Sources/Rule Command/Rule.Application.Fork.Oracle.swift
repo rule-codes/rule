@@ -46,8 +46,9 @@ extension Rule.Application.Fork.Oracle {
                 fork's manifests and links to the fork's files, with the upstream's Tests in the place of the \
                 fork's. Nothing in the fork's checkout is written. It builds the tests; each test file with a \
                 compiler's error is set aside and the rest is built again, round after round, until what is left \
-                compiles. Then it runs the tests. A gap is a test target of the upstream that the fork's manifest \
-                does not declare, a compiler's error in a test file, a test case that fails, or a run that does \
+                compiles. Then it runs the tests in parallel, so that XCTest writes its report too, and counts \
+                the upstream's tests and the fork's own that ran. A gap is a test target of the upstream that the \
+                fork's manifest does not declare, a compiler's error in a test file, a test case that fails, or a run that does \
                 not end. A file set aside in one round can break the files that use it, so a gap of a later round \
                 may follow from an earlier one; each gap says its round. The gaps are written as JSON Lines to \
                 --output (default: gaps.jsonl in the first fork's work directory), and the builds' and the run's output to \
@@ -184,7 +185,7 @@ extension Rule.Application.Fork.Oracle {
             }
         }
         let run = try await tool.swift(
-            ["test", "--skip-build", "--xunit-output", report],
+            ["test", "--skip-build", "--parallel", "--xunit-output", report],
             in: built,
             log: "\(logs)/test.log",
             timeout: .seconds(3600)
@@ -205,11 +206,11 @@ extension Rule.Application.Fork.Oracle {
             let place = gap.file.isEmpty ? "" : " \(gap.file):\(gap.line):\(gap.column):"
             print("\(gap.kind.rawValue)\(gap.round > 0 ? " (build \(gap.round))" : ""):\(place) \(gap.message)")
         }
-        let tests = Rule::Rule.Composition.Log.tests(in: run.text) ?? 0
+        let count = Rule::Rule.Fork.Oracle.Count(reports: reports, upstream: targets.theirs)
         print(
             "rule codes fork oracle: \(repository)@\(revision.prefix(12)) against \(upstream) \(matches): "
-                + "\(aside.count) test files set aside in \(number) builds, \(tests) tests run, \(failures.count) failed, "
-                + "\(gaps.count) gaps"
+                + "\(aside.count) test files set aside in \(number) builds, \(count.upstream) upstream tests and "
+                + "\(count.own) of the fork's own run, \(failures.count) failed, \(gaps.count) gaps"
         )
         return (gaps.map { $0.json(of: subject).serialize() + "\n" }.joined(), work)
     }
