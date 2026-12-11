@@ -335,3 +335,59 @@ extension `Lint.Rule Tests`.`comment in source Tests`.Integration {
         #expect(`Lint.Rule Tests`.`comment in source Tests`.findings(repaired, file: Self.counted).isEmpty)
     }
 }
+
+extension `Lint.Rule Tests`.`comment in source Tests`.Integration {
+    static let fixture = "Tests/Typechecking/InvalidCoordinateScaling.swift"
+
+    @Test
+    func `the verify diagnostics of a test fixture are admitted`() {
+        let findings = `Lint.Rule Tests`.`comment in source Tests`.findings(
+            """
+            import Time
+
+            // expected-error@+1 {{binary operator '*' cannot be applied}}
+            let invalid = Time.Coordinate.reference * 2
+            let other = invalid + 1 // expected-warning {{never used}}
+            // expected-note 2 {{declared here}}
+            """,
+            file: Self.fixture
+        )
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `repair keeps the verify diagnostics of a test fixture and removes the rest`() {
+        let proposal = Lint.Rule.`comment in source`.repair(
+            Lint.Source.parsed(
+                from: """
+                    // A fixture.
+                    import Time
+
+                    // expected-error@+1 {{binary operator '*' cannot be applied}}
+                    let invalid = Time.Coordinate.reference * 2 // note
+                    let other = invalid + 1 // expected-warning {{never used}}
+                    """,
+                file: Self.fixture
+            )
+        )
+        guard case .edits(let edits) = proposal, case .rewrite(_, let repaired) = edits.first else {
+            Issue.record("expected a rewrite")
+            return
+        }
+        #expect(
+            repaired == """
+                import Time
+
+                // expected-error@+1 {{binary operator '*' cannot be applied}}
+                let invalid = Time.Coordinate.reference * 2
+                let other = invalid + 1 // expected-warning {{never used}}
+                """
+        )
+    }
+
+    @Test
+    func `verify diagnostics outside tests are removed`() {
+        let repaired = Self.repaired("// expected-error {{a}}\nlet value = 1")
+        #expect(repaired == "let value = 1")
+    }
+}

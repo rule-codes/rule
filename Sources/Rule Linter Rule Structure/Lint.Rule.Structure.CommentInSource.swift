@@ -104,6 +104,26 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "comment in source verify diagnostics in tests",
+                source: "// expected-error@+1 {{cannot convert}}\nlet invalid = Time.Coordinate.reference * 2\n"
+                    + "let other = value + 1 // expected-warning {{unused}}\n"
+                    + "//expected-note 2 {{declared here}}\nlet third = 3 // expected-remark{{remark}}",
+                path: "Tests/Typechecking/InvalidCoordinateScaling.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "comment in source verify diagnostics outside tests",
+                source: "// expected-error {{cannot convert}}\nstruct Value {}",
+                path: "Sources/Structure Core/Value.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "comment in source verify near miss",
+                source: "// expected-errors are listed below\n// expected-error {{a}}\n// and its note\nstruct Value {}",
+                path: "Tests/Typechecking/Value.swift",
+                expectation: .findings(2)
+            ),
+            .init(
                 id: "comment in source test",
                 source: "// Test note\nstruct Value {}",
                 path: "Tests/Structure Core Tests/Value.swift",
@@ -122,7 +142,8 @@ extension Lint.Rule {
                 source: source.file,
                 severity: severity,
                 converter: source.converter,
-                ceiling: structureCommentInSourceIsCounted(path)
+                ceiling: structureCommentInSourceIsCounted(path),
+                verify: structureCommentInSourceIsTest(path)
             )
             visitor.walk(source.tree)
             return visitor.matches
@@ -136,8 +157,11 @@ extension Lint.Rule {
                 return .unchanged
             }
             let original = source.tree.description
-            let contents = StructureCommentInSourceRewriter(ceiling: structureCommentInSourceIsCounted(path))
-                .rewrite(Syntax(source.tree)).description
+            let contents = StructureCommentInSourceRewriter(
+                ceiling: structureCommentInSourceIsCounted(path),
+                verify: structureCommentInSourceIsTest(path)
+            )
+            .rewrite(Syntax(source.tree)).description
             return contents == original
                 ? .unchanged
                 : .edits([.rewrite(path: source.path, contents: contents)])
@@ -154,7 +178,9 @@ internal let structureCommentInSourceMessage: Swift::String =
     + "type stays unfrozen that census reads, with their continuation lines), "
     + "`// swift-linter:` directives with their `// REASON:` line, and the "
     + "`// swift-format-ignore` and `// swiftlint:` directives the source gate's "
-    + "other engines read, and in a counted call under Tests/Allocations the "
+    + "other engines read, under Tests/ the `// expected-error`, `// expected-warning`, "
+    + "`// expected-note` and `// expected-remark` lines the compiler's -verify mode "
+    + "reads, and in a counted call under Tests/Allocations the "
     + "`// CEILING:` line that says why its count is what it is (`--fix` writes a "
     + "`///` comment of a counted test as one). This checks that a comment is one "
     + "of these, not that what it says is true."
@@ -164,18 +190,21 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
     let ceiling: Swift::Bool
+    let verify: Swift::Bool
     var matches: [Diagnostic.Record] = []
 
     init(
         source: Source.File,
         severity: Diagnostic.Severity,
         converter: SourceLocationConverter,
-        ceiling: Swift::Bool
+        ceiling: Swift::Bool,
+        verify: Swift::Bool
     ) {
         self.source = source
         self.severity = severity
         self.converter = converter
         self.ceiling = ceiling
+        self.verify = verify
         super.init(viewMode: .sourceAccurate)
     }
 
@@ -197,7 +226,9 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
                 case .docLineComment(let text), .blockComment(let text), .docBlockComment(let text): text
                 default: nil
                 }
-            guard let text, !structureCommentInSourceIsDirective(text) else { continue }
+            guard let text, !structureCommentInSourceIsDirective(text),
+                !(verify && structureCommentInSourceIsVerify(text))
+            else { continue }
             let location = converter.location(for: position)
             matches.append(
                 Diagnostic.Record(
@@ -218,9 +249,11 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
 
 internal final class StructureCommentInSourceRewriter: SyntaxRewriter {
     let ceiling: Swift::Bool
+    let verify: Swift::Bool
 
-    init(ceiling: Swift::Bool) {
+    init(ceiling: Swift::Bool, verify: Swift::Bool) {
         self.ceiling = ceiling
+        self.verify = verify
         super.init(viewMode: .sourceAccurate)
     }
 
@@ -255,7 +288,7 @@ internal final class StructureCommentInSourceRewriter: SyntaxRewriter {
                     break
                 }
             }
-            guard structureCommentInSourceIsRemovable(piece), !admitted.contains(index) else {
+            guard structureCommentInSourceIsRemovable(piece, verify: verify), !admitted.contains(index) else {
                 pieces.append(piece)
                 continue
             }
@@ -278,6 +311,24 @@ internal let structureCommentInSourceDirectivePrefixes: [Swift::String] = [
 
 internal func structureCommentInSourceIsDirective(_ text: Swift::String) -> Swift::Bool {
     structureCommentInSourceDirectivePrefixes.contains { text.hasPrefix($0) }
+}
+
+internal let structureCommentInSourceVerifyKinds: [Swift::String] = [
+    "expected-error", "expected-warning", "expected-note", "expected-remark",
+]
+
+internal func structureCommentInSourceIsVerify(_ text: Swift::String) -> Swift::Bool {
+    guard text.hasPrefix("//"), !text.hasPrefix("///") else { return false }
+    let body = text.dropFirst(2).drop { $0 == " " || $0 == "\t" }
+    return structureCommentInSourceVerifyKinds.contains { kind in
+        guard body.hasPrefix(kind) else { return false }
+        guard let next = body.dropFirst(kind.count).first else { return false }
+        return next == " " || next == "@" || next == "{" || next.isNumber
+    }
+}
+
+internal func structureCommentInSourceIsTest(_ path: Swift::String) -> Swift::Bool {
+    path.hasPrefix("Tests/") || path.contains("/Tests/")
 }
 
 internal let structureCommentInSourceCeilingMarker: Swift::String = "CEILING:"
@@ -368,9 +419,11 @@ internal func structureCommentInSourcePreviousLine(
     return cursor >= 0 ? cursor : nil
 }
 
-internal func structureCommentInSourceIsRemovable(_ piece: TriviaPiece) -> Swift::Bool {
+internal func structureCommentInSourceIsRemovable(_ piece: TriviaPiece, verify: Swift::Bool) -> Swift::Bool {
     switch piece {
-    case .lineComment(let text): !structureCommentInSourceIsDirective(text)
+    case .lineComment(let text):
+        !structureCommentInSourceIsDirective(text) && !(verify && structureCommentInSourceIsVerify(text))
+
     case .docLineComment, .blockComment, .docBlockComment: true
     default: false
     }
