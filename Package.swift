@@ -1217,6 +1217,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Linter Rule Test Support", package: "linter-rule"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Linter Rule Rules"),
+            .target(name: "Rule Linter Rule Manifest"),
             .target(name: "Rule Linter Rule Naming"),
             .target(name: "Rule Linter Rule Raw Value"),
             .target(name: "Rule Linter Rule Structure"),

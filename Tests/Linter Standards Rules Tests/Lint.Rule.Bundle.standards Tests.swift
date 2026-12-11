@@ -2,6 +2,7 @@ import Lint
 import Linter_Rule_Rules
 import Linter_Rule_Test_Support
 import Linter_Standards_Rules
+import Rule_Linter_Rule_Manifest
 import Rule_Linter_Rule_Naming
 import Rule_Linter_Rule_Raw_Value
 import Rule_Linter_Rule_Structure
@@ -196,5 +197,32 @@ extension `Lint.Rule.Bundle Tests`.`standards Tests` {
         let standardsIDs = Set(Lint.Rule.Bundle.standards.map(\.rule.id))
         #expect(Lint.Rule.Bundle.boundary.isSubset(of: standardsIDs))
         #expect(Lint.Rule.Bundle.boundary.isDisjoint(with: Lint.Rule.Bundle.spelling))
+    }
+}
+
+extension `Lint.Rule.Bundle Tests`.`standards Tests` {
+    static func manifestFindings(
+        _ id: Lint.Rule.ID,
+        _ source: Swift::String,
+        in bundle: [Lint.Rule.Configuration] = Lint.Rule.Bundle.standards
+    ) -> Swift::Int? {
+        let file = Lint.Source.parsed(from: source, file: "Package.swift")
+        return rule(id, in: bundle)?.observe(file, .warning).findings.count
+    }
+
+    @Test func `a repository named for its standards body alone is no plural`() {
+        let source = "let package = Package(name: \"incits\")"
+        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source) == 0)
+        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: Lint.Rule.Bundle.rule) == 1)
+        let document = "let package = Package(name: \"incits-tables\")"
+        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, document) == 1)
+    }
+
+    @Test func `a standards body named by its domain is spelled without the domain ending`() {
+        let primary = "let package = Package(name: \"dwarfstd-org-dwarf\", targets: [.target(name: \"Dwarfstd Dwarf\")])"
+        #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, primary) == 0)
+        let ending =
+            "let package = Package(name: \"dwarfstd-org-dwarf\", targets: [.target(name: \"Dwarfstd Org Dwarf\")])"
+        #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, ending) == 1)
     }
 }

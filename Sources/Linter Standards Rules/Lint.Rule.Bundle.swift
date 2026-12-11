@@ -16,6 +16,9 @@ extension Lint.Rule.Bundle {
             if configuration.rule.id == Lint.Rule.`path name grammar`.id {
                 return .enable(.`path name grammar of directories`, severity: configuration.severity)
             }
+            if configuration.rule.id == Lint.Rule.`repository name`.id {
+                return .enable(.`repository name of a standards package`, severity: configuration.severity)
+            }
             let rule: Lint.Rule
             if Lint.Rule.Bundle.spelling.contains(configuration.rule.id) {
                 rule = configuration.rule.`sparing C mirrors`

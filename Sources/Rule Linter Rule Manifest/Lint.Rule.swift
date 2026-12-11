@@ -1973,6 +1973,12 @@ extension Lint.Rule {
                 path: "Package.swift",
                 expectation: .clean
             ),
+            .init(
+                id: "standard name domain body",
+                source: "let package = Package(name: \"dwarfstd-org-dwarf\", targets: [.target(name: \"Dwarfstd Dwarf\")])",
+                path: "Package.swift",
+                expectation: .clean
+            ),
         ],
         observe: { source, severity in
             Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "standard name") { graph in
@@ -1980,7 +1986,9 @@ extension Lint.Rule {
                     let position = graph.namePosition
                 else { return nil }
                 let lowercase = name.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
-                let spelled = Swift::String(name.map { $0 == "-" ? " " : $0 })
+                let spelled =
+                    ManifestVendor(Package.Name(_unchecked: name))?.claim.joined(separator: " ")
+                    ?? Swift::String(name.map { $0 == "-" ? " " : $0 })
                 let primary = graph.targets.contains { $0.kind == .regular && $0.name.lowercased() == spelled }
                 guard !lowercase || !primary else { return [] }
                 return [
