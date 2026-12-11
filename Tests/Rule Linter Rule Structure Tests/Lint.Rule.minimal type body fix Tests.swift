@@ -27,8 +27,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests` {
         return Lint.Rule.`minimal type body`.observe(parsed, .warning).findings
     }
 
-    /// The self-round-trip property: flagged before, rewritten, parses, and
-    /// silent afterwards.
     static func roundTrips(
         _ source: String,
         sourceLocation: Testing.SourceLocation = #_sourceLocation
@@ -54,8 +52,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests` {
         )
     }
 
-    /// Asserts the rule fires but the fix declines to rewrite — the finding
-    /// stands for a person.
     static func declines(
         _ source: String,
         sourceLocation: Testing.SourceLocation = #_sourceLocation
@@ -82,12 +78,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.Unit {
 
     @Test
     func `a private stored property stays mutually visible to a moved method`() {
-        // The moved method reads a `private` stored property left behind in
-        // the primary body. Swift extends `private` to same-file extensions of
-        // the declaring type, and the generated extension is emitted into
-        // THIS SAME file — verified independently against the toolchain via
-        // `swiftc -typecheck` for this exact shape (struct + private stored
-        // property + init + a moved method reading it).
         let source = """
             struct Box {
                 private var storage: Int
@@ -125,8 +115,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.Unit {
 
     @Test
     func `a nested type with only stored properties moves as a whole unit`() {
-        // The nested type itself carries no violation of its own (only stored
-        // properties), so moving it whole leaves nothing further to fix.
         let source = """
             struct Outer {
                 var x: Int
@@ -197,7 +185,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.Unit {
 }
 
 extension `Lint.Rule Tests`.`minimal type body fix Tests`.Unit {
-    /// The fix applied until it proposes nothing more, as `rule codes lint --fix` applies it round after round.
     static func settled(_ source: String) -> String {
         var current = source
         for _ in 0..<8 {
@@ -221,8 +208,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.Unit {
 
     @Test
     func `a class no type of the package inherits from is rewritten`() {
-        // No subclass in the package and no `open`: nothing can override the
-        // member, so static dispatch from the extension changes no result.
         let source = """
             class Box {
                 var x: Int = 0
@@ -348,9 +333,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.Unit {
 extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
     @Test
     func `an open class is not rewritten - a subclass may override its members`() {
-        // A member declared in an extension cannot be overridden, and an
-        // `open` class has subclasses no file of the package shows. The
-        // finding stands for a person.
         `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
             """
             open class Box {
@@ -388,9 +370,35 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
         #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source) == nil)
     }
     @Test
+    func `a property with an init accessor stays in the body`() {
+        let source = """
+            struct Diffing {
+                var raw: Int
+                var diff: Int {
+                    @storageRestrictions(initializes: raw)
+                    init { raw = newValue }
+                    get { raw }
+                    set { raw = newValue }
+                }
+                func doubled() -> Int { raw * 2 }
+            }
+            """
+        guard let output = `Lint.Rule Tests`.`minimal type body fix Tests`.fixed(source) else {
+            Issue.record("expected a partial rewrite")
+            return
+        }
+        #expect(!Parser.parse(source: output).hasError)
+        guard let body = output.range(of: "extension Diffing") else {
+            Issue.record("expected an extension: \(output)")
+            return
+        }
+        #expect(output[..<body.lowerBound].contains("var diff: Int"))
+        #expect(output[body.lowerBound...].contains("func doubled() -> Int"))
+        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.findings(in: output).isEmpty)
+        #expect(`Lint.Rule Tests`.`minimal type body fix Tests`.fixed(output) == nil)
+    }
+    @Test
     func `an override stays in the class body`() {
-        // A declaration in an extension cannot override, so the override
-        // keeps its place, with no finding; the other member moves.
         let source = """
             final class Crate: Box {
                 override func doubled() -> Int { 4 }
@@ -408,9 +416,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
     }
     @Test
     func `an open class does not block an unrelated top-level struct's fix`() {
-        // The refusal is per-declaration, not whole-file: a struct elsewhere
-        // in the SAME file is still fixed, and the class's finding remains
-        // standing in the rewritten output.
         let source = """
             open class Skipped {
                 var x: Int = 0
@@ -438,10 +443,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
     }
     @Test
     func `an if-guarded member is flagged but declined - unconditional-extension safety`() {
-        // The detector splices `#if` clauses and still flags what's inside
-        // them, but moving only the inner declaration out from under its
-        // `#if` guard would silently drop the conditional-compilation
-        // boundary the author wrote. The fix leaves it exactly as found.
         `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
             """
             struct Foo {
@@ -456,9 +457,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
 
     @Test
     func `an if-guarded member does not block an unrelated movable member in the same type`() {
-        // Partial application WITHIN one type body: the plain method moves,
-        // the `#if`-guarded one is left behind, and its finding still fires
-        // in the rewritten output — this is not a round-trip case.
         let source = """
             struct Foo {
                 var x: Int
@@ -508,8 +506,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
 
     @Test
     func `an attribute list decided by #if is not rewritten`() {
-        // The extension would need the same condition around its own
-        // attribute; the finding stands.
         `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
             """
             #if os(macOS)
@@ -527,8 +523,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
 extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
     @Test
     func `a generic parameter suppressed as ~Copyable keeps its suppression in the extension`() {
-        // `extension Box { func peek() }` would require `T: Copyable`, so `Box<NC>` loses `peek()`
-        // (swiftc: "referencing instance method 'peek()' on 'Box' requires that 'NC' conform to 'Copyable'").
         let source = """
             struct Box<T: ~Copyable>: ~Copyable {
                 var value: T
@@ -556,8 +550,6 @@ extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
 extension `Lint.Rule Tests`.`minimal type body fix Tests`.`Edge Case` {
     @Test
     func `a type nested in an extension declines when its members name the enclosing type's siblings`() {
-        // In `extension Outer.Inner` a bare `Helper` is no longer looked up in `Outer`
-        // (swiftc: "cannot find type 'Helper' in scope"), wherever `Outer.Helper` is declared.
         `Lint.Rule Tests`.`minimal type body fix Tests`.declines(
             """
             extension Outer {

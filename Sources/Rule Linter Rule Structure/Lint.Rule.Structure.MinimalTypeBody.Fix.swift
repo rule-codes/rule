@@ -14,9 +14,6 @@ internal func structureMinimalTypeBodyFixed(
     return rewritten.with(\.statements, statements).description
 }
 
-/// Whether `block` is a top-level `#if` with one branch of statements: the form of a file that is under one compiler
-/// condition as a whole, or under several nested so (`#if Trait` around `#if canImport(…)`). An extension made for a
-/// type in it goes to the end of the innermost branch, under every condition.
 internal func structureMinimalTypeBodyIsFileCondition(_ block: IfConfigDeclSyntax) -> Swift::Bool {
     guard block.clauses.count == 1, let clause = block.clauses.first, clause.condition != nil,
         case .statements? = clause.elements
@@ -63,8 +60,6 @@ internal func structureMinimalTypeBodyIsFixEligible(_ node: Syntax) -> Swift::Bo
     return false
 }
 
-/// The `@available` attributes of `attributes`, each on a line of its own: an extension that takes members out of an
-/// availability-limited type states the same limits.
 internal func structureMinimalTypeBodyAvailability(
     _ attributes: AttributeListSyntax
 ) -> [AttributeListSyntax.Element] {
@@ -76,8 +71,6 @@ internal func structureMinimalTypeBodyAvailability(
     }
 }
 
-/// The `@available` attributes an extension of the type `node` needs: those of the `extension` that declares it, then
-/// its own. `nil` when a `#if` inside an attribute list decides them.
 internal func structureMinimalTypeBodyAvailability(
     of node: Syntax,
     own: AttributeListSyntax
@@ -129,8 +122,6 @@ internal func structureMinimalTypeBodyMayMoveNestedTypeWhole(
     !structureMinimalTypeBodyHasExtensionPatternAttribute(attributes)
 }
 
-/// `override` members stay in the body: a declaration in an extension cannot override. A member under `#if` stays
-/// too, with its condition.
 internal func structureMinimalTypeBodyPartition(
     _ block: MemberBlockSyntax
 ) -> (remaining: MemberBlockItemListSyntax, moved: [MemberBlockItemSyntax])? {
@@ -150,7 +141,9 @@ internal func structureMinimalTypeBodyPartition(
             continue
         }
         if let variable = decl.as(VariableDeclSyntax.self) {
-            if structureMinimalTypeBodyIsPropertyWrapperRequirement(variable, in: block) {
+            if structureMinimalTypeBodyIsPropertyWrapperRequirement(variable, in: block)
+                || structureMinimalTypeBodyHasInitAccessor(variable)
+            {
                 remaining.append(member)
             } else if structureMinimalTypeBodyIsStaticOrClassMember(variable.modifiers)
                 || structureMinimalTypeBodyIsComputedProperty(variable)
@@ -216,9 +209,6 @@ internal func structureMinimalTypeBodyPartition(
     return (MemberBlockItemListSyntax(remaining), moved)
 }
 
-/// The `where` clause an extension needs to keep members available for every generic argument the type itself
-/// admits: a parameter declared `T: ~Copyable` (or `~Escapable`, or so suppressed in the type's `where` clause) is
-/// implicitly `Copyable` again in a plain `extension`, so moved members would stop applying to noncopyable arguments.
 internal func structureMinimalTypeBodySuppressionWhereClause(
     _ generics: GenericParameterClauseSyntax?,
     _ whereClause: GenericWhereClauseSyntax?
@@ -284,10 +274,6 @@ internal func structureMinimalTypeBodySuppressionWhereClause(
     )
 }
 
-/// Whether the moved members name something by a bare capitalised identifier the type itself doesn't declare.
-/// Moved out of `extension Outer { struct Inner { ... } }` into `extension Outer.Inner`, such a name is no longer
-/// looked up in `Outer`, so `Outer`'s other members (declared in this file or any other) stop resolving. The fix
-/// can't tell those from module-level names, so inside an extension it moves only members that name nothing else.
 internal func structureMinimalTypeBodyNamesOutsideType(
     _ moved: [MemberBlockItemSyntax],
     ownName: Swift::String,
@@ -426,8 +412,6 @@ internal final class StructureMinimalTypeBodyRewriter: SyntaxRewriter {
         return super.visit(node.with(\.memberBlock, rewritten))
     }
 
-    /// A class's members move only when no subclass can override them: the class is `final`, or it is not `open`
-    /// and no type of the package names it as its superclass.
     override func visit(_ node: ClassDeclSyntax) -> DeclSyntax {
         guard !structureMinimalTypeBodyIsLocal(Syntax(node)),
             !structureExtendsSyntaxVisitor(node.inheritanceClause),

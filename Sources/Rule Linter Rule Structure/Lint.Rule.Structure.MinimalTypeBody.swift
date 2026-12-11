@@ -58,6 +58,14 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "minimal type body init accessor",
+                source: "struct Value { var raw: Int; var doubled: Int { "
+                    + "@storageRestrictions(initializes: raw) init { raw = newValue / 2 } "
+                    + "get { raw * 2 } set { raw = newValue / 2 } } }",
+                path: "Sources/Structure Core/Value.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "minimal type body property wrapper other member",
                 source: "@propertyWrapper struct Box { var wrappedValue: Int; var doubled: Int { wrappedValue * 2 } }",
                 path: "Sources/Structure Core/Box.swift",
@@ -117,8 +125,6 @@ internal func structureMinimalTypeBodyIsComputedProperty(_ node: VariableDeclSyn
     return false
 }
 
-/// `wrappedValue` or `projectedValue` of a `@propertyWrapper` type: the compiler looks these up in the
-/// type's own declaration only, so they stay in its body even when computed.
 internal func structureMinimalTypeBodyIsPropertyWrapperRequirement(
     _ variable: VariableDeclSyntax,
     in block: MemberBlockSyntax
@@ -139,6 +145,13 @@ internal func structureMinimalTypeBodyIsPropertyWrapperRequirement(
             return false
         }
         return name == "wrappedValue" || name == "projectedValue"
+    }
+}
+
+internal func structureMinimalTypeBodyHasInitAccessor(_ variable: VariableDeclSyntax) -> Swift::Bool {
+    variable.bindings.contains { binding in
+        guard case .accessors(let accessors) = binding.accessorBlock?.accessors else { return false }
+        return accessors.contains { $0.accessorSpecifier.tokenKind == .keyword(.`init`) }
     }
 }
 
@@ -193,14 +206,15 @@ internal final class StructureMinimalTypeBodyVisitor: SyntaxVisitor {
         for member in Lint.Syntax.Conditional.members(block) {
             if structureMinimalTypeBodyIsTracked(member) { continue }
             let decl = member.decl
-            // WHY: Swift does not override a declaration from an extension, so an override stays in the class body.
             if let modifiers = decl.asProtocol((any WithModifiersSyntax).self)?.modifiers,
                 modifiers.contains(where: { $0.name.tokenKind == .keyword(.override) })
             {
                 continue
             }
             if let variable = decl.as(VariableDeclSyntax.self) {
-                if structureMinimalTypeBodyIsPropertyWrapperRequirement(variable, in: block) {
+                if structureMinimalTypeBodyIsPropertyWrapperRequirement(variable, in: block)
+                    || structureMinimalTypeBodyHasInitAccessor(variable)
+                {
                     continue
                 }
                 if structureMinimalTypeBodyIsStaticOrClassMember(variable.modifiers) {
@@ -309,9 +323,6 @@ internal final class StructureMinimalTypeBodyVisitor: SyntaxVisitor {
     }
 }
 
-/// Whether `member` stays in the body for a toolchain bug: a comment before it reads `TRACKING:` and names an issue
-/// of rule-codes/toolchain-issues. rule-codes/buffer declares its `Element` typealiases in the type because Windows
-/// debug info built with assertions stopped on them elsewhere (toolchain-issues#9).
 internal func structureMinimalTypeBodyIsTracked(_ member: MemberBlockItemSyntax) -> Swift::Bool {
     member.leadingTrivia.contains { piece in
         guard case .lineComment(let text) = piece else { return false }
