@@ -9,7 +9,6 @@ extension Lint.Rule.Bundle {
         Lint.Rule.Bundle.rule
         + [
 
-            .enable(.`frozen tower type`),
             .enable(.`clone-less box`, severity: .error),
 
             .enable(.`carrier column bound`, severity: .error),
