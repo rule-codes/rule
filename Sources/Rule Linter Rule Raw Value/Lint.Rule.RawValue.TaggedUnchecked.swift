@@ -34,13 +34,13 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree).flatMap { node in
-                guard RawValueTaggedUncheckedVisitor.calleeIsTagged(node.calledExpression),
-                    !RawValueTaggedUncheckedVisitor.isInsideExemptOperation(Syntax(node))
+                guard `Raw Value Tagged Unchecked Visitor`.calleeIsTagged(node.calledExpression),
+                    !`Raw Value Tagged Unchecked Visitor`.isInsideExemptOperation(Syntax(node))
                 else { return [Diagnostic.Record]() }
                 return node.arguments.compactMap { argument -> Diagnostic.Record? in
                     guard let label = argument.label,
                         label.tokenKind == .identifier("_unchecked"),
-                        RawValueTaggedUncheckedVisitor.isLiteral(argument.expression)
+                        `Raw Value Tagged Unchecked Visitor`.isLiteral(argument.expression)
                     else { return nil }
                     return source.record(
                         at: argument,
@@ -74,8 +74,10 @@ internal let rawValueTaggedUncheckedExemptAttributes: [Swift::String: Swift::Str
     "Test": "swift-testing test function; tests exercise the full API surface including _unchecked"
 ]
 
-internal enum RawValueTaggedUncheckedVisitor {
-    /// Only a literal has the typed alternative, `let x: Tagged<Tag, Int> = 42`; a computed value has none.
+internal enum `Raw Value Tagged Unchecked Visitor` {
+}
+
+extension `Raw Value Tagged Unchecked Visitor` {
     static func isLiteral(_ expression: ExprSyntax) -> Swift::Bool {
         if let prefix = expression.as(PrefixOperatorExprSyntax.self) { return isLiteral(prefix.expression) }
         return expression.is(IntegerLiteralExprSyntax.self) || expression.is(FloatLiteralExprSyntax.self)

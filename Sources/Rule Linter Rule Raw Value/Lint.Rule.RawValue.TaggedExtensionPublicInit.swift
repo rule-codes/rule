@@ -29,7 +29,7 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            return RawValueTaggedExtensionPublicInitVisitor.collect(in: source, severity: severity)
+            return `Raw Value Tagged Extension Public Init Visitor`.collect(in: source, severity: severity)
         }
     )
 }
@@ -71,7 +71,10 @@ private let taggedExtensionPublicInitProtocolWitnessCitations: [Swift::String: S
         "Rule hoisted-protocol witness ([API-IMPL-009] pattern; e.g., Carrier.`Protocol`)",
 ]
 
-internal enum RawValueTaggedExtensionPublicInitVisitor {
+internal enum `Raw Value Tagged Extension Public Init Visitor` {
+}
+
+extension `Raw Value Tagged Extension Public Init Visitor` {
     private static func extendsTagged(_ extendedType: TypeSyntax) -> Bool {
         if let identifier = extendedType.as(IdentifierTypeSyntax.self) {
             return Lint.Syntax.Identifier.unescaped(identifier.name.text) == "Tagged"

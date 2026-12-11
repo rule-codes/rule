@@ -45,7 +45,7 @@ extension Lint.Rule {
             if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
             return Lint.Syntax.collect(MemberAccessExprSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
                 guard let base = node.base else { return nil }
-                let unwrapped = RawValueChainVisitor.peelParens(base)
+                let unwrapped = `Raw Value Chain Visitor`.peelParens(base)
                 guard let baseAccess = unwrapped.as(MemberAccessExprSyntax.self),
                     baseAccess.declName.baseName.text == "rawValue"
                 else { return nil }
@@ -76,7 +76,10 @@ private let chainedRawvalueAccessMessage: Swift::String =
     + "(`enum Token: String`) does not fire when the receiver is a parameter of that type or is "
     + "named for it: its raw value is its spelling, not a wrapper's storage."
 
-internal enum RawValueChainVisitor {
+internal enum `Raw Value Chain Visitor` {
+}
+
+extension `Raw Value Chain Visitor` {
     static func peelParens(_ expr: ExprSyntax) -> ExprSyntax {
         var current = expr
         while true {

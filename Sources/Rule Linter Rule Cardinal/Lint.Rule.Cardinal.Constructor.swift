@@ -32,7 +32,7 @@ extension Lint.Rule {
             return source.records(
                 for: FunctionCallExprSyntax.self,
                 where: {
-                    CardinalConstructorVisitor.accessor(of: $0) != nil
+                    `Cardinal Constructor Visitor`.accessor(of: $0) != nil
                         && $0.calledExpression.firstToken(viewMode: .sourceAccurate) != nil
                 },
                 severity: severity,
@@ -50,15 +50,13 @@ extension Lint.Rule {
     )
 }
 
-/// Each `Cardinal(0)` and `Cardinal(1)` as `Cardinal.zero` and `Cardinal.one`, the type spelled as the call spelled it:
-/// the type stays written, so what the expression's type is inferred to be does not change.
 internal final class CardinalConstructorRewriter: SyntaxRewriter {
     var changed: Swift::Bool = false
 
     override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax {
         let visited = super.visit(node)
         guard let call = visited.as(FunctionCallExprSyntax.self),
-            let accessor = CardinalConstructorVisitor.accessor(of: call)
+            let accessor = `Cardinal Constructor Visitor`.accessor(of: call)
         else { return visited }
         var type = call.calledExpression
         if let member = type.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "init",

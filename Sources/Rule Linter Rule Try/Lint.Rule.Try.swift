@@ -37,7 +37,7 @@ extension Lint.Rule {
             Lint.Syntax.collect(TryExprSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
                 guard let mark = node.questionOrExclamationMark,
                     mark.tokenKind == .postfixQuestionMark,
-                    !TryOptionalVisitor.isCleanup(Syntax(node))
+                    !`Try Optional Visitor`.isCleanup(Syntax(node))
                 else { return nil }
                 return source.record(
                     at: mark,
@@ -65,8 +65,10 @@ internal let tryOptionalMessage: Swift::String =
     + "`do { try ... } catch { throw .wrapped(error) }` inside a function declared "
     + "`throws(E)` passes [IMPL-075]."
 
-internal enum TryOptionalVisitor {
-    /// `defer { try? handle.close() }`: cleanup on the way out has no caller left to report a failure to.
+internal enum `Try Optional Visitor` {
+}
+
+extension `Try Optional Visitor` {
     static func isCleanup(_ syntax: Syntax) -> Swift::Bool {
         var current = syntax.parent
         while let candidate = current {

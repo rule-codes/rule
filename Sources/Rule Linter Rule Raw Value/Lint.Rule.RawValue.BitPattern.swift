@@ -38,7 +38,7 @@ extension Lint.Rule {
             return Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree).flatMap { node in
                 node.arguments.compactMap { arg -> Diagnostic.Record? in
                     guard let label = arg.label, label.text == "bitPattern",
-                        RawValueBitPatternVisitor.containsRawValueAccess(arg.expression)
+                        `Raw Value Bit Pattern Visitor`.containsRawValueAccess(arg.expression)
                     else { return nil }
                     return source.record(
                         at: label,
@@ -64,9 +64,10 @@ private let bitpatternRawvalueChainMessage: Swift::String =
     + "`// swift-linter:disable:next bitpattern rawvalue chain` with a "
     + "`// REASON: <citation>` continuation."
 
-internal enum RawValueBitPatternVisitor {
-    /// The argument *is* a `.rawValue` access (through parentheses), not an
-    /// expression that merely uses one, such as `UInt8(v.rawValue >> 8)`.
+internal enum `Raw Value Bit Pattern Visitor` {
+}
+
+extension `Raw Value Bit Pattern Visitor` {
     static func containsRawValueAccess(_ expr: ExprSyntax) -> Swift::Bool {
         var current = expr
         while let tuple = current.as(TupleExprSyntax.self), tuple.elements.count == 1,

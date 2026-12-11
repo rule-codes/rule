@@ -1,7 +1,9 @@
 internal import SwiftSyntax
 
-internal enum CardinalConstructorVisitor {
-    /// `zero` or `one` for a call `Cardinal(0)` or `Cardinal(1)`; `nil` for any other call.
+internal enum `Cardinal Constructor Visitor` {
+}
+
+extension `Cardinal Constructor Visitor` {
     static func accessor(of node: FunctionCallExprSyntax) -> Swift::String? {
         guard calleeTypeName(node.calledExpression) == "Cardinal", node.trailingClosure == nil,
             node.arguments.count == 1, let argument = node.arguments.first, argument.label == nil,
