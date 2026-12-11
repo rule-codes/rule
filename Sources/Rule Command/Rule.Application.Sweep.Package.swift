@@ -9,7 +9,7 @@ import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
-    /// `rule codes sweep package`: the packages of one group of a daily sweep, each built on its own, from nothing.
+    @frozen
     public struct Package: Sendable, Command::Command.`Protocol` {
         public var platform: Swift.String
         public var part: Swift.String
@@ -49,7 +49,9 @@ extension Rule.Application.Sweep.Package {
                 on, build and tests, and a package's second package of tests under Tests) or embedded (a build in \
                 Embedded Swift of the target embedded-target: names, or else of every library target that can be \
                 freestanding: not an integration, test support, a macro, one that links swift-syntax or one whose \
-                sources import Testing or XCTest). The Embedded flag comes from a toolset on SwiftPM's native build \
+                sources import Testing or XCTest), and then each executable target whose name ends in Embedded Tests, \
+                the package's Embedded test program: built in Embedded Swift and run, it passes when it exits with \
+                status 0, and the green line counts the programs in tests and their seconds in test_seconds. The Embedded flag comes from a toolset on SwiftPM's native build \
                 system, which gives it to the package's targets and not to macros. Every repository of the \
                 organization a package depends on comes from a checkout at the sweep's head: each root's mirrors \
                 point SwiftPM at those checkouts, and a resolved checkout at any other commit makes the package \

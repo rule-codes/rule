@@ -1485,6 +1485,16 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "test support dependency of an embedded test program",
+                source: "let package = Package(name: \"swift-owner\", targets: ["
+                    + ".target(name: \"Owner\"), "
+                    + ".target(name: \"Owner Test Support\", dependencies: [.target(name: \"Owner\")]), "
+                    + ".executableTarget(name: \"Owner Embedded Tests\", dependencies: [.target(name: \"Owner\"), "
+                    + ".target(name: \"Owner Test Support\")])])",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "test support dependency of a library target",
                 source: "let package = Package(name: \"swift-owner\", targets: ["
                     + ".target(name: \"Owner\", dependencies: [.product(name: \"Glob Test Support\", "
@@ -1510,17 +1520,22 @@ extension Lint.Rule {
 
 internal let manifestTestSupportDependencyStatement: Swift::String =
     "[test support dependency] [I5]: `<Thing> Test Support` depends on its own package's targets and on other "
-    + "packages' Test Support products only, and only test targets depend on it."
+    + "packages' Test Support products only, and only test targets and the package's Embedded test program (an "
+    + "executable target whose name ends in `Embedded Tests`) depend on it."
 
 internal func manifestIsTestSupport(_ name: Swift::String) -> Swift::Bool {
     name == "Test Support" || name.hasSuffix(" Test Support")
+}
+
+internal func manifestIsEmbeddedTests(_ target: Manifest.Graph.Target) -> Swift::Bool {
+    target.kind == .executable && (target.name == "Embedded Tests" || target.name.hasSuffix(" Embedded Tests"))
 }
 
 internal func manifestTestSupportDependencyFindings(
     _ graph: Manifest.Graph
 ) -> [(position: AbsolutePosition, message: Swift::String)] {
     var findings: [(position: AbsolutePosition, message: Swift::String)] = []
-    for target in graph.targets where target.kind != .test {
+    for target in graph.targets where target.kind != .test && !manifestIsEmbeddedTests(target) {
         let support = manifestIsTestSupport(target.name)
         for edge in target.edges {
             switch edge.reference {

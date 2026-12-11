@@ -9,7 +9,6 @@ import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep.Package {
-    /// One run of a group.
     struct Run {
         let command: Rule.Application.Sweep.Package
         let work: Swift.String
@@ -43,14 +42,12 @@ extension Rule.Application.Sweep.Package {
 }
 
 extension Rule.Application.Sweep.Package.Run {
-    /// Resolves, builds and tests one package root; whether it is green so far. A step that fails says the
-    /// package's state.
     mutating func measure(
         _ name: Swift.String,
         root: Swift.String,
         logs: Swift.String,
         since t0: Swift.ContinuousClock.Instant
-    ) async throws(Rule::Rule.Error) -> Swift.Bool {
+    ) async throws(Rule::Rule.Error) -> (detail: Swift.String, tests: Swift.Int?, seconds: Swift.Int?)? {
         try Rule.Application.Compose.make("\(root)/.swiftpm/configuration")
         try Rule.Application.Compose.write(mirrors + "\n", at: "\(root)/.swiftpm/configuration/mirrors.json")
         Rule.Application.Sweep.remove(scratch)
@@ -64,27 +61,27 @@ extension Rule.Application.Sweep.Package.Run {
             } else {
                 judge(name, step: "resolve", run: resolve, since: t0)
             }
-            return false
+            return nil
         }
         if let mismatch = try mismatch() {
             say(name, "notrun", "a dependency did not resolve at the sweep's head: \(mismatch)", since: t0)
-            return false
+            return nil
         }
         switch command.platform {
         case "windows":
             let build = try await swiftpm(["build", "--enable-all-traits"] + command.flags + scratch, in: directory, log: "\(logs)/\(name).build.log", seconds: 2700)
             guard build.status == .exited(code: 0) else {
                 judge(name, step: "build", run: build, since: t0)
-                return false
+                return nil
             }
             let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/Package.swift"))
-            guard manifest.contains("testTarget") else { return true }
+            guard manifest.contains("testTarget") else { return ("", nil, nil) }
             let test = try await swiftpm(["test", "--enable-all-traits"] + command.flags + scratch, in: directory, log: "\(logs)/\(name).test.log", seconds: 1500)
             guard test.status == .exited(code: 0) else {
                 judge(name, step: "test", run: test, since: t0)
-                return false
+                return nil
             }
-            return true
+            return ("", nil, nil)
 
         default:
             let toolset = "\(work)/embedded-toolset.json"
@@ -92,52 +89,78 @@ extension Rule.Application.Sweep.Package.Run {
                 #"{"schemaVersion": "1.0", "swiftCompiler": {"extraCLIOptions": ["-enable-experimental-feature", "Embedded"]}}"# + "\n",
                 at: toolset
             )
+            let dump = try await tool.swift(["package", "dump-package"] + scratch, in: directory, log: "\(logs)/\(name).dump.log", timeout: .seconds(600))
+            guard dump.status == .exited(code: 0) else {
+                judge(name, step: "dump-package", run: dump, since: t0)
+                return nil
+            }
+            var json: JSON = .null
+            do { json = try JSON.parse(Swift.String(dump.text.drop { $0 != "{" })) } catch {}
+            let programs = Rule::Rule.Sweep.Embedded.programs(of: json)
             var targets: [Swift.String] = []
             if let target = graph[name]?.target, !target.isEmpty {
                 targets = [target]
             } else {
-                let dump = try await tool.swift(["package", "dump-package"] + scratch, in: directory, log: "\(logs)/\(name).dump.log", timeout: .seconds(600))
-                guard dump.status == .exited(code: 0) else {
-                    judge(name, step: "dump-package", run: dump, since: t0)
-                    return false
-                }
-                let text = dump.text.drop { $0 != "{" }
-                var json: JSON = .null
-                do { json = try JSON.parse(Swift.String(text)) } catch {}
                 for target in Rule::Rule.Sweep.Embedded.targets(of: json) {
                     let declared = (json["targets"].array ?? []).first { Swift.String($0["name"]) == target }
                     let path = declared.map { Swift.String($0["path"]) }.flatMap { $0.isEmpty ? nil : $0 } ?? "Sources/\(target)"
                     if try Self.imports(test: "\(root)/\(path)") { continue }
                     targets.append(target)
                 }
-                guard !targets.isEmpty else {
+                guard !targets.isEmpty || !programs.isEmpty else {
                     say(
                         name,
                         "notrun",
                         "it has no library target Embedded Swift can build (each is a macro, links swift-syntax or uses a test framework, an integration or test support)",
                         since: t0
                     )
-                    return false
+                    return nil
                 }
             }
+            let embedded = ["--build-system", "native", "--toolset", toolset]
             for target in targets {
                 let build = try await swiftpm(
-                    ["build", "--build-system", "native", "--toolset", toolset, "--target", target] + command.flags + scratch,
+                    ["build"] + embedded + ["--target", target] + command.flags + scratch,
                     in: directory,
                     log: "\(logs)/\(name).build.log",
                     seconds: 2700
                 )
                 guard build.status == .exited(code: 0) else {
                     judge(name, step: "build", run: build, since: t0)
-                    return false
+                    return nil
                 }
             }
-            return true
+            guard !programs.isEmpty else { return ("", nil, nil) }
+            var seconds = 0
+            for program in programs {
+                let build = try await swiftpm(
+                    ["build"] + embedded + ["--product", program] + command.flags + scratch,
+                    in: directory,
+                    log: "\(logs)/\(name).build.log",
+                    seconds: 2700
+                )
+                guard build.status == .exited(code: 0) else {
+                    judge(name, step: "build of \(program)", run: build, since: t0)
+                    return nil
+                }
+                let started = Swift.ContinuousClock.now
+                let run = try await tool.swift(
+                    ["run"] + embedded + ["--skip-build"] + command.flags + scratch + [program],
+                    in: directory,
+                    log: "\(logs)/\(name).test.log",
+                    timeout: .seconds(600)
+                )
+                seconds += Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
+                guard run.status == .exited(code: 0) else {
+                    judge(name, step: "the Embedded test program \(program)", run: run, since: t0)
+                    return nil
+                }
+            }
+            let detail = programs.count == 1 ? "its Embedded test program passes" : "its \(programs.count) Embedded test programs pass"
+            return (detail, programs.count, seconds)
         }
     }
 
-    /// Runs `swift` with the arguments, once more when SwiftPM itself crashed (a segmentation fault or an illegal
-    /// instruction) before compiling anything.
     func swiftpm(
         _ arguments: [Swift.String],
         in directory: File.Directory,
@@ -150,12 +173,10 @@ extension Rule.Application.Sweep.Package.Run {
         return try await tool.swift(arguments, in: directory, log: log, timeout: .seconds(seconds))
     }
 
-    /// Whether a status is SwiftPM's own crash: a segmentation fault (11) or an illegal instruction (4).
     static func crashed(_ status: Process.Status) -> Swift.Bool {
         status == .signaled(signal: 11) || status == .signaled(signal: 4) || status == .exited(code: 139) || status == .exited(code: 132)
     }
 
-    /// The state of a step that failed.
     mutating func judge(_ name: Swift.String, step: Swift.String, run: (status: Process.Status, text: Swift.String), since t0: Swift.ContinuousClock.Instant) {
         if run.status == .signaled(signal: 9) || run.status == .exited(code: 124) || run.status == .exited(code: 137) {
             say(name, "notrun", "\(step) reached its time limit", since: t0)
@@ -173,7 +194,6 @@ extension Rule.Application.Sweep.Package.Run {
         say(name, "red", Self.firstError(in: run.text) ?? "\(step) ended with \(run.status): \(last)", since: t0)
     }
 
-    /// Every resolved repository of the organization at the sweep's head, or the first that is not.
     func mismatch() throws(Rule::Rule.Error) -> Swift.String? {
         let checkouts = "\(scratch)/checkouts"
         guard File(try Rule.Application.Compose.path(checkouts)).stat.isDirectory else { return nil }
@@ -186,8 +206,6 @@ extension Rule.Application.Sweep.Package.Run {
         return nil
     }
 
-    /// The first error of a log, the compiler's own first, with the path before `fleet/` or `checkouts/` taken out;
-    /// at most 400 characters.
     static func firstError(in text: Swift.String) -> Swift.String? {
         let lines = Rule::Rule.Composition.Log.plain(text).replacing("\r", with: "").split(separator: "\n")
         let signs = [": error: ", "recorded an issue", "✘", "Fatal error", "Assertion failed", "Precondition failed", "exited with signal"]
@@ -205,7 +223,6 @@ extension Rule.Application.Sweep.Package.Run {
         return Swift.String(shown.prefix(400))
     }
 
-    /// The repository whose files the compiler's first error names under `checkouts`, if any.
     static func owner(in text: Swift.String) -> Swift.String? {
         let lines = Rule::Rule.Composition.Log.plain(text).split(separator: "\n")
         guard let line = lines.first(where: compiler) else { return nil }
@@ -218,7 +235,6 @@ extension Rule.Application.Sweep.Package.Run {
         return nil
     }
 
-    /// Whether a line is a compiler's error, `<file>:<line>:<column>: error: `.
     static func compiler(_ line: Swift.Substring) -> Swift.Bool {
         guard let range = line.firstRange(of: ": error: ") else { return false }
         let place = line[..<range.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
@@ -226,7 +242,6 @@ extension Rule.Application.Sweep.Package.Run {
         return place.suffix(2).allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
     }
 
-    /// Whether a Swift file under a target's directory imports Testing or XCTest.
     static func imports(test directory: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
         let path = try Rule.Application.Compose.path(directory)
         guard File(path).stat.isDirectory else { return false }
@@ -249,7 +264,14 @@ extension Rule.Application.Sweep.Package.Run {
 
 extension Rule.Application.Sweep.Package.Run {
 
-    mutating func say(_ name: Swift.String, _ state: Swift.String, _ detail: Swift.String, since started: Swift.ContinuousClock.Instant? = nil) {
+    mutating func say(
+        _ name: Swift.String,
+        _ state: Swift.String,
+        _ detail: Swift.String,
+        since started: Swift.ContinuousClock.Instant? = nil,
+        tests: Swift.Int? = nil,
+        testSeconds: Swift.Int? = nil
+    ) {
         let seconds = started.map { Swift.Int((Swift.ContinuousClock.now - $0).components.seconds) }
         results.append(
             .object([
@@ -259,7 +281,8 @@ extension Rule.Application.Sweep.Package.Run {
                 ("detail", .string(detail)),
                 ("part", .string(plan.id)),
                 ("platform", .string(command.platform)),
-                ("tests", .null),
+                ("tests", tests.map(JSON.number) ?? .null),
+                ("test_seconds", testSeconds.map(JSON.number) ?? .null),
                 ("seconds", seconds.map(JSON.number) ?? .null),
             ])
         )
@@ -299,7 +322,6 @@ extension Rule.Application.Sweep.Package.Run {
         try record(since: started)
     }
 
-    /// Measures each package of the group in turn.
     mutating func measure(fleet: Swift.String, logs: Swift.String, unfetched: [Swift.String: Swift.String]) async throws(Rule::Rule.Error) {
         for name in plan.tested {
             let t0 = Swift.ContinuousClock.now
@@ -311,17 +333,16 @@ extension Rule.Application.Sweep.Package.Run {
                 say(name, "notrun", "its checkout could not be fetched: \(error)")
                 continue
             }
-            guard try await measure(name, root: "\(fleet)/\(name)", logs: logs, since: t0) else { continue }
+            guard let green = try await measure(name, root: "\(fleet)/\(name)", logs: logs, since: t0) else { continue }
             if command.platform == "windows",
                 File.System.Stat.exists(at: try Rule.Application.Compose.path("\(fleet)/\(name)/Tests/Package.swift"))
             {
-                guard try await measure(name, root: "\(fleet)/\(name)/Tests", logs: logs, since: t0) else { continue }
+                guard try await measure(name, root: "\(fleet)/\(name)/Tests", logs: logs, since: t0) != nil else { continue }
             }
-            say(name, "green", "", since: t0)
+            say(name, "green", green.detail, since: t0, tests: green.tests, testSeconds: green.seconds)
         }
     }
 
-    /// Writes the results and the timing, and copies named for the group.
     func record(since started: Swift.ContinuousClock.Instant) throws(Rule::Rule.Error) {
         Rule.Application.Sweep.remove(scratch)
         let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)

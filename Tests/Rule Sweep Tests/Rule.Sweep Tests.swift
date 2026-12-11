@@ -82,6 +82,22 @@ import Testing
         #expect(!Rule.Sweep.Embedded.imports(test: "import TestingSupport\n// import Testing\n"))
     }
 
+    @Test func `Embedded runs each executable target whose name ends in Embedded Tests, and builds none as a library`() throws {
+        let dump = try JSON.parse(
+            #"""
+            {"targets": [
+              {"name": "Core", "type": "regular", "path": "Sources/Core", "dependencies": []},
+              {"name": "Core Embedded Tests", "type": "executable", "path": "Tests/Core Embedded Tests", "dependencies": []},
+              {"name": "Core Fixture", "type": "executable", "path": "Tests/Core Fixture", "dependencies": []},
+              {"name": "Core Embedded Tests Support", "type": "regular", "path": "Sources/Support", "dependencies": []},
+              {"name": "Core Tests", "type": "test", "dependencies": []}
+            ]}
+            """#
+        )
+        #expect(Rule.Sweep.Embedded.programs(of: dump) == ["Core Embedded Tests"])
+        #expect(Rule.Sweep.Embedded.targets(of: dump) == ["Core", "Core Embedded Tests Support"])
+    }
+
     @Test func `the lint counts errors and warnings by tool, notes apart, and rules with their severity`() throws {
         let report = try JSON.parse(
             #"""
