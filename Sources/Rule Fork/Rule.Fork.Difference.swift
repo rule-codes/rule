@@ -57,6 +57,7 @@ extension Rule.Fork.Difference {
             ("revision", .string(subject.revision)),
             ("upstream", .string(subject.upstream)),
             ("matches", .string(subject.matches)),
+            ("tag", .string(subject.tag)),
             ("kind", .string(kind == nil ? "unchecked" : "listed")),
             ("listed", .string(kind?.rawValue ?? "")),
             ("symbol", .string(self.subject)),

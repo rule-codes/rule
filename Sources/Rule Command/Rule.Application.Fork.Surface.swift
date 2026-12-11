@@ -16,17 +16,20 @@ extension Rule.Application.Fork {
         public var work: Swift.String
         public var output: Swift.String
         public var inventory: Swift.String
+        public var tag: Swift.String
 
         public init(
             directories: [Swift.String] = [],
             work: Swift.String = "",
             output: Swift.String = "",
-            inventory: Swift.String = ""
+            inventory: Swift.String = "",
+            tag: Swift.String = ""
         ) {
             self.directories = directories
             self.work = work
             self.output = output
             self.inventory = inventory
+            self.tag = tag
         }
     }
 }
@@ -39,8 +42,8 @@ extension Rule.Application.Fork.Surface {
             discussion: """
                 Each directory is the checkout of a fork (default: the current directory). A fork's row in \
                 rule.codes' inventory, found by origin's address, names its upstream and the version it matches. \
-                The command clones the upstream at that version's tag into the work directory, and has the \
-                compiler write the symbol graphs of both packages (`swift package dump-symbol-graph`, public \
+                The command clones the upstream at that version's tag, or at --tag, into the work directory, and \
+                has the compiler write the symbol graphs of both packages (`swift package dump-symbol-graph`, public \
                 symbols, no synthesized members); the fork is built from a package of links in the work \
                 directory, so nothing in its checkout is written. A graph holds what a module declares and what \
                 it re-exports. Symbols are matched by the compiler's identifier, which holds the module, the \
@@ -60,7 +63,8 @@ extension Rule.Application.Fork.Surface {
                 kind (spi), named with its SPI group, read from the `@_spi` attribute in the source; SPI is API \
                 that the upstream's other packages use. The version that introduces a symbol and an attribute \
                 the graph does not print are not compared. The gaps are \
-                written as JSON Lines to --output (default: surface.jsonl in the first fork's work directory). \
+                written as JSON Lines to --output (default: surface.jsonl in the first fork's work directory), \
+                each with the version the fork matches and the tag it was compared with. \
                 Each fork gets one line: its counts, or why it was not compared, with the first compiler error \
                 when a build failed; the other forks are still compared. The fork's README lists its accepted \
                 differences under a heading `## What differs from …`, one item each, that starts with the gap's \
@@ -86,6 +90,12 @@ extension Rule.Application.Fork.Surface {
                 name: .long(.literal("output")),
                 placeholder: "file",
                 help: .init(abstract: "The file the gaps are written to, as JSON Lines.")
+            )
+            Command::Command.Option(
+                \.tag,
+                name: .long(.literal("tag")),
+                placeholder: "version",
+                help: .init(abstract: "The upstream's tag to compare with, such as a newer one (default: the version the fork matches).")
             )
             Command::Command.Option(
                 \.inventory,
@@ -133,7 +143,10 @@ extension Rule.Application.Fork.Surface {
     static let dump = ["dump-symbol-graph", "--minimum-access-level", "public", "--skip-synthesized-members"]
 
     private func check(_ directory: Swift.String) async throws(Rule::Rule.Error) -> (lines: Swift.String, work: Swift.String, failed: Swift.Bool) {
-        let (subject, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
+        let (found, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
+        var compared = found
+        if !tag.isEmpty { compared.tag = tag }
+        let subject = compared
         let work = try Rule.Application.Fork.work(self.work, tool: "surface", for: subject.repository)
         let package = "\(work)/package"
         let clone = "\(work)/upstream"
@@ -142,7 +155,7 @@ extension Rule.Application.Fork.Surface {
             for stale in [package, clone, logs] { Rule.Application.Sweep.remove(stale) }
             try Rule.Application.Compose.make(package)
             try Rule.Application.Compose.make(logs)
-            try Rule.Application.Fork.clone(subject.upstream, at: subject.matches, to: clone)
+            try Rule.Application.Fork.clone(subject.upstream, at: subject.tag, to: clone)
             for entry in try Rule.Application.Sweep.Graph.entries(of: checkout) where !Self.left.contains(entry) {
                 if entry.hasPrefix("Package"), entry.hasSuffix(".swift") {
                     let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(entry)"))
@@ -168,7 +181,7 @@ extension Rule.Application.Fork.Surface {
         let symbols = Swift.Set(theirs.flatMap { $0.symbols.filter { !$0.isSynthesized }.map(\.identifier) }).count
         print(
             "rule codes fork surface: \(subject.repository)@\(subject.revision.prefix(12)) against \(subject.upstream) "
-                + "\(subject.matches): \(symbols) upstream symbols, \(counts[.missing] ?? 0) missing, "
+                + "\(subject.tag): \(symbols) upstream symbols, \(counts[.missing] ?? 0) missing, "
                 + "\(counts[.different] ?? 0) different, \(counts[.relationship] ?? 0) relationships missing, "
                 + "\(counts[.added] ?? 0) added, \(counts[.spi] ?? 0) SPI"
         )

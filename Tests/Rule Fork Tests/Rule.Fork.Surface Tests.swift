@@ -1,5 +1,6 @@
 import Compiler
 import Compiler_Symbol_Graph
+import JSON
 import Rule
 import Testing
 
@@ -272,5 +273,16 @@ extension `Rule.Fork.Surface Tests` {
         #expect(part.map(\.symbols) == [[Self.secret()]])
         #expect(part.map(\.relationships) == [[member]])
         #expect(Surface.spi(of: [Self.graph([Self.box])], on: Surface.Side(roots: ["/box"])).isEmpty)
+    }
+}
+
+extension `Rule.Fork.Surface Tests` {
+    @Test func `a gap names the version the fork matches and the tag it was compared with`() {
+        let gap = Surface.Gap(kind: .missing, module: "Box", symbol: "Box.value", message: "")
+        let matched = Rule.Fork.Oracle.Subject(repository: "rule-forks/box", revision: "abc", upstream: "https://x/box", matches: "1.0.0")
+        #expect(Swift.String(gap.json(of: matched)["tag"]) == "1.0.0")
+        let newer = Rule.Fork.Oracle.Subject(repository: "rule-forks/box", revision: "abc", upstream: "https://x/box", matches: "1.0.0", tag: "1.1.0")
+        #expect(Swift.String(gap.json(of: newer)["matches"]) == "1.0.0")
+        #expect(Swift.String(gap.json(of: newer)["tag"]) == "1.1.0")
     }
 }

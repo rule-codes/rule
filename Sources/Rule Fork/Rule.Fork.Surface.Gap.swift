@@ -38,6 +38,7 @@ extension Rule.Fork.Surface.Gap {
             ("revision", .string(subject.revision)),
             ("upstream", .string(subject.upstream)),
             ("matches", .string(subject.matches)),
+            ("tag", .string(subject.tag)),
             ("kind", .string(kind.rawValue)),
             ("module", .string(module)),
             ("symbol", .string(symbol)),
