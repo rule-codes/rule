@@ -122,7 +122,10 @@ extension Rule.Fork.Surface {
             differences.append("the declaration differs")
         }
         if upstream.requirements != fork.requirements {
-            differences.append("its extension requires \(Self.shown(fork.requirements)), upstream \(Self.shown(upstream.requirements))")
+            differences.append(
+                "its extension requires \(Self.shown(fork.requirements.joined(separator: ", "))), "
+                    + "upstream \(Self.shown(upstream.requirements.joined(separator: ", ")))"
+            )
         }
         let (theirs, ours) = (Self.lasting(upstream.availability), Self.lasting(fork.availability))
         if theirs != ours {
