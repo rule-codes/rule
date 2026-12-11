@@ -13,7 +13,8 @@ extension Rule.Readme {
         manifest: Manifest,
         interface: Interface?,
         contracts: [Contract] = [],
-        laws: Laws
+        laws: Laws,
+        existing: Swift.String? = nil
     ) -> Swift.String {
         let name = repository.split(separator: "/").last.map(Swift.String.init) ?? repository
         var lines: [Swift.String] = ["# \(name)", ""]
@@ -49,7 +50,7 @@ extension Rule.Readme {
                 lines.append("")
             }
         }
-        section("Laws", laws.functions.map { "`\($0.name)`" })
+        section("Laws", laws.functions.map { "`\($0.name)`" } + unstated(in: existing, laws: laws))
         while lines.last == "" { lines.removeLast() }
         return lines.joined(separator: "\n") + "\n"
     }

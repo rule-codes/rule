@@ -159,6 +159,51 @@ struct `Rule.Readme Tests` {
     }
 
     @Test
+    func `the generated README keeps a law bullet that no law function states`() {
+        let laws = Rule.Readme.Laws(sources: [Self.laws])
+        let existing = """
+            # ietf-rfc-3339
+
+            ## Laws
+
+            - `Store.Laws.violations(of:)`
+            - A write that throws rolls back every statement it ran.
+            - Parsing accepts `t` and `z` in either
+              case.
+            """
+        let readme = Rule.Readme.render(
+            repository: "rule-codes/ietf-rfc-3339",
+            row: nil,
+            manifest: .init(),
+            interface: nil,
+            laws: laws,
+            existing: existing
+        )
+        #expect(
+            readme == """
+                # ietf-rfc-3339
+
+                ## Laws
+
+                - `Store.Laws.violations(of:)`
+                - Parsing accepts `t` and `z` in either case.
+
+                """
+        )
+        let findings = Rule.Readme.findings(existing: readme, generated: readme, interface: nil, laws: laws)
+        #expect(findings == [.unstated(bullet: "Parsing accepts `t` and `z` in either case.")])
+        let again = Rule.Readme.render(
+            repository: "rule-codes/ietf-rfc-3339",
+            row: nil,
+            manifest: .init(),
+            interface: nil,
+            laws: laws,
+            existing: readme
+        )
+        #expect(again == readme)
+    }
+
+    @Test
     func `a bullet states a law strictly in order, or loosely by its long words`() {
         #expect(Rule.Readme.states("a write that throws rolls back", "A write that throws rolls back every statement.") == .strict)
         #expect(Rule.Readme.states("a read sees every write before it", "Every write before a read is seen by that read.") == .loose)

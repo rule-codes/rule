@@ -12,10 +12,15 @@ extension Rule.Readme {
         for name in interface?.protocols.sorted() ?? [] where !laws.covers(protocol: name) {
             findings.append(.unlawful(protocol: name))
         }
-        for bullet in bullets(in: existing ?? "") where !laws.statements.contains(where: { states($0, bullet) != nil }) {
-            findings.append(.unstated(bullet: bullet))
-        }
+        for bullet in unstated(in: existing, laws: laws) { findings.append(.unstated(bullet: bullet)) }
         return findings
+    }
+
+    public static func unstated(in existing: Swift.String?, laws: Laws) -> [Swift.String] {
+        let named = Swift.Set(laws.functions.map { "`\($0.name)`" })
+        return bullets(in: existing ?? "").filter { bullet in
+            !named.contains(bullet) && !laws.statements.contains { states($0, bullet) != nil }
+        }
     }
 
     public static func state(of findings: [Finding], measured: Swift.Bool) -> Swift.String {

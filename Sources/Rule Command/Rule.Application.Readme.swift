@@ -12,6 +12,7 @@ extension Rule.Application {
         public var inventory: Swift.String
         public var interface: Swift.String
         public var check: Swift.Bool
+        public var write: Swift.Bool
         public var json: Swift.Bool
 
         public init(
@@ -19,12 +20,14 @@ extension Rule.Application {
             inventory: Swift.String = "",
             interface: Swift.String = "",
             check: Swift.Bool = false,
+            write: Swift.Bool = false,
             json: Swift.Bool = false
         ) {
             self.repository = repository
             self.inventory = inventory
             self.interface = interface
             self.check = check
+            self.write = write
             self.json = json
         }
     }
@@ -34,7 +37,7 @@ extension Rule.Application.Readme {
     public static var configuration: Command::Command.Configuration {
         .init(
             name: "readme",
-            abstract: "Print the package's generated README, or check README.md against it.",
+            abstract: "Print or write the package's generated README, or check README.md against it.",
             discussion: """
                 Run it in a package directory. The README holds the repository's description and class from \
                 rule.codes' inventory, the products, traits and platforms of Package.swift, the types and \
@@ -43,7 +46,11 @@ extension Rule.Application.Readme {
                 route), and the law functions \
                 of its Test Support targets, in the directories Package.swift gives them: their public functions \
                 whose result names Violation, and the public static functions returning Bool in a type named \
-                Laws. A Bool law states its name and argument labels as words. A repository \
+                Laws. A Bool law states its name and argument labels as words. A bullet of README.md's Laws \
+                section that no law function states stays in the generated Laws section, after the law \
+                functions, until a law function states it. --write writes the generated README to README.md, \
+                which it reads first; a shell redirect to README.md empties the file before it can be read, \
+                so its unstated bullets would be lost. A repository \
                 with no interface record gets no Interface section, and no protocol is judged. --check prints \
                 README-GENERATED when README.md is not the generated text, README-PROTOCOL-LAW for a public \
                 protocol no law function takes a conformer of, and README-LAW-BULLET for a bullet of README.md's \
@@ -83,6 +90,11 @@ extension Rule.Application.Readme {
                 help: .init(abstract: "Check README.md against the generated README and the laws.")
             )
             Command::Command.Flag(
+                \.write,
+                name: .long(.literal("write")),
+                help: .init(abstract: "Write the generated README to README.md, keeping its unstated law bullets.")
+            )
+            Command::Command.Flag(
                 \.json,
                 name: .long(.literal("json")),
                 help: .init(abstract: "With --check, print one JSON object with the counted findings.")
@@ -103,6 +115,7 @@ extension Rule.Application.Readme {
 
     private func outcome() async throws(Rule::Rule.Error) -> Swift.Int32 {
         guard repository.split(separator: "/").count == 2 else { throw .configuration("give --repository owner/name") }
+        if write, check { throw .configuration("give --write or --check, not both") }
         let row = try await Rule.Inventory.obtain(inventory)[repository]
         let manifest = Rule::Rule.Readme.Manifest(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift")))
         let record = try await Self.record(of: repository, at: interface)
@@ -120,20 +133,25 @@ extension Rule.Application.Readme {
                 declarations.append(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file)))
             }
         }
+        let path = try Rule.Application.Compose.path("README.md")
+        let existing = File(path).stat.isFile ? try Rule.Application.Rename.text(at: path) : nil
         let generated = Rule::Rule.Readme.render(
             repository: repository,
             row: row,
             manifest: manifest,
             interface: interface,
             contracts: Rule::Rule.Readme.contracts(in: declarations),
-            laws: laws
+            laws: laws,
+            existing: existing
         )
+        if write {
+            if existing != generated { try Rule.Application.Rename.write(generated, to: path) }
+            return 0
+        }
         guard check else {
             print(generated, terminator: "")
             return 0
         }
-        let path = try Rule.Application.Compose.path("README.md")
-        let existing = File(path).stat.isFile ? try Rule.Application.Rename.text(at: path) : nil
         let findings = Rule::Rule.Readme.findings(existing: existing, generated: generated, interface: interface, laws: laws)
         if json {
             func count(_ code: Swift.String) -> JSON { .number(findings.count { $0.code == code }) }
