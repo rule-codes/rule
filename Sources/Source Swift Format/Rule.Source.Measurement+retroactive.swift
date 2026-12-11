@@ -34,6 +34,7 @@ extension Rule.Source.Measurement {
             return !protocols.admits(found)
         }
         guard kept.count != findings.count else { return self }
+        let reported = kept + suppressions
         return Self(
             engine: engine,
             subject: subject,
@@ -42,7 +43,9 @@ extension Rule.Source.Measurement {
             files: files,
             observations: observations,
             suppressions: suppressions,
-            repairs: repairs,
+            repairs: repairs.filter { repair in
+                reported.contains { $0.rule == repair.rule && $0.diagnostic.location.file.path == repair.file }
+            },
             controls: controls,
             verdict: kept.isEmpty ? .clean : .findings(kept)
         )

@@ -565,3 +565,28 @@ func `A retroactive conformance refined by the package's own protocol is admitte
     }
     #expect(findings.map { Swift.Int($0.diagnostic.location.line.underlying) } == [2])
 }
+
+@Test
+func `An admitted retroactive conformance leaves no repair behind`() {
+    let measurement = Rule.Source.Measurement.swiftFormat(
+        engine: swiftFormatEngine,
+        subject: repairCoverageSubject(),
+        rules: swiftFormatRules,
+        status: 1,
+        output: "",
+        diagnostics:
+            "\(repairCoverageRoot)/Sources/A.swift:1:39: error: [AvoidRetroactiveConformances] do not declare retroactive conformances"
+    )
+    let texts = [
+        "\(repairCoverageRoot)/Sources/A.swift":
+            "extension String: WHATWG.HTML.View, @retroactive Renderer.Document.View {}\n",
+        "\(repairCoverageRoot)/Sources/B.swift":
+            "extension WHATWG.HTML {\n    public protocol View: Renderer.Document.View {}\n}\n",
+    ]
+    let admitted = measurement.admittingRetroactiveRefinements { texts[$0] }
+    guard case .clean = admitted.verdict else {
+        Issue.record("expected the admitted conformance to leave the measurement clean")
+        return
+    }
+    #expect(admitted.repairs.isEmpty)
+}
