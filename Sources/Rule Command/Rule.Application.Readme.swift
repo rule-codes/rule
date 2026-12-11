@@ -38,7 +38,9 @@ extension Rule.Application.Readme {
             discussion: """
                 Run it in a package directory. The README holds the repository's description and class from \
                 rule.codes' inventory, the products, traits and platforms of Package.swift, the types and \
-                protocols of the public interface rule.codes records for the repository, and the law functions \
+                protocols of the public interface rule.codes records for the repository, the operations of each \
+                @Interface its targets declare (by name, and by HTTP method and path where the operation has a \
+                route), and the law functions \
                 of its Test Support targets, in the directories Package.swift gives them: their public functions \
                 whose result names Violation, and the public static functions returning Bool in a type named \
                 Laws. A Bool law states its name and argument labels as words. A repository \
@@ -112,7 +114,20 @@ extension Rule.Application.Readme {
             }
         }
         let laws = Rule::Rule.Readme.Laws(sources: sources)
-        let generated = Rule::Rule.Readme.render(repository: repository, row: row, manifest: manifest, interface: interface, laws: laws)
+        var declarations: [Swift.String] = []
+        for directory in manifest.sources {
+            for file in try Rule.Application.Allocations.swiftFiles(under: directory) {
+                declarations.append(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file)))
+            }
+        }
+        let generated = Rule::Rule.Readme.render(
+            repository: repository,
+            row: row,
+            manifest: manifest,
+            interface: interface,
+            contracts: Rule::Rule.Readme.contracts(in: declarations),
+            laws: laws
+        )
         guard check else {
             print(generated, terminator: "")
             return 0

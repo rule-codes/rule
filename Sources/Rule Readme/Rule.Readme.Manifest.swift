@@ -8,17 +8,20 @@ extension Rule.Readme {
         public let traits: [Swift.String]
         public let platforms: [Swift.String]
         public let supports: [Swift.String]
+        public let sources: [Swift.String]
 
         public init(
             products: [Product] = [],
             traits: [Swift.String] = [],
             platforms: [Swift.String] = [],
-            supports: [Swift.String] = []
+            supports: [Swift.String] = [],
+            sources: [Swift.String] = []
         ) {
             self.products = products
             self.traits = traits
             self.platforms = platforms
             self.supports = supports
+            self.sources = sources
         }
     }
 }
@@ -68,13 +71,17 @@ extension Rule.Readme.Manifest {
             platforms.append("\(platform) \(spelled)")
         }
         var supports: [Swift.String] = []
+        var sources: [Swift.String] = []
         for element in elements("targets") {
-            guard let call = element.as(FunctionCallExprSyntax.self), Self.member(call) == "target",
-                let name = Self.argument(call, "name").flatMap(Self.literal), name.hasSuffix("Test Support")
+            guard let call = element.as(FunctionCallExprSyntax.self), let kind = Self.member(call),
+                kind == "target" || kind == "executableTarget",
+                let name = Self.argument(call, "name").flatMap(Self.literal)
             else { continue }
-            supports.append(Self.argument(call, "path").flatMap(Self.literal) ?? "Sources/\(name)")
+            let path = Self.argument(call, "path").flatMap(Self.literal) ?? "Sources/\(name)"
+            sources.append(path)
+            if kind == "target", name.hasSuffix("Test Support") { supports.append(path) }
         }
-        self.init(products: products, traits: traits, platforms: platforms, supports: supports)
+        self.init(products: products, traits: traits, platforms: platforms, supports: supports, sources: sources)
     }
 
     static func member(_ call: FunctionCallExprSyntax) -> Swift.String? {

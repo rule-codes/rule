@@ -12,6 +12,7 @@ extension Rule.Readme {
         row: Rule.Inventory.Row?,
         manifest: Manifest,
         interface: Interface?,
+        contracts: [Contract] = [],
         laws: Laws
     ) -> Swift.String {
         let name = repository.split(separator: "/").last.map(Swift.String.init) ?? repository
@@ -35,6 +36,17 @@ extension Rule.Readme {
                 for (module, symbols) in modules {
                     lines += ["### \(module)", ""] + symbols.map { "- `\($0.name)` (\($0.kind))" } + [""]
                 }
+            }
+        }
+        if !contracts.isEmpty {
+            lines += ["## Operations", ""]
+            for contract in contracts {
+                lines += ["### `\(contract.name)`", ""]
+                for operation in contract.operations {
+                    let route = [operation.method, operation.path].compactMap(\.self).joined(separator: " ")
+                    lines.append(route.isEmpty ? "- `\(operation.name)`" : "- `\(operation.name)`: `\(route)`")
+                }
+                lines.append("")
             }
         }
         section("Laws", laws.functions.map { "`\($0.name)`" })

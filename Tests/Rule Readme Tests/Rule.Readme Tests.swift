@@ -62,6 +62,7 @@ struct `Rule.Readme Tests` {
         #expect(manifest.traits == ["ISO_8601", "RFC_5322"])
         #expect(manifest.platforms == ["macOS 26", "iOS 26.0"])
         #expect(manifest.supports == ["Tests/Support", "Sources/Store Test Support"])
+        #expect(manifest.sources == ["Sources/IETF RFC 3339", "Tests/Support", "Sources/Store Test Support"])
     }
 
     @Test
@@ -216,5 +217,144 @@ struct `Rule.Readme Tests` {
         #expect(laws.functions.map(\.name) == ["Initialization.Laws.determinism(_:observe:)"])
         #expect(laws.covers(protocol: "Initialization.`Protocol`"))
         #expect(laws.covers(protocol: "Initialization.Source"))
+    }
+
+    static let shop = """
+        extension Shop {
+            @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+            struct Orders: Orders.Interface, Sendable {
+                protocol Interface {
+                    func create(_ draft: Shop.Draft, key: Shop.Key?) async throws(Shop.Failure) -> Shop.Order
+                    func retrieve(id: Shop.ID, expand: [String]) async throws(Shop.Failure) -> Shop.Order
+                    func cancel(id: Shop.ID) async throws(Shop.Failure)
+                    func receipt(id: Shop.ID) async throws(Shop.Failure) -> Shop.Receipt
+                    func reorder(id: Shop.ID) async throws(Shop.Failure) -> Shop.Order
+                }
+            }
+
+            @Interface
+            struct Uploads: Uploads.Interface, Sendable {
+                protocol Interface {
+                    func put(to address: IETF.RFC.`3986`.URI, _ label: String) async throws(Shop.Failure)
+                }
+            }
+
+            @Interface
+            struct API: API.Interface, Sendable {
+                protocol Interface {
+                    var orders: Shop.Orders { get }
+                }
+            }
+        }
+        """
+
+    static let routes = """
+        extension Shop.Orders.Create: HTTP.Operation {
+            static var route: HTTP.Route<Input> {
+                .post
+                HTTP.Segment("orders")
+                HTTP.Body.form(Shop.Draft.self)
+                HTTP.Header.Field<Shop.Key>.Optional("Idempotency-Key")
+            }
+        }
+
+        extension Shop.Orders.Retrieve: HTTP.Operation {
+            static var route: HTTP.Route<Input> {
+                .get
+                HTTP.Segment("orders")
+                HTTP.Segment.Value<Shop.ID>()
+                HTTP.Query.Form("expand", Form.Array(String.fields))
+            }
+        }
+
+        extension Shop {
+            extension Orders.Cancel: HTTP.Acknowledged {
+                static var route: HTTP.Route<Input> {
+                    get {
+                        .delete
+                        HTTP.Segment("orders")
+                        HTTP.Segment.Value<Shop.ID>()
+                    }
+                }
+            }
+        }
+
+        extension Shop.Orders.Receipt: HTTP.Operation {
+            static var route: HTTP.Route<Input> {
+                .get
+                HTTP.Segment("orders")
+                HTTP.Segment.Value<Shop.ID>()
+                HTTP.Segment("receipt")
+            }
+        }
+
+        extension Shop.Uploads.Put: HTTP.Acknowledged {
+            static var route: HTTP.Route<Input> {
+                .put
+                HTTP.Target.Value()
+                HTTP.Content<HTTP.Router.Request, Swift.String.Coder>(Swift.String.Coder())
+            }
+        }
+        """
+
+    @Test
+    func `an Interface lists its operations by name, and by method and path where it has a route`() {
+        let contracts = Rule.Readme.contracts(in: [Self.shop, Self.routes])
+        #expect(
+            contracts == [
+                .init(
+                    name: "Shop.Orders",
+                    operations: [
+                        .init(name: "create(_:key:)", method: "POST", path: "/orders"),
+                        .init(name: "retrieve(id:expand:)", method: "GET", path: "/orders/{id}"),
+                        .init(name: "cancel(id:)", method: "DELETE", path: "/orders/{id}"),
+                        .init(name: "receipt(id:)", method: "GET", path: "/orders/{id}/receipt"),
+                        .init(name: "reorder(id:)"),
+                    ]
+                ),
+                .init(name: "Shop.Uploads", operations: [.init(name: "put(to:_:)", method: "PUT", path: "{address}")]),
+            ]
+        )
+        let readme = Rule.Readme.render(
+            repository: "rule-codes/shop",
+            row: nil,
+            manifest: .init(),
+            interface: nil,
+            contracts: contracts,
+            laws: .init()
+        )
+        #expect(
+            readme == """
+                # shop
+
+                ## Operations
+
+                ### `Shop.Orders`
+
+                - `create(_:key:)`: `POST /orders`
+                - `retrieve(id:expand:)`: `GET /orders/{id}`
+                - `cancel(id:)`: `DELETE /orders/{id}`
+                - `receipt(id:)`: `GET /orders/{id}/receipt`
+                - `reorder(id:)`
+
+                ### `Shop.Uploads`
+
+                - `put(to:_:)`: `PUT {address}`
+
+                """
+        )
+    }
+
+    @Test
+    func `a renamed requirement or a changed route changes the list`() {
+        let renamed = Self.shop.replacing("func receipt(id:", with: "func invoice(id:")
+        let moved = Self.routes.replacing("HTTP.Segment(\"receipt\")", with: "HTTP.Segment(\"slip\")")
+            .replacing(".delete", with: ".post")
+        let before = Rule.Readme.contracts(in: [Self.shop, Self.routes])[0].operations
+        let after = Rule.Readme.contracts(in: [renamed, moved])[0].operations
+        #expect(before[3] == .init(name: "receipt(id:)", method: "GET", path: "/orders/{id}/receipt"))
+        #expect(after[3] == .init(name: "invoice(id:)"))
+        #expect(after[2] == .init(name: "cancel(id:)", method: "POST", path: "/orders/{id}"))
+        #expect(Rule.Readme.contracts(in: [Self.shop, moved])[0].operations[3].path == "/orders/{id}/slip")
     }
 }
