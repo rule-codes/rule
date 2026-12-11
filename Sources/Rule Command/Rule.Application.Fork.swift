@@ -13,6 +13,7 @@ extension Rule.Application {
     public enum Fork: Sendable, Command::Command.`Protocol` {
         case closure(Closure)
         case oracle(Oracle)
+        case own(Own)
         case surface(Surface)
         case tags(Tags)
     }
@@ -39,6 +40,12 @@ extension Rule.Application.Fork {
                     map: Self.oracle
                 )
                 Command::Command.Subcommand.Case(
+                    "own",
+                    help: .init(abstract: "Count the fork's own code beside its upstream's."),
+                    initial: { .init() },
+                    map: Self.own
+                )
+                Command::Command.Subcommand.Case(
                     "surface",
                     help: .init(abstract: "Compare the fork's public API with its upstream's, and write each difference."),
                     initial: { .init() },
@@ -63,6 +70,10 @@ extension Rule.Application.Fork {
         case .oracle(var command):
             try await command.run()
             self = .oracle(command)
+
+        case .own(var command):
+            try await command.run()
+            self = .own(command)
 
         case .surface(var command):
             try await command.run()

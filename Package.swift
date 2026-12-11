@@ -552,6 +552,8 @@ let package = Package(
                 .target(name: "Rule"),
                 .target(name: "Rule Sweep"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
             ]
         ),
         .testTarget(
