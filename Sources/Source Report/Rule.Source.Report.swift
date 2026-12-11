@@ -1,5 +1,5 @@
 extension Rule.Source {
-    public struct Report: Sendable, JSON.Serializable {
+    public struct Report: Sendable {
 
         public let scope: Scope
         public let profile: Profile.Digest
@@ -41,11 +41,6 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Report {
-    /// Whether the report carries anything the strict exit policy fails on:
-    /// an error-severity engine finding, or any artifact or control finding.
-    ///
-    /// Warning-severity engine findings are reported and never fail a strict
-    /// run.
     public var errors: Swift.Bool {
         measurements.contains { measurement in
             guard case .findings(let findings) = measurement.verdict else { return false }
@@ -119,49 +114,9 @@ extension Rule.Source.Report {
 
 extension Rule.Source.Report {
     public static let schema = 10
+}
 
-    public static func serialize(_ value: Self) -> JSON {
-        [
-            "schema": schema.json,
-            "scope": value.scope.json,
-            "profile": value.profile.json,
-            "commitment": value.commitment.json,
-            "subjects": value.subjects.json,
-            "references": value.references.json,
-            "measurements": value.measurements.json,
-            "artifactEvidence": value.artifactEvidence.json,
-            "controlEvidence": value.controlEvidence.json,
-        ]
-    }
+extension Rule.Source.Report: JSON.Coded {
 
-    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-        guard let object = json.dictionary else {
-            throw .typeMismatch(expected: "object", got: "non-object")
-        }
-        let expected: Set<Swift.String> = [
-            "schema", "scope", "profile", "commitment", "subjects", "references",
-            "measurements", "artifactEvidence",
-            "controlEvidence",
-        ]
-        guard Set(object.keys) == expected else {
-            throw .typeMismatch(expected: "source report keys", got: "foreign keys")
-        }
-        func required(_ key: Swift.String) throws(JSON.Error) -> JSON {
-            guard let value = object[key] else { throw .missingKey(key) }
-            return value
-        }
-        guard try Swift.Int(json: required("schema")) == schema else {
-            throw .typeMismatch(expected: "source report schema 10", got: "other schema")
-        }
-        return try Self(
-            scope: Scope(json: required("scope")),
-            profile: Rule.Source.Profile.Digest(json: required("profile")),
-            commitment: Commitment(json: required("commitment")),
-            subjects: [Rule.Source.Subject](json: required("subjects")),
-            references: [Rule.Source.Reason](json: required("references")),
-            measurements: [Rule.Source.Measurement](json: required("measurements")),
-            artifactEvidence: [Rule.Source.Artifact.Evidence](json: required("artifactEvidence")),
-            controlEvidence: [Rule.Source.Check.Control.Evidence](json: required("controlEvidence"))
-        )
-    }
+    public static var coder: Coder { Coder() }
 }

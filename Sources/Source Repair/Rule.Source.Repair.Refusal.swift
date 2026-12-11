@@ -1,16 +1,12 @@
 extension Rule.Source.Repair {
-    public struct Refusal: Sendable, JSON.Serializable {
+    public struct Refusal: Sendable {
         public let reason: Rule::Rule.Source.Reason
 
         public init(_ reason: Rule::Rule.Source.Reason) { self.reason = reason }
     }
 }
 
-extension Rule.Source.Repair.Refusal {
+extension Rule.Source.Repair.Refusal: JSON.Coded {
 
-    public static func serialize(_ value: Self) -> JSON { value.reason.json }
-
-    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-        try Self(Rule::Rule.Source.Reason(json: json))
-    }
+    public static var coder: Coder { Coder() }
 }

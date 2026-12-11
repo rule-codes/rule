@@ -1,4 +1,7 @@
+internal import JSON_Macros
+
 extension Rule.Source {
+    @Coded
     public struct Measurement: Sendable {
         public let engine: Engine.ID
         public let subject: Subject

@@ -29,45 +29,7 @@ extension Rule.Source.Repair.Plan {
     public static let schema = 3
 }
 
-extension Rule.Source.Repair.Plan: JSON.Serializable {
-    public static func serialize(_ value: Self) -> JSON {
-        [
-            "schema": schema.json,
-            "subject": value.subject.json,
-            "profile": value.profile.json,
-            "sources": value.sources.json,
-            "operations": value.operations.json,
-            "refusals": value.refusals.json,
-            "postconditions": value.postconditions.json,
-        ]
-    }
+extension Rule.Source.Repair.Plan: JSON.Coded {
 
-    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-        guard let object = json.dictionary else {
-            throw .typeMismatch(expected: "object", got: "non-object")
-        }
-        guard
-            Set(object.keys) == [
-                "schema", "subject", "profile", "sources", "operations", "refusals",
-                "postconditions",
-            ]
-        else {
-            throw .typeMismatch(expected: "source repair plan keys", got: "foreign keys")
-        }
-        func required(_ key: Swift.String) throws(JSON.Error) -> JSON {
-            guard let value = object[key] else { throw .missingKey(key) }
-            return value
-        }
-        guard try Swift.Int(json: required("schema")) == schema else {
-            throw .typeMismatch(expected: "source repair schema 3", got: "other schema")
-        }
-        return try Self(
-            subject: Rule::Rule.Source.Subject.Binding(json: required("subject")),
-            profile: Rule::Rule.Source.Profile.Digest(json: required("profile")),
-            sources: Rule::Rule.Source.Files.Digest(json: required("sources")),
-            operations: [Rule::Rule.Source.Repair.Operation](json: required("operations")),
-            refusals: [Rule::Rule.Source.Repair.Refusal](json: required("refusals")),
-            postconditions: [Rule::Rule.Source.Repair.Postcondition](json: required("postconditions"))
-        )
-    }
+    public static var coder: Coder { Coder() }
 }

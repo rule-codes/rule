@@ -1,5 +1,8 @@
+internal import JSON_Macros
+
 extension Rule.Source.Report.Commitment {
-    public struct Predicate: Equatable, Sendable, JSON.Serializable {
+    @Coded
+    public struct Predicate: Equatable, Sendable {
         public let id: Rule::Rule.Source.Check.ID
         public let artifactKinds: [Rule::Rule.Source.Artifact.Kind]
 
@@ -10,29 +13,5 @@ extension Rule.Source.Report.Commitment {
             self.id = id
             self.artifactKinds = artifactKinds.sorted()
         }
-    }
-}
-
-extension Rule.Source.Report.Commitment.Predicate {
-
-    public static func serialize(_ value: Self) -> JSON {
-        ["id": value.id.json, "artifactKinds": value.artifactKinds.json]
-    }
-
-    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-        guard let object = json.dictionary else {
-            throw .typeMismatch(expected: "object", got: "non-object")
-        }
-        guard Set(object.keys) == ["id", "artifactKinds"] else {
-            throw .typeMismatch(expected: "predicate commitment keys", got: "foreign keys")
-        }
-        guard let id = object["id"] else { throw .missingKey("id") }
-        guard let artifactKinds = object["artifactKinds"] else {
-            throw .missingKey("artifactKinds")
-        }
-        return try Self(
-            id: Rule::Rule.Source.Check.ID(json: id),
-            artifactKinds: [Rule::Rule.Source.Artifact.Kind](json: artifactKinds)
-        )
     }
 }

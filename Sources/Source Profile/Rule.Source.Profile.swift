@@ -1,5 +1,5 @@
 extension Rule.Source {
-    public struct Profile: Equatable, Sendable, JSON.Serializable {
+    public struct Profile: Equatable, Sendable {
 
         public let revision: Swift.String
         public let engines: [Engine]
@@ -18,30 +18,9 @@ extension Rule.Source.Profile {
         let bytes = json.serialize(keys: true ? .sorted : .preserved).utf8.map(Byte.init(_:))
         return Digest(NIST.FIPS.`180`.`4`.SHA256.digest(bytes).hex)
     }
+}
 
-    public static func serialize(_ value: Self) -> JSON {
-        [
-            "schema": schema.json,
-            "revision": value.revision.json,
-            "engines": value.engines.json,
-        ]
-    }
+extension Rule.Source.Profile: JSON.Coded {
 
-    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-        guard let object = json.dictionary else {
-            throw .typeMismatch(expected: "object", got: "non-object")
-        }
-        guard Set(object.keys) == ["schema", "revision", "engines"] else {
-            throw .typeMismatch(expected: "source profile keys", got: "foreign keys")
-        }
-        guard let schema = object["schema"], try Swift.Int(json: schema) == Self.schema else {
-            throw .typeMismatch(expected: "source profile schema 2", got: "other schema")
-        }
-        guard let revision = object["revision"] else { throw .missingKey("revision") }
-        guard let engines = object["engines"] else { throw .missingKey("engines") }
-        return try Self(
-            revision: Swift.String(json: revision),
-            engines: [Engine](json: engines)
-        )
-    }
+    public static var coder: Coder { Coder() }
 }

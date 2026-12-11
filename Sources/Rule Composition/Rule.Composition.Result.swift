@@ -3,13 +3,8 @@ public import Package_Manager
 public import Rule
 
 extension Rule.Composition {
-    /// What a run of the composition found for one member: one line of JSON in `results.jsonl`.
-    ///
-    /// The keys are those the fleet sweep's record reads: `name`, `sha`, `platform`, `state`, `detail` (the first
-    /// error, or why there is none) and `tests` (the number of tests that ran, or `null` when none ran).
     public struct Result: Swift.Sendable, Swift.Equatable {
         public var name: Package.Name
-        /// The commit of the member's checkout, or empty when the checkout is not a Git checkout.
         public var sha: Swift.String
         public var platform: Swift.String
         public var state: State
@@ -34,36 +29,47 @@ extension Rule.Composition {
     }
 }
 
-extension Rule.Composition.Result: JSON.Serializable {
-    public static func serialize(_ value: Self) -> JSON {
-        .object([
-            ("name", .string("\(value.name)")),
-            ("sha", .string(value.sha)),
-            ("platform", .string(value.platform)),
-            ("state", .string(value.state.rawValue)),
-            ("detail", .string(value.detail)),
-            ("tests", value.tests.map { JSON.number($0) } ?? .null),
-        ])
+extension Rule.Composition.Result: JSON.Coded {
+    public struct Coder: JSON.Coding {
+        public let object = JSON.Object(
+            JSON.Member("name", JSON.String()),
+            JSON.Member("sha", JSON.String()),
+            JSON.Member("platform", JSON.String()),
+            JSON.Member("state", JSON.String()),
+            JSON.Member("detail", JSON.String()),
+            JSON.Member("tests", JSON.Optional(JSON.Number<Swift.Int>()), absent: .some(nil))
+        )
+
+        public init() {}
+
+        public var shape: JSON.Shape { object.shape }
+
+        public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule.Composition.Result {
+            let (name, sha, platform, state, detail, tests) = try object.parse(&input)
+            guard let state = Rule.Composition.Result.State(rawValue: state) else {
+                throw .typeMismatch(expected: "a state", got: state)
+            }
+            return Rule.Composition.Result(
+                name: .init(_unchecked: name),
+                sha: sha,
+                platform: platform,
+                state: state,
+                detail: detail,
+                tests: tests
+            )
+        }
+
+        public func serialize(
+            _ output: borrowing Rule.Composition.Result,
+            into buffer: inout [Swift.UInt8]
+        ) throws(JSON.Error) {
+            let result = copy output
+            try object.serialize(
+                ("\(result.name)", result.sha, result.platform, result.state.rawValue, result.detail, result.tests),
+                into: &buffer
+            )
+        }
     }
 
-    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-        guard let object = json.dictionary else {
-            throw .typeMismatch(expected: "object", got: "non-object")
-        }
-        func text(_ key: Swift.String) throws(JSON.Error) -> Swift.String {
-            guard let value = Swift.String(object[key]) else { throw .missingKey(key) }
-            return value
-        }
-        guard let state = State(rawValue: try text("state")) else {
-            throw .typeMismatch(expected: "a state", got: try text("state"))
-        }
-        return .init(
-            name: .init(_unchecked: try text("name")),
-            sha: try text("sha"),
-            platform: try text("platform"),
-            state: state,
-            detail: try text("detail"),
-            tests: object["tests"].flatMap { Swift.Int($0) }
-        )
-    }
+    public static var coder: Coder { Coder() }
 }

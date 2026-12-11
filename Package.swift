@@ -104,6 +104,7 @@ let package = Package(
                 .product(name: "Source", package: "source"),
                 .product(name: "Diagnostic", package: "diagnostic"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "JSON Macros", package: "json"),
                 .product(name: "Lint", package: "lint"),
             ],
             swiftSettings: vendoredSourceSettings
@@ -114,6 +115,7 @@ let package = Package(
                 .target(name: "Source Measurement"),
                 .product(name: "FIPS 180-4", package: "nist-fips-180-4"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "JSON Macros", package: "json"),
             ],
             swiftSettings: vendoredSourceSettings
         ),
@@ -163,7 +165,10 @@ let package = Package(
         .target(
             name: "Source Report",
             dependencies: [
-                .target(name: "Source Measurement"), .target(name: "Source Profile"), .product(name: "JSON", package: "json"),
+                .target(name: "Source Measurement"),
+                .target(name: "Source Profile"),
+                .product(name: "JSON", package: "json"),
+                .product(name: "JSON Macros", package: "json"),
             ],
             swiftSettings: vendoredSourceSettings
         ),

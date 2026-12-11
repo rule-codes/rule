@@ -3,33 +3,39 @@ public import Rule
 public import Source_Repair
 
 extension Rule.Source.Preparation {
-    public enum Binding: Sendable, Equatable, JSON.Serializable {
+    public enum Binding: Sendable, Equatable {
         case package(Rule::Rule.Source.Subject.Binding)
     }
 }
 
-extension Rule.Source.Preparation.Binding {
+extension Rule.Source.Preparation.Binding: JSON.Coded {
+    public struct Coder: JSON.Coding {
+        public let object = JSON.Object(
+            JSON.Member("kind", JSON.String()),
+            JSON.Member("subject", Rule::Rule.Source.Subject.Binding.coder)
+        )
 
-    public static func serialize(_ value: Self) -> JSON {
-        switch value {
-        case .package(let subject):
-            ["kind": "package".json, "subject": subject.json]
-        }
-    }
+        public init() {}
 
-    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-        guard let object = json.dictionary, let kind = object["kind"] else {
-            throw .typeMismatch(expected: "source preparation binding", got: "other")
-        }
-        switch try Swift.String(json: kind) {
-        case "package":
-            guard Set(object.keys) == ["kind", "subject"], let subject = object["subject"] else {
-                throw .typeMismatch(expected: "package source binding", got: "other")
+        public var shape: JSON.Shape { object.shape }
+
+        public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule.Source.Preparation.Binding {
+            let (kind, subject) = try object.parse(&input)
+            guard kind == "package" else {
+                throw .typeMismatch(expected: "package source binding", got: kind)
             }
-            return try .package(Rule::Rule.Source.Subject.Binding(json: subject))
+            return .package(subject)
+        }
 
-        default:
-            throw .typeMismatch(expected: "package source binding", got: "other")
+        public func serialize(
+            _ output: borrowing Rule.Source.Preparation.Binding,
+            into buffer: inout [Swift.UInt8]
+        ) throws(JSON.Error) {
+            switch copy output {
+            case .package(let subject): try object.serialize(("package", subject), into: &buffer)
+            }
         }
     }
+
+    public static var coder: Coder { Coder() }
 }

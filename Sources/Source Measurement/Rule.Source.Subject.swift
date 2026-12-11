@@ -1,4 +1,7 @@
+internal import JSON_Macros
+
 extension Rule.Source {
+    @Coded
     public struct Subject: Hashable, Sendable {
         public let identity: Swift.String
         public let root: Swift.String
@@ -14,8 +17,6 @@ extension Rule.Source {
 
 extension Rule.Source.Subject {
 
-    /// The subject without its control artifacts: what engines measure
-    /// and repair as governed source.
     public var governed: Self {
         .init(
             identity: identity,

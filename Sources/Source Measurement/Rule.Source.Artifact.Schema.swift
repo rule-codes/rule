@@ -1,5 +1,5 @@
 extension Rule.Source.Artifact {
-    public struct Schema: Hashable, Sendable, JSON.Serializable {
+    public struct Schema: Hashable, Sendable {
         public let token: Swift.String
 
         public init(_ token: Swift.String) {
@@ -8,10 +8,7 @@ extension Rule.Source.Artifact {
     }
 }
 
-extension Rule.Source.Artifact.Schema {
-    public static func serialize(_ value: Self) -> JSON { value.token.json }
+extension Rule.Source.Artifact.Schema: JSON.Coded {
 
-    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-        .init(try Swift.String(json: json))
-    }
+    public static var coder: Coder { Coder() }
 }

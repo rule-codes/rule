@@ -1,5 +1,8 @@
+internal import JSON_Macros
+
 extension Rule.Source.Report.Commitment {
-    public struct Check: Equatable, Sendable, JSON.Serializable {
+    @Coded
+    public struct Check: Equatable, Sendable {
         public let id: Rule::Rule.Source.Check.ID
         public let controls: [Swift.String]
 
@@ -7,22 +10,5 @@ extension Rule.Source.Report.Commitment {
             self.id = id
             self.controls = controls.sorted()
         }
-    }
-}
-
-extension Rule.Source.Report.Commitment.Check {
-
-    public static func serialize(_ value: Self) -> JSON {
-        ["id": value.id.json, "controls": value.controls.json]
-    }
-
-    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-        guard let object = json.dictionary, Set(object.keys) == ["id", "controls"],
-            let id = object["id"], let controls = object["controls"]
-        else { throw .typeMismatch(expected: "rule commitment", got: "other") }
-        return try .init(
-            id: Rule::Rule.Source.Check.ID(json: id),
-            controls: [Swift.String](json: controls)
-        )
     }
 }

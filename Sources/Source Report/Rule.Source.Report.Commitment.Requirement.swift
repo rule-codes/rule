@@ -1,5 +1,8 @@
+internal import JSON_Macros
+
 extension Rule.Source.Report.Commitment {
-    public struct Requirement: Equatable, Sendable, JSON.Serializable {
+    @Coded
+    public struct Requirement: Equatable, Sendable {
         public let subject: Swift.String
         public let engine: Rule::Rule.Source.Engine.ID
         public let artifacts: [Swift.String]
@@ -16,36 +19,5 @@ extension Rule.Source.Report.Commitment {
             self.artifacts = artifacts.sorted()
             self.rules = rules.sorted { ($0.engine.token, $0.token) < ($1.engine.token, $1.token) }
         }
-    }
-}
-
-extension Rule.Source.Report.Commitment.Requirement {
-
-    public static func serialize(_ value: Self) -> JSON {
-        [
-            "subject": value.subject.json,
-            "engine": value.engine.json,
-            "artifacts": value.artifacts.json,
-            "rules": value.rules.json,
-        ]
-    }
-
-    public static func deserialize(_ json: JSON) throws(JSON.Error) -> Self {
-        guard let object = json.dictionary else {
-            throw .typeMismatch(expected: "requirement object", got: "other")
-        }
-        let expected: Set<Swift.String> = ["subject", "engine", "artifacts", "rules"]
-        guard Set(object.keys) == expected else {
-            throw .typeMismatch(expected: "requirement keys", got: "foreign keys")
-        }
-        guard let subject = object["subject"], let engine = object["engine"],
-            let artifacts = object["artifacts"], let rules = object["rules"]
-        else { throw .missingKey("requirement") }
-        return try Self(
-            subject: Swift.String(json: subject),
-            engine: Rule::Rule.Source.Engine.ID(json: engine),
-            artifacts: [Swift.String](json: artifacts),
-            rules: [Rule::Rule.Source.Check.ID](json: rules)
-        )
     }
 }
