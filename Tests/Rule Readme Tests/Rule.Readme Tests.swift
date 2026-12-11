@@ -112,7 +112,7 @@ struct `Rule.Readme Tests` {
 
                 - `IETF.RFC.3339.Clock` (protocol)
                 - `IETF.RFC.3339.DateTime` (struct)
-                - `ISO.`9075`.Database` (protocol)
+                - ``ISO.`9075`.Database`` (protocol)
 
                 ## Laws
 
@@ -401,5 +401,31 @@ struct `Rule.Readme Tests` {
         #expect(after[3] == .init(name: "invoice(id:)"))
         #expect(after[2] == .init(name: "cancel(id:)", method: "POST", path: "/orders/{id}"))
         #expect(Rule.Readme.contracts(in: [Self.shop, moved])[0].operations[3].path == "/orders/{id}/slip")
+    }
+
+    @Test
+    func `a name with a raw identifier is written as code that renders whole`() {
+        #expect(Rule.Readme.code("plain(_:)") == "`plain(_:)`")
+        #expect(Rule.Readme.code("ISO.`8824`.Laws.bigEndianBytes(rebuild:)") == "``ISO.`8824`.Laws.bigEndianBytes(rebuild:)``")
+        #expect(Rule.Readme.code("`8824`") == "`` `8824` ``")
+        let laws = Rule.Readme.Laws(functions: [.init(name: "ISO.`8824`.Laws.bigEndianBytes(rebuild:)", types: [])], statements: [])
+        let readme = Rule.Readme.render(
+            repository: "rule-codes/iso-8824",
+            row: nil,
+            manifest: .init(),
+            interface: nil,
+            laws: laws
+        )
+        #expect(readme == "# iso-8824\n\n## Laws\n\n- ``ISO.`8824`.Laws.bigEndianBytes(rebuild:)``\n")
+        let again = Rule.Readme.render(
+            repository: "rule-codes/iso-8824",
+            row: nil,
+            manifest: .init(),
+            interface: nil,
+            laws: laws,
+            existing: readme
+        )
+        #expect(again == readme)
+        #expect(Rule.Readme.unstated(in: readme, laws: laws).isEmpty)
     }
 }

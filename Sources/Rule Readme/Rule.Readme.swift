@@ -24,8 +24,8 @@ extension Rule.Readme {
             guard !items.isEmpty else { return }
             lines += ["## \(title)", ""] + items.map { "- \($0)" } + [""]
         }
-        section("Products", manifest.products.map { "`\($0.name)` (\($0.kind))" })
-        section("Traits", manifest.traits.map { "`\($0)`" })
+        section("Products", manifest.products.map { "\(code($0.name)) (\($0.kind))" })
+        section("Traits", manifest.traits.map { code($0) })
         section("Platforms", manifest.platforms)
         if let interface {
             let modules = interface.modules.map { module in
@@ -35,23 +35,37 @@ extension Rule.Readme {
             if !modules.isEmpty {
                 lines += ["## Interface", ""]
                 for (module, symbols) in modules {
-                    lines += ["### \(module)", ""] + symbols.map { "- `\($0.name)` (\($0.kind))" } + [""]
+                    lines += ["### \(module)", ""] + symbols.map { "- \(code($0.name)) (\($0.kind))" } + [""]
                 }
             }
         }
         if !contracts.isEmpty {
             lines += ["## Operations", ""]
             for contract in contracts {
-                lines += ["### `\(contract.name)`", ""]
+                lines += ["### \(code(contract.name))", ""]
                 for operation in contract.operations {
                     let route = [operation.method, operation.path].compactMap(\.self).joined(separator: " ")
-                    lines.append(route.isEmpty ? "- `\(operation.name)`" : "- `\(operation.name)`: `\(route)`")
+                    lines.append(route.isEmpty ? "- \(code(operation.name))" : "- \(code(operation.name)): \(code(route))")
                 }
                 lines.append("")
             }
         }
-        section("Laws", laws.functions.map { "`\($0.name)`" } + unstated(in: existing, laws: laws))
+        section("Laws", laws.functions.map { code($0.name) } + unstated(in: existing, laws: laws))
         while lines.last == "" { lines.removeLast() }
         return lines.joined(separator: "\n") + "\n"
+    }
+}
+
+extension Rule.Readme {
+    public static func code(_ text: Swift.String) -> Swift.String {
+        var longest = 0
+        var run = 0
+        for character in text {
+            run = character == "`" ? run + 1 : 0
+            longest = max(longest, run)
+        }
+        let fence = Swift.String(repeating: "`", count: longest + 1)
+        let pad = text.hasPrefix("`") || text.hasSuffix("`") ? " " : ""
+        return fence + pad + text + pad + fence
     }
 }

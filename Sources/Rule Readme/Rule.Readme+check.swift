@@ -17,7 +17,7 @@ extension Rule.Readme {
     }
 
     public static func unstated(in existing: Swift.String?, laws: Laws) -> [Swift.String] {
-        let named = Swift.Set(laws.functions.map { "`\($0.name)`" })
+        let named = Swift.Set(laws.functions.map { code($0.name) })
         return bullets(in: existing ?? "").filter { bullet in
             !named.contains(bullet) && !laws.statements.contains { states($0, bullet) != nil }
         }
