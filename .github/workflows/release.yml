@@ -90,13 +90,17 @@ jobs:
         run: |
           git config --global core.longpaths true
           swift --version
-          # SwiftPM on Windows can crash while it resolves (132 or 139); the sweep tries once more then too.
-          swift build -c release --product rule --build-system native --scratch-path C:/b || status=$?
-          if [ "${status:-0}" -eq 132 ] || [ "${status:-0}" -eq 139 ]; then
-            swift build -c release --product rule --build-system native --scratch-path C:/b
-          elif [ "${status:-0}" -ne 0 ]; then
-            exit "$status"
-          fi
+          # SwiftPM on Windows can crash while it fetches and checks out (132 or 139; rule-codes/toolchain-issues#90),
+          # and one retry was not enough (run 48754219210). Each attempt keeps what the one before fetched and checked
+          # out, so resolution runs alone, up to four times, before the build.
+          for attempt in 1 2 3 4; do
+            status=0
+            swift package resolve --scratch-path C:/b || status=$?
+            if [ "$status" -ne 132 ] && [ "$status" -ne 139 ]; then break; fi
+            echo "swift package resolve crashed (exit $status), attempt $attempt"
+          done
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
+          swift build -c release --product rule --build-system native --scratch-path C:/b
           mkdir -p "$RUNNER_TEMP/out"
           cp "$(swift build -c release --build-system native --scratch-path C:/b --show-bin-path)/rule.exe" "$RUNNER_TEMP/out/rule-windows-x86_64.exe"
           "$RUNNER_TEMP/out/rule-windows-x86_64.exe" codes sweep --help
