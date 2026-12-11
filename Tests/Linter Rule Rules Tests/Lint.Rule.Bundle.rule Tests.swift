@@ -1,6 +1,7 @@
 import Lint
 import Linter_Rule
 import Linter_Rule_Test_Support
+import Rule
 import SwiftParser
 import Testing
 
@@ -390,5 +391,51 @@ extension Lint.Rule.Bundle.Test.Unit {
                 )
             }
         }
+    }
+}
+
+extension Lint.Rule.Bundle.Test {
+    static func located(_ id: Swift::String, standing: Rule.Repository.Standing) -> Lint.Rule? {
+        Lint.Rule.Bundle.rule.located(in: nil, standing: standing).first { $0.rule.id.underlying == id }?.rule
+    }
+
+    static let manifest = """
+        let package = Package(
+            name: "Fixture",
+            traits: [
+                .trait(name: "Parser"),
+                .default(enabledTraits: ["Parser"]),
+            ]
+        )
+        """
+}
+
+extension Lint.Rule.Bundle.Test.Unit {
+    @Test
+    func `xctest import takes a next-line directive in a fork only`() {
+        let fork = Lint.Rule.Bundle.Test.located("xctest import", standing: .init(kind: "fork"))
+        let product = Lint.Rule.Bundle.Test.located("xctest import", standing: .init(kind: "product"))
+        #expect(fork?.suppression.sanctions(.next) == true)
+        #expect(fork?.suppression.sanctions(.line) == false)
+        #expect(product?.suppression.sanctions(.next) == false)
+        #expect(product?.suppression.sanctions(.line) == false)
+    }
+
+    @Test
+    func `a fork that declares its upstream's default traits gets no default trait finding`() {
+        let parsed = Lint.Source.parsed(from: Lint.Rule.Bundle.Test.manifest, file: "Package.swift")
+        let fork = Lint.Rule.Bundle.Test.located("default trait", standing: .init(kind: "fork", defaults: ["Parser"]))
+        #expect(fork?.observe(parsed, .error).findings.isEmpty == true)
+    }
+
+    @Test
+    func `default trait still holds a fork whose upstream declares other defaults, or none`() {
+        let parsed = Lint.Source.parsed(from: Lint.Rule.Bundle.Test.manifest, file: "Package.swift")
+        let other = Lint.Rule.Bundle.Test.located("default trait", standing: .init(kind: "fork", defaults: ["Printer"]))
+        let unknown = Lint.Rule.Bundle.Test.located("default trait", standing: .init(kind: "fork"))
+        let product = Lint.Rule.Bundle.Test.located("default trait", standing: .init(kind: "product", defaults: ["Parser"]))
+        #expect(other?.observe(parsed, .error).findings.count == 1)
+        #expect(unknown?.observe(parsed, .error).findings.count == 1)
+        #expect(product?.observe(parsed, .error).findings.count == 1)
     }
 }

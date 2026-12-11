@@ -41,6 +41,14 @@ extension Lint.Rule {
             }
         }
     )
+
+    public static let `xctest import in fork` = Lint.Rule(
+        id: Lint.Rule.`xctest import`.id,
+        default: Lint.Rule.`xctest import`.severity.default,
+        suppression: .next,
+        controls: Lint.Rule.`xctest import`.controls,
+        observe: Lint.Rule.`xctest import`.observe
+    )
 }
 
 @usableFromInline

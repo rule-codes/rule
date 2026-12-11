@@ -3,6 +3,7 @@ internal import Package
 public import Rule
 internal import Rule_Linter_Rule_Allocation
 internal import Rule_Linter_Rule_Architecture
+internal import Rule_Linter_Rule_Framework
 internal import Rule_Linter_Rule_Manifest
 internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Platform
@@ -10,12 +11,11 @@ internal import Rule_Linter_Rule_Platform
 extension Array where Element == Lint.Rule.Configuration {
     public func located(
         in repository: Rule.Repository.Coordinate?,
-        public published: Swift.Bool = true,
-        fork: Swift.Bool = false
+        standing: Rule.Repository.Standing = .init()
     ) -> Self {
         var located: [Lint.Rule.ID: Lint.Rule] = [
-            Lint.Rule.`agpl license`.id: .`agpl license`(public: published),
-            Lint.Rule.`commercial license`.id: .`commercial license`(public: published),
+            Lint.Rule.`agpl license`.id: .`agpl license`(public: standing.published),
+            Lint.Rule.`commercial license`.id: .`commercial license`(public: standing.published),
             Lint.Rule.`libc import in composition`.id: .`libc import in composition`(in: repository),
             Lint.Rule.`top level type owner`.id: .`top level type owner`(in: repository),
             Lint.Rule.`claimed path owner`.id: .`claimed path owner`(in: repository),
@@ -29,8 +29,10 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`split then pick`.id: .`split then pick`(in: repository),
             Lint.Rule.`actor call in loop`.id: .`actor call in loop`(in: repository),
         ]
-        if fork {
+        if standing.fork {
             located[Lint.Rule.`package policy revision 1`.id] = .`package policy revision 1`(fork: true)
+            located[Lint.Rule.`xctest import`.id] = .`xctest import in fork`
+            located[Lint.Rule.`default trait`.id] = .`default trait`(upstream: standing.defaults)
         }
         let claimed: Swift.Set<Lint.Rule.ID> = [Lint.Rule.`path name grammar`.id]
         return map { configuration in

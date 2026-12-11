@@ -1,27 +1,24 @@
 extension Rule.Repository {
-    /// What a lint knows of the repository it lints: its class and whether it is public. The lint reads both from
-    /// rule.codes' inventory, or takes the class from `--class` for a repository the inventory does not hold, and
-    /// hands them to its runner through ``environment``.
     public struct Standing: Swift.Sendable, Swift.Equatable {
-        /// The class as census states it; empty when it states none.
         public let kind: Swift.String
         public let published: Swift.Bool
+        public let defaults: Swift.Set<Swift.String>?
 
-        public init(kind: Swift.String = "", published: Swift.Bool = true) {
+        public init(kind: Swift.String = "", published: Swift.Bool = true, defaults: Swift.Set<Swift.String>? = nil) {
             self.kind = kind
             self.published = published
+            self.defaults = defaults
         }
     }
 }
 
 extension Rule.Repository.Standing {
-    /// The variable that carries the class to the runner.
     public static let kindVariable: Swift.String = "RULE_CLASS"
-    /// The variable that carries `public` or `private` to the runner.
     public static let visibilityVariable: Swift.String = "RULE_VISIBILITY"
+    public static let defaultsVariable: Swift.String = "RULE_UPSTREAM_DEFAULT_TRAITS"
 
-    /// The standing of a repository whose inventory row is `row`: its class and its visibility from the row. A
-    /// repository with no row is not public, and its class is `stated`.
+    public var fork: Swift.Bool { kind == "fork" }
+
     public init(_ row: Rule.Inventory.Row?, stated: Swift.String = "") {
         guard let row else {
             self.init(kind: stated, published: false)
@@ -30,17 +27,23 @@ extension Rule.Repository.Standing {
         self.init(kind: row.kind ?? "", published: row.published)
     }
 
-    /// The standing as the runner reads it. A runner that is told no visibility lints as for a public repository,
-    /// under every licence rule.
     public init(environment read: (Swift.String) -> Swift.String?) {
         self.init(
             kind: read(Self.kindVariable) ?? "",
-            published: read(Self.visibilityVariable) != "private"
+            published: read(Self.visibilityVariable) != "private",
+            defaults: read(Self.defaultsVariable).map { listed in
+                Swift.Set(listed.split(separator: ",").map(Swift.String.init))
+            }
         )
     }
 
-    /// The variables the runner reads the standing from.
+    public func with(defaults: Swift.Set<Swift.String>?) -> Self {
+        Self(kind: kind, published: published, defaults: defaults)
+    }
+
     public var environment: [Swift.String: Swift.String] {
-        [Self.kindVariable: kind, Self.visibilityVariable: published ? "public" : "private"]
+        var variables = [Self.kindVariable: kind, Self.visibilityVariable: published ? "public" : "private"]
+        if let defaults { variables[Self.defaultsVariable] = defaults.sorted().joined(separator: ",") }
+        return variables
     }
 }

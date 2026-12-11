@@ -26,13 +26,11 @@ extension Runner {
         let repository = Environment.read(Rule.Repository.Coordinate.variable)
             .flatMap { GitHub.Repository.Slug($0) }
             .flatMap { Rule.Repository.Coordinate($0, kind: Rule.Kind(name: standing.kind)) }
-        let published = standing.published
-        let fork = standing.kind == "fork"
         let bundles: [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]] = [
-            "rule": Lint.Rule.Bundle.rule.located(in: repository, public: published, fork: fork),
-            "primitives": Lint.Rule.Bundle.primitives.located(in: repository, public: published, fork: fork),
-            "product": Lint.Rule.Bundle.product.located(in: repository, public: published, fork: fork),
-            "standards": Lint.Rule.Bundle.standards.located(in: repository, public: published, fork: fork),
+            "rule": Lint.Rule.Bundle.rule.located(in: repository, standing: standing),
+            "primitives": Lint.Rule.Bundle.primitives.located(in: repository, standing: standing),
+            "product": Lint.Rule.Bundle.product.located(in: repository, standing: standing),
+            "standards": Lint.Rule.Bundle.standards.located(in: repository, standing: standing),
         ]
         let arguments = [Swift.String](Swift.CommandLine.arguments.dropFirst())
         guard arguments.first == Rule.Catalog.option else {

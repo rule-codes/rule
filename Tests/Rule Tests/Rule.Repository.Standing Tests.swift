@@ -18,6 +18,14 @@ extension Rule.Repository.Standing {
             #expect(Rule.Repository.Standing(environment: { environment[$0] }) == standing)
         }
 
+        @Test func `the runner reads a fork's upstream default traits, none included`() {
+            for defaults: Swift.Set<Swift.String> in [["Clocks", "Foundation"], []] {
+                let standing = Rule.Repository.Standing(kind: "fork", defaults: defaults)
+                let environment = standing.environment
+                #expect(Rule.Repository.Standing(environment: { environment[$0] }) == standing)
+            }
+        }
+
         @Test func `a runner told nothing lints as for a public repository`() {
             #expect(Rule.Repository.Standing(environment: { _ in nil }) == .init(kind: "", published: true))
         }

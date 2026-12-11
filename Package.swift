@@ -561,6 +561,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Rule Readme"),
                 .target(name: "Rule Linter Rule Naming"),
+                .target(name: "Rule Linter Rule Manifest"),
                 .product(name: "Lint", package: "lint"),
                 .product(name: "GitHub", package: "github"),
                 .target(name: "Rule CI Canon"),
@@ -1028,6 +1029,7 @@ let linterRuleTargets: [Target] = [
         name: "Linter Rule Rules Tests",
         dependencies: [
             .target(name: "Linter Rule Rules"),
+            .target(name: "Rule"),
             .product(name: "Linter Rule", package: "linter-rule"),
             .product(name: "Linter Rule Test Support", package: "linter-rule"),
         ]

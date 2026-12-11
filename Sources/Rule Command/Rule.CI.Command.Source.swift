@@ -66,9 +66,6 @@ extension Rule.CI.Command {
 }
 
 extension Rule.CI.Command.Source {
-    /// Why `--xcode-application` cannot be taken on `platform`, or `nil`
-    /// when it can. Omitted, it is accepted everywhere; given, it must be
-    /// an application under /Applications, and the platform must be macOS.
     static func refusal(
         xcodeApplication: Swift.String,
         on platform: Rule.Source.Policy.Platform?
@@ -277,7 +274,9 @@ extension Rule.CI.Command.Source {
         guard let slug = GitHub::GitHub.Repository.Slug(self.repository) else {
             throw .configuration("--repository must be owner/name")
         }
-        let standing = Rule.Repository.Standing(try await Rule.Inventory.obtain(inventory)["\(slug)"])
+        let row = try await Rule.Inventory.obtain(inventory)["\(slug)"]
+        let (standing, line) = Rule.Application.Fork.standing(Rule.Repository.Standing(row), of: row)
+        if let line { print(line) }
         let bundle = try Rule.Source.Application.bundle(
             Rule.Repository.Coordinate.bundle(kind: standing.kind)
         )

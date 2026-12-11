@@ -201,8 +201,6 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Policy {
-    /// The one pinned engine `id` for `platform`, or `nil` when the policy
-    /// declares none, or more than one, for that pair.
     public func engine(
         _ id: Rule::Rule.Source.Engine.ID,
         on platform: Platform
@@ -214,14 +212,6 @@ extension Rule.Source.Policy {
 }
 
 extension Rule.Source.Policy {
-    /// The engine rules reported as warnings in `Tests/` and as errors
-    /// everywhere else: force-try, force-unwrap and early-exit style.
-    ///
-    /// Tests fail by trapping, so `try!`, `!` and nested guards are how a
-    /// test states "this setup cannot fail". In `Sources/` the same
-    /// constructs are crashes shipped to consumers, so they stay errors.
-    /// Neither engine can scope a rule by path, so the severity is decided
-    /// after measurement, on the finding's own identifier and location.
     internal static let testsOnlyWarningIdentifiers: Swift.Set<Swift.String> = [
         "NeverForceUnwrap",
         "NeverUseForceTry",
@@ -229,9 +219,10 @@ extension Rule.Source.Policy {
         "force_try",
     ]
 
-    /// Whether a finding with `identifier` at `path` is reported as a warning.
-    ///
-    /// `path` is as the engine reported it, absolute or relative to `root`.
+    public static let followedRules: [Swift.String: Swift.String] = [
+        "no_xctest_import": "xctest import"
+    ]
+
     public func reportsAsWarning(
         identifier: Swift.String,
         // swift-linter:disable:next raw concept
@@ -448,9 +439,6 @@ extension Rule.Source.Policy {
 }
 
 extension Rule.Source.Policy {
-    /// The exact SwiftLint 0.65.1 predicates enabled by
-    /// ``swiftLintConfiguration``. Configured custom predicates use their
-    /// emitted identifiers rather than SwiftLint's aggregate catalog row.
     internal static let swiftLintRuleTokens: [Swift.String] = [
         "attribute_name_spacing",
         "blanket_disable_command",

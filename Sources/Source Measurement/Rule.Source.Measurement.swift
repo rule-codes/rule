@@ -48,11 +48,6 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Measurement {
-    /// This measurement with the error findings selected by `predicate`
-    /// reported as warnings.
-    ///
-    /// Warnings are reported and never fail a strict run, so demotion changes
-    /// what a rule costs in a place without changing what the rule sees.
     public func demotingFindings(
         where predicate: (Rule::Rule.Source.Finding) -> Swift.Bool
     ) -> Self {
@@ -70,6 +65,29 @@ extension Rule.Source.Measurement {
             verdict: .findings(
                 findings.map { $0.diagnostic.severity == .error && predicate($0) ? $0.demoted : $0 }
             )
+        )
+    }
+}
+
+extension Rule.Source.Measurement {
+    public func suppressing(
+        where predicate: (Rule::Rule.Source.Finding) -> Swift.Bool
+    ) -> Self {
+        guard case .findings(let findings) = verdict else { return self }
+        let suppressed = findings.filter(predicate)
+        guard !suppressed.isEmpty else { return self }
+        let kept = findings.filter { !predicate($0) }
+        return .init(
+            engine: engine,
+            subject: subject,
+            activeRules: activeRules,
+            applicableRules: applicableRules,
+            files: files,
+            observations: observations,
+            suppressions: suppressions + suppressed,
+            repairs: repairs,
+            controls: controls,
+            verdict: kept.isEmpty ? .clean : .findings(kept)
         )
     }
 }

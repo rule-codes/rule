@@ -190,12 +190,11 @@ extension Rule.Application.Lint {
             }
             only = Swift.Set(selected)
         }
-        let (standing, line) = Self.standing(
-            of: "\(repository)",
-            in: try await Rule::Rule.Inventory.obtain(inventory),
-            stated: self.class
-        )
+        let held = try await Rule::Rule.Inventory.obtain(inventory)
+        let (inventoried, line) = Self.standing(of: "\(repository)", in: held, stated: self.class)
         if let line { print(line) }
+        let (standing, upstream) = Rule.Application.Fork.standing(inventoried, of: held["\(repository)"])
+        if let upstream { print(upstream) }
         let bundle = try Rule::Rule.Source.Application.bundle(
             Rule::Rule.Repository.Coordinate.bundle(kind: standing.kind)
         )

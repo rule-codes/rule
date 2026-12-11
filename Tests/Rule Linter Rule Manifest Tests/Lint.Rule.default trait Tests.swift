@@ -87,3 +87,74 @@ extension `Lint.Rule Tests`.`default trait Tests`.Integration {
         #expect(observation.findings.count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`default trait Tests` {
+    static let upstreamManifest = """
+        let package = Package(
+            name: "Fixture",
+            traits: [
+                "Clocks",
+                "Foundation",
+                .default(enabledTraits: [
+                    "Clocks", "Foundation",
+                ]),
+            ]
+        )
+        """
+}
+
+extension `Lint.Rule Tests`.`default trait Tests`.Unit {
+    @Test
+    func `a fork's default that enables its upstream's traits is clean`() {
+        let source = Lint.Source.parsed(from: `Lint.Rule Tests`.`default trait Tests`.upstreamManifest, file: "Package.swift")
+        let observation = Lint.Rule.`default trait`(upstream: ["Foundation", "Clocks"]).observe(source, .warning)
+        #expect(observation.findings.isEmpty)
+    }
+
+    @Test
+    func `a fork's default that differs from its upstream's is flagged and names the upstream's traits`() {
+        let source = Lint.Source.parsed(from: `Lint.Rule Tests`.`default trait Tests`.upstreamManifest, file: "Package.swift")
+        let observation = Lint.Rule.`default trait`(upstream: ["Clocks"]).observe(source, .warning)
+        #expect(observation.findings.count == 1)
+        #expect(observation.findings.first?.message.hasSuffix("its upstream's default traits: [\"Clocks\"].") == true)
+    }
+
+    @Test
+    func `the defaults of a manifest are the traits its default enables`() {
+        #expect(Manifest.defaults(in: `Lint.Rule Tests`.`default trait Tests`.upstreamManifest) == ["Clocks", "Foundation"])
+    }
+}
+
+extension `Lint.Rule Tests`.`default trait Tests`.`Edge Case` {
+    @Test
+    func `with no upstream defaults known a fork is held to the rule`() {
+        let source = Lint.Source.parsed(from: `Lint.Rule Tests`.`default trait Tests`.upstreamManifest, file: "Package.swift")
+        #expect(Lint.Rule.`default trait`(upstream: nil).observe(source, .warning).findings.count == 1)
+    }
+
+    @Test
+    func `a default the fork computes is flagged even when the upstream's traits are known`() {
+        let source = Lint.Source.parsed(
+            from: "let traits: Set<Trait> = [.default(enabledTraits: Set(names))]",
+            file: "Package.swift"
+        )
+        #expect(Lint.Rule.`default trait`(upstream: ["Clocks"]).observe(source, .warning).findings.count == 1)
+    }
+
+    @Test
+    func `a manifest with no default has no defaults`() {
+        #expect(Manifest.defaults(in: "let package = Package(name: \"Fixture\", traits: [\"Clocks\"])") == nil)
+    }
+
+    @Test
+    func `the fork variant's controls hold`() {
+        let rule = Lint.Rule.`default trait`(upstream: ["Clocks", "Foundation"])
+        for control in rule.controls {
+            let observation = rule.observe(Lint.Source.parsed(from: control.source, file: control.path.underlying), .warning)
+            switch control.expectation {
+            case .clean: #expect(observation.findings.isEmpty)
+            case .findings(let count): #expect(observation.findings.count == count)
+            }
+        }
+    }
+}

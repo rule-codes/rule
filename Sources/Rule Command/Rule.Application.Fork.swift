@@ -5,6 +5,7 @@ import Git
 public import Rule
 import Rule_Composition
 import Rule_Fork
+import Rule_Linter_Rule_Manifest
 import Rule_Source_Workspace
 
 extension Rule.Application {
@@ -107,5 +108,26 @@ extension Rule.Application.Fork {
             }
         }
         throw .repository("cannot clone \(upstream) at the tag \(version) or v\(version): \(last)")
+    }
+}
+
+extension Rule.Application.Fork {
+    static func standing(
+        _ standing: Rule::Rule.Repository.Standing,
+        of row: Rule::Rule.Inventory.Row?
+    ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
+        guard standing.fork, let row, let upstream = row.upstream, let matches = row.matches else { return (standing, nil) }
+        let directory: Swift.String
+        do throws(Rule::Rule.Error) {
+            directory = try work("", tool: "upstream", for: row.repository)
+            try clone(upstream, at: matches, to: directory)
+        } catch {
+            return (standing, "rule codes lint: cannot read the default traits of \(upstream) \(matches): \(error)")
+        }
+        defer { Rule.Application.Sweep.remove(directory) }
+        guard let manifest = Rule.CI.Command.text(atPath: "\(directory)/Package.swift") else {
+            return (standing, "rule codes lint: \(upstream) \(matches) has no readable Package.swift")
+        }
+        return (standing.with(defaults: Manifest.defaults(in: manifest)), nil)
     }
 }

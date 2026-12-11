@@ -872,7 +872,7 @@ extension Rule.Source.Application {
             }
             let sources = Self.files(root: subject.root)
             let root = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
-            let measured = await execution.measure(subject, profile: profile, engines: engines)
+            let measured = Self.following(await execution.measure(subject, profile: profile, engines: engines), root: root)
                 .map { measurement in
                     guard measurement.engine.token == "swift-format" else { return measurement }
                     return measurement.admittingRetroactiveRefinements { path in
