@@ -2,9 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// A module with a same-named type resolves `M.Name` to the type, so the repair keeps that type
-    /// in the selector spelling, `M::M.Name`. The file shows that type when it spells `M::M.` or
-    /// extends `M`.
     public static let `module selector spelling` = Lint.Rule(
         id: "module selector spelling",
         default: .warning,
@@ -57,6 +54,12 @@ extension Lint.Rule {
                 path: "Sources/Naming Consumer/Value.swift",
                 expectation: .clean
             ),
+            .init(
+                id: "module selector spelling value member of a same-named type",
+                source: "import Census_Schema\nlet migrator = Census_Schema.migrator()",
+                path: "Sources/Naming Consumer/Value.swift",
+                expectation: .clean
+            ),
         ],
         observe: Lint.Rule.measured { source, severity in
             let modules = NamingModuleSelectorImports(viewMode: .sourceAccurate)
@@ -65,7 +68,8 @@ extension Lint.Rule {
                 source: source.file,
                 severity: severity,
                 converter: source.converter,
-                modules: modules.names.subtracting(source.types)
+                modules: modules.names.subtracting(source.types),
+                shown: NamingModuleSelectorImports.shown(modules.names, in: source.tree.description)
             )
             visitor.walk(source.tree)
             return visitor.matches
@@ -77,18 +81,15 @@ extension Lint.Rule {
                 source: source.file,
                 severity: .warning,
                 converter: source.converter,
-                modules: modules.names.subtracting(source.types)
+                modules: modules.names.subtracting(source.types),
+                shown: NamingModuleSelectorImports.shown(modules.names, in: source.tree.description)
             )
             visitor.walk(source.tree)
             guard !visitor.periods.isEmpty else { return .unchanged }
             let text = source.tree.description
             var bytes = Swift::Array(text.utf8)
             for (offset, module) in zip(visitor.periods, visitor.periodModules).sorted(by: { $0.0 > $1.0 }) {
-                let selfNamed =
-                    text.contains("\(module)::\(module).")
-                    || text.contains("extension \(module) ") || text.contains("extension \(module).")
-                    || text.contains("extension \(module)::\(module)")
-                let replacement = selfNamed ? "::\(module)." : "::"
+                let replacement = visitor.shown.contains(module) ? "::\(module)." : "::"
                 bytes.replaceSubrange(offset..<offset + 1, with: replacement.utf8)
             }
             return .edits([
@@ -119,6 +120,14 @@ internal final class NamingModuleSelectorImports: SyntaxVisitor {
 }
 
 extension NamingModuleSelectorImports {
+    static func shown(_ modules: Swift::Set<Swift::String>, in text: Swift::String) -> Swift::Set<Swift::String> {
+        modules.filter { module in
+            text.contains("\(module)::\(module).")
+                || text.contains("extension \(module) ") || text.contains("extension \(module).")
+                || text.contains("extension \(module)::\(module)")
+        }
+    }
+
     static func isSpecificationNamespace(_ module: Swift::String) -> Swift::Bool {
         guard let last = module.split(separator: "_").last, module.split(separator: "_").count > 1
         else { return false }

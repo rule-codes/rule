@@ -119,7 +119,9 @@ internal final class ManifestPlatformFloorVisitor: SyntaxVisitor {
         }
         package = node.positionAfterSkippingLeadingTrivia
         guard let argument = node.arguments.first(where: { $0.label?.text == "platforms" }) else {
-            let anchor = node.arguments.first(where: { $0.label?.text == "name" })?.expression
+            let anchor =
+                (node.arguments.first(where: { $0.label?.text == "defaultLocalization" })
+                ?? node.arguments.first(where: { $0.label?.text == "name" }))?.expression
             edit = anchor.map { name in
                 (
                     name.endPositionBeforeTrailingTrivia.utf8Offset..<name.endPositionBeforeTrailingTrivia.utf8Offset,

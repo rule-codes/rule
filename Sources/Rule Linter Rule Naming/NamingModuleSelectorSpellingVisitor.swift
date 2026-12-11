@@ -6,6 +6,7 @@ internal final class NamingModuleSelectorSpellingVisitor: SyntaxVisitor {
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
     let modules: Swift::Set<Swift::String>
+    let shown: Swift::Set<Swift::String>
     var matches: [Diagnostic.Record] = []
     var periods: [Swift::Int] = []
     var periodModules: [Swift::String] = []
@@ -14,12 +15,14 @@ internal final class NamingModuleSelectorSpellingVisitor: SyntaxVisitor {
         source: Source.File,
         severity: Diagnostic.Severity,
         converter: SourceLocationConverter,
-        modules: Swift::Set<Swift::String>
+        modules: Swift::Set<Swift::String>,
+        shown: Swift::Set<Swift::String>
     ) {
         self.source = source
         self.severity = severity
         self.converter = converter
         self.modules = modules
+        self.shown = shown
         super.init(viewMode: .sourceAccurate)
     }
 
@@ -39,7 +42,8 @@ internal final class NamingModuleSelectorSpellingVisitor: SyntaxVisitor {
     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
         if let base = node.base?.as(DeclReferenceExprSyntax.self),
             base.moduleSelector == nil,
-            modules.contains(base.baseName.text)
+            modules.contains(base.baseName.text),
+            shown.contains(base.baseName.text) || node.declName.baseName.text.first?.isUppercase != false
         {
             emit(at: node.positionAfterSkippingLeadingTrivia)
             periods.append(node.period.positionAfterSkippingLeadingTrivia.utf8Offset)

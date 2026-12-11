@@ -71,9 +71,6 @@ internal let idiomIterationIntentMessage: Swift::String =
     + "for no collection (`0..<count`, `first...last`), or whose loop does not "
     + "subscript `items` with its counter, is not reported."
 
-/// The collection whose `indices` the loop `node` walks by hand: its range is `0..<items.count` (or `.reversed()` of
-/// it) and its body subscripts `items` with the counter. A `count` the body never subscripts by, such as a number of
-/// runs in `for _ in 0..<config.iteration.count`, names no collection (rule-codes/tests).
 internal func idiomCountedLoop(_ node: ForStmtSyntax) -> (collection: ExprSyntax, reversed: Swift::Bool)? {
     guard let counted = idiomCountedCollection(node.sequence),
         let counter = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
@@ -101,12 +98,40 @@ internal func idiomCountedLoop(_ node: ForStmtSyntax) -> (collection: ExprSyntax
     return finder.found ? counted : nil
 }
 
-/// `self.items` and `items` name one collection.
+internal func idiomCounterOnlySubscripts(_ node: ForStmtSyntax, collection: ExprSyntax) -> Swift::Bool {
+    guard let counter = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else { return false }
+    final class Uses: SyntaxVisitor {
+        let collection: Swift::String
+        let counter: Swift::String
+        var subscripts = 0
+        var references = 0
+        init(collection: Swift::String, counter: Swift::String) {
+            self.collection = collection
+            self.counter = counter
+            super.init(viewMode: .sourceAccurate)
+        }
+        override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+            if node.baseName.text == counter { references += 1 }
+            return .visitChildren
+        }
+        override func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
+            if idiomUnqualified(node.calledExpression.trimmedDescription) == collection, node.arguments.count == 1,
+                node.arguments.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == counter
+            {
+                subscripts += 1
+            }
+            return .visitChildren
+        }
+    }
+    let uses = Uses(collection: idiomUnqualified(collection.trimmedDescription), counter: counter)
+    uses.walk(node.body)
+    return uses.references == uses.subscripts
+}
+
 private func idiomUnqualified(_ text: Swift::String) -> Swift::String {
     text.hasPrefix("self.") ? Swift::String(text.dropFirst("self.".count)) : text
 }
 
-/// The collection whose `indices` the range `expression` spells, `0..<items.count`, and whether it is `.reversed()`.
 internal func idiomCountedCollection(_ expression: ExprSyntax) -> (collection: ExprSyntax, reversed: Swift::Bool)? {
     if let call = expression.as(FunctionCallExprSyntax.self),
         call.arguments.isEmpty, call.trailingClosure == nil,
@@ -177,14 +202,14 @@ internal final class IdiomIterationIntentVisitor: SyntaxVisitor {
     }
 }
 
-/// Each reported loop with `items.indices` (or `items.indices.reversed()`) in place of its range.
 internal final class IdiomIterationIntentRewriter: SyntaxRewriter {
     var changed: Swift::Bool = false
 
     override func visit(_ node: ForStmtSyntax) -> StmtSyntax {
         let visited = super.visit(node)
         guard let loop = visited.as(ForStmtSyntax.self),
-            let counted = idiomCountedLoop(loop)
+            let counted = idiomCountedLoop(loop),
+            idiomCounterOnlySubscripts(loop, collection: counted.collection)
         else { return visited }
         var sequence = ExprSyntax(
             MemberAccessExprSyntax(base: counted.collection.trimmed, name: .identifier("indices"))

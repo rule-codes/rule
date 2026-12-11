@@ -160,3 +160,16 @@ extension `Lint.Rule Tests`.`platform floor Tests`.`Edge Case` {
         #expect(proposal == .unchanged)
     }
 }
+
+extension `Lint.Rule Tests`.`platform floor Tests`.Integration {
+    @Test
+    func `repair inserts platforms after the default localization`() {
+        let repaired = Self.repaired(
+            "let package = Package(\n    name: \"Fixture\",\n    defaultLocalization: \"en\",\n    products: []\n)"
+        )
+        #expect(
+            repaired
+                == "let package = Package(\n    name: \"Fixture\",\n    defaultLocalization: \"en\",\n    platforms: \(Self.canonical),\n    products: []\n)"
+        )
+    }
+}

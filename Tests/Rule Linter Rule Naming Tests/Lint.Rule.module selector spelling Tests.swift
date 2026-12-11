@@ -219,3 +219,37 @@ extension `Lint.Rule Tests`.`module selector spelling Tests`.`Edge Case` {
         #expect(findings.count == 2)
     }
 }
+
+extension `Lint.Rule Tests`.`module selector spelling Tests`.`Edge Case` {
+    @Test
+    func `a value member of a module that may share its name with a type is left alone`() {
+        let source = """
+            import Census_Schema
+            let migrator = Census_Schema.migrator()
+            let version = Census_Schema.version
+            """
+        #expect(`Lint.Rule Tests`.`module selector spelling Tests`.findings(source).isEmpty)
+        let proposal = Lint.Rule.`module selector spelling`.repair(
+            Lint.Source.parsed(from: source, file: "Sources/Fixture/Fixture.swift")
+        )
+        #expect(proposal == .unchanged)
+    }
+
+    @Test
+    func `a value member of a same-named type the file shows keeps the type`() {
+        let repaired = `Lint.Rule Tests`.`module selector spelling Tests`.Integration.repaired(
+            """
+            import Census_Schema
+            extension Census_Schema {}
+            let migrator = Census_Schema.migrator()
+            """
+        )
+        #expect(
+            repaired == """
+                import Census_Schema
+                extension Census_Schema {}
+                let migrator = Census_Schema::Census_Schema.migrator()
+                """
+        )
+    }
+}

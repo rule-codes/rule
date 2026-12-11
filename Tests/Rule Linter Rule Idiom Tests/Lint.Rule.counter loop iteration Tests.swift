@@ -105,8 +105,6 @@ extension `Lint.Rule Tests`.`counter loop iteration Tests`.`Edge Case` {
 }
 
 extension `Lint.Rule Tests`.`counter loop iteration Tests`.`Edge Case` {
-    /// A loop a design keeps is suppressed by `disable:next` with a reason; earlier the rule sanctioned no
-    /// directive, so the line was ignored (rule-codes/tests).
     @Test
     func `disable next with a reason is sanctioned`() {
         let tree = Parser.parse(
@@ -119,5 +117,18 @@ extension `Lint.Rule Tests`.`counter loop iteration Tests`.`Edge Case` {
         let suppression = Lint.Suppression.scan(tree: tree, converter: SourceLocationConverter(fileName: "test.swift", tree: tree))
         let rule = Lint.Rule.`counter loop iteration`
         #expect(suppression.suppresses(line: Text.Line.Number(3), rule: rule.id, sanctioned: rule.suppression))
+    }
+}
+
+extension `Lint.Rule Tests`.`counter loop iteration Tests`.`Edge Case` {
+    @Test
+    func `the repair leaves a loop whose counter is used beyond the collection's subscript`() {
+        let sources = [
+            "func op(_ items: ArraySlice<Int>, _ out: inout [Int]) { for i in 0..<items.count { out[i] = items[i] } }",
+            "func op(_ items: [Int]) { for i in 0..<items.count { use(items[i], at: i + 1) } }",
+        ]
+        for source in sources {
+            #expect(`Lint.Rule Tests`.`counter loop iteration Tests`.repaired(source) == nil, "\(source)")
+        }
     }
 }
