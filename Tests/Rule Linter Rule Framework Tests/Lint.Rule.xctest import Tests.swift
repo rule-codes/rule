@@ -20,12 +20,13 @@ extension `Lint.Rule Tests`.`xctest import Tests` {
         let parsed = Lint.Source.parsed(from: source, file: file)
         return Lint.Rule.`xctest import`.observe(parsed, .warning).findings
     }
+
+    static func findingsInFork(in source: String, file: String = "test.swift") -> [Diagnostic.Record] {
+        let parsed = Lint.Source.parsed(from: source, file: file)
+        return Lint.Rule.`xctest import in fork`.observe(parsed, .warning).findings
+    }
 }
 
-// swiftlint:disable no_xctest_import
-// REASON: this suite's fixture sources deliberately embed 'import XCTest' as
-// string literals under test
-// (self-referential fixture shape, rule-exemptions skill); re-enabled at end of file.
 extension `Lint.Rule Tests`.`xctest import Tests`.Unit {
     @Test
     func `bare XCTest import is flagged`() {
@@ -48,13 +49,8 @@ extension `Lint.Rule Tests`.`xctest import Tests`.Unit {
 
     @Test
     func `XCTest alongside other imports flags only XCTest`() {
-        let source = """
-            import Testing
-            import XCTest
-            import Foundation
-            """
+        let source = "import Testing\nimport XCTest\nimport Foundation\n"
         let findings = `Lint.Rule Tests`.`xctest import Tests`.findings(in: source)
-        // Only XCTest is in scope of this rule; Foundation is handled by [PRIM-FOUND-001].
         #expect(findings.count == 1)
     }
 
@@ -95,9 +91,6 @@ extension `Lint.Rule Tests`.`xctest import Tests`.`Edge Case` {
 
     @Test
     func `module with XCTest in name (not the framework) is NOT flagged`() {
-        // A hypothetical module named `XCTestHelpers` would import as
-        // `XCTestHelpers` — not the XCTest framework itself. Only the
-        // first path component is checked for equality with "XCTest".
         let source = "import XCTestHelpers"
         let findings = `Lint.Rule Tests`.`xctest import Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -105,9 +98,6 @@ extension `Lint.Rule Tests`.`xctest import Tests`.`Edge Case` {
 
     @Test
     func `SwiftSyntaxMacrosGenericTestSupport is NOT flagged`() {
-        // The framework-agnostic macro test support per
-        // [SWIFT-TEST-013] does NOT pull XCTest. It must remain
-        // importable from Swift Testing macro tests.
         let source = "import SwiftSyntaxMacrosGenericTestSupport"
         let findings = `Lint.Rule Tests`.`xctest import Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -120,4 +110,38 @@ extension `Lint.Rule Tests`.`xctest import Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 }
-// swiftlint:enable no_xctest_import
+
+extension `Lint.Rule Tests`.`xctest import Tests`.Integration {
+    @Test
+    func `a SwiftLint disable of no_xctest_import is a finding`() {
+        let disables = [
+            "// swiftlint:disable no_xctest_import\nlet value = 1\n",
+            "// swiftlint:disable:next no_xctest_import\nlet value = 1\n",
+            "let value = 1 // swiftlint:disable:this force_try no_xctest_import\n",
+            "let value = 1\n// swiftlint:disable:previous no_xctest_import\n",
+        ]
+        for source in disables {
+            let findings = `Lint.Rule Tests`.`xctest import Tests`.findings(in: source)
+            #expect(findings.map(\.identifier) == ["xctest import"], "\(source)")
+        }
+    }
+
+    @Test
+    func `a SwiftLint disable of another rule, or an enable, is not a finding`() {
+        let sources = [
+            "// swiftlint:disable:next force_try\nlet value = 1\n",
+            "// swiftlint:enable no_xctest_import\nlet value = 1\n",
+            "// no_xctest_import is SwiftLint's rule\nlet value = 1\n",
+        ]
+        for source in sources {
+            #expect(`Lint.Rule Tests`.`xctest import Tests`.findings(in: source).isEmpty, "\(source)")
+        }
+    }
+
+    @Test
+    func `in a fork a SwiftLint disable of no_xctest_import is not a finding`() {
+        let source = "// swiftlint:disable:next no_xctest_import\nlet value = 1\n"
+        #expect(`Lint.Rule Tests`.`xctest import Tests`.findingsInFork(in: source).isEmpty)
+        #expect(`Lint.Rule Tests`.`xctest import Tests`.findingsInFork(in: "import XCTest").count == 1)
+    }
+}
