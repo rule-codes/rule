@@ -133,4 +133,9 @@ import Testing
         #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("var value: Int { get set }")])]).isEmpty)
         #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("var value: Int { get }")])]).count == 1)
     }
+
+    @Test func `a type the fork marks frozen is not different: a package has no library evolution`() {
+        let frozen = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "@frozen struct Box", signature: "@frozenstructBox")
+        #expect(Surface.gaps(upstream: [Self.graph([Self.box])], fork: [Self.graph([frozen])]).isEmpty)
+    }
 }

@@ -3,7 +3,7 @@ public import Compiler_Symbol_Graph
 public import Rule
 
 extension Rule.Fork {
-    public enum Surface {}
+    @frozen public enum Surface {}
 }
 
 extension Rule.Fork.Surface {
@@ -134,7 +134,7 @@ extension Rule.Fork.Surface {
     static let marks = ["@concurrent", "nonisolated(nonsending)"]
 
     static func meaning(of symbol: Compiler.Symbol, on side: Side) -> Swift.String {
-        var text = symbol.signature
+        var text = symbol.signature.replacing("@frozen", with: "")
         let words = symbol.declaration.split { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "@") }
         if words.contains("var"), !text.contains("{") { text += "{getset}" }
         guard words.contains("async"), words.contains("func") || words.contains("init") else { return text }
