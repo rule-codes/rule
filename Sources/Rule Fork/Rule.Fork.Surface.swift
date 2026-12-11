@@ -1,6 +1,8 @@
 public import Compiler
 public import Compiler_Symbol_Graph
 public import Rule
+internal import SwiftParser
+internal import SwiftSyntax
 
 extension Rule.Fork {
     public enum Surface {}
@@ -23,12 +25,13 @@ extension Rule.Fork.Surface {
                 guard !differences.isEmpty else { continue }
                 gaps.append(
                     Gap(
-                        kind: .different,
+                        kind: symbol.spi ? .spi : .different,
                         module: entry.module,
                         symbol: symbol.name,
                         upstream: symbol.declaration,
                         fork: found.symbol.declaration,
-                        message: differences.joined(separator: "; ")
+                        message: differences.joined(separator: "; "),
+                        group: Self.group(of: symbol, on: sides.upstream)
                     )
                 )
                 continue
@@ -41,13 +44,15 @@ extension Rule.Fork.Surface {
                     Self.meaning(of: $0.symbol, on: sides.fork) == Self.meaning(of: symbol, on: sides.upstream)
                 }) ?? named.first
             guard let near else {
+                let group = Self.group(of: symbol, on: sides.upstream)
                 gaps.append(
                     Gap(
-                        kind: .missing,
+                        kind: symbol.spi ? .spi : .missing,
                         module: entry.module,
                         symbol: symbol.name,
                         upstream: symbol.declaration,
-                        message: "the fork declares no \(symbol.kind) \(symbol.name)"
+                        message: "the fork declares no \(symbol.kind) \(symbol.name)\(Self.shown(spi: symbol.spi, group))",
+                        group: group
                     )
                 )
                 continue
@@ -60,25 +65,28 @@ extension Rule.Fork.Surface {
             if differences.isEmpty { differences = ["the compiler's identifier is \(near.symbol.identifier), upstream \(symbol.identifier)"] }
             gaps.append(
                 Gap(
-                    kind: .different,
+                    kind: symbol.spi ? .spi : .different,
                     module: entry.module,
                     symbol: symbol.name,
                     upstream: symbol.declaration,
                     fork: near.symbol.declaration,
-                    message: differences.joined(separator: "; ")
+                    message: differences.joined(separator: "; "),
+                    group: Self.group(of: symbol, on: sides.upstream)
                 )
             )
         }
         for relationship in theirs.relationships where ours.symbols[relationship.source] != nil {
             guard !ours.related.contains(relationship) else { continue }
             let source = theirs.symbols[relationship.source]
+            let spi = source?.symbol.spi == true
             gaps.append(
                 Gap(
-                    kind: .relationship,
+                    kind: spi ? .spi : .relationship,
                     module: source?.module ?? "",
                     symbol: source?.symbol.name ?? relationship.source,
                     upstream: theirs.text(relationship),
-                    message: "the fork lacks: \(theirs.text(relationship))"
+                    message: "the fork lacks: \(theirs.text(relationship))",
+                    group: source.map { Self.group(of: $0.symbol, on: sides.upstream) } ?? ""
                 )
             )
         }
@@ -89,7 +97,8 @@ extension Rule.Fork.Surface {
                     module: entry.module,
                     symbol: entry.symbol.name,
                     fork: entry.symbol.declaration,
-                    message: "the upstream declares no \(entry.symbol.kind) \(entry.symbol.name)"
+                    message: "the upstream declares no \(entry.symbol.kind) \(entry.symbol.name)",
+                    group: Self.group(of: entry.symbol, on: sides.fork)
                 )
             )
         }
@@ -160,6 +169,15 @@ extension Rule.Fork.Surface {
     static func shown(_ text: Swift.String) -> Swift.String {
         text.isEmpty ? "nothing" : text
     }
+
+    static func group(of symbol: Compiler.Symbol, on side: Side) -> Swift.String {
+        symbol.spi ? side.groups[symbol.identifier] ?? "" : ""
+    }
+
+    static func shown(spi: Swift.Bool, _ group: Swift.String) -> Swift.String {
+        guard spi else { return "" }
+        return group.isEmpty ? " (SPI)" : " (SPI \(group))"
+    }
 }
 
 extension Rule.Fork.Surface {
@@ -199,5 +217,58 @@ extension Rule.Fork.Surface {
             }
         }
         return Swift.String(decoding: bytes, as: Swift.UTF8.self)
+    }
+}
+
+extension Rule.Fork.Surface {
+    public static func groups(
+        of graphs: [Compiler.Symbol.Graph],
+        text: (Swift.String) -> Swift.String?
+    ) -> [Swift.String: Swift.String] {
+        var sources: [Swift.String: Swift.String?] = [:]
+        var groups: [Swift.String: Swift.String] = [:]
+        for graph in graphs {
+            for symbol in graph.symbols where symbol.spi && symbol.line > 0 && symbol.location.hasPrefix("file://") {
+                let path = Swift.String(symbol.location.dropFirst(7))
+                if sources[path] == nil { sources[path] = .some(text(path)) }
+                guard let source = sources[path] ?? nil else { continue }
+                let group = Self.group(at: symbol.line, in: source)
+                if !group.isEmpty { groups[symbol.identifier] = group }
+            }
+        }
+        return groups
+    }
+
+    public static func group(at line: Swift.Int, in source: Swift.String) -> Swift.String {
+        let tree = Parser.parse(source: source)
+        let converter = SourceLocationConverter(fileName: "", tree: tree)
+        let token = tree.tokens(viewMode: .sourceAccurate).first {
+            converter.location(for: $0.positionAfterSkippingLeadingTrivia).line == line
+        }
+        var node = token.map(Syntax.init)
+        while let current = node {
+            if let attributes = current.asProtocol((any WithAttributesSyntax).self)?.attributes {
+                for element in attributes {
+                    guard let attribute = element.as(AttributeSyntax.self),
+                        attribute.attributeName.trimmedDescription == "_spi"
+                    else { continue }
+                    return attribute.arguments?.trimmedDescription ?? ""
+                }
+            }
+            node = current.parent
+        }
+        return ""
+    }
+}
+
+extension Rule.Fork.Surface {
+    public static func spi(of graphs: [Compiler.Symbol.Graph], on side: Side) -> [Compiler.Symbol.Graph] {
+        graphs.compactMap { graph in
+            let symbols = graph.symbols.filter { $0.spi && !$0.isSynthesized && side.declares($0) }
+            guard !symbols.isEmpty else { return nil }
+            let identifiers = Swift.Set(symbols.map(\.identifier))
+            let relationships = graph.relationships.filter { identifiers.contains($0.source) || identifiers.contains($0.target) }
+            return Compiler.Symbol.Graph(module: graph.module, symbols: symbols, relationships: relationships)
+        }
     }
 }

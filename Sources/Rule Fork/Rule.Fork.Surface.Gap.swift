@@ -9,6 +9,7 @@ extension Rule.Fork.Surface {
         public var upstream: Swift.String
         public var fork: Swift.String
         public var message: Swift.String
+        public var group: Swift.String
 
         public init(
             kind: Kind,
@@ -16,7 +17,8 @@ extension Rule.Fork.Surface {
             symbol: Swift.String,
             upstream: Swift.String = "",
             fork: Swift.String = "",
-            message: Swift.String
+            message: Swift.String,
+            group: Swift.String = ""
         ) {
             self.kind = kind
             self.module = module
@@ -24,6 +26,7 @@ extension Rule.Fork.Surface {
             self.upstream = upstream
             self.fork = fork
             self.message = message
+            self.group = group
         }
     }
 }
@@ -39,6 +42,7 @@ extension Rule.Fork.Surface.Gap {
             ("module", .string(module)),
             ("symbol", .string(symbol)),
             ("message", .string(message)),
+            ("group", .string(group)),
             ("upstreamDeclaration", .string(upstream)),
             ("forkDeclaration", .string(fork)),
             ("listed", .bool(review.accepted.contains(self))),

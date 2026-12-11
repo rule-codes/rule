@@ -6,5 +6,6 @@ extension Rule.Fork.Surface.Gap {
         case different
         case relationship
         case added
+        case spi
     }
 }

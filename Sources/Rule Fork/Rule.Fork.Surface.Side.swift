@@ -6,10 +6,12 @@ extension Rule.Fork.Surface {
     public struct Side: Swift.Sendable, Swift.Hashable {
         public var nonsending: Swift.Bool
         public var roots: [Swift.String]
+        public var groups: [Swift.String: Swift.String]
 
-        public init(nonsending: Swift.Bool = false, roots: [Swift.String] = []) {
+        public init(nonsending: Swift.Bool = false, roots: [Swift.String] = [], groups: [Swift.String: Swift.String] = [:]) {
             self.nonsending = nonsending
             self.roots = roots
+            self.groups = groups
         }
     }
 }

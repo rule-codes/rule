@@ -10,6 +10,7 @@ extension Rule.Fork.Difference {
         case different
         case relationship
         case added
+        case spi
     }
 }
 
@@ -29,13 +30,14 @@ extension Rule.Fork.Difference.Kind {
         case .different: self = .different
         case .relationship: self = .relationship
         case .added: self = .added
+        case .spi: self = .spi
         }
     }
 
     public var oracle: Swift.Bool {
         switch self {
         case .target, .compile, .test, .run: true
-        case .missing, .different, .relationship, .added: false
+        case .missing, .different, .relationship, .added, .spi: false
         }
     }
 }

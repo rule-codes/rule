@@ -190,3 +190,87 @@ extension `Rule.Fork.Surface Tests` {
         )
     }
 }
+
+extension `Rule.Fork.Surface Tests` {
+    static let source = """
+        public struct Box {}
+        extension Box {
+            @_spi(Internals) public var secret: Int { 1 }
+            @_spi(Installation)
+            public static func install() {}
+        }
+        @_spi(Reporting) extension Box {
+            public func report() {}
+        }
+        """
+
+    static func secret(spi: Swift.Bool = true) -> Symbol {
+        Symbol(
+            identifier: "s:3BoxAAV6secretSivp",
+            kind: "property",
+            components: ["Box", "secret"],
+            declaration: "var secret: Int { get }",
+            location: "file:///box/Sources/Box/Box.swift",
+            line: 3,
+            signature: "varsecret:Int{get}",
+            spi: spi
+        )
+    }
+
+    @Test func `the SPI group is read from the declaration's attribute, or from the extension around it`() {
+        #expect(Surface.group(at: 3, in: Self.source) == "Internals")
+        #expect(Surface.group(at: 5, in: Self.source) == "Installation")
+        #expect(Surface.group(at: 8, in: Self.source) == "Reporting")
+        #expect(Surface.group(at: 1, in: Self.source).isEmpty)
+        let groups = Surface.groups(of: [Self.graph([Self.box, Self.secret()])]) { $0 == "/box/Sources/Box/Box.swift" ? Self.source : nil }
+        #expect(groups == ["s:3BoxAAV6secretSivp": "Internals"])
+    }
+
+    @Test func `an SPI declaration the fork lacks is a gap of the SPI kind, with its group; one the fork has is none`() {
+        let upstream = [Self.graph([Self.box, Self.secret()])]
+        let sides = (upstream: Surface.Side(groups: ["s:3BoxAAV6secretSivp": "Internals"]), fork: Surface.Side())
+        #expect(
+            Surface.gaps(upstream: upstream, fork: [Self.graph([Self.box])], sides: sides) == [
+                .init(
+                    kind: .spi,
+                    module: "Box",
+                    symbol: "Box.secret",
+                    upstream: "var secret: Int { get }",
+                    message: "the fork declares no property Box.secret (SPI Internals)",
+                    group: "Internals"
+                )
+            ]
+        )
+        #expect(Surface.gaps(upstream: upstream, fork: upstream, sides: sides).isEmpty)
+        let exposed = Surface.gaps(upstream: upstream, fork: [Self.graph([Self.box, Self.secret(spi: false)])], sides: sides)
+        #expect(exposed.map(\.kind) == [.spi])
+        #expect(exposed.map(\.message) == ["it is not SPI, upstream is"])
+    }
+
+    @Test func `a README item of the SPI kind lists an SPI gap`() {
+        let accepted = Rule.Fork.Accepted(readme: "## What differs from upstream\n\n- spi `Box.secret`: not needed\n")
+        let gap = Surface.Gap(kind: .spi, module: "Box", symbol: "Box.secret", message: "", group: "Internals")
+        let review = accepted.review([gap])
+        #expect(review.accepted == [gap])
+        #expect(review.stale.isEmpty)
+    }
+}
+
+extension `Rule.Fork.Surface Tests` {
+    @Test func `the SPI part of a graph is the SPI symbols the side declares and their relationships`() {
+        let member = Symbol.Relationship(kind: "memberOf", source: "s:3BoxAAV6secretSivp", target: "s:3BoxAAV")
+        let elsewhere = Symbol(
+            identifier: "s:5Other6HiddenV",
+            kind: "struct",
+            components: ["Hidden"],
+            declaration: "struct Hidden",
+            location: "file:///box/.build/checkouts/other/Sources/Other/Hidden.swift",
+            spi: true
+        )
+        let graphs = [Self.graph([Self.box, Self.secret(), elsewhere], [member, Self.sendable])]
+        let part = Surface.spi(of: graphs, on: Surface.Side(roots: ["/box"]))
+        #expect(part.map(\.symbols) == [[Self.secret()]])
+        #expect(part.map(\.relationships) == [[member]])
+        #expect(Surface.spi(of: [Self.graph([Self.box])], on: Surface.Side(roots: ["/box"])).isEmpty)
+    }
+}

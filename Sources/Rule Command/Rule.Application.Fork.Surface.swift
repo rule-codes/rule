@@ -53,8 +53,13 @@ extension Rule.Application.Fork.Surface {
                 `nonisolated(nonsending)` is compared as what its package's default makes it: the default is \
                 read from `Package.swift` as a whole (`NonisolatedNonsendingByDefault`), a member of an actor or \
                 of a type with a global actor is not told apart, and where a re-exported function runs is not compared, \
-                since its own package's comparison judges it. A declaration marked `@_spi`, the version that \
-                introduces a symbol and an attribute the graph does not print are not compared. The gaps are \
+                since its own package's comparison judges it. A declaration marked `@_spi` is compared too: \
+                the dump leaves it out, so `swift symbolgraph-extract -include-spi-symbols` writes the SPI of each module \
+                the build makes importable, and the SPI symbols a package declares are added. An upstream SPI \
+                declaration the fork lacks, declares otherwise or without a relationship is a gap of its own \
+                kind (spi), named with its SPI group, read from the `@_spi` attribute in the source; SPI is API \
+                that the upstream's other packages use. The version that introduces a symbol and an attribute \
+                the graph does not print are not compared. The gaps are \
                 written as JSON Lines to --output (default: surface.jsonl in the first fork's work directory). \
                 Each fork gets one line: its counts, or why it was not compared, with the first compiler error \
                 when a build failed; the other forks are still compared. The fork's README lists its accepted \
@@ -62,7 +67,7 @@ extension Rule.Application.Fork.Surface {
                 kind and the symbol in code, with or without its module: "- missing `Box.value`: reason". A \
                 gap that an item lists is written with `listed`; an item of these kinds without a gap is a \
                 finding of kind `listed`; an item of no gap kind is written as `unchecked`. The exit status is 0 \
-                when every gap that is missing, different or relationship is listed and every listed item has a \
+                when every gap that is missing, different, relationship or spi is listed and every listed item has a \
                 gap, 1 otherwise, 2 when a fork could not be compared.
                 """
         )
@@ -147,14 +152,16 @@ extension Rule.Application.Fork.Surface {
                 }
             }
         }
-        let theirs = try await graphs(of: clone, named: "upstream", logs: logs)
-        let ours = try await graphs(of: package, named: "fork", logs: logs)
-        let sides = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+        var sides = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
             (
                 upstream: Rule::Rule.Fork.Surface.Side(nonsending: try Self.nonsending(clone), roots: [clone]),
                 fork: Rule::Rule.Fork.Surface.Side(nonsending: try Self.nonsending(package), roots: [package, checkout])
             )
         }
+        let theirs = try await graphs(of: clone, named: "upstream", side: sides.upstream, logs: logs)
+        let ours = try await graphs(of: package, named: "fork", side: sides.fork, logs: logs)
+        sides.upstream.groups = Rule::Rule.Fork.Surface.groups(of: theirs, text: Self.text)
+        sides.fork.groups = Rule::Rule.Fork.Surface.groups(of: ours, text: Self.text)
         let gaps = Rule::Rule.Fork.Surface.gaps(upstream: theirs, fork: ours, sides: sides)
         var counts: [Rule::Rule.Fork.Surface.Gap.Kind: Swift.Int] = [:]
         for gap in gaps { counts[gap.kind, default: 0] += 1 }
@@ -163,7 +170,7 @@ extension Rule.Application.Fork.Surface {
             "rule codes fork surface: \(subject.repository)@\(subject.revision.prefix(12)) against \(subject.upstream) "
                 + "\(subject.matches): \(symbols) upstream symbols, \(counts[.missing] ?? 0) missing, "
                 + "\(counts[.different] ?? 0) different, \(counts[.relationship] ?? 0) relationships missing, "
-                + "\(counts[.added] ?? 0) added"
+                + "\(counts[.added] ?? 0) added, \(counts[.spi] ?? 0) SPI"
         )
         let accepted = Rule.Application.Fork.accepted(of: checkout)
         let review = accepted.review(gaps)
@@ -180,6 +187,64 @@ extension Rule.Application.Fork.Surface {
     static func nonsending(_ directory: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
         try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(directory)/Package.swift"))
             .contains("enableUpcomingFeature(\"NonisolatedNonsendingByDefault\")")
+    }
+
+    static func text(_ path: Swift.String) -> Swift.String? {
+        try? Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(path))
+    }
+
+    static let extract = ["symbolgraph-extract", "-include-spi-symbols", "-minimum-access-level", "public", "-skip-synthesized-members"]
+
+    static func products(of directory: Swift.String) -> [Swift.String] {
+        let products = "\(directory)/.build/out/Products"
+        if let entries = try? Rule.Application.Sweep.Graph.entries(of: products) {
+            return entries.filter { $0.hasPrefix("Debug") }.sorted().map { "\(products)/\($0)" }
+        }
+        return ["\(directory)/.build/debug/Modules", "\(directory)/.build/debug"]
+    }
+
+    static func clang(of directory: Swift.String) -> [Swift.String] {
+        func entries(_ path: Swift.String) -> [Swift.String] {
+            ((try? Rule.Application.Sweep.Graph.entries(of: path)) ?? []).sorted().map { "\(path)/\($0)" }
+        }
+        var maps: [Swift.String] = []
+        let packages = [directory] + entries("\(directory)/.build/checkouts")
+        for target in packages.flatMap({ entries("\($0)/Sources") }) {
+            maps += entries("\(target)/include").filter { $0.hasSuffix("/module.modulemap") }
+        }
+        let includes = maps.map { Swift.String($0.dropLast("/module.modulemap".count)) }
+        for generated in entries("\(directory)/.build/out/Intermediates.noindex") where generated.contains("/GeneratedModuleMaps") {
+            maps += entries(generated).filter { $0.hasSuffix(".modulemap") }
+        }
+        return maps.flatMap { ["-Xcc", "-fmodule-map-file=\($0)"] } + includes.flatMap { ["-Xcc", "-I\($0)"] }
+    }
+
+    private func graphs(
+        of directory: Swift.String,
+        named name: Swift.String,
+        side: Rule::Rule.Fork.Surface.Side,
+        logs: Swift.String
+    ) async throws(Rule::Rule.Error) -> [Compiler.Symbol.Graph] {
+        let dumped = try await graphs(of: directory, named: name, logs: logs)
+        let written = "\(logs)/\(name)-spi"
+        try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in try Rule.Application.Compose.make(written) }
+        let products = Self.products(of: directory)
+        let includes = products.flatMap { ["-I", $0] } + Self.clang(of: directory)
+        let importable = Swift.Set(products.flatMap { (try? Rule.Application.Sweep.Graph.entries(of: $0)) ?? [] })
+        for module in Swift.Set(dumped.map(\.module)).sorted() where importable.contains("\(module).swiftmodule") {
+            let log = "\(logs)/\(name)-spi-\(module).log"
+            let run = try await Rule.Application.Compose().swift(
+                Self.extract + ["-module-name", module, "-output-dir", written] + includes,
+                in: File.Directory(try Rule.Application.Compose.path(directory)),
+                log: log,
+                timeout: .seconds(600)
+            )
+            guard case .exited(code: 0) = run.status else {
+                let cause = Rule::Rule.Fork.Surface.cause(in: run.text)
+                throw .process("the compiler wrote no SPI symbol graph of the \(name)'s \(module)\(cause.isEmpty ? "" : " (\(cause))"); see \(log)")
+            }
+        }
+        return dumped + Rule::Rule.Fork.Surface.spi(of: try await Self.read(written), on: side)
     }
 
     private func graphs(
@@ -202,8 +267,11 @@ extension Rule.Application.Fork.Surface {
         guard let line = run.text.split(separator: "\n").last(where: { $0.hasPrefix(marker) }) else {
             throw .process("the output of the \(name)'s dump names no directory; see \(log)")
         }
-        let written = Swift.String(line.dropFirst(marker.count))
-        return try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+        return try await Self.read(Swift.String(line.dropFirst(marker.count)))
+    }
+
+    static func read(_ written: Swift.String) async throws(Rule::Rule.Error) -> [Compiler.Symbol.Graph] {
+        try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
             var graphs: [Compiler.Symbol.Graph] = []
             for entry in try Rule.Application.Sweep.Graph.entries(of: written).sorted() where entry.hasSuffix(".symbols.json") {
                 let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(written)/\(entry)"))
