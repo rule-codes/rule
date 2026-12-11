@@ -20,6 +20,7 @@ extension Rule.Application.Sweep.Package {
         let tool: Rule.Application.Compose
         var results: [JSON] = []
         var mirrors: Swift.String = ""
+        var linking: [Swift.String] = []
 
         init(_ command: Rule.Application.Sweep.Package) throws(Rule::Rule.Error) {
             self.command = command
@@ -85,10 +86,9 @@ extension Rule.Application.Sweep.Package.Run {
 
         default:
             let toolset = "\(work)/embedded-toolset.json"
-            try Rule.Application.Compose.write(
-                #"{"schemaVersion": "1.0", "swiftCompiler": {"extraCLIOptions": ["-enable-experimental-feature", "Embedded"]}}"# + "\n",
-                at: toolset
-            )
+            let options: JSON = .array((["-enable-experimental-feature", "Embedded"] + linking).map(JSON.string))
+            let settings: JSON = .object([("schemaVersion", .string("1.0")), ("swiftCompiler", .object([("extraCLIOptions", options)]))])
+            try Rule.Application.Compose.write(settings.serialize() + "\n", at: toolset)
             let dump = try await tool.swift(["package", "dump-package"] + scratch, in: directory, log: "\(logs)/\(name).dump.log", timeout: .seconds(600))
             guard dump.status == .exited(code: 0) else {
                 judge(name, step: "dump-package", run: dump, since: t0)
@@ -299,6 +299,16 @@ extension Rule.Application.Sweep.Package.Run {
         let swift = version.text.split(separator: "\n").first { $0.lowercased().contains("swift version") }.map(Swift.String.init) ?? ""
         let toolchain: JSON = .object([("part", .string(plan.id)), ("swift", .string(swift)), ("image", .string(command.image))])
         try Rule.Application.Compose.write(toolchain.serialize() + "\n", at: "\(work)/toolchain-\(plan.id).json")
+        if command.platform == "embedded" {
+            let target = try await tool.swift(["-print-target-info"], in: File.Directory(try Rule.Application.Compose.path(work)), log: "\(logs)/target.json")
+            var info: JSON = .null
+            do { info = try JSON.parse(Swift.String(target.text.drop { $0 != "{" })) } catch {}
+            linking = Rule::Rule.Sweep.Embedded.linking(info: info) { path in
+                var found = false
+                do { found = File.System.Stat.exists(at: try Rule.Application.Compose.path(path)) } catch {}
+                return found
+            }
+        }
         let failed = await Rule.Application.Sweep.fetch(plan.members, heads: heads, into: fleet)
         let unfetched = Swift.Dictionary(failed.map { ($0.name, $0.error) }, uniquingKeysWith: { first, _ in first })
         let fetched = plan.members.filter { unfetched[$0] == nil }

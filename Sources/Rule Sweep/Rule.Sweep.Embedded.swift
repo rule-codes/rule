@@ -54,6 +54,16 @@ extension Rule.Sweep.Embedded {
         }
     }
 
+    public static func linking(info: JSON, exists: (Swift.String) -> Swift.Bool) -> [Swift.String] {
+        let resource = Swift.String(info["paths"]["runtimeResourcePath"])
+        let triple = Swift.String(info["target"]["triple"])
+        guard !resource.isEmpty, !triple.isEmpty else { return [] }
+        let directory = "\(resource)/embedded/\(triple)"
+        let libraries = ["swiftEmbeddedPlatformMultiThreadedPOSIX", "swiftEmbeddedPlatformPOSIX"].filter { exists("\(directory)/lib\($0).a") }
+        guard !libraries.isEmpty else { return [] }
+        return ["-L", directory] + libraries.map { "-l\($0)" }
+    }
+
     public static func program(_ name: Swift.String) -> Swift.Bool {
         name == "Embedded Tests" || name.hasSuffix(" Embedded Tests")
     }

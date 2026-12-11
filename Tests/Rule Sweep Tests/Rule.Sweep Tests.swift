@@ -98,6 +98,15 @@ import Testing
         #expect(Rule.Sweep.Embedded.targets(of: dump) == ["Core", "Core Embedded Tests Support"])
     }
 
+    @Test func `Embedded links the platform libraries of POSIX where the toolchain has them, and nothing where it has none`() throws {
+        let info = try JSON.parse(#"{"target": {"triple": "x86_64-unknown-linux-gnu"}, "paths": {"runtimeResourcePath": "/t/usr/lib/swift"}}"#)
+        let directory = "/t/usr/lib/swift/embedded/x86_64-unknown-linux-gnu"
+        let both = Rule.Sweep.Embedded.linking(info: info) { $0.hasPrefix(directory) }
+        #expect(both == ["-L", directory, "-lswiftEmbeddedPlatformMultiThreadedPOSIX", "-lswiftEmbeddedPlatformPOSIX"])
+        #expect(Rule.Sweep.Embedded.linking(info: info) { _ in false }.isEmpty)
+        #expect(Rule.Sweep.Embedded.linking(info: .null) { _ in true }.isEmpty)
+    }
+
     @Test func `the lint counts errors and warnings by tool, notes apart, and rules with their severity`() throws {
         let report = try JSON.parse(
             #"""
