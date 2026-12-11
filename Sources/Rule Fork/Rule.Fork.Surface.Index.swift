@@ -9,6 +9,7 @@ extension Rule.Fork.Surface {
         var relationships: [Compiler.Symbol.Relationship] = []
         var related: Swift.Set<Compiler.Symbol.Relationship> = []
         var fallbacks: [Swift.String: Swift.String] = [:]
+        var parents: [Swift.String: Swift.String] = [:]
 
         init(_ graphs: [Compiler.Symbol.Graph]) {
             for graph in graphs {
@@ -17,6 +18,7 @@ extension Rule.Fork.Surface {
                 }
                 for relationship in graph.relationships where !relationship.source.contains("::SYNTHESIZED::") {
                     if !relationship.fallback.isEmpty { fallbacks[relationship.target] = relationship.fallback }
+                    if relationship.kind == "memberOf" { parents[relationship.source] = relationship.target }
                     let plain = Compiler.Symbol.Relationship(
                         kind: relationship.kind,
                         source: relationship.source,
@@ -35,6 +37,11 @@ extension Rule.Fork.Surface {
 }
 
 extension Rule.Fork.Surface.Index {
+    func requirements(of symbol: Compiler.Symbol) -> [Swift.String] {
+        guard let parent = parents[symbol.identifier], let type = symbols[parent]?.symbol else { return symbol.requirements }
+        return symbol.requirements.filter { !type.constraints.contains($0) }
+    }
+
     func name(_ identifier: Swift.String) -> Swift.String {
         symbols[identifier]?.symbol.name ?? fallbacks[identifier] ?? identifier
     }

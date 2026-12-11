@@ -19,7 +19,7 @@ extension Rule.Fork.Surface {
         for entry in theirs.entries {
             let symbol = entry.symbol
             if let found = ours.symbols[symbol.identifier] {
-                let differences = Self.differences(upstream: symbol, fork: found.symbol, sides: sides)
+                let differences = Self.differences(upstream: symbol, fork: found.symbol, indices: (theirs, ours), sides: sides)
                 guard !differences.isEmpty else { continue }
                 gaps.append(
                     Gap(
@@ -53,7 +53,7 @@ extension Rule.Fork.Surface {
                 continue
             }
             matched.insert(near.symbol.identifier)
-            var differences = Self.differences(upstream: symbol, fork: near.symbol, sides: sides)
+            var differences = Self.differences(upstream: symbol, fork: near.symbol, indices: (theirs, ours), sides: sides)
             if near.module != entry.module {
                 differences.insert("the module is \(near.module), upstream \(entry.module)", at: 0)
             }
@@ -112,6 +112,7 @@ extension Rule.Fork.Surface {
     static func differences(
         upstream: Compiler.Symbol,
         fork: Compiler.Symbol,
+        indices: (upstream: Index, fork: Index),
         sides: (upstream: Side, fork: Side)
     ) -> [Swift.String] {
         var differences: [Swift.String] = []
@@ -121,11 +122,10 @@ extension Rule.Fork.Surface {
         if Self.meaning(of: upstream, on: sides.upstream) != Self.meaning(of: fork, on: sides.fork) {
             differences.append("the declaration differs")
         }
-        if upstream.requirements != fork.requirements {
-            differences.append(
-                "its extension requires \(Self.shown(fork.requirements.joined(separator: ", "))), "
-                    + "upstream \(Self.shown(upstream.requirements.joined(separator: ", ")))"
-            )
+        let requirements = (upstream: indices.upstream.requirements(of: upstream), fork: indices.fork.requirements(of: fork))
+        if Swift.Set(requirements.upstream) != Swift.Set(requirements.fork) {
+            let shown = (upstream: requirements.upstream.joined(separator: ", "), fork: requirements.fork.joined(separator: ", "))
+            differences.append("its extension requires \(Self.shown(shown.fork)), upstream \(Self.shown(shown.upstream))")
         }
         let (theirs, ours) = (Self.lasting(upstream.availability), Self.lasting(fork.availability))
         if theirs != ours {
@@ -159,5 +159,45 @@ extension Rule.Fork.Surface {
 
     static func shown(_ text: Swift.String) -> Swift.String {
         text.isEmpty ? "nothing" : text
+    }
+}
+
+extension Rule.Fork.Surface {
+    public static func line(unmeasured checkout: Swift.String, reason: Swift.String) -> Swift.String {
+        "rule codes fork surface: \(checkout): not compared: \(reason)"
+    }
+
+    public static func cause(in output: Swift.String) -> Swift.String {
+        let lines = output.split(whereSeparator: \.isNewline).map { Self.plain(Swift.String($0)) }
+        let errors = lines.filter { $0.contains("error: ") }
+        let diagnostic = errors.first { line in
+            guard let range = line.firstRange(of: ": error: ") else { return false }
+            let place = line[..<range.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
+            return place.count >= 3 && place.suffix(2).allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
+        }
+        return Swift.String((diagnostic ?? errors.first ?? "").trimmingPrefix(while: \.isWhitespace))
+    }
+
+    static func plain(_ text: Swift.String) -> Swift.String {
+        var bytes: [Swift.UInt8] = []
+        var iterator = text.utf8.makeIterator()
+        while let byte = iterator.next() {
+            guard byte == 0x1B else {
+                bytes.append(byte)
+                continue
+            }
+            switch iterator.next() {
+            case 0x5B:
+                while let next = iterator.next(), !(0x40...0x7E).contains(next) {}
+
+            case 0x5D:
+                var previous: Swift.UInt8 = 0
+                while let next = iterator.next(), next != 0x07, !(previous == 0x1B && next == 0x5C) { previous = next }
+
+            default:
+                break
+            }
+        }
+        return Swift.String(decoding: bytes, as: Swift.UTF8.self)
     }
 }

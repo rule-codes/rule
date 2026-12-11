@@ -47,15 +47,17 @@ extension Rule.Application.Fork.Surface {
                 declares with another access, declaration or extension requirement, in another module, or \
                 deprecated, obsoleted, unavailable or renamed otherwise (different); an upstream conformance, inheritance or default implementation the fork \
                 lacks (relationship); or a symbol or relationship only the fork has (added). A stored `var` \
-                equals a property to get and set. An `async` function without `@concurrent` or \
+                equals a property to get and set. An extension's requirement that its type declares \
+                itself is no requirement, so a member moved from the type into an extension is the same. An `async` function without `@concurrent` or \
                 `nonisolated(nonsending)` is compared as what its package's default makes it: the default is \
                 read from `Package.swift` as a whole (`NonisolatedNonsendingByDefault`), a member of an actor or \
                 of a type with a global actor is not told apart, and where a re-exported function runs is not compared, \
                 since its own package's comparison judges it. A declaration marked `@_spi`, the version that \
                 introduces a symbol and an attribute the graph does not print are not compared. The gaps are \
                 written as JSON Lines to --output (default: surface.jsonl in the first fork's work directory). \
-                The exit status is 0 when no gap is missing, different or relationship, 1 when one is, 2 when \
-                the comparison could not run.
+                Each fork gets one line: its counts, or why it was not compared, with the first compiler error \
+                when a build failed; the other forks are still compared. The exit status is 0 when no gap is \
+                missing, different or relationship, 1 when one is, 2 when a fork could not be compared.
                 """
         )
     }
@@ -91,25 +93,26 @@ extension Rule.Application.Fork.Surface {
     }
 
     public mutating func run() async throws(Rule::Rule.Error) {
-        let code: Swift.Int32
-        do throws(Rule::Rule.Error) {
-            var lines = ""
-            var file = output
-            var failed = false
-            for directory in directories.isEmpty ? ["."] : directories {
+        var lines = ""
+        var file = output
+        var written = false
+        var failed = false
+        var unmeasured = false
+        for directory in directories.isEmpty ? ["."] : directories {
+            do throws(Rule::Rule.Error) {
                 let checked = try await check(directory)
                 lines += checked.lines
                 if checked.failed { failed = true }
                 if file.isEmpty { file = "\(checked.work)/surface.jsonl" }
                 try Rule.Application.Compose.write(lines, at: file)
+                written = true
+            } catch {
+                print(Rule::Rule.Fork.Surface.line(unmeasured: directory, reason: "\(error)"))
+                unmeasured = true
             }
-            print("rule codes fork surface: the gaps are in \(file)")
-            code = failed ? 1 : 0
-        } catch {
-            Console.Output.error("rule codes fork surface: \(error)\n")
-            code = 2
         }
-        Process.Exit.normal(code)
+        if written { print("rule codes fork surface: the gaps are in \(file)") }
+        Process.Exit.normal(unmeasured ? 2 : failed ? 1 : 0)
     }
 }
 
@@ -178,7 +181,8 @@ extension Rule.Application.Fork.Surface {
             timeout: .seconds(3600)
         )
         guard case .exited(code: 0) = run.status else {
-            throw .process("the compiler wrote no symbol graphs of the \(name); see \(log)")
+            let cause = Rule::Rule.Fork.Surface.cause(in: run.text)
+            throw .process("the compiler wrote no symbol graphs of the \(name)\(cause.isEmpty ? "" : " (\(cause))"); see \(log)")
         }
         let marker = "Files written to "
         guard let line = run.text.split(separator: "\n").last(where: { $0.hasPrefix(marker) }) else {

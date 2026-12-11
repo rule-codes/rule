@@ -138,4 +138,55 @@ import Testing
         let frozen = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "@frozen struct Box", signature: "@frozenstructBox")
         #expect(Surface.gaps(upstream: [Self.graph([Self.box])], fork: [Self.graph([frozen])]).isEmpty)
     }
+
+    @Test func `an extension's requirement that its type declares itself is no difference`() {
+        let generic = Symbol(
+            identifier: "s:3BoxAAV",
+            kind: "class",
+            components: ["Box"],
+            declaration: "class Box<Time> where Time : Strideable",
+            constraints: ["Time: Strideable"]
+        )
+        let member = Symbol.Relationship(kind: "memberOf", source: "s:3BoxAAV5valueSivp", target: "s:3BoxAAV")
+        func value(_ requirements: [Swift.String]) -> Symbol {
+            Symbol(
+                identifier: "s:3BoxAAV5valueSivp",
+                kind: "property",
+                components: ["Box", "value"],
+                declaration: "var value: Int",
+                requirements: requirements
+            )
+        }
+        let inside = [Self.graph([generic, value([])], [member])]
+        let moved = [Self.graph([generic, value(["Time: Strideable"])], [member])]
+        let narrowed = [Self.graph([generic, value(["Time: Strideable", "Time: Sendable"])], [member])]
+        #expect(Surface.gaps(upstream: inside, fork: moved).isEmpty)
+        #expect(Surface.gaps(upstream: moved, fork: inside).isEmpty)
+        #expect(Surface.gaps(upstream: inside, fork: narrowed).map(\.message) == ["its extension requires Time: Sendable, upstream nothing"])
+    }
+}
+
+extension `Rule.Fork.Surface Tests` {
+    @Test func `a failed build's cause is its first compiler diagnostic, without terminal colours`() {
+        let output = """
+            Fetching https://github.com/rule-codes/error from cache
+            error: SwiftCompile normal x86_64 /f/Sources/A/Default Reporter.swift failed with a nonzero exit code.
+            /f/Sources/A/Default Reporter.swift:1:8: \u{1B}[1;31merror: \u{1B}[1;39mpublic import of 'Foundation' was not used\u{1B}[0;0m \
+            [#\u{1B}]8;;https://docs.swift.org/x\u{1B}\\UnusedImportAccess\u{1B}]8;;\u{1B}\\]
+            error: Build failed
+            """
+        #expect(
+            Surface.cause(in: output)
+                == "/f/Sources/A/Default Reporter.swift:1:8: error: public import of 'Foundation' was not used [#UnusedImportAccess]"
+        )
+        #expect(Surface.cause(in: "error: fatalError\n") == "error: fatalError")
+        #expect(Surface.cause(in: "Build complete!\n").isEmpty)
+    }
+
+    @Test func `a fork that cannot be compared still gets a line that says why`() {
+        #expect(
+            Surface.line(unmeasured: ".", reason: "the compiler wrote no symbol graphs of the fork")
+                == "rule codes fork surface: .: not compared: the compiler wrote no symbol graphs of the fork"
+        )
+    }
 }
