@@ -428,4 +428,59 @@ struct `Rule.Readme Tests` {
         #expect(again == readme)
         #expect(Rule.Readme.unstated(in: readme, laws: laws).isEmpty)
     }
+
+    @Test
+    func `metadata gives plain, quoted and folded values and skips comments`() {
+        let metadata = Rule.Readme.Metadata(
+            yaml: """
+                # What the repository states of itself.
+                description: >
+                  Use this package when you
+                  keep a ledger.
+
+                class: 'leaf'
+                title: "a \\"quoted\\" name" # a comment
+                plain: words # a comment
+                """
+        )
+        #expect(metadata.description == "Use this package when you keep a ledger.")
+        #expect(metadata.kind == "leaf")
+        #expect(metadata.values["title"] == "a \"quoted\" name")
+        #expect(metadata.values["plain"] == "words")
+    }
+
+    @Test
+    func `a repository rule.codes does not hold gets its description, class and protocols from its checkout`() {
+        let manifest = Rule.Readme.Manifest(Self.manifest)
+        let metadata = Rule.Readme.Metadata(
+            yaml: """
+                description: Use this package when you read or write Internet timestamps.
+                class: standard
+                """
+        )
+        let row = metadata.row(repository: "private-owner/ledger", manifest: manifest)
+        #expect(row.visibility == "private")
+        #expect(row.owner == "private-owner")
+        #expect(row.platforms == manifest.platforms)
+        let interface = Rule.Readme.Interface(
+            sha: "",
+            modules: [
+                .init(
+                    name: "IETF_RFC_3339",
+                    symbols: [
+                        .init(kind: "struct", name: "IETF.RFC.3339.DateTime"),
+                        .init(kind: "protocol", name: "IETF.RFC.3339.Clock"),
+                    ]
+                )
+            ]
+        )
+        let laws = Rule.Readme.Laws(sources: [])
+        let readme = Rule.Readme.render(repository: row.repository, row: row, manifest: manifest, interface: interface, laws: laws)
+        #expect(readme.contains("\nUse this package when you read or write Internet timestamps.\n"))
+        #expect(readme.contains("\nClass: standard.\n"))
+        #expect(readme.contains("- `IETF.RFC.3339.Clock` (protocol)"))
+        let findings = Rule.Readme.findings(existing: readme, generated: readme, interface: interface, laws: laws)
+        #expect(findings == [.unlawful(protocol: "IETF.RFC.3339.Clock")])
+        #expect(Rule.Readme.state(of: [], measured: true) == "green")
+    }
 }

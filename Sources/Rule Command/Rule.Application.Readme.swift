@@ -1,9 +1,12 @@
 public import Command
+import Compiler
+import Compiler_Symbol_Graph
 import Console
 import File_System
 import JSON
 import Process
 public import Rule
+import Rule_Counted
 import Rule_Readme
 
 extension Rule.Application {
@@ -11,6 +14,7 @@ extension Rule.Application {
         public var repository: Swift.String
         public var inventory: Swift.String
         public var interface: Swift.String
+        public var local: Swift.Bool
         public var check: Swift.Bool
         public var write: Swift.Bool
         public var json: Swift.Bool
@@ -19,6 +23,7 @@ extension Rule.Application {
             repository: Swift.String = "",
             inventory: Swift.String = "",
             interface: Swift.String = "",
+            local: Swift.Bool = false,
             check: Swift.Bool = false,
             write: Swift.Bool = false,
             json: Swift.Bool = false
@@ -26,6 +31,7 @@ extension Rule.Application {
             self.repository = repository
             self.inventory = inventory
             self.interface = interface
+            self.local = local
             self.check = check
             self.write = write
             self.json = json
@@ -51,7 +57,12 @@ extension Rule.Application.Readme {
                 functions, until a law function states it. --write writes the generated README to README.md, \
                 which it reads first; a shell redirect to README.md empties the file before it can be read, \
                 so its unstated bullets would be lost. A repository \
-                with no interface record gets no Interface section, and no protocol is judged. --check prints \
+                with no interface record gets no Interface section, and no protocol is judged. --local makes both \
+                from the checkout instead, for a repository rule.codes does not hold, such as a private one: the \
+                inventory statement from .github/metadata.yaml (its description and class lines) and the platforms \
+                of Package.swift, and the interface record from the symbol graphs `swift package \
+                dump-symbol-graph` writes for the library targets, as the sweep's interface check records them; \
+                it fetches nothing and sends nothing. --check prints \
                 README-GENERATED when README.md is not the generated text, README-PROTOCOL-LAW for a public \
                 protocol no law function takes a conformer of, and README-LAW-BULLET for a bullet of README.md's \
                 Laws section that no law function states. --check --json prints instead one JSON object, as \
@@ -85,6 +96,13 @@ extension Rule.Application.Readme {
                 help: .init(abstract: "A local copy of the interface record (default: fetched from rule.codes).")
             )
             Command::Command.Flag(
+                \.local,
+                name: .long(.literal("local")),
+                help: .init(
+                    abstract: "Make the inventory statement from .github/metadata.yaml and the interface record from a local build."
+                )
+            )
+            Command::Command.Flag(
                 \.check,
                 name: .long(.literal("check")),
                 help: .init(abstract: "Check README.md against the generated README and the laws.")
@@ -116,10 +134,19 @@ extension Rule.Application.Readme {
     private func outcome() async throws(Rule::Rule.Error) -> Swift.Int32 {
         guard repository.split(separator: "/").count == 2 else { throw .configuration("give --repository owner/name") }
         if write, check { throw .configuration("give --write or --check, not both") }
-        let row = try await Rule.Inventory.obtain(inventory)[repository]
-        let manifest = Rule::Rule.Readme.Manifest(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift")))
-        let record = try await Self.record(of: repository, at: interface)
-        let interface = try record.map { text throws(Rule::Rule.Error) in try Rule::Rule.Readme.Interface(json: text) }
+        if local, !inventory.isEmpty || !self.interface.isEmpty { throw .configuration("give --local or --inventory and --interface, not both") }
+        let package = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
+        let manifest = Rule::Rule.Readme.Manifest(package)
+        let row: Rule::Rule.Inventory.Row?
+        let interface: Rule::Rule.Readme.Interface?
+        if local {
+            row = try Self.metadata().row(repository: repository, manifest: manifest)
+            interface = try await Self.built(Rule::Rule.Counted.Manifest(package))
+        } else {
+            row = try await Rule.Inventory.obtain(inventory)[repository]
+            let record = try await Self.record(of: repository, at: self.interface)
+            interface = try record.map { text throws(Rule::Rule.Error) in try Rule::Rule.Readme.Interface(json: text) }
+        }
         var sources: [Swift.String] = []
         for directory in manifest.supports {
             for file in try Rule.Application.Allocations.swiftFiles(under: directory) {
@@ -172,6 +199,37 @@ extension Rule.Application.Readme {
             for finding in findings { print("\(repository)\t\(finding.code)\t\(finding.message)") }
         }
         return findings.isEmpty ? 0 : 1
+    }
+
+    private static func metadata() throws(Rule::Rule.Error) -> Rule::Rule.Readme.Metadata {
+        let path = try Rule.Application.Compose.path(Rule::Rule.Readme.Metadata.path)
+        guard File(path).stat.isFile else {
+            throw .configuration("--local reads \(Rule::Rule.Readme.Metadata.path), and the checkout has none")
+        }
+        return Rule::Rule.Readme.Metadata(yaml: try Rule.Application.Rename.text(at: path))
+    }
+
+    private static func built(_ manifest: Rule::Rule.Counted.Manifest) async throws(Rule::Rule.Error) -> Rule::Rule.Readme.Interface {
+        let root: Swift.String
+        do throws(File.System.Canonical.Error) {
+            root = "\(try File.System.Canonical.resolve("."))"
+        } catch {
+            throw .filesystem("cannot resolve the current directory: \(error)")
+        }
+        let graphs = try await Rule.Application.Unused.graphs(build: ".build")
+        var modules: [Swift.String: [Rule::Rule.Readme.Interface.Symbol]] = [:]
+        var seen: Swift.Set<Swift.String> = []
+        for library in manifest.libraries {
+            for graph in graphs {
+                for symbol in graph.declared(in: "\(root)/\(library.path)") where seen.insert(symbol.identifier).inserted {
+                    modules[graph.module, default: []].append(.init(kind: symbol.kind, name: symbol.name))
+                }
+            }
+        }
+        return Rule::Rule.Readme.Interface(
+            sha: "",
+            modules: modules.keys.sorted().map { .init(name: $0, symbols: modules[$0] ?? []) }
+        )
     }
 
     private static func record(of repository: Swift.String, at path: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
