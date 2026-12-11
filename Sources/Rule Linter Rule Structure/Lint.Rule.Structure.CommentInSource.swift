@@ -22,7 +22,7 @@ extension Lint.Rule {
                 id: "comment in source disclosure markers",
                 source: "// SAFETY: Allocated once.\n// and never freed.\n"
                     + "// WHEN TO REMOVE: When the compiler lands it.\n// REMOVE-WHEN: Fixed upstream.\n"
-                    + "// TRACKING: rule-codes/toolchain-issues#1\nstruct Value {}",
+                    + "// TRACKING: rule-codes/toolchain-issues#1\n// UNFROZEN: a registry that gains codes.\nstruct Value {}",
                 path: "Sources/Structure Core/Value.swift",
                 expectation: .clean
             ),
@@ -150,7 +150,8 @@ internal let structureCommentInSourceMessage: Swift::String =
     "[comment in source] [SOURCE-NO-COMMENTS]: sources carry no comments (`//`, "
     + "`///`, `/* */`, `/** */`); names, types and tests carry the meaning. Admitted: "
     + "the disclosure lines the skills require (`// SAFETY:`, `// TRACKING:`, "
-    + "`// WHEN TO REMOVE:`, `// REMOVE-WHEN:`, with their continuation lines), "
+    + "`// WHEN TO REMOVE:`, `// REMOVE-WHEN:`, and `// UNFROZEN:`, the reason a public "
+    + "type stays unfrozen that census reads, with their continuation lines), "
     + "`// swift-linter:` directives with their `// REASON:` line, and the "
     + "`// swift-format-ignore` and `// swiftlint:` directives the source gate's "
     + "other engines read, and in a counted call under Tests/Allocations the "
@@ -268,7 +269,7 @@ internal final class StructureCommentInSourceRewriter: SyntaxRewriter {
 }
 
 internal let structureCommentInSourceMarkers: [Swift::String] = [
-    "SAFETY:", "TRACKING:", "WHEN TO REMOVE:", "REMOVE-WHEN:",
+    "SAFETY:", "TRACKING:", "WHEN TO REMOVE:", "REMOVE-WHEN:", "UNFROZEN:",
 ]
 
 internal let structureCommentInSourceDirectivePrefixes: [Swift::String] = [

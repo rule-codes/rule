@@ -64,7 +64,6 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "exported import",
     "comment in source",
     "empty source file",
-    "unfrozen public type",
     "unsafe pointer in public signature",
     "fatal error outside tests",
     "task sleep",

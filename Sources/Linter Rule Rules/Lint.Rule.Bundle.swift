@@ -100,7 +100,6 @@ extension Lint.Rule.Bundle {
             .enable(.`exported import`),
             .enable(.`comment in source`),
             .enable(.`empty source file`),
-            .enable(.`unfrozen public type`),
             .enable(.`unsafe pointer in public signature`),
             .enable(.`raw html tag element`),
             .enable(.`fatal error outside tests`),
