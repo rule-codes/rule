@@ -89,7 +89,7 @@ extension Rule.Application.Sweep.Reports {
             try Rule.Application.Compose.make(folder)
         }
         let rule = rule.isEmpty ? (CommandLine.arguments.first ?? "rule") : rule
-        let census = census.isEmpty ? "" : try Rule.Application.Sweep.Part.absolute(self.census)
+        let census = census.isEmpty ? "" : try Rule.Application.Conformances.absolute(self.census)
         let files = (
             interface: "\(work)/interface-\(shard).jsonl",
             coverage: "\(work)/coverage-\(shard).jsonl",
