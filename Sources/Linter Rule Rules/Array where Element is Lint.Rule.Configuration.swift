@@ -8,8 +8,12 @@ internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Platform
 
 extension Array where Element == Lint.Rule.Configuration {
-    public func located(in repository: Rule.Repository.Coordinate?, public published: Swift.Bool = true) -> Self {
-        let located: [Lint.Rule.ID: Lint.Rule] = [
+    public func located(
+        in repository: Rule.Repository.Coordinate?,
+        public published: Swift.Bool = true,
+        fork: Swift.Bool = false
+    ) -> Self {
+        var located: [Lint.Rule.ID: Lint.Rule] = [
             Lint.Rule.`agpl license`.id: .`agpl license`(public: published),
             Lint.Rule.`commercial license`.id: .`commercial license`(public: published),
             Lint.Rule.`libc import in composition`.id: .`libc import in composition`(in: repository),
@@ -25,6 +29,9 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`split then pick`.id: .`split then pick`(in: repository),
             Lint.Rule.`actor call in loop`.id: .`actor call in loop`(in: repository),
         ]
+        if fork {
+            located[Lint.Rule.`package policy revision 1`.id] = .`package policy revision 1`(fork: true)
+        }
         let claimed: Swift.Set<Lint.Rule.ID> = [Lint.Rule.`path name grammar`.id]
         return map { configuration in
             if let repository, claimed.contains(configuration.rule.id) {

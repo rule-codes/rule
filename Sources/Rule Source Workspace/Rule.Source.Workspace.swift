@@ -9,7 +9,7 @@ internal import Rule_Source_Policy
 public import Source_Measurement
 
 extension Rule.Source {
-    public enum Workspace {}
+    @frozen public enum Workspace {}
 }
 
 extension Rule.Source.Workspace {
@@ -112,8 +112,11 @@ extension Rule.Source.Workspace {
             }
         }
         var candidates: Swift.Set<Swift.String> = ["Package.swift"]
+        let upstream = repository(of: identity).map { "\($0.owner)" == Rule::Rule.forks } ?? false
         for path in sources
-        where !packages.contains(where: { path.split(separator: "/").starts(with: $0) }) {
+        where !packages.contains(where: { path.split(separator: "/").starts(with: $0) })
+            && !(upstream && path.hasPrefix("Tests/"))
+        {
             candidates.insert(path)
         }
         let controls =

@@ -22,8 +22,10 @@ internal final class ManifestPackagePolicyInspection: SyntaxVisitor {
     private var wrongApplePlatforms: Swift::Set<Swift::String> = []
     private var platformShapeUnhandled = false
     private let mentionsSwiftSettings: Swift::Bool
+    private let fork: Swift::Bool
 
-    internal init(_ tree: SourceFileSyntax) {
+    internal init(_ tree: SourceFileSyntax, fork: Swift::Bool = false) {
+        self.fork = fork
         self.sourceText = tree.description
         self.mentionsSwiftSettings = tree.tokens(viewMode: .sourceAccurate).contains { $0.text == "swiftSettings" }
         super.init(viewMode: .sourceAccurate)
@@ -80,7 +82,7 @@ internal final class ManifestPackagePolicyInspection: SyntaxVisitor {
             return .visitChildren
         }
         let name = member.declName.baseName.text
-        if ["target", "testTarget", "executableTarget"].contains(name),
+        if (fork ? ["target", "executableTarget"] : ["target", "testTarget", "executableTarget"]).contains(name),
             !isNestedInsideDependenciesArgument(Syntax(node))
         {
             ordinaryTargetCount += 1
@@ -91,7 +93,7 @@ internal final class ManifestPackagePolicyInspection: SyntaxVisitor {
     override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
         if node.pattern.trimmedDescription == "target",
             node.sequence.trimmedDescription == "package.targets",
-            node.whereClause.map({ Self.excludesOnlyNonSourceTargets($0.condition) }) ?? true,
+            node.whereClause.map({ Self.excludesOnlyNonSourceTargets($0.condition, tests: fork) }) ?? true,
             node.body.statements.contains(where: { Self.compact($0).hasPrefix("target.swiftSettings=") })
         {
             recognizedSettingsLoop = Self.compact(node.body)
@@ -167,7 +169,7 @@ internal final class ManifestPackagePolicyInspection: SyntaxVisitor {
 
     private static let nonSourceTargetTypes: Swift::Set<Swift::String> = ["system", "binary", "plugin", "macro"]
 
-    private static func excludesOnlyNonSourceTargets(_ condition: ExprSyntax) -> Swift::Bool {
+    private static func excludesOnlyNonSourceTargets(_ condition: ExprSyntax, tests: Swift::Bool) -> Swift::Bool {
         guard let negation = condition.as(PrefixOperatorExprSyntax.self),
             negation.operator.text == "!",
             let call = negation.expression.as(FunctionCallExprSyntax.self),
@@ -180,7 +182,8 @@ internal final class ManifestPackagePolicyInspection: SyntaxVisitor {
         let excluded = array.elements.compactMap {
             $0.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
         }
-        return excluded.count == array.elements.count && excluded.allSatisfy(nonSourceTargetTypes.contains)
+        return excluded.count == array.elements.count
+            && excluded.allSatisfy { nonSourceTargetTypes.contains($0) || (tests && $0 == "test") }
     }
 
     private static func compact(_ syntax: some SyntaxProtocol) -> Swift::String {

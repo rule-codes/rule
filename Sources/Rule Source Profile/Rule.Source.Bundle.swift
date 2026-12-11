@@ -27,7 +27,7 @@ extension Rule::Rule.Source.Bundle {
             .flatMap { GitHub.Repository.Slug($0) }
             .flatMap { Rule::Rule.Repository.Coordinate($0, kind: Rule::Rule.Kind(name: standing.kind)) }
         func located(_ bundle: Self) -> [Lint.Rule.Configuration] {
-            bundle.configurations.located(in: repository, public: standing.published)
+            bundle.configurations.located(in: repository, public: standing.published, fork: standing.kind == "fork")
         }
         return [
             "standards": located(.standards),

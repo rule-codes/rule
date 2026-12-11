@@ -4,8 +4,6 @@ public import Linter
 import Path
 
 extension Rule.Source.Measurement {
-    /// Converts an in-process `Lint.Run.Outcome` directly into a `Rule.Source.Measurement`
-    /// without subprocess execution or JSON serialization/parsing.
     public static func linter(
         engine: Rule::Rule.Source.Engine.ID,
         subject: Rule::Rule.Source.Subject,
@@ -52,6 +50,7 @@ extension Rule.Source.Measurement {
             switch obs.coverage {
             case .measured:
                 coverage = .measured
+
             case .unmeasured(let reason):
                 let mapped = mapReason(reason)
                 coverage = .unmeasured(mapped)
@@ -74,17 +73,22 @@ extension Rule.Source.Measurement {
                         switch edit {
                         case .rewrite(let path, let contents):
                             .rewrite(path: path.underlying, contents: contents)
+
                         case .create(let path, let contents):
                             .create(path: path.underlying, contents: contents)
+
                         case .move(let from, let to):
                             .move(from: from.underlying, to: to.underlying)
+
                         case .delete(let path):
                             .delete(path: path.underlying)
                         }
                     }
                 )
+
             case .unchanged:
                 disposition = .unchanged
+
             case .refused(let reason):
                 disposition = .refused(mapReason(reason))
             }
@@ -108,8 +112,10 @@ extension Rule.Source.Measurement {
                 switch evidence.disposition {
                 case .edits:
                     repair = .automatic
+
                 case .refused(let reason):
                     repair = .unavailable(reason)
+
                 case .unchanged:
                     repair = .unavailable(.init(code: "unchanged", detail: "no edits proposed"))
                 }
@@ -145,6 +151,7 @@ extension Rule.Source.Measurement {
                             detail: "expected \(expected), received \(control.actualFindings)"
                         )
                     ])
+
             case .unmeasured(let reason):
                 verdict = .unmeasured([mapReason(reason)])
             }
@@ -184,12 +191,16 @@ extension Rule.Source.Measurement {
         switch reason {
         case .missingSemanticContext:
             .init(code: "missing-semantic-context", detail: "missing semantic context")
+
         case .unsupportedSourceShape(let detail):
             .init(code: "unsupported-source-shape", detail: detail)
+
         case .repairUnavailable:
             .init(code: "repair-unavailable", detail: "repair unavailable")
+
         case .ambiguousRepair(let detail):
             .init(code: "ambiguous-repair", detail: detail)
+
         case .other(let code, let detail):
             .init(code: code, detail: detail)
         }
@@ -197,7 +208,6 @@ extension Rule.Source.Measurement {
 }
 
 extension Rule.Source.Engine.Driver {
-    /// Runs `Linter` in-process using the given baked bundles, avoiding subprocess spawning and JSON parsing.
     public static func linter(
         bundles: @escaping @Sendable ([Swift.String: Swift.String]) -> [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]],
         generated: @escaping @Sendable (Rule::Rule.Source.Subject) -> Swift.Set<Swift.String>
@@ -227,10 +237,12 @@ extension Rule.Source.Engine.Driver {
                     }
                     let selected = try lintProfile.select(from: baked)
                     let rootPath = try File.Path(subject.root)
+                    let listed = Swift.Set(subject.paths(of: .swift))
                     let outcome = try Lint.Run.run(
                         paths: [rootPath],
                         capturing: .all,
-                        configuration: Lint.Configuration { selected }
+                        configuration: Lint.Configuration { selected },
+                        including: { listed.contains($0.underlying) }
                     )
                     return Rule::Rule.Source.Measurement.linter(
                         engine: id,

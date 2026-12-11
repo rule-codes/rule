@@ -60,6 +60,21 @@ func `A working tree subject leaves out a tracked file that was removed`() throw
     #expect(subject.artifacts.map(\.path) == ["Package.swift"])
 }
 
+@Test
+func `A fork's subject leaves out its upstream's Tests directory`() throws {
+    let fixture = try sourcePackageFixture()
+    defer { try? Fixture.remove(fixture.root) }
+    try Fixture.createDirectory(Fixture.join(fixture.root, "Tests/ExampleTests"))
+    try Fixture.write("import XCTest\n", toURLPath: Fixture.join(fixture.root, "Tests/ExampleTests/ExampleTests.swift"))
+    let paths = ["Package.swift", "Sources/Example.swift", "Tests/ExampleTests/ExampleTests.swift"]
+
+    let fork = try Rule.Source.Workspace.subject(identity: "rule-forks/example@HEAD", root: fixture.root, paths: paths)
+    let library = try Rule.Source.Workspace.subject(identity: "rule-codes/example@HEAD", root: fixture.root, paths: paths)
+
+    #expect(fork.artifacts.map(\.path) == ["Package.swift", "Sources/Example.swift"])
+    #expect(library.artifacts.map(\.path) == paths)
+}
+
 private func sourcePackageFixture() throws(Fixture.Fault) -> (root: Swift.String, revision: Swift.String) {
     do {
         let rootName = Fixture.uniqueName()
