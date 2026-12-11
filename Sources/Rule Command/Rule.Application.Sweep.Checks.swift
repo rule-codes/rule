@@ -15,12 +15,23 @@ extension Rule.Application.Sweep {
         public var work: Swift.String
         public var rule: Swift.String
         public var hops: Swift.Bool
+        public var census: Swift.String
+        public var run: Swift.String
 
-        public init(shard: Swift.Int = 1, work: Swift.String = "work", rule: Swift.String = "", hops: Swift.Bool = false) {
+        public init(
+            shard: Swift.Int = 1,
+            work: Swift.String = "work",
+            rule: Swift.String = "",
+            hops: Swift.Bool = false,
+            census: Swift.String = "",
+            run: Swift.String = ""
+        ) {
             self.shard = shard
             self.work = work
             self.rule = rule
             self.hops = hops
+            self.census = census
+            self.run = run
         }
     }
 }
@@ -29,15 +40,17 @@ extension Rule.Application.Sweep.Checks {
     public static var configuration: Command::Command.Configuration {
         .init(
             name: "checks",
-            abstract: "Run the checks allocations, validate and readme of the repositories of one shard at the sweep's heads.",
+            abstract: "Run the checks allocations, validate and readme, and the report unused, of the repositories of one shard at the sweep's heads.",
             discussion: """
                 The work directory holds checks.json ({"shards": [[names]]}, which `rule codes sweep choose \
-                --checks` writes), or hops.json with --hops, and heads.json. Each repository of the shard is fetched into <work>/checkfleet, \
-                and two checks run in it: rule codes allocations --count --json, with one build directory for the \
-                whole shard at <work>/checkbuild, rule codes ci -- package validate, and rule codes readme --check \
-                --json. It writes one line for each repository to <work>/allocations-<shard>.jsonl, \
-                <work>/validate-<shard>.jsonl and <work>/readme-<shard>.jsonl, in the shape \
-                census record reads, and each check's output to <work>/checklogs. With --hops, on macOS, it runs the \
+                --checks` writes), or hops.json with --hops, heads.json and graph.json. Each repository of the shard is fetched into \
+                <work>/checkfleet, and these run in it: rule codes allocations --count --json, with one build directory for the \
+                whole shard at <work>/checkbuild, rule codes ci -- package validate, rule codes readme --check \
+                --json, and rule codes unused --json with the repository's dependents of graph.json fetched into \
+                <work>/userfleet. It writes one line for each repository to <work>/allocations-<shard>.jsonl, \
+                <work>/validate-<shard>.jsonl and <work>/readme-<shard>.jsonl, in the shape census record reads, \
+                <work>/unused-<shard>.jsonl, and each command's output to <work>/checklogs. With --census and --run, it \
+                also writes with census report what census post --kind unused sends, to <work>/reports/unused/<name>.json. With --hops, on macOS, it runs the \
                 hop count instead: swift build -c release, with one build directory for the whole shard at \
                 <work>/hopbuild, and rule codes hops --json, with one line for each repository to \
                 <work>/hops-<shard>.jsonl. The exit status is 0 when the lines are written, 2 when the work \
@@ -50,6 +63,13 @@ extension Rule.Application.Sweep.Checks {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.rule, name: .long(.literal("rule")), placeholder: "file", help: .init(abstract: "The rule program the checks run as (default: this program)."))
+            Command::Command.Option(
+                \.census,
+                name: .long(.literal("census")),
+                placeholder: "file",
+                help: .init(abstract: "The census program that writes the unused records; without it no record is written.")
+            )
+            Command::Command.Option(\.run, name: .long(.literal("run")), placeholder: "address", help: .init(abstract: "The address of the workflow run, for the records."))
             Command::Command.Flag(\.hops, name: .long(.literal("hops")), help: .init(abstract: "Run the hop count of each repository instead of the two checks."))
             Command::Command.Positional<Self, Swift.Int>(\.shard, name: "shard", placeholder: "shard", help: .init(abstract: "The shard, counted from 1."))
         }
@@ -83,6 +103,14 @@ extension Rule.Application.Sweep.Checks {
             try await count(names, heads: heads, keys: keys, fleet: fleet, logs: logs, build: "\(work)/hopbuild", rule: rule, file: "\(work)/hops-\(shard).jsonl")
             return
         }
+        let graph = try Rule.Application.Sweep.graph("\(work)/graph.json")
+        let users = "\(work)/userfleet"
+        let records = "\(work)/reports/unused"
+        try Rule.Application.Compose.make(users)
+        try Rule.Application.Compose.make(records)
+        let census = census.isEmpty ? "" : try Rule.Application.Conformances.absolute(self.census)
+        let unusedFile = "\(work)/unused-\(shard).jsonl"
+        var unused = ""
         let allocationsFile = "\(work)/allocations-\(shard).jsonl"
         let validateFile = "\(work)/validate-\(shard).jsonl"
         let readmeFile = "\(work)/readme-\(shard).jsonl"
@@ -100,9 +128,11 @@ extension Rule.Application.Sweep.Checks {
                 allocations += lines.allocations.serialize() + "\n"
                 validate += lines.validate.serialize() + "\n"
                 readme += lines.readme.serialize() + "\n"
+                unused += Rule::Rule.Sweep.Unused.notrun(name: name, sha: sha, detail: "not fetched").serialize() + "\n"
                 try Rule.Application.Compose.write(allocations, at: allocationsFile)
                 try Rule.Application.Compose.write(validate, at: validateFile)
                 try Rule.Application.Compose.write(readme, at: readmeFile)
+                try Rule.Application.Compose.write(unused, at: unusedFile)
                 continue
             }
             let root = "\(fleet)/\(name)"
@@ -120,22 +150,65 @@ extension Rule.Application.Sweep.Checks {
                 in: root
             )
             try Rule.Application.Compose.write(checked.out + checked.err, at: "\(logs)/\(name).readme.txt")
+            let named = try await self.unused(
+                name,
+                sha: sha,
+                root: root,
+                users: Rule::Rule.Sweep.Unused.dependents(of: name, in: graph),
+                heads: heads,
+                places: (fleet: users, logs: logs, build: build, records: records),
+                rule: rule,
+                census: census
+            )
             let counted = Rule::Rule.Sweep.Checks.allocations(name: name, sha: sha, status: count.code, output: count.out, error: count.err)
             let validated = Rule::Rule.Sweep.Checks.validate(name: name, sha: sha, status: package.code, output: package.out + package.err)
             let read = Rule::Rule.Sweep.Checks.readme(name: name, sha: sha, status: checked.code, output: checked.out, error: checked.err)
             allocations += counted.serialize() + "\n"
             validate += validated.serialize() + "\n"
             readme += read.serialize() + "\n"
+            unused += named.serialize() + "\n"
             try Rule.Application.Compose.write(allocations, at: allocationsFile)
             try Rule.Application.Compose.write(validate, at: validateFile)
             try Rule.Application.Compose.write(readme, at: readmeFile)
+            try Rule.Application.Compose.write(unused, at: unusedFile)
             let seconds = (Swift.ContinuousClock.now - t0).components.seconds
             print(
-                "\(name): allocations \(Swift.String(counted["state"])) (\(Swift.String(counted["detail"]))), validate \(Swift.String(validated["state"])), readme \(Swift.String(read["state"])), \(seconds) s"
+                "\(name): allocations \(Swift.String(counted["state"])) (\(Swift.String(counted["detail"]))), validate \(Swift.String(validated["state"])), readme \(Swift.String(read["state"])), unused \(Swift.String(named["state"])) (\(Swift.String(named["detail"]))), \(seconds) s"
             )
             Rule.Application.Sweep.remove(root)
         }
         print("shard \(shard): \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
+    }
+
+    private func unused(
+        _ name: Swift.String,
+        sha: Swift.String,
+        root: Swift.String,
+        users: [Swift.String],
+        heads: [Swift.String: Swift.String],
+        places: (fleet: Swift.String, logs: Swift.String, build: Swift.String, records: Swift.String),
+        rule: Swift.String,
+        census: Swift.String
+    ) async throws(Rule::Rule.Error) -> JSON {
+        let missing = await Rule.Application.Sweep.fetch(users, heads: heads, into: places.fleet)
+        let found = try await Self.run([rule, "codes", "unused", "--json", "--fleet", places.fleet, "--build", places.build], in: root)
+        try Rule.Application.Compose.write(found.out, at: "\(places.logs)/\(name).unused.jsonl")
+        try Rule.Application.Compose.write(
+            found.err + missing.map { "not fetched: \($0.name): \($0.error)\n" }.joined(),
+            at: "\(places.logs)/\(name).unused.txt"
+        )
+        let line = Rule::Rule.Sweep.Unused.line(name: name, sha: sha, status: found.code, output: found.out, error: found.err, missing: missing.count)
+        if !census.isEmpty, !run.isEmpty, Swift.String(line["state"]) != "notrun" {
+            let made = try await Self.run(
+                [
+                    census, "report", "--kind", "unused", "--repository", "\(Rule.organization)/\(name)", "--run", run, "--platform", "linux",
+                    "--out", "\(places.records)/\(name).json", root, "\(places.logs)/\(name).unused.jsonl",
+                ],
+                in: root
+            )
+            if made.code != 0 { try Rule.Application.Compose.write(made.err, at: "\(places.logs)/\(name).unused.report.txt") }
+        }
+        return line
     }
 
     private func count(
