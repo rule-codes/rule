@@ -99,7 +99,7 @@ struct `Rule.Counted Tests` {
         #expect(refused["Kit.Box.grow()"] == nil)
         #expect(calls["Kit.Box.grow()"]?.expression == "copy.grow()")
         #expect(calls["Kit.Box.parse()"]?.expression.hasPrefix("try? Self.") == true)
-        #expect(calls["Kit.Box.map(_:)"]?.expression.hasSuffix(".map(Self.value1) as Int)") == true)
+        #expect(calls["Kit.Box.map(_:)"]?.expression.hasSuffix(".map(Self.value1) as Swift.Int)") == true)
         #expect(calls["Kit.Box.run(_:)"]?.expression.hasSuffix(".run({ })") == true)
     }
 
@@ -255,9 +255,9 @@ struct `Rule.Counted Tests` {
         #expect(plan.calls.first { $0.declaration == "Swift.Array.Builder.buildBlock()" }?.expected == 1)
         #expect(calls["Transform.init(_:)"] == "Transform<Int, CancellationError>({ _ in Self.value1 })")
         #expect(calls["first(of:)"]?.hasPrefix("(first(of: Self.") == true)
-        #expect(calls["first(of:)"]?.hasSuffix(" as Int?)") == true)
+        #expect(calls["first(of:)"]?.hasSuffix(" as Swift.Int?)") == true)
         #expect(calls["pick(_:or:)"]?.hasPrefix("(pick(Self.") == true)
-        #expect(calls["pick(_:or:)"]?.hasSuffix(" as Double)") == true)
+        #expect(calls["pick(_:or:)"]?.hasSuffix(" as Swift.Double)") == true)
         #expect(refused["shaped(_:)"] == "no known type conforms to Kit.Shape")
     }
 
@@ -491,8 +491,8 @@ struct `Rule.Counted Tests` {
             """
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
         let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expression) })
-        #expect(calls["Logic.not(_:)"]?.hasSuffix(" as Optional<Bool>)") == true)
-        #expect(calls["Logic.both(_:_:)"]?.hasSuffix(" as Optional<Bool>)") == true)
+        #expect(calls["Logic.not(_:)"]?.hasSuffix(" as Swift.Optional<Swift.Bool>)") == true)
+        #expect(calls["Logic.both(_:_:)"]?.hasSuffix(" as Swift.Optional<Swift.Bool>)") == true)
         #expect(calls["Logic.make(_:)"]?.hasPrefix("(Logic.make(Self.") == true)
         #expect(calls["Logic.`Protocol`.known"] != nil)
         #expect(calls["seek(_:)"]?.hasPrefix("(seek(Self.") == true)

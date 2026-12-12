@@ -309,6 +309,7 @@ extension Planner {
             return .failure(.init(declaration: declaration.spelled, reason: "a case"))
         }
         if !declaration.generics.isEmpty, let result, result != "Void", result != "()" {
+            let result = Rule.Counted.qualified(result)
             expression = declaration.throwing ? "((\(expression)) as \(result)?)" : "(\(expression) as \(result))"
         }
         return .success(.init(expression: expression, uses: uses, expected: expected, setup: setup))
