@@ -175,6 +175,7 @@ private let namingCompoundTypeBrandTokenCitations: [Swift::String: Swift::String
     "SwiftPM": "Swift Package Manager — the tool's own short name",
     "SwiftSyntax": "swiftlang/swift-syntax — the module's own name",
     "MySQL": "mysql.com brand orthography",
+    "YouTube": "youtube.com brand orthography — `Google.YouTube.API` (google)",
     "XUnit": "xUnit, the test-report format of `swift test --xunit-output` — the format's own name",
 ]
 
