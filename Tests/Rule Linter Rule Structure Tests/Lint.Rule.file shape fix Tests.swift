@@ -15,8 +15,6 @@ extension `Lint.Rule Tests` {
 }
 
 extension `Lint.Rule Tests`.`file shape fix Tests` {
-    /// The proposal of `rule` for `source` at the package path `file`, in a package that also has `files`. With
-    /// `root`, the linter read the file under that directory.
     static func proposal(
         _ rule: Lint.Rule,
         _ source: String,
@@ -46,7 +44,6 @@ extension `Lint.Rule Tests`.`file shape fix Tests` {
             .findings.count
     }
 
-    /// A package on disk with `files`, for a repair that reads another file.
     static func package(_ files: [String: String]) throws -> String {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("file-shape-\(UUID().uuidString)").path
@@ -61,8 +58,6 @@ extension `Lint.Rule Tests`.`file shape fix Tests` {
         return root
     }
 }
-
-// MARK: - file name nested path
 
 extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
     @Test
@@ -145,8 +140,6 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
         #expect(proposal == .unchanged)
     }
 }
-
-// MARK: - extension file naming
 
 extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
     @Test
@@ -236,6 +229,25 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
                     .delete(path: "Sources/X/FooHelpers.swift"),
                 ])
         )
+    }
+
+    @Test
+    func `a merge is not proposed when both files declare one private name`() throws {
+        let home = "public struct Foo {}\n\nprivate func helper() {}\n"
+        let source = "extension Foo {\n    fileprivate func helper() {}\n}\n"
+        let root = try `Lint.Rule Tests`.`file shape fix Tests`.package([
+            "Sources/X/Foo.swift": home,
+            "Sources/X/FooHelpers.swift": source,
+        ])
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`extension file naming`,
+            source,
+            file: "Sources/X/FooHelpers.swift",
+            files: ["Sources/X/Foo.swift": home],
+            root: root
+        )
+        #expect(proposal == .unchanged)
     }
 
     @Test
@@ -353,8 +365,6 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
         #expect(proposal == .unchanged)
     }
 }
-
-// MARK: - single type per file
 
 extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
     @Test

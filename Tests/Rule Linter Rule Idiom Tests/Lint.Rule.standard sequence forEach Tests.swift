@@ -49,7 +49,7 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.Unit {
     func `the closure argument takes a name the closure does not use, and a return of the closure becomes continue`() {
         let text = """
             func f() {
-                [1, 2, 3].filter { $0 > 1 }.forEach {
+                [a, b, c].filter { $0 > 1 }.forEach {
                     guard $0 != 2 else { return }
                     print($0, [1].map { $0 + 1 })
                 }
@@ -59,7 +59,7 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.Unit {
         #expect(
             Idiom.ForEach.rewritten(text) == """
                 func f() {
-                    for element in ([1, 2, 3].filter { $0 > 1 }) {
+                    for element in ([a, b, c].filter { $0 > 1 }) {
                         guard element != 2 else { continue }
                         print(element, [1].map { $0 + 1 })
                     }
@@ -88,17 +88,17 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.Unit {
     }
 
     @Test
-    func `a try before a literal goes, since only the closure can throw`() {
+    func `a try before an array literal goes, since only the closure can throw`() {
         let text = """
             func f() throws {
-                try [1, 2].forEach { try check($0) }
+                try [a, b].forEach { try check($0) }
             }
 
             """
         #expect(
             Idiom.ForEach.rewritten(text) == """
                 func f() throws {
-                    for element in [1, 2] { try check(element) }
+                    for element in [a, b] { try check(element) }
                 }
 
                 """
@@ -176,5 +176,19 @@ extension `Lint.Rule Tests`.`standard sequence forEach Tests`.`Edge Case` {
 
                 """
         )
+    }
+}
+
+extension `Lint.Rule Tests`.`standard sequence forEach Tests`.`Edge Case` {
+    @Test
+    func `a forEach over literals the closure types is reported and not rewritten`() {
+        let range = "func f() { (0..<4).forEach { takesUInt8($0) } }\n"
+        let colors = "func f() { [.red, .blue].forEach { paint($0) } }\n"
+        let strides = "func f() { stride(from: 0, to: 8, by: 2).enumerated().forEach { use($0) } }\n"
+        for text in [range, colors, strides] {
+            #expect(`Lint.Rule Tests`.`standard sequence forEach Tests`.findings(in: text).count == 1)
+            #expect(Idiom.ForEach.rewritten(text) == nil)
+        }
+        #expect(Idiom.ForEach.rewritten("func f(n: Int) { (0..<n).forEach { use($0) } }\n") != nil)
     }
 }

@@ -85,12 +85,12 @@ extension Lint.Rule {
                 shown: NamingModuleSelectorImports.shown(modules.names, in: source.tree.description)
             )
             visitor.walk(source.tree)
-            guard !visitor.periods.isEmpty else { return .unchanged }
+            let periods = zip(visitor.periods, visitor.periodModules).filter { visitor.shown.contains($0.1) }
+            guard !periods.isEmpty else { return .unchanged }
             let text = source.tree.description
             var bytes = Swift::Array(text.utf8)
-            for (offset, module) in zip(visitor.periods, visitor.periodModules).sorted(by: { $0.0 > $1.0 }) {
-                let replacement = visitor.shown.contains(module) ? "::\(module)." : "::"
-                bytes.replaceSubrange(offset..<offset + 1, with: replacement.utf8)
+            for (offset, module) in periods.sorted(by: { $0.0 > $1.0 }) {
+                bytes.replaceSubrange(offset..<offset + 1, with: "::\(module).".utf8)
             }
             return .edits([
                 .rewrite(path: source.path, contents: Swift::String(decoding: bytes, as: Swift::UTF8.self))
@@ -104,7 +104,9 @@ internal let namingModuleSelectorSpellingMessage: Swift::String =
     "[module selector spelling] [SOURCE-MODULE-SELECTOR]: qualify a name by an "
     + "imported target module with a module selector, `Module::Name`, not with "
     + "member syntax `Module.Name`. The standard library keeps `Swift.Error`, and "
-    + "a namespace type sharing its module's name is reached as `Module::Module.Name`."
+    + "a namespace type sharing its module's name is reached as `Module::Module.Name`. `rule codes lint --fix` "
+    + "rewrites only where the file shows that type; elsewhere the module may declare one, and `Module::Name` "
+    + "would not compile."
 
 internal final class NamingModuleSelectorImports: SyntaxVisitor {
     var names: Swift::Set<Swift::String> = []

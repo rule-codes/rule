@@ -126,26 +126,15 @@ extension `Lint.Rule Tests`.`module selector spelling Tests`.Integration {
     }
 
     @Test
-    func `repair spells module qualification with a selector`() {
-        let repaired = Self.repaired(
-            """
-            internal import Rule_Fixture_Core
-            func f(_ value: Swift.Int, index: Rule_Fixture_Core.Value.Index?) -> Swift.String {
-                Swift.print(Rule_Fixture_Core.Value.self)
-                return ""
+    func `repair leaves a module whose same-named type the file does not show`() {
+        let source = """
+            internal import Census_Schema
+            func f(index: Census_Schema.Table.Index?) {
+                print(Census_Schema.Table.self)
             }
             """
-        )
-        #expect(
-            repaired == """
-                internal import Rule_Fixture_Core
-                func f(_ value: Swift.Int, index: Rule_Fixture_Core::Value.Index?) -> Swift.String {
-                    Swift.print(Rule_Fixture_Core::Value.self)
-                    return ""
-                }
-                """
-        )
-        #expect(repaired.map { `Lint.Rule Tests`.`module selector spelling Tests`.findings($0).isEmpty } == true)
+        #expect(`Lint.Rule Tests`.`module selector spelling Tests`.findings(source).count == 2)
+        #expect(Self.repaired(source) == nil)
     }
 
     @Test

@@ -1,5 +1,7 @@
+import Foundation
 import Lint
 import Linter_Rule_Test_Support
+import SwiftParser
 import Testing
 
 @testable import Rule_Linter_Rule_Structure
@@ -33,12 +35,73 @@ extension `Lint.Rule Tests`.`empty source file Tests`.Unit {
     }
 }
 
+extension `Lint.Rule Tests`.`empty source file Tests` {
+    static func repair(manifest: Swift::String, files: [Swift::String: Swift::String]) throws -> Lint.Rule.Repair.Proposal {
+        let file = "Sources/X/exports.swift"
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("empty-source-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        for (path, text) in files.merging(["Package.swift": manifest, file: "\n"], uniquingKeysWith: { $1 }) {
+            let url = URL(fileURLWithPath: root + "/" + path)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try Data(text.utf8).write(to: url)
+        }
+        let control = Lint.Rule.Control(
+            id: "probe",
+            source: "\n",
+            path: Lint.Source.Path(file),
+            expectation: .clean,
+            files: files
+        )
+        let index = control.index(tree: Parser.parse(source: "\n")) { Parser.parse(source: $0) }
+        let parsed = Lint.Source.parsed(
+            from: "\n",
+            file: root + "/" + file,
+            path: Lint.Source.Path(file),
+            index: index
+        )
+        return Lint.Rule.`empty source file`.repair(parsed)
+    }
+}
+
 extension `Lint.Rule Tests`.`empty source file Tests`.Integration {
     @Test
-    func `repair deletes an empty file and keeps a file of code`() {
-        let rule = Lint.Rule.`empty source file`
-        let empty = `Lint.Rule Tests`.`empty source file Tests`.parsed("\n")
-        #expect(rule.repair(empty) == .edits([.delete(path: empty.path)]))
+    func `repair deletes an empty file and keeps a file of code`() throws {
+        let manifest = "// swift-tools-version: 6.2\nimport PackageDescription\n"
+        let proposal = try `Lint.Rule Tests`.`empty source file Tests`.repair(
+            manifest: manifest,
+            files: ["Sources/X/Value.swift": "let x = 1\n"]
+        )
+        #expect(proposal == .edits([.delete(path: "Sources/X/exports.swift")]))
         #expect(rule.repair(`Lint.Rule Tests`.`empty source file Tests`.parsed("let x = 1\n")) == .unchanged)
     }
+
+    @Test
+    func `repair keeps the only source of a target`() throws {
+        let manifest = "// swift-tools-version: 6.2\nimport PackageDescription\n"
+        let proposal = try `Lint.Rule Tests`.`empty source file Tests`.repair(
+            manifest: manifest,
+            files: ["Sources/Y/Value.swift": "let x = 1\n"]
+        )
+        #expect(proposal == .unchanged)
+    }
+
+    @Test
+    func `repair keeps a file the manifest names in sources`() throws {
+        let manifest = """
+            // swift-tools-version: 6.2
+            import PackageDescription
+            let package = Package(name: "X", targets: [.target(name: "X", sources: ["exports.swift", "Value.swift"])])
+            """
+        let proposal = try `Lint.Rule Tests`.`empty source file Tests`.repair(
+            manifest: manifest,
+            files: ["Sources/X/Value.swift": "let x = 1\n"]
+        )
+        #expect(proposal == .unchanged)
+    }
+
+    var rule: Lint.Rule { .`empty source file` }
 }

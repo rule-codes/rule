@@ -4,14 +4,6 @@ internal import Lint
 internal import SwiftParser
 internal import SwiftSyntax
 
-/// The repair of an extension file with no lawful name.
-///
-/// A file of conformance extensions is renamed `<Base>+<Conformance>.swift`. A file of member-only extensions is
-/// renamed `<Base>.swift`; when the target already has that file, its extensions are added to the end of it and the
-/// file goes. A file that adds only standard-library conformances is added to `<Base>.swift` in the same way, when
-/// the target has it. A file whose name needs a `where` discriminator is renamed after the one `where` clause its
-/// extensions share, each requirement written `A is B`: `Tagged where Tag is Radian.swift`. A file that mixes base
-/// types is left, and so is one whose extensions differ in their `where` clauses: how to split it is an author's.
 internal func structureExtensionFileNamingRepair(
     _ source: borrowing Lint.Source.Parsed
 ) -> Lint.Rule.Repair.Proposal {
@@ -50,7 +42,6 @@ internal func structureExtensionFileNamingRepair(
 
 // swift-linter:disable:next raw concept
 // REASON: package-relative paths as the index keys them, compared whole and by component; Path adds a parse that can fail and its own separator.
-/// The one other file of the same target, as the index lists the package's files, that is named `basename`.swift.
 internal func structureSiblingFile(
     named basename: Swift::String,
     of source: borrowing Lint.Source.Parsed
@@ -69,12 +60,6 @@ internal func structureSiblingFile(
 
 // swift-linter:disable:next raw concept
 // REASON: a package-relative path as the index keys it, joined to the root the linter read the file under; Path adds a parse that can fail and its own separator.
-/// The edits that add the declarations of `source` to the end of the package's file `home` and remove `source`.
-///
-/// The file is read where the linter read `source`. Nothing is proposed when it cannot be read or does not parse, when
-/// `source` holds anything but imports, extensions and `#if` blocks of those, when a comment sits on one of its
-/// imports, or when the two files import one module in two ways or one of them under a condition. An import `home`
-/// lacks is added after its last import; a `#if` block goes over whole.
 internal func structureMerged(
     _ source: borrowing Lint.Source.Parsed,
     into home: Swift::String
@@ -86,6 +71,8 @@ internal func structureMerged(
     guard let text = structureFileText(at: root + home) else { return .unchanged }
     let tree = Parser.parse(source: text)
     guard !tree.hasError, !source.tree.hasError else { return .unchanged }
+    let privates = structurePrivateNames(Syntax(tree))
+    guard structurePrivateNames(Syntax(source.tree)).isDisjoint(with: privates) else { return .unchanged }
 
     var present: [Swift::String: Swift::String] = [:]
     var lastImport: AbsolutePosition?
@@ -150,7 +137,6 @@ internal func structureMerged(
     ])
 }
 
-/// Whether every branch of `block` holds only extensions, imports, and `#if` blocks of the same kind.
 internal func structureHoldsOnlyExtensions(_ block: IfConfigDeclSyntax) -> Swift::Bool {
     for clause in block.clauses {
         guard let elements = clause.elements else { continue }
@@ -165,7 +151,41 @@ internal func structureHoldsOnlyExtensions(_ block: IfConfigDeclSyntax) -> Swift
     return true
 }
 
-/// The modules imported under a `#if` in `node`.
+internal func structurePrivateNames(_ node: Syntax) -> Swift::Set<Swift::String> {
+    final class Finder: SyntaxAnyVisitor {
+        var names: Swift::Set<Swift::String> = []
+        override func visitAny(_ node: Syntax) -> SyntaxVisitorContinueKind {
+            guard let declaration = node.asProtocol((any WithModifiersSyntax).self),
+                declaration.modifiers.contains(where: { modifier in
+                    modifier.detail == nil
+                        && [.keyword(.private), .keyword(.fileprivate)].contains(modifier.name.tokenKind)
+                })
+            else { return .visitChildren }
+            for name in structureDeclaredNames(node) { names.insert(name) }
+            return .visitChildren
+        }
+    }
+    let finder = Finder(viewMode: .sourceAccurate)
+    finder.walk(node)
+    return finder.names
+}
+
+internal func structureDeclaredNames(_ node: Syntax) -> [Swift::String] {
+    if let named = node.asProtocol((any NamedDeclSyntax).self) { return [named.name.text] }
+    if let function = node.as(FunctionDeclSyntax.self) { return [function.name.text] }
+    if let variable = node.as(VariableDeclSyntax.self) {
+        return variable.bindings.flatMap { binding in
+            binding.pattern.tokens(viewMode: .sourceAccurate).compactMap { token in
+                if case .identifier(let text) = token.tokenKind { return text }
+                return nil
+            }
+        }
+    }
+    if node.is(InitializerDeclSyntax.self) { return ["init"] }
+    if node.is(SubscriptDeclSyntax.self) { return ["subscript"] }
+    return []
+}
+
 internal func structureConditionalImports(_ node: Syntax) -> Swift::Set<Swift::String> {
     final class Finder: SyntaxVisitor {
         var modules: Swift::Set<Swift::String> = []
@@ -185,7 +205,6 @@ internal func structureConditionalImports(_ node: Syntax) -> Swift::Set<Swift::S
     return finder.modules
 }
 
-/// `text` without the blank lines before its first line and the whitespace after its last.
 internal func structureTrimmedLines(_ text: Swift::String) -> Swift::String {
     var lines = text.split(separator: "\n", omittingEmptySubsequences: false)[...]
     while let first = lines.first, first.allSatisfy(\.isWhitespace) { lines = lines.dropFirst() }
@@ -204,7 +223,6 @@ internal func structureTriviaHasComment(_ trivia: Trivia) -> Swift::Bool {
 
 // swift-linter:disable:next raw concept
 // REASON: the path the linter read a file at, as its Source.File carries it; this is where it becomes a File.Path, and no text when it cannot.
-/// The text of the file at `path`, when it is there and is UTF-8.
 internal func structureFileText(at path: Swift::String) -> Swift::String? {
     let parsed: File.Path
     do throws(File.Path.Error) { parsed = try File.Path(path) } catch { return nil }
@@ -222,8 +240,6 @@ internal func structureFileText(at path: Swift::String) -> Swift::String? {
     return Swift::String(validating: bytes, as: UTF8.self)
 }
 
-/// The discriminator of a file name for `extensions`: the one `where` clause they share, each requirement written
-/// `A is B`, or `nil` when they share none or the text cannot be part of a file name on every platform.
 internal func structureExtensionFileNamingDiscriminator(_ extensions: [ExtensionDeclSyntax]) -> Swift::String? {
     var clauses: Swift::Set<Swift::String> = []
     for extensionDecl in extensions {

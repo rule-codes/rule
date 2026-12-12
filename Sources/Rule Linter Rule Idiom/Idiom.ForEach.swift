@@ -54,9 +54,6 @@ internal let idiomSequenceForEachMessage: Swift::String =
     + "`stride`, `enumerated()` and their chains) is a `for` loop: write `for element in sequence { … }`. A call "
     + "to a `forEach` the fleet declares, on a borrowed, noncopyable or non-escapable container, is not reported."
 
-/// Whether `expression` is certainly a sequence of the standard library: a range, an array, dictionary or string
-/// literal, `zip(…)` or `stride(…)`, `enumerated()` of anything, or a standard chain (`reversed()`, `map`, `filter`,
-/// `lazy`, `indices` and the like) on one of these. A receiver whose type the syntax does not show is not.
 internal func idiomStandardSequence(_ expression: ExprSyntax) -> Swift::Bool {
     if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
         let only = tuple.elements.first, only.label == nil
@@ -97,13 +94,77 @@ internal func idiomStandardSequence(_ expression: ExprSyntax) -> Swift::Bool {
     return false
 }
 
-/// The members of a standard sequence that give a standard sequence again.
+internal func idiomLiteralElements(_ expression: ExprSyntax) -> Swift::Bool {
+    if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,
+        let only = tuple.elements.first, only.label == nil
+    {
+        return idiomLiteralElements(only.expression)
+    }
+    if let array = expression.as(ArrayExprSyntax.self) {
+        return array.elements.allSatisfy { idiomLiteral($0.expression) }
+    }
+    if let dictionary = expression.as(DictionaryExprSyntax.self) {
+        guard case .elements(let elements) = dictionary.content else { return true }
+        return elements.allSatisfy { idiomLiteral($0.key) } || elements.allSatisfy { idiomLiteral($0.value) }
+    }
+    if let sequence = expression.as(SequenceExprSyntax.self) {
+        let elements = Swift::Array(sequence.elements)
+        return elements.count == 3 && idiomLiteral(elements[0]) && idiomLiteral(elements[2])
+    }
+    if let infix = expression.as(InfixOperatorExprSyntax.self) {
+        return idiomLiteral(infix.leftOperand) && idiomLiteral(infix.rightOperand)
+    }
+    if let call = expression.as(FunctionCallExprSyntax.self) {
+        if let function = call.calledExpression.as(DeclReferenceExprSyntax.self) {
+            switch function.baseName.text {
+            case "zip": return call.arguments.contains { idiomLiteralElements($0.expression) }
+            case "stride": return call.arguments.allSatisfy { idiomLiteral($0.expression) }
+            default: return false
+            }
+        }
+        guard let member = call.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base else {
+            return false
+        }
+        return idiomLiteralElements(base)
+    }
+    if let member = expression.as(MemberAccessExprSyntax.self), let base = member.base {
+        return idiomLiteralElements(base)
+    }
+    return false
+}
+
+internal func idiomLiteral(_ expression: ExprSyntax) -> Swift::Bool {
+    if expression.is(IntegerLiteralExprSyntax.self) || expression.is(FloatLiteralExprSyntax.self)
+        || expression.is(BooleanLiteralExprSyntax.self) || expression.is(NilLiteralExprSyntax.self)
+        || expression.is(StringLiteralExprSyntax.self)
+    {
+        return true
+    }
+    if let member = expression.as(MemberAccessExprSyntax.self) { return member.base == nil }
+    if let call = expression.as(FunctionCallExprSyntax.self),
+        let member = call.calledExpression.as(MemberAccessExprSyntax.self)
+    {
+        return member.base == nil
+    }
+    if let prefix = expression.as(PrefixOperatorExprSyntax.self) { return idiomLiteral(prefix.expression) }
+    if let tuple = expression.as(TupleExprSyntax.self) {
+        return tuple.elements.allSatisfy { idiomLiteral($0.expression) }
+    }
+    if let array = expression.as(ArrayExprSyntax.self) {
+        return array.elements.allSatisfy { idiomLiteral($0.expression) }
+    }
+    if let dictionary = expression.as(DictionaryExprSyntax.self) {
+        guard case .elements(let elements) = dictionary.content else { return true }
+        return elements.allSatisfy { idiomLiteral($0.key) && idiomLiteral($0.value) }
+    }
+    return false
+}
+
 private let idiomStandardChain: Swift::Set<Swift::String> = [
     "reversed", "map", "filter", "compactMap", "flatMap", "sorted", "shuffled", "prefix", "suffix", "dropFirst",
     "dropLast", "lazy", "indices", "keys", "values", "joined", "split", "enumerated",
 ]
 
-/// Each `forEach` statement over a standard sequence that the repair can rewrite.
 internal final class IdiomSequenceForEachVisitor: SyntaxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
@@ -139,21 +200,11 @@ internal final class IdiomSequenceForEachVisitor: SyntaxVisitor {
     }
 }
 
-/// The rewrite of a statement `sequence.forEach { element in … }` over a standard sequence as the loop
-/// `for element in sequence { … }`.
-///
-/// Only a call that is a statement of its own is rewritten, with one closure and nothing else: its parameters
-/// become the loop's pattern, `$0` becomes a name the closure does not use, and a `return` of the closure
-/// becomes `continue`. A call is left as it is when the rewrite could change what the code means or would not
-/// parse: a receiver that is not certainly a standard sequence, an optional chain, `await`, a capture list or typed
-/// parameters, `$1`, a `return` with a value or inside a loop of the closure, or a `swift-format-ignore` comment
-/// before it. A file that says a program writes it is not touched.
 extension Idiom {
     internal enum ForEach {}
 }
 
 extension Idiom.ForEach {
-    /// `text` with each such call rewritten, or `nil` when no call is or the result would not parse.
     static func rewritten(_ text: Swift::String) -> Swift::String? {
         guard !text.hasPrefix("// swift-format-ignore-file") else { return nil }
         let tree = Parser.parse(source: text)
@@ -174,15 +225,14 @@ extension Idiom.ForEach {
         override func visit(_ node: CodeBlockItemSyntax) -> CodeBlockItemSyntax {
             let visited = super.visit(node)
             guard case .expr(let expression) = visited.item,
-                let loop = Idiom.ForEach.loop(for: expression)
+                let loop = Idiom.ForEach.loop(for: expression, literals: false)
             else { return visited }
             changed = true
             return visited.with(\.item, .stmt(StmtSyntax(loop)))
         }
     }
 
-    /// The loop that does what `expression` does, when it is a `forEach` call the rewrite takes.
-    static func loop(for expression: ExprSyntax) -> ForStmtSyntax? {
+    static func loop(for expression: ExprSyntax, literals: Swift::Bool = true) -> ForStmtSyntax? {
         var call = expression.as(FunctionCallExprSyntax.self)
         var dropped: Trivia = []
         if call == nil, let attempt = expression.as(TryExprSyntax.self), attempt.questionOrExclamationMark == nil {
@@ -209,7 +259,7 @@ extension Idiom.ForEach {
             return nil
         }
         guard !Chains(viewMode: .sourceAccurate).found(in: Syntax(base)) else { return nil }
-        guard idiomStandardSequence(base) else { return nil }
+        guard idiomStandardSequence(base), literals || !idiomLiteralElements(base) else { return nil }
 
         let statements = closure.statements
         var pattern: Swift::String
@@ -275,7 +325,6 @@ extension Idiom.ForEach {
 }
 
 extension Idiom.ForEach {
-    /// Whether a function call or a subscript is in the syntax.
     private final class Calls: SyntaxVisitor {
         var seen = false
         func found(in node: Syntax) -> Swift::Bool {
@@ -292,7 +341,6 @@ extension Idiom.ForEach {
         }
     }
 
-    /// Whether an optional chain is in the syntax.
     private final class Chains: SyntaxVisitor {
         var seen = false
         func found(in node: Syntax) -> Swift::Bool {
@@ -305,7 +353,6 @@ extension Idiom.ForEach {
         }
     }
 
-    /// Whether one of `names`, as closure arguments of the closure itself, is used; a nested closure's are its own.
     private final class Anonymous: SyntaxVisitor {
         var names: Swift::Set<Swift::String> = []
         var seen = false
@@ -322,7 +369,6 @@ extension Idiom.ForEach {
         }
     }
 
-    /// Every identifier the syntax names.
     private final class Identifiers: SyntaxVisitor {
         var names: Swift::Set<Swift::String> = []
         func all(in node: Syntax) -> Swift::Set<Swift::String> {
@@ -335,7 +381,6 @@ extension Idiom.ForEach {
         }
     }
 
-    /// `$0` of the closure itself renamed `name`.
     private final class Renamer: SyntaxRewriter {
         let name: Swift::String
         init(name: Swift::String) {
@@ -349,8 +394,6 @@ extension Idiom.ForEach {
         }
     }
 
-    /// Whether a `return` of the closure cannot become `continue`: it has a value, or it is inside a loop of the
-    /// closure, where `continue` would go on with that loop.
     private final class Returns: SyntaxVisitor {
         var refused = false
         var loops = 0
@@ -378,7 +421,6 @@ extension Idiom.ForEach {
         }
     }
 
-    /// Each `return` of the closure as `continue`.
     private final class Continuer: SyntaxRewriter {
         init() { super.init(viewMode: .sourceAccurate) }
         override func visit(_ node: ClosureExprSyntax) -> ExprSyntax { ExprSyntax(node) }
