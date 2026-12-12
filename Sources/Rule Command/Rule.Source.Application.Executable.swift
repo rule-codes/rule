@@ -6,17 +6,11 @@ import Rule
 import Rule_Source
 
 extension Rule.Source.Application.Executable {
-    /// The linter runner: this `rule` executable itself, built from source
-    /// with the rules it bakes. The lint copies it into its tools under the
-    /// name ``Rule/Source/Application/Executable/runner``, and started
-    /// under that name, `rule` runs as the linter runner.
     static func running() throws(Rule.Error) -> Self {
         .local(executable: "\(try Self.path())")
     }
 
-    /// The executable this process was launched from, found from its first
-    /// argument, through `PATH` when that is a bare name.
-    private static func path() throws(Rule.Error) -> File.Path {
+    static func path() throws(Rule.Error) -> File.Path {
         guard let argument = CommandLine.arguments.first, !argument.isEmpty else {
             throw .configuration("the running rule executable has no command path")
         }

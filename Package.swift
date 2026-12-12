@@ -610,7 +610,22 @@ let package = Package(
                 .product(name: "Package Manager", package: "package-manager"),
                 .product(name: "Process", package: "process"),
                 .product(name: "Thread", package: "thread"),
+            ],
+            plugins: [.plugin(name: "Rule Commit")]
+        ),
+        .executableTarget(
+            name: "Rule Commit Writer",
+            dependencies: [
+                .product(name: "Byte", package: "byte"),
+                .product(name: "File System", package: "file-system"),
+                .product(name: "Process", package: "process"),
             ]
+        ),
+        .plugin(
+            name: "Rule Commit",
+            capability: .buildTool(),
+            dependencies: [.target(name: "Rule Commit Writer")],
+            path: "Sources/Rule Commit"
         ),
         .executableTarget(
             name: "Rule CLI",
@@ -650,6 +665,7 @@ let package = Package(
                 .product(name: "Command", package: "command"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
+                .product(name: "Process", package: "process"),
             ],
             resources: [.process("Repository/Fixtures")]
         ),

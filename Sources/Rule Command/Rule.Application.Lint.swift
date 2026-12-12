@@ -146,6 +146,10 @@ extension Rule.Application.Lint {
     }
 
     private func outcome() async throws(Rule::Rule.Error) -> Swift.Int32 {
+        do throws(Rule::Rule.Error) {
+            let executable = try Rule::Rule.Source.Application.Executable.path()
+            if let line = Self.stale(built: Self.built, executable: executable, git: Git.Client()) { print(line) }
+        } catch {}
         let selected = try Self.selection(rules: rules, kind: kind, fix: fix, report: report)
         let root: File.Path
         do throws(File.System.Canonical.Error) {
@@ -461,5 +465,31 @@ extension Rule.Application.Lint {
             )
         }
         return lines
+    }
+}
+
+extension Rule.Application.Lint {
+    static func stale(built: Swift.String, executable: File.Path, git: Git.Client) -> Swift.String? {
+        guard let commit = Git.Object.ID(rawValue: built) else { return nil }
+        let text = "\(executable)"
+        guard let slash = text.lastIndex(of: "/") else { return nil }
+        let directory: File.Path
+        do throws(Path::Path.Error) {
+            directory = try File.Path(slash == text.startIndex ? "/" : Swift.String(text[..<slash]))
+        } catch {
+            return nil
+        }
+        do throws(Git.Client.Error) {
+            guard try git.repository(at: directory), try git.contains(commit: commit, at: directory) else { return nil }
+            let head = try git.head("refs/remotes/origin/main", at: directory)
+            guard head != commit, try git.ancestor(commit, of: head, at: directory) else { return nil }
+            let behind = try git.count(of: "\(commit)..\(head)", at: directory)
+            let checkout = try git.top(at: directory)
+            let commits = "\(behind)" == "1" ? "1 commit" : "\(behind) commits"
+            return "rule codes lint: this rule was built from \("\(commit)".prefix(12)), \(commits) "
+                + "behind origin/main \("\(head)".prefix(12)) of its checkout \(checkout); rebuild it there"
+        } catch {
+            return nil
+        }
     }
 }
