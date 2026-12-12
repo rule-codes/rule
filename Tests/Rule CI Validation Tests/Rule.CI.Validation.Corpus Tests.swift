@@ -61,7 +61,7 @@ extension Rule.CI.Validation.Corpus {
                     unowned.append(directory)
                     continue
                 }
-                let validator: any Validation.Validator =
+                let validator: any Rule.CI.Validation.Validator =
                     registered is Validation.Readme ? Validation.Readme(family: families[directory]) : registered
                 for scenario in try corpus.scenarios(in: directory) {
                     let findings = try validator.findings(in: scenario.subject)
