@@ -780,6 +780,31 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a Swift setting under a trait's condition is taken without the condition`() {
+        let manifest = """
+            let package = Package(
+                name: "kit",
+                products: [.library(name: "Kit", targets: ["Kit"])],
+                traits: [.trait(name: "Translating")],
+                targets: [
+                    .target(
+                        name: "Kit",
+                        swiftSettings: [
+                            .define("TRANSLATING", .when(traits: ["Translating"])),
+                            .define("APPLE", .when(platforms: [.macOS], traits: ["Translating"])),
+                        ]
+                    ),
+                ]
+            )
+            """
+        #expect(
+            Rule.Counted.Manifest(manifest).libraries.first?.settings == [
+                ".define(\"TRANSLATING\")", ".define(\"APPLE\", .when(platforms: [.macOS]))",
+            ]
+        )
+    }
+
+    @Test
     func `a declaration under a trait's condition is present with the trait enabled, and one under its negation absent`() {
         let source = """
             #if Token

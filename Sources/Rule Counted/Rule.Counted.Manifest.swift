@@ -75,7 +75,7 @@ extension Rule.Counted.Manifest {
                     node.arguments.allSatisfy({ Rule.Counted.Manifest.isConstant($0.expression) }),
                     !Rule.Counted.Manifest.left.contains(node.arguments.first?.expression.trimmedDescription ?? "")
                 else { return .visitChildren }
-                let setting = node.trimmedDescription
+                let setting = Rule.Counted.Manifest.untraited(node)
                 if !settings.contains(setting) { settings.append(setting) }
                 return .skipChildren
             }
@@ -83,6 +83,24 @@ extension Rule.Counted.Manifest {
         let collector = Collector(viewMode: .sourceAccurate)
         collector.walk(node)
         return collector.settings
+    }
+
+    static func untraited(_ setting: FunctionCallExprSyntax) -> Swift.String {
+        let conditioned = setting.arguments.contains { argument in
+            argument.expression.as(FunctionCallExprSyntax.self).map { member($0) == "when" } ?? false
+        }
+        guard conditioned else { return setting.trimmedDescription }
+        let arguments = setting.arguments.compactMap { argument -> Swift.String? in
+            let label = argument.label.map { "\($0.text): " } ?? ""
+            guard let condition = argument.expression.as(FunctionCallExprSyntax.self), member(condition) == "when" else {
+                return label + argument.expression.trimmedDescription
+            }
+            let kept = condition.arguments.filter { $0.label?.text != "traits" }
+            guard !kept.isEmpty else { return nil }
+            let parts = kept.map { ($0.label.map { "\($0.text): " } ?? "") + $0.expression.trimmedDescription }
+            return label + ".when(\(parts.joined(separator: ", ")))"
+        }
+        return "\(setting.calledExpression.trimmedDescription)(\(arguments.joined(separator: ", ")))"
     }
 
     static let kept: Swift.Set<Swift.String> = [
