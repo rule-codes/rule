@@ -490,7 +490,7 @@ extension Rule.Application.Allocations {
         let prefix = "\(try Rule.Application.Compose.path(root))/"
         for file in files {
             let relative = file.hasPrefix(prefix) ? Swift.String(file.dropFirst(prefix.count)) : Self.basename(file)
-            let target = "\(directory)/Written/\(relative)"
+            let target = "\(directory)/\(Rule::Rule.Counted.Scratch.written(relative))"
             let folder = target.split(separator: "/", omittingEmptySubsequences: false).dropLast().joined(separator: "/")
             try Self.create(folder)
             let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))

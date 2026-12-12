@@ -138,9 +138,9 @@ func `--count copies hand-written counted calls with their folders, beside the g
     #expect(files.count == 3)
     try Rule.Application.Allocations.copy(files, from: source, into: target)
 
-    #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Written/Kit.run.swift")) == "// top\n")
-    #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Written/Nested/Kit.run.swift")) == "// nested\n")
-    #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Written/Kit Allocations.swift")) == "// hand\n")
+    #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Written/Written Kit.run.swift")) == "// top\n")
+    #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Written/Nested/Written Nested Kit.run.swift")) == "// nested\n")
+    #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Written/Written Kit Allocations.swift")) == "// hand\n")
     #expect(try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(target)/Kit Allocations.swift")) == "// generated\n")
 }
 

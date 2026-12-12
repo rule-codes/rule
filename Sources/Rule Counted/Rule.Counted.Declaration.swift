@@ -69,11 +69,12 @@ extension Rule.Counted.Declaration {
                 tests += 1
                 continue
             }
-            guard let test = ["os(", "canImport(", "arch(", "targetEnvironment("].first(where: rest.hasPrefix) else { return false }
+            guard let test = ["os(", "canImport(", "arch(", "targetEnvironment(", "hasFeature("].first(where: rest.hasPrefix) else { return false }
             rest = rest.dropFirst(test.count)
             guard let close = rest.firstIndex(of: ")"), rest[..<close].allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else {
                 return false
             }
+            if test == "hasFeature(", rest[..<close] == "Embedded" { return false }
             rest = rest[rest.index(after: close)...]
             tests += 1
         }

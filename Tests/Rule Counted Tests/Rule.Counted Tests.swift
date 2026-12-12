@@ -569,6 +569,79 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a record line wrapped after its parenthesis still names its call`() {
+        let text = """
+            extension Allocations {
+                @Test func `a`() {
+                    Self.record(
+                        "Kit.Request.init(width:height:)",
+                        expected: 7
+                    ) { Benchmark.consume(1) }
+                }
+                @Test func `b`() { Self.record( "Kit.size", expected: 1) { Benchmark.consume(2) } }
+                func record(_ call: String) {}
+            }
+            """
+        #expect(Rule.Counted.recorded(in: text) == ["Kit.Request.init(width:height:)", "Kit.size"])
+    }
+
+    @Test
+    func `a declaration that returns or holds Never is absent, not listed as not counted`() {
+        let source = """
+            extension Kit {
+                public static func main() -> Never { fatalError() }
+                public static func main(arguments: [String]) -> Swift.Never { fatalError() }
+                public var body: Never { fatalError() }
+                public func run() -> Int { 0 }
+            }
+            """
+        let spelled = Rule.Counted.declarations(in: source).map(\.spelled)
+        #expect(spelled == ["Kit.run()"])
+    }
+
+    @Test
+    func `a declaration under hasFeature is decided by the compiler of the count, and Embedded is left out`() {
+        let source = """
+            extension Kit {
+                #if hasFeature(VariadicEnum)
+                    public func variadic() -> Int { 0 }
+                #endif
+                #if hasFeature(Embedded)
+                    public func embedded() -> Int { 0 }
+                #endif
+            }
+            """
+        let declarations = Rule.Counted.declarations(in: source)
+        #expect(declarations.map(\.spelled) == ["Kit.variadic()"])
+        #expect(declarations.first?.condition == "(hasFeature(VariadicEnum))")
+        let decided = ["(hasFeature(VariadicEnum))": false]
+        #expect(Rule.Counted.Platform.absent(declarations, decided: decided) == ["Kit.variadic()"])
+    }
+
+    @Test
+    func `an alias to a type of its own name in another module ends`() {
+        let source = """
+            public enum ISO { public enum `9899` {} }
+            extension ISO.`9899` {
+                public struct String {
+                    public typealias Borrowed = String::String.Borrowed
+                    public func copy<T: Borrowed>(_ value: T) -> Int { 0 }
+                }
+            }
+            extension ISO.`9899`.String: Borrowed {}
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        #expect(plan.calls.map(\.declaration) + plan.refusals.map(\.declaration) == ["ISO.`9899`.String.copy(_:)"])
+    }
+
+    @Test
+    func `a hand-written file is copied under a name no generated file has, with its folders in the name`() {
+        let generated = Rule.Counted.Scratch.test("Kit") + ".swift"
+        #expect(Rule.Counted.Scratch.written(generated) == "Written/Written Kit Allocations.swift")
+        #expect(Rule.Counted.Scratch.written("Parse/Platform.swift") == "Written/Parse/Written Parse Platform.swift")
+    }
+
+    @Test
     func `a declaration keeps the platform condition it is declared under`() {
         let source = """
             #if canImport(SwiftUI)
@@ -834,7 +907,11 @@ struct `Rule.Counted Tests` {
     func `a hand-written call can count an async body, which runs on the counting thread`() {
         let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: Rule.Counted.plan([]))
         #expect(suite.text.contains("static func record(_ call: Swift.String, expected: Swift.UInt, _ body: () async -> Swift.Void) {"))
-        #expect(suite.text.contains("Self.calls({ Driver.run(body) }, idle: { Driver.run {} })"))
+        #expect(suite.text.contains("let count = Self.calls({ scheduled = Driver.run(body) }, idle: { _ = Driver.run {} })"))
+        #expect(suite.text.contains("count: count > scheduled ? count - scheduled : 0)"))
+        #expect(suite.text.contains("@inline(never)\n            static func run(_ body: () async -> Swift.Void) -> Swift.UInt {"))
+        #expect(suite.text.contains("if job.kind != .task { scheduled.add(1, ordering: .relaxed) }"))
+        #expect(suite.text.contains("    @_spi(ExperimentalCustomExecutors) import _Concurrency\n"))
         #expect(suite.text.contains("final class Driver: TaskExecutor {"))
         #expect(suite.text.contains("    import Synchronization\n"))
     }

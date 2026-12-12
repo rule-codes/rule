@@ -541,14 +541,15 @@ extension Planner {
         )
     }
 
-    func resolve(protocol name: Swift.String, from scope: Swift.String?) -> Swift.String? {
+    func resolve(protocol name: Swift.String, from scope: Swift.String?, through followed: Swift.Set<Swift.String> = []) -> Swift.String? {
         let plain = Rule.Counted.plain(name)
-        var path = scope.map { Planner.key(of: Rule.Counted.plain($0)).split(separator: ".").map(Swift.String.init) } ?? []
+        let selected = name.contains("::")
+        var path = selected ? [] : scope.map { Planner.key(of: Rule.Counted.plain($0)).split(separator: ".").map(Swift.String.init) } ?? []
         while true {
             let full = (path + [plain]).joined(separator: ".")
             if types.protocols[full] != nil { return full }
-            if let alias = types.aliases[full], Rule.Counted.plain(alias.type) != full {
-                return resolve(protocol: alias.type, from: alias.scope)
+            if let alias = types.aliases[full], !followed.contains(full), Rule.Counted.plain(alias.type) != full {
+                return resolve(protocol: alias.type, from: alias.scope, through: followed.union([full]))
             }
             if path.isEmpty { return nil }
             path.removeLast()

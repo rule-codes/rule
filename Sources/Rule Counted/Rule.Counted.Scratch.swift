@@ -7,6 +7,11 @@ extension Rule.Counted {
 extension Rule.Counted.Scratch {
     public static func test(_ target: Swift.String) -> Swift.String { "\(target) Allocations" }
 
+    public static func written(_ relative: Swift.String) -> Swift.String {
+        let parts = relative.split(separator: "/").map(Swift.String.init)
+        return (["Written"] + parts.dropLast() + [(["Written"] + parts).joined(separator: " ")]).joined(separator: "/")
+    }
+
     public static func manifest(
         package: Swift.String,
         libraries: [Rule.Counted.Manifest.Library],

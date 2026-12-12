@@ -32,8 +32,10 @@ extension Rule.Counted {
     public static func recorded(in text: Swift.String) -> Swift.Set<Swift.String> {
         var names: Swift.Set<Swift.String> = []
         var rest = Swift.Substring(text)
-        while let start = rest.firstRange(of: "record(\"") {
-            rest = rest[start.upperBound...]
+        while let start = rest.firstRange(of: "record(") {
+            rest = rest[start.upperBound...].drop { $0.isWhitespace }
+            guard rest.first == "\"" else { continue }
+            rest = rest.dropFirst()
             guard let end = rest.firstIndex(of: "\"") else { break }
             names.insert(Swift.String(rest[..<end]))
             rest = rest[end...]
@@ -280,7 +282,7 @@ private final class Reader: SyntaxVisitor {
         if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
         let result = node.signature.returnClause.map { resolved(Self.cleaned($0.type).trimmedDescription) }
         let parameters = parameters(node.signature.parameterClause)
-        guard !parameters.contains(where: { Rule.Counted.normalized($0.type) == "Never" }) else { return .skipChildren }
+        guard !Self.never(result), !parameters.contains(where: { Self.never($0.type) }) else { return .skipChildren }
         found.append(
             .init(
                 kind: kind,
@@ -342,6 +344,7 @@ private final class Reader: SyntaxVisitor {
             let declared = binding.typeAnnotation.map { resolved(Self.cleaned($0.type).trimmedDescription) }
             let inferred = binding.initializer.flatMap { Self.inferred($0.value, owner: owner) }
             let result = declared ?? inferred
+            guard !Self.never(result) else { continue }
             var refusal = isolation(node.modifiers, isStatic: isStatic)
             if refusal == nil, let accessors = binding.accessorBlock, Self.effectful(accessors) { refusal = "throws or is async" }
             if refusal == nil, result == nil { refusal = "its type is not written" }
@@ -381,6 +384,7 @@ private final class Reader: SyntaxVisitor {
         let isStatic = Self.has(node.modifiers, "static") || Self.has(node.modifiers, "class")
         let (generics, own) = Self.generics(node.genericParameterClause)
         let result = resolved(Self.cleaned(node.returnClause.type).trimmedDescription)
+        guard !Self.never(result) else { return .skipChildren }
         var refusal = Self.genericRefusal(node.genericParameterClause) ?? isolation(node.modifiers, isStatic: isStatic)
         if refusal == nil, let accessors = node.accessorBlock, Self.effectful(accessors) { refusal = "throws or is async" }
         if refusal == nil { refusal = Self.parameterRefusal(node.parameterClause) }
@@ -406,11 +410,14 @@ private final class Reader: SyntaxVisitor {
 
     static func resultRefusal(_ result: Swift.String?) -> Swift.String? {
         guard let result else { return nil }
-        if result == "Never" { return "never returns" }
         if result.hasPrefix("some ") || result.hasPrefix("any ") { return "returns an opaque or existential type" }
         if result.contains("Unsafe") { return "returns an unsafe value" }
         if result.contains("~Copyable") || result.contains("~Escapable") { return "returns a noncopyable value" }
         return nil
+    }
+
+    static func never(_ type: Swift.String?) -> Swift.Bool {
+        type.map { Rule.Counted.normalized($0) == "Never" } ?? false
     }
 
     func resolved(_ type: Swift.String) -> Swift.String {
