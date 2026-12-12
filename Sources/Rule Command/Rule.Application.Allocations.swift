@@ -8,8 +8,6 @@ public import Rule
 import Rule_Counted
 
 extension Rule.Application {
-    /// `rule codes allocations` — which Swift functions of a release build can reach a heap allocation, read from
-    /// its object files.
     public struct Allocations: Sendable, Command::Command.`Protocol` {
         public var build: Swift.String
         public var lines: Swift.Bool
@@ -201,13 +199,11 @@ extension Rule.Application.Allocations {
         }
     }
 
-    /// A Swift function compiled from the package's own source: mangled, and not the standard library's.
     static func isOwnSwift(_ name: Swift.String) -> Swift.Bool {
         guard name.hasPrefix("_$s"), !name.hasPrefix("_$ss") else { return false }
         return !name.hasPrefix("_$sS") || name.hasPrefix("_$sSo")
     }
 
-    /// The package an object file was built for: the folder after `Intermediates.noindex`, without `.build`.
     static func package(of object: Swift.String) -> Swift.String {
         let parts = object.split(separator: "/")
         guard let index = parts.firstIndex(of: "Intermediates.noindex"), index + 1 < parts.count else { return "" }
@@ -215,7 +211,6 @@ extension Rule.Application.Allocations {
         return Swift.String(folder.hasSuffix(".build") ? folder.dropLast(6) : folder)
     }
 
-    /// Every object file of a release configuration under `directory`, by path.
     static func objects(under directory: Swift.String) throws(Rule::Rule.Error) -> [(label: Swift.String, bytes: [Swift.UInt8])] {
         let root = try Rule.Application.Compose.path(directory)
         guard File(root).stat.isDirectory else { return [] }
@@ -249,12 +244,6 @@ extension Rule.Application.Allocations {
 }
 
 extension Rule.Application.Allocations {
-    /// Counts the allocations of the package's public calls from outside it: writes their counted suites, and the
-    /// hand-written counted calls under Tests/Allocations/<target>, into a scratch package under
-    /// `<build>/allocations` that names the package by its GitHub URL, builds it in release, takes out each
-    /// generated call the compiler refuses or whose run stops the process, runs it, and prints the count of each
-    /// call. 0 when every public call was counted and held, or the package has none; 1 when a count did not hold,
-    /// a public declaration was not counted, or the scratch package does not build; 2 when it could not run.
     func counted() async throws(Rule::Rule.Error) -> Swift.Int32 {
         let manifest = Rule::Rule.Counted.Manifest(
             try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
@@ -309,7 +298,7 @@ extension Rule.Application.Allocations {
             let results = counting.results
             let missing = counting.uncounted
             counted += results.count
-            uncounted += missing.count
+            uncounted += missing.count { $0.reason != Rule::Rule.Counted.Refusal.same }
             if !json {
                 print(
                     "\(counting.library.target): \(results.count) calls counted (\(results.count { $0.byHand }) by hand), \(missing.count) public declarations not counted, \(counting.absent.count) not on this platform"
@@ -342,6 +331,11 @@ extension Rule.Application.Allocations {
             for reason in reasons { Console.Output.error(reason + "\n") }
             verdict = "red"
 
+        case .notbuilt(let broken, let reasons):
+            Console.Output.error("it depends on \(broken.joined(separator: ", ")), which does not compile\n")
+            for reason in reasons { Console.Output.error(reason + "\n") }
+            verdict = "notbuilt"
+
         case .ran:
             verdict = over > 0 || uncounted > 0 ? "red" : counted > 0 ? "green" : absent > 0 ? "excepted" : "red"
         }
@@ -354,6 +348,8 @@ extension Rule.Application.Allocations {
             )
         } else if case .failed = settled {
             print("red: the scratch package does not build or run; the compiler's messages are above")
+        } else if case .notbuilt(let broken, _) = settled {
+            print("notbuilt: \(package) depends on \(broken.joined(separator: ", ")), which does not compile")
         } else {
             switch verdict {
             case "green":
@@ -366,15 +362,13 @@ extension Rule.Application.Allocations {
                 print("red: \(counted) calls counted, \(over) over, \(uncounted) public declarations not counted")
             }
         }
-        return verdict == "red" ? 1 : 0
+        return verdict == "red" || verdict == "notbuilt" ? 1 : 0
     }
 
-    /// Whether the package has no public call and no hand-written counted call, so there is nothing to count.
     static func excepted(_ countings: [Counting]) -> Swift.Bool {
         !countings.contains { $0.declared > 0 || !$0.written.isEmpty }
     }
 
-    /// The `--json` line of one counted call.
     static func line(target: Swift.String, call: Swift.String, count: Swift.Int, expected: Swift.Int, byHand: Swift.Bool) -> Swift.String {
         let holds = expected == 0 ? count == 0 : count <= expected
         return JSON.object([
@@ -383,18 +377,15 @@ extension Rule.Application.Allocations {
         ]).serialize()
     }
 
-    /// The `--json` line of one public declaration no count covers.
-    /// `message` is the compiler's, when it refused the call.
     static func line(target: Swift.String, declaration: Swift.String, reason: Swift.String, message: Swift.String? = nil) -> Swift.String {
         var fields: [(Swift.String, JSON)] = [("target", .string(target)), ("declaration", .string(declaration)), ("reason", .string(reason))]
         if let message { fields.append(("message", .string(message))) }
         return JSON.object(fields).serialize()
     }
 
-    /// Writes the scratch package and builds and runs it until what is left builds and runs to its end.
     private func settle(_ countings: inout [Counting], package: Swift.String, scratch: Swift.String) async throws(Rule::Rule.Error) -> Settled {
         var updated = false
-        for _ in 0..<8 {
+        while true {
             let live = countings.filter(\.live)
             guard !live.isEmpty else { return .ran }
             try Self.place(live, package: package, scratch: scratch)
@@ -421,7 +412,11 @@ extension Rule.Application.Allocations {
                         countings[index].refused.append((call.declaration, message ?? "a value it is built from was refused"))
                     }
                 }
-                guard removed else { return .failed(Rule::Rule.Counted.Outcome.errors(build.err + "\n" + build.out)) }
+                guard removed else {
+                    let errors = Rule::Rule.Counted.Outcome.errors(build.err + "\n" + build.out)
+                    let broken = Rule::Rule.Counted.Outcome.dependencies(build.err + "\n" + build.out, package: package)
+                    return broken.isEmpty ? .failed(errors) : .notbuilt(broken, errors)
+                }
                 continue
             }
             let run = try await Rule.Application.Sweep.Lint.run([
@@ -453,12 +448,8 @@ extension Rule.Application.Allocations {
             }
             guard found else { return .failed(["the hand-written counted call \"\(crashed)\" stopped the run"]) }
         }
-        return .failed(["the counted run did not settle in 8 builds"])
     }
 
-    /// Writes the scratch package's manifest and, for each library, its generated suite and its hand-written
-    /// counted calls; test targets left from an earlier package are removed, so one scratch directory can serve
-    /// many packages and keep its build; the pins of an earlier run are removed, so the pushed heads are counted.
     static func place(_ countings: [Counting], package: Swift.String, scratch: Swift.String) throws(Rule::Rule.Error) {
         let libraries = countings.map(\.library)
         let manifest = Rule::Rule.Counted.Scratch.manifest(package: package, libraries: libraries)
@@ -480,9 +471,6 @@ extension Rule.Application.Allocations {
         }
     }
 
-    /// Copies the hand-written counted calls `files`, found under `root`, into the scratch test target's
-    /// `directory`, under `Written/` with their paths below `root` kept: two files of one name in different folders,
-    /// or a file named like the generated suite, do not overwrite each other.
     static func copy(_ files: [Swift.String], from root: Swift.String, into directory: Swift.String) throws(Rule::Rule.Error) {
         let prefix = "\(try Rule.Application.Compose.path(root))/"
         for file in files {
@@ -508,7 +496,6 @@ extension Rule.Application.Allocations {
         path.split(separator: "/").last.map(Swift.String.init) ?? path
     }
 
-    /// The Swift files under `directory`, by path.
     static func swiftFiles(under directory: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {
         let root = try Rule.Application.Compose.path(directory)
         guard File(root).stat.isDirectory else { return [] }

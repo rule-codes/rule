@@ -137,9 +137,15 @@ extension Rule.Application.Sweep.Checks {
             }
             let root = "\(fleet)/\(name)"
             let t0 = Swift.ContinuousClock.now
-            let count = try await Self.run([rule, "codes", "allocations", "--count", "--json", "--build", build], in: root)
-            try Rule.Application.Compose.write(count.out, at: "\(logs)/\(name).allocations.jsonl")
-            try Rule.Application.Compose.write(count.err, at: "\(logs)/\(name).allocations.txt")
+            let platforms = graph.first { $0.name == name }?.platforms ?? []
+            let offplatform = Rule::Rule.Sweep.Checks.offplatform(name: name, sha: sha, platforms: platforms, os: Rule.Application.Compose.platformName)
+            var count = (code: 0, out: "", err: "")
+            if offplatform == nil {
+                let ran = try await Self.run([rule, "codes", "allocations", "--count", "--json", "--build", build], in: root)
+                count = (ran.code, ran.out, ran.err)
+                try Rule.Application.Compose.write(count.out, at: "\(logs)/\(name).allocations.jsonl")
+                try Rule.Application.Compose.write(count.err, at: "\(logs)/\(name).allocations.txt")
+            }
             let package = try await Self.run(
                 [rule, "codes", "ci", "--", "package", "validate", "--repository", "\(Rule.organization)/\(name)", "--root", root],
                 in: root
@@ -160,7 +166,8 @@ extension Rule.Application.Sweep.Checks {
                 rule: rule,
                 census: census
             )
-            let counted = Rule::Rule.Sweep.Checks.allocations(name: name, sha: sha, status: count.code, output: count.out, error: count.err)
+            let counted =
+                offplatform ?? Rule::Rule.Sweep.Checks.allocations(name: name, sha: sha, status: count.code, output: count.out, error: count.err)
             let validated = Rule::Rule.Sweep.Checks.validate(name: name, sha: sha, status: package.code, output: package.out + package.err)
             let read = Rule::Rule.Sweep.Checks.readme(name: name, sha: sha, status: checked.code, output: checked.out, error: checked.err)
             allocations += counted.serialize() + "\n"

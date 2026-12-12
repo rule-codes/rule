@@ -19,7 +19,7 @@ extension Rule.Sweep.Checks {
             }
         }
         let state = Swift.String(package["state"])
-        guard status <= 1, ["green", "red", "excepted"].contains(state) else {
+        guard status <= 1, ["green", "red", "excepted", "notbuilt"].contains(state) else {
             let why = first(error).isEmpty ? "rule codes allocations --count ended with \(status)" : first(error)
             return line(name: name, sha: sha, state: "notrun", detail: why, lines: lines)
         }
@@ -34,8 +34,16 @@ extension Rule.Sweep.Checks {
         case (_, 0): detail = "\(counted) calls counted, \(over) over, \(uncounted) not counted"
         default: detail = "\(counted) calls counted, \(over) over, \(uncounted) not counted, \(absent) not on the platform of the count"
         }
+        if state == "notbuilt" { detail = first(error) }
         if state == "red", !first(error).isEmpty { detail += "; \(first(error))" }
         return line(name: name, sha: sha, state: state, detail: detail, lines: lines)
+    }
+
+    public static func offplatform(name: Swift.String, sha: Swift.String, platforms: [Swift.String], os: Swift.String) -> JSON? {
+        let platform = os == "linux" ? "linux" : "apple"
+        guard !platforms.isEmpty, !platforms.contains(platform) else { return nil }
+        let detail = "its inventory row names platforms \(platforms.joined(separator: ",")), not \(platform)"
+        return line(name: name, sha: sha, state: "excepted", detail: detail, lines: [])
     }
 
     public static func validate(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String) -> JSON {

@@ -1,9 +1,9 @@
 import Rule
 
 extension Rule.Application.Allocations {
-    /// How building and running the scratch package ended.
     enum Settled {
         case ran
         case failed([Swift.String])
+        case notbuilt([Swift.String], [Swift.String])
     }
 }

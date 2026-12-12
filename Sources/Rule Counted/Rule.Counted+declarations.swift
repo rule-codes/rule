@@ -3,33 +3,22 @@ import SwiftParser
 import SwiftSyntax
 
 extension Rule.Counted {
-    /// The public declarations of one source file that a counted call could be written for, refused ones included.
-    ///
-    /// Members of a public type, of an extension, and top-level functions are read. A member is public when it is
-    /// marked `public` or `open`, or when it is unmarked in a `public extension`. Deprecated, unavailable, `@_spi` and
-    /// underscored declarations, protocol requirements and stored instance properties are left out. Generic
-    /// parameters and their requirements are kept, so the plan can give each a concrete type.
     public static func declarations(in text: Swift.String) -> [Declaration] {
         let reader = Reader(viewMode: .sourceAccurate)
         reader.walk(Parser.parse(source: text))
         return reader.found
     }
 
-    /// The types one source file declares, by their full name without module qualifiers, with their generic
-    /// parameters.
     public static func shapes(in text: Swift.String) -> [Swift.String: Shape] {
         types(in: text).shapes
     }
 
-    /// The generic types, protocols and conformances one source file declares.
     public static func types(in text: Swift.String) -> Types {
         let reader = Reader(viewMode: .sourceAccurate)
         reader.walk(Parser.parse(source: text))
         return .init(shapes: reader.shapes, protocols: reader.protocols, conformances: reader.conformances, aliases: reader.aliases)
     }
 
-    /// The modules a source file imports where its users see them: `public`, `@_exported` or unmarked imports.
-    /// The counted suite imports them too, so a call on `Foundation.Data` names a module it can see.
     public static func imports(in text: Swift.String) -> [Swift.String] {
         Parser.parse(source: text).statements.compactMap { statement in
             guard let decl = statement.item.as(ImportDeclSyntax.self), decl.importKindSpecifier == nil else { return nil }
@@ -39,7 +28,6 @@ extension Rule.Counted {
         }
     }
 
-    /// The calls hand-written counted calls name: the first argument of each `record("...", ...)` in `text`.
     public static func recorded(in text: Swift.String) -> Swift.Set<Swift.String> {
         var names: Swift.Set<Swift.String> = []
         var rest = Swift.Substring(text)
@@ -52,15 +40,12 @@ extension Rule.Counted {
         return names
     }
 
-    /// A type or protocol name without `Swift.`, module selectors and backticks.
     static func plain(_ type: Swift.String) -> Swift.String {
         unqualified(type).replacing("`", with: "")
     }
 }
 
 private final class Reader: SyntaxVisitor {
-    /// An enclosing type or extension: its name as written, whether its members can be public, what it requires of
-    /// generic parameters, and whether it is a class.
     struct Scope {
         let name: Swift.String
         let open: Swift.Bool
@@ -171,10 +156,6 @@ private final class Reader: SyntaxVisitor {
     }
     override func visitPost(_ node: ActorDeclSyntax) { if functionDepth == 0 { scopes.removeLast() } }
 
-    /// The count builds for macOS and Linux, never for Embedded Swift: a clause taken only under
-    /// `hasFeature(Embedded)`, or the clauses after `#if !hasFeature(Embedded)`, are not read. A declaration read
-    /// under a clause keeps the part of the clause's condition that names only the platform, so the compiler can
-    /// say whether the declaration exists where the count runs.
     override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
         var embeddedOnly = false
         var earlier: [Swift.String] = []
@@ -201,8 +182,6 @@ private final class Reader: SyntaxVisitor {
         return .skipChildren
     }
 
-    /// A protocol's name and what it inherits are kept, so a conformer of it can be found; its requirements are
-    /// not calls of their own.
     override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
         guard functionDepth == 0 else { return .skipChildren }
         let name = (owner.map { "\($0)." } ?? "") + node.name.text
@@ -211,7 +190,6 @@ private final class Reader: SyntaxVisitor {
         return .skipChildren
     }
 
-    /// A type alias is kept, so a protocol named through one (`Checkpoint.Protocol`) is found.
     override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
         guard functionDepth == 0 else { return .skipChildren }
         let name = (owner.map { "\($0)." } ?? "") + node.name.text
@@ -219,7 +197,6 @@ private final class Reader: SyntaxVisitor {
         return .skipChildren
     }
 
-    /// A macro is not a declaration of the count: it is expanded when its caller is compiled, and no call of it runs.
     override func visit(_ node: MacroDeclSyntax) -> SyntaxVisitorContinueKind {
         .skipChildren
     }
@@ -244,7 +221,6 @@ private final class Reader: SyntaxVisitor {
     }
     override func visitPost(_ node: ExtensionDeclSyntax) { if functionDepth == 0, scopes.count == 1 { scopes.removeLast() } }
 
-    /// Whether a member with these modifiers is public where it is declared.
     func memberIsPublic(_ modifiers: DeclModifierListSyntax) -> Swift.Bool {
         guard let scope = scopes.last else { return Self.isPublic(modifiers) }
         guard scope.open else { return false }
@@ -303,7 +279,6 @@ private final class Reader: SyntaxVisitor {
     }
     override func visitPost(_ node: FunctionDeclSyntax) { functionDepth -= 1 }
 
-    /// Why a member of an actor cannot be called in a count: one isolated to the actor is called with `await`.
     func isolation(_ modifiers: DeclModifierListSyntax, isStatic: Swift.Bool) -> Swift.String? {
         guard scopes.last?.isActor == true, !isStatic, !Self.has(modifiers, "nonisolated") else { return nil }
         return "a member isolated to an actor, called with await"
@@ -418,7 +393,6 @@ private final class Reader: SyntaxVisitor {
         return nil
     }
 
-    /// `Self` in a member's type, written as the owner.
     func resolved(_ type: Swift.String) -> Swift.String {
         guard let owner, type.contains("Self") else { return type }
         var result = ""
@@ -442,8 +416,6 @@ private final class Reader: SyntaxVisitor {
         }
     }
 
-    /// A parameter of `type`: `inout` is taken off and kept as a flag, and an `@autoclosure` takes a value of its
-    /// function's result.
     func parameter(label: Swift.String?, type written: TypeSyntax, defaulted: Swift.Bool) -> Rule.Counted.Parameter {
         var type = written
         var isInout = false
@@ -461,7 +433,6 @@ private final class Reader: SyntaxVisitor {
         return .init(label: label, type: resolved(type.trimmedDescription), defaulted: defaulted, closure: closure(type), isInout: isInout)
     }
 
-    /// The function a parameter of this type takes, through one optional or one pair of parentheses.
     func closure(_ type: TypeSyntax) -> Rule.Counted.Closure? {
         var type = Self.cleaned(type)
         if let optional = type.as(OptionalTypeSyntax.self) { type = Self.cleaned(optional.wrappedType) }
@@ -472,13 +443,11 @@ private final class Reader: SyntaxVisitor {
         return .init(arity: function.parameters.count, result: resolved(Self.cleaned(function.returnClause.type).trimmedDescription))
     }
 
-    /// A type without its attributes and its ownership specifiers (`consuming`, `borrowing`, `sending`, `inout`).
     static func cleaned(_ type: TypeSyntax) -> TypeSyntax {
         guard let attributed = type.as(AttributedTypeSyntax.self) else { return type }
         return cleaned(attributed.baseType)
     }
 
-    /// The names of a clause's generic parameters, and what the clause requires of them.
     static func generics(_ clause: GenericParameterClauseSyntax?) -> ([Swift.String], [Rule.Counted.Requirement]) {
         guard let clause else { return ([], []) }
         var names: [Swift.String] = []
@@ -493,7 +462,6 @@ private final class Reader: SyntaxVisitor {
         return (names, requirements)
     }
 
-    /// Why no concrete type can be given: a value generic or a parameter pack.
     static func genericRefusal(_ clause: GenericParameterClauseSyntax?) -> Swift.String? {
         guard let clause else { return nil }
         return clause.parameters.contains { $0.specifier != nil } ? "a value generic or a parameter pack" : nil
@@ -515,7 +483,6 @@ private final class Reader: SyntaxVisitor {
         }
     }
 
-    /// The protocols of a composition `P & Q & ~Copyable`, without suppressions and without `Swift.`.
     static func protocols(_ text: Swift.String) -> [Swift.String] {
         text.split(separator: "&")
             .map { Rule.Counted.normalized(Swift.String($0).trimmed) }
@@ -524,14 +491,12 @@ private final class Reader: SyntaxVisitor {
 
     static func parameterRefusal(_ clause: FunctionParameterClauseSyntax) -> Swift.String? {
         for parameter in clause.parameters {
-            if parameter.ellipsis != nil { return "variadic" }
             let type = cleaned(parameter.type).trimmedDescription
             if type.hasPrefix("some ") || type.hasPrefix("any ") { return "takes an opaque or existential value" }
         }
         return nil
     }
 
-    /// The type of `static let x = Owner(...)`, `= .init(...)` or `= Owner.y` when the expression says it.
     static func inferred(_ value: ExprSyntax, owner: Swift.String) -> Swift.String? {
         if let call = value.as(FunctionCallExprSyntax.self) {
             let called = call.calledExpression.trimmedDescription
@@ -566,7 +531,6 @@ private final class Reader: SyntaxVisitor {
         return first == "`" || first == "_" || first.isLetter
     }
 
-    /// Whether the attributes keep a declaration out: deprecated, unavailable, or SPI.
     static func hidden(_ attributes: AttributeListSyntax) -> Swift.Bool {
         for element in attributes {
             guard let attribute = element.as(AttributeSyntax.self) else { continue }

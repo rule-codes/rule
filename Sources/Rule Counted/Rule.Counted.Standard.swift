@@ -1,8 +1,6 @@
 public import Rule
 
 extension Rule.Counted {
-    /// The standard library's types a generic parameter can be given, in the order they are tried, with the
-    /// protocols each conforms to and its associated types; and the standard generic types an extension can name.
     public enum Standard {}
 }
 
@@ -23,7 +21,6 @@ extension Rule.Counted.Standard {
         "Sequence", "Collection", "BidirectionalCollection", "RangeReplaceableCollection",
     ]
 
-    /// The candidates, `Array<E>` with its element written as `E`.
     static let candidates: [Candidate] = [
         .init(
             spelled: "Int",
@@ -96,10 +93,8 @@ extension Rule.Counted.Standard {
         ),
     ]
 
-    /// Every protocol some candidate conforms to: an extension of one of them is a call on that candidate.
     static let protocols: Swift.Set<Swift.String> = candidates.reduce(into: []) { $0.formUnion($1.protocols) }
 
-    /// The standard generic types, by name, with their generic parameters and what they require of them.
     static let generics: [Swift.String: Rule.Counted.Shape] = [
         "Array": .init(parameters: ["Element"], requirements: []),
         "ContiguousArray": .init(parameters: ["Element"], requirements: []),
@@ -112,13 +107,32 @@ extension Rule.Counted.Standard {
         "ClosedRange": .init(parameters: ["Bound"], requirements: [.init(subject: "Bound", protocols: ["Comparable"])]),
     ]
 
-    /// The literal each standard type a parameter can take is written with.
     static let literals: [Swift.String: Swift.String] = [
         "Int": "1", "Int8": "1", "Int16": "1", "Int32": "1", "Int64": "1", "Int128": "1",
         "UInt": "1", "UInt8": "1", "UInt16": "1", "UInt32": "1", "UInt64": "1", "UInt128": "1",
         "Double": "1.5", "Float": "1.5", "Bool": "true", "Void": "()", "()": "()",
-        "String": "\"a\"", "Substring": "\"a\"", "Character": "\"a\"", "StaticString": "\"a\"", "Unicode.Scalar": "\"a\"", "CancellationError": "CancellationError()", "Hasher": "Hasher()",
-        "SystemRandomNumberGenerator": "SystemRandomNumberGenerator()",
+        "String": "\"a\"", "Substring": "\"a\"", "Character": "\"a\"", "StaticString": "\"a\"", "Unicode.Scalar": "\"a\"", "CancellationError": "Swift.CancellationError()", "Hasher": "Swift.Hasher()",
+        "SystemRandomNumberGenerator": "Swift.SystemRandomNumberGenerator()",
         "[UInt8]": "[1, 2, 3]", "[Int]": "[1, 2, 3]", "[String]": "[\"a\", \"b\"]",
     ]
+}
+
+extension Rule.Counted.Standard {
+    static let atoms: [Swift.String: Swift.String] = [
+        "Cardinal": "1", "Ordinal": "1", "Rational": "1", "ASCII.Code": "65", "Byte": "T(bitPattern: 1)",
+    ]
+
+    public static func atom(_ type: Swift.String) -> Swift.String? {
+        let plain = Rule.Counted.unqualified(type)
+        if let expression = atoms[plain] { return expression.replacing("T(", with: "\(type)(") }
+        let open = plain.firstIndex(of: "<") ?? plain.endIndex
+        guard plain[..<open] == "Tagged", plain.hasSuffix(">"),
+            let arguments = Rule.Counted.parts(Swift.String(plain[plain.index(after: open)..<plain.index(before: plain.endIndex)])),
+            arguments.count == 2
+        else { return nil }
+        let underlying = Swift.String(arguments[1].drop { $0.isWhitespace })
+        if let literal = literals[underlying] { return literal.contains("(") ? nil : literal }
+        guard let expression = atoms[underlying], !expression.contains("T(") else { return nil }
+        return expression
+    }
 }

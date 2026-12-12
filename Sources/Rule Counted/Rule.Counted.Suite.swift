@@ -1,16 +1,12 @@
 public import Rule
 
 extension Rule.Counted {
-    /// The text of a counted suite, and which value or call each of its lines belongs to.
     public struct Suite: Sendable, Hashable {
 
         public let text: Swift.String
-        /// The module of the counted target, which each printed count names last.
         public let module: Swift.String
-        /// For each line, counted from 1: the name of the value or the test of the call written there.
         public let owners: [Swift.Int: Swift.String]
 
-        /// The suite of `plan` for the module `module`, importing `imports` as well.
         public init(module: Swift.String, imports: [Swift.String], plan: Plan) {
             var lines: [Swift.String] = []
             var owners: [Swift.Int: Swift.String] = [:]
@@ -38,23 +34,23 @@ extension Rule.Counted {
             line("    /// `Self.record(_:expected:_:)` in an extension of this struct.")
             line("    @Suite(.serialized)")
             line("    struct \(Self.name) {")
-            line("        static func calls(_ body: () -> Void) -> UInt {")
+            line("        static func calls(_ body: () -> Swift.Void) -> Swift.UInt {")
             line("            body()")
-            line("            let idle = count {}")
-            line("            let counted = count(body)")
+            line("            let idle = Self.count {}")
+            line("            let counted = Self.count(body)")
             line("            return counted > idle ? counted - idle : 0")
             line("        }")
             line("")
             line("        /// Counts `body`, prints the count of `call` for census, and expects it to hold: no allocation when")
             line("        /// `expected` is 0, at most `expected` otherwise. `call` names the declaration as `Owner.name(label:)`.")
-            line("        static func record(_ call: String, expected: UInt, _ body: () -> Void) {")
-            line("            let count = calls(body)")
-            line("            print(\"\(Self.marker)\\t\\(call)\\t\\(count)\\t\\(expected)\\t\(module)\")")
+            line("        static func record(_ call: Swift.String, expected: Swift.UInt, _ body: () -> Swift.Void) {")
+            line("            let count = Self.calls(body)")
+            line("            Swift.print(\"\(Self.marker)\\t\\(call)\\t\\(count)\\t\\(expected)\\t\(module)\")")
             line("            #expect(expected == 0 ? count == 0 : count <= expected, \"\\(call)\")")
             line("        }")
             line("")
             line("        /// The allocation calls `body` makes on the calling thread.")
-            line("        static func count(_ body: () -> Void) -> UInt {")
+            line("        static func count(_ body: () -> Swift.Void) -> Swift.UInt {")
             line("            #if os(macOS)")
             line("                Apple_Darwin::Darwin.Memory.Allocation.Count.measure(body).calls.rawValue")
             line("            #else")
@@ -63,7 +59,7 @@ extension Rule.Counted {
             line("        }")
             if !plan.values.isEmpty { line("") }
             for value in plan.values {
-                line("        nonisolated(unsafe) static let \(value.name): \(value.type) = \(value.expression)", owner: value.name)
+                line("        nonisolated(unsafe) static let \(value.name): \(Rule.Counted.qualified(value.type)) = \(value.expression)", owner: value.name)
             }
             for call in plan.calls {
                 line("")
@@ -83,9 +79,7 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Suite {
-    /// The name of the suite's `struct`, which `allocations --check` runs by filter.
     public static let name = "Allocations"
 
-    /// The first field of the line each test prints: `counted<TAB>call<TAB>count<TAB>expected<TAB>module`.
     public static let marker = "counted"
 }

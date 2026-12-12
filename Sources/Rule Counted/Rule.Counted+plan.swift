@@ -1,22 +1,15 @@
 public import Rule
 
 extension Rule.Counted {
-    /// The values and counted calls for a target's public declarations, and what it could not write. `shapes` are
-    /// the generic types the target declares, so a member of one, or of an extension of one, gets concrete types.
     public static func plan(_ declarations: [Declaration], shapes: [Swift.String: Shape] = [:]) -> Plan {
         plan(declarations, types: .init(shapes: shapes))
     }
 
-    /// The plan with the target's protocols and conformances known, so a generic parameter constrained to a
-    /// protocol of the package's own is given a type that conforms.
     public static func plan(_ declarations: [Declaration], types: Types) -> Plan {
         var planner = Planner(declarations: declarations, types: types)
         return planner.plan()
     }
 
-    /// The count a call is expected to make: one for each new string, collection or class instance it returns, the
-    /// result its caller asked for, and none otherwise. A tuple returns each of its parts, and an optional or a
-    /// `Result` what it holds on success.
     static func expected(_ declaration: Declaration) -> Swift.Int {
         expected(kind: declaration.kind, isOfClass: declaration.isOfClass, result: declaration.result)
     }
@@ -27,7 +20,6 @@ extension Rule.Counted {
         return made(result)
     }
 
-    /// How many new strings and collections a value of `type`, as written, holds at its top.
     static func made(_ type: Swift.String) -> Swift.Int {
         let type = type.trimmingPrefix(while: \.isWhitespace)
         let trimmed = Swift.String(type.reversed().drop(while: \.isWhitespace).reversed())
@@ -43,8 +35,6 @@ extension Rule.Counted {
         return 0
     }
 
-    /// The parts of a list of types separated by commas outside brackets, or nil where a bracket closes that was
-    /// not opened in it: `Int) -> (Int` is not a list.
     static func parts(_ list: Swift.String) -> [Swift.String]? {
         var parts: [Swift.String] = []
         var part = ""
@@ -77,7 +67,6 @@ extension Rule.Counted {
         return depth == 0 ? parts : nil
     }
 
-    /// A tuple's part without its label: `name: Set<Int>` as `Set<Int>`.
     static func unlabeled(_ part: Swift.String) -> Swift.String {
         let label = part.trimmingPrefix(while: \.isWhitespace).prefix { $0.isLetter || $0.isNumber || $0 == "_" }
         let rest = part.trimmingPrefix(while: \.isWhitespace).dropFirst(label.count)
@@ -85,12 +74,39 @@ extension Rule.Counted {
         return Swift.String(rest.dropFirst())
     }
 
-    /// A type as written, without the `Swift.` or `Swift::` qualifier.
     static func normalized(_ type: Swift.String) -> Swift.String {
         type.replacing("Swift::", with: "").replacing("Swift.", with: "")
     }
 
-    /// A type as written, without `Swift.` and without any module selector such as `Error::`.
+    static let standardNames: Swift.Set<Swift.String> = [
+        "Int", "Int8", "Int16", "Int32", "Int64", "Int128", "UInt", "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
+        "Double", "Float", "Bool", "Void", "String", "Substring", "Character", "StaticString", "Unicode", "Array",
+        "ContiguousArray", "ArraySlice", "Set", "Dictionary", "Optional", "Result", "Range", "ClosedRange", "Never",
+        "Hasher", "SystemRandomNumberGenerator", "CancellationError", "Slice", "IndexingIterator", "Error",
+    ]
+
+    public static func qualified(_ type: Swift.String) -> Swift.String {
+        let characters = Swift.Array(type)
+        var result = ""
+        var index = 0
+        while index < characters.count {
+            let character = characters[index]
+            guard character.isLetter || character == "_" else {
+                result.append(character)
+                index += 1
+                continue
+            }
+            let start = index
+            while index < characters.count, characters[index].isLetter || characters[index].isNumber || characters[index] == "_" { index += 1 }
+            let word = Swift.String(characters[start..<index])
+            let before = start > 0 ? characters[start - 1] : nil
+            let selector = index + 1 < characters.count && characters[index] == ":" && characters[index + 1] == ":"
+            let qualifies = standardNames.contains(word) && before != "." && before != ":" && before != "`" && !selector
+            result += qualifies ? "Swift.\(word)" : word
+        }
+        return result
+    }
+
     static func unqualified(_ type: Swift.String) -> Swift.String {
         var result = ""
         var word = ""
@@ -114,26 +130,18 @@ extension Rule.Counted {
     }
 }
 
-/// Why a declaration's generic parameters cannot be given concrete types.
 private struct Reason: Swift.Error {
     let text: Swift.String
 }
 
-/// The concrete types a declaration's generic parameters are given, and the owner it is called on.
 private struct Binding {
-    /// Each generic parameter in scope, the owner's and the declaration's, with its concrete type.
     var types: [Swift.String: Swift.String] = [:]
-    /// The associated types of each parameter's concrete type.
     var associated: [Swift.String: [Swift.String: Swift.String]] = [:]
-    /// The owner as the call writes it, with its generic arguments.
     var owner: Swift.String?
-    /// Whether the owner is a protocol, whose extension's members are called on a concrete type.
     var isProtocol = false
-    /// The protocol the owner is, when it is one.
     var protocolName: Swift.String?
 }
 
-/// A written call: its expression, the values it names, the count it expects, and its setup lines.
 private struct Written {
     var expression: Swift.String
     var uses: [Swift.String]
@@ -145,13 +153,9 @@ private struct Planner {
     let declarations: [Rule.Counted.Declaration]
     let shapes: [Swift.String: Rule.Counted.Shape]
     let types: Rule.Counted.Types
-    /// Protocols no type given to a generic parameter may conform to, while a call is written again to tell it
-    /// from another declaration's.
     var excluded: Swift.Set<Swift.String> = []
     var values: [Rule.Counted.Plan.Value] = []
-    /// The value already made for each type, by its normalized spelling.
     var made: [Swift.String: Swift.String] = [:]
-    /// The package's own types, every owner, by normalized name without generic arguments.
     let owners: Swift.Set<Swift.String>
 
     init(declarations: [Rule.Counted.Declaration], types: Rule.Counted.Types) {
@@ -167,7 +171,6 @@ extension Planner {
     mutating func plan() -> Rule.Counted.Plan {
         var calls: [Rule.Counted.Plan.Call] = []
         var refusals: [Rule.Counted.Refusal] = []
-        /// Each expression written, with the declaration it was written for.
         var expressions: [Swift.String: Rule.Counted.Declaration] = [:]
         var tests: Swift.Set<Swift.String> = []
         for declaration in declarations where declaration.kind != .enumCase && !declaration.stored {
@@ -213,10 +216,6 @@ extension Planner {
         return .init(values: values, calls: calls, refusals: refusals)
     }
 
-    /// A call for `declaration` that differs from the call of `other`, which has the same expression: in a
-    /// protocol's extension, written again on a type that does not conform to `other`'s protocol, so the compiler
-    /// picks this declaration. A declaration the type system tells apart from `other` only by a constraint no
-    /// standard type separates (`~Escapable`) is listed.
     mutating func distinct(
         _ declaration: Rule.Counted.Declaration,
         from other: Rule.Counted.Declaration
@@ -232,11 +231,10 @@ extension Planner {
         return .success(written)
     }
 
-    /// The refusal of a declaration whose call is the same as `other`'s, which the detail names.
     static func same(_ declaration: Rule.Counted.Declaration, as other: Rule.Counted.Declaration) -> Rule.Counted.Refusal {
         .init(
             declaration: declaration.spelled,
-            reason: "its call is the same as another declaration's, and no standard type tells them apart",
+            reason: Rule.Counted.Refusal.same,
             detail: other.spelled
         )
     }
@@ -316,11 +314,6 @@ extension Planner {
         return .success(.init(expression: expression, uses: uses, expected: expected, setup: setup))
     }
 
-    /// The arguments for `parameters`, each a value made outside the count or a closure that captures nothing;
-    /// nil when one cannot be made. A parameter of the type `avoiding` is not made, so a value is not built from
-    /// itself.
-    /// In a counted call (`call`), an `inout` parameter is given a variable made in its test's setup; a value
-    /// built for a `static let` cannot take one. An operator's operands have no labels.
     mutating func arguments(
         for parameters: [Rule.Counted.Parameter],
         rewrite: (Swift.String) -> Swift.String,
@@ -362,7 +355,6 @@ extension Planner {
         return (arguments, uses, setup)
     }
 
-    /// Whether a value of `type` can be made, without keeping what was made.
     mutating func value(probing type: Swift.String) -> Swift.String? {
         let saved = (values, made)
         defer { (values, made) = saved }
@@ -371,8 +363,6 @@ extension Planner {
 }
 
 extension Planner {
-    /// The generic parameters of the owner, component by component, and what the owner's declaration requires of
-    /// them; for a standard protocol, the one parameter `Self`.
     func frame(
         of owner: Swift.String
     ) -> (
@@ -404,7 +394,6 @@ extension Planner {
         return (components: components, requirements: requirements, protocolName: nil)
     }
 
-    /// The concrete types of the declaration's generic parameters, or why none can be given.
     mutating func bind(_ declaration: Rule.Counted.Declaration) -> Swift.Result<Binding, Reason> {
         guard let owner = declaration.owner else {
             return solve(parameters: declaration.generics, requirements: declaration.requirements.map { resolved($0, from: nil) })
@@ -442,8 +431,6 @@ extension Planner {
         return .success(binding)
     }
 
-    /// A requirement's subject as the solver reads it: `Self.Element` in a type's extension is `Element`, and an
-    /// associated type named alone in a protocol's extension is `Self.Element`.
     static func subject(_ subject: Swift.String, parameters: [Swift.String], protocol isProtocol: Swift.Bool) -> Swift.String {
         let normalized = Rule.Counted.normalized(subject)
         if isProtocol {
@@ -454,7 +441,6 @@ extension Planner {
         return normalized.hasPrefix("Self.") ? Swift.String(normalized.dropFirst(5)) : normalized
     }
 
-    /// Gives each parameter a concrete type that meets what is required of it and of its associated types.
     mutating func solve(parameters: [Swift.String], requirements: [Rule.Counted.Requirement]) -> Swift.Result<Binding, Reason> {
         var binding = Binding()
         var pending = parameters
@@ -463,8 +449,13 @@ extension Planner {
             for parameter in pending {
                 let own = requirements.filter { Rule.Counted.normalized($0.subject) == parameter }
                 if let same = own.compactMap(\.same).first {
-                    let first = Swift.String(same.split(separator: ".").first ?? "")
-                    if parameters.contains(first), binding.types[first] == nil, first != parameter {
+                    var unbound = false
+                    _ = Planner.substitute(same) { path in
+                        let first = Swift.String(path.split(separator: ".").first ?? "")
+                        if parameters.contains(first), binding.types[first] == nil, first != parameter { unbound = true }
+                        return nil
+                    }
+                    if unbound {
                         waiting.append(parameter)
                         continue
                     }
@@ -504,10 +495,6 @@ extension Planner {
         return .failure(Reason(text: "generic parameters that are the same as each other in a loop"))
     }
 
-    /// The first candidate that conforms to `protocols` and whose associated types meet `associated`, with its
-    /// associated types.
-    /// The standard candidates are tried first, then the types the package says conform to its own protocols,
-    /// each only when a value of it can be made.
     mutating func choose(
         protocols: Swift.Set<Swift.String>,
         associated: [Swift.String: (protocols: Swift.Set<Swift.String>, same: Swift.String?)],
@@ -540,7 +527,6 @@ extension Planner {
         return nil
     }
 
-    /// The candidate a concrete type is, `Array<X>` and `Set<X>` included.
     static func candidate(spelled type: Swift.String) -> Rule.Counted.Standard.Candidate? {
         let normalized = Rule.Counted.normalized(type)
         if let found = Rule.Counted.Standard.candidates.first(where: { $0.spelled == normalized }) { return found }
@@ -555,7 +541,6 @@ extension Planner {
         )
     }
 
-    /// A protocol's full name in the package, looked up from `scope` outward, when the package declares it.
     func resolve(protocol name: Swift.String, from scope: Swift.String?) -> Swift.String? {
         let plain = Rule.Counted.plain(name)
         var path = scope.map { Planner.key(of: Rule.Counted.plain($0)).split(separator: ".").map(Swift.String.init) } ?? []
@@ -570,7 +555,6 @@ extension Planner {
         }
     }
 
-    /// A requirement with each protocol of the package's own named in full.
     func resolved(_ requirement: Rule.Counted.Requirement, from scope: Swift.String?) -> Rule.Counted.Requirement {
         .init(
             subject: requirement.subject,
@@ -579,7 +563,6 @@ extension Planner {
         )
     }
 
-    /// The package's own protocols a protocol inherits, itself included, by full name.
     func lineage(_ name: Swift.String) -> Swift.Set<Swift.String> {
         var found: Swift.Set<Swift.String> = [name]
         var pending = [name]
@@ -592,8 +575,6 @@ extension Planner {
         return found
     }
 
-    /// The types the package says conform to its own protocols, as candidates: each with every generic
-    /// parameter given by the conformance's same-type requirements, with the protocols it conforms to.
     var conformers: [Rule.Counted.Standard.Candidate] {
         var protocols: [Swift.String: Swift.Set<Swift.String>] = [:]
         var associated: [Swift.String: [Swift.String: Swift.String]] = [:]
@@ -638,7 +619,6 @@ extension Planner {
         }
     }
 
-    /// A declaration's type with its generic parameters, their associated types and its owner written concretely.
     static func rewrite(_ type: Swift.String, declaration: Rule.Counted.Declaration, binding: Binding) -> Swift.String {
         let owner = declaration.owner.map(Rule.Counted.unqualified)
         return substitute(type) { path in
@@ -668,14 +648,12 @@ extension Planner {
 }
 
 extension Planner {
-    /// The full name of the package's own type a type as written names: itself, or the one owner it ends.
     func own(_ key: Swift.String) -> Swift.String? {
         if owners.contains(key) { return key }
         let ending = owners.filter { $0.hasSuffix(".\(key)") }
         return ending.count == 1 ? ending.first : nil
     }
 
-    /// The name of a value of `type`, made when it is first needed; nil when none can be made.
     mutating func value(of type: Swift.String, depth: Swift.Int) -> Swift.String? {
         let written = type.trimmed
         let normalized = Rule.Counted.normalized(written)
@@ -690,6 +668,9 @@ extension Planner {
         }
         if let literal = Rule.Counted.Standard.literals[normalized] {
             return made(normalized, type: written, expression: literal, uses: [])
+        }
+        if let atom = Rule.Counted.Standard.atom(written) {
+            return made(normalized, type: written, expression: atom, uses: [])
         }
         if normalized.hasPrefix("("), normalized.hasSuffix(")"), !normalized.contains("->") {
             let parts = Planner.split(Swift.String(written.dropFirst().dropLast()), on: ",")
@@ -723,7 +704,6 @@ extension Planner {
         return own(written: written, depth: depth)
     }
 
-    /// A value of a standard generic type, made from values of its arguments.
     mutating func standard(base: Swift.String, arguments: [Swift.String], written: Swift.String, depth: Swift.Int) -> Swift.String? {
         let normalized = Rule.Counted.normalized(written)
         var names: [Swift.String] = []
@@ -746,8 +726,6 @@ extension Planner {
         return made(normalized, type: "\(written[..<open])<\(types.joined(separator: ", "))>", expression: expression, uses: names)
     }
 
-    /// A value of one of the package's own types, from a case, a static property or a public initializer whose
-    /// arguments can be made, with the type's generic arguments written in.
     mutating func own(written type: Swift.String, depth: Swift.Int) -> Swift.String? {
         let normalized = Rule.Counted.normalized(type)
         guard let full = own(Planner.key(of: normalized)) else { return nil }
@@ -787,7 +765,6 @@ extension Planner {
         return nil
     }
 
-    /// Whether what a declaration's extension requires of the owner's parameters holds for the arguments given.
     static func holds(_ requirements: [Rule.Counted.Requirement], binding: Binding) -> Swift.Bool {
         for requirement in requirements {
             let subject = Planner.subject(requirement.subject, parameters: Swift.Array(binding.types.keys), protocol: false)
@@ -805,7 +782,6 @@ extension Planner {
         return true
     }
 
-    /// The type a made value is written with.
     func typeOf(_ name: Swift.String) -> Swift.String {
         values.first { $0.name == name }?.type ?? name
     }
@@ -819,12 +795,10 @@ extension Planner {
 }
 
 extension Planner {
-    /// A type's normalized name without any generic arguments: `Swift.Array<Int>.Builder` is `Array.Builder`.
     static func key(of type: Swift.String) -> Swift.String {
         stripped(Rule.Counted.unqualified(type)).0
     }
 
-    /// A type without its generic argument lists, and the arguments of all of them, in order.
     static func stripped(_ type: Swift.String) -> (Swift.String, [Swift.String]) {
         var name = ""
         var arguments: [Swift.String] = []
@@ -852,7 +826,6 @@ extension Planner {
         return (name, arguments)
     }
 
-    /// `Base<A, B>`, when the type is one name followed by its one argument list.
     static func generic(_ type: Swift.String) -> (Swift.String, [Swift.String])? {
         guard type.hasSuffix(">"), let open = type.firstIndex(of: "<") else { return nil }
         var depth = 0
@@ -865,7 +838,6 @@ extension Planner {
         return (Swift.String(type[..<open]), split(inner, on: ","))
     }
 
-    /// The components of a dotted type, each with its own argument list.
     static func components(of type: Swift.String) -> [Swift.String] {
         var parts: [Swift.String] = []
         var current = ""
@@ -884,7 +856,6 @@ extension Planner {
         return parts
     }
 
-    /// The parts of `text` between top-level separators, trimmed.
     static func split(_ text: Swift.String, on separator: Swift.Character) -> [Swift.String] {
         var parts: [Swift.String] = []
         var current = ""
@@ -903,8 +874,6 @@ extension Planner {
         return parts
     }
 
-    /// The type with each dotted name replaced where `replace` gives a replacement; a name followed by its own
-    /// generic arguments is kept.
     static func substitute(_ type: Swift.String, _ replace: (Swift.String) -> Swift.String?) -> Swift.String {
         let characters = Swift.Array(type) + [" "]
         var result = ""
@@ -937,6 +906,5 @@ extension Swift.String {
 
 extension Written {
 
-    /// What tells two calls apart: their setup and their expression.
     var key: Swift.String { (setup + [expression]).joined(separator: "\n") }
 }

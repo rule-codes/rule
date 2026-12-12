@@ -113,7 +113,7 @@ struct `Rule.Counted Tests` {
         #expect(suite.text.contains("@Suite(.serialized)\n    struct Allocations {"))
         #expect(suite.text.contains("Self.record(\"top(_:) makes no allocation\", expected: 0) { Benchmark.consume(top(Self."))
         #expect(suite.text.contains("Self.record(\"Kit.Box.name(prefix:) makes at most one allocation\", expected: 1)"))
-        #expect(suite.text.contains("static func record(_ call: String, expected: UInt, _ body: () -> Void) {"))
+        #expect(suite.text.contains("static func record(_ call: Swift.String, expected: Swift.UInt, _ body: () -> Swift.Void) {"))
     }
 
     @Test
@@ -141,7 +141,7 @@ struct `Rule.Counted Tests` {
         let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
         let name = plan.calls.first { $0.declaration == "Kit.Box.name(prefix:)" }?.test ?? ""
         let top = plan.calls.first { $0.declaration == "top(_:)" }?.test ?? ""
-        #expect(suite.text.contains("print(\"counted\\t\\(call)\\t\\(count)\\t\\(expected)\\tKit\")"))
+        #expect(suite.text.contains("Swift.print(\"counted\\t\\(call)\\t\\(count)\\t\\(expected)\\tKit\")"))
         let output = """
             ◇ Test "\(name)" started.
             counted\t\(name)\t3\t1\tKit
@@ -410,7 +410,7 @@ struct `Rule.Counted Tests` {
         #expect(calls["Counter.run(_:)"]?.expression == "Counter.run(&argument1)")
         #expect(calls["Counter.run(_:)"]?.setup.first?.hasPrefix("var argument1 = Self.value") == true)
         #expect(calls["Counter.hash(into:)"]?.expression.hasSuffix(".hash(into: &argument1)") == true)
-        #expect(plan.values.contains { $0.type == "Hasher" && $0.expression == "Hasher()" })
+        #expect(plan.values.contains { $0.type == "Hasher" && $0.expression == "Swift.Hasher()" })
         #expect(calls["Counter.withLock(_:)"]?.expression.hasSuffix(".withLock({ _ in Self.value1 })") == true)
         #expect(refused["Unique.close()"] == "consumes a noncopyable value, which a count cannot call twice")
         let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
@@ -554,7 +554,7 @@ struct `Rule.Counted Tests` {
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: "public func top(_ flag: Bool) -> Int { 0 }"))
         let suite = Rule.Counted.Suite(module: "Kit", imports: ["Foundation"], plan: plan)
         #expect(suite.text.contains("    import Foundation\n"))
-        #expect(suite.text.contains("nonisolated(unsafe) static let value1: Bool = true"))
+        #expect(suite.text.contains("nonisolated(unsafe) static let value1: Swift.Bool = true"))
     }
 
     @Test
@@ -651,5 +651,82 @@ struct `Rule.Counted Tests` {
             """
         let decided = Rule.Counted.Platform.decided(output, conditions: conditions, module: "Kit")
         #expect(decided == ["(os(Linux))": true, "(canImport(SwiftUI))": false])
+    }
+
+    @Test
+    func `a suite writes every standard name as Swift.<name>, so a String of the counted module does not shadow it`() {
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
+        let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
+        let template = suite.text.split(separator: "\n").filter { !$0.contains("///") && !$0.contains("static let value") }
+        for line in template {
+            for name in ["String", "UInt", "Void", "print("] {
+                for range in line.ranges(of: name) where range.lowerBound > line.startIndex {
+                    let before = line[line.index(before: range.lowerBound)]
+                    #expect(before == "." || before.isLetter, "\(line)")
+                }
+            }
+        }
+        #expect(Rule.Counted.qualified("[String: Int]") == "[Swift.String: Swift.Int]")
+        #expect(Rule.Counted.qualified("Kit.String") == "Kit.String")
+        #expect(Rule.Counted.qualified("Swift.Array<Kit.Box>?") == "Swift.Array<Kit.Box>?")
+        #expect(Rule.Counted.qualified("Error::Kit") == "Error::Kit")
+        #expect(Rule.Counted.qualified("(label: Int, Bool)") == "(label: Swift.Int, Swift.Bool)")
+    }
+
+    @Test
+    func `an error in another package's checkout names that package, and one in the counted package's own does not`() {
+        let output = """
+            /w/build/allocations/.build/checkouts/picture/Sources/Picture/A.swift:3:1: error: cannot find 'x'
+            /w/build/allocations/.build/checkouts/particles/Sources/Particles/B.swift:9:2: error: no member 'y'
+            /w/build/allocations/.build/checkouts/Picture/Sources/Picture/C.swift:1:1: warning: unused
+            """
+        #expect(Rule.Counted.Outcome.dependencies(output, package: "particles") == ["picture"])
+        #expect(Rule.Counted.Outcome.dependencies("/x/checkouts/kit/A.swift:1:1: error: no\n", package: "kit").isEmpty)
+    }
+
+    @Test
+    func `the fleet's atoms and a Tagged over a literal type are made from their literals`() {
+        let source = """
+            public func cardinal(_ count: Cardinal) -> Int { 0 }
+            public func ordinal(_ index: Ordinal_Primitives::Ordinal) -> Int { 0 }
+            public func bytes(_ bytes: [Byte]) -> Int { 0 }
+            public func codes(_ codes: Array<ASCII.Code>) -> Int { 0 }
+            public func tagged(_ count: Tagged<Kit, Cardinal>) -> Int { 0 }
+            public func tagged(index: Tagged<Kit, Int>) -> Int { 0 }
+            public func ratio(_ value: Rational) -> Int { 0 }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
+        #expect(plan.refusals.isEmpty, "\(plan.refusals)")
+        #expect(plan.calls.count == 7)
+        #expect(plan.values.contains { $0.type == "Cardinal" && $0.expression == "1" })
+        #expect(plan.values.contains { $0.type == "Byte" && $0.expression == "Byte(bitPattern: 1)" })
+        #expect(plan.values.contains { $0.type == "ASCII.Code" && $0.expression == "65" })
+        #expect(plan.values.contains { $0.type == "Tagged<Kit, Cardinal>" && $0.expression == "1" })
+        #expect(Rule.Counted.Standard.atom("Tagged<Kit, Void>") == nil)
+    }
+
+    @Test
+    func `a same-type requirement that names a later generic parameter waits for its concrete type`() {
+        let source = """
+            public struct Pair<First, Second> {}
+            public struct Iso<Source, Focus> {
+                public init() {}
+            }
+            extension Iso {
+                public static func unit() -> Self where Source == Pair<Void, Focus> { .init() }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), shapes: Rule.Counted.shapes(in: source))
+        let unit = plan.calls.first { $0.declaration.hasSuffix("unit()") }
+        #expect(unit != nil, "\(plan.refusals)")
+        #expect(unit?.expression.contains("Focus") == false, "\(unit?.expression ?? "")")
+    }
+
+    @Test
+    func `a variadic parameter is given one value`() {
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: "public func sum(_ values: Int..., scale: Int) -> Int { 0 }"))
+        #expect(plan.refusals.isEmpty)
+        #expect(plan.calls.first?.expression.hasPrefix("sum(Self.value1, scale: Self.value1)") == true, "\(plan.calls)")
+        #expect(Rule.Counted.Refusal.same.hasPrefix("its call is the same as another declaration's"))
     }
 }

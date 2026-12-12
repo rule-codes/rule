@@ -177,6 +177,23 @@ extension `Rule.Sweep Tests` {
 }
 
 extension `Rule.Sweep Tests` {
+    @Test func `a count whose dependency does not compile is notbuilt, and a repository of other platforms is excepted`() {
+        let notbuilt = Rule.Sweep.Checks.allocations(
+            name: "particles",
+            sha: "1",
+            status: 1,
+            output: #"{"package":"particles","state":"notbuilt","counted":0,"over":0,"not counted":0}"#,
+            error: "it depends on picture, which does not compile\n/x/checkouts/picture/Sources/A.swift:1:1: error: no\n"
+        )
+        #expect(Swift.String(notbuilt["state"]) == "notbuilt")
+        #expect(Swift.String(notbuilt["detail"]) == "it depends on picture, which does not compile")
+        let apple = Rule.Sweep.Checks.offplatform(name: "mockup", sha: "1", platforms: ["apple"], os: "linux")
+        #expect(apple.map { Swift.String($0["state"]) } == "excepted")
+        #expect(Rule.Sweep.Checks.offplatform(name: "mockup", sha: "1", platforms: ["apple"], os: "macos") == nil)
+        #expect(Rule.Sweep.Checks.offplatform(name: "kit", sha: "1", platforms: [], os: "linux") == nil)
+        #expect(Rule.Sweep.Checks.offplatform(name: "kit", sha: "1", platforms: ["linux", "apple"], os: "linux") == nil)
+    }
+
     @Test func `the checks keep the count's lines and state, and a count that could not run is notrun`() throws {
         let output = """
             {"target":"Kit","call":"Kit.name()","count":2,"expected":1,"verdict":"over","written":"generated"}

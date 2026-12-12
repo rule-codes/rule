@@ -1,35 +1,20 @@
 public import Rule
 
 extension Rule.Counted {
-    /// A public declaration a counted call can be written for, read from a library target's source.
     public struct Declaration: Sendable, Hashable {
         public let kind: Kind
-        /// The type it is declared in, as the source spells it (`NIST.FIPS.SHA256`), or nil at the top level.
         public let owner: Swift.String?
         public let name: Swift.String
         public let parameters: [Parameter]
-        /// The type of its result as written, with `Self` spelled as the owner; nil for none.
         public let result: Swift.String?
-        /// Whether the owner is a class declared in the same source, so an initializer makes one instance.
         public let isOfClass: Swift.Bool
-        /// Whether it throws, so a call is written `try?`, and whether it is a failable initializer; neither
-        /// makes a value to build other calls from.
         public let throwing: Swift.Bool
         public let failable: Swift.Bool
-        /// Whether it is a stored property, whose read is not worth a count but is a value to build calls from.
         public let stored: Swift.Bool
-        /// Its own generic parameters, in order.
         public let generics: [Swift.String]
-        /// What it and the types and extensions around it require of generic parameters, the owner's included.
         public let requirements: [Requirement]
-        /// Why no call can be written for it, when one cannot: it is async, variadic, takes an opaque value.
         public let refusal: Swift.String?
-        /// Whether it is a `mutating` or `consuming` member, so it is called on a variable copy of the value made
-        /// outside the count.
         public let isMutating: Swift.Bool
-        /// The platform condition it is declared under, as the compiler reads it (`(canImport(SwiftUI))`), or nil
-        /// when it is declared for every platform: the conditions of the `#if` clauses around it that name only
-        /// the platform, each earlier clause of the same `#if` negated.
         public var condition: Swift.String?
 
         public init(
@@ -65,9 +50,6 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Declaration {
-    /// Whether the `#if` condition `condition` names only the platform: it is made of `os`, `canImport`, `arch`
-    /// and `targetEnvironment` tests joined by `!`, `&&`, `||` and parentheses, so it reads the same in every
-    /// target of one build. A condition that names a flag, a feature or the compiler does not.
     public static func isPlatform(_ condition: Swift.String) -> Swift.Bool {
         var rest = Swift.Substring(condition)
         var tests = 0
@@ -87,7 +69,6 @@ extension Rule.Counted.Declaration {
         return tests > 0
     }
 
-    /// The declaration as `Owner.name(label:)`.
     public var spelled: Swift.String {
         let base = owner.map { "\($0)." } ?? ""
         switch kind {
