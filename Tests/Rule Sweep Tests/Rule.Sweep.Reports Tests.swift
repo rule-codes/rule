@@ -1,3 +1,4 @@
+import GitHub
 import JSON
 import Rule
 import Rule_Composition
@@ -39,18 +40,24 @@ import Testing
     }
 
     @Test func `the settings are green only when main and the tags are protected and both features are on`() throws {
-        let rules = try JSON.parse(#"[{"type":"deletion"},{"type":"non_fast_forward"}]"#)
-        let rulesets = try JSON.parse(#"[{"target":"branch","enforcement":"active"},{"target":"tag","enforcement":"evaluate"}]"#)
-        let reporting = try JSON.parse(#"{"enabled":true}"#)
-        let repository = try JSON.parse(#"{"security_and_analysis":{"secret_scanning":{"status":"disabled"}}}"#)
-        let settings = try #require(Rule.Sweep.Settings(rules: rules, rulesets: rulesets, reporting: reporting, repository: repository))
+        let rules = [GitHub.Ruleset.Rule(type: "deletion", ruleset: 1), GitHub.Ruleset.Rule(type: "non_fast_forward", ruleset: 1)]
+        let rulesets = [
+            GitHub.Ruleset(id: 1, name: "main", target: "branch", enforcement: "active"),
+            GitHub.Ruleset(id: 2, name: "tags", target: "tag", enforcement: "evaluate"),
+        ]
+        let settings = Rule.Sweep.Settings(
+            rules: rules,
+            rulesets: rulesets,
+            reporting: .init(isEnabled: true),
+            security: .init(isScanning: false)
+        )
         #expect(settings == .init(main: true, tags: false, reporting: true, scanning: false))
         let line = settings.line(name: "a", sha: sha)
         #expect(String(line["state"]) == "red")
         #expect(String(line["detail"]) == "tags are not protected, secret scanning is off")
         let whole = Rule.Sweep.Settings(main: true, tags: true, reporting: true, scanning: true).line(name: "a", sha: sha)
         #expect(String(whole["state"]) == "green")
-        #expect(Rule.Sweep.Settings(rules: .object([]), rulesets: rulesets, reporting: reporting, repository: repository) == nil)
+        #expect(!Rule.Sweep.Settings(rules: [], rulesets: rulesets, reporting: .init(isEnabled: true), security: nil).main)
     }
 
     @Test func `a slice holds every n-th name of the sorted list, and the slices hold every name once`() {

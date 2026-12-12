@@ -77,12 +77,11 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/diagnostic", branch: "main"),
         .package(url: "https://github.com/rule-codes/lint", branch: "main"),
         .package(url: "https://github.com/rule-codes/source", branch: "main"),
-        .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
         .package(url: "https://github.com/rule-codes/iso-8601", branch: "main"),
         .package(url: "https://github.com/rule-codes/nist-fips-180-4", branch: "main"),
         .package(url: "https://github.com/rule-codes/object-code", branch: "main"),
         .package(url: "https://github.com/rule-codes/w3c-webassembly", branch: "main"),
-        .package(url: "https://github.com/rule-codes/github", branch: "main"),
+        .package(url: "https://github.com/rule-codes/github", branch: "main", traits: ["CLI"]),
         .package(url: "https://github.com/rule-codes/command", branch: "main"),
         .package(url: "https://github.com/rule-codes/console", branch: "main"),
         .package(url: "https://github.com/rule-codes/environment", branch: "main"),
@@ -374,18 +373,6 @@ let package = Package(
             exclude: ["Fixtures"]
         ),
         .target(
-            name: "Rule GitHub",
-            dependencies: [
-                .product(name: "GitHub", package: "github"),
-                .target(name: "Rule"),
-                .product(name: "Byte", package: "byte"),
-                .product(name: "File System", package: "file-system"),
-                .product(name: "JSON", package: "json"),
-                .product(name: "Process", package: "process"),
-                .product(name: "IETF RFC 4648", package: "ietf-rfc-4648"),
-            ]
-        ),
-        .target(
             name: "Rule Shader",
             dependencies: [
                 .target(name: "Rule"),
@@ -421,6 +408,7 @@ let package = Package(
         .target(
             name: "Rule Sweep",
             dependencies: [
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Rule Composition"),
                 .target(name: "Rule"),
                 .product(name: "JSON", package: "json"),
@@ -429,6 +417,7 @@ let package = Package(
         .testTarget(
             name: "Rule Sweep Tests",
             dependencies: [
+                .product(name: "GitHub", package: "github"),
                 .target(name: "Rule Composition"),
                 .target(name: "Rule"),
                 .target(name: "Rule Sweep"),
@@ -584,7 +573,8 @@ let package = Package(
                 .target(name: "Rule Usage"),
                 .product(name: "Compiler", package: "compiler"),
                 .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
-                .target(name: "Rule GitHub"),
+                .product(name: "GitHub", package: "github"),
+                .product(name: "GitHub CLI", package: "github"),
                 .target(name: "Rule"),
                 .target(name: "Rule Rename"),
                 .target(name: "Rule Repository Policy"),

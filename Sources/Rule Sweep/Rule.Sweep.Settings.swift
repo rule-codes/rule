@@ -1,3 +1,4 @@
+public import GitHub
 public import JSON
 public import Rule
 
@@ -18,19 +19,18 @@ extension Rule.Sweep {
 }
 
 extension Rule.Sweep.Settings {
-    public init?(rules: JSON, rulesets: JSON, reporting: JSON, repository: JSON) {
-        guard
-            let rules = rules.array,
-            let rulesets = rulesets.array,
-            let enabled = Swift.Bool(reporting["enabled"]),
-            repository.isObject
-        else { return nil }
-        let types = Swift.Set(rules.map { Swift.String($0["type"]) })
+    public init(
+        rules: [GitHub.Ruleset.Rule],
+        rulesets: [GitHub.Ruleset],
+        reporting: GitHub.Repository.Reporting,
+        security: GitHub.Repository.Security?
+    ) {
+        let types = Swift.Set(rules.map(\.type))
         self.init(
             main: types.contains("deletion") && types.contains("non_fast_forward"),
-            tags: rulesets.contains { Swift.String($0["target"]) == "tag" && Swift.String($0["enforcement"]) == "active" },
-            reporting: enabled,
-            scanning: Swift.String(repository["security_and_analysis"]["secret_scanning"]["status"]) == "enabled"
+            tags: rulesets.contains { $0.target == "tag" && $0.enforcement == "active" },
+            reporting: reporting.isEnabled,
+            scanning: security?.isScanning ?? false
         )
     }
 

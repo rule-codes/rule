@@ -1,9 +1,9 @@
 import File_System
 import GitHub
+import GitHub_CLI
 import JSON
 import Process
 import Rule
-import Rule_GitHub
 import Rule_Source
 import Rule_Source_Policy
 import Rule_Source_Workspace
@@ -11,31 +11,24 @@ import Source_Report
 import Thread
 
 extension Rule.CI.Command.Source {
-    /// The commit a measured commit is compared with, and its counts.
     enum Baseline {}
 }
 
 extension Rule.CI.Command.Source.Baseline {
-    /// The commit `revision` of `repository` is compared with: its first
-    /// parent. `nil` when `revision` has no parent: there is nothing to
-    /// compare with.
     static func revision(
         for revision: Swift.String,
         of repository: GitHub::GitHub.Repository.Slug
-    ) throws(Rule.Error) -> Swift.String? {
-        do throws(Rule.GitHub.Release.Error) {
-            let baseline = try Rule.GitHub.History.parent(of: revision, repository: repository)
+    ) async throws(Rule.Error) -> Swift.String? {
+        let github = GitHub::GitHub.CLI().api
+        do throws(GitHub::GitHub.Failure) {
+            let commit = try await github.repositories.commit(repository, reference: .init(revision))
+            guard let baseline = commit.parents.first else { return nil }
             return baseline == revision ? nil : baseline
         } catch {
             throw .configuration("cannot tell the ratchet's baseline commit of \(repository): \(error)")
         }
     }
 
-    /// The swift-linter counts of `repository` at `baseline`: the ones kept
-    /// in `tools` for `measurer` when the commit was measured before, else
-    /// measured in a checkout of its own by the linter `linter` with the
-    /// tools in `tools`, and then kept. `nil` when that commit cannot be
-    /// measured: there is no comparison.
     static func counts(
         of repository: GitHub::GitHub.Repository.Slug,
         at baseline: Swift.String,
@@ -132,8 +125,6 @@ extension Rule.CI.Command.Source.Baseline {
         return Rule.CI.Command.Source.Ratchet.counts(report)
     }
 
-    /// Checks out `baseline` of `repository` alone into the empty directory
-    /// `root`. It blocks, so it runs on a thread of its own.
     private static func checkout(
         _ baseline: Swift.String,
         of repository: GitHub::GitHub.Repository.Slug,
@@ -159,8 +150,6 @@ extension Rule.CI.Command.Source.Baseline {
         }
     }
 
-    /// The overruns of `counts` at `revision` against the baseline commit:
-    /// the ratchet's lines, or one line that says why nothing was compared.
     static func overruns(
         repository: GitHub::GitHub.Repository.Slug,
         revision: Swift.String,
@@ -172,7 +161,7 @@ extension Rule.CI.Command.Source.Baseline {
         linter: Rule.Source.Application.Executable,
         standing: Rule.Repository.Standing?
     ) async throws(Rule.Error) -> (failing: [Swift.String], notes: [Swift.String]) {
-        guard let baseline = try Self.revision(for: revision, of: repository) else {
+        guard let baseline = try await Self.revision(for: revision, of: repository) else {
             return ([], ["ratchet: \(repository) has no earlier commit to compare with"])
         }
         guard

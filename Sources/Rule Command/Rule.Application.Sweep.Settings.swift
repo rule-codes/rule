@@ -1,10 +1,11 @@
 public import Command
 import Console
+import GitHub
+import GitHub_CLI
 import JSON
 import Process
 public import Rule
 import Rule_Composition
-import Rule_GitHub
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
@@ -59,25 +60,26 @@ extension Rule.Application.Sweep.Settings {
 
     public mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
-            try read()
+            try await read()
         } catch {
             Console.Output.error("rule codes sweep settings: \(error)\n")
             Process.Exit.normal(2)
         }
     }
 
-    private func read() throws(Rule::Rule.Error) {
+    private func read() async throws(Rule::Rule.Error) {
         let work = try Rule.Application.Sweep.Part.absolute(self.work)
         let heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
         let names =
             only.isEmpty
             ? Rule::Rule.Sweep.Settings.slice(Swift.Array(heads.keys), number: slice, of: slices)
             : only.filter { heads[$0] != nil }.sorted()
+        let github = GitHub.CLI().api
         var lines = ""
         var counts: [Swift.String: Swift.Int] = [:]
         for name in names {
             let sha = heads[name] ?? ""
-            let line = Self.line(name: name, sha: sha)
+            let line = await Self.line(name: name, sha: sha, github: github)
             counts[Swift.String(line["state"]), default: 0] += 1
             lines += line.serialize() + "\n"
             print("\(name): settings \(Swift.String(line["state"])) (\(Swift.String(line["detail"])))")
@@ -86,36 +88,18 @@ extension Rule.Application.Sweep.Settings {
         print("settings of \(names.count) repositories: \(counts.keys.sorted().map { "\($0) \(counts[$0] ?? 0)" }.joined(separator: ", "))")
     }
 
-    static func line(name: Swift.String, sha: Swift.String) -> JSON {
-        let base = "repos/\(Rule.organization)/\(name)"
-        var answers: [JSON] = []
-        for path in ["\(base)/rules/branches/main", "\(base)/rulesets?includes_parents=true", "\(base)/private-vulnerability-reporting", base] {
-            switch Self.answer(path) {
-            case .success(let json):
-                answers.append(json)
-
-            case .failure(let failure):
-                return Rule::Rule.Sweep.Reports.notrun(name: name, sha: sha, detail: failure.reason)
-            }
-        }
-        guard let settings = Rule::Rule.Sweep.Settings(rules: answers[0], rulesets: answers[1], reporting: answers[2], repository: answers[3]) else {
-            return Rule::Rule.Sweep.Reports.notrun(name: name, sha: sha, detail: "GitHub's answers are not the shape it documents")
-        }
-        return settings.line(name: name, sha: sha)
-    }
-
-    static func answer(_ path: Swift.String) -> Swift.Result<JSON, Unanswered> {
-        let response: Rule.GitHub.Transport.Response
-        do throws(Rule.GitHub.Transport.Error) {
-            response = try Rule.GitHub.Transport.request(method: "GET", path: path)
+    static func line(name: Swift.String, sha: Swift.String, github: GitHub.API) async -> JSON {
+        let repository = GitHub.Repository.Slug(owner: .init(Rule.organization), name: .init(name))
+        do throws(GitHub.Failure) {
+            let settings = Rule::Rule.Sweep.Settings(
+                rules: try await github.repositories.rules(repository, branch: "main").items,
+                rulesets: try await github.repositories.rulesets(repository, parents: true).items,
+                reporting: try await github.repositories.reporting(repository),
+                security: try await github.repositories.metadata(repository).security
+            )
+            return settings.line(name: name, sha: sha)
         } catch {
-            return .failure(.init(reason: "GET \(path): \(error)"))
-        }
-        guard (200..<300).contains(response.status) else { return .failure(.init(reason: "GET \(path) answered \(response.status)")) }
-        do throws(JSON.Error) {
-            return .success(try JSON.parse(response.body))
-        } catch {
-            return .failure(.init(reason: "GET \(path) is not JSON: \(error)"))
+            return Rule::Rule.Sweep.Reports.notrun(name: name, sha: sha, detail: "GitHub did not answer about \(repository): \(error)")
         }
     }
 }
