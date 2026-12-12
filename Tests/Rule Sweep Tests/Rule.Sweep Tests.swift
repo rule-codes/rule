@@ -288,4 +288,22 @@ extension `Rule.Sweep Tests` {
         let other = Rule.Sweep.Checks.hops(name: "kit", sha: "1", status: 0, output: #"{"package":"other","functions":1,"switches":0,"spawns":0,"unknown":0,"neither":1}"#, error: "")
         #expect(Swift.String(other["state"]) == "notrun")
     }
+
+    @Test func `a sweep after a push tests the moved repositories and every repository that depends on them`() {
+        let heads = ["a": "1", "b": "2", "c": "3", "d": "4"]
+        let dependencies = ["a": ["b"], "b": ["c"], "c": [], "d": []]
+        let names = ["c", "b", "d", "a"]
+        let none = Rule.Sweep.Choice.Tested(heads: heads, names: names, dependencies: dependencies, state: .null)
+        #expect(none.names == nil)
+        let state = JSON.object([("heads", .object(heads.map { ($0.key, .string($0.value)) }))])
+        #expect(Rule.Sweep.Choice.Tested(heads: heads, names: names, dependencies: dependencies, state: state).names == [])
+        var moved = heads
+        moved["c"] = "5"
+        #expect(Rule.Sweep.Choice.Tested(heads: moved, names: names, dependencies: dependencies, state: state).names == ["c", "b", "a"])
+        moved = heads
+        moved["b"] = "6"
+        moved["e"] = "7"
+        let added = Rule.Sweep.Choice.Tested(heads: moved, names: names + ["e"], dependencies: dependencies, state: state)
+        #expect(added.names == ["b", "a", "e"])
+    }
 }
