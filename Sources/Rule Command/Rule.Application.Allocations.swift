@@ -66,8 +66,11 @@ extension Rule.Application.Allocations {
                 target's scratch test target: each is a file guarded by `#if (os(macOS) || os(Linux)) && !DEBUG` \
                 that extends `Allocations` with tests calling `Self.record("Owner.name(label:)", expected: 0) { \
                 Benchmark.consume(...) }`, and a call it names counts for that declaration. The scratch package \
-                names this one by its GitHub URL, so it counts the pushed head, and nothing is written into this \
-                package. A call is expected to make no allocation, or at most one when it returns a string or \
+                names this one by its GitHub URL, so it counts the pushed head, with every trait this package \
+                declares enabled, and each scratch test target takes the Swift settings of its library target \
+                (all but MemberImportVisibility and those that turn warnings into errors or pass flags); nothing \
+                is written into this package. A hand-written call may count an async declaration: `Self.record` also takes an async \
+                body, which it runs to its end on the counting thread. A call is expected to make no allocation, or at most one when it returns a string or \
                 collection, or a class instance. It builds the scratch package in release, takes out each \
                 generated call the compiler refuses or whose run stops the process, runs it, and prints each \
                 call's count as `held|over<TAB>call<TAB>count<TAB>expected`, then the public declarations not \
@@ -77,8 +80,9 @@ extension Rule.Application.Allocations {
                 declaration, reason), and last the package's state (green, red or excepted) with its totals. The \
                 state is excepted when the package has no public call, or none on the platform of the count, \
                 green when every public call that exists on this platform was counted and every count held, and \
-                red otherwise. A declaration under `#if os(...)` or `#if canImport(...)` exists here when the \
-                compiler that builds the scratch package says its condition holds; the package's line counts the \
+                red otherwise. A declaration under `#if os(...)` or `#if canImport(...)`, or under a trait's \
+                condition, which reads every trait as enabled, exists here when the compiler that builds the \
+                scratch package says its condition holds; the package's line counts the \
                 ones that do not as `absent`. The exit status is 0 when green or excepted, 1 when red, \
                 and 2 when it could not run.
                 """
@@ -249,6 +253,7 @@ extension Rule.Application.Allocations {
             try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
         )
         guard let package = manifest.name else { throw .configuration("Package.swift names no package") }
+        let traits = manifest.traits
         var countings: [Counting] = []
         for library in manifest.libraries {
             var declarations: [Rule::Rule.Counted.Declaration] = []
@@ -256,7 +261,7 @@ extension Rule.Application.Allocations {
             var imports: Swift.Set<Swift.String> = []
             for file in try Self.swiftFiles(under: library.path) {
                 let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
-                declarations += Rule::Rule.Counted.declarations(in: text)
+                declarations += Rule::Rule.Counted.declarations(in: text, traits: Swift.Set(traits))
                 types.merge(Rule::Rule.Counted.types(in: text))
                 imports.formUnion(Rule::Rule.Counted.imports(in: text))
             }
@@ -288,7 +293,7 @@ extension Rule.Application.Allocations {
             return 0
         }
         let scratch = "\(build)/allocations"
-        let settled = try await settle(&countings, package: package, scratch: scratch)
+        let settled = try await settle(&countings, package: package, traits: traits, scratch: scratch)
         var counted = 0
         var over = 0
         var uncounted = 0
@@ -383,12 +388,17 @@ extension Rule.Application.Allocations {
         return JSON.object(fields).serialize()
     }
 
-    private func settle(_ countings: inout [Counting], package: Swift.String, scratch: Swift.String) async throws(Rule::Rule.Error) -> Settled {
+    private func settle(
+        _ countings: inout [Counting],
+        package: Swift.String,
+        traits: [Swift.String],
+        scratch: Swift.String
+    ) async throws(Rule::Rule.Error) -> Settled {
         var updated = false
         while true {
             let live = countings.filter(\.live)
             guard !live.isEmpty else { return .ran }
-            try Self.place(live, package: package, scratch: scratch)
+            try Self.place(live, package: package, traits: traits, scratch: scratch)
             if !updated {
                 updated = true
                 _ = try await Rule.Application.Sweep.Lint.run(["swift", "package", "update", "--package-path", scratch])
@@ -450,9 +460,14 @@ extension Rule.Application.Allocations {
         }
     }
 
-    static func place(_ countings: [Counting], package: Swift.String, scratch: Swift.String) throws(Rule::Rule.Error) {
+    static func place(
+        _ countings: [Counting],
+        package: Swift.String,
+        traits: [Swift.String],
+        scratch: Swift.String
+    ) throws(Rule::Rule.Error) {
         let libraries = countings.map(\.library)
-        let manifest = Rule::Rule.Counted.Scratch.manifest(package: package, libraries: libraries)
+        let manifest = Rule::Rule.Counted.Scratch.manifest(package: package, libraries: libraries, traits: traits)
         Rule.Application.Sweep.remove("\(scratch)/Tests")
         Rule.Application.Sweep.remove("\(scratch)/Package.resolved")
         try Self.create("\(scratch)/Tests")

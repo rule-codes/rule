@@ -151,7 +151,7 @@ func `a scratch package is placed without the pins of an earlier run`() throws {
     try Rule.Application.Allocations.create(scratch)
     let pins = try Rule.Application.Compose.path("\(scratch)/Package.resolved")
     try Rule.Application.Rename.write("{}", to: pins)
-    try Rule.Application.Allocations.place([], package: "kit", scratch: scratch)
+    try Rule.Application.Allocations.place([], package: "kit", traits: [], scratch: scratch)
     #expect(!File(pins).stat.isFile)
     #expect(File(try Rule.Application.Compose.path("\(scratch)/Tests")).stat.isDirectory)
 }

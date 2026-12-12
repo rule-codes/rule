@@ -3,7 +3,6 @@ import SwiftParser
 import SwiftSyntax
 
 extension Rule.Counted {
-    /// What counting needs of a package's `Package.swift`: its name and its library targets.
     public struct Manifest: Sendable, Hashable {
         public let text: Swift.String
 
@@ -14,18 +13,35 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Manifest {
-    /// The `name:` of `Package(name: …)`: the package's identity in the fleet, whose repository has that name.
     public var name: Swift.String? {
         let package = Self.calls(in: Parser.parse(source: text)).first { $0.calledExpression.trimmedDescription == "Package" }
         return package.flatMap { Self.argument($0, "name") }.flatMap(Self.literal)
     }
 
-    /// The targets of the package's library products, in order, each with the directory of its sources.
-    ///
-    /// A target in the `Test Support` role is left out: only test targets link it, never a program, so its
-    /// allocations are of no shipped call.
+    public var traits: [Swift.String] {
+        let package = Self.calls(in: Parser.parse(source: text)).first { $0.calledExpression.trimmedDescription == "Package" }
+        guard let list = package.flatMap({ Self.argument($0, "traits") })?.as(ArrayExprSyntax.self) else { return [] }
+        var names: [Swift.String] = []
+        for element in list.elements {
+            let name: Swift.String? =
+                if let call = element.expression.as(FunctionCallExprSyntax.self), Self.member(call) == "trait" {
+                    Self.argument(call, "name").flatMap(Self.literal)
+                } else {
+                    Self.literal(element.expression)
+                }
+            if let name, name != "default", !names.contains(name) { names.append(name) }
+        }
+        return names
+    }
+
     public var libraries: [Library] {
-        let calls = Self.calls(in: Parser.parse(source: text))
+        let tree = Parser.parse(source: text)
+        let calls = Self.calls(in: tree)
+        let shared = tree.statements.flatMap { statement -> [Swift.String] in
+            guard let loop = statement.item.as(ForStmtSyntax.self), loop.sequence.trimmedDescription == "package.targets"
+            else { return [] }
+            return Self.settings(in: Syntax(loop.body))
+        }
         var named: [Swift.String] = []
         var products: [Swift.String: Swift.String] = [:]
         for call in calls where Self.member(call) == "library" {
@@ -44,8 +60,48 @@ extension Rule.Counted.Manifest {
                 Self.member(call) == "target" && Self.argument(call, "name").flatMap(Self.literal) == name
             }
             let path = declaration.flatMap { Self.argument($0, "path") }.flatMap(Self.literal)
-            return .init(product: products[name] ?? name, target: name, path: path ?? "Sources/\(name)")
+            let own = declaration.flatMap { Self.argument($0, "swiftSettings") }.map { Self.settings(in: Syntax($0)) } ?? []
+            var settings: [Swift.String] = []
+            for setting in shared + own where !settings.contains(setting) { settings.append(setting) }
+            return .init(product: products[name] ?? name, target: name, path: path ?? "Sources/\(name)", settings: settings)
         }
+    }
+
+    static func settings(in node: Syntax) -> [Swift.String] {
+        final class Collector: SyntaxVisitor {
+            var settings: [Swift.String] = []
+            override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+                guard let name = Rule.Counted.Manifest.member(node), Rule.Counted.Manifest.kept.contains(name),
+                    node.arguments.allSatisfy({ Rule.Counted.Manifest.isConstant($0.expression) }),
+                    !Rule.Counted.Manifest.left.contains(node.arguments.first?.expression.trimmedDescription ?? "")
+                else { return .visitChildren }
+                let setting = node.trimmedDescription
+                if !settings.contains(setting) { settings.append(setting) }
+                return .skipChildren
+            }
+        }
+        let collector = Collector(viewMode: .sourceAccurate)
+        collector.walk(node)
+        return collector.settings
+    }
+
+    static let kept: Swift.Set<Swift.String> = [
+        "enableUpcomingFeature", "enableExperimentalFeature", "strictMemorySafety", "define", "defaultIsolation",
+        "interoperabilityMode", "swiftLanguageMode",
+    ]
+
+    static let left: Swift.Set<Swift.String> = ["\"MemberImportVisibility\""]
+
+    static func isConstant(_ expression: ExprSyntax) -> Swift.Bool {
+        if expression.is(StringLiteralExprSyntax.self) || expression.is(BooleanLiteralExprSyntax.self) { return true }
+        if let access = expression.as(MemberAccessExprSyntax.self) {
+            return access.base.map { $0.is(DeclReferenceExprSyntax.self) || isConstant($0) } ?? true
+        }
+        if let array = expression.as(ArrayExprSyntax.self) { return array.elements.allSatisfy { isConstant($0.expression) } }
+        if let call = expression.as(FunctionCallExprSyntax.self) {
+            return call.calledExpression.is(MemberAccessExprSyntax.self) && call.arguments.allSatisfy { isConstant($0.expression) }
+        }
+        return false
     }
 
     static func calls(in tree: SourceFileSyntax) -> [FunctionCallExprSyntax] {
@@ -61,7 +117,6 @@ extension Rule.Counted.Manifest {
         return collector.calls
     }
 
-    /// The member a call like `.library(…)` names.
     static func member(_ call: FunctionCallExprSyntax) -> Swift.String? {
         guard let access = call.calledExpression.as(MemberAccessExprSyntax.self), access.base == nil else { return nil }
         return access.declName.baseName.text

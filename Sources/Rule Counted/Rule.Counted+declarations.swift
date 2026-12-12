@@ -3,8 +3,9 @@ import SwiftParser
 import SwiftSyntax
 
 extension Rule.Counted {
-    public static func declarations(in text: Swift.String) -> [Declaration] {
+    public static func declarations(in text: Swift.String, traits: Swift.Set<Swift.String> = []) -> [Declaration] {
         let reader = Reader(viewMode: .sourceAccurate)
+        reader.traits = traits
         reader.walk(Parser.parse(source: text))
         return reader.found
     }
@@ -45,6 +46,23 @@ extension Rule.Counted {
     }
 }
 
+private final class Enabled: SyntaxRewriter {
+    let traits: Swift.Set<Swift.String>
+
+    init(_ traits: Swift.Set<Swift.String>) {
+        self.traits = traits
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: DeclReferenceExprSyntax) -> ExprSyntax {
+        guard node.argumentNames == nil, traits.contains(node.baseName.text) else { return ExprSyntax(node) }
+        let literal = BooleanLiteralExprSyntax(literal: .keyword(.true))
+        return ExprSyntax(literal.with(\.leadingTrivia, node.leadingTrivia).with(\.trailingTrivia, node.trailingTrivia))
+    }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> ExprSyntax { ExprSyntax(node) }
+}
+
 private final class Reader: SyntaxVisitor {
     struct Scope {
         let name: Swift.String
@@ -57,6 +75,7 @@ private final class Reader: SyntaxVisitor {
     }
 
     var scopes: [Scope] = []
+    var traits: Swift.Set<Swift.String> = []
     var found: [Rule.Counted.Declaration] = []
     var shapes: [Swift.String: Rule.Counted.Shape] = [:]
     var protocols: [Swift.String: [Swift.String]] = [:]
@@ -160,9 +179,10 @@ private final class Reader: SyntaxVisitor {
         var embeddedOnly = false
         var earlier: [Swift.String] = []
         for clause in node.clauses {
-            let written = clause.condition.map { $0.trimmedDescription.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+            let enabled = clause.condition.map { traits.isEmpty ? $0 : Enabled(traits).rewrite($0).cast(ExprSyntax.self) }
+            let written = enabled.map { $0.trimmedDescription.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
             let condition = written.map { $0.filter { !$0.isWhitespace } }
-            let platform = written.flatMap { Rule.Counted.Declaration.isPlatform($0) ? $0 : nil }
+            let platform = written.flatMap { Rule.Counted.Declaration.isPlatform($0, literals: !traits.isEmpty) ? $0 : nil }
             defer { if let platform { earlier.append("!(\(platform))") } }
             if condition == "hasFeature(Embedded)" {
                 continue

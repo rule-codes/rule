@@ -729,4 +729,88 @@ struct `Rule.Counted Tests` {
         #expect(plan.calls.first?.expression.hasPrefix("sum(Self.value1, scale: Self.value1)") == true, "\(plan.calls)")
         #expect(Rule.Counted.Refusal.same.hasPrefix("its call is the same as another declaration's"))
     }
+
+    @Test
+    func `the scratch package enables every trait the package declares, and takes its targets' Swift settings`() {
+        let manifest = """
+            let package = Package(
+                name: "kit",
+                products: [.library(name: "Kit", targets: ["Kit"])],
+                traits: [
+                    .trait(name: "Token", description: "Tokens"),
+                    "Parser",
+                    .default(enabledTraits: []),
+                ],
+                dependencies: [
+                    .package(url: "https://github.com/rule-codes/memory", branch: "main", traits: ["Cursor"]),
+                ],
+                targets: [
+                    .target(name: "Kit", swiftSettings: [.define("KIT"), .unsafeFlags(["-Onone"])]),
+                ]
+            )
+
+            for target in package.targets where ![.system, .binary, .plugin, .macro].contains(target.type) {
+                target.swiftSettings =
+                    (target.swiftSettings ?? []) + [
+                        .strictMemorySafety(),
+                        .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+                        .enableUpcomingFeature("MemberImportVisibility"),
+                        .enableExperimentalFeature("Lifetimes"),
+                        .treatAllWarnings(as: .error),
+                    ]
+            }
+            """
+        let read = Rule.Counted.Manifest(manifest)
+        #expect(read.traits == ["Token", "Parser"])
+        let libraries = read.libraries
+        #expect(
+            libraries.first?.settings == [
+                ".strictMemorySafety()", ".enableUpcomingFeature(\"NonisolatedNonsendingByDefault\")",
+                ".enableExperimentalFeature(\"Lifetimes\")", ".define(\"KIT\")",
+            ]
+        )
+        let scratch = Rule.Counted.Scratch.manifest(package: "kit", libraries: libraries, traits: read.traits)
+        #expect(scratch.contains(".package(url: \"https://github.com/rule-codes/kit\", branch: \"main\", traits: [\"Token\", \"Parser\"]),"))
+        #expect(scratch.contains(".package(url: \"https://github.com/rule-codes/benchmark\", branch: \"main\"),"))
+        #expect(scratch.contains("            swiftSettings: [\n                .strictMemorySafety(),\n"))
+        #expect(scratch.contains("                .define(\"KIT\"),\n            ],\n        ),"))
+        #expect(!scratch.contains("treatAllWarnings"))
+        #expect(!scratch.contains("unsafeFlags"))
+        #expect(!scratch.contains("MemberImportVisibility"))
+    }
+
+    @Test
+    func `a declaration under a trait's condition is present with the trait enabled, and one under its negation absent`() {
+        let source = """
+            #if Token
+                extension Kit { public func token() -> Int { 0 } }
+            #else
+                extension Kit { public func plain() -> Int { 0 } }
+            #endif
+            #if Token && os(Linux)
+                extension Kit { public func linux() -> Int { 0 } }
+            #endif
+            #if DEBUG
+                extension Kit { public func debug() -> Int { 0 } }
+            #endif
+            """
+        let read = Rule.Counted.declarations(in: source, traits: ["Token"])
+        let conditions = Dictionary(read.map { ($0.spelled, $0.condition) }, uniquingKeysWith: { first, _ in first })
+        #expect(conditions["Kit.token()"] == "(true)")
+        #expect(conditions["Kit.plain()"] == "!(true)")
+        #expect(conditions["Kit.linux()"] == "(true && os(Linux))")
+        #expect(conditions["Kit.debug()"] == .some(nil))
+        let decided = ["(true)": true, "!(true)": false, "(true && os(Linux))": true]
+        #expect(Rule.Counted.Platform.absent(read, decided: decided) == ["Kit.plain()"])
+        #expect(Rule.Counted.declarations(in: source).allSatisfy { $0.condition == nil })
+    }
+
+    @Test
+    func `a hand-written call can count an async body, which runs on the counting thread`() {
+        let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: Rule.Counted.plan([]))
+        #expect(suite.text.contains("static func record(_ call: Swift.String, expected: Swift.UInt, _ body: () async -> Swift.Void) {"))
+        #expect(suite.text.contains("Self.calls({ Driver.run(body) }, idle: { Driver.run {} })"))
+        #expect(suite.text.contains("final class Driver: TaskExecutor {"))
+        #expect(suite.text.contains("    import Synchronization\n"))
+    }
 }
