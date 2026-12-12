@@ -2,13 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// An old name kept as a forwarder: a declaration marked `@available(*, deprecated, renamed: …)` or
-    /// `@available(*, deprecated, message: "rewrite: …")`.
-    ///
-    /// A package that renames keeps the old name for one landing, so that the packages that use it still build
-    /// and `rule codes rename` rewrites their uses from the compiler's warnings. After that landing nothing uses
-    /// the forwarder, and it is deleted. Every forwarder is a finding until then: the count says how many
-    /// renames still wait for their landing.
     public static let forwarder = Lint.Rule(
         id: "forwarder",
         default: .warning,

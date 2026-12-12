@@ -8,8 +8,6 @@ import Thread
 extension Rule.Source {
     public struct Acquisition: Sendable {
         let process: Rule::Rule.Source.Engine.Process
-        /// The directories a toolchain tool is looked for in, in order: the
-        /// entries of `PATH`.
         let search: [Swift.String]
 
         public init(process: Rule::Rule.Source.Engine.Process) {
@@ -217,9 +215,6 @@ extension Rule.Source.Acquisition {
 }
 
 extension Rule.Source.Acquisition {
-    /// The pinned toolchain tool on this machine: the first `executable` on
-    /// the search path, resolved through its symbolic links, accepted only
-    /// when it hashes to the pinned digest. It is returned where it is.
     func locate(
         _ asset: Rule.Source.Policy.Asset,
         release: Swift.String,
@@ -254,8 +249,6 @@ extension Rule.Source.Acquisition {
         )
     }
 
-    /// The command that extracts `member` of the zip `archive` into
-    /// `directory`: `ditto` on macOS, `unzip` elsewhere.
     static func unarchive(
         _ archive: Swift.String,
         member: Swift.String,
@@ -395,8 +388,6 @@ extension Rule.Source.Acquisition {
         }
     }
 
-    /// The Xcode to copy a pinned Xcode asset from: the one given, else the pinned path when it exists, else
-    /// the installed Xcode under /Applications whose copy of the asset has the pinned digest.
     func application(
         for asset: Rule.Source.Policy.Asset,
         given: Swift.String?,

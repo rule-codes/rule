@@ -17,7 +17,6 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Finding {
-    /// This finding at warning severity; every other field is unchanged.
     public var demoted: Self {
         .init(
             rule: rule,

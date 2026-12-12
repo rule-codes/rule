@@ -1,18 +1,11 @@
 public import Rule
 
 extension Rule.Source {
-    /// What one repair of a package did.
     public struct Repaired: Sendable, Equatable {
-        /// The files rewritten, relative to the package root, sorted.
         public let rewritten: [Swift.String]
-        /// The files a repair made, sorted.
         public let added: [Swift.String]
-        /// The files a repair removed, their text now in another file, sorted.
         public let deleted: [Swift.String]
-        /// The files a repair renamed, sorted by the old name.
         public let moved: [Moved]
-        /// The files with repairable findings that were left as they were,
-        /// each with the reason, sorted by file.
         public let declined: [Declined]
 
         public init(
@@ -32,7 +25,6 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Repaired {
-    /// Whether the repair changed a file of the package.
     public var changed: Swift.Bool {
         !(rewritten.isEmpty && added.isEmpty && deleted.isEmpty && moved.isEmpty)
     }

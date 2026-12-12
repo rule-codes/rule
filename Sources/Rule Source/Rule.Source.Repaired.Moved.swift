@@ -1,7 +1,6 @@
 public import Rule
 
 extension Rule.Source.Repaired {
-    /// One file a repair moved, by its paths relative to the package root.
     public struct Moved: Sendable, Equatable {
         // swift-linter:disable:next raw concept
         // REASON: a path inside the repository as Git lists it, with / on every platform, printed in the report; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.

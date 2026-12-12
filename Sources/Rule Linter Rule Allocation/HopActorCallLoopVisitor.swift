@@ -115,8 +115,6 @@ private final class HopActorCallLoopVisitor: AllocationVisitor {
 }
 
 extension HopActorCallLoopVisitor {
-    /// The first awaited member of a bound actor in the body of `loop`, unless the loop binds that name anew on each
-    /// pass.
     private func first(in loop: (pattern: PatternSyntax?, body: CodeBlockSyntax)) -> AbsolutePosition? {
         let local = HopLocalNameFinder(viewMode: .sourceAccurate)
         if let pattern = loop.pattern { local.walk(pattern) }
@@ -127,7 +125,6 @@ extension HopActorCallLoopVisitor {
     }
 }
 
-/// The `for`, `while` and `repeat` loops of a file.
 private final class HopLoopFinder: SyntaxVisitor {
     var loops: [(pattern: PatternSyntax?, body: CodeBlockSyntax)] = []
 
@@ -147,7 +144,6 @@ private final class HopLoopFinder: SyntaxVisitor {
     }
 }
 
-/// The names a loop binds itself: its pattern and each variable declared in its body.
 private final class HopLocalNameFinder: SyntaxVisitor {
     var names: Swift::Set<Swift::String> = []
 
@@ -159,7 +155,6 @@ private final class HopLocalNameFinder: SyntaxVisitor {
     override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 }
 
-/// The names of the actors a file declares, and the names of their `nonisolated` members.
 private final class HopActorNameFinder: SyntaxVisitor {
     var actors: Swift::Set<Swift::String> = []
     var exempt: Swift::Set<Swift::String> = []
@@ -183,7 +178,6 @@ private final class HopActorNameFinder: SyntaxVisitor {
     }
 }
 
-/// The names a file binds to one of `actors`: a parameter or a variable of that type, or a variable made by calling it.
 private final class HopActorBindingFinder: SyntaxVisitor {
     let actors: Swift::Set<Swift::String>
     var bound: Swift::Set<Swift::String> = []
@@ -230,8 +224,6 @@ private final class HopActorBindingFinder: SyntaxVisitor {
     }
 }
 
-/// The first `await` in a loop that reads a member of one of `receivers`, by its name or as `self.name`, outside any
-/// closure the loop makes; a `nonisolated` member does not count.
 private final class HopAwaitedCallFinder: SyntaxVisitor {
     let receivers: Swift::Set<Swift::String>
     let exempt: Swift::Set<Swift::String>
@@ -260,7 +252,6 @@ private final class HopAwaitedCallFinder: SyntaxVisitor {
 }
 
 extension HopAwaitedCallFinder {
-    /// Whether `base` names one of `receivers`: `name` or `self.name`.
     private func reads(_ base: ExprSyntax) -> Swift::Bool {
         if let name = base.as(DeclReferenceExprSyntax.self) { return receivers.contains(name.baseName.text) }
         guard let access = base.as(MemberAccessExprSyntax.self),

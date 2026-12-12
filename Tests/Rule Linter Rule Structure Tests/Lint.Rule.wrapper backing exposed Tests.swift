@@ -86,9 +86,6 @@ extension `Lint.Rule Tests`.`wrapper backing exposed Tests`.`Edge Case` {
 
     @Test
     func `private(set) _backing is flagged`() {
-        // `private(set)` narrows only the setter — the getter remains at
-        // the declaration's own access level, which is exactly the
-        // reach-through this rule exists to prevent.
         let source = """
             struct Lane {
                 private(set) var _backing: IO.Blocking.Lane
@@ -144,8 +141,6 @@ extension `Lint.Rule Tests`.`wrapper backing exposed Tests`.`Edge Case` {
 
     @Test
     func `_backing in protocol is NOT flagged`() {
-        // Protocols declare requirements; backing-property convention
-        // does not apply to protocol requirements.
         let source = """
             protocol P {
                 var _backing: Underlying { get }
@@ -166,9 +161,6 @@ extension `Lint.Rule Tests`.`wrapper backing exposed Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`wrapper backing exposed Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
-
-    // #28 defect 5: enum bodies and extension-declared backings were
-    // previously invisible.
 
     @Test
     func `backing property declared in an extension is flagged`() {
@@ -191,9 +183,6 @@ extension `Lint.Rule Tests`.`wrapper backing exposed Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`wrapper backing exposed Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // #28 test gap 3: multi-binding and the `break` semantics that
-    // limits a multi-binding var decl to a single finding.
 
     @Test
     func `multi-binding var with tracked name first is flagged once`() {
@@ -223,9 +212,6 @@ extension `Lint.Rule Tests`.`wrapper backing exposed Tests`.`Edge Case` {
     func
         `multi-binding var with two tracked names still fires once per decl - not once per binding`()
     {
-        // The `break` after the first tracked binding stops scanning the
-        // REST of this decl's bindings — one finding per var decl, not
-        // one per tracked binding within it.
         let source = """
             struct Wrapper {
                 var _backing: Int = 0, _wrapped: Int = 0
@@ -235,12 +221,6 @@ extension `Lint.Rule Tests`.`wrapper backing exposed Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 
-    // #28 test gap 4 (remaining half): no #if-shaped fixture existed
-    // anywhere in the pack. This rule visits VariableDeclSyntax via
-    // normal recursive descent (unlike MinimalTypeBody's manual member
-    // enumeration), so a #if-guarded backing property is reachable
-    // without any additional code — this fixture is the regression
-    // pin for that fact.
     @Test
     func `backing property guarded by if os is still flagged`() {
         let source = """

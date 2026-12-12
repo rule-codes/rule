@@ -117,11 +117,6 @@ extension `Lint.Rule Tests`.`optionset shell pattern Tests`.`Edge Case` {
 
     @Test
     func `static decl with the type's own name spelling is flagged too`() {
-        // #21 defect 11: `<TypeName>(rawValue:)` is one of the three
-        // recognized spellings (alongside `Self(rawValue:)` and
-        // `.init(rawValue:)`), not a narrower "Self-only" scope. This
-        // replaces the prior assertion here, which pinned the pre-fix
-        // narrow behavior.
         let source = """
             struct Options: OptionSet {
                 let rawValue: Int32
@@ -145,8 +140,6 @@ extension `Lint.Rule Tests`.`optionset shell pattern Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`optionset shell pattern Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
-
-    // MARK: - #21 defect 11: the three recognized spellings
 
     @Test
     func `dot init rawValue spelling is flagged`() {
@@ -183,12 +176,9 @@ extension `Lint.Rule Tests`.`optionset shell pattern Tests`.`Edge Case` {
                 public static var custom: Self = Self(rawValue: 0)
             }
             """
-        // `var` form, but same `Self(rawValue:)` shape — flagged.
         let findings = `Lint.Rule Tests`.`optionset shell pattern Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // MARK: - #21 defect 5: member-position `#if` was invisible
 
     @Test
     func `platform constant guarded by member-position if os is flagged`() {

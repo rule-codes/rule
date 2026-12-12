@@ -62,7 +62,6 @@ extension `Lint.Rule Tests`.`tag suffix Tests`.Unit {
 
     @Test
     func `struct with only computed property ending in Tag is flagged`() {
-        // Computed properties don't disqualify (still phantom-type-like — no storage).
         let source = """
             struct CardinalTag {
                 static var description: String { "Cardinal" }
@@ -74,8 +73,6 @@ extension `Lint.Rule Tests`.`tag suffix Tests`.Unit {
 
     @Test
     func `struct with only a static let ending in Tag is flagged`() {
-        // `static let` is type-level storage, not instance storage — it must
-        // not disqualify the phantom-type reading.
         let source = """
             struct OrderTag {
                 static let raw = 1
@@ -142,8 +139,6 @@ extension `Lint.Rule Tests`.`tag suffix Tests`.`Edge Case` {
 
     @Test
     func `class ending in Tag is NOT flagged`() {
-        // The rule visits StructDeclSyntax / EnumDeclSyntax; classes are not
-        // phantom-type carriers.
         let source = "class CardinalTag {}"
         let findings = `Lint.Rule Tests`.`tag suffix Tests`.findings(in: source)
         #expect(findings.isEmpty)

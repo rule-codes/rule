@@ -6,7 +6,6 @@ import Testing
 extension Rule.Source.Policy {
     @Suite
     struct Qualification {
-        /// The expression of `swift_error_qualification`, read from the policy's SwiftLint configuration.
         static let expression: NSRegularExpression? = {
             let lines = Rule.Source.Policy.current.swiftLint.contents.split(separator: "\n")
             guard let start = lines.firstIndex(where: { $0.hasSuffix("swift_error_qualification:") }) else { return nil }

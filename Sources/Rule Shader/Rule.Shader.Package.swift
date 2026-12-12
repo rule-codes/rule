@@ -7,10 +7,8 @@ import Shader_Compiler
 import W3C_WebAssembly
 
 extension Rule.Shader {
-    /// A package whose kernels are written into generated files.
     public struct Package: Sendable {
         public var root: File.Path
-        /// The directory of the toolchain's programs.
         public var toolchain: Swift.String
 
         public init(root: File.Path, toolchain: Swift.String) {
@@ -21,7 +19,6 @@ extension Rule.Shader {
 }
 
 extension Rule.Shader.Package {
-    /// The package's generated files, each made again from its target.
     public func generated() throws(Rule.Error) -> [Rule.Shader.Generated] {
         let paths: [Swift.String]
         do throws(Git.Client.Error) {
@@ -32,7 +29,6 @@ extension Rule.Shader.Package {
         var modules: [Swift.String: W3C.WebAssembly.Module] = [:]
         var generated: [Rule.Shader.Generated] = []
         for path in paths.sorted() where path.hasPrefix("Sources/") && path.hasSuffix(".swift") {
-            // WHY: Git lists a file that is deleted and not yet committed.
             guard File(try self.path(path)).stat.isFile else { continue }
             let current = Swift.String(decoding: try bytes(at: path), as: Swift.UTF8.self)
             guard let file = Shader_Compiler::Shader.Compiler.File(reading: current) else { continue }
@@ -48,7 +44,6 @@ extension Rule.Shader.Package {
         return generated
     }
 
-    /// Writes a generated file as it should be.
     public func write(_ generated: Rule.Shader.Generated) throws(Rule.Error) {
         let path = try path(generated.path)
         let bytes = Swift.Array(generated.wanted.utf8).map(Byte.init(bitPattern:))
@@ -59,7 +54,6 @@ extension Rule.Shader.Package {
         }
     }
 
-    /// A generated file's contents: its target's kernels in the file's language.
     private func contents(of file: Shader_Compiler::Shader.Compiler.File, from module: W3C.WebAssembly.Module) throws(Rule.Error) -> Swift.String {
         do throws(Shader_Compiler::Shader.Compiler.Error) {
             switch file.language {
@@ -71,7 +65,6 @@ extension Rule.Shader.Package {
         }
     }
 
-    /// A target's kernels as one WebAssembly module: compiled and linked.
     private func module(of target: Swift.String) throws(Rule.Error) -> W3C.WebAssembly.Module {
         let build = "\(root)/.build/wasm32-unknown-wasip1/release"
         try run(
@@ -81,7 +74,6 @@ extension Rule.Shader.Package {
                 "-c", "release", "--target", target, "-Xswiftc", "-Ounchecked", "-Xswiftc", "-DSHADER",
                 "-Xswiftc", "-Wwarning", "-Xswiftc", "StrictMemorySafety",
                 "-Xswiftc", "-Xfrontend", "-Xswiftc", "-disable-stack-protector",
-                // WHY: A buffer's number must stay a constant: no branches merged that read different buffers.
                 "-Xswiftc", "-Xllvm", "-Xswiftc", "-sink-common-insts=false", "-Xswiftc", "-Xllvm", "-Xswiftc", "-hoist-common-insts=false",
                 "-Xswiftc", "-Xllvm", "-Xswiftc", "-enable-tail-merge=false",
             ],
@@ -91,8 +83,6 @@ extension Rule.Shader.Package {
         let found = try run("/usr/bin/find", [build, "-name", "*.o", "-type", "f"], as: "list \(build)")
         let objects = found.split(separator: "\n").map(Swift.String.init).sorted()
         let linked = "\(build)/shader.wasm"
-        // WHY: --strip-debug keeps the name section, whose data segment names let the compiler leave Swift's module
-        // hashes, which change with the build's paths, out of the kernels' data image.
         try run(
             "\(toolchain)/wasm-ld",
             ["--no-entry", "--gc-sections", "--allow-undefined", "--strip-debug"] + objects.filter { $0.hasPrefix(own) }
@@ -130,7 +120,6 @@ extension Rule.Shader.Package {
         }
     }
 
-    /// Runs a program and returns what it printed; what it says when it fails is the error.
     @discardableResult
     private func run(_ program: Swift.String, _ arguments: [Swift.String], as step: Swift.String) throws(Rule.Error) -> Swift.String {
         let output: Process.Output

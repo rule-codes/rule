@@ -9,10 +9,8 @@ extension Rule.Counted.Declaration {
         case instanceProperty
         case enumCase
         case freeFunction
-        /// A subscript of a value, or of the type when it is static.
         case instanceSubscript
         case staticSubscript
-        /// An operator: declared in a type (static) or at the top level, called as `a + b`, `-a` or `a%`.
         case infixOperator
         case prefixOperator
         case postfixOperator

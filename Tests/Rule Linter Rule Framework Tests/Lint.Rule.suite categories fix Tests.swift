@@ -27,8 +27,6 @@ extension `Lint.Rule Tests`.`suite categories fix Tests` {
         return Lint.Rule.`suite categories`.observe(parsed, .warning).findings
     }
 
-    /// The self-round-trip property: flagged before, rewritten, parses, and
-    /// silent afterwards.
     static func roundTrips(
         _ source: String,
         sourceLocation: Testing.SourceLocation = #_sourceLocation
@@ -54,8 +52,6 @@ extension `Lint.Rule Tests`.`suite categories fix Tests` {
         )
     }
 
-    /// Asserts the rule fires but the fix declines to rewrite — the finding
-    /// stands for a person.
     static func declines(
         _ source: String,
         sourceLocation: Testing.SourceLocation = #_sourceLocation
@@ -64,9 +60,6 @@ extension `Lint.Rule Tests`.`suite categories fix Tests` {
         #expect(fixed(source) == nil, sourceLocation: sourceLocation)
     }
 
-    /// The number of lines (after trimming leading/trailing spaces and tabs)
-    /// equal to `needle`, avoiding a dependency on Foundation's
-    /// `components(separatedBy:)` / `range(of:)`.
     static func occurrenceCount(of needle: String, in haystack: String) -> Int {
         haystack.split(separator: "\n", omittingEmptySubsequences: false)
             .map { line in line.drop { $0 == " " || $0 == "\t" }.reversed() }
@@ -79,8 +72,6 @@ extension `Lint.Rule Tests`.`suite categories fix Tests` {
 extension `Lint.Rule Tests`.`suite categories fix Tests`.Unit {
     @Test
     func `all three categories missing are all appended`() {
-        // No direct `@Test` member and no other members at all — the plain
-        // case, distinct from the `@Test`-member refusal fixture below.
         let source = """
             @Suite
             struct `Foo Tests` {
@@ -105,8 +96,6 @@ extension `Lint.Rule Tests`.`suite categories fix Tests`.Unit {
         `Lint.Rule Tests`.`suite categories fix Tests`.roundTrips(source)
         let output = `Lint.Rule Tests`.`suite categories fix Tests`.fixed(source)
         #expect(output?.contains("@Suite struct Integration {}") == true)
-        // The two already-declared categories are untouched, not duplicated:
-        // exactly one occurrence of the Unit declaration in the output.
         let count = output.map {
             `Lint.Rule Tests`.`suite categories fix Tests`.occurrenceCount(
                 of: "@Suite struct Unit {}",
@@ -180,10 +169,6 @@ extension `Lint.Rule Tests`.`suite categories fix Tests`.`Edge Case` {
 
     @Test
     func `an if-guarded member anywhere in the suite refuses - #if collision is possible`() {
-        // [#47] the detector does not splice `#if` when counting declared
-        // categories, so a category satisfying the missing set may already
-        // exist inside the conditional this fix cannot see. Refuse outright
-        // rather than risk a redeclaration in whichever arm is active.
         `Lint.Rule Tests`.`suite categories fix Tests`.declines(
             """
             @Suite
@@ -199,9 +184,6 @@ extension `Lint.Rule Tests`.`suite categories fix Tests`.`Edge Case` {
 
     @Test
     func `an if-guarded member unrelated to the missing categories still refuses`() {
-        // The refusal is unconditional on ANY `#if` presence in the member
-        // block, not only one that plausibly collides — the fix does not
-        // attempt to reason about which arm is active.
         `Lint.Rule Tests`.`suite categories fix Tests`.declines(
             """
             @Suite
@@ -217,9 +199,6 @@ extension `Lint.Rule Tests`.`suite categories fix Tests`.`Edge Case` {
 
     @Test
     func `a colliding non-Suite member of the same name refuses`() {
-        // The rule's own predicate counts only `@Suite struct` members, so
-        // this enum leaves the rule firing while an unconditional insertion
-        // of `@Suite struct Unit {}` would be a redeclaration error.
         `Lint.Rule Tests`.`suite categories fix Tests`.declines(
             """
             @Suite
@@ -244,9 +223,6 @@ extension `Lint.Rule Tests`.`suite categories fix Tests`.`Edge Case` {
 
     @Test
     func `a suite with a direct @Test member refuses`() {
-        // Inserting empty categories here would silence the finding while
-        // leaving the test uncategorised — manufacturing compliance rather
-        // than scaffolding it.
         `Lint.Rule Tests`.`suite categories fix Tests`.declines(
             """
             @Suite
@@ -259,8 +235,6 @@ extension `Lint.Rule Tests`.`suite categories fix Tests`.`Edge Case` {
 
     @Test
     func `a refused suite does not block an unrelated top-level suite's fix`() {
-        // Partial application across the file: the refusal is per-declaration,
-        // not whole-file.
         let source = """
             @Suite
             struct Skipped {
@@ -280,9 +254,7 @@ extension `Lint.Rule Tests`.`suite categories fix Tests`.`Edge Case` {
             return
         }
         #expect(!Parser.parse(source: output).hasError)
-        // `Fixed` gained its missing categories.
         #expect(output.contains("struct Fixed"))
-        // `Skipped`'s finding still stands — its `#if` is untouched.
         let remaining = `Lint.Rule Tests`.`suite categories fix Tests`.findings(in: output)
         #expect(remaining.count == 1)
         if remaining.count == 1 {

@@ -79,12 +79,6 @@ internal final class IdiomUnknownDefaultVisitor: SyntaxVisitor {
         return false
     }
 
-    /// Case names of enums declared in this file. `@unknown default` is
-    /// required over a resilient module's non-frozen enum, so the rule
-    /// reports only switches whose named cases are all declared here.
-    /// Case names of enums declared in this file. `@unknown default` is
-    /// required over a resilient module's non-frozen enum, so the rule
-    /// reports only switches whose named cases are all declared here.
     private var localCaseNames: Swift.Set<Swift::String>?
 
     private func caseNames(in root: Syntax) -> Swift.Set<Swift::String> {

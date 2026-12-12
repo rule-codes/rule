@@ -9,14 +9,10 @@ import struct Swift.String
 #endif
 
 extension Rule.CI.Validation {
-    /// The paths a repository's Git index tracks, read with `git` in an
-    /// environment that no user or system configuration reaches.
     public enum Index {}
 }
 
 extension Rule.CI.Validation.Index {
-    /// Stage-0 pathnames from the real index. Records of any other shape are
-    /// refused rather than treated as an empty index.
     package static func paths(
         in root: String,
         environment: [String: String] = Environment.Snapshot.current().values
@@ -44,9 +40,6 @@ extension Rule.CI.Validation.Index {
         return paths
     }
 
-    /// Retries an operation that a hosted Windows runner's real-time scanner
-    /// can fail for a moment with `ERROR_SHARING_VIOLATION`. Elsewhere it
-    /// runs the operation once.
     static func retryingTransientWindowsFailures<T, Failure: Swift.Error>(
         attempts: Int = 10,
         _ operation: () throws(Failure) -> T

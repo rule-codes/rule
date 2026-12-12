@@ -5,18 +5,12 @@ public import Rule
 import Rule_Composition
 
 extension Rule.Application.Compose {
-    /// What a build of the composition found: the composition that built, when one did, and a verdict for each
-    /// member that did not build or was left out.
     struct Build {
         var composition: Rule::Rule.Composition?
         var verdicts: [Verdict] = []
-        /// The members left out, with the members that depend on them.
         var removed: Swift.Set<Swift.String> = []
-        /// The members whose tests are left out because they do not compile.
         var untested: Swift.Set<Swift.String> = []
-        /// The runs of the build tool.
         var runs = 0
-        /// Whether every member that has no verdict built, though the composition as a whole did not.
         var finished = false
 
         struct Verdict {
@@ -25,7 +19,6 @@ extension Rule.Application.Compose {
             var detail: Swift.String
         }
 
-        /// One verdict for a member; a later one for the same member is not kept.
         mutating func say(
             _ member: Package.Name,
             _ state: Rule::Rule.Composition.Result.State,
@@ -35,8 +28,6 @@ extension Rule.Application.Compose {
             verdicts.append(.init(member: member, state: state, detail: detail))
         }
 
-        /// The compiler's errors of one build: a member whose tests do not compile stays without its tests; a member
-        /// whose sources do not compile leaves, with every member that depends on it.
         mutating func absorb(
             _ failures: [Rule::Rule.Composition.Failure],
             among members: [Rule::Rule.Composition.Member]
@@ -69,7 +60,6 @@ extension Rule.Application.Compose {
             }
         }
 
-        /// A member leaves, with every member that depends on it, which is not built.
         mutating func remove(
             _ name: Package.Name,
             among members: [Rule::Rule.Composition.Member],
@@ -82,7 +72,6 @@ extension Rule.Application.Compose {
             }
         }
 
-        /// The members still in, with their tests where they compile.
         func kept(
             _ members: [Rule::Rule.Composition.Member]
         ) -> [Rule::Rule.Composition
@@ -96,18 +85,6 @@ extension Rule.Application.Compose {
         }
     }
 
-    /// Writes the composition and builds it, and leaves the composition that built on disk.
-    ///
-    /// With `--xcodebuild` (macOS) it is one `xcodebuild build-for-testing`, which goes on with every target that
-    /// does not depend on a failed one: each member whose files have an error is red, and each that depends on one
-    /// whose sources fail is not built. That build is in its own derived data, `.xcodebuild` in the composition, and
-    /// lays out its products as Xcode does (a dynamic library is a framework), so `swift test` cannot use it.
-    ///
-    /// Otherwise it is `swift build`, which ends at its first failing target. The whole composition is built first;
-    /// when that fails, the members its errors name are taken out with those that depend on them, and the rest is
-    /// built again, at most `--rounds` times. When three rounds have not built, every member left is built alone,
-    /// layer by layer, by its products, so that each failure is named and a member is tried only when every member
-    /// it depends on built.
     func building(
         _ members: [Rule::Rule.Composition.Member],
         in directory: File.Directory,
@@ -202,9 +179,6 @@ extension Rule.Application.Compose {
         return build
     }
 
-    /// Builds every member of the composition that is still in alone, by its products, layer by layer, and takes
-    /// out each that fails with the members that depend on it. A member whose products are built already costs
-    /// one planning of the build for each product.
     private func alone(
         _ composition: Rule::Rule.Composition,
         into build: inout Build,
@@ -260,7 +234,6 @@ extension Rule.Application.Compose {
         }
     }
 
-    /// `xcodebuild build-for-testing` of the composition's scheme, which is the composition's directory's name.
     private func xcode(
         in directory: File.Directory,
         log: Swift.String
@@ -294,8 +267,6 @@ extension Rule.Application.Compose {
         )
     }
 
-    /// The commands that `xcodebuild` lists as failed, each with the project of its target: one for each project,
-    /// the first.
     static func failedCommands(
         in text: Swift.String
     ) -> [(
@@ -323,7 +294,6 @@ extension Rule.Application.Compose {
         return found
     }
 
-    /// The first line of a tool's output that says `error:`, without colour.
     static func first(error text: Swift.String) -> Swift.String? {
         Rule::Rule.Composition.Log.plain(text).split(separator: "\n").first {
             $0.contains("error:")

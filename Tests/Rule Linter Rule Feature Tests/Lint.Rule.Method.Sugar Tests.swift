@@ -22,8 +22,12 @@ struct `Lint.Rule.Method.Sugar Tests` {
               func origin(_ entry: Entry) -> Origin { origins[entry.pid] ?? Origin(entry) }
             }
             """
-        let core = Lint.Rule.`method sugar`.observe(Lint.Source.parsed(from: source, file: "Sources/Spindles/Snapshot.swift", path: Lint.Source.Path("Sources/Spindles/Snapshot.swift")), .warning).findings
-        let feature = Lint.Rule.`method sugar`.observe(Lint.Source.parsed(from: source, file: "Sources/App Feature/Snapshot.swift", path: Lint.Source.Path("Sources/App Feature/Snapshot.swift")), .warning).findings
+        let core = Lint.Rule.`method sugar`.observe(Lint.Source.parsed(from: source, file: "Sources/Spindles/Snapshot.swift", path: Lint.Source.Path("Sources/Spindles/Snapshot.swift")), .warning)
+            .findings
+        let feature = Lint.Rule.`method sugar`.observe(
+            Lint.Source.parsed(from: source, file: "Sources/App Feature/Snapshot.swift", path: Lint.Source.Path("Sources/App Feature/Snapshot.swift")),
+            .warning
+        ).findings
         #expect(core.map { "\($0.location.line)" } == ["4"])
         #expect(feature.isEmpty)
     }
@@ -39,7 +43,8 @@ struct `Lint.Rule.Method.Sugar Tests` {
             let findings = Lint.Rule.`method sugar`.observe(Lint.Source.parsed(from: source, file: path, path: Lint.Source.Path(path)), .warning).findings
             #expect(findings.isEmpty, "\(path)")
         }
-        let core = Lint.Rule.`method sugar`.observe(Lint.Source.parsed(from: source, file: "Sources/Orchard/Bootstrap.swift", path: Lint.Source.Path("Sources/Orchard/Bootstrap.swift")), .warning).findings
+        let core = Lint.Rule.`method sugar`.observe(Lint.Source.parsed(from: source, file: "Sources/Orchard/Bootstrap.swift", path: Lint.Source.Path("Sources/Orchard/Bootstrap.swift")), .warning)
+            .findings
         #expect(core.count == 1)
     }
 }

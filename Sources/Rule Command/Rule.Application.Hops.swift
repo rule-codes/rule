@@ -7,8 +7,6 @@ import Process
 public import Rule
 
 extension Rule.Application {
-    /// `rule codes hops` — which Swift functions of a release build can change executor or start a task, read from
-    /// its object files.
     public struct Hops: Sendable, Command::Command.`Protocol` {
         public var build: Swift.String
         public var lines: Swift.Bool
@@ -190,7 +188,6 @@ extension Rule.Application.Hops {
 }
 
 extension Rule.Application.Hops {
-    /// Whether a test file is a counted hop suite: it is compiled in release builds only, and it reads hops.
     static func isCountedSuite(_ text: Swift.String) -> Swift.Bool {
         guard let first = text.split(separator: "\n", omittingEmptySubsequences: true).first else {
             return false
@@ -198,7 +195,6 @@ extension Rule.Application.Hops {
         return first.hasPrefix("#if") && first.contains("!DEBUG") && text.contains(".hops")
     }
 
-    /// The line `--check` prints for `verdict`.
     static func line(_ verdict: Rule.Application.Allocations.Verdict) -> Swift.String {
         guard case .noSuite = verdict else { return verdict.line }
         return "fail: no counted hop suite (a test file guarded by `!DEBUG` that reads `.hops`)"

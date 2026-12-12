@@ -89,7 +89,6 @@ extension `Lint.Rule Tests`.`unification typealias Tests`.`Edge Case` {
 
     @Test
     func `same-leaf typealias is NOT flagged`() {
-        // Handled by [API-NAME-004a] NamespaceAdoption instead.
         let source = """
             public typealias Event = Kernel.Event
             """
@@ -117,10 +116,6 @@ extension `Lint.Rule Tests`.`unification typealias Tests`.`Edge Case` {
 
     @Test
     func `Swift stdlib bridge is NOT flagged`() {
-        // SE-0499 (Swift 6.4+) lets rule.codes protocol forks alias to the
-        // stdlib protocol without losing ~Copyable support. The typealias
-        // is a namespace alias TO the stdlib, not a rename bridge between
-        // co-equal type definitions.
         let source = """
             extension Equation {
                 public typealias `Protocol` = Swift.Equatable
@@ -143,8 +138,6 @@ extension `Lint.Rule Tests`.`unification typealias Tests`.`Edge Case` {
 
     @Test
     func `non-Swift base namespace bridge IS flagged`() {
-        // Only top-level `Swift.X` is exempted. A rename bridge to any
-        // other base namespace remains the [API-NAME-004] anti-pattern.
         let source = """
             public typealias SourceLocation = Text.Location
             """
@@ -154,10 +147,6 @@ extension `Lint.Rule Tests`.`unification typealias Tests`.`Edge Case` {
 
     @Test
     func `associatedtype satisfier in conforming extension is NOT flagged`() {
-        // `extension Unicode.Scalar: Carrier.Protocol { typealias Underlying = Unicode.Scalar }`
-        // satisfies `Carrier.Protocol.Underlying`. The LHS name is forced
-        // by the protocol's associatedtype; this is not a discretionary
-        // [API-NAME-004] rename bridge.
         let source = """
             extension Unicode.Scalar: Carrier.`Protocol` {
                 public typealias Underlying = Unicode.Scalar
@@ -169,9 +158,6 @@ extension `Lint.Rule Tests`.`unification typealias Tests`.`Edge Case` {
 
     @Test
     func `rename bridge in plain extension IS still flagged`() {
-        // Extension WITHOUT an inheritance clause is not introducing a
-        // protocol conformance — the LHS != RHS-leaf rename is a
-        // discretionary bridge, not an associatedtype satisfier.
         let source = """
             extension Tagged {
                 public typealias SourceLocation = Text.Location

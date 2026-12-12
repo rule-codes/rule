@@ -1,9 +1,6 @@
 import Foundation
 import Git
 
-/// Foundation-only file and path operations for the Testing files of this
-/// target: String paths, byte arrays and String indices in and out, the
-/// same Foundation calls the tests made directly before.
 enum Fixture {
     static func uniqueName() -> Swift.String { UUID().uuidString }
 
@@ -58,7 +55,6 @@ enum Fixture {
         }
     }
 
-    /// Creates `path` and its missing parents; `false` when it could not.
     @discardableResult
     static func makeDirectory(_ path: Swift.String) -> Swift.Bool {
         do {
@@ -69,7 +65,6 @@ enum Fixture {
         }
     }
 
-    /// Makes `path` a symbolic link to `destination`; `false` when it could not.
     @discardableResult
     static func link(_ path: Swift.String, to destination: Swift.String) -> Swift.Bool {
         do {
@@ -80,7 +75,6 @@ enum Fixture {
         }
     }
 
-    /// Removes `path` and what is under it; `false` when it could not.
     @discardableResult
     static func discard(_ path: Swift.String) -> Swift.Bool {
         do {
@@ -229,9 +223,6 @@ enum Fixture {
         }
     }
 
-    /// The resolved git in `directory`, its standard output and error read
-    /// through one pipe; a nonzero exit throws ``GitFailure`` carrying the
-    /// arguments, status and that output.
     static func gitRequiringSuccess(_ arguments: [Swift.String], in directory: Swift.String) throws(Fault) {
         try gitRequiringSuccess(
             arguments,
@@ -239,8 +230,6 @@ enum Fixture {
         )
     }
 
-    /// The same git run with the working directory constructed exactly as
-    /// `FileManager.default.temporaryDirectory.appending(path: name)`.
     static func gitRequiringSuccess(_ arguments: [Swift.String], inTemporary name: Swift.String) throws(Fault) {
         try gitRequiringSuccess(
             arguments,
@@ -248,8 +237,6 @@ enum Fixture {
         )
     }
 
-    /// The same git run with the working directory constructed exactly as
-    /// `FileManager.default.temporaryDirectory.appending(path: name).appending(path: child)`.
     static func gitRequiringSuccess(
         _ arguments: [Swift.String],
         inTemporary name: Swift.String,

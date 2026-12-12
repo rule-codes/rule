@@ -4,7 +4,6 @@ import Process
 public import Rule
 
 extension Rule.Application.Sweep {
-    /// `rule codes sweep fetch`: repositories of the organization at the sweep's heads, one commit deep.
     public struct Fetch: Sendable, Command::Command.`Protocol` {
         public var names: [Swift.String]
         public var heads: Swift.String

@@ -1,8 +1,5 @@
 internal import SwiftSyntax
 
-/// Finds the clock, identifiers and randomness made in place: `Date()`, `Date.now`, `UUID()`, `ContinuousClock()`,
-/// `SuspendingClock()`, `ContinuousClock.now`, `Date(timeIntervalSinceNow:)`, `SystemRandomNumberGenerator`, and
-/// `.random(…)`, `.randomElement()`, `.shuffled()` or `.shuffle()` without `using:`.
 internal final class ProductAmbientInputVisitor: SyntaxVisitor {
     var found: [(position: AbsolutePosition, text: Swift::String)] = []
 

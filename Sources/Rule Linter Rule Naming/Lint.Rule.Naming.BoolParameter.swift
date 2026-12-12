@@ -2,7 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// A public `Bool` a design keeps on purpose is suppressed with `swift-linter:disable:next` and a `REASON:` line.
     public static let `bool public parameter` = Lint.Rule(
         id: "bool public parameter",
         default: .warning,
@@ -120,9 +119,6 @@ internal final class NamingBoolParameterVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// A memberwise parameter stored as the same-named property mirrors the record's field:
-    /// renaming it means renaming the field, so it isn't reported. The `init(booleanLiteral:)` witness of
-    /// `ExpressibleByBooleanLiteral` takes the type the protocol fixes, however it is spelled, so it isn't either.
     override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
         guard Naming.hasPublicOrOpenEffective(Syntax(node), modifiers: node.modifiers) else {
             return .visitChildren
@@ -222,7 +218,6 @@ private func namingBoolParameterIsReference(_ expr: ExprSyntax, named name: Swif
     return reference.baseName.text == name
 }
 
-/// Whether the type or extension declaring `node` lists `ExpressibleByBooleanLiteral` in its inheritance clause.
 private func namingBoolParameterConformsToBooleanLiteral(_ node: Syntax) -> Bool {
     var current = node.parent
     while let candidate = current {

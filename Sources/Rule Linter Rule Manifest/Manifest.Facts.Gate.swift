@@ -1,13 +1,9 @@
 internal import SwiftSyntax
 
 extension Manifest.Facts {
-    /// How a file's content is wrapped in conditional compilation.
     package enum Gate: Sendable, Equatable {
-        /// The file holds nothing but imports.
         case none
-        /// Every declaration of the file is inside an `#if` whose first condition names these identifiers.
         case gated(Swift::Set<Swift::String>)
-        /// Some of the file's content is outside any `#if`.
         case open
     }
 }

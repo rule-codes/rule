@@ -15,7 +15,6 @@ extension `Rule.Rename Tests` {
         @Suite struct `Edge Case` {}
     }
 
-    /// A site at the first place `needle` is written in `text`, as the compiler places it.
     static func site(_ needle: Swift.String, in text: Swift.String, old: Swift.String, new: Swift.String, skip: Swift.Int = 0) -> Rule.Rename.Site {
         var lineNumber = 0
         var seen = 0
@@ -42,7 +41,6 @@ extension `Rule.Rename Tests` {
         fatalError("\(needle) is not in the text")
     }
 
-    /// A rewrite site at the first place `needle` is written in `text`.
     static func rewrite(_ needle: Swift.String, in text: Swift.String, old: Swift.String, new: Swift.String, skip: Swift.Int = 0) -> Rule.Rename.Site {
         let found = site(needle, in: text, old: old, new: new, skip: skip)
         return .init(path: found.path, line: found.line, column: found.column, old: old, new: new, rewrite: true)

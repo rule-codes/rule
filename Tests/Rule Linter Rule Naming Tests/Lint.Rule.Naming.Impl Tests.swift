@@ -22,8 +22,6 @@ extension `Lint.Rule Tests`.`variable named impl Tests` {
     }
 }
 
-// string literals under test
-// (self-referential fixture shape, rule-exemptions skill); re-enabled at end of file.
 extension `Lint.Rule Tests`.`variable named impl Tests`.Unit {
     @Test
     func `let impl is flagged`() {
@@ -78,7 +76,6 @@ extension `Lint.Rule Tests`.`variable named impl Tests`.Unit {
             let impl2: Int = 0
             _ = impl2
             """
-        // `impl2` is NOT flagged (substring match disallowed). 2 hits expected.
         let findings = `Lint.Rule Tests`.`variable named impl Tests`.findings(in: source)
         #expect(findings.count == 2)
     }
@@ -101,7 +98,6 @@ extension `Lint.Rule Tests`.`variable named impl Tests`.`Edge Case` {
 
     @Test
     func `func parameter named impl is NOT flagged`() {
-        // The rule targets variable bindings, not function parameters.
         let source = "func f(impl: Int) -> Int { impl }"
         let findings = `Lint.Rule Tests`.`variable named impl Tests`.findings(in: source)
         #expect(findings.isEmpty)

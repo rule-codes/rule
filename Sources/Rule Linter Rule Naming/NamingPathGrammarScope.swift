@@ -4,14 +4,10 @@ internal import SwiftSyntax
 extension Lint.Rule {
     public static let `path name grammar` = Lint.Rule.`path name grammar`(words: [])
 
-    /// The rule for code that names directories and files after words of its own, such as the Apple frameworks an app's
-    /// adapters are named for: each of `words` reads as one word.
     public static func `path name grammar`(words: Swift::Set<Swift::String>) -> Lint.Rule {
         namingPathGrammarRule(words: words, scope: .directoriesAndFiles)
     }
 
-    /// The rule for a bundle that admits compound type names, as a standard's names are its specification's: a file
-    /// name is a type's dotted path, so only directory names are checked.
     public static let `path name grammar of directories` = namingPathGrammarRule(words: [], scope: .directories)
 }
 
@@ -90,7 +86,6 @@ private func namingPathGrammarRule(
     )
 }
 
-/// The segments of a file's `basename` that read as concatenated words, where the file declares the types at `paths`.
 internal func namingPathGrammarCompoundSegments(
     basename: Swift::String,
     paths: Swift::Set<Swift::String>,
@@ -104,12 +99,6 @@ internal func namingPathGrammarCompoundSegments(
     }
 }
 
-/// The repair of a file name with a concatenated segment: the file is renamed to the dotted path of the one type it
-/// declares, with any `+` or `where` part of its name kept.
-///
-/// Nothing is proposed for a directory, whose name is a target's; for a file that declares no type or more than one;
-/// when the type's own path has a concatenated segment before its last, which only renaming the type clears; or when
-/// the new name is taken.
 private func namingPathGrammarRepair(
     _ source: borrowing Lint.Source.Parsed,
     words: Swift::Set<Swift::String>,
@@ -203,10 +192,6 @@ internal func namingPathGrammarBasenameMessage(
         + "(e.g. `Rule.Architecture.CLI.swift`); rename the file"
 }
 
-/// A file named exactly after a type it declares inherits that type's name: a compound in the
-/// declared leaf is `compound type name`'s finding, not the path's. Segments naming an outer type
-/// declared elsewhere are still checked here. The segment after `Swift.` names a standard library type, whose name is
-/// the library's own, so it reads as one word.
 private func namingPathGrammarFindings(
     source: Source.File,
     severity: Diagnostic.Severity,

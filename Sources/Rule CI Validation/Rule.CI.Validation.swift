@@ -10,8 +10,6 @@ extension Rule.CI {
 
 extension Rule.CI.Validation {
 
-    /// The UTF-8 text of the file at `path`, or `nil` when the path is
-    /// invalid, missing, or unreadable.
     internal static func text(at path: Swift.String) -> Swift.String? {
         let filePath: File.Path
         do { filePath = try File.Path(path) } catch { return nil }
@@ -29,10 +27,6 @@ extension Rule.CI.Validation {
         }
     }
 
-    /// The strictly decoded UTF-8 text of the file at `path`, or `nil`
-    /// when the path is invalid, missing, unreadable, or not valid
-    /// UTF-8. Rules whose findings report undecodable files use this
-    /// reader; a lossy read would turn that finding into a silent pass.
     internal static func strictText(at path: Swift.String) -> Swift.String? {
         let filePath: File.Path
         do { filePath = try File.Path(path) } catch { return nil }
@@ -50,8 +44,6 @@ extension Rule.CI.Validation {
         }
     }
 
-    /// The entry names of the directory at `path`, or `nil` when the
-    /// path is invalid, missing, or not a directory.
     internal static func names(at path: Swift.String) -> [Swift.String]? {
         let filePath: File.Path
         do { filePath = try File.Path(path) } catch { return nil }
@@ -60,29 +52,24 @@ extension Rule.CI.Validation {
         return entries.map { Swift.String(lossy: $0.name) }
     }
 
-    /// Whether anything exists at `path`.
     internal static func exists(_ path: Swift.String) -> Swift.Bool {
         let filePath: File.Path
         do { filePath = try File.Path(path) } catch { return false }
         return File.System.Stat.exists(at: filePath)
     }
 
-    /// Whether a directory exists at `path`.
     internal static func isDirectory(_ path: Swift.String) -> Swift.Bool {
         let filePath: File.Path
         do { filePath = try File.Path(path) } catch { return false }
         return File(filePath).stat.isDirectory
     }
 
-    /// Whether a regular file exists at `path`.
     internal static func isFile(_ path: Swift.String) -> Swift.Bool {
         let filePath: File.Path
         do { filePath = try File.Path(path) } catch { return false }
         return File(filePath).stat.isFile
     }
 
-    /// Every regular file under `path`, as slash-joined paths relative
-    /// to `path`, sorted. Empty when the path is invalid or missing.
     internal static func filesRecursively(at path: Swift.String) -> [Swift.String] {
         var results: [Swift.String] = []
         walk(path, relative: "", into: &results)

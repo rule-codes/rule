@@ -119,8 +119,6 @@ extension `Lint.Rule Tests`.`compound suite name Tests`.Unit {
     }
 }
 
-// MARK: - Non-Test suite names
-
 extension `Lint.Rule Tests`.`compound suite name Tests`.`Edge Case` {
     @Test
     func `backticked narrative Suite name is flagged`() {
@@ -142,8 +140,6 @@ extension `Lint.Rule Tests`.`compound suite name Tests`.`Edge Case` {
 
     @Test
     func `plain CamelCase Suite name remains flagged after backtick exemption`() {
-        // Regression guard: the backtick exemption MUST NOT
-        // short-circuit non-backticked CamelCase suite names.
         let source = """
             @Suite struct MemoryBufferTests {}
             """

@@ -4,16 +4,6 @@ public import Source_Profile
 import Synchronization
 
 extension Rule.Source {
-    /// The SHA-256 digests of the files a lint has hashed, kept so that a
-    /// file that has not changed is not hashed again: not in the same run,
-    /// and not in a later run that keeps its tools in the same directory.
-    ///
-    /// A digest is reused only while the file's metadata is what it was
-    /// when it was hashed: the same device and inode, the same size, and
-    /// the same times of last modification and last change, to the
-    /// nanosecond. Writing to the file, replacing it, or changing its mode
-    /// changes the time of last change, which no program can set back, so
-    /// a changed tool is hashed again and checked against its pin as before.
     public final class Digests: Sendable {
 
         private let state = Mutex(State())
@@ -23,7 +13,6 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Digests {
-    /// The record every hash of this process goes through.
     public static let shared = Rule.Source.Digests()
 
     private struct Entry: Sendable {
@@ -36,11 +25,8 @@ extension Rule.Source.Digests {
         var store: File.Path?
     }
 
-    /// The name of the record in a tools directory.
     public static let record = "digests"
 
-    /// Keeps the record in `directory` from now on, and reads the digests
-    /// an earlier run left there. A record that cannot be read is ignored.
     public func keep(in directory: File.Directory) {
         let store = directory[file: File.Path.Component(unchecked: Self.record)].path
         let read = Self.read(store)
@@ -53,8 +39,6 @@ extension Rule.Source.Digests {
         }
     }
 
-    /// The digest of `file`: the one kept for it while its
-    /// metadata is unchanged, else `compute()`, which is then kept.
     public func digest<Failure: Swift.Error>(
         of file: File.Path,
         compute: () throws(Failure) -> Rule::Rule.Source.Profile.Digest
@@ -74,8 +58,6 @@ extension Rule.Source.Digests {
         return digest
     }
 
-    /// The metadata a kept digest depends on, or `nil` when the file
-    /// cannot be inspected.
     static func fingerprint(_ path: Swift.String) -> Swift.String? {
         let parsed: File.Path
         do { parsed = try File.Path(path) } catch { return nil }

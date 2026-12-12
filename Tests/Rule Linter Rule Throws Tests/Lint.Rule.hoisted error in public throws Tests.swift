@@ -42,8 +42,6 @@ extension `Lint.Rule Tests`.`hoisted error in public throws Tests`.Unit {
 
     @Test
     func `member of a public extension with hoisted error is flagged`() {
-        // Regression guard: a member of a `public extension` is public
-        // API without carrying the keyword itself.
         let source = """
             public extension Foo {
                 func op() throws(__FooError) {}
@@ -73,7 +71,6 @@ extension `Lint.Rule Tests`.`hoisted error in public throws Tests`.Unit {
 
     @Test
     func `qualified hoisted error A_B___FooError is flagged`() {
-        // Member-type access where the leaf is hoisted: A.B.__FooError.
         let source = "public func op() throws(A.B.__FooError) {}"
         let findings = `Lint.Rule Tests`.`hoisted error in public throws Tests`.findings(in: source)
         #expect(findings.count == 1)
@@ -147,8 +144,6 @@ extension `Lint.Rule Tests`.`hoisted error in public throws Tests`.`Edge Case` {
 
     @Test
     func `public func with untyped throws is NOT flagged`() {
-        // Untyped throws is its own anti-pattern (API-ERR-001) but does
-        // not have a hoisted-type leaf to flag here.
         let source = "public func op() throws {}"
         let findings = `Lint.Rule Tests`.`hoisted error in public throws Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -156,7 +151,6 @@ extension `Lint.Rule Tests`.`hoisted error in public throws Tests`.`Edge Case` {
 
     @Test
     func `single underscore prefix is NOT flagged`() {
-        // Single-underscore is a different SPI convention, not hoisted.
         let source = "public func op() throws(_FooError) {}"
         let findings = `Lint.Rule Tests`.`hoisted error in public throws Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -164,7 +158,6 @@ extension `Lint.Rule Tests`.`hoisted error in public throws Tests`.`Edge Case` {
 
     @Test
     func `non-throws clause with hoisted-name body call is NOT flagged`() {
-        // Body invocations are out of scope — only the throws-type matters.
         let source = """
             public func op() {
                 try? __internalHelper()

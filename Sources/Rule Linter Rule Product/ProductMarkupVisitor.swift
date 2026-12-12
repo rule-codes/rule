@@ -1,7 +1,5 @@
 internal import SwiftSyntax
 
-/// Finds markup, styles and drawings written as text: `HTML.Raw(...)`, a string literal that holds CSS or a tag, and
-/// a literal class name given to `.attribute("class", ...)`.
 internal final class ProductMarkupVisitor: SyntaxVisitor {
     var found: [(position: AbsolutePosition, text: Swift::String)] = []
 
@@ -22,7 +20,6 @@ internal final class ProductMarkupVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// A text joined with `+` from string literals is judged once, as one text.
     override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
         let elements = Swift::Array(node.elements)
         guard elements.count >= 3,
@@ -50,7 +47,6 @@ internal final class ProductMarkupVisitor: SyntaxVisitor {
         }
     }
 
-    /// The literal's text without its interpolations.
     static func plain(_ node: StringLiteralExprSyntax) -> Swift::String {
         var text = ""
         for segment in node.segments {
@@ -63,9 +59,6 @@ internal final class ProductMarkupVisitor: SyntaxVisitor {
         expression.as(StringLiteralExprSyntax.self).map(plain)
     }
 
-    /// Whether `text` holds a tag: the name of an HTML or SVG element after `<`, as a closing tag `</p>`, a
-    /// self-closing `<br/>`, a tag with an attribute `<svg width="1">`, or `<p>` whose `</p>` follows. A placeholder
-    /// such as `<commit>` or `<path>` in a command's help is not a tag.
     static func markup(_ text: Swift::String) -> Swift::Bool {
         let characters = Swift::Array(text)
         var index = 0
@@ -98,7 +91,6 @@ internal final class ProductMarkupVisitor: SyntaxVisitor {
         return false
     }
 
-    /// The names of HTML and SVG elements, lowercased.
     static let elements: Swift::Set<Swift::String> = [
         "a", "abbr", "address", "area", "article", "aside", "audio", "b", "base", "bdi", "bdo", "blockquote", "body",
         "br", "button", "canvas", "caption", "cite", "code", "col", "colgroup", "data", "datalist", "dd", "del",
@@ -114,7 +106,6 @@ internal final class ProductMarkupVisitor: SyntaxVisitor {
         "tspan", "use",
     ]
 
-    /// Whether `text` holds CSS: an `@media` block, or a selector followed by `{` and `property:`.
     static func css(_ text: Swift::String) -> Swift::Bool {
         if text.contains("@media") { return true }
         let characters = Swift::Array(text)

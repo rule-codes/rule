@@ -94,10 +94,6 @@ extension `Lint.Rule Tests`.`single type per file Tests`.Unit {
         #expect(findings.count == 1)
     }
 
-    // Regression: the rule.codes `Nest.Name` convention declares every type inside an
-    // `extension`. The rule MUST count extension-nested types — previously it counted
-    // only file-top-level types and bumped depth on `extension`, making it inert on
-    // all rule.codes code.
     @Test
     func `two types each declared in an extension are flagged - rule Nest.Name shape`() {
         let source = """
@@ -132,8 +128,6 @@ extension `Lint.Rule Tests`.`single type per file Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // A SINGLE type declared inside an extension (the rule.codes norm) plus a conformance
-    // extension is fine — extensions are transparent to depth; only a 2nd *type* fires.
     @Test
     func `single type declared inside an extension is permitted`() {
         let source = """
@@ -200,10 +194,6 @@ extension `Lint.Rule Tests`.`single type per file Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // Corrected 2026-05-25: a type declared inside an `extension` IS a distinct file-scope
-    // type per [API-IMPL-005] (each nested type gets its own file — `Foo.Bar` -> `Foo.Bar.swift`,
-    // mirroring `File.Directory.Walk.Options.swift`). The prior assertion (`isEmpty`) encoded the
-    // depth-0 bug that made the rule inert on all extension-nested rule.codes code.
     @Test
     func `type declared in an extension is a distinct file-scope type and is flagged`() {
         let source = """
@@ -238,9 +228,6 @@ extension `Lint.Rule Tests`.`single type per file Tests`.`Edge Case` {
 
     @Test
     func `same type declared once per #if-#else branch is NOT double-counted`() {
-        // Regression guard: `#if` / `#else` clauses are mutually
-        // exclusive at compile time — this is ONE logical top-level
-        // type, declared once per platform branch, not two.
         let source = """
             #if os(Linux)
             struct Foo {
@@ -258,8 +245,6 @@ extension `Lint.Rule Tests`.`single type per file Tests`.`Edge Case` {
 
     @Test
     func `a genuinely second type inside an #if branch is still flagged`() {
-        // The #if-tolerance must not swallow a real second top-level type
-        // declared within the (first) branch that's actually walked.
         let source = """
             #if os(Linux)
             struct Foo {}
@@ -269,11 +254,6 @@ extension `Lint.Rule Tests`.`single type per file Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`single type per file Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // #28 defect 4: a function-local type was previously counted at
-    // depth 0 (functions never bumped `currentDepth`), so it registered
-    // as a second top-level type even though "move to its own file"
-    // cannot apply to it.
 
     @Test
     func `function-local type is not a second file-scope type`() {
@@ -287,8 +267,6 @@ extension `Lint.Rule Tests`.`single type per file Tests`.`Edge Case` {
 
     @Test
     func `two types each declared in a separate extension are still both flagged`() {
-        // Guards the extension-transparency behavior: this must still
-        // fire, unlike the function-local case above.
         let source = """
             extension P { struct A {} }
             extension P { struct B {} }

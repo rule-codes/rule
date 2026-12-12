@@ -43,9 +43,6 @@ extension Lint.Rule {
     )
 }
 
-/// The sentence a CamelCase test name spells: `testInitCreatesEmptyBuffer` is `init creates empty buffer`. A leading
-/// `test` goes, each word is lowercased but an acronym (`URL`), and underscores part words too. `nil` when nothing is
-/// left.
 internal func testingFunctionSentence(_ name: Swift::String) -> Swift::String? {
     var text = Swift::Substring(name)
     if text.hasPrefix("test"), let next = text.dropFirst(4).first, next.isUppercase || next == "_" {
@@ -76,7 +73,6 @@ internal func testingFunctionSentence(_ name: Swift::String) -> Swift::String? {
     return sentence.isEmpty ? nil : sentence.joined(separator: " ")
 }
 
-/// The names of the functions `tree` declares, as written, without backticks.
 internal func testingFunctionNames(in tree: SourceFileSyntax) -> Swift::Set<Swift::String> {
     final class Collector: SyntaxVisitor {
         var names: Swift::Set<Swift::String> = []
@@ -90,7 +86,6 @@ internal func testingFunctionNames(in tree: SourceFileSyntax) -> Swift::Set<Swif
     return collector.names
 }
 
-/// Each reported `@Test` function renamed to the sentence its name spells, unless the file has a function of that name.
 internal final class TestingFunctionNamingRewriter: SyntaxRewriter {
     var taken: Swift::Set<Swift::String>
     var changed: Swift::Bool = false
@@ -119,7 +114,6 @@ internal final class TestingFunctionNamingRewriter: SyntaxRewriter {
     }
 }
 
-/// Whether the `@Test` function's name is CamelCase without backticks, which the rule reports.
 internal func testingFunctionNamingReported(_ node: FunctionDeclSyntax) -> Swift::Bool {
     !node.name.trimmedDescription.hasPrefix("`") && node.name.text.dropFirst().contains(where: { $0.isUppercase })
 }

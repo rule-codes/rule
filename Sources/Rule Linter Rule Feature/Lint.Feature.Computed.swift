@@ -26,6 +26,7 @@ extension Lint.Feature.Computed {
         guard binding.initializer == nil, let block = binding.accessorBlock else { return false }
         switch block.accessors {
         case .getter: return true
+
         case .accessors(let list):
             return list.contains { ["get", "_read"].contains($0.accessorSpecifier.text) }
         }

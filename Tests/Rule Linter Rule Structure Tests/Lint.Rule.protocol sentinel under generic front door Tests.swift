@@ -30,10 +30,6 @@ extension `Lint.Rule Tests`.`protocol sentinel under generic front door Tests` {
 extension `Lint.Rule Tests`.`protocol sentinel under generic front door Tests`.Unit {
     @Test
     func `backtick Protocol sentinel nested under a generic front-door carrier is flagged`() {
-        // The retired swift-set shape: a public generic front
-        // door (`Set<Element>`) fronting an underscored carrier (`__Set`),
-        // with the Protocol sentinel nested via an extension of the
-        // CARRIER, not the alias.
         let source = """
             public typealias Set<Element> = __Set<Element>
 
@@ -88,9 +84,6 @@ extension `Lint.Rule Tests`.`protocol sentinel under generic front door Tests`.U
 
     @Test
     func `gate declared before the sentinel extension is still resolved`() {
-        // The front-door typealias can appear anywhere in the file
-        // relative to the extension — resolution happens after the whole
-        // file is walked.
         let source = """
             extension __Set {
                 public typealias `Protocol` = __SetProtocol
@@ -109,8 +102,6 @@ extension `Lint.Rule Tests`.`protocol sentinel under generic front door Tests`.U
 extension `Lint.Rule Tests`.`protocol sentinel under generic front door Tests`.`Edge Case` {
     @Test
     func `Protocol sentinel nested on the front-door alias name itself is NOT flagged`() {
-        // No SEPARATE carrier is being extended here — this doesn't
-        // reproduce the alias/carrier split the doctrine identifies.
         let source = """
             public typealias Set<Element> = __Set<Element>
 
@@ -145,10 +136,6 @@ extension `Lint.Rule Tests`.`protocol sentinel under generic front door Tests`.U
     func
         `bare non-generic namespace with directly-nested Protocol is NOT flagged - Store precedent`()
     {
-        // Reference non-firing shape: `Store` is a bare, non-generic
-        // enum namespace with its own directly-nested `Protocol` member —
-        // there is no separate generic front-door typealias pointing at
-        // `Store`, so member lookup resolves normally.
         let source = """
             public enum Store {}
 
@@ -167,10 +154,6 @@ extension `Lint.Rule Tests`.`protocol sentinel under generic front door Tests`.U
     func
         `generic carrier struct with no nested Protocol sentinel is NOT flagged - Storage precedent`()
     {
-        // Reference non-firing shape: `Storage::Storage<Allocation>` is a real
-        // generic struct with no nested `Protocol` sentinel at all —
-        // Allocation-independent capability surfaces are hoisted to
-        // non-generic homes instead, exactly to avoid this failure mode.
         let source = """
             public typealias Storage<Allocation> = __Storage<Allocation>
 

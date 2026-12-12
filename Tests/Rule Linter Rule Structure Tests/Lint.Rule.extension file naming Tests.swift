@@ -22,8 +22,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests` {
     }
 }
 
-// MARK: - Positive (one per class, plus the 497-shape and mixed-base)
-
 extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     @Test
     func `conformance-adding extension with wrong or missing plus segment fires`() {
@@ -40,9 +38,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
 
     @Test
     func `stdlib-only conformance extension file fires relocation regardless of basename`() {
-        // `extension Custom: Sendable {}` belongs in `Custom.swift`, directly
-        // under the type declaration — a `Custom+Sendable.swift` sibling has
-        // no lawful name, so even the would-be-canonical basename fires.
         let source = "extension Iterator: Sendable {}"
         let canonicalLooking = `Lint.Rule Tests`.`extension file naming Tests`.findings(
             in: source,
@@ -88,8 +83,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
 
     @Test
     func `stdlib conformance alongside a non-stdlib one does not name the file`() {
-        // The non-stdlib conformance owns the `<Base>+<Conformance>` shape;
-        // the stdlib one is dropped from classification entirely.
         let source = "extension Iterator: Sendable, Iterating {}"
         let namedForStdlib = `Lint.Rule Tests`.`extension file naming Tests`.findings(
             in: source,
@@ -115,8 +108,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
 
     @Test
     func `member-only extension file with a topic segment fires`() {
-        // `+` names a type; a free-text grouping word after it has no
-        // declaration to resolve to. The members belong in `Iterator.swift`.
         let source = """
             extension Iterator {
                 func next() -> Element? { nil }
@@ -154,10 +145,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
 
     @Test
     func `mixed-base file with a sugared extended type is still detected`() {
-        // Regression guard: `structureDottedName` returns
-        // nil for a sugared extended type (`[Int]`), and a `compactMap` over
-        // that would silently drop it from the base set, letting a
-        // genuinely mixed-base file pass `bases.count == 1` undetected.
         let source = """
             extension [Int] {
                 var doubled: [Int] { self }
@@ -178,10 +165,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
 
     @Test
     func `sugared first extended type does not exempt a misnamed remainder`() {
-        // Regression guard: when the FIRST extension's extended type falls
-        // through to nil, the old `guard let base = ... else { return [] }`
-        // exempted the whole file even though the remaining extension is on
-        // a different, resolvable base.
         let source = """
             extension [Int] {
                 var doubled: [Int] { self }
@@ -197,8 +180,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
         #expect(findings.count == 1)
     }
 }
-
-// MARK: - Negative (one per class)
 
 extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     @Test
@@ -221,9 +202,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
 
     @Test
     func `stdlib conformance extension next to a member-only extension is the type's own file`() {
-        // Not stdlib-ONLY as a file: the member-only extension makes this
-        // the type's own file, and the `Sendable` extension is dropped from
-        // the conformance classification rather than naming the file.
         let source = """
             extension Iterator: Sendable {}
             extension Iterator {
@@ -239,10 +217,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
 
     @Test
     func `module-qualified conformance accepts the leaf-component basename`() {
-        // `extension Array.Dynamic: Rule.Iterating` records its
-        // conformance as `Rule.Iterating`, but the canonical basename
-        // names only the leaf `Iterating` — no repository names files
-        // `Array.Dynamic+Rule.Iterating.swift`.
         let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
             in: "extension Array.Dynamic: Rule.Iterating {}",
             file: "Sources/X/Array.Dynamic+Iterating.swift"
@@ -252,9 +226,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
 
     @Test
     func `module-qualified conformance basename still fires when genuinely wrong`() {
-        // Regression guard: the leaf-component acceptance must not turn into
-        // a blanket pass — a basename naming an unrelated conformance still
-        // fires.
         let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
             in: "extension Array.Dynamic: Rule.Iterating {}",
             file: "Sources/X/Array.Dynamic+Cursoring.swift"
@@ -264,9 +235,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
 
     @Test
     func `file outside Sources is out of scope`() {
-        // The rule's stated surface is a source file under `Sources/`; a
-        // Benchmarks/ (or Plugins/, Snippets/, package-root) file must not be
-        // judged even though it isn't Tests/Experiments/Examples either.
         let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
             in: "extension Iterator: Sendable {}",
             file: "Benchmarks/X/Wrong.swift"
@@ -285,9 +253,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
 
     @Test
     func `member-only extension in the type's own file is permitted`() {
-        // The extended type is declared elsewhere (another module, the
-        // standard library, a macro expansion); this file is its own file
-        // in this module.
         let source = """
             extension Iterator {
                 func next() -> Element? { nil }
@@ -302,10 +267,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
 
     @Test
     func `generic specialisation extension keeps its arguments in the basename`() {
-        // `extension Binding<Reminder>` has no `where` clause to name and a
-        // generic typealias (`StoreOf<Feature>`) admits none; the verbatim
-        // spelling is the own-file name. The stripped `Binding.swift` is
-        // also accepted, as for any type declared elsewhere.
         let source = """
             extension Binding<Reminder> {
                 func dueOn() -> Binding<Bool> { fatalError() }
@@ -369,15 +330,9 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     }
 }
 
-// MARK: - Edge
-
 extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
     @Test
     func `platform-conditional type with unconditional extension is NOT misclassified`() {
-        // A top-level `#if os(...)` type declaration must be visible to the
-        // by-hand top-level scan (IfConfigDeclSyntax descent), or the file is
-        // wrongly classified as extension-only and judged against the
-        // `<Base>` / ` where ` shapes it has no reason to satisfy.
         let source = """
             #if os(macOS)
             public struct Iterator {}
@@ -436,9 +391,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
     }
 }
 
-// MARK: - Exemption (bundle-mechanism placement is out of this rule's scope;
-// this rule's own out-of-surface predicates)
-
 extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     @Test
     func `file with a primary nominal type is 006's surface, not fired here`() {
@@ -469,13 +421,9 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     }
 }
 
-// MARK: - Near-miss for every exemption
-
 extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
     @Test
     func `non-spec-mirroring name still fires wherever the rule is active`() {
-        // No standards-layer exemption applies in a plain Sources/ fixture —
-        // the shape must still be enforced.
         let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
             in: "extension Iterator: Iterating {}",
             file: "Sources/X/Iterator+NotTheRightConformance.swift"
@@ -485,8 +433,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
 
     @Test
     func `non-Swift qualification of a stdlib-named protocol is not a stdlib conformance`() {
-        // `Rule.Sendable` is a different protocol; only bare and
-        // `Swift.`-qualified spellings resolve to the standard library.
         let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
             in: "extension Iterator: Rule.Sendable {}",
             file: "Sources/X/Iterator+Sendable.swift"
@@ -503,8 +449,6 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 }
-
-// MARK: - Self-firing
 
 extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
     @Test

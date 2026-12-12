@@ -3,17 +3,11 @@ import File_System
 import Rule
 
 extension Rule.Application.Allocations {
-    /// The verdict of `--check` on one package.
     enum Verdict: Swift.Equatable {
-        /// The counted suites ran in a release build, and every count held.
         case pass(tests: Swift.Int)
-        /// No test file counts named calls in a release build only.
         case noSuite
-        /// `swift build -c release --build-tests` failed.
         case buildFails
-        /// The counted suites ran, and a count or another expectation failed.
         case testsFail
-        /// The run ended with no counted test, so nothing was counted.
         case notRun
     }
 }
@@ -35,8 +29,6 @@ extension Rule.Application.Allocations.Verdict {
 
 extension Rule.Application.Allocations {
 
-    /// Whether a test file is a counted suite: it is compiled in release builds only, and it counts allocations with
-    /// a counter's `measure`.
     static func isCountedSuite(_ text: Swift.String) -> Swift.Bool {
         guard let first = text.split(separator: "\n", omittingEmptySubsequences: true).first else {
             return false
@@ -45,19 +37,16 @@ extension Rule.Application.Allocations {
             && text.contains("Allocation.Count.measure")
     }
 
-    /// The number of tests that passed, read from `swift test`'s output, where swift-testing writes one line per test.
     static func passed(in output: Swift.String) -> Swift.Int {
         output.split(separator: "\n").count { line in
             line.contains("Test \"") && line.contains("\" passed after")
         }
     }
 
-    /// Builds the package's tests in release, runs its counted suites, and prints the verdict.
     func verdict() async throws(Rule::Rule.Error) -> Verdict {
         try await Self.verdict(suites: Self.countedSuites(under: "Tests", where: Self.isCountedSuite), flags: [])
     }
 
-    /// Builds the package's tests in release with `flags`, runs `suites`, and gives the verdict.
     static func verdict(suites: [Swift.String], flags: [Swift.String]) async throws(Rule::Rule.Error) -> Verdict {
         guard !suites.isEmpty else { return .noSuite }
         let build = try await Rule.Application.Sweep.Lint.run(
@@ -79,8 +68,6 @@ extension Rule.Application.Allocations {
         return passed > 0 ? .pass(tests: passed) : .notRun
     }
 
-    /// The names of the suites in the test files under `directory` that `isCounted` accepts: each file's `struct`
-    /// that holds the counts.
     static func countedSuites(
         under directory: Swift.String,
         where isCounted: (Swift.String) -> Swift.Bool
@@ -117,7 +104,6 @@ extension Rule.Application.Allocations {
         return suites.sorted()
     }
 
-    /// The name of the first `struct` declared after `@Suite`, which the pilots call `Performance`.
     static func suite(in text: Swift.String) -> Swift.String? {
         guard let marker = text.range(of: "@Suite") else { return nil }
         guard let declaration = text[marker.upperBound...].range(of: "struct ") else { return nil }

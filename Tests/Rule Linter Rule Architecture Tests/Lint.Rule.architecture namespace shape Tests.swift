@@ -81,8 +81,6 @@ extension `Lint.Rule Tests`.`architecture namespace shape Tests` {
 
     @Test
     func `an enum WITH cases keeps its instance members`() {
-        // Near-miss control: inhabitedness, not the name or the member, is
-        // the predicate.
         let source = """
             public enum Order {
               case ascending
@@ -95,8 +93,6 @@ extension `Lint.Rule Tests`.`architecture namespace shape Tests` {
 
     @Test
     func `a Never-style caseless enum with a conformance clause is exempt`() {
-        // Both-direction fixture for the witness-obligation carve-out: the
-        // instance member is compiler-obligated by the conformance.
         let source = """
             public enum Impossible: CustomStringConvertible {
               public var description: String { "impossible" }

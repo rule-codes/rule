@@ -14,10 +14,6 @@ extension `Lint.Rule Tests` {
 }
 
 extension `Lint.Rule Tests`.`unnamed product trait Tests` {
-    /// A folder holding the package `owner`, which takes the product `Router Reply` of `router`, and a checkout of
-    /// `router` whose target `Router Reply` holds `files`. `traits` is what the owner's declaration of `router` asks
-    /// for, as written; the checkout is under the owner's `.build/checkouts`, or beside the owner when `sibling`.
-    /// `resolved`, when given, is what an older copy under `.build/checkouts` holds as well.
     struct Fixture {
         let folder: Swift::String
         var root: Swift::String { folder + "/owner" }

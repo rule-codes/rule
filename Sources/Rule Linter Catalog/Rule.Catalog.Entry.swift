@@ -8,18 +8,10 @@ extension Rule.Catalog {
     public struct Entry: Sendable, Equatable {
         public let id: Lint.Rule.ID
         public let severity: Diagnostic.Severity
-        /// The message of a finding of the rule on one of its own controls; `nil` when no control gives one.
         public let message: Swift::String?
-        /// Whether the rule observes anything in this repository: `false` when every control of the rule is one the
-        /// rule is inapplicable to, as a rule placed in another layer's repository is.
         public let applies: Swift::Bool
-        /// The kinds of file the rule's controls that give findings are written as; of its examples, when none does.
         public let written: Swift::Set<Rule.Source.Kind>
-        /// The kinds of file a control of the rule gives a finding in, where it is and moved to each other kind.
         public let kinds: Swift::Set<Rule.Source.Kind>
-        /// The controls that expect no finding and give none, the plainest first: before any other, the ones whose
-        /// source no control with findings shares, which pass for what they are and not for where they are; then the
-        /// ones read with no license, document or nested package; then the ones of a kind the rule is written for.
         public let examples: [Example]
 
         public init(
@@ -96,7 +88,6 @@ extension Rule.Catalog.Entry {
         )
     }
 
-    /// What `rule` observes in `control`, read at `path`, as a lint run evaluates a control.
     private static func observe(
         _ control: Lint.Rule.Control,
         at path: Lint.Source.Path,
@@ -134,10 +125,8 @@ extension Rule.Catalog.Entry {
 }
 
 extension Rule.Catalog.Entry {
-    /// The citation of the message, between the rule's bracketed id and the colon: the place the rule is argued.
     public var citation: Swift::String? { parts?.citation }
 
-    /// The first sentence of the message, after its `[rule id] citation: ` head.
     public var statement: Swift::String? {
         guard let message else { return nil }
         return Self.sentence(parts?.description ?? message)
@@ -152,8 +141,6 @@ extension Rule.Catalog.Entry {
         return (citation.isEmpty ? nil : Swift::String(citation), Swift::String(tail[colon.upperBound...]))
     }
 
-    /// `text` up to its first full stop that ends a sentence: one outside code and parentheses, not of an
-    /// abbreviation, and followed by nothing or by a space and anything but a small letter.
     static func sentence(_ text: Swift::String) -> Swift::String {
         let characters = Swift::Array(text)
         var code = false

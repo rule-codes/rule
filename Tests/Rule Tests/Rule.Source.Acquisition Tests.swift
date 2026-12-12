@@ -6,9 +6,6 @@ import Testing
 
 @testable import Rule_Source
 
-/// A toolchain laid out as swift.org's is, `usr/bin/<tool>`, in a fresh
-/// temporary directory, with `/usr/local/bin`-style links to its tools
-/// in a second directory.
 private struct Toolchain {
     let root: Swift.String
     let bin: Swift.String

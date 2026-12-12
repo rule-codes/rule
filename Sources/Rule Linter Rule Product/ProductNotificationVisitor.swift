@@ -1,10 +1,7 @@
 internal import SwiftSyntax
 
-/// Finds a product's own use of `NotificationCenter`: a post, a name defined, a distributed center, and an observer of
-/// a name that is not the platform's own.
 internal final class ProductNotificationVisitor: SyntaxVisitor {
     var found: [(position: AbsolutePosition, text: Swift::String)] = []
-    /// Whether the file is in an adapter target, the only place that observes a system notification.
     let adapter: Swift::Bool
 
     init(adapter: Swift::Bool) {
@@ -47,8 +44,6 @@ internal final class ProductNotificationVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// Whether `node` is inside `extension Notification.Name` or `extension NSNotification.Name`, where `Self("…")`
-    /// defines a name.
     static func inName(_ node: some SyntaxProtocol) -> Swift::Bool {
         var parent = node.parent
         while let current = parent {
@@ -61,8 +56,6 @@ internal final class ProductNotificationVisitor: SyntaxVisitor {
         return false
     }
 
-    /// Whether `expression` names the platform's own notification: a member of a type of the platform's frameworks
-    /// (`NS…`, `UI…`, `AV…`, `WK…`, `CK…`, `ProcessInfo`), or a member whose name starts that way.
     static func system(_ expression: ExprSyntax) -> Swift::Bool {
         let text = expression.trimmedDescription.drop { $0 == "." }
         return ["NS", "UI", "AV", "WK", "CK", "ProcessInfo", "Notification.Name.NS", "Notification.Name.UI"]

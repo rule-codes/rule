@@ -107,7 +107,6 @@ extension Lint.Rule {
     )
 }
 
-/// `text` as a string literal expression; `text` holds no quote or backslash, as a target's name does not.
 private func manifestStringLiteral(_ text: Swift::String) -> ExprSyntax {
     ExprSyntax(
         StringLiteralExprSyntax(
@@ -118,8 +117,6 @@ private func manifestStringLiteral(_ text: Swift::String) -> ExprSyntax {
     )
 }
 
-/// The name a test target spelled without spaces has: `FixtureCoreTests` is `Fixture Core Tests` when the package
-/// has the target `Fixture Core` and no other target spells the same without spaces.
 internal func manifestTestTargetNamingRenamed(_ name: Swift::String, subjects: [Swift::String]) -> Swift::String? {
     guard !name.hasSuffix(" Tests"), name.hasSuffix("Tests"), !name.contains(" ") else { return nil }
     let joined = name.dropLast("Tests".count)
@@ -128,8 +125,6 @@ internal func manifestTestTargetNamingRenamed(_ name: Swift::String, subjects: [
     return matches[0] + " Tests"
 }
 
-/// Each test target named as its subject without spaces, renamed `<Subject> Tests`. Its files stay where they are:
-/// without a `path:`, the old folder is named, because a repair moves no folder that may hold resources.
 internal final class ManifestTestTargetNamingRewriter: SyntaxRewriter {
     let subjects: [Swift::String]
     var tests: Swift::Set<Swift::String>
@@ -219,8 +214,6 @@ internal final class ManifestTestTargetNamingVisitor: SyntaxVisitor {
     }
 }
 
-/// Integration, conformance and performance suites exercise several
-/// targets together: `<Target> Integration Tests` or `Integration Tests`.
 private func manifestTestTargetIsCrossTarget(
     _ name: Swift::String,
     subjects: Swift::Set<Swift::String>

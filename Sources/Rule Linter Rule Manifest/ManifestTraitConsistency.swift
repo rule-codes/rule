@@ -96,14 +96,6 @@ internal func manifestTraitConsistencyFixture(condition: Swift::String) -> Swift
         + ".product(name: \"Parser\", package: \"swift-parser\"\(condition))])])"
 }
 
-/// A dependency conditioned on traits is never imported outside a guard that implies one of them.
-///
-/// It never asks for a condition: SwiftPM doesn't resolve a product dependency required only under a
-/// transitively enabled trait, so integration code stays behind `#if T` while its product
-/// dependencies are unconditional (rule-codes/toolchain-issues#1).
-///
-/// It reads the target's imports from the package facts, so it checks the files the run
-/// walked; a module the product vends under a name other than the product's is not seen.
 private struct ManifestTraitConsistency {
 
     struct Issue {
@@ -174,7 +166,6 @@ internal final class ManifestTraitConsistencyCollector: SyntaxVisitor {
     struct Dependency {
         let name: Swift::String
         let position: AbsolutePosition
-        /// The traits of a `.when(traits:)` condition; nil when there is none.
         let traits: Swift::Set<Swift::String>?
     }
 
@@ -185,13 +176,10 @@ internal final class ManifestTraitConsistencyCollector: SyntaxVisitor {
         let dependencies: [Dependency]
     }
 
-    /// Declared traits and the traits each enables.
     var traits: [Swift::String: [Swift::String]] = [:]
 
     var targets: [Target] = []
 
-    /// Compilation conditions a setting defines only under some traits:
-    /// `.define("X", .when(traits: ["T"]))` makes `#if X` a guard for `T`.
     var defines: [Swift::String: Swift::Set<Swift::String>] = [:]
 
     var unhandledSourceShape: Swift::String?

@@ -2,13 +2,10 @@ public import Lint
 public import Rule
 
 extension Rule.Catalog {
-    /// Code a rule passes: a control of the rule that expects no finding, at the path the rule reads it at.
     public struct Example: Sendable, Equatable {
         public let path: Lint.Source.Path
         public let source: Swift::String
-        /// The other files of the package the rule reads `source` with, by package-relative path.
         public let files: [Swift::String: Swift::String]
-        /// What else the rule reads the package to hold: its license, its documents and its nested packages.
         public let facts: [Swift::String]
 
         public init(
@@ -41,6 +38,5 @@ extension Rule.Catalog.Example {
         self.init(path: control.path, source: control.source, files: control.files, facts: facts)
     }
 
-    /// The kind of file the example is.
     public var kind: Rule.Source.Kind { Rule.Catalog.kind(of: path) }
 }

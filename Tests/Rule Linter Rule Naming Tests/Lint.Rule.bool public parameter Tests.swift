@@ -39,9 +39,6 @@ extension `Lint.Rule Tests`.`bool public parameter Tests`.Unit {
 
     @Test
     func `func with no modifier of its own inside a public extension is flagged`() {
-        // A member of a `public extension` is public API without carrying
-        // the `public` keyword itself — the rule must walk up to the
-        // extension's access level, not just the declaration's own.
         let source = "public extension Walker { func read(count: Bool) {} }"
         let findings = `Lint.Rule Tests`.`bool public parameter Tests`.findings(in: source)
         #expect(findings.count == 1)
@@ -140,8 +137,6 @@ extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
 
     @Test
     func `BoolContainer (compound name) is NOT flagged here`() {
-        // Compound name belongs to API-NAME-001's domain; this rule
-        // checks only the literal `Bool` token.
         let source = "public func tag(value: BoolContainer) {}"
         let findings = `Lint.Rule Tests`.`bool public parameter Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -149,7 +144,6 @@ extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
 
     @Test
     func `public function returning Bool is NOT flagged`() {
-        // The rule scopes to PARAMETERS, not return types.
         let source = "public func isReady() -> Bool { false }"
         let findings = `Lint.Rule Tests`.`bool public parameter Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -168,8 +162,6 @@ extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
 
     @Test
     func `tuple-typed parameter with Bool member is NOT flagged`() {
-        // Tuple-typed parameters are out of mechanical scope; the user
-        // would already have to think hard to land on a tuple param.
         let source = "public func tag(values: (Bool, Int)) {}"
         let findings = `Lint.Rule Tests`.`bool public parameter Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -226,13 +218,9 @@ extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
     }
 }
 
-// #16 Option C ledger, Entry II.3 (DECISION 2026-07-23): wire-schema and
-// named-options memberwise-init exemptions.
 extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
     @Test
     func `Decodable wire struct memberwise init Bool is NOT flagged`() {
-        // The Mailgun `Recipient.activated` shape: the Bool mirrors the
-        // provider's JSON schema.
         let source = """
             public struct Recipient: Sendable, Decodable, Equatable {
                 public let email: EmailAddress
@@ -249,8 +237,6 @@ extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
 
     @Test
     func `Options struct memberwise init Bools are NOT flagged`() {
-        // The iso-9945 `Kernel.File.Copy.Options` shape: the named-options
-        // struct is the rule's own prescribed remedy.
         let source = """
             extension Kernel.File.Copy {
                 public struct Options: Sendable {
@@ -269,8 +255,6 @@ extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
 
     @Test
     func `behavioral Bool in wire struct init is still flagged`() {
-        // A Bool the init consumes as logic (not assigned memberwise) is a
-        // behavioral flag even inside a Decodable type.
         let source = """
             public struct Config: Decodable {
                 public let mode: String
@@ -285,8 +269,6 @@ extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
 
     @Test
     func `memberwise Bool init on plain public struct is NOT flagged`() {
-        // The parameter mirrors a stored Bool field: the field's type is
-        // the API decision, and the initializer only repeats it.
         let source = """
             public struct Walker {
                 public let recursive: Bool
@@ -301,8 +283,6 @@ extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
 }
 
 extension `Lint.Rule Tests` {
-    /// A public `Bool` parameter a design keeps on purpose is suppressed by `disable:next` with a reason, which the
-    /// rule sanctions; earlier it sanctioned no directive, so the line was ignored.
     @Suite struct `bool public parameter suppression Tests` {
         static let rule = Lint.Rule.`bool public parameter`
 
@@ -336,8 +316,6 @@ extension `Lint.Rule Tests` {
     }
 }
 
-// The witness of `ExpressibleByBooleanLiteral` takes the type the protocol fixes, so there is no enum to use instead,
-// whichever way the parameter is spelled.
 extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
     @Test(arguments: [
         "extension Tristate: ExpressibleByBooleanLiteral { public init(booleanLiteral value: Bool) {} }",

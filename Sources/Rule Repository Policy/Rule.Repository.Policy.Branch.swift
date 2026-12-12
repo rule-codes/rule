@@ -2,7 +2,6 @@ public import Package_Manager
 public import Rule
 
 extension Rule.Repository.Policy {
-    /// Rule policy over source-control dependency branch facts.
     public enum Branch {}
 }
 

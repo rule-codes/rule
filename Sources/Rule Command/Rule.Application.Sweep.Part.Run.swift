@@ -6,7 +6,6 @@ import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep.Part {
-    /// One run of a part: what it read from the work directory, and the results it has given so far.
     struct Run {
         let command: Rule.Application.Sweep.Part
         let work: Swift.String
@@ -16,9 +15,7 @@ extension Rule.Application.Sweep.Part {
         let plan: Rule::Rule.Composition.Plan.Part
         let heads: [Swift.String: Swift.String]
         let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
-        /// The repositories whose `platforms:` leave this platform out.
         let offplatform: Swift.Set<Swift.String>
-        /// What runs `swift` and other tools in the composition, with the part's configuration.
         let tool: Rule.Application.Compose
         var results: [JSON] = []
         var done: Swift.Set<Swift.String> = []
@@ -49,7 +46,6 @@ extension Rule.Application.Sweep.Part {
 }
 
 extension Rule.Application.Sweep.Part {
-    /// A directory as an absolute path; it is made when it is not there.
     static func absolute(_ text: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
         try Rule.Application.Compose.make(text)
         let path = try Rule.Application.Compose.path(text)
@@ -60,8 +56,6 @@ extension Rule.Application.Sweep.Part {
         }
     }
 
-    /// A detail with the path before a checkout taken out: `…/fleet/` or `…/packages/` and what comes before it
-    /// in its word.
     static func shortened(_ text: Swift.String) -> Swift.String {
         for marker in ["/fleet/", "/packages/"] {
             guard let range = text.firstRange(of: marker) else { continue }
@@ -74,10 +68,6 @@ extension Rule.Application.Sweep.Part {
 }
 
 extension Rule.Application.Sweep.Part.Run {
-    /// One run for each chunk of the repositories still to test, read per test module from its xUnit report; a
-    /// repository whose tests failed there, or gave no result, runs again alone, and that run decides. A start of
-    /// `swift test` costs about 10 s in a large composition, so one start per repository cost most of a part's test
-    /// time; a test that never ends costs only its own chunk.
     mutating func test(fleet: Swift.String, logs: Swift.String) async throws(Rule::Rule.Error) {
         let composed = File.Directory(try Rule.Application.Compose.path("\(work)/composed"))
         let listing = try await tool.swift(
@@ -195,7 +185,6 @@ extension Rule.Application.Sweep.Part.Run {
         }
     }
 
-    /// The repository's tests in a run of their own; this run decides its state.
     mutating func alone(_ name: Swift.String, modules: [Swift.String], in composed: File.Directory, logs: Swift.String) async throws(Rule::Rule.Error) {
         let started = Swift.ContinuousClock.now
         let run = try await tool.swift(
@@ -223,13 +212,10 @@ extension Rule.Application.Sweep.Part.Run {
         }
     }
 
-    /// A test target's directory name as its module is named: every character outside letters, digits and `_` is `_`.
     static func c99(_ name: Swift.String) -> Swift.String {
         Swift.String(name.map { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") ? $0 : "_" })
     }
 
-    /// The repositories among `names` that failure lines name: by a path through `fleet/<name>/` or
-    /// `packages/<name>/`, or by a test file (` at <file>.swift:<line>`) that one of them holds under `Tests`.
     static func named(by failures: [Swift.Substring], among names: [Swift.String], fleet: Swift.String) -> Swift.Set<Swift.String> {
         var named: Swift.Set<Swift.String> = []
         var files: Swift.Set<Swift.String> = []
@@ -266,15 +252,12 @@ extension Rule.Application.Sweep.Part.Run {
 
 extension Rule.Application.Sweep.Part.Run {
 
-    /// Whether the part's time has run out.
     var late: Swift.Bool { Swift.ContinuousClock.now >= end }
 
-    /// The seconds the part has left, at least 1.
     var remaining: Swift.Int {
         Swift.max(1, Swift.Int((end - .now).components.seconds))
     }
 
-    /// One result, once for each repository the part tests.
     mutating func say(_ name: Swift.String, _ state: Swift.String, _ detail: Swift.String, tests: Swift.Int? = nil, seconds: Swift.Int? = nil) {
         guard !done.contains(name), plan.tested.contains(name) else { return }
         done.insert(name)
@@ -293,7 +276,6 @@ extension Rule.Application.Sweep.Part.Run {
         print("\(state) \(name) \(detail.prefix(200))")
     }
 
-    /// The members of the part that depend on `name`, directly or not.
     func dependents(of name: Swift.String) -> [Swift.String] {
         let members = Swift.Set(plan.members)
         var found: Swift.Set<Swift.String> = []
@@ -307,7 +289,6 @@ extension Rule.Application.Sweep.Part.Run {
         return found.sorted()
     }
 
-    /// The repository leaves the part, with every repository that depends on it.
     mutating func remove(_ name: Swift.String, because reason: Swift.String) {
         removed.insert(name)
         for dependent in dependents(of: name) {
@@ -316,12 +297,10 @@ extension Rule.Application.Sweep.Part.Run {
         }
     }
 
-    /// Every repository of the part without a result is not run.
     mutating func notrun(_ reason: Swift.String) {
         for name in plan.tested { say(name, "notrun", reason) }
     }
 
-    /// The whole part: fetch, build, test, and the results written.
     mutating func go() async throws(Rule::Rule.Error) {
         let logs = "\(work)/logs"
         try Rule.Application.Compose.make(logs)
@@ -360,7 +339,6 @@ extension Rule.Application.Sweep.Part.Run {
         try record()
     }
 
-    /// Writes the results, and a copy named for the part.
     func record() throws(Rule::Rule.Error) {
         let lines = results.map { $0.serialize() + "\n" }.joined()
         try Rule.Application.Compose.write(lines, at: "\(work)/results.jsonl")

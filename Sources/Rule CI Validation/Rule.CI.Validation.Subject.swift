@@ -4,14 +4,6 @@ public import Rule
 import struct Swift.String
 
 extension Rule.CI.Validation {
-    /// The repository a rule is asked about: its reporting name and its
-    /// checked-out root.
-    ///
-    /// `repository` is the `owner/name` string findings cite; `root` is
-    /// where the bytes are. They are separate because they diverge in
-    /// every real invocation — a sweep checks out `rule-codes/…`
-    /// into a scratch path, and the fixture corpus reports
-    /// `rule-codes-test/<fixture>` for a directory under `tests/`.
     public struct Subject: Sendable, Equatable {
         public let repository: GitHub::GitHub.Repository.Slug
         public let root: String
@@ -25,17 +17,10 @@ extension Rule.CI.Validation {
 
 extension Rule.CI.Validation.Subject {
 
-    /// A path inside the subject.
     public func path(_ relative: String) -> String {
         relative.isEmpty ? root : "\(root)/\(relative)"
     }
 
-    /// The text of a file inside the subject, or `nil` when it does
-    /// not exist.
-    ///
-    /// Absence is `nil`, not a defect: "this repository has no
-    /// `.gitignore`" is a question rules legitimately ask. A file
-    /// that exists and cannot be decoded *is* a defect.
     public func text(at relative: String) throws(Rule.CI.Validation.Defect) -> String? {
         let path = path(relative)
         guard Rule::Rule.CI.Validation.exists(path) else { return nil }

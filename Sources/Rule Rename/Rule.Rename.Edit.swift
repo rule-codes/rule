@@ -1,7 +1,6 @@
 import Rule
 
 extension Rule.Rename {
-    /// A replacement of a range of a file's UTF-8 bytes.
     struct Edit: Sendable, Hashable {
         let start: Swift.Int
         let end: Swift.Int
@@ -10,7 +9,6 @@ extension Rule.Rename {
 }
 
 extension Rule.Rename.Edit {
-    /// The text with the edits made, from the last to the first. Edits that overlap an earlier one are dropped.
     static func applied(_ edits: [Self], to text: Swift.String) -> Swift.String {
         var bytes = [Swift.UInt8](text.utf8)
         var floor = Swift.Int.max

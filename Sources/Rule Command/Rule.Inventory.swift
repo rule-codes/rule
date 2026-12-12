@@ -3,19 +3,13 @@ import Rule
 import Rule_Composition
 
 extension Rule.Inventory {
-    /// The help every command gives `--inventory`.
     static let help: Swift.String =
         "A local copy of rule.codes' inventory (default: fetched from \(Rule.Inventory.location))."
 
-    /// The inventory every command reads: the copy at `path`, or, when `path` is empty, the document rule.codes
-    /// serves at ``location``.
     static func obtain(_ path: Swift.String) async throws(Rule.Error) -> Self {
         try Self(Swift.Array(try await text(path).utf8))
     }
 
-    /// The document's text: the file at `path`, or, when `path` is empty, the one rule.codes serves, fetched with
-    /// `curl`. rule has no HTTP client of its own: rule-codes/http-client's network transport is empty on Windows,
-    /// and `curl` ships with macOS, Windows and the Linux images rule runs on.
     static func text(_ path: Swift.String) async throws(Rule.Error) -> Swift.String {
         guard path.isEmpty else {
             return try await Rule.Application.Compose.blocking { () throws(Rule.Error) in

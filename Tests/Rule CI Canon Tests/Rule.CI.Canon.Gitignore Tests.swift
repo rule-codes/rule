@@ -23,8 +23,6 @@ extension Rule.CI.Canon.Gitignore {
             }
 
             @Test func `a pre canonical file has no generated marker`() {
-                // Absence is a [GH-IGNORE-001] finding to the validator and
-                // replacement input to the complete-policy renderer.
                 let file = Rule.CI.Canon.Gitignore(".build/\n")
                 #expect(!file.isGenerated)
                 #expect(file.generatedPrefix == nil)
@@ -49,8 +47,6 @@ extension Rule.CI.Canon.Gitignore {
             }
 
             @Test func `rendering is idempotent`() throws {
-                // The caller byte-compares before committing, so a second
-                // render of a conformant file must produce no change.
                 let render = try Rule.CI.Canon.Gitignore.Render(
                     canon: .init(Rule.CI.Canon.Gitignore.Test.canon)
                 )
@@ -82,9 +78,6 @@ extension Rule.CI.Canon.Gitignore {
         }
 
         @Test func `classification authority order is assignment, org, manifest`() {
-            // Assignments are empty today; the derivations carry the
-            // fleet. The control-plane org outranks manifest facts, and
-            // the manifest's generator fact outranks the package default.
             #expect(Class.of(repository: .init(owner: "rule-codes", name: "rule"), manifest: nil) == .rule)
             #expect(Class.of(repository: .init(owner: "rule-codes", name: "x"), manifest: "…") == .package)
             #expect(Class.of(repository: .init(owner: "rule-codes", name: "x"), manifest: nil) == .scaffold)
@@ -97,9 +90,6 @@ extension Rule.CI.Canon.Gitignore {
         }
 
         @Test func `no repository is assigned before the convergence ruling`() {
-            // The typed exception list is admitted by ruling, not by
-            // drift; an entry appearing here must arrive with the ruling
-            // that admits it.
             #expect(Class.assignments.isEmpty)
         }
 
@@ -121,8 +111,6 @@ extension Rule.CI.Canon.Gitignore {
             }
 
             @Test func `canon without a terminator is refused, not reported`() {
-                // An unusable control-plane document is not a verdict about
-                // any package.
                 #expect(
                     throws: Rule.CI.Canon.Gitignore.Render.Error
                         .terminatorAbsent

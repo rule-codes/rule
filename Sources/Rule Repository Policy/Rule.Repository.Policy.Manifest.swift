@@ -3,17 +3,9 @@ public import Package_Manager
 public import Rule
 
 extension Rule.Repository.Policy {
-    /// The root manifest documents of one package checkout: every
-    /// `Package.swift` variant beside the checkout root, and the root
-    /// `Package.resolved` when there is one. The dependency and identity
-    /// policies read their facts from this value, not from the disk.
     public struct Manifest: Sendable, Equatable {
-        /// Root manifests, sorted by document name.
         public let documents: [Document]
-        /// The root `Package.resolved` text, or `nil` when absent or unreadable.
         public let resolved: String?
-        /// The manifests of the rest of the package's graph: its path dependencies, followed, and every resolved
-        /// checkout under `.build/checkouts`, each named by its path relative to the root, sorted.
         public let graph: [Document]
 
         public init(documents: [Document], resolved: String?, graph: [Document] = []) {
@@ -37,8 +29,6 @@ extension Rule.Repository.Policy.Manifest {
 }
 
 extension Rule.Repository.Policy.Manifest {
-    /// Source-control dependency facts across every root manifest, in
-    /// document order.
     public var dependencies: [Package.Manifest.Dependency.Repository] {
         documents.flatMap { document in
             Package.Manifest.Dependency.Repository.all(
@@ -48,11 +38,6 @@ extension Rule.Repository.Policy.Manifest {
         }
     }
 
-    /// Package identities with distinct canonical locations across the
-    /// root manifests, the manifests of the package's graph and
-    /// `Package.resolved`. Repositories exempt from the
-    /// identity rule have none. A `Package.resolved` that is not a resolved
-    /// file throws rather than passing as having no pins.
     public func identityFindings(
         repository: GitHub::GitHub.Repository.Slug
     ) throws(Package.Manifest.Identity.Conflict.Error) -> [Package.Manifest.Identity.Conflict.Finding] {
@@ -70,17 +55,12 @@ extension Rule.Repository.Policy.Manifest {
         return Package.Manifest.Identity.Conflict.findings(in: entries)
     }
 
-    /// Whether `repository` (`owner/name`) is outside the identity rule.
-    /// swift-html-prism is the one exemption.
     static func identityExempt(repository: GitHub::GitHub.Repository.Slug) -> Swift.Bool {
         repository.description.split(separator: "/").last == "swift-html-prism"
     }
 }
 
 extension Rule.Repository.Policy.Manifest {
-    /// Reads the root manifests at `root`, and the manifests of the package's graph: its path dependencies, followed
-    /// through their own manifests, and every checkout under `.build/checkouts`. An unreadable root is a refusal; a
-    /// manifest that is listed but unreadable contributes nothing, as does a missing `Package.resolved`.
     public static func read(at root: Swift.String) throws(Error) -> Self {
         guard let documents = Self.documents(in: root, named: "") else {
             throw .unreadableRoot(root)
@@ -108,8 +88,6 @@ extension Rule.Repository.Policy.Manifest {
         )
     }
 
-    /// The root manifests in `directory`, each named `prefix` and its file name, or `nil` when the directory cannot
-    /// be listed.
     private static func documents(in directory: Swift.String, named prefix: Swift.String) -> [Document]? {
         guard let names = Rule.Repository.Policy.names(at: directory) else { return nil }
         return names.filter(Package.Manifest.Identity.Conflict.isRootManifest).sorted()
@@ -119,7 +97,6 @@ extension Rule.Repository.Policy.Manifest {
             }
     }
 
-    /// The directories `documents`' path dependencies name, relative to the root, from a package at `directory`.
     private static func paths(in documents: [Document], from directory: Swift.String) -> [Swift.String] {
         var paths: [Swift.String] = []
         for document in documents {
@@ -132,7 +109,6 @@ extension Rule.Repository.Policy.Manifest {
         return paths
     }
 
-    /// `relative` resolved against `directory`, both relative to the root, with `.` and `..` folded.
     private static func joined(_ directory: Swift.String, _ relative: Swift.String) -> Swift.String {
         var components = directory.split(separator: "/").map(Swift.String.init)
         for component in relative.split(separator: "/").map(Swift.String.init) {

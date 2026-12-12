@@ -1,7 +1,6 @@
 import Rule
 
 extension Rule.Composition {
-    /// The members by name, each with the names of the members it depends on, in the order of the names.
     struct Graph {
         var edges: [Swift.String: [Swift.String]]
 
@@ -18,7 +17,6 @@ extension Rule.Composition {
 
 extension Rule.Composition.Graph {
 
-    /// The strongly connected components, by Tarjan's algorithm.
     func components() -> [[Swift.String]] {
         var index: [Swift.String: Swift.Int] = [:]
         var low: [Swift.String: Swift.Int] = [:]
@@ -53,7 +51,6 @@ extension Rule.Composition.Graph {
         return found
     }
 
-    /// A shortest way from `start` back to `start` through `within`, found breadth first.
     func cycle(through start: Swift.String, within: Swift.Set<Swift.String>) -> [Swift.String] {
         var previous: [Swift.String: Swift.String] = [:]
         var queue = [start]

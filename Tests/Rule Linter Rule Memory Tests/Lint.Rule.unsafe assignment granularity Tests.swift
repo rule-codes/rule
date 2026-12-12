@@ -45,8 +45,6 @@ extension `Lint.Rule Tests`.`unsafe assignment granularity Tests`.Unit {
 
     @Test
     func `pointee assignment with RHS-only unsafe is flagged`() {
-        // The destination is a `.pointee` store — an unsafe destination — so
-        // the RHS-only `unsafe` leaves it uncovered.
         let source = """
             func op() {
                 pointer.pointee = unsafe other.pointee
@@ -94,10 +92,6 @@ extension `Lint.Rule Tests`.`unsafe assignment granularity Tests`.`Edge Case` {
 
     @Test
     func `assignment to a safe destination with an unsafe RHS is NOT flagged`() {
-        // The classic SE-0458 shape: `count = unsafe pointer.pointee`. The
-        // destination `count` is plain safe storage — already fully covered
-        // by the RHS's own `unsafe` acknowledgment of the load. Only the
-        // destination determines whether the rule should widen the region.
         let source = """
             func op() {
                 count = unsafe pointer.pointee
@@ -109,10 +103,6 @@ extension `Lint.Rule Tests`.`unsafe assignment granularity Tests`.`Edge Case` {
 
     @Test
     func `assignment to an unannotated subscript with an unsafe RHS is NOT flagged`() {
-        // `buffer[i]` gives no syntactic signal that the destination is
-        // unsafe storage (it could equally be an Array/InlineArray element) —
-        // without a pointer-shaped base, the rule must not assume the
-        // destination needs covering.
         let source = """
             func op() {
                 buffer[i] = unsafe pointer.pointee
@@ -124,11 +114,6 @@ extension `Lint.Rule Tests`.`unsafe assignment granularity Tests`.`Edge Case` {
 
     @Test
     func `unsafe-destination assignment with LHS also unsafe-wrapped is NOT flagged`() {
-        // `unsafe pointer.pointee = unsafe other.pointee` — the destination's
-        // own `.pointee` access is separately acknowledged by its own leading
-        // `unsafe` keyword (SwiftParser attaches `unsafe` to the whole LHS
-        // member-access chain, not just its base). Expression granularity is
-        // satisfied independently on both sides, so nothing is left uncovered.
         let source = """
             func op() {
                 unsafe pointer.pointee = unsafe other.pointee
@@ -140,8 +125,6 @@ extension `Lint.Rule Tests`.`unsafe assignment granularity Tests`.`Edge Case` {
 
     @Test
     func `let binding with unsafe initializer is NOT flagged`() {
-        // Binding-initializer is a different shape from assignment; the
-        // `let` boundary covers the destination implicitly.
         let source = """
             func op() {
                 let x = unsafe pointer.pointee

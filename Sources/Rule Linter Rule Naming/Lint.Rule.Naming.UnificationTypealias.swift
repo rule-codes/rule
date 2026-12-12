@@ -170,23 +170,18 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         return nil
     }
 
-    /// Whether `type` conforms to a protocol this package does not declare, other than a standard one with no
-    /// associated types. That protocol's associated types are unknown here, so a typealias on `type` may be the
-    /// witness of one, as `typealias Value = Agent.Sessions` is for a `Witness.Key`.
     private func conformsToProtocolDeclaredElsewhere(_ type: Swift::String) -> Swift::Bool {
         index.protocols(reachableFrom: type).contains { name in
             index.associatedTypes[name] == nil && !Self.standardWithoutAssociatedTypes.contains(name)
         }
     }
 
-    /// Standard-library protocols that declare no associated type, so a typealias beside them witnesses nothing.
     private static let standardWithoutAssociatedTypes: Swift::Set<Swift::String> = [
         "Sendable", "SendableMetatype", "Equatable", "Hashable", "Comparable", "Codable", "Encodable", "Decodable",
         "Error", "CustomStringConvertible", "CustomDebugStringConvertible", "AnyObject", "Copyable", "Escapable",
         "BitwiseCopyable",
     ]
 
-    /// An alias in a function, closure or accessor body abbreviates for that body only.
     private static func isLocal(_ syntax: Syntax) -> Swift::Bool {
         var current = syntax.parent
         while let candidate = current {
@@ -197,7 +192,6 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         return false
     }
 
-    /// Whether `syntax` is declared at file scope, outside any type or extension.
     private static func isFileScope(_ syntax: Syntax) -> Swift::Bool {
         var current = syntax.parent
         while let candidate = current {
@@ -208,8 +202,6 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         return false
     }
 
-    /// The element names of SVG 2 (W3C), verbatim. A file-scope alias that spells one of them names the element a DSL writes, as
-    /// `typealias linearGradient = SVG.Paint.Gradient.Linear` does, not a second name for the type.
     private static let elementNames: Set<Swift::String> = [
         "a",
         "animate",
@@ -277,8 +269,6 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         "view",
     ]
 
-    /// The element names of HTML (WHATWG), with the obsolete ones a renderer still writes, verbatim. An alias in
-    /// `HTML` that spells one of them names the tag a DSL writes, as `extension HTML { typealias div = … }` does.
     private static let markupTagNames: Set<Swift::String> = [
         "a",
         "abbr",
@@ -410,8 +400,6 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         "wbr",
     ]
 
-    /// Whether `node` is an alias named for an element, declared where its markup language's DSL declares them: an
-    /// SVG element name in `SVG`, an HTML tag name in `HTML` (rule-codes/svg's `extension SVG { typealias circle = … }`).
     private func isElementOfItsMarkup(_ node: TypeAliasDeclSyntax) -> Swift::Bool {
         let name = Lint.Syntax.Identifier.unescaped(node.name.text)
         guard let owner = enclosingTypeName(of: Syntax(node)).map({ Swift::String($0.split(separator: ".").last ?? "") })
@@ -419,13 +407,11 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         return (owner == "SVG" && Self.elementNames.contains(name)) || (owner == "HTML" && Self.markupTagNames.contains(name))
     }
 
-    /// Whether `leaf` is a standard's designation, such as `32000` in `ISO.\`32000\``: a number, not a type's name.
     private static func isDesignation(_ leaf: Swift::String) -> Swift::Bool {
         let name = Lint.Syntax.Identifier.unescaped(leaf)
         return !name.isEmpty && name.allSatisfy(\.isNumber)
     }
 
-    /// Whether the rule reports `node`.
     func reports(_ node: TypeAliasDeclSyntax) -> Swift::Bool {
         let lhsName = node.name.text
         guard let member = node.initializer.value.as(MemberTypeSyntax.self) else { return false }
@@ -460,8 +446,6 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         return !isElementOfItsMarkup(node)
     }
 
-    /// Whether `node` is declared at file scope with internal access, the one alias the repair may remove: no other
-    /// package sees it, and its uses are unqualified.
     static func isInternalFileScope(_ node: TypeAliasDeclSyntax) -> Swift::Bool {
         isFileScope(Syntax(node))
             && !node.modifiers.contains(where: {

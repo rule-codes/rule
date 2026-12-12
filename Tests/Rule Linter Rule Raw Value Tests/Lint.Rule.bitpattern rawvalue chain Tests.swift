@@ -28,8 +28,6 @@ extension `Lint.Rule Tests`.`bitpattern rawvalue chain Tests` {
         return Lint.Rule.`bitpattern rawvalue chain`.observe(parsed, .warning).findings
     }
 
-    /// Findings against a run whose brand pre-pass stamped `types`
-    /// (#23 finding 21: `Lint.Brand.owned` whole-run self-suppression).
     static func findings(
         in source: Swift::String,
         types: Swift::Set<Swift::String>
@@ -63,10 +61,6 @@ extension `Lint.Rule Tests`.`bitpattern rawvalue chain Tests`.Unit {
 
     @Test
     func `message names the real engine-recognized suppression directive`() {
-        // Regression guard: the message must cite the `swift-linter:` namespace
-        // and the real space-separated rule id — not the SwiftLint-era
-        // the SwiftLint `swiftlint` namespace with an underscored id, which the engine's
-        // malformed-suppression rule does not recognize as a directive at all.
         let findings = `Lint.Rule Tests`.`bitpattern rawvalue chain Tests`.findings(
             in: "let i = Int(bitPattern: x.rawValue)"
         )

@@ -3,23 +3,13 @@ import SwiftParser
 import SwiftSyntax
 
 extension Rule.Rename {
-    /// What `retire` did to one file.
     public struct Retirement: Sendable, Hashable {
-        /// The file's text with the deleted forwarders gone.
         public let text: Swift.String
-        /// The forwarders that no use names, deleted.
         public let deleted: [Rule.Rename.Forwarder]
-        /// The forwarders a use still names, kept.
         public let kept: [Rule.Rename.Forwarder]
-        /// Whether nothing but imports and comments is left, so the file can go.
         public let empty: Swift.Bool
     }
 
-    /// A file's text with each forwarder deleted whose key is not in `used`: the keys of the sites that the builds
-    /// of every user warn at, with every trait on and on every platform. A forwarder a use still names is kept.
-    ///
-    /// A deleted forwarder goes with its documentation. An extension that held nothing else, and states no
-    /// conformance, goes too.
     public static func retire(_ text: Swift.String, keeping used: Swift.Set<Rule.Rename.Forwarder.Key>) -> Retirement {
         let tree = Parser.parse(source: text)
         let converter = SourceLocationConverter(fileName: "", tree: tree)
@@ -45,7 +35,6 @@ private final class Retirer: SyntaxRewriter {
         super.init(viewMode: .sourceAccurate)
     }
 
-    /// Whether `declaration` is a forwarder to delete; records it either way.
     private func retires(_ declaration: DeclSyntax) -> Swift.Bool {
         guard let forwarder = Rule.Rename.Forwarder.forwarder(declaration, converter: converter) else { return false }
         if used.contains(forwarder.key) {
@@ -56,7 +45,6 @@ private final class Retirer: SyntaxRewriter {
         return true
     }
 
-    /// Whether `declaration` is an extension that the deletions left empty and that states no conformance.
     private func emptied(_ declaration: DeclSyntax, before: Swift.Int) -> Swift.Bool {
         guard deleted.count > before, let extensionDecl = declaration.as(ExtensionDeclSyntax.self) else { return false }
         return extensionDecl.inheritanceClause == nil && extensionDecl.memberBlock.members.isEmpty

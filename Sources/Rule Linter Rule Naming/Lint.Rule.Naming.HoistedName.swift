@@ -2,9 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// A hoisted name, one that begins with two underscores, joins its words: `__BufferPosition`, not
-    /// `__Buffer_Position`. The two underscores already say that the name stands for a nested one
-    /// (`Buffer.Position`); a further underscore gives the same thing a second spelling.
     public static let `hoisted name underscore` = Lint.Rule(
         id: "hoisted name underscore",
         default: .warning,

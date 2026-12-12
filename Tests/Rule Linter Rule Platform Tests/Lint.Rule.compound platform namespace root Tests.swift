@@ -82,9 +82,6 @@ extension `Lint.Rule Tests`.`compound platform namespace root Tests`.`Edge Case`
         #expect(findings.isEmpty)
     }
 
-    // MARK: - #21 blocker 3: ancestor-walk rewrite (actor handling,
-    // function-local-type false positives)
-
     @Test
     func `top-level actor with compound platform name is flagged`() {
         let source = """

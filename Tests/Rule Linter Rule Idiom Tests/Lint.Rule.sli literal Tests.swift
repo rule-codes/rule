@@ -80,7 +80,6 @@ extension `Lint.Rule Tests`.`sli literal Tests`.`Edge Case` {
 
     @Test
     func `labeled unchecked construction is NOT flagged`() {
-        // `Index(_unchecked: …)` is a different API surface ([CONV-015]).
         let source = """
             let i = Index(_unchecked: Ordinal(UInt(5)))
             """

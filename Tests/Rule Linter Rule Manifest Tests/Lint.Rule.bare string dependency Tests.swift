@@ -76,9 +76,6 @@ extension `Lint.Rule Tests`.`bare string dependency Tests`.Unit {
         #expect(findings.isEmpty)
     }
 
-    // #24 section A: file-scope bindings are resolvable in a manifest,
-    // since a manifest is a single file by construction.
-
     @Test
     func `constant-declared target name in dependencies array is flagged at the reference`() {
         let source = """
@@ -177,10 +174,6 @@ extension `Lint.Rule Tests`.`bare string dependency Tests`.`Edge Case` {
 
     @Test
     func `dot byName dependency is flagged - same resolution ambiguity as a bare string`() {
-        // Regression fix: `.byName(name:)` is the EXACT harm the rule's
-        // own message names ("SwiftPM resolves a bare string as
-        // `.byName`, which binds to whatever it resolves first") — this
-        // previously passed clean, contradicting the message.
         let source = """
             let package = Package(
               targets: [
@@ -257,7 +250,6 @@ extension `Lint.Rule Tests`.`bare string dependency Tests`.Integration {
 
     @Test
     func `self-firing control catches the external idiom verbatim`() {
-        // The bare-string form as it arrives with copied external code.
         let source = """
             let package = Package(
               name: "copied",

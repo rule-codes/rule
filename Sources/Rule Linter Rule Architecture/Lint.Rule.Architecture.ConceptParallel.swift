@@ -3,7 +3,6 @@ internal import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// A second implementation of a concept that already has an owner.
     public static let `concept parallel` = Lint.Rule(
         id: "concept parallel",
         default: .warning,

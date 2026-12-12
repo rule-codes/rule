@@ -2,22 +2,12 @@ import Rule
 import Source_Report
 
 extension Rule.CI.Command.Source {
-    /// A repository's swift-linter findings may not grow. A strict run
-    /// fails when a rule has more findings at the measured commit than at
-    /// the baseline commit, both counted by the same runner, so warnings
-    /// that never fail on their own can't grow and a rule change never
-    /// turns a repository red by itself. Notes are review prompts and
-    /// aren't counted.
-    ///
-    /// Nobody writes a limit: `Baseline` names the commit, and a green run
-    /// is the next one.
     enum Ratchet {}
 }
 
 extension Rule.CI.Command.Source.Ratchet {
     static let engine = "swift-linter"
 
-    /// The swift-linter findings in `report`, by rule.
     static func counts(_ report: Rule::Rule.Source.Report) -> [Swift.String: Swift.Int] {
         var findings: [Rule::Rule.Source.Finding] = []
         for measurement in report.measurements where measurement.engine.token == engine {
@@ -27,8 +17,6 @@ extension Rule.CI.Command.Source.Ratchet {
         return counts(findings)
     }
 
-    /// `findings` by rule, leaving out notes. A rule whose findings are notes surfaces a review prompt, which
-    /// asks a person to look and says nothing is wrong, so it never counts.
     static func counts(_ findings: [Rule::Rule.Source.Finding]) -> [Swift.String: Swift.Int] {
         var counts: [Swift.String: Swift.Int] = [:]
         for finding in findings where finding.diagnostic.severity != .note {
@@ -37,8 +25,6 @@ extension Rule.CI.Command.Source.Ratchet {
         return counts
     }
 
-    /// One line for each rule with more findings in `counts` than in
-    /// `baseline`, the counts at commit `revision`, sorted by rule.
     static func overruns(
         repository: Swift.String,
         counts: [Swift.String: Swift.Int],

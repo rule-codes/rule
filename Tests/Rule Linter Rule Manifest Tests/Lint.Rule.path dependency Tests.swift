@@ -245,8 +245,6 @@ extension `Lint.Rule Tests`.`path dependency Tests`.Integration {
     }
 }
 
-// A leaf linted by a relative root is the same leaf: its parent's manifest is found from a relative path too
-// (an earlier issue).
 extension `Lint.Rule Tests`.`path dependency Tests`.Unit {
     @Test(arguments: [
         ("Package.swift", "../Package.swift"),
@@ -284,8 +282,6 @@ extension `Lint.Rule Tests`.`path dependency Tests`.Integration {
     }
 }
 
-// A product's film leaf, `<parent>-film`, may name its sibling app leaf, `<parent>-app`, and nothing else
-// (an earlier issue).
 extension `Lint.Rule Tests`.`path dependency Tests`.Integration {
     @Test
     func `a film leaf may name its sibling app leaf by path`() throws(Lint.Source.Fixture.Failure) {

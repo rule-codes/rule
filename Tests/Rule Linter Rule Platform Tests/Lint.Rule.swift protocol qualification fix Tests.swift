@@ -27,8 +27,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification fix Tests` {
         return Lint.Rule.`swift protocol qualification`.observe(parsed, .warning).findings
     }
 
-    /// The self-round-trip property: flagged before, rewritten, parses, and
-    /// silent afterwards.
     static func roundTrips(
         _ source: String,
         sourceLocation: Testing.SourceLocation = #_sourceLocation
@@ -132,10 +130,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Edge Case`
 
     @Test
     func `an extension on a stdlib type keeps the exemption`() {
-        // [RULE-EXEMPT-6] (stdlib-shadow): inside `extension Array`, the
-        // qualified form does not resolve, so writing it would turn a warning
-        // into a compile error. The rule does not fire, and the fix must not
-        // fire either — the two must agree on every input.
         let source = """
             extension Array {
                 func op<E: Error>(_ error: E) {}
@@ -147,9 +141,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Edge Case`
 }
 
 extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Edge Case` {
-    /// Asserts the rule still fires but declines to rewrite — the finding
-    /// stands for a person, who is the only one who knows which `Error` the
-    /// file meant.
     static func declines(
         _ source: String,
         sourceLocation: Testing.SourceLocation = #_sourceLocation
@@ -164,7 +155,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Edge Case`
         )
     }
 
-    /// The rewrite here compiles and flips `x is Error` from true to false.
     @Test
     func `a file declaring its own Error protocol is not rewritten`() {
         Self.declines(
@@ -178,7 +168,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Edge Case`
         )
     }
 
-    /// The rewrite here silently drops the `Sendable` bound.
     @Test
     func `a file aliasing Error to a constrained existential is not rewritten`() {
         Self.declines(
@@ -190,8 +179,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Edge Case`
         )
     }
 
-    /// The alias is nested, and the reference is inside the namespace that
-    /// declares it. Refusing the whole file is the file-local rule.
     @Test
     func `a nested Error typealias suppresses the fix file-wide`() {
         Self.declines(
@@ -240,8 +227,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification fix Tests`.`Edge Case`
         )
     }
 
-    /// Only the shadowed name is withheld. A file that declares `Error` and
-    /// also references `Sequence` still gets its `Sequence` qualified.
     @Test
     func `an unshadowed name is still qualified in a shadowing file`() {
         let source = """

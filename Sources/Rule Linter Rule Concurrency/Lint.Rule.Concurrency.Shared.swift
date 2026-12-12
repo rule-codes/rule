@@ -1,14 +1,11 @@
 internal import Lint
 internal import SwiftSyntax
 
-/// A file of a library or executable target: under `Sources/`, and not in a `* Test Support` target, which exists only
-/// for tests.
 internal func concurrencyIsSourceFile(_ path: Swift::String) -> Swift::Bool {
     guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return false }
     return !path.split(separator: "/").contains { $0.hasSuffix("Test Support") }
 }
 
-/// A file of a test target: under `Tests/`, or in a `* Test Support` target.
 internal func concurrencyIsTestFile(_ path: Swift::String) -> Swift::Bool {
     path.hasPrefix("Tests/") || path.contains("/Tests/")
         || path.split(separator: "/").contains { $0.hasSuffix("Test Support") }
@@ -35,7 +32,6 @@ internal func concurrencyRecord(
     )
 }
 
-/// The protocol `name` refines `Sendable`, directly or through a protocol the package declares.
 internal func concurrencyRefinesSendable(_ name: Swift::String, index: Lint.Source.Index) -> Swift::Bool {
     var pending = [name]
     var seen: Swift::Set<Swift::String> = []
@@ -49,13 +45,11 @@ internal func concurrencyRefinesSendable(_ name: Swift::String, index: Lint.Sour
     return false
 }
 
-/// The protocol `name` is declared in the package, so whether it refines `Sendable` is known.
 internal func concurrencyDeclaresProtocol(_ name: Swift::String, index: Lint.Source.Index) -> Swift::Bool {
     let leaf = name.split(separator: ".").last.map(Swift::String.init) ?? name
     return index.requirements[name] != nil || index.requirements[leaf] != nil
 }
 
-/// The leaf name of a type as written: `Box` for `Box`, `Module.Box` and `Box<Int>`.
 internal func concurrencyLeafName(_ type: TypeSyntax) -> Swift::String? {
     if let identifier = type.as(IdentifierTypeSyntax.self) { return identifier.name.text }
     if let member = type.as(MemberTypeSyntax.self) { return member.name.text }
@@ -63,7 +57,6 @@ internal func concurrencyLeafName(_ type: TypeSyntax) -> Swift::String? {
     return nil
 }
 
-/// The generic arguments of a type as written: `[Box]` for `Lock<Box>`.
 internal func concurrencyGenericArguments(_ type: TypeSyntax) -> [TypeSyntax] {
     let clause: GenericArgumentClauseSyntax? =
         if let identifier = type.as(IdentifierTypeSyntax.self) {
@@ -80,7 +73,6 @@ internal func concurrencyGenericArguments(_ type: TypeSyntax) -> [TypeSyntax] {
     } ?? []
 }
 
-/// The `@unchecked Sendable` entry of an inheritance clause.
 internal func concurrencyUncheckedSendable(_ clause: InheritanceClauseSyntax?) -> InheritedTypeSyntax? {
     clause?.inheritedTypes.first { inherited in
         guard let attributed = inherited.type.as(AttributedTypeSyntax.self),
@@ -92,8 +84,6 @@ internal func concurrencyUncheckedSendable(_ clause: InheritanceClauseSyntax?) -
     }
 }
 
-/// An unfolded assignment, `target = value` or `target += value`, as the parser leaves it: the target, whether the
-/// operator is compound, and the elements of the value.
 internal func concurrencyAssignment(
     _ sequence: SequenceExprSyntax?
 ) -> (target: ExprSyntax, compound: Swift::Bool, value: [ExprSyntax])? {

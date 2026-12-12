@@ -1,7 +1,6 @@
 import Rule
 
 extension Rule.Counted.Standard {
-    /// A concrete type a generic parameter can be given. `Element` in `Array<Element>` is chosen in turn.
     struct Candidate: Equatable {
         let spelled: Swift.String
         let protocols: Swift.Set<Swift.String>

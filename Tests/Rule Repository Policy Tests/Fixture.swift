@@ -1,7 +1,5 @@
 import Foundation
 
-/// A uniquely named temporary directory holding an empty `target`, a `live`
-/// symbolic link to it and a `broken` symbolic link to `missing`.
 struct Fixture {
     let root: URL = FileManager.default.temporaryDirectory
         .appending(path: UUID().uuidString)

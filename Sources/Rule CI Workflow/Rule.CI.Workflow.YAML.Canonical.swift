@@ -2,24 +2,6 @@ import GitHub
 public import Rule
 
 extension Rule.CI.Workflow.YAML {
-    /// Renders a node as canonical JSON: key-sorted, no insignificant
-    /// whitespace, one deterministic spelling per value.
-    ///
-    /// Two jobs, both about comparison rather than transport.
-    ///
-    /// First, it is how this reader is *proved*. Comparing a validator's
-    /// findings only exercises the handful of keys that validator reads;
-    /// comparing the canonical rendering of the whole document against
-    /// the same document loaded by PyYAML exercises the reader itself —
-    /// every scalar resolution, every nesting, every block scalar.
-    ///
-    /// Second, C7's verdict inventory is a JSON contract whose identity
-    /// gate is canonical-JSON equality, and it should not grow a second
-    /// serializer to get one.
-    ///
-    /// Mapping keys become strings, because JSON has no other kind. A
-    /// boolean key — YAML 1.1's `on:` — renders as `"true"`, which is
-    /// exactly what Python's `json.dumps` does with the same document.
     public enum Canonical {
     }
 }

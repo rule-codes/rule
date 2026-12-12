@@ -1,8 +1,6 @@
 internal import SwiftSyntax
 
 extension Naming {
-    /// The declarations of a file marked `@available(*, deprecated, …)`: an old name kept for its users, which only
-    /// `forwarder` reports. Each span is the whole declaration, attributes, body and members included.
     internal enum Deprecated {}
 }
 
@@ -18,7 +16,6 @@ extension Naming.Deprecated {
         }
     }
 
-    /// Whether `attributes` hold `@available(*, deprecated, …)`.
     internal static func marks(_ attributes: AttributeListSyntax) -> Swift::Bool {
         attributes.contains { element in
             guard case .attribute(let attribute) = element,

@@ -132,7 +132,6 @@ private let namingCompoundNotReported: Swift::String =
     + "fixed by a cited outside source), suppress that one site with "
     + "`// swift-linter:disable:next compound identifier` and a `// REASON:`."
 
-/// Why a compound name is reported.
 private enum NamingCompoundReason {
     case function(Swift::String)
     case leading(Swift::String, word: Swift::String, sibling: Swift::String)
@@ -250,8 +249,6 @@ private let namingCompoundProtocolWitnessMethodCitations: [Swift::String: (citat
         ),
 ]
 
-/// Protocols whose requirements have no compound name: an extension that adds only these holds no witness
-/// the rule must spare.
 private let namingCompoundUnnamedRequirementProtocols: Swift::Set<Swift::String> = [
     "Sendable", "Equatable", "Hashable", "Comparable", "Codable", "Encodable", "Decodable", "BitwiseCopyable",
     "Copyable", "Escapable", "Error", "Identifiable", "CustomStringConvertible", "CustomDebugStringConvertible",
@@ -277,9 +274,6 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         super.init(viewMode: .sourceAccurate)
     }
 
-    /// A member whose name a protocol chose: it sits in an extension that adds a conformance with named
-    /// requirements, or its owner reaches a protocol of the package that requires the name. The name is
-    /// judged once, where the protocol declares it.
     private func isWitness(_ name: Swift::String, _ node: Syntax) -> Swift::Bool {
         var current = node.parent
         while let candidate = current {
@@ -395,7 +389,6 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// A function in an extension of a type of the `Swift` module, written with the module's name.
     private func extendsSwiftType(_ node: Syntax) -> Swift::Bool {
         var current = node.parent
         while let candidate = current {
@@ -408,8 +401,6 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         return false
     }
 
-    /// What makes a compound property one of a family: another member of its type with the same leading or
-    /// trailing word, or a word of the type in the name. Nil for a lone property, which is left alone.
     private func family(of name: Swift::String, _ node: Syntax) -> NamingCompoundReason? {
         guard let owner = Lint.Source.Index.owner(of: node) else { return nil }
         let words = Lint.Syntax.Identifier.words(of: name)

@@ -102,8 +102,6 @@ internal final class PlatformPlatformConditionalVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// Nested inside `#if os(Linux)`, the platform is already decided:
-    /// the module check only asks whether the package's own platform target is built.
     private static func isPlatformGuarded(_ clause: IfConfigClauseSyntax) -> Swift::Bool {
         func mentionsOS(_ condition: ExprSyntax?) -> Swift::Bool {
             guard let condition else { return false }

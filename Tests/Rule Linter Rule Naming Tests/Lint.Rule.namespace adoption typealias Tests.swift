@@ -50,8 +50,6 @@ extension `Lint.Rule Tests`.`namespace adoption typealias Tests`.Unit {
 
     @Test
     func `pure passthrough generic typealias IS still flagged`() {
-        // Every RHS argument is a bare forward of an LHS generic parameter
-        // (no Self-type binding) — a pure rename bridge, still flagged.
         let source = """
             extension MyNamespace {
                 public typealias Array<T> = Swift.Array<T>
@@ -83,9 +81,6 @@ extension `Lint.Rule Tests`.`namespace adoption typealias Tests`.`Edge Case` {
 
     @Test
     func `associatedtype satisfier in conforming extension is NOT flagged`() {
-        // `extension X: Y { typealias Z = W.Z }` declares conformance to `Y`;
-        // the same-leaf typealias is satisfying an associatedtype requirement
-        // of `Y`, not a discretionary namespace-adoption choice.
         let source = """
             extension Tagged: Collection where Underlying: Collection {
                 public typealias Index = Underlying.Index
@@ -108,9 +103,6 @@ extension `Lint.Rule Tests`.`namespace adoption typealias Tests`.`Edge Case` {
 
     @Test
     func `same-leaf typealias in plain extension IS still flagged`() {
-        // Extension WITHOUT an inheritance clause is not introducing a
-        // protocol conformance — the same-leaf typealias is a rename
-        // bridge, not an associatedtype satisfier.
         let source = """
             extension Tagged {
                 public typealias Event = Kernel.Event
@@ -122,10 +114,6 @@ extension `Lint.Rule Tests`.`namespace adoption typealias Tests`.`Edge Case` {
 
     @Test
     func `parameterized adoption binding the enclosing type is NOT flagged`() {
-        // The rule.codes consumer-adoption idiom: a generic typealias that
-        // forwards its own parameter (Tag) AND binds the enclosing Self-type
-        // (Stack<Element>) into the underlying two-parameter generic. This is
-        // a partial application, not a rename bridge.
         let source = """
             extension Stack {
                 public typealias Property<Tag> =
@@ -138,8 +126,6 @@ extension `Lint.Rule Tests`.`namespace adoption typealias Tests`.`Edge Case` {
 
     @Test
     func `parameterized adoption binding a concrete type is NOT flagged`() {
-        // Forwarding the parameter while binding a concrete type argument is
-        // also partial application, not a rename.
         let source = """
             extension Box {
                 public typealias Property<Tag> =

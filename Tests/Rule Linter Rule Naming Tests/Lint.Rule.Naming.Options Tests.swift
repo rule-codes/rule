@@ -22,8 +22,6 @@ extension `Lint.Rule Tests`.`property named flags Tests` {
     }
 }
 
-// string literals under test
-// (self-referential fixture shape, rule-exemptions skill); re-enabled at end of file.
 extension `Lint.Rule Tests`.`property named flags Tests`.Unit {
     @Test
     func `OptionSet struct ending in Flags is flagged`() {
@@ -124,8 +122,6 @@ extension `Lint.Rule Tests`.`property named flags Tests`.`Edge Case` {
 
     @Test
     func `bare struct named Flags IS flagged`() {
-        // Bare `Flags` is the exact C-speak this rule targets — it must not be
-        // exempt merely because it has no further prefix.
         let source = """
             struct Flags: OptionSet {
                 let rawValue: Int
@@ -137,10 +133,6 @@ extension `Lint.Rule Tests`.`property named flags Tests`.`Edge Case` {
 
     @Test
     func `class named XFlags conforming to OptionSet is NOT flagged`() {
-        // The rule visits StructDeclSyntax only — a class carrying the same
-        // name and conformance shape is out of scope. The fixture must
-        // actually declare the conformance the title names, or the branch
-        // this test claims to pin (ClassDeclSyntax never visited) is untested.
         let source = """
             class OpenFlags: OptionSet {
                 var rawValue: Int = 0

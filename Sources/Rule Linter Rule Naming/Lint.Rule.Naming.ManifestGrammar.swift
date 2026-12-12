@@ -4,11 +4,6 @@ internal import SwiftSyntax
 extension Lint.Rule {
     public static let `manifest naming grammar` = Lint.Rule.`manifest naming grammar`(words: [])
 
-    /// The rule for code that names targets and products after words of its own, such as the Apple frameworks an app's
-    /// adapters are named for: each of `words` reads as one word.
-    ///
-    /// A website's repository is named for the address it serves (`nl.example.org`): with `"."` among `separators` a
-    /// package name is kebab-case slugs joined by it.
     public static func `manifest naming grammar`(
         words: Swift::Set<Swift::String>,
         separators: Swift::Set<Swift::Character> = []

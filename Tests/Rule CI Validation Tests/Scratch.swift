@@ -7,15 +7,6 @@ import struct Swift.String
 
 @testable import Rule_CI_Validation
 
-/// A throwaway repository-shaped directory a validator can be asked
-/// about.
-///
-/// The fixture corpus under `.github/scripts/tests/fixtures/` is the
-/// contract's shared corpus and is **data** — it is read, never written.
-/// A control that needs a shape the corpus does not carry (a baseline
-/// ledger, a deliberately unpinned reference) builds it here instead of
-/// adding to the corpus, so the differential gate keeps comparing two
-/// implementations over identical bytes.
 struct Scratch: ~Copyable {
     let repository: GitHub::GitHub.Repository.Slug
     let root: String
@@ -35,17 +26,8 @@ struct Scratch: ~Copyable {
         Rule.CI.Validation.Subject(repository: repository, root: root)
     }
 
-    /// Write `contents` at a path relative to the root, creating
-    /// intermediate directories.
     func write(_ contents: String, to relative: String) {
         let path = root + "/" + relative
-        // Retried on Windows: a hosted runner's real-time scanner can
-        // transiently hold a freshly created path under the temporary
-        // root, which surfaces as `ERROR_SHARING_VIOLATION` — see
-        // `Index.retryingTransientWindowsFailures`. `write` returns
-        // `Void` and this fixture's callers already assume success, so
-        // a still-losing retry fails the same way it always has
-        // (silently) rather than gaining new behavior.
         do {
             try Rule.CI.Validation.Index.retryingTransientWindowsFailures {
                 try FileManager.default.createDirectory(
@@ -59,14 +41,8 @@ struct Scratch: ~Copyable {
         } catch {}
     }
 
-    /// The absolute path of a file written into this repository.
     func path(_ relative: String) -> String { root + "/" + relative }
 
-    /// Run Git inside the temporary repository with the ambient
-    /// environment plus the caller's overrides — the setup seam stays
-    /// ambient on purpose, so the validator's own environment isolation
-    /// remains the thing under test. Setup failures surface through the
-    /// returned status rather than hidden.
     @discardableResult
     func git(_ arguments: [String], environment: [String: String]? = nil) throws(Fault) -> Int32 {
         do {

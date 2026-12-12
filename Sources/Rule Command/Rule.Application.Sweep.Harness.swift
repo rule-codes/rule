@@ -4,8 +4,6 @@ import Process
 public import Rule
 
 extension Rule.Application.Sweep {
-    /// `rule codes sweep harness`: the harness of rule#41, step B, for one part of a sweep's plan. A tool changes
-    /// the repositories the part tests; a change is kept only when it is proven.
     public struct Harness: Sendable, Command::Command.`Protocol` {
         public var part: Swift.String
         public var tool: Swift.String

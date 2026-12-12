@@ -48,9 +48,6 @@ extension `Lint.Rule Tests`.`performance suite serialized Tests`.Unit {
 
     @Test
     func `trait argument merely containing the substring serialized does not count`() {
-        // #24 nit: replaces a `.contains(".serialized")` textual scan with
-        // a structural check — a differently-named member ending in the
-        // same substring must NOT satisfy the requirement.
         let source = """
             @Suite(.notSerialized) struct Performance {}
             """
@@ -66,11 +63,6 @@ extension `Lint.Rule Tests`.`performance suite serialized Tests`.Unit {
         let findings = `Lint.Rule Tests`.`performance suite serialized Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
-
-    // #24 defect 2: a type with no explicit `@Suite` is still an
-    // implicit suite under Swift Testing if it declares a `@Test`
-    // function — the shape that previously lacked `.serialized`
-    // invisibly, since the rule required an explicit `@Suite` to look.
 
     @Test
     func `Performance struct with a Test function but no Suite is flagged`() {

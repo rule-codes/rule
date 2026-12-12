@@ -1,7 +1,6 @@
 public import Rule
 
 extension Rule.Counted {
-    /// The values and counted calls of one library target's suite, and the declarations it wrote no call for.
     public struct Plan: Sendable, Hashable {
         public var values: [Value]
         public var calls: [Call]
@@ -16,7 +15,6 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Plan {
-    /// The plan without the named values and calls, and without every call and value that names a removed value.
     public func removing(values removed: Swift.Set<Swift.String>, calls failed: Swift.Set<Swift.String>) -> Self {
         var gone = removed
         var changed = true

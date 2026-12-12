@@ -80,8 +80,6 @@ private final class AllocationAppendLoopVisitor: AllocationVisitor {
     }
 }
 
-/// The name a `var` declares when it starts as an empty array: `var a: [T] = []`, `var a = [T]()`,
-/// `var a: [T] = [T]()`, `var a = Array<T>()`.
 private func allocationEmptyArrayVariable(_ declaration: VariableDeclSyntax) -> Swift::String? {
     guard declaration.bindingSpecifier.tokenKind == .keyword(.var),
         declaration.bindings.count == 1,
@@ -100,8 +98,6 @@ private func allocationEmptyArrayVariable(_ declaration: VariableDeclSyntax) -> 
     return nil
 }
 
-/// Whether the statements after a declaration append to the array inside a loop, and whether they reserve its
-/// capacity anywhere.
 private final class AllocationArrayUseFinder: SyntaxVisitor {
     let name: Swift::String
     var loops = 0

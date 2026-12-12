@@ -62,11 +62,6 @@ private func hoistedLeafIdentifier(of type: TypeSyntax) -> Swift::String? {
     return nil
 }
 
-/// The throws clause belongs to a public or open function, initializer,
-/// subscript or property accessor: the only place the spelling is API.
-///
-/// A declaration with no access keyword of its own can still be public through a
-/// `public extension`, so the enclosing scopes are checked too.
 private func isPublicDeclarationThrows(_ clause: ThrowsClauseSyntax) -> Bool {
     var node: Syntax? = clause.parent
     while let current = node {

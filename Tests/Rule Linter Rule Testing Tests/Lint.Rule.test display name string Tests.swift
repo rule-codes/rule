@@ -27,8 +27,6 @@ extension `Lint.Rule Tests`.`test display name string Tests` {
     }
 }
 
-// MARK: - Positive: a display string that could be a raw identifier
-
 extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
     @Test
     func `Test with a could-be-identifier display string is flagged`() {
@@ -53,8 +51,6 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
 
     @Test
     func `Suite display string alongside a retained trait is flagged`() {
-        // The trait is not the finding — the string is. The canonical fix keeps
-        // `.serialized` and drops only the display name.
         let source = """
             @Suite("Performance", .serialized)
             struct Performance {}
@@ -85,8 +81,6 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
     }
 }
 
-// MARK: - Positive: the duplicate-name compile-error shape
-
 extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
     @Test
     func `Test display string duplicating its own name is the compile-error shape`() {
@@ -111,14 +105,9 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
     }
 }
 
-// MARK: - Near-miss: string plus a DIFFERENT backticked name still fires
-
 extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
     @Test
     func `display string with a different backticked name still fires under the general shape`() {
-        // Not the compile-error shape — the compiler accepts it — but the string
-        // is still avoidable naming the compiler cannot check, so shape (a)
-        // fires with the general message, not the duplicate one.
         let source = """
             @Test("init creates empty buffer")
             func `construction from UInt`() {}
@@ -128,8 +117,6 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
         #expect(findings.first?.message == testingDisplayNameStringMessage)
     }
 }
-
-// MARK: - Negative
 
 extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
     @Test
@@ -167,7 +154,6 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
 
     @Test
     func `labelled string argument is not a display name`() {
-        // `arguments:` is parameterised-test data, not naming.
         let source = """
             @Test(arguments: ["a", "b"])
             func `parses each input`(input: String) {}
@@ -176,8 +162,6 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
         #expect(findings.isEmpty)
     }
 }
-
-// MARK: - Edge / exemption: strings that cannot be raw identifiers
 
 extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
     @Test
@@ -235,8 +219,6 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
 
     @Test
     func `display string mixing operator characters with letters still fires`() {
-        // Near-miss on the operator-character exemption: `a <= b` is a lawful
-        // raw identifier, so the exemption must not swallow it.
         let source = """
             @Test("a <= b")
             func x() {}
@@ -246,15 +228,9 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
     }
 }
 
-// MARK: - Self-firing
-
 extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
     @Test
     func `this suite's own declaration shape produces no findings`() {
-        // Self-firing control: the shape this very file uses — a backticked
-        // raw-identifier suite name with a bare `@Suite` — must stay clean, and
-        // the same shape with a display string added must fire. A rule that
-        // cannot separate the two is not known to work.
         let clean = """
             extension Lint.Rule {
               @Suite

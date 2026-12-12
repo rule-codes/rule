@@ -7,7 +7,6 @@ import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
-    /// `rule codes sweep groups`: the groups of a daily sweep, from its graph.
     public struct Groups: Sendable, Command::Command.`Protocol` {
         public var graph: Swift.String
         public var budget: Swift.Int

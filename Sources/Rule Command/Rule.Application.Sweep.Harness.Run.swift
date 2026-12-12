@@ -8,7 +8,6 @@ import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep.Harness {
-    /// One run of the harness for one part: what it read from the work directory, and what it found so far.
     struct Run {
         let command: Rule.Application.Sweep.Harness
         let work: Swift.String
@@ -20,14 +19,10 @@ extension Rule.Application.Sweep.Harness {
         let heads: [Swift.String: Swift.String]
         let graph: [Rule::Rule.Composition.Plan.Node]
         let tool: Rule.Application.Compose
-        /// The lint of each repository before its change, and after it.
         var before: [Swift.String: Rule::Rule.Sweep.Lint] = [:]
         var after: [Swift.String: Rule::Rule.Sweep.Lint] = [:]
-        /// What the API digester said of each change it compared.
         var interfaces: [Swift.String: Swift.String] = [:]
-        /// The repositories whose change is a patch in `<work>/patches`.
         var changed: Swift.Set<Swift.String> = []
-        /// The repositories a retire refused, because others use them.
         var refused: Swift.Set<Swift.String> = []
 
         init(_ command: Rule.Application.Sweep.Harness) throws(Rule::Rule.Error) {
@@ -51,8 +46,6 @@ extension Rule.Application.Sweep.Harness {
 }
 
 extension Rule.Application.Sweep.Harness.Run {
-    /// The whole harness of the part: fetch, the uses of old names, each repository changed and linted, the part
-    /// built and tested, and one line for each repository.
     mutating func go() async throws(Rule::Rule.Error) {
         for directory in [fleet, logs, "\(work)/patches"] { try Rule.Application.Compose.make(directory) }
         let failed = await Rule.Application.Sweep.fetch(plan.members, heads: heads, into: fleet)
@@ -79,7 +72,6 @@ extension Rule.Application.Sweep.Harness.Run {
         var results = try await part()
         if command.tool != "fix", try await lower(results) {
             print("imports lowered; the part is built again")
-            // The first build's logs go, so that the second's are read alone; its build products stay.
             Rule.Application.Sweep.remove("\(work)/logs")
             Rule.Application.Sweep.remove("\(work)/composed/logs")
             results = try await part()
@@ -87,12 +79,10 @@ extension Rule.Application.Sweep.Harness.Run {
         try record(results)
     }
 
-    /// Whether the repository's checkout is there.
     func checkedOut(_ name: Swift.String) -> Swift.Bool {
         File.System.Stat.exists(at: (try? Rule.Application.Compose.path("\(fleet)/\(name)/.git")) ?? "/")
     }
 
-    /// One build of the part that reports every use of an old name: its members, with the tests of those it tests.
     func uses() async throws(Rule::Rule.Error) -> [Swift.String] {
         var arguments: [Swift.String] = []
         let members = Swift.Set(plan.members)
@@ -121,8 +111,6 @@ extension Rule.Application.Sweep.Harness.Run {
         return uses
     }
 
-    /// The uses of the whole fleet that runs of the tool uses recorded in `<work>/uses/*.txt`, with paths into
-    /// this part's checkouts.
     func fleetwide() throws(Rule::Rule.Error) -> [Swift.String] {
         let directory = "\(work)/uses"
         guard File.System.Stat.exists(at: try Rule.Application.Compose.path(directory)) else { return [] }
@@ -134,8 +122,6 @@ extension Rule.Application.Sweep.Harness.Run {
         return lines
     }
 
-    /// The tool's change to one repository, with its lint before and after, its patch, and its public interface
-    /// compared with the head's.
     mutating func change(_ name: Swift.String) async throws(Rule::Rule.Error) {
         let root = "\(fleet)/\(name)"
         let directory = File.Directory(try Rule.Application.Compose.path(root))
@@ -181,8 +167,6 @@ extension Rule.Application.Sweep.Harness.Run {
         } catch {
             throw .repository("cannot read the change of \(name): \(error)")
         }
-        // A change outside the tests may change what other packages see, which a part's build of the repositories
-        // below does not show. Retire is left out: deleting forwarders changes the interface on purpose.
         if command.tool != "retire", staged.contains(where: { !$0.hasPrefix("Tests/") }) {
             let compared = try await tool.swift(
                 ["package", "diagnose-api-breaking-changes", heads[name] ?? "HEAD"],
@@ -195,7 +179,6 @@ extension Rule.Application.Sweep.Harness.Run {
         print("\(name): findings \(before[name]?.total ?? 0) -> \(after[name]?.total ?? 0)")
     }
 
-    /// Stages every change of the checkout and writes it as `<work>/patches/<name>.patch`; whether there is one.
     mutating func stage(_ name: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
         let path = try Rule.Application.Compose.path("\(fleet)/\(name)")
         let patch: [Swift.UInt8]
@@ -217,8 +200,6 @@ extension Rule.Application.Sweep.Harness.Run {
         return true
     }
 
-    /// The lint of the checkout as it is, `rule codes lint --report`, with its report in
-    /// `<work>/harnesslogs/<name>.<stage>.json`.
     func lint(_ name: Swift.String, _ stage: Swift.String) async throws(Rule::Rule.Error) -> Rule::Rule.Sweep.Lint {
         let report = "\(logs)/\(name).\(stage).json"
         Rule.Application.Sweep.remove(report)
@@ -233,7 +214,6 @@ extension Rule.Application.Sweep.Harness.Run {
         return Rule::Rule.Sweep.Lint(report: json)
     }
 
-    /// The part built and tested with the changed checkouts, as `rule codes sweep part` does it; its results by name.
     func part() async throws(Rule::Rule.Error) -> [Swift.String: JSON] {
         let part = Rule.Application.Sweep.Part(
             part: plan.id,
@@ -258,9 +238,6 @@ extension Rule.Application.Sweep.Harness.Run {
         return results
     }
 
-    /// Deleting or renaming a declaration can leave a `public import` that no public declaration uses, which the
-    /// compiler refuses and no tool sees before it compiles. A changed repository that is red with only errors of
-    /// that kind gets each such import lowered to a plain `import`. Whether one was.
     mutating func lower(_ results: [Swift.String: JSON]) async throws(Rule::Rule.Error) -> Swift.Bool {
         var text = ""
         for directory in ["\(work)/logs", "\(work)/composed/logs"] {
@@ -289,8 +266,6 @@ extension Rule.Application.Sweep.Harness.Run {
         return !lowered.isEmpty
     }
 
-    /// One line for each repository the part tests in `<work>/harness-<part>.jsonl`; a change that is not kept
-    /// loses its patch.
     func record(_ results: [Swift.String: JSON]) throws(Rule::Rule.Error) {
         var lines = ""
         var table: [Swift.String] = []
@@ -328,7 +303,6 @@ extension Rule.Application.Sweep.Harness.Run {
         for row in table.sorted() { print(row) }
     }
 
-    /// The last line of a tool's output that is not empty.
     static func last(_ text: Swift.String) -> Swift.String {
         text.split(separator: "\n").last { !$0.allSatisfy(\.isWhitespace) }.map(Swift.String.init) ?? ""
     }

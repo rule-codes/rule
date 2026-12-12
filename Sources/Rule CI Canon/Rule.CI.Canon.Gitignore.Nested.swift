@@ -1,7 +1,6 @@
 public import Rule
 
 extension Rule.CI.Canon.Gitignore {
-    /// Exact generated policy for a declared nested test or benchmark package.
     public enum Nested {
     }
 }
@@ -14,11 +13,8 @@ extension Rule.CI.Canon.Gitignore.Nested {
 
         """
 
-    /// The only locations at which a nested package policy may be declared.
     public static let roots = ["Tests", "Benchmarks"]
 
-    /// The suffixes that name a product's leaf: a root folder holding a
-    /// nested package of its own, under the product's whole canon.
     public static let leaves = ["-app", "-server", "-film", "-cli"]
 
     // swift-linter:disable:next raw concept
@@ -27,7 +23,6 @@ extension Rule.CI.Canon.Gitignore.Nested {
         leaves.contains { name.hasSuffix($0) && name.count > $0.count }
     }
 
-    /// Exact policy paths generated from declared nested manifests.
     public static func policies(declarations: [String]) -> [String: String] {
         Dictionary(
             uniqueKeysWithValues: roots.compactMap { root in

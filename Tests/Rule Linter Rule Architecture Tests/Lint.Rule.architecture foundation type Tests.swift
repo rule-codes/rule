@@ -26,7 +26,6 @@ extension `Lint.Rule Tests`.`architecture foundation type Tests` {
 
     @Test
     func `a module-qualified Foundation type is flagged without any import`() {
-        // The transitive re-export blind spot: no import statement in sight.
         let findings = Self.findings(in: "public var payload: Foundation.Data")
         #expect(findings.count == 1)
     }
@@ -55,31 +54,24 @@ extension `Lint.Rule Tests`.`architecture foundation type Tests` {
 
     @Test
     func `an unqualified short Foundation name is deliberately not flagged`() {
-        // AST-locally indistinguishable from a rule.codes-owned type of the
-        // same spelling; guessing is worse than a bounded claim.
         let findings = Self.findings(in: "let payload: Data")
         #expect(findings.isEmpty)
     }
 
     @Test
     func `an all-caps NS lookalike does not fire`() {
-        // Near-miss control: `NS` + uppercase run with no lowercase is not a
-        // Foundation class spelling.
         let findings = Self.findings(in: "let value: NSFW")
         #expect(findings.isEmpty)
     }
 
     @Test
     func `a nested qualification whose base is not the module does not fire`() {
-        // `My.Foundation.X` — the base type is itself a member type, not the
-        // Foundation module identifier.
         let findings = Self.findings(in: "let value: My.Foundation.Custom")
         #expect(findings.isEmpty)
     }
 
     @Test
     func `a Foundation Integration subtarget is exempt`() {
-        // Both-direction fixture for the [RULE-EXEMPT-12] carve-out.
         let findings = Self.findings(
             in: "public var payload: Foundation.Data",
             file: "Sources/JSON Foundation Integration/Bridge.swift"

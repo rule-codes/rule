@@ -1,17 +1,4 @@
 extension Rule.Source.Subject {
-    /// The Swift paths of the subject that swift-linter reads, in the
-    /// subject's order.
-    ///
-    /// swift-linter walks the package root itself and leaves out two kinds
-    /// of file that Git lists: a file under a `.docc` directory or a tool
-    /// directory (`.build`, `.swiftpm`, `.benchmarks`, `DerivedData`,
-    /// `Carthage`, `Pods`), and a file that says in its leading comments
-    /// that a program writes it (`// swift-format-ignore-file`). A file it
-    /// leaves out has no observation, so the linter is not held to it; the
-    /// other engines still measure it.
-    ///
-    /// - Parameter generated: the paths, as the subject lists them, of the
-    ///   files that say they are generated (see ``isGenerated(_:)``).
     public func linted(generated: Swift.Set<Swift.String>) -> [Swift.String] {
         paths(of: .swift).filter { path in
             !generated.contains(path) && !Self.isWalkerExcluded(path)
@@ -28,10 +15,6 @@ extension Rule.Source.Subject {
         }
     }
 
-    /// Whether a Swift file says, in the comments before its first token,
-    /// that a program writes it: a line comment that is exactly
-    /// `// swift-format-ignore-file`. swift-format leaves such a file alone
-    /// and so does swift-linter.
     public static func isGenerated(_ bytes: [Swift.UInt8]) -> Swift.Bool {
         let directive = Swift.Array("// swift-format-ignore-file".utf8)
         let slash = Swift.UInt8(ascii: "/")

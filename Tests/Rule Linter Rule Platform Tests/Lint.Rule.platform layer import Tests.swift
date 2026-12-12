@@ -21,7 +21,6 @@ extension `Lint.Rule Tests`.`platform layer import Tests` {
         return Lint.Rule.`platform layer import`.observe(parsed, .warning).findings
     }
 
-    /// The forbidden modules: the primary targets of the platform packages (rule-codes/Issues#59).
     static let forbiddenModules: [String] = [
         "Apple_Darwin",
         "Linux_Kernel",
@@ -79,8 +78,6 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
 
     @Test
     func `a submodule import of a forbidden module is flagged`() {
-        // The first path component pulls in the module; the Python's regex
-        // captures exactly that leading identifier.
         let findings = `Lint.Rule Tests`.`platform layer import Tests`.findings(
             in: "import Apple_Darwin.Something",
             file: "Sources/Consumer/Client.swift"
@@ -90,7 +87,6 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
 
     @Test
     func `a forbidden import guarded by a platform conditional is still flagged`() {
-        // Grep granularity in the Python: `#if` nesting does not exempt.
         let source = """
             #if os(macOS)
             import Darwin_Kernel
@@ -105,7 +101,6 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
 
     @Test
     func `repeated imports of one module collapse to one finding per file`() {
-        // The Python de-duplicates on the (module, file) pair.
         let source = """
             import POSIX_Kernel
             #if os(Linux)
@@ -137,7 +132,6 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
 extension `Lint.Rule Tests`.`platform layer import Tests`.`Edge Case` {
     @Test
     func `the L3-unifier surface is NOT flagged`() {
-        // This is the sanctioned consumer shape the rule exists to steer to.
         let source = """
             import Kernel
             import IO
@@ -152,9 +146,6 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.`Edge Case` {
 
     @Test
     func `raw C-library and stdlib imports are NOT flagged`() {
-        // [PLAT-ARCH-008j]'s raw-import ban is a different validator's rule
-        // (validate-platform-architecture.py); this rule mirrors only
-        // validate-layer-deps.py and must not annex it.
         let source = """
             import Darwin
             import Glibc
@@ -170,7 +161,6 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.`Edge Case` {
 
     @Test
     func `a module merely PREFIXED by a forbidden name is NOT flagged`() {
-        // Exact match on the first path component, not a prefix test.
         let source = """
             import POSIX_Kernel_Helpers
             import Apple_DarwinKit
@@ -190,34 +180,23 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.`Edge Case` {
 
     @Test
     func `the default no-directory path still fires`() {
-        // `test.swift` has no directory segment; no gate may swallow it, or
-        // an accidentally rootless run goes silently green.
         let findings = `Lint.Rule Tests`.`platform layer import Tests`.findings(in: "import POSIX_Kernel")
         #expect(findings.count == 1)
     }
 }
 
-// The platform stack itself is exempt — it exists precisely so the rest of
-// the ecosystem doesn't need these imports. Controlled in both directions:
-// an over-skip is as bad as a never-fire.
 extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
-    // MARK: - Negative controls (inside the stack → must NOT fire)
 
     @Test
     func `every registry package is exempt`() {
         for package in [
-            // L1 platform-aware primitives
             "swift-kernel", "swift-cpu", "swift-darwin",
             "swift-linux", "swift-windows",
-            // L2 spec (including the historical swift-windows-standard name)
             "swift-iso-9945", "swift-apple-darwin", "swift-linux-kernel",
             "swift-microsoft-windows-32", "swift-windows-standard",
-            // L3-policy
             "swift-posix", "swift-darwin", "swift-linux", "swift-windows",
-            // L3-unifier
             "swift-kernel", "swift-strings", "swift-paths", "swift-ascii",
             "swift-systems", "swift-io", "swift-threads", "swift-environment",
-            // L3-domain
             "swift-file-system",
         ] {
             let findings = `Lint.Rule Tests`.`platform layer import Tests`.findings(
@@ -238,12 +217,8 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
         #expect(findings.isEmpty)
     }
 
-    // MARK: - Over-skip guards (look-alikes → must STILL fire)
-
     @Test
     func `a look-alike package name is NOT exempted`() {
-        // Whole-segment match only: neither a superstring package name nor a
-        // name merely containing a registry token qualifies.
         for path in [
             "swift-kernel-tools/Sources/Tools/File.swift",
             "swift-posix-extras/Sources/Extras/File.swift",
@@ -259,7 +234,6 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
 
     @Test
     func `a FILE named after a stack package is NOT exempted`() {
-        // Only directory segments qualify; the trailing filename is dropped.
         let findings = `Lint.Rule Tests`.`platform layer import Tests`.findings(
             in: "import POSIX_Kernel",
             file: "Sources/Consumer/swift-posix.swift"
@@ -268,11 +242,7 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
     }
 }
 
-// The Python walks `Sources/` only; test/experiment/example trees, package
-// manifests and hidden directories are never inspected. Controlled in both
-// directions.
 extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
-    // MARK: - Negative controls (outside the Python's scan → must NOT fire)
 
     @Test
     func `Tests, Experiments and Examples roots are NOT flagged`() {
@@ -308,8 +278,6 @@ extension `Lint.Rule Tests`.`platform layer import Tests`.Unit {
         )
         #expect(findings.isEmpty)
     }
-
-    // MARK: - Over-skip guards (coincidental look-alikes → must STILL fire)
 
     @Test
     func `main-target dirs merely CONTAINING gate names still fire`() {

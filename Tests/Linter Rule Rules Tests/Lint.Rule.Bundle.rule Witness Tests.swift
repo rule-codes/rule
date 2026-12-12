@@ -14,8 +14,6 @@ extension Lint.Rule.Bundle.Test.Unit {
         return bundle.first { $0.rule.id == id }?.rule.observe(file, .warning).findings.count
     }
 
-    /// A member that satisfies a requirement of a standard library protocol keeps the requirement's types; a member
-    /// beside it that satisfies none is judged.
     @Test func `a witness of Collection keeps its Int`() {
         let source = """
             public struct Bag: RandomAccessCollection {
@@ -29,7 +27,6 @@ extension Lint.Rule.Bundle.Test.Unit {
         #expect(Self.findings("int public parameter", source) == 1)
     }
 
-    /// A witness found through a conformance stated in another declaration of the type in the file.
     @Test func `a conformance in another extension makes a witness`() {
         let source = """
             public struct Bag {}
@@ -41,7 +38,6 @@ extension Lint.Rule.Bundle.Test.Unit {
         #expect(Self.findings("int public parameter", source) == 0)
     }
 
-    /// A nested type named for an associated type, and its own witnesses: `StringInterpolationProtocol`.
     @Test func `a string interpolation keeps its requirement`() {
         let source = """
             extension XML: ExpressibleByStringInterpolation {
@@ -54,7 +50,6 @@ extension Lint.Rule.Bundle.Test.Unit {
         #expect(Self.findings("int public parameter", source) == 0)
     }
 
-    /// A protocol of the package, declared in the file here, is known as the standard library's are.
     @Test func `a witness of a protocol of the package keeps its Int`() {
         let source = """
             extension Formatter { public protocol `Protocol` { associatedtype Input; func format(_ value: Input) -> String } }
@@ -65,32 +60,27 @@ extension Lint.Rule.Bundle.Test.Unit {
         #expect(Self.findings("int public parameter", source) == 0)
     }
 
-    /// A protocol that is neither the standard library's nor the package's is not known: its witness is judged.
     @Test func `a witness of an unknown protocol is judged`() {
         let source = "extension Radix: Other.Formatting { public func format(_ value: Int) -> String { \"\" } }"
         #expect(Self.findings("int public parameter", source) == 1)
     }
 
-    /// A member with the requirement's name but other labels is no witness: its parameter and its result are judged.
     @Test func `other labels are no witness`() {
         let source = "public struct Bag: Collection { public func index(before i: Int) -> Int { i } }"
         #expect(Self.findings("int public parameter", source) == 2)
     }
 
-    /// A deprecated declaration is skipped by every rule but `forwarder`, which reports it once.
     @Test func `a deprecated declaration is reported only by forwarder`() {
         let source = "@available(*, deprecated, renamed: \"read(count:)\") public func read(n: Int) {}"
         #expect(Self.findings("int public parameter", source) == 0)
         #expect(Self.findings("forwarder", source) == 1)
     }
 
-    /// The members of a deprecated type are skipped with it.
     @Test func `the members of a deprecated type are skipped`() {
         let source = "@available(*, deprecated, message: \"use New\") public struct Old { public func read(count: Int) {} }"
         #expect(Self.findings("int public parameter", source) == 0)
     }
 
-    /// Only `@available(*, deprecated, …)` counts: a deprecation on one platform does not.
     @Test func `a platform deprecation is judged`() {
         let source = "@available(macOS, deprecated: 13) public func read(n: Int) {}"
         #expect(Self.findings("int public parameter", source) == 1)

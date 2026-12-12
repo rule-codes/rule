@@ -2,9 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// Every `@unchecked Sendable` states why it is sound (rule-codes/issues#18): a directive with a `// REASON:` that
-    /// names the invariant (a lock that owns every mutable field, immutability after init, a single-thread platform,
-    /// an atomic hand-off).
     public static let `unchecked sendable without reason` = Lint.Rule(
         id: "unchecked sendable without reason",
         default: .warning,
@@ -64,8 +61,6 @@ internal let concurrencyUncheckedSendableImmutableMessage: Swift::String =
     + "plain `Sendable`: remove `@unchecked`. If it does not compile, state why the conformance is sound: "
     + "`// swift-linter:disable:next unchecked sendable without reason` with a `// REASON:` naming the invariant."
 
-/// The `@unchecked Sendable` conformances of a file, each with whether its type is a struct or final class whose
-/// stored properties are all `let`.
 internal final class ConcurrencyUncheckedSendableVisitor: SyntaxVisitor {
     struct Conformance {
         let position: AbsolutePosition
@@ -126,7 +121,6 @@ internal final class ConcurrencyUncheckedSendableVisitor: SyntaxVisitor {
         )
     }
 
-    /// Every stored instance property of the block is a `let`.
     private static func allLet(_ block: MemberBlockSyntax) -> Swift::Bool {
         block.members.allSatisfy { member in
             guard let declaration = member.decl.as(VariableDeclSyntax.self),

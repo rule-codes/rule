@@ -1,7 +1,6 @@
 internal import SwiftSyntax
 
 extension Naming.Boundary {
-    /// The arguments of the C calls of a file.
     internal final class Finder: SyntaxVisitor {
         var tokens: [TokenSyntax] = []
 

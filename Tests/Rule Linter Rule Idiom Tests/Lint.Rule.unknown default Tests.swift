@@ -125,8 +125,6 @@ extension `Lint.Rule Tests`.`unknown default Tests`.`Edge Case` {
 }
 
 extension `Lint.Rule Tests`.`unknown default Tests`.Unit {
-    // #24 defect 3: `@unknown case _:` is the same runtime-fallthrough
-    // shape as `@unknown default:`, spelled as a wildcard case.
 
     @Test
     func `unknown wildcard case is flagged`() {
@@ -178,8 +176,6 @@ extension `Lint.Rule Tests`.`unknown default Tests`.Integration {
 
     @Test
     func `self-firing control catches the published external guidance shape`() {
-        // The construct exactly as widely published external guidance
-        // recommends it, which is the shape this rule exists to catch.
         let source = """
             enum Kind { case byte, word, ambient, playback }
             switch soundCategory {

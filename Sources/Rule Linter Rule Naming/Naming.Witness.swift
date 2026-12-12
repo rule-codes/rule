@@ -6,28 +6,15 @@ internal import SwiftSyntax
 internal import Synchronization
 
 extension Naming {
-    /// The declarations of a file that satisfy a requirement of a protocol: each keeps the requirement's spelling
-    /// and types (Coen, 4 December 2026, on rule-codes/Issues#102).
-    ///
-    /// A member of a type or an extension is a witness when its type conforms to a protocol, in that declaration or
-    /// in another declaration of the type in the same file, and the protocol, or a protocol it refines, has a
-    /// requirement of the member's kind, name and argument labels: `var startIndex` for `Collection`,
-    /// `init(literalCapacity:interpolationCount:)` for `StringInterpolationProtocol`, `func format(_:)` for a
-    /// protocol of the package with that requirement. A nested type or a typealias is a witness when it has the
-    /// name of an associated type. The protocols known are the standard library's (`Naming.Witness.standard`),
-    /// those of the package being linted, read from its `Sources`, and those of the file. A protocol of another
-    /// package is not known, and its witnesses are judged as before.
     internal enum Witness {}
 }
 
 extension Naming.Witness {
-    /// A protocol: the protocols it refines, by path as written, and the keys of its requirements.
     internal struct Contract: Sendable {
         let refines: [Swift::String]
         let requirements: Swift::Set<Swift::String>
     }
 
-    /// The head of each witness in the file `source`, from its first token to its body, member block or accessors.
     internal static func spans(
         in source: borrowing Lint.Source.Parsed
     ) -> [(start: SourceLocation, end: SourceLocation)] {
@@ -46,8 +33,6 @@ extension Naming.Witness {
 }
 
 extension Naming.Witness {
-    /// A type's path as a protocol or a conformance names it: without module selectors, backticks, generic
-    /// arguments or spaces. `Formatter::Formatter.`Protocol`<Int>` is `Formatter.Protocol`.
     internal static func path(_ text: Swift::String) -> Swift::String {
         var out = ""
         var depth = 0
@@ -68,8 +53,6 @@ extension Naming.Witness {
         }.joined(separator: ".")
     }
 
-    /// The protocols an inheritance clause names, by path: each member of a composition, but no suppressed
-    /// conformance such as `~Copyable`.
     internal static func paths(_ clause: InheritanceClauseSyntax?) -> [Swift::String] {
         guard let clause else { return [] }
         return clause.inheritedTypes.flatMap { inherited in
@@ -79,7 +62,6 @@ extension Naming.Witness {
         .map(path)
     }
 
-    /// The name a declaration declares, without backticks.
     private static func spelling(_ token: TokenSyntax) -> Swift::String {
         token.text.filter { $0 != "`" }
     }
@@ -91,9 +73,6 @@ extension Naming.Witness {
         }
     }
 
-    /// The key a declaration is matched by: its kind and name, and for a function, initializer or subscript its
-    /// argument labels (`index(after:)`, `init(rawValue:)`, `subscript(_:)`); an operator's arguments have no
-    /// labels.
     internal static func key(_ decl: DeclSyntax) -> Swift::String? {
         if let function = decl.as(FunctionDeclSyntax.self) {
             let unlabeled = isOperator(function.name)
@@ -126,7 +105,6 @@ extension Naming.Witness {
         return nil
     }
 
-    /// The declarations of a member block, those inside `#if` clauses included.
     internal static func members(_ block: MemberBlockSyntax) -> [DeclSyntax] {
         var out: [DeclSyntax] = []
         func collect(_ list: MemberBlockItemListSyntax) {
@@ -146,7 +124,6 @@ extension Naming.Witness {
 }
 
 extension Naming.Witness {
-    /// The protocols a file declares, by path: the names of the types and extensions that enclose each, and its own.
     internal static func protocols(in tree: SourceFileSyntax) -> [Swift::String: Contract] {
         let collector = Collector(viewMode: .sourceAccurate)
         collector.walk(tree)
@@ -155,7 +132,6 @@ extension Naming.Witness {
 
     private static let cache = Mutex<[Swift::String: [Swift::String: Contract]]>([:])
 
-    /// The protocols the package at `root` declares in its `Sources`, read once per root.
     internal static func package(root: Swift::String) -> [Swift::String: Contract] {
         if let hit = cache.withLock({ $0[root] }) { return hit }
         var found: [Swift::String: Contract] = [:]
@@ -171,8 +147,6 @@ extension Naming.Witness {
         return found
     }
 
-    /// The protocols that `path` may name: the one of that path, else those whose path ends in it or in which it
-    /// ends.
     internal static func resolve(
         _ path: Swift::String,
         in known: [Swift::String: Contract]
@@ -184,7 +158,6 @@ extension Naming.Witness {
         }
     }
 
-    /// The requirements of the protocols `paths` name and of every protocol they refine.
     internal static func requirements(
         of paths: [Swift::String],
         in known: [Swift::String: Contract]
@@ -204,7 +177,6 @@ extension Naming.Witness {
 }
 
 extension Naming.Witness {
-    /// Every protocol a file declares.
     internal final class Collector: SyntaxVisitor {
         var protocols: [Swift::String: Contract] = [:]
 
@@ -228,8 +200,6 @@ extension Naming.Witness {
         }
     }
 
-    /// The protocols each type of a file conforms to, by the last name of the type, gathered from its declaration
-    /// and every extension of it in the file.
     internal final class Census: SyntaxVisitor {
         var conformances: [Swift::String: [Swift::String]] = [:]
 
@@ -270,7 +240,6 @@ extension Naming.Witness {
         }
     }
 
-    /// The witnesses among the members of each type and extension.
     internal final class Finder: SyntaxVisitor {
         let conformances: [Swift::String: [Swift::String]]
         let known: [Swift::String: Contract]
@@ -300,7 +269,6 @@ extension Naming.Witness {
             }
         }
 
-        /// Where the head of a declaration ends: at its body, member block or accessors, or at its end.
         static func head(_ decl: DeclSyntax) -> AbsolutePosition {
             if let function = decl.as(FunctionDeclSyntax.self), let body = function.body { return body.position }
             if let initializer = decl.as(InitializerDeclSyntax.self), let body = initializer.body { return body.position }
@@ -346,9 +314,6 @@ extension Naming.Witness {
 }
 
 extension Naming.Witness {
-    /// The protocols of the `Swift`, `_Concurrency` and `Synchronization` modules, read from the interface files
-    /// of Swift 6.4.2 by `Naming.Witness.protocols(in:)`: each protocol's path, the protocols it refines, and the
-    /// keys of its requirements.
     internal static let standard: [Swift::String: Contract] = [
         "Actor": Contract(
             refines: ["AnyObject", "Sendable"],

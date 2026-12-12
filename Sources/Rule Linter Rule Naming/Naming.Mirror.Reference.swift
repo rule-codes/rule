@@ -1,8 +1,6 @@
 internal import SwiftSyntax
 
 extension Naming.Mirror {
-    /// Whether a piece of syntax names `name` of a platform C module: `Darwin.EXDEV` in an expression, `WinSDK.DWORD`
-    /// as a type.
     internal final class Reference: SyntaxVisitor {
         let name: Swift::String
         var found = false

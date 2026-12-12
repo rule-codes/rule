@@ -151,11 +151,6 @@ private func sourceSwiftFormatFinding(
     )
 }
 
-/// A record's five fields: file, line, column, severity and the rest.
-///
-/// The file ends at the first colon that a line and a column follow, so a
-/// file with a colon of its own, `C:/…` on Windows, stays whole. A record
-/// with no such colon is split at its first four.
 private func sourceSwiftFormatFields(_ record: Swift.Substring) -> [Swift.Substring] {
     var start = record.startIndex
     while let colon = record[start...].firstIndex(of: ":") {

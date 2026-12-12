@@ -1,16 +1,10 @@
 public import Rule
 
 extension Rule.Sweep {
-    /// The harness of rule#41, step B: a tool changes the repositories one part tests, and a change is kept only
-    /// when it is proven. Its values are what one part reads from the logs of its builds and what it decides for
-    /// each repository.
     public enum Harness {}
 }
 
 extension Rule.Sweep.Harness {
-    /// The uses of an old name in the output of a build with deprecations as warnings: each line that names one,
-    /// once, sorted, with the path before `/fleet/` replaced by `<fleet>/`, so that the uses one platform's build
-    /// saw apply to another's checkouts.
     public static func uses(in text: Swift.String, fleet: Swift.String) -> [Swift.String] {
         let signs = ["is deprecated", "has been renamed", "has been replaced"]
         var found: Swift.Set<Swift.String> = []
@@ -24,9 +18,6 @@ extension Rule.Sweep.Harness {
         return found.sorted()
     }
 
-    /// The places of the errors that name a file of the repository `name` (`/fleet/<name>/<file>.swift:<line>:<column>:
-    /// error: …`), when there are some and each is an unused `public import` (#UnusedImportAccess): the file under
-    /// the fleet, `<name>/<file>.swift`, and its line. Otherwise nil: another error is the change's fault.
     public static func unusedImports(in text: Swift.String, of name: Swift.String) -> [(file: Swift.String, line: Swift.Int)]? {
         let marker = "/fleet/\(name)/"
         var errors: Swift.Set<Swift.String> = []
@@ -45,8 +36,6 @@ extension Rule.Sweep.Harness {
         }
     }
 
-    /// The source with the `public import` on line `line` (counted from 1) lowered to a plain `import`; any other
-    /// line, or a line that is not such an import, stays as it is.
     public static func lowered(_ source: Swift.String, line: Swift.Int) -> Swift.String {
         var lines = source.split(separator: "\n", omittingEmptySubsequences: false).map(Swift.String.init)
         guard line >= 1, line <= lines.count else { return source }
@@ -57,9 +46,6 @@ extension Rule.Sweep.Harness {
         return lines.joined(separator: "\n")
     }
 
-    /// What SwiftPM's API digester said of a change, as the verdict reads it: `same` when it found no breaking
-    /// change, `changed: <the first breakage>` when it found one, `not compared: <its first error>` when it could not
-    /// compare.
     public static func interface(exitedCleanly: Swift.Bool, output: Swift.String) -> Swift.String {
         if exitedCleanly { return "same" }
         let lines = output.split(separator: "\n")

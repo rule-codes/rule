@@ -9,7 +9,6 @@ import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
-    /// `rule codes sweep lint`: the repositories of one shard linted at the sweep's heads.
     public struct Lint: Sendable, Command::Command.`Protocol` {
         public var shard: Swift.Int
         public var work: Swift.String
@@ -146,13 +145,10 @@ extension Rule.Application.Sweep.Lint {
         print("shard \(shard): \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
     }
 
-    /// The first line that is not empty.
     static func first(_ text: Swift.String) -> Swift.String {
         text.split(separator: "\n").first { !$0.allSatisfy(\.isWhitespace) }.map(Swift.String.init) ?? ""
     }
 
-    /// Runs a program and gives its exit code (128 and the signal when a signal ended it) and what it wrote on each
-    /// stream.
     static func run(_ program: [Swift.String]) async throws(Rule::Rule.Error) -> (code: Swift.Int, out: Swift.String, err: Swift.String) {
         try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
             let output: Process.Output

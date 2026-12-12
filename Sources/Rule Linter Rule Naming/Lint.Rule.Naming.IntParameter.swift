@@ -63,13 +63,10 @@ private let namingIntParameterMessageReturn: Swift::String =
     + "`Index<T>.Count`, a position an `Ordinal` or an `Index<T>`, so that "
     + "consumers see typed intent rather than a raw machine integer."
 
-/// Labels of initializers a standard library protocol or integer conversion fixes: the `Int` is the requirement.
 private let namingIntParameterWitnessLabels: Swift::Set<Swift::String> = [
     "integerLiteral", "rawValue", "exactly", "truncatingIfNeeded", "clamping", "bitPattern",
 ]
 
-/// Full labels of initializers a standard library protocol requires with an `Int` its associated type fixes:
-/// `FloatingPoint.init(sign:exponent:significand:)`, whose `Exponent` is `Int` for every standard library float.
 private let namingIntParameterWitnessSignatures: Swift::Set<[Swift::String]> = [
     ["sign", "exponent", "significand"]
 ]

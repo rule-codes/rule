@@ -3,8 +3,6 @@ extension Naming {
 }
 
 extension Naming.Standard {
-    /// The compound function names of the `Swift` and `_Concurrency` modules, read from the interface files of
-    /// Swift 6.4.2. A function with one of these names in an extension of a `Swift` type is that type's own word.
     @usableFromInline
     internal static let functions: Swift::Set<Swift::String> = [
         "addAndFetch",

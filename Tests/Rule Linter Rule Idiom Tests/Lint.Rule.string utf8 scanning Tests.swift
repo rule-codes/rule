@@ -88,7 +88,6 @@ extension `Lint.Rule Tests`.`string utf8 scanning Tests`.`Edge Case` {
 
     @Test
     func `utf16 access is NOT flagged - rule scopes to unicodeScalars only`() {
-        // Rule scopes narrowly. Other views are not flagged by this rule.
         let source = """
             func op(_ content: String) -> String.UTF16View {
                 content.utf16
@@ -100,9 +99,6 @@ extension `Lint.Rule Tests`.`string utf8 scanning Tests`.`Edge Case` {
 
     @Test
     func `unrelated member named unicodeScalars on non-String is still flagged`() {
-        // The rule cannot resolve type info per-file; it flags by member
-        // name. This is a known limitation (no type checker in a
-        // syntax-only rule); the message says the code changes.
         let source = """
             struct Custom {
                 var unicodeScalars: Int { 0 }
@@ -119,10 +115,6 @@ extension `Lint.Rule Tests`.`string utf8 scanning Tests`.`Edge Case` {
 
     @Test
     func `file importing Foundation is out of scope - no findings at all`() {
-        // Scoping: "Foundation-free" is the rule's own stated scope. A
-        // file that imports Foundation is not attempting Foundation-free
-        // scanning, so its unicodeScalars use isn't the harm this rule
-        // targets.
         let source = """
             import Foundation
 
@@ -161,7 +153,6 @@ extension `Lint.Rule Tests`.`string utf8 scanning Tests`.`Edge Case` {
     }
 }
 
-// rule-codes/rule#14: an algorithm defined over Unicode scalar properties.
 extension `Lint.Rule Tests`.`string utf8 scanning Tests`.`Edge Case` {
     @Test
     func `a loop folding by general category is NOT flagged`() {

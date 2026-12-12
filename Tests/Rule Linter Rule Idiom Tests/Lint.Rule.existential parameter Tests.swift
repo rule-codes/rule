@@ -132,7 +132,6 @@ extension `Lint.Rule Tests`.`existential parameter Tests`.`Edge Case` {
             func encode(to encoder: any Encoder) {}
             """
         )
-        // `Box: Encodable` makes the first extension's `encode(to:)` a witness.
         #expect(findings.count == 3)
     }
 

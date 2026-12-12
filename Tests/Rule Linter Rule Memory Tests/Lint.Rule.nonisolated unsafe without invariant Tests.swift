@@ -142,8 +142,6 @@ extension `Lint.Rule Tests`.`nonisolated unsafe without invariant Tests`.Unit {
 
     @Test
     func `doc comment alone does not satisfy adjacency`() {
-        // Doc comments are for API surface; rule.codes uses `// SAFETY:` / `// WHY:`
-        // for the encapsulation invariant. A doc comment alone fires.
         let source = """
             /// Module-level sentinel used by Memory.Buffer empty-state checks.
             nonisolated(unsafe) let _sentinel: UnsafeMutableRawPointer = .allocate(capacity: 0)
@@ -154,9 +152,6 @@ extension `Lint.Rule Tests`.`nonisolated unsafe without invariant Tests`.Unit {
 
     @Test
     func `multi-line SAFETY block with first-line-only prefix is permitted`() {
-        // First-line-prefix convention: the // SAFETY: prefix on the
-        // FIRST line of a contiguous comment block suffices; continuation
-        // lines without the prefix are accepted as part of the same block.
         let source = """
             // SAFETY: Mutated only on the main thread under MainActor isolation.
             // The annotation marks the local as disconnected from the caller's
@@ -169,7 +164,6 @@ extension `Lint.Rule Tests`.`nonisolated unsafe without invariant Tests`.Unit {
 
     @Test
     func `multi-line WHY block with first-line-only prefix is permitted`() {
-        // Parity with SAFETY for the WHY prefix.
         let source = """
             // WHY: established ecosystem pattern; the binding is load-bearing
             // because nonisolated(unsafe) is a declaration modifier.
@@ -181,9 +175,6 @@ extension `Lint.Rule Tests`.`nonisolated unsafe without invariant Tests`.Unit {
 
     @Test
     func `swift-linter disable directive between SAFETY and declaration is walked through`() {
-        // The directive line doesn't carry SAFETY/WHY but is still inside
-        // the contiguous comment block. The walker should treat it as a
-        // pass-through, finding the SAFETY line earlier in the block.
         let source = """
             // SAFETY: Mutated only under MainActor isolation.
             // swift-linter:disable:next intermediate binding then return
@@ -195,7 +186,6 @@ extension `Lint.Rule Tests`.`nonisolated unsafe without invariant Tests`.Unit {
 
     @Test
     func `blank line between SAFETY and declaration breaks adjacency`() {
-        // Regression guard: the contiguous-block requirement holds.
         let source = """
             // SAFETY: Mutated only on the main thread under MainActor isolation.
 
@@ -207,10 +197,6 @@ extension `Lint.Rule Tests`.`nonisolated unsafe without invariant Tests`.Unit {
 
     @Test
     func `CRLF blank line between SAFETY and declaration breaks adjacency`() {
-        // Regression guard: `.carriageReturnLineFeeds(2)` (a blank line in
-        // a CRLF-line-ended file) must break adjacency exactly like
-        // `.newlines(2)` does. Built explicitly with `\r\n` rather than a
-        // triple-quoted literal so the CRLF sequence survives formatting.
         let source =
             "// SAFETY: Mutated only on the main thread under MainActor isolation.\r\n\r\nnonisolated(unsafe) var counter: Int = 0"
         let findings = `Lint.Rule Tests`.`nonisolated unsafe without invariant Tests`.findings(in: source)

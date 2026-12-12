@@ -6,8 +6,6 @@ public import Rule
 import Rule_Rename
 
 extension Rule.Application {
-    /// `rule codes retire` — the forwarders that no build of the users warns at, deleted. `Rule.Rename.retire` says
-    /// what is deleted and what is kept.
     public struct Retire: Sendable, Command::Command.`Protocol` {
         public var directories: [Swift.String]
         public var logs: [Swift.String]

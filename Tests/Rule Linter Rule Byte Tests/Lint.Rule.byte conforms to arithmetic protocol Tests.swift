@@ -75,9 +75,6 @@ extension `Lint.Rule Tests`.`byte conforms to arithmetic protocol Tests`.Unit {
 
     @Test
     func `Byte primary declaration conforming to AdditiveArithmetic is flagged`() {
-        // `Byte` is a real struct declaration — the conformance can be
-        // adopted directly on the primary declaration, not only via a
-        // later `extension`.
         let source = """
             public struct Byte: AdditiveArithmetic {}
             """
@@ -98,9 +95,6 @@ extension `Lint.Rule Tests`.`byte conforms to arithmetic protocol Tests`.Unit {
 extension `Lint.Rule Tests`.`byte conforms to arithmetic protocol Tests`.`Edge Case` {
     @Test
     func `unrelated namespace's nested Byte type is NOT flagged`() {
-        // `RFC_1234.Byte` is an unrelated nested type in a consumer
-        // namespace, not `Byte.Byte` — the rule must not accept
-        // any qualified type whose leaf happens to be `Byte`.
         let source = """
             extension RFC_1234.Byte: AdditiveArithmetic {}
             """
@@ -126,7 +120,6 @@ extension `Lint.Rule Tests`.`byte conforms to arithmetic protocol Tests`.`Edge C
 
     @Test
     func `UInt8 conforming to BinaryInteger is NOT flagged`() {
-        // Rule scoped to Byte; UInt8 already conforms in stdlib.
         let source = """
             extension UInt8: BinaryInteger {}
             """

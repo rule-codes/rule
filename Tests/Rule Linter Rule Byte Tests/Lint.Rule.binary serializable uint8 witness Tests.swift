@@ -54,11 +54,6 @@ extension `Lint.Rule Tests`.`binary serializable uint8 witness Tests`.Unit {
         #expect(result.count == 1)
     }
 
-    // Arc G Phase 7 addendum (2026-05-20): default-impl-extension shape.
-    // Default impls on `Binary.Serializable` / `Binary.Parseable` are witness
-    // implementations too — for any conformer without an override. The rule's
-    // gate covers BOTH the conformer-extension shape (above) AND this shape.
-
     @Test
     func `default-impl on Binary Serializable where Buffer Element equals UInt8 is flagged`() {
         let source = """
@@ -103,10 +98,6 @@ extension `Lint.Rule Tests`.`binary serializable uint8 witness Tests`.Unit {
 
     @Test
     func `initializer witness where Source Element equals UInt8 is flagged`() {
-        // `Binary.Parseable` is idiomatically satisfied by an initializer,
-        // not only a static `parse` function — `"init"` is listed in
-        // `byteWitnessFunctionNames` but was unreachable because the visitor
-        // only overrode `FunctionDeclSyntax`.
         let source = """
             extension Foo: Binary.Parseable {
                 public init<Source: Collection>(parsing s: Source) where Source.Element == UInt8 {}
@@ -118,9 +109,6 @@ extension `Lint.Rule Tests`.`binary serializable uint8 witness Tests`.Unit {
 
     @Test
     func `sibling-family Binary ASCII Serializable witness is flagged`() {
-        // `Binary.ASCII.Serializable` reduces to base leaf `ASCII`, not the
-        // family host `Binary` — matching must resolve to the outermost
-        // root identifier, not just the immediate parent segment.
         let source = """
             extension Foo: Binary.ASCII.Serializable {
                 public static func serialize<Buffer: RangeReplaceableCollection>(
@@ -196,8 +184,6 @@ extension `Lint.Rule Tests`.`binary serializable uint8 witness Tests`.`Edge Case
         let result = `Lint.Rule Tests`.`binary serializable uint8 witness Tests`.findings(in: source)
         #expect(result.isEmpty)
     }
-
-    // Arc G Phase 7 addendum (2026-05-20): default-impl-extension shape — negative cases.
 
     @Test
     func `default-impl on Binary Serializable with Byte where-clause is NOT flagged`() {

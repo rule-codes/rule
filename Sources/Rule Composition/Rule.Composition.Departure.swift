@@ -2,8 +2,6 @@ public import Package_Manager
 public import Rule
 
 extension Rule.Composition {
-    /// A member the composition leaves out, and the result it gets: `excepted` when another member declares one of
-    /// its target names, `notbuilt` when it depends on a member that is left out.
     public struct Departure: Swift.Sendable, Swift.Equatable {
         public var member: Package.Name
         public var state: Result.State

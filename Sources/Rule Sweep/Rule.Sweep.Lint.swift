@@ -2,24 +2,12 @@ public import JSON
 public import Rule
 
 extension Rule.Sweep {
-    /// The counts of one lint report, as `rule codes ci -- source` writes it: one measurement for each tool, each
-    /// with a verdict whose state is clean, findings or unmeasured.
-    ///
-    /// A tool is measured when its verdict is not unmeasured; an unmeasured tool has no count, not 0. A tool's count
-    /// is its errors and warnings; its notes are counted apart, as the ratchet counts them, and stay outside zero
-    /// (rule#41, decision 1). Each finding's rule and severity are counted for each tool.
     public struct Lint: Swift.Sendable, Swift.Equatable {
-        /// The errors and warnings of each measured tool, by tool.
         public var findings: [(tool: Swift.String, count: Swift.Int)]
-        /// The notes of each measured tool, by tool.
         public var notes: [(tool: Swift.String, count: Swift.Int)]
-        /// The findings of each measured tool by rule and severity, notes included, by tool, rule and severity.
         public var rules: [Count]
-        /// The tools that were not measured, by name.
         public var unmeasured: [Swift.String]
-        /// The measurements the report holds.
         public var measurements: Swift.Int
-        /// The first unmeasured tool and its first reason, or empty.
         public var reason: Swift.String
 
         public init(report: JSON) {
@@ -61,7 +49,6 @@ extension Rule.Sweep {
 }
 
 extension Rule.Sweep.Lint {
-    /// The findings of one tool for one rule at one severity.
     public struct Count: Swift.Sendable, Swift.Hashable {
         public var tool: Swift.String
         public var rule: Swift.String
@@ -76,23 +63,16 @@ extension Rule.Sweep.Lint {
         }
     }
 
-    /// Whether every tool was measured: the report holds a measurement and none is unmeasured.
     public var complete: Swift.Bool { measurements > 0 && unmeasured.isEmpty }
 
-    /// The errors and warnings of every tool, by `"<tool> <rule>"`: what the harness compares before and after.
     public var counted: [Swift.String: Swift.Int] {
         var counted: [Swift.String: Swift.Int] = [:]
         for rule in rules where rule.severity != "note" { counted["\(rule.tool) \(rule.rule)", default: 0] += rule.findings }
         return counted
     }
 
-    /// The errors and warnings of every tool.
     public var total: Swift.Int { findings.reduce(0) { $0 + $1.count } }
 
-    /// The line the sweep's lint writes for one repository, in the shape `census record` reads: its name and commit,
-    /// whether it was `measured` (every tool, and the lint did not end with 2, an incomplete report), the exit
-    /// statuses of the source lint and of the repository rules, the counts, the first unmeasured reason and the first
-    /// line of the repository rules' output, and the seconds both took.
     public func line(
         name: Swift.String,
         sha: Swift.String,
@@ -132,8 +112,6 @@ extension Rule.Sweep.Lint {
         ])
     }
 
-    /// The line for a repository whose source the sweep does not lint, in the shape `census record` reads: every tool
-    /// unmeasured, with why, and the exit status of the repository rules, which still run.
     public static func excepted(
         name: Swift.String,
         sha: Swift.String,
@@ -148,7 +126,6 @@ extension Rule.Sweep.Lint {
         ])
     }
 
-    /// The line for a repository that could not be fetched.
     public static func unfetched(name: Swift.String, sha: Swift.String) -> JSON {
         .object([("name", .string(name)), ("sha", .string(sha)), ("measured", .bool(false)), ("detail", .string("not fetched"))])
     }

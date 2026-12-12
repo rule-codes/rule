@@ -139,9 +139,6 @@ extension `Lint.Rule Tests`.`configuration before content Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // #24 defect 4: the predicate is a suffix test, not exact equality —
-    // `RenderOptions`, `ParseConfiguration`, `RequestContext` all match.
-
     @Test
     func `RenderOptions suffix in middle position is flagged`() {
         let source = """

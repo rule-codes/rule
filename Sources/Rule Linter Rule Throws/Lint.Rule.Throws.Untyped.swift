@@ -156,7 +156,6 @@ internal final class ThrowsUntypedVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// `any Error` or `any Swift.Error`: the boxed existential, which bare `throws` already means.
     static func isAnyError(_ type: TypeSyntax) -> Swift::Bool {
         guard let some = type.as(SomeOrAnyTypeSyntax.self), some.someOrAnySpecifier.tokenKind == .keyword(.any)
         else { return false }

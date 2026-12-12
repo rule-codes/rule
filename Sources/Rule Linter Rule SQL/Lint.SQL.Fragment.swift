@@ -53,9 +53,11 @@ extension Lint.SQL.Fragment {
         case .statement:
             "this `#sql` is a whole statement. Fix: build it with swift-sql (`@Table` and `@Selection`, "
                 + "`With` for a common table expression), or move schema into the `… Schema` target."
+
         case .quoted:
             "this `#sql` names a table or column by a quoted identifier, which the schema does not check. "
                 + "Fix: interpolate the column (`\\(Table.columns.name)`) or the table (`\\(Table.self)`)."
+
         case .literal:
             "this `#sql` interpolates nothing, so it is SQL text the builder could state. Fix: use the "
                 + "builder (`true`, a column, an operator) or interpolate the columns it reads."

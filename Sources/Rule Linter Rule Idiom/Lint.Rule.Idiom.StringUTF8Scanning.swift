@@ -116,8 +116,6 @@ internal final class IdiomStringUTF8ScanningVisitor: SyntaxVisitor {
         super.init(viewMode: .sourceAccurate)
     }
 
-    /// `s.unicodeScalars.append(...)` and the other mutating members write rather than scan, so
-    /// they aren't reported.
     override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
         guard node.declName.baseName.text == "unicodeScalars" else { return .visitChildren }
         if let outer = node.parent?.as(MemberAccessExprSyntax.self),
@@ -148,9 +146,6 @@ internal final class IdiomStringUTF8ScanningVisitor: SyntaxVisitor {
     }
 }
 
-/// The loop body of `for scalar in text.unicodeScalars`, or the closures passed to the member called on
-/// `text.unicodeScalars` (`allSatisfy`, `filter`, `map`, …), read `properties`: the algorithm is defined
-/// over Unicode scalar properties, which a byte view cannot express.
 internal func idiomScalarReadConsultsProperties(_ node: MemberAccessExprSyntax) -> Swift::Bool {
     var regions: [Syntax] = []
     if let loop = node.parent?.as(ForStmtSyntax.self), loop.sequence.id == ExprSyntax(node).id {
@@ -174,8 +169,6 @@ internal func idiomScalarReadConsultsProperties(_ node: MemberAccessExprSyntax) 
     }
 }
 
-/// The function-like declaration around `node` works in code points: it returns `Unicode.Scalar` values, takes a
-/// function of them, or compares a scalar's `value` with a number.
 internal func idiomDeclarationWorksInCodePoints(_ node: Syntax) -> Swift::Bool {
     var current: Syntax? = node.parent
     var declaration: Syntax?
@@ -231,8 +224,6 @@ internal func idiomDeclarationWorksInCodePoints(_ node: Syntax) -> Swift::Bool {
     }
 }
 
-/// A signature that returns `Unicode.Scalar` values or takes a function of them: the scalars are the algorithm's
-/// unit. A parameter that is one scalar alone is not enough.
 internal func idiomSignatureWorksInCodePoints(_ signature: Syntax) -> Swift::Bool {
     func names(_ node: some SyntaxProtocol) -> Swift::Bool { node.trimmedDescription.contains("Unicode.Scalar") }
     if let function = signature.as(FunctionSignatureSyntax.self) {

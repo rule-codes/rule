@@ -2,9 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// Code that waits takes a clock, so a test runs it on a test clock and never actually sleeps (#246). `Task.yield`
-    /// is the same guess in another form, so it is a finding in tests, and in sources outside an `AsyncSequence`,
-    /// async iterator or executor implementation (rule-codes/issues#13).
     public static let `task sleep` = Lint.Rule(
         id: "task sleep",
         default: .warning,
@@ -89,7 +86,6 @@ internal let idiomTaskYieldMessage: Swift::String =
     + "advance an immediate or test clock, or declare the endpoint `nonisolated(nonsending)` so a stub answers without "
     + "suspending."
 
-/// The protocols whose implementations may yield: an async sequence or iterator, or an executor.
 private let idiomYieldingProtocols: Swift::Set<Swift::String> = [
     "AsyncSequence", "AsyncIteratorProtocol", "Executor", "SerialExecutor", "TaskExecutor",
 ]
@@ -150,8 +146,6 @@ internal final class IdiomTaskSleepVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// The call sits in a type or extension that conforms, here or elsewhere in the package, to an async sequence or
-    /// iterator protocol or an executor protocol.
     private func implementsYieldingProtocol(_ node: Syntax) -> Swift::Bool {
         var current = node.parent
         while let candidate = current {

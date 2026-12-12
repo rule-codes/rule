@@ -27,13 +27,9 @@ extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests` {
     }
 }
 
-// MARK: - Unit (positive — rule fires)
-
 extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.Unit {
     @Test
     func `compiler-limitation context with no anchor is flagged`() {
-        // Category D citation triggers the in-scope gate. No WHEN TO
-        // REMOVE / TRACKING markers — must fire.
         let source = """
             // WHY: Category D — structural Sendable workaround.
             // (missing WHEN TO REMOVE and TRACKING)
@@ -99,15 +95,9 @@ extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.Unit 
     }
 }
 
-// MARK: - Edge Case (negative — rule does NOT fire)
-
 extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.`Edge Case` {
     @Test
     func `naked unchecked Sendable with no leading comment is not flagged`() {
-        // No comment block at all — no compiler-limitation indicator —
-        // out of scope for this rule. Other rules (e.g.
-        // `unchecked sendable categorization`) may police naked
-        // conformances along different axes.
         let source = """
             extension Container: @unchecked Sendable where Element: Sendable {}
             """
@@ -131,9 +121,6 @@ extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.`Edge
 
     @Test
     func `semantic-responsibility justification is out of scope`() {
-        // No compiler-limitation indicator in the comment block — the
-        // justification is "I take responsibility", which is a
-        // different axis. The revalidation-anchor rule is silent.
         let source = """
             // I take semantic responsibility: callers must externally synchronize access.
             public struct ManualSync: @unchecked Sendable {}
@@ -144,9 +131,6 @@ extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.`Edge
 
     @Test
     func `prose mentioning unchecked Sendable without indicator keywords is not flagged`() {
-        // Comment text mentions `@unchecked Sendable` only as prose;
-        // no compiler / limitation / WORKAROUND / Category-X / until
-        // Swift / Sendable workaround keyword is present. Out of scope.
         let source = """
             /// This type uses an unchecked conformance for performance reasons.
             extension Coordinator: @unchecked Sendable {}
@@ -175,11 +159,6 @@ extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.`Edge
 
     @Test
     func `multi-line WHY-prefix anchor with all three markers is not flagged`() {
-        // Rule convention permits multi-line `// WHY: …` blocks
-        // (every line carries the prefix). The marker check is
-        // case-insensitive substring on the concatenated comment text;
-        // multi-line continuation passes as long as the three keywords
-        // each appear at least once.
         let source = """
             // WHY: Type-erased clock struct. Stored fields are @Sendable closures +
             // WHY: generic D: DurationProtocol & Hashable (without Sendable). No

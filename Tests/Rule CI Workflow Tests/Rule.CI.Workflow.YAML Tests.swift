@@ -38,8 +38,6 @@ extension Rule.CI.Workflow.YAML {
             }
 
             @Test func `mapping order is preserved`() throws {
-                // Findings are emitted in document order, so the reader must
-                // not reorder a mapping.
                 let node = try YAML.Parser.parse("jobs:\n  zebra:\n    id: 1\n  alpha:\n    id: 2\n")
                 #expect(try #require(node["jobs"]?.mapping).textKeys == ["zebra", "alpha"])
             }
@@ -92,9 +90,6 @@ extension Rule.CI.Workflow.YAML {
             typealias YAML = Rule.CI.Workflow.YAML
 
             @Test func `on is a boolean key under yaml 1.1`() throws {
-                // The quirk the whole reader exists to preserve: PyYAML
-                // resolves the key `on` to `true`, so a string lookup misses
-                // and callers must recover through the boolean.
                 let body = try #require(
                     YAML.Parser.parse("on:\n  push:\n    branches: [main]\n").mapping
                 )
@@ -124,8 +119,6 @@ extension Rule.CI.Workflow.YAML {
             }
 
             @Test func `anchored values are read not refused`() throws {
-                // PyYAML accepts these, so refusing them would make the
-                // reader stricter than what it replaces.
                 let jobs = try #require(
                     YAML.Parser.parse(
                         """
@@ -174,7 +167,6 @@ extension Rule.CI.Workflow.YAML {
                         secrets: inherit
                     """
                 )
-                // Key-sorted, so `true` (the resolved `on` key) sorts last.
                 #expect(
                     YAML.Canonical.json(node) == """
                         {"jobs":{"ci":{"secrets":"inherit",\

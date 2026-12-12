@@ -9,8 +9,6 @@ extension Rule.Markdown {
 
     public static let license: Swift::String = "LICENSE.md"
 
-    /// The root files that hold a package's licence terms: the AGPL, the commercial licence, and an upstream
-    /// holder's notice.
     public static let licenses: Swift::Set<Swift::String> = [license, commercialLicense, "NOTICE.md"]
 
     public static let commercialLicense: Swift::String = "LICENSE-COMMERCIAL.md"

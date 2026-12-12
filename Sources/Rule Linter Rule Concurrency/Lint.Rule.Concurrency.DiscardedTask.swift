@@ -2,9 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// Library code keeps the handle of a task it starts (rule-codes/issues#17). A `Task { … }` whose value is
-    /// discarded starts work that nothing awaits, cancels or reports errors from, and it outlives its owner. Tests and
-    /// executable targets (a target with a `main.swift` or an `@main` file) are not checked.
     public static let `discarded task` = Lint.Rule(
         id: "discarded task",
         default: .warning,
@@ -75,8 +72,6 @@ internal let concurrencyDiscardedWakeTaskMessage: Swift::String =
     "[discarded task]: a task started in `onCancel:` or a `deinit` outlives its owner and nothing awaits it. Waking "
     + "cancelled waiters is synchronous: call the wake-up directly, as pool does."
 
-/// The file belongs to an executable target: it is a `main.swift`, it declares `@main`, or its target holds a
-/// `main.swift`.
 internal func concurrencyIsExecutable(_ path: Swift::String, tree: SourceFileSyntax, index: Lint.Source.Index) -> Swift::Bool {
     let components = path.split(separator: "/", omittingEmptySubsequences: true)
     if components.last == "main.swift" { return true }
@@ -116,14 +111,12 @@ internal final class ConcurrencyDiscardedTaskVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// `Task { }`, `Task(priority:) { }`, `Task<Void, Never> { }` or `Task.immediate { }`.
     private static func startsTask(_ call: FunctionCallExprSyntax) -> Swift::Bool {
         if concurrencyIsTaskType(call.calledExpression) { return true }
         guard let member = call.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base else { return false }
         return member.declName.baseName.text == "immediate" && concurrencyIsTaskType(base)
     }
 
-    /// Whether the statement's value is discarded; a sole statement whose value is the body's result is not.
     private static func discarded(_ item: CodeBlockItemSyntax) -> (Swift::Bool, Swift::Bool)? {
         let wakes = Self.wakes(Syntax(item))
         guard let list = item.parent?.as(CodeBlockItemListSyntax.self), list.count == 1 else { return (true, wakes) }
@@ -149,7 +142,6 @@ internal final class ConcurrencyDiscardedTaskVisitor: SyntaxVisitor {
         return nil
     }
 
-    /// The task is started inside `onCancel:` or a `deinit`.
     private static func wakes(_ node: Syntax) -> Swift::Bool {
         var current = node.parent
         while let candidate = current {

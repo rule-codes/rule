@@ -16,8 +16,6 @@ extension `Lint.Rule Tests` {
 }
 
 extension `Lint.Rule Tests`.`diagnostic message format Tests` {
-    /// The default fixture path is IN scope: a rule source under `Sources/`
-    /// with a four-segment dotted basename.
     static func findings(
         in source: String,
         file: String = "Sources/Rules/Lint.Rule.Demo.Example.swift"
@@ -47,9 +45,6 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.Unit {
 
     @Test
     func `every canonical citation form is accepted`() {
-        // Skill rule ID, feedback-memory filename, research-doc path, the
-        // `/`-chained form, and a bare `<file>.md` path — the Python's doc
-        // enumerates all five as live shapes.
         for message in [
             "[api_err] [API-ERR-001]: description",
             "[no_try_optional] feedback_no_try_optional: description",
@@ -65,8 +60,6 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.Unit {
 
     @Test
     func `a conforming message split across a plus-chain is NOT flagged`() {
-        // The live authoring shape: the literal is chained with `+` across
-        // lines and the format prefix spans pieces.
         let source = """
             enum Demo {
               static let message: Swift.String =
@@ -104,8 +97,6 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.Unit {
 
     @Test
     func `a colon not followed by whitespace is flagged`() {
-        // `:\s` — the separator is `: `, not a bare `:` glued to the
-        // description.
         let source = `Lint.Rule Tests`.`diagnostic message format Tests`.declaration(
             message: "[try_optional] [API-ERR-001]:description"
         )
@@ -115,8 +106,6 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.Unit {
 
     @Test
     func `an empty citation is flagged`() {
-        // `\S` — at least one non-whitespace citation character must sit
-        // between the rule-id bracket and the separator.
         for message in [
             "[try_optional] : description",
             "[try_optional] ",
@@ -129,11 +118,6 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.Unit {
 
     @Test
     func `a rule id that is not snake_case or kebab-case is flagged`() {
-        // `[a-z_][\w-]*` — an uppercase first character or an embedded space
-        // is outside the Python's rule-id vocabulary. The space case is the
-        // sharp one: this package's own rule ids contain spaces, which is
-        // exactly why its own messages use `internal let <name>Message`
-        // rather than `static let message`.
         for message in [
             "[API-ERR-001] citation: description",
             "[foundation import] [ARCH-LAYER-007]: description",
@@ -156,7 +140,6 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.Unit {
 
     @Test
     func `no whitespace after the rule-id bracket is flagged`() {
-        // `\]\s+` — at least one whitespace character must follow.
         let source = `Lint.Rule Tests`.`diagnostic message format Tests`.declaration(
             message: "[try_optional][API-ERR-001]: description"
         )
@@ -205,7 +188,6 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.`Edge Case` {
 
     @Test
     func `a NON-static message property is NOT matched`() {
-        // The Python's MESSAGE_DECL requires `static let message`.
         let source = """
             struct Demo {
               let message = "no format here"
@@ -239,8 +221,6 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.`Edge Case` {
 
     @Test
     func `a non-literal initializer is out of the mechanical check's scope`() {
-        // The Python's regex anchors on `= "`; a computed initializer never
-        // matches and is skipped, not flagged.
         let source = """
             enum Demo {
               static let message = Demo.compose()
@@ -253,8 +233,6 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.`Edge Case` {
 
     @Test
     func `a chain that STARTS with a literal is checked against its leading literals`() {
-        // The Python captures the leading literal chain and checks it even
-        // when a non-literal tail follows; a bad prefix is still a finding.
         let source = """
             enum Demo {
               static let message = "no format here " + Demo.tail
@@ -284,15 +262,10 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.`Edge Case` {
     }
 }
 
-// The Python's detection scope is `Sources/**/Lint.Rule.*.*.swift` — the
-// rule.codes' linter-rule authoring sites only. Controlled in both
-// directions.
 extension `Lint.Rule Tests`.`diagnostic message format Tests`.Unit {
     private static let malformed = `Lint.Rule Tests`.`diagnostic message format Tests`.declaration(
         message: "no format here"
     )
-
-    // MARK: - Negative controls (out of scope → must NOT fire)
 
     @Test
     func `an ordinary source file is NOT in scope`() {
@@ -311,8 +284,6 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.Unit {
 
     @Test
     func `the namespace placeholder file is NOT in scope`() {
-        // `Lint.Rule.<Module>.swift` (three dotted segments) carries the
-        // namespace declaration, not a rule body.
         let findings = `Lint.Rule Tests`.`diagnostic message format Tests`.findings(
             in: Self.malformed,
             file: "Sources/Rules/Lint.Rule.Demo.swift"
@@ -344,12 +315,8 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests`.Unit {
         #expect(findings.isEmpty)
     }
 
-    // MARK: - Positive controls (in scope → must STILL fire)
-
     @Test
     func `a rule file with MORE than four dotted segments is in scope`() {
-        // `Lint.Rule.Demo.Example.Fix.swift` — companion files match the
-        // Python's glob too.
         let findings = `Lint.Rule Tests`.`diagnostic message format Tests`.findings(
             in: Self.malformed,
             file: "Sources/Rules/Lint.Rule.Demo.Example.Fix.swift"

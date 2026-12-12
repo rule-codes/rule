@@ -45,8 +45,6 @@ extension `Lint.Rule Tests`.`dead case per platform Tests`.Unit {
 
     @Test
     func `posix windows enum inside a public extension is flagged`() {
-        // Regression guard: a member of a `public extension` is public
-        // API without carrying the keyword itself.
         let source = """
             public extension Foo {
                 enum RawEncoding {
@@ -98,8 +96,6 @@ extension `Lint.Rule Tests`.`dead case per platform Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // MARK: - #21 defect 4: subset (not exact-set-equality) matching
-
     @Test
     func `platform pair plus an extra non-platform case still fires`() {
         let source = """
@@ -136,8 +132,6 @@ extension `Lint.Rule Tests`.`dead case per platform Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`dead case per platform Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // MARK: - #21 defect 5: member-position `#if` was invisible
 
     @Test
     func `platform case guarded by member-position if os is flagged`() {

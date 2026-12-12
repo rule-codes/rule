@@ -1,7 +1,6 @@
 public import Rule
 
 extension Rule.Shader {
-    /// A generated file, with what it holds and what it should hold.
     public struct Generated: Sendable {
         // swift-linter:disable:next raw concept
         // REASON: a path inside the repository as Git lists it, written with / on every platform; looked at File.Path.

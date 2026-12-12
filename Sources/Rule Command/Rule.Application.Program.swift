@@ -2,8 +2,6 @@ public import Command
 public import Rule
 
 extension Rule.Application {
-    /// `rule`: the one program for what rule.codes and rule.law run. What is about the code fleet sits under
-    /// `rule codes`: `rule codes compose`, `rule codes lint`, `rule codes ci -- package validate`.
     public enum Program: Sendable, Command::Command.`Protocol` {
         case codes(Rule::Rule.Application.CLI)
     }

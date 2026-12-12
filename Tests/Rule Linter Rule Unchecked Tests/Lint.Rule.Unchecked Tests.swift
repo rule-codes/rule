@@ -28,8 +28,6 @@ extension `Lint.Rule Tests`.`unchecked call site Tests` {
         return Lint.Rule.`unchecked call site`.observe(parsed, .warning).findings
     }
 
-    /// Findings against a run whose brand pre-pass stamped `types`
-    /// (#19 smaller item 1: the `Lint.Brand.owned` whole-run self-suppression).
     static func findings(
         in source: Swift::String,
         types: Swift::Set<Swift::String>
@@ -167,8 +165,6 @@ extension `Lint.Rule Tests`.`unchecked call site Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // MARK: - #19 smaller item 2: LabeledExprSyntax also matches tuple labels
-
     @Test
     func `__unchecked as a tuple element label is NOT flagged`() {
         let source = "let t = (__unchecked: value)"
@@ -183,8 +179,6 @@ extension `Lint.Rule Tests`.`unchecked call site Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 
-    // MARK: - #19 smaller item 1: Lint.Brand.owned whole-run self-suppression
-
     @Test
     func `Cardinal brand-owner run self-suppresses`() {
         let findings = `Lint.Rule Tests`.`unchecked call site Tests`.findings(
@@ -193,8 +187,6 @@ extension `Lint.Rule Tests`.`unchecked call site Tests`.`Edge Case` {
         )
         #expect(findings.isEmpty)
     }
-
-    // MARK: - #38: the [CONV-001] extension-init bottom-out reserve
 
     @Test
     func `__unchecked in an extension init constructing its own type is NOT flagged`() {
@@ -222,8 +214,6 @@ extension `Lint.Rule Tests`.`unchecked call site Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // Near-miss: an extension init that bottoms out into a DIFFERENT type is
-    // an ordinary consumer bypass, not that type's own boundary.
     @Test
     func `__unchecked constructing a sibling type in an extension init is still flagged`() {
         let source = """
@@ -237,7 +227,6 @@ extension `Lint.Rule Tests`.`unchecked call site Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 
-    // A closure inside the type's own extension still builds the type's own value.
     @Test
     func `__unchecked inside a closure nested in an extension init is the type's own construction`() {
         let source = """
@@ -251,7 +240,6 @@ extension `Lint.Rule Tests`.`unchecked call site Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // A factory function in the type's own extension builds the type's own value.
     @Test
     func `__unchecked in an extension function is the type's own construction`() {
         let source = """

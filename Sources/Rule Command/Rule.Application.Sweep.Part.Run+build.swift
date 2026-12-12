@@ -5,17 +5,12 @@ import Rule
 import Rule_Composition
 
 extension Rule.Application.Sweep.Part.Run {
-    /// What the build gave: whether every repository left in it was built, the seconds it took, and its builds.
     struct Built {
         var complete: Swift.Bool
         var seconds: Swift.Int
         var rounds: Swift.Int
     }
 
-    /// `rule codes compose --build` builds the part; when the whole part does not build, it builds each repository
-    /// alone, layer by layer, and names every repository that does not build, with those that depend on it. A
-    /// repository whose tests do not compile stays without them. The composition it leaves in `composed` is the one
-    /// that built. The build ends at the part's deadline.
     mutating func build(fleet: Swift.String, logs: Swift.String) async throws(Rule::Rule.Error) -> Built {
         let started = Swift.ContinuousClock.now
         var arguments: [Swift.String] = []

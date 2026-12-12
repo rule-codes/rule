@@ -1,7 +1,6 @@
 internal import SwiftSyntax
 
 extension Manifest.Facts {
-    /// Walks one file's declarations and records what `Manifest.Facts` reads.
     internal struct Walker {
         var empty = true
         var declarations: [Manifest.Facts.Declaration] = []
@@ -140,7 +139,6 @@ private func manifestUnescaped(_ text: Swift::String) -> Swift::String {
     text.filter { $0 != "`" }
 }
 
-/// The components of a written type, without generic arguments or backticks: `Foo<T>.Bar` gives `Foo` and `Bar`.
 internal func manifestTypePath(_ written: Swift::String) -> [Swift::String] {
     var depth = 0
     var stripped = ""

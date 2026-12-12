@@ -1,7 +1,6 @@
 import Lint
 internal import SwiftSyntax
 
-/// The expressions a statement returns, not counting those of closures and functions nested in it.
 internal final class ConcurrencyReturnCollector: SyntaxVisitor {
     var expressions: [ExprSyntax] = []
 

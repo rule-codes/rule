@@ -4,16 +4,11 @@ internal import Linter_Rule_Scope
 internal import SwiftParser
 internal import Synchronization
 
-/// The facts of every source file of a package on disk, read once per package root: its manifest's graph, and for
-/// each target that is not a test target the files of its folder, by their path relative to the root.
 package struct ManifestPackageSources: Sendable {
     package let graph: Manifest.Graph
-    /// The files each target that is not a test target owns, sorted, relative to the root.
     package let files: [Swift::String: [Swift::String]]
     package let facts: [Swift::String: Manifest.Facts]
-    /// The target that owns each file: of two targets whose folders hold it, the one with the deeper folder.
     private let owners: [Swift::String: Swift::String]
-    /// Every file of a target that is not a test target, sorted, once.
     package let paths: [Swift::String]
 
     private init(graph: Manifest.Graph, files: [Swift::String: [Swift::String]], facts: [Swift::String: Manifest.Facts]) {
@@ -36,8 +31,6 @@ package struct ManifestPackageSources: Sendable {
 extension ManifestPackageSources {
     private static let cache = Mutex<[Swift::String: ManifestPackageSources]>([:])
 
-    /// The sources of the package `source` is in, when the package is on disk. A run over `.` names its files
-    /// `./Sources/…`; then the package is the working directory.
     package static func of(_ source: borrowing Lint.Source.Parsed) -> Self? {
         if let root = Lint.Scope.File.root(of: source) { return of(root: root) }
         let file = Swift::String(source.file.name.path.map { $0 == "\\" ? "/" : $0 })
@@ -71,19 +64,16 @@ extension ManifestPackageSources {
         return sources
     }
 
-    /// The graph of the manifest at `root`, read without the package's sources: for a checkout of a dependency.
     package static func graph(root: Swift::String) -> Manifest.Graph? {
         if let hit = cache.withLock({ $0[root] }) { return hit.graph }
         return Lint.Scope.File.text(at: root + "/Package.swift").map { Manifest.Graph(tree: Parser.parse(source: $0)) }
     }
 
-    /// The path of `source` relative to its package root, written with `/` and without `.` components.
     package static func relative(_ source: borrowing Lint.Source.Parsed) -> Swift::String {
         source.path.underlying.split(separator: "/", omittingEmptySubsequences: true).filter { $0 != "." }
             .joined(separator: "/")
     }
 
-    /// The target whose folder holds `path`, relative to the root.
     package func target(containing path: Swift::String) -> Manifest.Graph.Target? {
         owners[path].flatMap(graph.target(named:))
     }

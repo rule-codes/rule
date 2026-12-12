@@ -28,9 +28,10 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             Lint.Syntax.collect(ExtensionDeclSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
-                guard extensionExtendsUInt8DotASCII(node.extendedType)
-                    || (extensionIsOnUInt8(node.extendedType)
-                        && memberBlockDeclaresAsciiNamespaceMember(node.memberBlock))
+                guard
+                    extensionExtendsUInt8DotASCII(node.extendedType)
+                        || (extensionIsOnUInt8(node.extendedType)
+                            && memberBlockDeclaresAsciiNamespaceMember(node.memberBlock))
                 else { return nil }
                 return source.record(
                     at: node.extensionKeyword,

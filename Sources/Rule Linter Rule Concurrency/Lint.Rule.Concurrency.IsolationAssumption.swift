@@ -2,9 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// `assumeIsolated` and `@preconcurrency import` carry a reason (rule-codes/issues#15). Both turn compile-time
-    /// isolation into a promise: `assumeIsolated` crashes when the promise is wrong, and `@preconcurrency import`
-    /// silences Sendable diagnostics for everything from the module. Tests are not checked.
     public static let `isolation assumption` = Lint.Rule(
         id: "isolation assumption",
         default: .warning,

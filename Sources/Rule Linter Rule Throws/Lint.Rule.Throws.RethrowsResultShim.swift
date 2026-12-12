@@ -100,7 +100,6 @@ internal final class ThrowsRethrowsResultShimVisitor: SyntaxVisitor {
         return nil
     }
 
-    /// Only a typed-throws context has a typed error for the shim to keep.
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         guard let name = calledMemberName(node.calledExpression) else { return .visitChildren }
         guard rethrowsMethodNames.contains(name) else { return .visitChildren }

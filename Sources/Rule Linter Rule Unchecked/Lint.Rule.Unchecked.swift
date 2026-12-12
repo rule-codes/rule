@@ -133,8 +133,6 @@ internal func uncheckedIsExtensionInitBottomOut(
     return uncheckedCalleeNames(owner, in: call.calledExpression)
 }
 
-/// A constructor or static factory: a type name, `.init`, `Self`, `X.Y`, or `Foo.make(...)`. `buffer.take(__unchecked:)`
-/// on an instance is a method whose label merely reads the same, not the brand's bypass.
 internal func uncheckedIsConstruction(_ callee: ExprSyntax) -> Swift::Bool {
     if let specialized = callee.as(GenericSpecializationExprSyntax.self) {
         return uncheckedIsConstruction(specialized.expression)
@@ -151,8 +149,6 @@ internal func uncheckedIsConstruction(_ callee: ExprSyntax) -> Swift::Bool {
     return true
 }
 
-/// `static let zero = Self(__unchecked: 0)` in the type's own declaration or extension: a constant the brand
-/// defines for itself, the same bottom-out as its own initializer.
 internal func uncheckedIsOwnConstant(
     call: FunctionCallExprSyntax,
     at node: Syntax
@@ -212,8 +208,6 @@ internal func uncheckedCalleeNames(
     return false
 }
 
-/// A call that builds the enclosing type's own value, from anywhere in that type's declaration or one of its
-/// extensions: the type validates its parts itself, so the bypass is its own bottom-out.
 internal func uncheckedIsOwnConstruction(
     call: FunctionCallExprSyntax,
     at node: Syntax

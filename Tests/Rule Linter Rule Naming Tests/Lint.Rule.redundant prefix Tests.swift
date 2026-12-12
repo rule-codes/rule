@@ -63,7 +63,6 @@ extension `Lint.Rule Tests`.`redundant prefix Tests`.Unit {
 
     @Test
     func `nested extension on member type uses last component`() {
-        // `extension A.B.C { struct CFoo {} }` — enclosing = `C` → flagged.
         let source = """
             extension A.B.C {
                 struct CFoo {}
@@ -130,7 +129,6 @@ extension `Lint.Rule Tests`.`redundant prefix Tests`.`Edge Case` {
 
     @Test
     func `top-level WalkOptions outside Walk is NOT flagged`() {
-        // No enclosing namespace; CompoundType (API-NAME-001) handles this case.
         let source = "struct WalkOptions {}"
         let findings = `Lint.Rule Tests`.`redundant prefix Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -149,8 +147,6 @@ extension `Lint.Rule Tests`.`redundant prefix Tests`.`Edge Case` {
 
     @Test
     func `prefix-substring without uppercase boundary is NOT flagged`() {
-        // `Foobar` starts with `Foo` but `bar` is lowercase — no compound
-        // boundary, so this is a single-word name `Foobar`, not redundant.
         let source = """
             enum Foo {
                 struct Foobar {}
@@ -162,7 +158,6 @@ extension `Lint.Rule Tests`.`redundant prefix Tests`.`Edge Case` {
 
     @Test
     func `same-name nested type Foo inside Foo is NOT flagged`() {
-        // Exact match; no suffix; not a compound.
         let source = """
             enum Foo {
                 struct Foo {}
@@ -187,9 +182,6 @@ extension `Lint.Rule Tests`.`redundant prefix Tests`.`Edge Case` {
 
     @Test
     func `sugar-typed extension (array) has no enclosing name - NOT flagged`() {
-        // `extension [Byte] { struct View {} }` — the extended type is an
-        // ArrayTypeSyntax, which has no nested-name component, so `View`
-        // must not be treated as redundant against an empty enclosing name.
         let source = """
             extension [Byte] {
                 struct View {}
@@ -212,7 +204,6 @@ extension `Lint.Rule Tests`.`redundant prefix Tests`.`Edge Case` {
 
     @Test
     func `triple nesting with redundancy at middle level is flagged`() {
-        // `enum File { enum FileSystem { struct X {} } }` — FileSystem flagged.
         let source = """
             enum File {
                 enum FileSystem {

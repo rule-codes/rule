@@ -96,9 +96,6 @@ extension `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.Unit {
             }
             """
         let findings = `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.findings(in: source)
-        // The `try` is inside the inner Result init's closure (nested), our
-        // visitor skips into nested closures so the inner `try` belongs to
-        // the inner closure (which is not a known rethrows method on `Result`).
         #expect(findings.isEmpty)
     }
 }
@@ -130,9 +127,6 @@ extension `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.`Edge Case`
             let result = try base.map { value throws(MyError) in try transform(value) }
             """
         let findings = `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.findings(in: source)
-        // The closure carries `throws(MyError)`; stdlib `rethrows` accepts
-        // only untyped-throws closures. The call site is invoking a
-        // typed-throws rule.codes API, not stdlib rethrows.
         #expect(findings.isEmpty)
     }
 
@@ -159,12 +153,6 @@ extension `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.`Edge Case`
             }
             """
         let findings = `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.findings(in: source)
-        // A typed-only catch (`catch let error as MyError`) is not catch-all:
-        // any error that doesn't match `MyError` propagates past it uncaught.
-        // Per the #19 defect-3 ruling (coordinator adjudication, 2026-07-30),
-        // materialization requires at least one catch-all clause, so this
-        // shape does NOT materialize and the rule MUST still fire. Positive
-        // control for that ruling.
         #expect(findings.count == 1)
     }
 
@@ -182,9 +170,6 @@ extension `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.`Edge Case`
             }
             """
         let findings = `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.findings(in: source)
-        // The catch re-throws (`throw error`) so the closure DOES
-        // propagate; not the Result-materialization pattern, the rule
-        // should still fire.
         #expect(findings.count == 1)
     }
 
@@ -196,7 +181,6 @@ extension `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.`Edge Case`
             }
             """
         let findings = `Lint.Rule Tests`.`result wrapper for rethrows shim Tests`.findings(in: source)
-        // No typed error in scope: a Result shim would keep nothing.
         #expect(findings.isEmpty)
     }
 }

@@ -17,14 +17,10 @@ extension `Lint.Rule Tests` {
 }
 
 extension `Lint.Rule Tests`.`test file suffix Tests` {
-    /// A minimal suite file body: one top-level `@Suite` type.
     static let suiteSource = "@Suite struct `Fixture Tests` {}"
 
-    /// A minimal test file body with no suite: one top-level `@Test`
-    /// function.
     static let testFunctionSource = "@Test func `fixture`() {}"
 
-    /// A helper body carrying neither `@Suite` nor `@Test`.
     static let helperSource = "func makeFixture() -> Int { 0 }"
 
     static func findings(
@@ -121,9 +117,6 @@ extension `Lint.Rule Tests`.`test file suffix Tests`.`Edge Case` {
 
     @Test
     func `double-spaced Tests suffix remains nonconforming`() {
-        // #24 defect 8: `hasSuffix(" Tests")` alone also accepts a
-        // double-spaced basename, since "  Tests" itself ends in
-        // " Tests" — exactly one space must precede `Tests`.
         let findings = `Lint.Rule Tests`.`test file suffix Tests`.findings(
             source: `Lint.Rule Tests`.`test file suffix Tests`.suiteSource,
             file: "Tests/File Tests/Foo  Tests.swift"
@@ -142,10 +135,6 @@ extension `Lint.Rule Tests`.`test file suffix Tests`.`Edge Case` {
 
     @Test
     func `bare Tests basename renames to Tests Tests`() {
-        // #24 nit: a file literally named `Tests.swift` — the subject
-        // strips to empty after dropping the trailing "Tests", so the
-        // rename falls back to appending " Tests" to the (empty) base
-        // rather than producing a leading-space or empty subject.
         let findings = `Lint.Rule Tests`.`test file suffix Tests`.findings(
             source: `Lint.Rule Tests`.`test file suffix Tests`.suiteSource,
             file: "Tests/File Tests/Tests.swift"
@@ -160,10 +149,6 @@ extension `Lint.Rule Tests`.`test file suffix Tests`.`Edge Case` {
 
     @Test
     func `relative path segment does not defeat scanning via the dot-prefix exemption`() {
-        // The hidden-component guard is deliberately also true for a `..`
-        // segment (dot-prefixed) — documented behavior, not a design
-        // change here. A literal hidden directory (e.g. `.build`) is the
-        // exemption's actual target.
         let findings = `Lint.Rule Tests`.`test file suffix Tests`.findings(
             source: `Lint.Rule Tests`.`test file suffix Tests`.suiteSource,
             file: "Tests/.build/FooTests.swift"
@@ -221,8 +206,6 @@ extension `Lint.Rule Tests`.`test file suffix Tests`.Integration {
 
     @Test
     func `self-firing control catches this suite under the legacy joined name`() {
-        // This very file's own source, under the legacy joined basename,
-        // must fire; under its actual conforming basename it must not.
         let path = #filePath
         let conformingName = path.split(separator: "/").last.map(Swift::String.init) ?? ""
         #expect(conformingName.hasSuffix(" Tests.swift"))

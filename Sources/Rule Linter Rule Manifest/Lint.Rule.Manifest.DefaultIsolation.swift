@@ -2,11 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// No default MainActor isolation in a library target (rule-codes/issues#14). `.defaultIsolation(MainActor.self)`
-    /// makes every declaration of the target `@MainActor`, which pins every consumer of a library to the main actor. A
-    /// test target may set it, to check that the library is usable from a main-actor-by-default client; an executable
-    /// target has no consumers, so it may set it too. A setting held in a variable is a finding when a library target
-    /// or a loop over the package's targets uses that variable.
     public static let `default isolation` = Lint.Rule(
         id: "default isolation",
         default: .warning,
@@ -86,8 +81,6 @@ internal final class ManifestDefaultIsolationVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// The setting reaches a library target: it is written in one, in a loop over every target, or in a variable
-    /// that one of those uses.
     func reachesLibrary(_ setting: FunctionCallExprSyntax) -> Swift::Bool {
         var current = setting.parent
         while let candidate = current {
@@ -111,7 +104,6 @@ internal final class ManifestDefaultIsolationVisitor: SyntaxVisitor {
         return true
     }
 
-    /// The loop's `where` clause keeps only test or executable targets.
     private static func excludesLibraries(_ loop: ForStmtSyntax) -> Swift::Bool {
         guard let clause = loop.whereClause?.condition.trimmedDescription else { return false }
         let positive = !clause.contains("!") && !clause.contains("!=")

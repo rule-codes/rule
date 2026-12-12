@@ -8,9 +8,6 @@ import Text
 @testable import Rule_Linter_Rule_Try
 
 extension `Lint.Rule Tests` {
-    /// A site the author has judged lawful, such as an untyped callee whose failure is handled rather than rethrown,
-    /// is suppressed with a reason. The rule sanctions exactly that directive
-    /// (a violation, an exempt and a near-miss fixture).
     @Suite struct `try optional suppression Tests` {
         static let rule = Lint.Rule.`try optional`
 

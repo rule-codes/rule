@@ -89,11 +89,6 @@ extension `Lint.Rule Tests`.`test function naming Tests`.Unit {
 
     @Test
     func `single-word backticked Test func is permitted`() {
-        // Backtick-escape exemption (added 2026-05-15): single-word
-        // backticked names like `\`comparison\`` satisfy the rule's intent
-        // (descriptive, not CamelCase) even without a space. The author
-        // opted into the backtick form, which signals declarative naming
-        // even for single-concept tests.
         let source = """
             @Test
             func `comparison`() {}
@@ -114,12 +109,6 @@ extension `Lint.Rule Tests`.`test function naming Tests`.Unit {
 
     @Test
     func `plain single-word lowercase Test func is permitted (no backticks needed)`() {
-        // The rule's actual anti-pattern is CamelCase (legacy XCTest), not
-        // "lacks backticks". A plain single-word identifier like `comparison`
-        // is a valid Swift name — backticks add no value because the identifier
-        // has no whitespace/special-char/keyword conflict. Refined 2026-05-15:
-        // rule fires ONLY on CamelCase (internal uppercase letters); plain
-        // non-CamelCase single-word identifiers pass.
         let source = """
             @Test
             func comparison() {}
@@ -130,8 +119,6 @@ extension `Lint.Rule Tests`.`test function naming Tests`.Unit {
 
     @Test
     func `plain Test func with all-lowercase compound (no internal uppercase) is permitted`() {
-        // `equality` — single-word lowercase, no internal uppercase, no
-        // backticks. Identifier is clean Swift; backticks would add no value.
         let source = """
             @Test
             func equality() {}

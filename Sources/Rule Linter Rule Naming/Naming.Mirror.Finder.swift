@@ -1,7 +1,6 @@
 internal import SwiftSyntax
 
 extension Naming.Mirror {
-    /// The declarations that use a C declaration of their own name.
     internal final class Finder: SyntaxVisitor {
         var spans: [Range<AbsolutePosition>] = []
 

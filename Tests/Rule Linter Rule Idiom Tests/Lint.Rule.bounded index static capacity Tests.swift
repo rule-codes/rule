@@ -73,10 +73,6 @@ extension `Lint.Rule Tests`.`bounded index static capacity Tests`.Unit {
         #expect(findings.count == 1)
     }
 
-    // #24 defect 11 test gap: the ClassDeclSyntax and EnumDeclSyntax
-    // visitors carried the same bookkeeping as struct/actor but had no
-    // fixture reaching them.
-
     @Test
     func `Int subscript on value-generic class is flagged`() {
         let source = """
@@ -137,8 +133,6 @@ extension `Lint.Rule Tests`.`bounded index static capacity Tests`.`Edge Case` {
 
     @Test
     func `Int subscript in extension out of per-file scope is NOT flagged`() {
-        // Extension's bound visibility is opaque per-file (no `<let N>`
-        // in the extension syntax). Rule conservatively skips.
         let source = """
             extension Buffer {
                 subscript(i: Int) -> Element { fatalError() }
@@ -158,7 +152,6 @@ extension `Lint.Rule Tests`.`bounded index static capacity Tests`.`Edge Case` {
             }
             """
         let findings = `Lint.Rule Tests`.`bounded index static capacity Tests`.findings(in: source)
-        // Two raw-Int subscripts flagged; the bounded one not.
         #expect(findings.count == 2)
     }
 }

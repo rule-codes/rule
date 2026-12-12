@@ -3,7 +3,6 @@ internal import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// A public signature holding a concept with an owner as a raw string.
     public static let `raw concept` = Lint.Rule(
         id: "raw concept",
         default: .warning,

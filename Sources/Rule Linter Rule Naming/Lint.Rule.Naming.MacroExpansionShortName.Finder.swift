@@ -22,8 +22,6 @@ internal final class NamingMacroExpansionShortNameFinder: SyntaxVisitor {
     }
 }
 
-/// Whether a literal is text for a person, not generated source: it is thrown, passed as a `message:`, or passed
-/// to a call named for a message, a diagnostic or an error (`MacroExpansionErrorMessage("@View requires …")`).
 private func namingMacroExpansionShortNameIsMessage(_ node: StringLiteralExprSyntax) -> Swift::Bool {
     var current = Syntax(node).parent
     while let candidate = current, !candidate.is(CodeBlockItemSyntax.self) {
@@ -60,9 +58,6 @@ private func namingMacroExpansionShortNameGeneratedSource(
     return source
 }
 
-/// The text a string segment stands for: `\n`, `\t`, `\r`, `\0`, `\\`, `\"`, `\'` and
-/// `\u{…}` are decoded, so `"\n"` reads as a line break, not as a key path to `n`. A raw
-/// literal's escapes carry its `#` delimiter.
 private func namingMacroExpansionShortNameUnescaped(
     _ text: Swift::String,
     delimiter: Swift::String

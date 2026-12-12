@@ -30,10 +30,6 @@ extension `Lint.Rule Tests`.`stdlib forwarder outside sli Tests` {
 extension `Lint.Rule Tests`.`stdlib forwarder outside sli Tests`.Unit {
     @Test
     func `disfavored init taking a qualified Swift Array of UInt8 in primary module is flagged`() {
-        // The house convention module-qualifies stdlib collections
-        // (`Swift.Array<UInt8>`); the type-mention detector must descend
-        // into a `MemberTypeSyntax`'s generic-argument clause, not just an
-        // `IdentifierTypeSyntax`'s.
         let source = """
             extension Array where Element == UInt8 {
                 @_disfavoredOverload
@@ -141,11 +137,6 @@ extension `Lint.Rule Tests`.`stdlib forwarder outside sli Tests`.`Edge Case` {
     func
         `disfavored Array UInt8 in SLI module is NOT flagged with an earlier Sources path segment`()
     {
-        // Regression guard: the host-target anchor must be the LAST `Sources`
-        // path component. A checkout root that happens to contain an earlier
-        // `Sources` segment (e.g. `/Users/dev/Sources/checkout/Sources/Foo
-        // Standard Library Integration/Bar.swift`) must not have that earlier
-        // segment steal the anchor and misresolve the host target name.
         let source = """
             extension Array where Element == UInt8 {
                 @_disfavoredOverload
@@ -194,9 +185,6 @@ extension `Lint.Rule Tests`.`stdlib forwarder outside sli Tests`.`Edge Case` {
 
     @Test
     func `extension on rule type Byte Input with disfavored UInt8 init is NOT flagged`() {
-        // [API-BYTE-007] scope: only extensions on STDLIB types belong in SLI.
-        // Extensions on rule.codes types (ArraySlice<Byte> here) that take UInt8 as
-        // a stdlib-bridge convenience legitimately live in the primary module.
         let source = """
             extension ArraySlice<Byte> {
                 @_disfavoredOverload
@@ -261,7 +249,6 @@ extension `Lint.Rule Tests`.`stdlib forwarder outside sli Tests`.`Edge Case` {
 
     @Test
     func `top-level disfavored UInt8 function is NOT flagged`() {
-        // Not inside an extension at all — rule scope is extensions only.
         let source = """
             @_disfavoredOverload
             public func bar(_ value: UInt8) {}
@@ -295,8 +282,6 @@ extension `Lint.Rule Tests`.`stdlib forwarder outside sli Tests`.Integration {
 
     @Test
     func `mixed primary and SLI fixtures separate independently`() {
-        // Each `findings(...)` call is independent — this test confirms the
-        // module-detection logic doesn't leak between calls.
         let primarySource = """
             extension Array where Element == UInt8 {
                 @_disfavoredOverload
@@ -317,7 +302,6 @@ extension `Lint.Rule Tests`.`stdlib forwarder outside sli Tests`.Integration {
 
     @Test
     func `mixed rule and stdlib extensions in same file fire selectively`() {
-        // [API-BYTE-007] scope discrimination: only the stdlib-type extension fires.
         let source = """
             extension ArraySlice<Byte> {
                 @_disfavoredOverload

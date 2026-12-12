@@ -2,11 +2,6 @@ internal import SwiftParser
 internal import SwiftSyntax
 
 extension Rule.Source.Measurement {
-    /// This measurement without the `AvoidRetroactiveConformances` findings the fleet admits (rule-codes/rule#61): a
-    /// retroactive conformance of a type to a protocol `P` is admitted when the same extension also conforms the type
-    /// to a protocol the measured package declares and that refines `P`, directly or through other protocols of the
-    /// package. html-render's `extension String: WHATWG.HTML.View, @retroactive Renderer.Document.View` is such a case.
-    /// `text` reads a file of the package by the path the measurement names it by; a file it cannot read admits nothing.
     package func admittingRetroactiveRefinements(text: (Swift.String) -> Swift.String?) -> Self {
         guard case .findings(let findings) = verdict,
             findings.contains(where: { $0.diagnostic.identifier == "AvoidRetroactiveConformances" })
@@ -52,7 +47,6 @@ extension Rule.Source.Measurement {
     }
 }
 
-/// The protocols a package declares, by their dotted path, each with the protocols it inherits as written.
 private final class SourceRetroactiveProtocols: SyntaxVisitor {
     var inherited: [Swift.String: [Swift.String]] = [:]
     private var scope: [Swift.String] = []
@@ -86,7 +80,6 @@ private final class SourceRetroactiveProtocols: SyntaxVisitor {
         return .skipChildren
     }
 
-    /// The package's protocol `name` names, matched by its whole path or by the path's trailing components.
     private func declared(_ name: Swift.String) -> Swift.String? {
         if inherited[name] != nil { return name }
         return inherited.keys.sorted().first { $0.hasSuffix("." + name) || name.hasSuffix("." + $0) }
@@ -96,7 +89,6 @@ private final class SourceRetroactiveProtocols: SyntaxVisitor {
         one == other || one.hasSuffix("." + other) || other.hasSuffix("." + one)
     }
 
-    /// Whether the package's protocol `name` refines `target`, directly or through the package's other protocols.
     private func refines(_ name: Swift.String, _ target: Swift.String, seen: inout Swift.Set<Swift.String>) -> Swift.Bool {
         guard let path = declared(name), seen.insert(path).inserted else { return false }
         for parent in inherited[path] ?? [] {
@@ -105,8 +97,6 @@ private final class SourceRetroactiveProtocols: SyntaxVisitor {
         return false
     }
 
-    /// Whether every retroactive conformance of `found` is refined by one of its own conformances to a protocol the
-    /// package declares.
     func admits(_ found: (retroactive: [Swift.String], own: [Swift.String])) -> Swift.Bool {
         !found.retroactive.isEmpty
             && found.retroactive.allSatisfy { target in
@@ -118,7 +108,6 @@ private final class SourceRetroactiveProtocols: SyntaxVisitor {
     }
 }
 
-/// The extension that spans `line`, its retroactive conformances and its other ones, each as written.
 private final class SourceRetroactiveExtension: SyntaxVisitor {
     let converter: SourceLocationConverter
     let line: Swift.Int

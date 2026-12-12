@@ -2,9 +2,6 @@ internal import JSON
 import Rule
 
 extension Rule.Source.Application {
-    /// The `superfluous_disable_command` findings in SwiftLint's JSON report `output`, by path relative to `prefix`:
-    /// the line of each directive and the rule SwiftLint names in it, the text between the reason's first two quotes.
-    /// A report that does not parse gives none.
     static func superfluousDisables(
         in output: Swift.String,
         prefix: Swift.String
@@ -37,9 +34,6 @@ extension Rule.Source.Application {
         return found
     }
 
-    /// `text` without the rules `disables` names in the SwiftLint directives on those lines. A directive left with no
-    /// rule goes whole: a comment on a line of its own with the `// REASON:` lines that follow it, a trailing comment
-    /// from its `//`. A region's `swiftlint:disable` takes the first `swiftlint:enable` of that rule after it along.
     static func withoutSuperfluousDisables(
         _ text: Swift.String,
         _ disables: [(line: Swift.Int, rule: Swift.String)]
@@ -86,14 +80,10 @@ extension Rule.Source.Application {
     }
 
     private enum Directive {
-        /// The line with the rule taken out of the directive.
         case kept(Swift.String)
-        /// The directive named no other rule: the line without it, or `nil` when the comment was the whole line;
-        /// `region` when it was a plain `disable`.
         case gone(Swift.String?, region: Swift.Bool)
     }
 
-    /// `line` without `rule` in its `command` directive; `nil` when the line has no such directive naming it.
     private static func directive(_ line: Swift.String, without rule: Swift.String, command: Swift.String) -> Directive? {
         guard let comment = line.firstRange(of: "//"), let start = line[comment.upperBound...].firstRange(of: command)
         else { return nil }

@@ -2,10 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// A generic type is unchecked-Sendable only where its parameters are Sendable (rule-codes/issues#19). A wrapper
-    /// that declares `@unchecked Sendable` with no condition on a type parameter it stores lets any wrapped value cross
-    /// threads; so does one that stores `any P` of a package protocol that does not refine `Sendable`. An extension is
-    /// checked against the type's declaration in the same file.
     public static let `unconditional unchecked sendable` = Lint.Rule(
         id: "unconditional unchecked sendable",
         default: .warning,
@@ -167,7 +163,6 @@ internal final class ConcurrencyUnconditionalUncheckedSendableVisitor: SyntaxVis
         type.tokens(viewMode: .sourceAccurate).contains { $0.text == "Sendable" }
     }
 
-    /// The types of the stored instance properties of a block, and of its enum cases' associated values.
     private static func storedTypes(_ block: MemberBlockSyntax) -> [TypeSyntax] {
         block.members.flatMap { member -> [TypeSyntax] in
             if let cases = member.decl.as(EnumCaseDeclSyntax.self) {

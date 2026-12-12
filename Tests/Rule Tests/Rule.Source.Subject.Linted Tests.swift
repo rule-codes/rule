@@ -57,7 +57,6 @@ func `the linted paths leave out generated files and the directories swift-linte
     )
 }
 
-/// The typed outcome of swift-linter for one rule that found nothing in `files`.
 private func outcome(files: [Swift.String], rule: Swift.String) throws -> Lint.Run.Outcome {
     let ruleID = Lint.Rule.ID(rule)
     let paths = try files.map { try File.Path($0) }

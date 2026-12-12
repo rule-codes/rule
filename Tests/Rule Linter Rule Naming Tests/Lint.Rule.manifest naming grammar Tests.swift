@@ -26,9 +26,6 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests` {
 }
 
 extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
-    // Positive control — the known real instance class: the pre-split
-    // rule-application head declared concatenated
-    // `RuleArchitecture*` target names (#65's cited fixture pair).
     @Test
     func `concatenated target name is flagged`() {
         let source = """
@@ -87,7 +84,6 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
         )
     }
 
-    // Negative controls — current correct spellings.
     @Test
     func `spaced names and kebab slug are permitted`() {
         let source = """
@@ -112,7 +108,6 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
 
     @Test
     func `single word lowercase executable name is permitted`() {
-        // The issue's named negative control: the executable `rule`.
         let source = """
             let package = Package(
               name: "rule",
@@ -129,8 +124,6 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
 extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
     @Test
     func `third party dependency names are not policed`() {
-        // `.product(name:package:)` and `.package(url:)` name what the
-        // upstream owner declared; the rule must stay silent on them.
         let source = """
             let package = Package(
               name: "swift-example",
@@ -153,9 +146,6 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
 
     @Test
     func `substantive path difference is silent residue`() {
-        // The settled `Tests/Support` convention: the segment differs from
-        // the target name in substance, not spacing — out of the
-        // correspondence predicate's reach, deliberately silent.
         let source = """
             let package = Package(
               name: "swift-memory",
@@ -215,7 +205,6 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 
-    // Near-miss — spaced overall, one word still concatenated.
     @Test
     func `spaced name with one concatenated word still fires`() {
         let source = """
@@ -245,12 +234,6 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // ── .systemLibrary factory (C-shim naming ruling, #65 principal
-    //    ruling 2026-08-10: system-library targets take the same spaced
-    //    grammar as every other target). ──
-
-    // Positive control for the amended factory set: a concatenated
-    // compound systemLibrary name fires exactly like a .target name.
     @Test
     func `concatenated system library name is flagged`() {
         let source = """
@@ -266,7 +249,6 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
         #expect(findings.first?.message.contains("CImageMagickShim") == true)
     }
 
-    // The ruled shape is silent.
     @Test
     func `spaced system library name is permitted`() {
         let source = """
@@ -281,11 +263,6 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // Near-miss, recorded owner boundary: a single lowercase word
-    // (`imagemagick`, the live fleet instance) is silent HERE by the
-    // grammar's own single-word rule (the `rule` executable
-    // precedent); the `* Shims` shape half of the ruling is the
-    // validator family's predicate (R2a), not this rule's.
     @Test
     func `single lowercase system library name is silent residue owned by the validator`() {
         let source = """
@@ -300,8 +277,6 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // The path-correspondence predicate covers .systemLibrary too (it
-    // carries `path:` like any target factory).
     @Test
     func `concatenated path segment under a spaced system library is flagged`() {
         let source = """

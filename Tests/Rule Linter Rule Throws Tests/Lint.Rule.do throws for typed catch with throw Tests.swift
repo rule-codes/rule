@@ -129,12 +129,6 @@ extension `Lint.Rule Tests`.`do throws for typed catch with throw Tests`.`Edge C
     func
         `do with throw and try only inside a nested closure is flagged - mutual exclusion with DoCatchTyped`()
     {
-        // Regression guard for the DoCatchTyped/DoCatchTypedThrow mutual-
-        // exclusion contract: a `try` inside a nested closure is not at
-        // the `do` body's own effect scope, so this `do` has (at its own
-        // scope) a `throw` and no `try` — `do throws for typed catch with
-        // throw` should fire exactly once, and `do throws for typed
-        // catch` (the sibling rule) should stay silent on the same site.
         let source = """
             func f() {
                 do {
@@ -164,9 +158,6 @@ extension `Lint.Rule Tests`.`do throws for typed catch with throw Tests`.`Edge C
 
     @Test
     func `throw alongside try optional IS flagged - try optional does not propagate`() {
-        // `try?` does not propagate, so its presence should not suppress this
-        // rule in favor of `DoCatchTyped` — the bare `throw` here is the only
-        // thing needing a typed do-catch.
         let source = """
             func f() {
                 do {
@@ -213,8 +204,6 @@ extension `Lint.Rule Tests`.`do throws for typed catch with throw Tests`.`Edge C
             }
             """
         let findings = `Lint.Rule Tests`.`do throws for typed catch with throw Tests`.findings(in: source)
-        // Outer do has no direct throw; inner do has throw but already typed.
-        // Neither should be flagged.
         #expect(findings.isEmpty)
     }
 }

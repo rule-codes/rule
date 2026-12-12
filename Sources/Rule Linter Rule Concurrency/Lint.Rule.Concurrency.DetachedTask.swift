@@ -2,8 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// No detached tasks outside tests (rule-codes/issues#12). `Task.detached` drops the caller's priority, task-local
-    /// values and isolation, and nothing awaits or cancels it unless its handle is kept.
     public static let `detached task` = Lint.Rule(
         id: "detached task",
         default: .warning,
@@ -63,7 +61,6 @@ internal final class ConcurrencyDetachedTaskVisitor: SyntaxVisitor {
     }
 }
 
-/// `Task`, `Swift.Task` or `Task<Success, Failure>` as an expression.
 internal func concurrencyIsTaskType(_ expression: ExprSyntax) -> Swift::Bool {
     if let reference = expression.as(DeclReferenceExprSyntax.self) { return reference.baseName.text == "Task" }
     if let generic = expression.as(GenericSpecializationExprSyntax.self) { return concurrencyIsTaskType(generic.expression) }

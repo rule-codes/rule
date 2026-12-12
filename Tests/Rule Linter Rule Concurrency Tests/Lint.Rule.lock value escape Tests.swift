@@ -8,7 +8,6 @@ import Testing
 enum `Lint.Rule Tests` {}
 
 extension `Lint.Rule Tests` {
-    /// Observes `source` with the index a linter run builds for it.
     static func findings(
         _ rule: Lint.Rule,
         _ source: Swift::String,

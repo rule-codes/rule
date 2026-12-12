@@ -5,10 +5,6 @@ import Standard_Library_Extensions
 public import Text
 
 extension Rule.Rename {
-    /// One use of an old name, as a compiler's warning places it: the file, the line and the column (both from 1,
-    /// the column in UTF-8 bytes), the old name and the new one as `renamed:` spells them. A site that is a
-    /// ``rewrite`` holds in `new` the text that replaces the whole use, with `$0`, `$1` … for the arguments the
-    /// use is written with.
     public struct Site: Sendable, Hashable {
         public let path: File.Path
         public let line: Text.Line.Number
@@ -36,14 +32,6 @@ extension Rule.Rename {
 }
 
 extension Rule.Rename.Site {
-    /// The sites a build's output names, each once, in the order they first appear.
-    ///
-    /// A line counts when it is `<path>:<line>:<column>: warning: '<old>' is deprecated: renamed to '<new>'`
-    /// (a forwarder marked `deprecated, renamed:`), `... error: '<old>' has been renamed to '<new>'` (one marked
-    /// `unavailable`), or `... warning: '<old>' is deprecated: rewrite: <text>` (one marked
-    /// `deprecated, message: "rewrite: <text>"`, for a use whose arguments change), with or without the
-    /// terminal's colours and a diagnostic group after it. Each counts as a warning or as an error, and with
-    /// "replaced by" in place of "renamed to".
     public static func all(in output: Swift.String) -> [Self] {
         var seen: Swift.Set<Self> = []
         var sites: [Self] = []
@@ -54,8 +42,6 @@ extension Rule.Rename.Site {
         return sites
     }
 
-    /// A build that treats warnings as errors reports a deprecated use as an error, and the compiler says
-    /// "replaced by" where the new name is a path (`push.back(_:)`).
     private static let severities = [": warning: '", ": error: '"]
 
     private static let phrases = [
@@ -96,7 +82,6 @@ extension Rule.Rename.Site {
         self.init(path: path, line: number, column: column, old: old, new: Swift.String(text), rewrite: true)
     }
 
-    /// The file, line and column of `place`, the parts of `<path>:<line>:<column>` split at each `:`.
     private static func place(
         _ place: [Swift.Substring]
     ) -> (File.Path, Text.Line.Number, Text.Line.Column)? {
@@ -112,7 +97,6 @@ extension Rule.Rename.Site {
         return (path, Text.Line.Number(number), Text.Line.Column(_unchecked: Cardinal(column)))
     }
 
-    /// The line without the terminal's colour sequences (`ESC [ … m`).
     private static func plain(_ line: Swift.String) -> Swift.String {
         guard line.contains("\u{1B}") else { return line }
         var result = ""

@@ -2,28 +2,11 @@ public import JSON
 public import Rule
 
 extension Rule.Sweep.Harness {
-    /// What the harness decides for one repository a part tests: kept, discarded or unchanged, with why. A change
-    /// is kept when every lint was measured, the public interface stayed as it was, the part built and tested it
-    /// (green, or excepted on this platform), no rule's count rose and the count of findings fell; a rename need
-    /// not lower the count.
     public struct Verdict: Swift.Sendable, Swift.Equatable {
-        /// `kept`, `discarded` or `unchanged`.
         public let verdict: Swift.String
-        /// Why, in words.
         public let reason: Swift.String
-        /// The rules whose count rose, by `"<tool> <rule>"`.
         public let rose: [Swift.String]
 
-        /// - Parameters:
-        ///   - tool: `fix`, `rename` or `retire`.
-        ///   - before: The lint of the checkout at its head.
-        ///   - after: The lint after the tool's change; `before` when nothing changed.
-        ///   - changed: Whether the tool changed a file.
-        ///   - refused: Whether a retire was refused, because other repositories use this one and the uses of the
-        ///     whole fleet were not given.
-        ///   - interface: What the API digester said (`Rule.Sweep.Harness.interface`), or empty when it did not run.
-        ///   - state: The part's state for the repository: green, red, excepted, notbuilt or notrun.
-        ///   - detail: The part's detail for it.
         public init(
             tool: Swift.String,
             before: Rule.Sweep.Lint,
@@ -62,12 +45,8 @@ extension Rule.Sweep.Harness {
 }
 
 extension Rule.Sweep.Harness.Verdict {
-    /// Whether the change is kept.
     public var kept: Swift.Bool { verdict == "kept" }
 
-    /// The line the harness writes for the repository, in the shape the harness's record and census read: the
-    /// counts after are those of the change when it is kept, else those before; `tried` is the count the change
-    /// reached.
     public func line(
         name: Swift.String,
         sha: Swift.String,

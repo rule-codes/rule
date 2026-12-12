@@ -4,7 +4,6 @@ import Testing
 
 @testable import Rule_CI_Canon
 
-// This suite owns the generator's argument grammar and rendering seam.
 enum `Rule.CI.Command.Gitignore Tests` {}
 
 extension `Rule.CI.Command.Gitignore Tests` {

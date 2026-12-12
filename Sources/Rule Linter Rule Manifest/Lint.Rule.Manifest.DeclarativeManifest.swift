@@ -2,14 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// A manifest reads as a declaration: its package is written out, never computed.
-    ///
-    /// SwiftPM's declarative manifest parser (swiftlang/swift-package-manager#9933) reads `Package.swift` without
-    /// running it, and rule.codes' manifest rules read it the same way. Both take literal `Package(...)` arguments,
-    /// `let` constants, `package.<property>.append(...)` or `+=` at top level and `#if`; a closure, a `var`, a loop or
-    /// other control flow makes the manifest a program they cannot read. The canonical settings tail is the one loop
-    /// rule.codes sanctions (#249). Names are string literals: an `extension Target.Dependency` or
-    /// `extension String` that stands in for them is reported by name (Coen, 6 Nov).
     public static let `declarative manifest` = Lint.Rule(
         id: "declarative manifest",
         default: .warning,
@@ -80,7 +72,6 @@ internal final class ManifestDeclarativeVisitor: SyntaxVisitor {
         super.init(viewMode: .sourceAccurate)
     }
 
-    /// Judges each top-level statement, and walks what it may hold for closures.
     func inspect(_ statements: CodeBlockItemListSyntax) {
         for statement in statements {
             let item = statement.item
@@ -135,7 +126,6 @@ internal final class ManifestDeclarativeVisitor: SyntaxVisitor {
     }
 }
 
-/// Whether `loop` is the canonical settings tail's `for target in package.targets`.
 private func manifestDeclarativeIsSettingsTail(_ loop: ForStmtSyntax) -> Swift::Bool {
     guard let sequence = loop.sequence.as(MemberAccessExprSyntax.self),
         let base = sequence.base?.as(DeclReferenceExprSyntax.self)
@@ -143,7 +133,6 @@ private func manifestDeclarativeIsSettingsTail(_ loop: ForStmtSyntax) -> Swift::
     return base.baseName.text == "package" && sequence.declName.baseName.text == "targets"
 }
 
-/// Whether `expression` is `package.<property>.append(...)` or `package.<property> += ...`.
 private func manifestDeclarativeIsPackageAppend(_ expression: ExprSyntax) -> Swift::Bool {
     if let call = expression.as(FunctionCallExprSyntax.self),
         let member = call.calledExpression.as(MemberAccessExprSyntax.self),
@@ -173,7 +162,6 @@ private func manifestDeclarativeIsPackageProperty(_ expression: ExprSyntax?) -> 
     return base.baseName.text == "package"
 }
 
-/// What a top-level statement the parser cannot read is, in words.
 private func manifestDeclarativeKind(_ item: CodeBlockItemSyntax.Item) -> Swift::String {
     if item.is(ForStmtSyntax.self) || item.is(WhileStmtSyntax.self) || item.is(RepeatStmtSyntax.self) {
         return "a loop other than the settings tail"

@@ -1,11 +1,8 @@
 internal import SwiftSyntax
 
-/// Finds a heavy trait asked of a package dependency: `.package(…, traits: ["AsyncHTTPClient"])` or
-/// `.trait(name: "SQLite")`, whose name, in lower case and without punctuation, names a heavy package.
 internal final class ProductHeavyTraitVisitor: SyntaxVisitor {
     var found: [(position: AbsolutePosition, trait: Swift::String, package: Swift::String)] = []
 
-    /// The heavy names a trait may carry, lowercased and without punctuation.
     static let heavy: Swift::Set<Swift::String> = [
         "asynchttpclient", "nio", "swiftnio", "hummingbird", "grdb", "sqlite", "postgresql", "postgres",
         "postgresnio", "mysql", "redis", "vapor", "composablearchitecture",

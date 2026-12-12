@@ -1,7 +1,6 @@
 import Lint
 internal import SwiftSyntax
 
-/// The names that `.sync` is called on in a type: `queue` for `queue.sync { }` and `self.queue.sync { }`.
 internal final class ConcurrencySyncCallCollector: SyntaxVisitor {
     var bases: Swift::Set<Swift::String> = []
 

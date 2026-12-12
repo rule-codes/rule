@@ -1,9 +1,6 @@
 public import Rule
 
 extension Rule.Sweep {
-    /// What an xUnit report of `swift test --xunit-output` says of each test module: its test cases, XCTest's and
-    /// Swift Testing's, those that failed, and the seconds of its longest test case. Tests of one run overlap, so
-    /// a test case's time runs from its start to its end while others run, and times are not added.
     public struct XUnit: Swift.Sendable, Swift.Equatable {
         public var modules: [Swift.String: Module]
 
@@ -11,8 +8,6 @@ extension Rule.Sweep {
             self.modules = modules
         }
 
-        /// The modules of the reports, read in order: a test case's module is its `classname` up to its first dot,
-        /// and a `<failure` or `<error` counts against the test case before it.
         public init(reports: [Swift.String]) {
             var modules: [Swift.String: Module] = [:]
             for report in reports {
@@ -43,7 +38,6 @@ extension Rule.Sweep {
 }
 
 extension Rule.Sweep.XUnit {
-    /// One test module's test cases, failures and longest test case, in whole seconds.
     public struct Module: Swift.Sendable, Swift.Equatable {
         public var tests: Swift.Int
         public var failed: Swift.Int
@@ -59,7 +53,6 @@ extension Rule.Sweep.XUnit {
 
 extension Rule.Sweep.XUnit {
 
-    /// The value of `name="…"` in an element, or empty.
     static func attribute(_ name: Swift.String, in element: Swift.Substring) -> Swift.Substring {
         guard let range = element.firstRange(of: " \(name)=\"") else { return "" }
         let value = element[range.upperBound...]

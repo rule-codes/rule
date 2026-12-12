@@ -83,8 +83,6 @@ extension `Lint.Rule Tests`.`type transform placement Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // MARK: - #28 defect 6: protocol requirements have no body to relocate
-
     @Test
     func `toFoo requirement in a protocol is NOT flagged`() {
         let source = """
@@ -106,8 +104,6 @@ extension `Lint.Rule Tests`.`type transform placement Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`type transform placement Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // MARK: - #28 nit 5: IUO and any/some return-type leaf resolution
 
     @Test
     func `toFoo returning implicitly unwrapped optional Foo is flagged`() {
@@ -131,8 +127,6 @@ extension `Lint.Rule Tests`.`type transform placement Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 
-    // MARK: - test gap 2: the static-modifier branch was unreachable from its fixture
-
     @Test
     func `static func toFoo returning Foo is NOT flagged`() {
         let source = """
@@ -155,11 +149,6 @@ extension `Lint.Rule Tests`.`type transform placement Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // #28 test gap 4 (remaining half): no #if-shaped fixture existed
-    // anywhere in the pack. This rule visits FunctionDeclSyntax via
-    // normal recursive descent, so a #if-guarded instance method is
-    // reachable without any additional code — this fixture is the
-    // regression pin for that fact.
     @Test
     func `toFoo guarded by if os is still flagged`() {
         let source = """

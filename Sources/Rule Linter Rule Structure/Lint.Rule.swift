@@ -109,14 +109,6 @@ extension Lint.Rule {
     )
 }
 
-/// A backticked name is spelled without its backticks in a file name.
-///
-/// A file named by the type's fuller path, `Gregorian.DateTime.Error` for an
-/// `extension DateTime { struct Error }` that reaches `DateTime` through a shorter spelling,
-/// already names it; only a shorter name is a mismatch.
-///
-/// A `__`-hoisted type is filed under its public typealias's path, which this file alone can't
-/// resolve, so it isn't reported.
 private func structureFileNameNestedPathFindings(
     basename filename: Swift::String,
     source: Source.File,
@@ -144,8 +136,6 @@ private func structureFileNameNestedPathFindings(
     ]
 }
 
-/// The nested path the one type of `tree` is declared at, when the file name is not that path, and where the type is
-/// named.
 internal func structureFileNameNestedPathMismatch(
     basename filename: Swift::String,
     tree: SourceFileSyntax
@@ -519,10 +509,6 @@ private func suppressionReasonRequiredFinding(
 }
 
 extension Lint.Rule {
-    /// A name under `Sources/` or `Tests/` that Git on Windows cannot check out.
-    ///
-    /// Windows refuses a name with any of `< > : " | ? *`, a name that ends in a space or a dot, and a reserved
-    /// device name (CON, PRN, AUX, NUL, COM1–9, LPT1–9) with or without an extension, whatever its case.
     public static let `windows path name` = Lint.Rule(
         id: "windows path name",
         default: .error,
@@ -566,7 +552,6 @@ extension Lint.Rule {
     )
 }
 
-/// Why Windows refuses a component of `path` under `Sources/` or `Tests/`, or `nil` when it refuses none.
 internal func windowsPathNameRefusal(_ path: Swift::String) -> Swift::String? {
     let components = path.split(separator: "/", omittingEmptySubsequences: true)
     guard let root = components.firstIndex(where: { $0 == "Sources" || $0 == "Tests" }) else { return nil }

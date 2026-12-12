@@ -2,10 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// Actor state read before an await is not written after it (rule-codes/issues#20). An actor is reentrant: every
-    /// `await` lets another call run, so a method that reads a stored property, awaits, then writes it (or indexes
-    /// with a value it copied from it) acts on a stale read. The walk is in source order and ignores branches, so a
-    /// guard that re-checks is a false finding; a directive with a `// REASON:` covers it.
     public static let `state split across await` = Lint.Rule(
         id: "state split across await",
         default: .warning,
@@ -51,8 +47,6 @@ internal let concurrencyStateSplitMessage: Swift::String =
     + "while this one was suspended. Do the read, check and write in one synchronous step, or read the state again "
     + "after the `await`."
 
-/// Finds the functions that run on an actor: the methods of an actor of this file, and functions with an `isolated`
-/// parameter.
 internal final class ConcurrencyStateSplitVisitor: SyntaxVisitor {
     let index: Lint.Source.Index
     var positions: Swift::Set<AbsolutePosition> = []
@@ -93,7 +87,6 @@ internal final class ConcurrencyStateSplitVisitor: SyntaxVisitor {
         return attributed.specifiers.contains { $0.trimmedDescription == "isolated" }
     }
 
-    /// The name of the type or extended type whose member block holds the declaration directly.
     private static func owner(of node: Syntax) -> Swift::String? {
         guard let block = node.parent?.parent?.parent?.as(MemberBlockSyntax.self) else { return nil }
         if let actor = block.parent?.as(ActorDeclSyntax.self) { return actor.name.text }

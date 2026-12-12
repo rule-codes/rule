@@ -63,9 +63,6 @@ extension `Lint.Rule Tests`.`uint8 forwarder missing disfavored Tests`.Unit {
 
     @Test
     func `protocol extension using Self dot Element equals Byte is flagged`() {
-        // The idiomatic protocol-extension spelling of the byte-domain gate
-        // is `where Self.Element == Byte`, which yields the requirement
-        // text `Self.Element`, not bare `Element`.
         let source = """
             extension Sequence where Self.Element == Byte {
                 public func append(_ value: UInt8) {}

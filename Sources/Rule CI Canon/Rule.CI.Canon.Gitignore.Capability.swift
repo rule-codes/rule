@@ -1,8 +1,6 @@
 public import Rule
 
 extension Rule.CI.Canon.Gitignore {
-    /// The complete semantic vocabulary that may widen generated ignore
-    /// policy. New cases require a separate policy ruling.
     public enum Capability: String, CaseIterable, Sendable, Equatable {
         case benchmark = "benchmark baseline"
         case snapshot = "snapshot baseline"
@@ -15,7 +13,6 @@ extension Rule.CI.Canon.Gitignore {
 
 extension Rule.CI.Canon.Gitignore.Capability {
 
-    /// The exact admission owned by this semantic capability.
     public var admission: String {
         switch self {
         case .benchmark: "!**/.benchmarks/"
@@ -27,7 +24,6 @@ extension Rule.CI.Canon.Gitignore.Capability {
         }
     }
 
-    /// The generated block shared by every repository class.
     public static var block: String {
         "# Closed semantic capability admissions\n"
             + allCases.map(\.admission).joined(separator: "\n") + "\n"

@@ -99,6 +99,9 @@ internal let cardinalCountMinusOneMessage: Swift::String =
     + "`// REASON: <citation>` continuation."
 
 private enum CardinalCountHelpers {
+}
+
+extension CardinalCountHelpers {
 
     static func isLiteralOne(_ expr: ExprSyntax) -> Bool {
         guard let lit = expr.as(IntegerLiteralExprSyntax.self) else { return false }

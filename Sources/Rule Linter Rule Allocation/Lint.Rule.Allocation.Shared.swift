@@ -3,17 +3,12 @@ internal import Rule
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
-/// The allocation rules judge the code of every library kind (atom, standard, composition, extensions), in the `Sources` of a
-/// library target. Tools (`control`), tests, benchmarks and macro targets run at build or test time, where an
-/// allocation does not matter (Coen, 5 December 2026, on rule-codes/Issues#106; scope recorded on rule-codes/rule#44).
 internal let allocationKinds: Swift::Set<Rule::Rule.Kind> = [.atom, .standard, .composition, .extensions]
 
-/// The modules only a macro implementation imports.
 internal let allocationMacroModules: Swift::Set<Swift::String> = [
     "SwiftSyntaxMacros", "SwiftCompilerPlugin", "SwiftSyntaxMacroExpansion",
 ]
 
-/// Whether the allocation rules judge `source`, in `repository`.
 internal func allocationApplies(
     to source: borrowing Lint.Source.Parsed,
     in repository: Rule::Rule.Repository.Coordinate?
@@ -24,7 +19,6 @@ internal func allocationApplies(
     return !allocationIsMacroTarget(target, source: source)
 }
 
-/// A target is a macro target when one of its files imports a module only a macro implementation imports.
 private func allocationIsMacroTarget(_ target: Swift::String, source: borrowing Lint.Source.Parsed) -> Swift::Bool {
     let finder = AllocationMacroImportFinder(viewMode: .sourceAccurate)
     finder.walk(source.tree)
@@ -36,7 +30,6 @@ private func allocationIsMacroTarget(_ target: Swift::String, source: borrowing 
     return false
 }
 
-/// Finds an import of a macro module anywhere in a file, inside `#if` included.
 private final class AllocationMacroImportFinder: SyntaxVisitor {
     var found = false
 
@@ -49,7 +42,6 @@ private final class AllocationMacroImportFinder: SyntaxVisitor {
 }
 
 extension Lint.Rule {
-    /// An allocation rule: a note on a source shape that allocates, judged where `allocationApplies` says.
     internal static func allocation(
         id: Lint.Rule.ID,
         in repository: Rule::Rule.Repository.Coordinate?,
@@ -103,7 +95,6 @@ extension Lint.Rule {
     }
 }
 
-/// The walker each allocation rule subclasses: it records a finding at a position with the rule's message.
 internal class AllocationVisitor: SyntaxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
@@ -145,8 +136,6 @@ internal class AllocationVisitor: SyntaxVisitor {
     }
 }
 
-/// The call `base` is, when it calls a member named one of `names` (`xs.map { }`, `xs.map(\.a)`), and the member
-/// access it calls.
 internal func allocationCall(
     _ base: ExprSyntax?,
     named names: Swift::Set<Swift::String>
@@ -158,13 +147,11 @@ internal func allocationCall(
     return (call, member)
 }
 
-/// Whether a call passes a transform: one argument or a trailing closure.
 internal func allocationPassesTransform(_ call: FunctionCallExprSyntax) -> Swift::Bool {
     (call.arguments.count == 1 && call.arguments.first?.label == nil && call.trailingClosure == nil)
         || (call.arguments.isEmpty && call.trailingClosure != nil)
 }
 
-/// Whether `expression` names `Array`, `Array<T>`, `ContiguousArray` or `[T]` as a type to initialize.
 internal func allocationNamesArrayType(_ expression: ExprSyntax) -> Swift::Bool {
     if let reference = expression.as(DeclReferenceExprSyntax.self) {
         return reference.baseName.text == "Array" || reference.baseName.text == "ContiguousArray"
@@ -181,7 +168,6 @@ internal func allocationNamesArrayType(_ expression: ExprSyntax) -> Swift::Bool 
     return false
 }
 
-/// Whether an element of an array literal reads as a type: `[UInt8]`, `[Byte]`, `[Foo.Bar]`.
 private func allocationIsTypeLike(_ expression: ExprSyntax) -> Swift::Bool {
     if expression.is(TypeExprSyntax.self) { return true }
     if let reference = expression.as(DeclReferenceExprSyntax.self) {

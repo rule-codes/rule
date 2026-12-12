@@ -63,9 +63,6 @@ extension `Lint.Rule Tests`.`tagged unchecked with typed alternative Tests`.Unit
 
     @Test
     func `Tagged dot init explicit callee with _unchecked is flagged`() {
-        // `Tagged.init(_unchecked:)` parses with `declName == "init"` and
-        // `Tagged` as the *base* — a distinct spelling from the bare-call
-        // form `Tagged(_unchecked:)` covered above.
         let source = "let id = Tagged.init(_unchecked: 0)"
         let findings = `Lint.Rule Tests`.`tagged unchecked with typed alternative Tests`.findings(
             in: source
@@ -170,9 +167,6 @@ extension `Lint.Rule Tests`.`tagged unchecked with typed alternative Tests`.`Edg
 
     @Test
     func `_unchecked call example in a doc comment is NOT flagged`() {
-        // Doc-comment content is trivia, never expression nodes — the
-        // fleet's only pre-promotion mention (swift-linter
-        // Lint.Rule.Bundle.swift:45 doc example) must stay silent.
         let source = """
             /// Enable via:
             ///

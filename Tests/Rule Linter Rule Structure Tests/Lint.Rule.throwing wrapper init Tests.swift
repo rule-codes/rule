@@ -25,9 +25,6 @@ extension `Lint.Rule Tests`.`throwing wrapper init Tests` {
 extension `Lint.Rule Tests`.`throwing wrapper init Tests`.Unit {
     @Test
     func `throwing init with single let-binding try-only body is flagged`() {
-        // Regression guard: `self.x = try Base(...)` fired but the
-        // equally unvalidated `let base = try Base(raw)` did not — no
-        // stated rationale distinguished the two forwarding shapes.
         let source = """
             struct NonEmpty {
                 init(_ raw: [Int]) throws {
@@ -73,12 +70,6 @@ extension `Lint.Rule Tests`.`throwing wrapper init Tests`.`Edge Case` {
 
     @Test
     func `single-try body calling an unrelated lowercase function is NOT flagged`() {
-        // Regression guard: the predicate previously fired on ANY single
-        // `try` statement, not specifically a forward to the base type's
-        // own initializer. `try validate(x)` is a throwing helper-function
-        // call, not a construction of a base value — it is not evidence
-        // the wrapper's stricter invariant goes unvalidated (it may BE
-        // the validation).
         let source = """
             struct NonEmpty {
                 init(_ raw: [Int]) throws {
@@ -126,19 +117,11 @@ extension `Lint.Rule Tests`.`throwing wrapper init Tests`.`Edge Case` {
             }
             """
         let findings = `Lint.Rule Tests`.`throwing wrapper init Tests`.findings(in: source)
-        // Int is the LAX type; the rule's "wrapper specializes stricter
-        // invariant" premise is inverted when the enclosing type is the
-        // lax primitive and the parameter is the stricter rule.codes
-        // type. The body's overflow check IS the validation.
         #expect(findings.isEmpty)
     }
 
     @Test
     func `extension on module-qualified Swift dot Int with throwing init is admitted`() {
-        // #28 test gap 3: the MemberTypeSyntax arm of
-        // isInsideExtensionOnLaxType (`ext.extendedType.as(MemberTypeSyntax
-        // .self)`) was previously unreachable from any fixture — only the
-        // bare-identifier `Int`/`UInt` shape above was covered.
         let source = """
             extension Swift.Int {
                 public init<Tag: ~Copyable>(_ position: Tagged<Tag, Ordinal>) throws(Ordinal.Error) {
@@ -173,8 +156,6 @@ extension `Lint.Rule Tests`.`throwing wrapper init Tests`.`Edge Case` {
             }
             """
         let findings = `Lint.Rule Tests`.`throwing wrapper init Tests`.findings(in: source)
-        // Rule wrapper struct (not on the lax allowlist) — the
-        // rule's premise applies and the init should still fire.
         #expect(findings.count == 1)
     }
 

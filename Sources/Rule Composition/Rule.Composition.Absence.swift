@@ -2,15 +2,8 @@ public import Package_Manager
 public import Rule
 
 extension Rule.Composition {
-    /// A repository of the organization that a member takes from its address and that is not a member.
-    ///
-    /// Such a repository is fetched, and its own manifest names members by address while the composition has
-    /// them at a path. SwiftPM 6.4 then never ends loading the graph, so a composition holds every repository of
-    /// the organization that a member depends on.
     public struct Absence: Swift.Sendable, Swift.Equatable {
-        /// The repository's name.
         public var name: Swift.String
-        /// The members that name it, in the order of their names.
         public var users: [Package.Name]
 
         public init(name: Swift.String, users: [Package.Name]) {
@@ -21,7 +14,6 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition.Member {
-    /// The repositories of the organization this member takes from their address: their names in lower case.
     public func remotes(in organization: Swift.String) -> Swift.Set<Swift.String> {
         var names: Swift.Set<Swift.String> = []
         for dependency in manifest.dependencies {
@@ -33,15 +25,12 @@ extension Rule.Composition.Member {
 }
 
 extension Rule.Composition {
-    /// The repositories of the organization that a member takes from their address and that are not members, in
-    /// the order of their names.
     public static func absences(among members: [Member], organization: Swift.String) -> [Absence] {
         var remotes: [Package.Name: Swift.Set<Swift.String>] = [:]
         for member in members { remotes[member.name] = member.remotes(in: organization) }
         return absences(of: remotes)
     }
 
-    /// The names that a member takes from their address and that no member has, given each member's names.
     public static func absences(of remotes: [Package.Name: Swift.Set<Swift.String>]) -> [Absence] {
         let present = Swift.Set(remotes.keys.map { "\($0)" })
         var users: [Swift.String: [Package.Name]] = [:]
@@ -55,9 +44,6 @@ extension Rule.Composition {
         }
     }
 
-    /// The repositories of the organization that a text names by address, `…/<organization>/<name>` with or
-    /// without `.git`, before the quote that ends the address: their names in lower case. The text is a manifest,
-    /// or one address in quotes.
     public static func repositories(of organization: Swift.String, namedIn text: Swift.String) -> Swift.Set<Swift.String> {
         let marker = Swift.Array("/\(organization.lowercased())/".utf8)
         let bytes = Swift.Array(text.lowercased().utf8)

@@ -5,9 +5,9 @@ import Testing
 @testable import Rule_Sweep
 
 @Suite struct `Rule.Sweep.Harness Tests` {
-    /// A measured lint with `forwarder` warnings and one note of the swift-linter.
     static func lint(forwarders: Int, bare: Int = 0, measured: Bool = true) throws -> Rule.Sweep.Lint {
-        let findings = Array(repeating: #"{"severity": "warning", "rule": {"token": "forwarder"}}"#, count: forwarders)
+        let findings =
+            Array(repeating: #"{"severity": "warning", "rule": {"token": "forwarder"}}"#, count: forwarders)
             + Array(repeating: #"{"severity": "error", "rule": {"token": "bare"}}"#, count: bare)
             + [#"{"severity": "note", "rule": {"token": "prose"}}"#]
         let other = measured ? #"{"state": "clean"}"# : #"{"state": "unmeasured", "reasons": []}"#

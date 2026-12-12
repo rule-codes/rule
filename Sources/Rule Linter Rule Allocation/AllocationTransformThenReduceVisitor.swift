@@ -84,7 +84,6 @@ private final class AllocationTransformThenReduceVisitor: AllocationVisitor {
     }
 }
 
-/// Whether a chain of calls and member accesses passes through `.lazy`: `xs.lazy.filter { }.map { }`.
 private func allocationIsLazy(_ expression: ExprSyntax?) -> Swift::Bool {
     var current = expression
     while let node = current {

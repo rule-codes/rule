@@ -2,12 +2,10 @@ import File_System
 public import Rule
 
 extension Rule.Repository.Policy {
-    /// Repository paths whose symbolic-link targets do not exist.
     public enum Symlink {}
 }
 
 extension Rule.Repository.Policy.Symlink {
-    /// Broken symbolic links beneath `root`, in repository-relative order.
     public static func findings(at root: Swift.String) throws(Error) -> [Finding] {
         guard let initial = Rule.Repository.Policy.names(at: root) else {
             throw .unreadableRoot(root)

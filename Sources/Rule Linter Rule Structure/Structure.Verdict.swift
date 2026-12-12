@@ -178,7 +178,6 @@ private func structureExtensionFileNamingFindings(
     }
 }
 
-/// What the name of a file that holds only `extensions` is, against what they extend.
 extension Structure {
     internal enum Verdict: Equatable {
         case lawful
@@ -190,10 +189,6 @@ extension Structure {
     }
 }
 
-/// A `__`-hoisted base is filed under the path of its public typealias, which this file alone can't resolve: its
-/// file is held only to the shape of the name, `<any base>+<Conformance>` or `<any base> where …`, and the name of a
-/// file of its members is not judged. rule-codes/hash-table's `Hash.Indexed+Buffer.Protocol.swift` holds
-/// `extension __HashIndexed: Buffer.Protocol` and is lawful.
 internal func structureExtensionFileNamingVerdict(
     basename: Swift::String,
     extensions: [ExtensionDeclSyntax]
@@ -336,8 +331,6 @@ private func structureExtensionFileNamingIsConversionOwned(
     return false
 }
 
-/// `where Self: ~Copyable & ~Escapable` and the like only lift default
-/// constraints; they discriminate nothing, so they don't name a file.
 private func structureExtensionFileNamingIsSuppressionOnly(
     _ clause: GenericWhereClauseSyntax
 ) -> Swift::Bool {

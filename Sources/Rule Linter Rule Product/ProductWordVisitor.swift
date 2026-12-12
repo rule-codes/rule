@@ -1,7 +1,5 @@
 internal import SwiftSyntax
 
-/// Finds `Text("…")`, `Label("…", …)` and `Button("…", …)`, also written `SwiftUI.Text`, and the title modifiers
-/// `.navigationTitle("…")` and `.help("…")`, whose first, unlabelled argument is a string literal with letters in it.
 internal final class ProductWordVisitor: SyntaxVisitor {
     static let modifiers: Swift::Set<Swift::String> = ["navigationTitle", "help"]
 

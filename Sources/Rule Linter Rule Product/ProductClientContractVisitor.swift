@@ -1,6 +1,5 @@
 internal import SwiftSyntax
 
-/// Finds what may not cross a client contract in the protocol nested in each `@Interface` struct named for a client.
 internal final class ProductClientContractVisitor: SyntaxVisitor {
     var findings: [(position: AbsolutePosition, message: Swift::String)] = []
 

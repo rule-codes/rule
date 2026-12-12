@@ -100,10 +100,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.Unit {
         #expect(findings.count == 1)
     }
 
-    // #28 test gap 3: subscript, nested class/enum/actor, nested
-    // protocol, actor body, and static multi-binding/`class var` were
-    // all reachable branches with no fixture reaching them.
-
     @Test
     func `subscript in type body is flagged`() {
         let source = """
@@ -315,12 +311,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // Exemption shape: [RULE-EXEMPT-4] (@resultBuilder). Types marked
-    // `@resultBuilder` carry static methods dictated by Swift's
-    // `@resultBuilder` informal protocol contract per SE-0289. Forcing
-    // extraction yields empty-body + extension-with-only-witnesses for
-    // zero semantic gain.
-
     @Test
     func `@resultBuilder enum with buildBlock is exempt per RULE-EXEMPT-4`() {
         let source = """
@@ -336,9 +326,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
 
     @Test
     func `nested @resultBuilder struct is exempt per RULE-EXEMPT-4`() {
-        // The nested-type's @resultBuilder attribute is checked at the
-        // parent's checkMembers walk; the nested type is exempt even
-        // though it's a nested type-decl, which the rule normally flags.
         let source = """
             struct Outer {
                 var x: Int
@@ -364,11 +351,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 
-    // Exemption shape: [RULE-EXEMPT-4] broadened to extension-pattern
-    // attribute. swift-testing's `@Suite` legitimately holds nested
-    // `@Suite` substructures per [SWIFT-TEST-002]; the attribute IS the
-    // spec, mirroring the @resultBuilder rationale.
-
     @Test
     func `@Suite struct holding nested @Suite struct is exempt per RULE-EXEMPT-4`() {
         let source = """
@@ -384,9 +366,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
 
     @Test
     func `nested @Suite struct inside non-@Suite parent is exempt per RULE-EXEMPT-4`() {
-        // Mirrors the existing @resultBuilder nested-type test. The
-        // nested @Suite is recognized at the parent's checkMembers walk
-        // and skipped without firing the nested-type-in-body branch.
         let source = """
             struct Outer {
                 var x: Int
@@ -400,9 +379,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
 
     @Test
     func `non-@Suite nested type inside non-@Suite parent is still flagged`() {
-        // Negative case: the @Suite recognition is narrow — a plain
-        // nested struct inside a plain parent still fires (no spurious
-        // @Suite exemption from the broadened helper).
         let source = """
             struct Outer {
                 var x: Int
@@ -412,10 +388,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`minimal type body Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // Exemption shape: [RULE-EXEMPT-4] broadened to every attached
-    // macro (2026-09-16). A macro-expanded body is shaped by the macro's
-    // contract; the members the macro reads must sit in the body.
 
     @Test
     func `@Table struct with a computed column is exempt as macro-generated`() {
@@ -496,12 +468,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 
-    // Exemption shape: [RULE-EXEMPT-5] (Protocol-sentinel). The
-    // rule.codes hoisted-protocol pattern per [API-IMPL-009] /
-    // [PKG-NAME-001] places a `typealias Protocol = _FooProtocol`
-    // inside the type body intentionally; extraction yields empty-body
-    // + extension-with-one-typealias for zero semantic gain.
-
     @Test
     func `typealias Protocol in type body is exempt per RULE-EXEMPT-5`() {
         let source = """
@@ -526,8 +492,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
 
     @Test
     func `typealias with other name in type body is still flagged`() {
-        // Negative case — the sentinel exemption is name-narrow, not a
-        // typealias-blanket exemption.
         let source = """
             enum Carrier {
                 typealias Underlying = SomeOtherType
@@ -536,18 +500,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`minimal type body Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // Exemption shape: [RULE-EXEMPT-7] (syntax-visitor-subclass). A
-    // `final class XVisitor: SyntaxVisitor` (or `SyntaxAnyVisitor` /
-    // `SyntaxRewriter`) subclass has its member shape dictated by the
-    // base class's open `override func visit(_:)` / `visitPost` hooks —
-    // the overrides are protocol-shaped members per the SwiftSyntax
-    // visitor contract. Moving them to an extension yields
-    // stored-properties + extension-of-overrides for zero semantic gain
-    // (extraction measured semantic-zero across ~336 findings). The
-    // carve-out keys on inheritance, not on the type name. Helper:
-    // `structureExtendsSyntaxVisitor` in
-    // `Lint.Rule.Structure.Shared.swift`.
 
     @Test
     func `SyntaxVisitor subclass with visit overrides is exempt per RULE-EXEMPT-7`() {
@@ -580,7 +532,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
 
     @Test
     func `SyntaxAnyVisitor subclass is exempt per RULE-EXEMPT-7`() {
-        // Covers the third visitor-family base recognized by the helper.
         let source = """
             final class AnyVisitor: SyntaxAnyVisitor {
                 var log: [String] = []
@@ -595,9 +546,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
 
     @Test
     func `qualified SwiftSyntax dot SyntaxVisitor subclass is exempt per RULE-EXEMPT-7`() {
-        // Exercises the MemberTypeSyntax path of the inheritance walk:
-        // the leaf-name resolution must recognize `SwiftSyntax.SyntaxVisitor`
-        // the same as the bare `SyntaxVisitor` form.
         let source = """
             final class QualifiedVisitor: SwiftSyntax.SyntaxVisitor {
                 override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
@@ -611,9 +559,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
 
     @Test
     func `non-visitor class with a method is still flagged`() {
-        // Negative case — the carve-out keys on visitor-family inheritance,
-        // NOT on the `Visitor` name or the presence of a `visit` method. A
-        // class inheriting a non-visitor base still fires on its body method.
         let source = """
             final class FakeVisitor: NSObject {
                 var x: Int = 0
@@ -623,10 +568,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`minimal type body Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // #28 defect 2: no `#if`-shaped fixture existed anywhere in the
-    // pack, which is exactly why a hand-rolled member enumeration could
-    // silently drop `#if`-guarded members.
 
     @Test
     func `method guarded by if os is still flagged`() {
@@ -640,9 +581,6 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`minimal type body Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // #28 defect 7.4: the qualified `@Testing.Suite` spelling must be
-    // recognized too, matching `Shared.swift`'s handling.
 
     @Test
     func `qualified Testing dot Suite struct is exempt per RULE-EXEMPT-4`() {

@@ -4,14 +4,6 @@ public import Rule
 import struct Swift.String
 
 extension Rule.CI.Validation {
-    /// A rule identifier — `CI-105`, `GH-IGNORE-001`, `skill-frontmatter`.
-    ///
-    /// A typed identifier rather than a bare `String` because it is the
-    /// join key across four separate surfaces: the TSV finding's second
-    /// column, the fixture-corpus directory name, `validators-manifest.yaml`,
-    /// and the aggregation regex in `validate-base.yml`. Those four
-    /// spellings drifted apart repeatedly while the identifier was a
-    /// string; the manifest exists because of it.
     public struct Code: Sendable, Hashable, Comparable, RawRepresentable,
         ExpressibleByStringLiteral, CustomStringConvertible
     {

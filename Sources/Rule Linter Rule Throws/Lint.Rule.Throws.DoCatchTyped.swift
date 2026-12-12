@@ -101,8 +101,6 @@ internal final class ThrowsDoCatchTypedVisitor: SyntaxVisitor {
         super.init(viewMode: .sourceAccurate)
     }
 
-    /// A catch that matches by pattern already names its types, and a catch that never reads
-    /// `error` loses nothing to the erasure; neither is reported.
     override func visit(_ node: DoStmtSyntax) -> SyntaxVisitorContinueKind {
         guard throwsDoCatchIsReported(node, typed: typed) else { return .visitChildren }
         let location = converter.location(for: node.doKeyword.positionAfterSkippingLeadingTrivia)
@@ -123,7 +121,6 @@ internal final class ThrowsDoCatchTypedVisitor: SyntaxVisitor {
     }
 }
 
-/// Whether `node` is a bare `do` whose catch reads an erased `error`.
 internal func throwsDoCatchIsReported(_ node: DoStmtSyntax, typed: Swift::Set<Swift::String>) -> Swift::Bool {
     if node.throwsClause != nil { return false }
     guard !node.catchClauses.isEmpty else { return false }
@@ -151,8 +148,6 @@ private final class ThrowsDoCatchErrorReader: SyntaxVisitor {
     }
 }
 
-/// The names of the functions and initializers the file declares with a typed `throws(E)`: a `do` that calls one of
-/// them has an `E` to name, so its rethrow is not excused.
 internal func throwsTypedFunctionNames(in tree: SourceFileSyntax) -> Swift::Set<Swift::String> {
     final class Collector: SyntaxVisitor {
         var names: Swift::Set<Swift::String> = []
@@ -170,10 +165,6 @@ internal func throwsTypedFunctionNames(in tree: SourceFileSyntax) -> Swift::Set<
     return collector.names
 }
 
-/// `do { try call() } catch { throw .wrapped(error) }` inside a function declared `throws(E)`: the failure of an
-/// untyped callee is rethrown as the caller's typed error, which `do throws(E)` cannot spell because the callee has no
-/// `E`. One catch-all whose body is a single `throw`, a typed enclosing declaration, and no callee of the `do` that the
-/// file declares typed.
 internal func throwsIsTypedRethrow(_ node: DoStmtSyntax, typed: Swift::Set<Swift::String>) -> Swift::Bool {
     guard node.catchClauses.count == 1, let clause = node.catchClauses.first,
         clause.body.statements.count == 1,
@@ -187,8 +178,6 @@ internal func throwsIsTypedRethrow(_ node: DoStmtSyntax, typed: Swift::Set<Swift
     return !callees.names.contains { typed.contains($0) } && !callees.own.contains { $0 != own && typed.contains($0) }
 }
 
-/// The name of the function that directly encloses `node`: a wrapper named like the API it wraps (`func run()` around
-/// `try app.run()`) declares that name itself, which says nothing about the callee's error type.
 private func throwsEnclosingFunctionName(of node: Syntax) -> Swift::String? {
     var current = node.parent
     while let candidate = current {
@@ -200,7 +189,6 @@ private func throwsEnclosingFunctionName(of node: Syntax) -> Swift::String? {
     return nil
 }
 
-/// The throws clause of the declaration or closure that directly encloses `node`.
 internal func throwsEnclosingThrowsClause(of node: Syntax) -> ThrowsClauseSyntax? {
     var current = node.parent
     while let candidate = current {
@@ -219,8 +207,6 @@ internal func throwsEnclosingThrowsClause(of node: Syntax) -> ThrowsClauseSyntax
     return nil
 }
 
-/// The names of the functions called in a `do` body: the last component of each call. `own` holds those called on
-/// a receiver other than `self`, which may be another type's function of the enclosing function's own name.
 private final class ThrowsDoCatchCalleeFinder: SyntaxVisitor {
     var names: Swift::Set<Swift::String> = []
     var own: Swift::Set<Swift::String> = []

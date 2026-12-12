@@ -9,9 +9,6 @@ import Rule_Repository_Policy
 import struct Swift.String
 
 extension Rule.CI {
-    /// `rule ci` — the typed continuous-integration passthrough. The
-    /// family owns its own argument grammar (`execute(_:)`); the router
-    /// forwards the bare tokens.
     public struct Command: Sendable, Command::Command.`Protocol` {
         public var arguments: [Swift.String]
 
@@ -59,8 +56,6 @@ extension Rule.CI.Command {
         }
     }
 
-    /// Validates the package at `--root` of `--repository`; its README family comes from the repository's row in
-    /// rule.codes' inventory, fetched or read from `--inventory`.
     private static func packageValidate(_ arguments: [Swift.String]) async {
         let root = value("--root", in: arguments)
         guard let repository = GitHub::GitHub.Repository.Slug(value("--repository", in: arguments)), !root.isEmpty else {
@@ -153,7 +148,6 @@ extension Rule.CI.Command {
         if refused { terminate(1) }
     }
 
-    /// Prints each README finding, and says whether there were any.
     private static func readmeFindings(
         repository: GitHub::GitHub.Repository.Slug,
         root: Swift.String,

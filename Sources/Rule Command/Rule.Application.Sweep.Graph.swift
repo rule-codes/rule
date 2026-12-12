@@ -8,7 +8,6 @@ public import Rule
 import Rule_Composition
 
 extension Rule.Application.Sweep {
-    /// `rule codes sweep graph`: the graph of the fetched fleet.
     public struct Graph: Sendable, Command::Command.`Protocol` {
         public var fleet: Swift.String
         public var heads: Swift.String
@@ -74,7 +73,6 @@ extension Rule.Application.Sweep.Graph {
         }
     }
 
-    /// The nodes of every checkout in `fleet` that has a `Package.swift`.
     static func nodes(
         fleet: Swift.String,
         heads: [Swift.String: Swift.String],
@@ -111,8 +109,6 @@ extension Rule.Application.Sweep.Graph {
         }
     }
 
-    /// One checkout's node, its class, platforms and Embedded target from `row`; its dependencies are every
-    /// repository of the organization its manifests name.
     static func node(
         _ name: Swift.String,
         in fleet: Swift.String,
@@ -137,7 +133,6 @@ extension Rule.Application.Sweep.Graph {
         )
     }
 
-    /// The names in a directory.
     static func entries(of directory: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {
         let path = try Rule.Application.Compose.path(directory)
         do throws(File.Directory.Contents.Error) {
@@ -147,7 +142,6 @@ extension Rule.Application.Sweep.Graph {
         }
     }
 
-    /// The Swift files under a checkout's `Sources` and `Tests`.
     static func swiftFiles(in root: Swift.String) throws(Rule::Rule.Error) -> Swift.Int {
         var count = 0
         for directory in ["Sources", "Tests"] {

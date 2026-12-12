@@ -6,8 +6,6 @@ import YAML
 import YAML_YAML
 
 extension Rule.CI.Workflow.YAML {
-    /// Parses a YAML workflow document using `rule-codes/yaml-org-yaml` and resolves plain scalars
-    /// under YAML 1.1 rules via `Rule.CI.Workflow.YAML.Resolver`.
     public struct Parser {
         private let events: [YAML.Serialization.Event]
         private var index: Int = 0
@@ -20,7 +18,6 @@ extension Rule.CI.Workflow.YAML {
 }
 
 extension Rule.CI.Workflow.YAML.Parser {
-    /// Parse a single YAML document into a resolved `Node`.
     public static func parse(_ text: String) throws(Rule.CI.Workflow.YAML.Error) -> Rule.CI.Workflow.YAML.Node {
         let normalized = text.replacing("\r\n", with: "\n").replacing("\r", with: "\n")
         let stream: YAML.Serialization.Stream
@@ -38,8 +35,10 @@ extension Rule.CI.Workflow.YAML.Parser {
             switch event {
             case .streamStart, .documentStart:
                 index += 1
+
             case .documentEnd, .streamEnd:
                 return .null
+
             default:
                 return try node()
             }
@@ -119,6 +118,7 @@ extension Rule.CI.Workflow.YAML.Parser {
             .tabIndentation(let mark),
             .unsupported(_, let mark):
             .unsupported(line: Int(mark.location.line.underlying), construct: "\(error)")
+
         case .inputLimit, .eventLimit, .depthLimit, .scalarLimit:
             .unsupported(line: 1, construct: "\(error)")
         }

@@ -41,8 +41,6 @@ extension `Lint.Rule Tests` {
             #expect(findings.isEmpty)
         }
 
-        /// The findings of `nested package` on the leaf `census-server` of the repository `census`, with `checkouts`
-        /// written as manifests beside the repository, by identity.
         func findings(checkouts: [Swift::String: Swift::String]) throws -> [Diagnostic.Record] {
             let leaf = """
                 let package = Package(

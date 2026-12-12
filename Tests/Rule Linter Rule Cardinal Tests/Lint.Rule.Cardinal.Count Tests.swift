@@ -148,8 +148,6 @@ extension `Lint.Rule Tests`.`count minus one Tests`.Unit {
 
     @Test
     func `Bare count - 1 (non-member-access) is NOT flagged`() {
-        // Pre-narrowing the rule walked tokens for any identifier `count`;
-        // post-narrowing only `<expr>.count` member-access form fires.
         let findings = `Lint.Rule Tests`.`count minus one Tests`.findings(in: "let n = count - 1")
         #expect(findings.isEmpty)
     }
@@ -177,10 +175,6 @@ extension `Lint.Rule Tests`.`count minus one Tests`.Unit {
 
     @Test
     func `grid-rows-count-dot-height - 1 (count unrelated to the subtraction) is NOT flagged`() {
-        // Boundary guard: `.count` appears somewhere in the left operand,
-        // but the `- 1` applies to `.height`, not `.count` — the deep
-        // search must not fire on any `.count` mention anywhere in the
-        // subtree.
         let findings = `Lint.Rule Tests`.`count minus one Tests`.findings(
             in: "let n = grid[rows.count].height - 1"
         )
@@ -226,12 +220,6 @@ extension `Lint.Rule Tests`.`count minus one Tests`.`Edge Case` {
     }
 }
 
-// Count-vs-count comparison false positive — ruled
-// an earlier ruling item 1(b). Predicate 2
-// (algebraic flip) targets an INDEX compared against a count; when both
-// sides are cardinalities the expression compiles unchanged under a typed
-// `Cardinal`, so [INFRA-200]'s "the typed form would not compile" test
-// does not hold.
 extension `Lint.Rule Tests`.`count minus one Tests`.Unit {
     @Test
     func `count == count + 1 assertion comparison is NOT flagged`() {
@@ -267,8 +255,6 @@ extension `Lint.Rule Tests`.`count minus one Tests`.Unit {
 }
 
 extension `Lint.Rule Tests`.`count minus one Tests`.`Edge Case` {
-    // Near-miss controls: real index arithmetic must still fire after the
-    // count-vs-count refinement.
     @Test
     func `index + 1 compared against a count is NOT flagged (lookahead guard)`() {
         let findings = `Lint.Rule Tests`.`count minus one Tests`.findings(in: "let ok = i + 1 < seq.count")
@@ -290,7 +276,6 @@ extension `Lint.Rule Tests`.`count minus one Tests`.`Edge Case` {
     }
 }
 
-// A sum of integer literals compared with a count is a total written out, not index arithmetic.
 extension `Lint.Rule Tests`.`count minus one Tests`.Unit {
     @Test(arguments: [
         "#expect(parts.count == 1 + 2 + 1)",

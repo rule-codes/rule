@@ -9,8 +9,6 @@ public import Rule
 import Rule_Rename
 
 extension Rule.Application {
-    /// `rule codes rename` — a lower package's renames, applied to the checkouts of the packages that use it.
-    /// `Rule.Rename` says what is renamed and what is refused.
     public struct Rename: Sendable, Command::Command.`Protocol` {
         public var directories: [Swift.String]
         public var logs: [Swift.String]
@@ -126,7 +124,6 @@ extension Rule.Application.Rename {
         return refused == 0 ? 0 : 1
     }
 
-    /// The Swift files Git tracks in a checkout, relative to it.
     static func tracked(in root: File.Path) throws(Rule::Rule.Error) -> [Swift.String] {
         do throws(Git.Client.Error) {
             return try Git.Client().paths(at: root).filter { $0.hasSuffix(".swift") }

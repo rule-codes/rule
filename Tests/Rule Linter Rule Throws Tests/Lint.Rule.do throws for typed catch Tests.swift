@@ -87,11 +87,6 @@ extension `Lint.Rule Tests`.`do throws for typed catch Tests`.Unit {
 
     @Test
     func `try inside a nested closure does NOT count as the do body's own try`() {
-        // Regression guard: a `try` inside a nested closure is not at the
-        // `do` body's own effect scope. Without the closure skip, this
-        // false-positives here AND `do throws for typed catch with throw`
-        // also fires (its finder correctly skips closures), producing two
-        // diagnostics on a site meant to be mutually exclusive.
         let source = """
             func f() {
                 do {
@@ -109,8 +104,6 @@ extension `Lint.Rule Tests`.`do throws for typed catch Tests`.Unit {
 extension `Lint.Rule Tests`.`do throws for typed catch Tests`.`Edge Case` {
     @Test
     func `nested do-catch tracked independently`() {
-        // Outer do has no direct `try` (the inner do scopes its own try),
-        // so the outer is not flagged. Inner is already typed.
         let source = """
             func f() {
                 do {
@@ -146,8 +139,6 @@ extension `Lint.Rule Tests`.`do throws for typed catch Tests`.`Edge Case` {
 
     @Test
     func `do with only try optional is NOT flagged`() {
-        // `try?` does not propagate out of the do body, so the do-catch does
-        // not need a typed-throws specifier on its account.
         let source = """
             func f() {
                 do {
@@ -222,7 +213,6 @@ extension `Lint.Rule Tests`.`do throws for typed catch Tests`.`Edge Case` {
     }
 }
 
-// rule-codes/rule#15: an untyped callee rethrown as the caller's typed error.
 extension `Lint.Rule Tests`.`do throws for typed catch Tests`.`Edge Case` {
     @Test
     func `an untyped callee rethrown as the caller's typed error is NOT flagged`() {

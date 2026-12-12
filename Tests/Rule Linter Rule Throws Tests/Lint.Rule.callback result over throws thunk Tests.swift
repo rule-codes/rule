@@ -120,8 +120,6 @@ extension `Lint.Rule Tests`.`callback result over throws thunk Tests`.`Edge Case
             let f: ((Result<Int, MyError>) -> Void) -> Void = { _ in }
             """
         let findings = `Lint.Rule Tests`.`callback result over throws thunk Tests`.findings(in: source)
-        // The inner closure (Result<...>) -> Void is one flag; the outer
-        // takes a closure (not Result) so no second flag.
         #expect(findings.count == 1)
     }
 
@@ -135,8 +133,6 @@ extension `Lint.Rule Tests`.`callback result over throws thunk Tests`.`Edge Case
         let findings = `Lint.Rule Tests`.`callback result over throws thunk Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // MARK: - #19 smaller item 6: arity guard and container recursion
 
     @Test
     func `project-local non-generic Result type does NOT fire`() {

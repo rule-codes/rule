@@ -127,9 +127,6 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
     @Test
     func `rethrows is NOT flagged`() {
         let source = "func map<T>(_ f: () throws -> T) rethrows -> T { try f() }"
-        // The rule targets `throws` clauses only; the `rethrows` keyword is a different
-        // syntax node. The argument-position `() throws -> T` is itself a bare-throws
-        // closure type, however, which the rule DOES flag.
         let findings = `Lint.Rule Tests`.`untyped throws Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
@@ -158,8 +155,6 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 
-    // §C3 — external-protocol conformance allowlist (Testing.TestScoping.provideScope).
-
     @Test
     func `provideScope in a TestScoping conformance is NOT flagged`() {
         let source = """
@@ -173,8 +168,6 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
                 }
             }
             """
-        // Both signature-position untyped throws (outer `async throws` and the
-        // `performing` closure type) are conformance-forced → exempt.
         let findings = `Lint.Rule Tests`.`untyped throws Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
@@ -225,14 +218,9 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
                 }
             }
             """
-        // The outer `async throws` is exempt (signature); the body-local
-        // `func helper() throws` is NOT forced by the protocol → still fires.
         let findings = `Lint.Rule Tests`.`untyped throws Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // §C3 — Codable witness pair (Encodable.encode(to:), Decodable.init(from:)),
-    // added by the remediation arc per Table A #3.
 
     @Test
     func `encode(to:) in an Encodable conformance is NOT flagged`() {
@@ -243,7 +231,6 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
                 }
             }
             """
-        // Signature-position `throws` is conformance-forced by Encodable → exempt.
         let findings = `Lint.Rule Tests`.`untyped throws Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
@@ -257,17 +244,12 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
                 }
             }
             """
-        // The initializer's signature-position `throws` is conformance-forced → exempt.
         let findings = `Lint.Rule Tests`.`untyped throws Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
     @Test
     func `Codable witnesses in a bare extension are NOT flagged`() {
-        // The dominant real-world shape (e.g. swift-rfc-9110 `HTTP.Headers.swift`):
-        // the conformance is declared elsewhere; this extension only provides the
-        // witnesses and carries NO inheritance clause. Recognized by signature shape
-        // (sole `Decoder`/`Encoder` parameter), not by an enclosing conformance.
         let source = """
             extension Foo {
                 public init(from decoder: any Decoder) throws {
@@ -304,8 +286,6 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
                 }
             }
             """
-        // The signature `throws` is exempt; the body-local `func helper() throws`
-        // is not conformance-forced → still fires.
         let findings = `Lint.Rule Tests`.`untyped throws Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
@@ -327,8 +307,6 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
 
     @Test
     func `a non-witness init(from:) with a non-Decoder parameter IS flagged`() {
-        // Precision: signature-shape recognition must not over-exempt. A bare
-        // `init(from:)` whose parameter is not a `Decoder` is not a Codable witness.
         let source = """
             extension Foo {
                 public init(from text: String) throws {}
@@ -350,9 +328,6 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
     }
 }
 
-// #16 Option C ledger, Entry III.c (DECISION 2026-07-23): @Test /
-// @Suite-member declarations are exempt — a test rethrows to the runner
-// and has no API surface.
 extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
     @Test
     func `untyped throws on a Test function is NOT flagged`() {
@@ -383,8 +358,6 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
 
     @Test
     func `untyped throws in extension of same-file Suite type is NOT flagged`() {
-        // The [SWIFT-TEST-002] extension-pattern: `@Suite enum Tests {}`
-        // nested via extension, members hung on a sibling extension.
         let source = """
             extension Sockets.TCP.Listener {
                 @Suite(.serialized)
@@ -403,8 +376,6 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
 
     @Test
     func `untyped throws on a plain function is still flagged after III-c`() {
-        // Positive control: file-scope helpers (even in test files) keep
-        // firing — they have callers and can adopt typed throws.
         let source = """
             private func serverSideEcho(listener: Listener) async throws -> [UInt8] {
                 try await listener.echo()

@@ -58,9 +58,6 @@ extension `Lint.Rule Tests`.`pointer advanced by Tests`.Unit {
 }
 
 extension `Lint.Rule Tests`.`pointer advanced by Tests`.`Edge Case` {
-    /// THE range regression test: `Strideable.advanced(by:)` over a range's
-    /// `Bound` is a safe stdlib op (no `unsafe`) and MUST NOT fire. This is
-    /// the false-positive class that swift-range' 8 findings were.
     @Test
     func `Strideable advanced by without unsafe is NOT flagged`() {
         let source = """
@@ -112,8 +109,6 @@ extension `Lint.Rule Tests`.`pointer advanced by Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    /// Tests / Experiments / Examples trees legitimately exercise pointer
-    /// arithmetic against the typed SLI overloads.
     @Test
     func `unsafe advanced by under Tests path is NOT flagged`() {
         let source = """
@@ -129,7 +124,6 @@ extension `Lint.Rule Tests`.`pointer advanced by Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    /// A documented last-resort site (adjacent `// SAFETY:`) is exempt.
     @Test
     func `last-resort unsafe advanced by with SAFETY comment is NOT flagged`() {
         let source = """
@@ -143,8 +137,6 @@ extension `Lint.Rule Tests`.`pointer advanced by Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    /// A `// SAFETY:` comment followed by a doc comment before the site is
-    /// still adjacent — a doc comment is content, not a break.
     @Test
     func `last-resort unsafe advanced by with SAFETY comment then doc comment is NOT flagged`() {
         let source = """
@@ -159,8 +151,6 @@ extension `Lint.Rule Tests`.`pointer advanced by Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    /// The same site WITHOUT the justification comment DOES fire — proving the
-    /// exemption keys on the comment, not on the `unsafe` keyword alone.
     @Test
     func `last-resort unsafe advanced by without SAFETY comment IS flagged`() {
         let source = """
@@ -173,8 +163,6 @@ extension `Lint.Rule Tests`.`pointer advanced by Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 
-    /// #25 defect 9 remainder: the `// WHY:` prefix is an alternate
-    /// justification spelling to `// SAFETY:`, previously untested.
     @Test
     func `last-resort unsafe advanced by with WHY comment is NOT flagged`() {
         let source = """
@@ -188,8 +176,6 @@ extension `Lint.Rule Tests`.`pointer advanced by Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    /// #25 defect 9 remainder: the `Experiments/` path exclusion,
-    /// previously untested (only `Tests/` was covered).
     @Test
     func `unsafe advanced by under Experiments path is NOT flagged`() {
         let source = """
@@ -205,8 +191,6 @@ extension `Lint.Rule Tests`.`pointer advanced by Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    /// #25 defect 9 remainder: the `Examples/` path exclusion, previously
-    /// untested.
     @Test
     func `unsafe advanced by under Examples path is NOT flagged`() {
         let source = """

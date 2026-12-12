@@ -116,7 +116,6 @@ internal func idiomExistentialParameterUnwrapped(_ type: TypeSyntax) -> TypeSynt
     return type
 }
 
-/// An `isolated` parameter names the actor a call runs on; the language takes `any Actor` there.
 internal func idiomExistentialParameterIsIsolated(_ type: TypeSyntax) -> Bool {
     guard let attributed = type.as(AttributedTypeSyntax.self) else { return false }
     return attributed.specifiers.contains { specifier in
@@ -124,8 +123,6 @@ internal func idiomExistentialParameterIsIsolated(_ type: TypeSyntax) -> Bool {
     }
 }
 
-/// The prefixes of Apple's Objective-C framework protocols (`MTLTexture`, `CAMetalDrawable`): an existential
-/// of one is a class reference, not a box.
 internal let idiomExistentialParameterObjectiveCPrefixes: [Swift::String] = [
     "MTL", "MTK", "CA", "NS", "UI", "CK", "AV", "WK",
 ]

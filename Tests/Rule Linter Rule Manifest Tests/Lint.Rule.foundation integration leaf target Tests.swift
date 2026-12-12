@@ -35,11 +35,6 @@ extension `Lint.Rule Tests`.`foundation integration leaf target Tests` {
 extension `Lint.Rule Tests`.`foundation integration leaf target Tests`.Unit {
     @Test
     func `sanctioned shape - own leaf product, no incoming edge - is NOT flagged`() {
-        // Reference sanctioned shape: swift-structured-queries'
-        // `Structured Queries Foundation Integration` — its own
-        // `.library` product, and no other target lists it as a
-        // dependency (it may depend OUTWARD on the core target; that's
-        // fine — only incoming edges are checked).
         let source = """
             let package = Package(
               name: "swift-structured-queries",
@@ -139,8 +134,6 @@ extension `Lint.Rule Tests`.`foundation integration leaf target Tests`.Unit {
 extension `Lint.Rule Tests`.`foundation integration leaf target Tests`.Unit {
     @Test
     func `Foundation Integration target folded into a shared product is flagged`() {
-        // Condition (b) violated: not a leaf product of its own — bundled
-        // into a product alongside the core target.
         let source = """
             let package = Package(
               name: "x",
@@ -222,8 +215,6 @@ extension `Lint.Rule Tests`.`foundation integration leaf target Tests`.Unit {
 
     @Test
     func `Foundation Integration target depended on by a core target is flagged`() {
-        // Condition (c) violated: a core target depends on it, even
-        // though it IS its own leaf product.
         let source = """
             let package = Package(
               name: "x",
@@ -284,9 +275,6 @@ extension `Lint.Rule Tests`.`foundation integration leaf target Tests`.Unit {
 
     @Test
     func `incoming edge from a Test Support target is flagged`() {
-        // The doctrinal condition names "any other target" — core,
-        // Support, Test Support, or test target — not only the core
-        // target.
         let source = """
             let package = Package(
               name: "x",

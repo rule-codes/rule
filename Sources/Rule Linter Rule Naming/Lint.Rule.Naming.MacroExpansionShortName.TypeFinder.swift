@@ -1,8 +1,5 @@
 internal import SwiftSyntax
 
-/// An attribute the compiler defines, such as `@storageRestrictions`, `@inlinable` or `@_spi`, starts lowercase or
-/// with an underscore and cannot be qualified, so its name is no type reference; an attribute naming a macro or a
-/// property wrapper is one.
 internal final class NamingMacroExpansionShortNameTypeFinder: SyntaxVisitor {
     var matches: [Swift::String] = []
     private var genericParameters: Swift::Set<Swift::String> = []
@@ -20,7 +17,6 @@ internal final class NamingMacroExpansionShortNameTypeFinder: SyntaxVisitor {
         if genericParameters.contains(name) {
             return .visitChildren
         }
-        // WHY: `Module::Name`, the module often interpolated (`\(raw: moduleName)::Name`), is fully qualified.
         if node.moduleSelector != nil {
             return .visitChildren
         }

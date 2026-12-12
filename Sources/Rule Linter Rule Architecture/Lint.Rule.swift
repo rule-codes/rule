@@ -5,11 +5,6 @@ internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// A regular target that declares nothing is no target: its sources hold only imports, or imports and namespace
-    /// enums with no cases and no members. A target named for its package that declares only the namespace the
-    /// package's name claims (`IETF` in swift-ietf) is no finding; an `IETF Primitive` target there still is. Macro
-    /// declarations count as declarations, and `… Test Support` targets are judged. The finding is on the first file
-    /// of the target.
     public static let `empty target` = Lint.Rule(
         id: "empty target",
         default: .warning,
@@ -96,12 +91,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// One package declares a public type path once. A declaration inside a constrained extension has its path
-    /// together with the extension's requirements, so two `Error` types in two differently constrained extensions of
-    /// one generic type are two paths. Declarations under different `#if` conditions are two paths too, since at most
-    /// one of them may be compiled. Macros overload as functions do and are not judged, and neither are macro and
-    /// executable targets, which are modules of their own. The finding is on the later declaration, in the order of
-    /// the files' paths.
     public static let `duplicate type path` = Lint.Rule(
         id: "duplicate type path",
         default: .warning,
@@ -196,11 +185,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// The last sentence of `top level type owner`: a package owns at least one declaration (a type, a typealias or
-    /// a macro) at the path its name claims, read whole from the first component: `swift-ietf-rfc-3986` claims
-    /// `IETF.RFC.3986`, and `swift-iso-9945` claims `ISO.9945`. A package that declares public types and none at that
-    /// path is found once, on the first public declaration of its first file. A composition that only extends a type
-    /// another package declares is found too.
     public static let `claimed path owner` = Lint.Rule.`claimed path owner`(in: nil)
 
     public static func `claimed path owner`(in repository: Rule::Rule.Repository.Coordinate?) -> Lint.Rule {

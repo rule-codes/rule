@@ -43,10 +43,6 @@ extension `Lint.Rule Tests`.`canimport conditional Tests`.Unit {
         }
     }
 
-    // #16 Option C ledger, Entry II.2 (DECISION 2026-07-23): bare
-    // C-library modules are module availability, not platform identity —
-    // the libc trellis cannot be expressed with `os()` (`os(Linux)` cannot
-    // distinguish Glibc from Musl).
     @Test
     func `canImport bare Darwin is NOT flagged - C-library module availability`() {
         let source = """
@@ -71,8 +67,6 @@ extension `Lint.Rule Tests`.`canimport conditional Tests`.Unit {
 
     @Test
     func `canImport bare Linux is flagged - not an importable module`() {
-        // `Linux` is not a real module; `canImport(Linux)` is an always-false
-        // platform-identity confusion and remains flagged.
         let source = """
             #if canImport(Linux)
             import Glibc
@@ -117,9 +111,6 @@ extension `Lint.Rule Tests`.`canimport conditional Tests`.Unit {
 
     @Test
     func `canImport Android-prefixed rule module is flagged`() {
-        // Regression guard: bare `Android` was already remembered in the
-        // C-library-module exemption set but forgotten in the detection
-        // set, so a platform-prefixed module built on it went undetected.
         let source = """
             #if canImport(Android_Kernel_Standard)
             import Android_Kernel_Standard
@@ -175,8 +166,6 @@ extension `Lint.Rule Tests`.`canimport conditional Tests`.Unit {
         #expect(findings.count == 1)
     }
 
-    // #21 defect 13: previously-untested reachable branches.
-
     @Test
     func `negated canImport Darwin Kernel is flagged`() {
         let source = """
@@ -201,9 +190,6 @@ extension `Lint.Rule Tests`.`canimport conditional Tests`.Unit {
 
     @Test
     func `qualified canImport Darwin dot POSIX resolves to the exempt root`() {
-        // Darwin is an exempt C-library module; this checks the exemption
-        // is applied to the resolved root (`Darwin`), not the member-access
-        // leaf (`POSIX`).
         let source = """
             #if canImport(Darwin.POSIX)
             import Darwin.POSIX
@@ -261,7 +247,6 @@ extension `Lint.Rule Tests`.`canimport conditional Tests`.`Edge Case` {
 
     @Test
     func `non-canImport function call is NOT flagged`() {
-        // Plain `#if` with arbitrary expression — not relevant to rule.
         let source = """
             #if DEBUG
             let x = 1

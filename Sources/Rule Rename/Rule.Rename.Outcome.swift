@@ -1,7 +1,6 @@
 public import Rule
 
 extension Rule.Rename {
-    /// One file after a rename: its text, the sites that changed it and the sites it refused.
     public struct Outcome: Sendable {
         public let text: Swift.String
         public let applied: [Rule.Rename.Site]

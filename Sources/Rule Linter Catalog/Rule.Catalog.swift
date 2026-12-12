@@ -2,13 +2,6 @@ public import Lint
 public import Rule
 
 extension Rule {
-    /// The catalog of lint rules a writer reads before the lint runs: every enabled rule of a bundle, with the sentence the rule gives a
-    /// finding with and code the rule passes.
-    ///
-    /// Each entry is made by running the rule on its own controls, as a lint run does before it reads a package: the
-    /// statement is the message of a finding on a control that expects findings, and an example is a control that
-    /// expects none and gives none. Nothing here is written a second time, so the catalog of a bundle cannot say
-    /// another thing than a lint with that bundle does.
     public struct Catalog: Sendable, Equatable {
         public let entries: [Entry]
 
@@ -23,16 +16,13 @@ extension Rule {
 }
 
 extension Rule.Catalog {
-    /// The leading argument that asks a runner for its catalog in place of a lint run.
     public static let option: Swift::String = "--catalog"
 
-    /// The entries a writer of a file of `kind` reads: every entry when it is `nil`.
     public func entries(for kind: Rule.Source.Kind?) -> [Entry] {
         guard let kind else { return entries }
         return entries.filter { $0.kinds.contains(kind) }
     }
 
-    /// The line that heads the catalog of `bundle`: how many rules it has, and how many of them `kind` leaves.
     public func summary(of bundle: Swift::String, for kind: Rule.Source.Kind? = nil) -> Swift::String {
         guard let kind else { return "bundle \(bundle): \(entries.count) rules" }
         let kept = entries(for: kind)
@@ -40,10 +30,6 @@ extension Rule.Catalog {
             + "the \(kept.count { $0.written.contains(kind) }) written for one come first"
     }
 
-    /// The lines the catalog is read as, for a file of `kind` or for every kind when it is `nil`: for each rule its
-    /// id, severity and citation, the kinds of file it gives findings in, its statement, and one example it passes,
-    /// one of `kind` when the rule has one. With a kind, the rules whose own controls are files of that kind come
-    /// first, and after them the rules written for another kind of file that give findings in this one too.
     public func lines(for kind: Rule.Source.Kind? = nil) -> [Swift::String] {
         guard let kind else { return entries.flatMap { Self.lines($0, preferring: nil) } }
         let kept = entries(for: kind)
@@ -93,8 +79,6 @@ extension Rule.Catalog {
 }
 
 extension Rule.Catalog {
-    /// The kind of the file at `path` in a package: `Package.swift` and its version-specific forms are a manifest, a
-    /// file under a `Tests` directory is a test, and any other file is a source file.
     static func kind(of path: Lint.Source.Path) -> Rule.Source.Kind {
         let components = path.underlying.split(separator: "/", omittingEmptySubsequences: true)
         let name = components.last ?? ""
@@ -107,8 +91,6 @@ extension Rule.Catalog {
         }
     }
 
-    /// Where the file at `path` would be if it were of `kind`: the same file under the other of `Sources` and
-    /// `Tests`, or the manifest.
     static func relocating(_ path: Lint.Source.Path, to kind: Rule.Source.Kind) -> Lint.Source.Path {
         let own = Self.kind(of: path)
         guard own != kind else { return path }

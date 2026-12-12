@@ -4,7 +4,6 @@ import Testing
 
 @testable import Rule_Command
 
-/// Parses one argv through the typed router, exactly as `main.swift` does.
 private func parse(
     _ argv: [Swift.String]
 ) throws(Command.Error) -> Rule.Application.CLI {

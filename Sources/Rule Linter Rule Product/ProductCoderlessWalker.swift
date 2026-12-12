@@ -1,6 +1,5 @@
 internal import SwiftSyntax
 
-/// Finds a closure, a file address or `any Error` anywhere inside a written type.
 internal final class ProductCoderlessWalker: SyntaxVisitor {
     var reason: Swift::String?
 

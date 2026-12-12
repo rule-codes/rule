@@ -4,15 +4,6 @@ internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// R3, R5, R6, G4: a package nested in a product's repository (a leaf) exists only for a heavy set, so its manifest
-    /// links at least one heavy package; and its folder and its package share the repository's name, dots as hyphens,
-    /// plus `-app`, `-server`, `-film` or `-cli`. The repository's name is the one the leaf gives its root in
-    /// `.package(name: "<repository>", path: "..")`. A leaf names no repository that depends on its root, so no
-    /// second product: such a dependency is found in its checkout, under the leaf's or the root's `.build/checkouts`
-    /// or beside the repository, and one that is not checked out is not judged. That a leaf names its root alone by
-    /// path is `path dependency`. Not judged: that no manifest names a leaf's product, which SwiftPM refuses. A leaf
-    /// is also judged when it is linted on its own: its manifest names its root by `path: ".."`, the linted folder is
-    /// the leaf's, and the folder above it the repository's.
     public static let `nested package` = Lint.Rule(
         id: "nested package",
         default: .warning,
@@ -127,8 +118,6 @@ internal func productNestedPackageFindings(
     return findings
 }
 
-/// The folder of the repository that holds `source`: its absolute root, or the working directory when the linter reads
-/// it as `./<path>`.
 private func productRepositoryRoot(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
     if let root = Lint.Scope.File.root(of: source) { return root }
     let file = Swift::String(source.file.name.path.map { $0 == "\\" ? "/" : $0 })
@@ -137,7 +126,6 @@ private func productRepositoryRoot(_ source: borrowing Lint.Source.Parsed) -> Sw
     return "."
 }
 
-/// The findings for the dependencies of a leaf that depend on its root, read from their checkouts.
 internal func productNestedPackageDependentFindings(
     _ graph: Manifest.Graph,
     root: Swift::String?,

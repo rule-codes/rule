@@ -108,17 +108,10 @@ internal func throwsClosureCatchIsNonPropagating(_ clause: CatchClauseSyntax) ->
     return !finder.foundPropagation
 }
 
-/// Standard library functions whose closure parameter is `throws(E)`.
 private let throwsClosureTypedStandardCallees: Swift.Set<Swift::String> = [
     "map", "flatMap", "compactMap",
 ]
 
-/// The closure is passed to a callee whose closure parameter is typed:
-/// one declared in this file with a `throws(...)` function-type parameter,
-/// or a standard library function known to be typed. A closure passed to
-/// an untyped `() throws -> T` parameter cannot carry `throws(E)` usefully,
-/// and a callee the file cannot resolve is not reported. A closure that is
-/// not a call argument (stored, returned) is always checked.
 internal func throwsClosureCalleeTakesTypedThrows(_ node: ClosureExprSyntax) -> Swift::Bool {
     var parent = node.parent
     if parent?.is(LabeledExprSyntax.self) == true { parent = parent?.parent?.parent }

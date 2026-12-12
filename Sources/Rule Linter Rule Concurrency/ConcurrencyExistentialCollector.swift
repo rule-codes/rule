@@ -1,7 +1,6 @@
 import Lint
 internal import SwiftSyntax
 
-/// The protocols of the `any P` existentials in a type, not counting compositions (`any P & Sendable`).
 internal final class ConcurrencyExistentialCollector: SyntaxVisitor {
     var protocols: [Swift::String] = []
 

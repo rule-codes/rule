@@ -6,8 +6,6 @@ internal import Rule_Linter_Rule_Seam
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// The observation of a product rule over one source file: inapplicable where `findings` gives `nil` (a file in
-    /// no target, or a target the rule does not judge).
     internal static func productObservation(
         _ source: borrowing Lint.Source.Parsed,
         severity: Diagnostic.Severity,
@@ -39,10 +37,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// E1: time, identifiers and randomness are inputs to everything in a product's root. In a root's targets that
-    /// ship (not a leaf's, not tests): no `Date()`, `Date.now`, `UUID()`, `ContinuousClock()`, `SuspendingClock()`,
-    /// `ContinuousClock.now`, `SuspendingClock.now`, `Date(timeIntervalSinceNow:)`, `SystemRandomNumberGenerator`, or
-    /// `.random(…)`, `.randomElement()`, `.shuffled()` or `.shuffle()` without a generator.
     public static let `ambient input` = Lint.Rule(
         id: "ambient input",
         default: .warning,
@@ -106,10 +100,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// C2, C3: a client contract, an `@Interface` struct named `Client` or `…Client`, takes no principal (a user, a
-    /// maker, a session) as a parameter, and nothing it takes, gives or throws lacks a coder: no closure, no file
-    /// address, no `any Error` (an untyped `throws` included). Not judged here: a struct of closures crossing it,
-    /// which the router's coders will refuse once they check it.
     public static let `client contract` = Lint.Rule(
         id: "client contract",
         default: .warning,
@@ -172,18 +162,14 @@ extension Lint.Rule {
     )
 }
 
-/// Parameter names that name who is asking. `user` is not one: a contract may ask about a user who is not the asker
-/// (`repositories(user: GitHub.Login)`), and a `User` type is still read as a principal.
 internal let productPrincipalNames: Swift::Set<Swift::String> = ["principal", "maker", "session", "asker"]
 
-/// Whether a written type names a principal: `User`, `Maker.ID`, `Session`.
 internal func productNamesPrincipal(_ type: Swift::String) -> Swift::Bool {
     let components = type.split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "_" }).map(Swift::String.init)
     let principals: Swift::Set<Swift::String> = ["Principal", "User", "Maker", "Session"]
     return components.first.map(principals.contains) ?? false
 }
 
-/// Why a value of `type` has no coder, or `nil` when it may cross.
 internal func productCoderless(_ type: TypeSyntax) -> Swift::String? {
     let walker = ProductCoderlessWalker(viewMode: .sourceAccurate)
     walker.walk(type)
@@ -191,11 +177,6 @@ internal func productCoderless(_ type: TypeSyntax) -> Swift::String? {
 }
 
 extension Lint.Rule {
-    /// R2, L6: a product's core target (`<Product>`, `… Words`, `… View`, `… SQL`, `… Schema`, `… API`, `… Remote`)
-    /// imports rule.codes packages only: no Foundation, `Darwin`, `Glibc`, system framework, file system, threads or
-    /// processes, driver, server, UI framework or dependencies library. Foundation enters through an implementation or
-    /// a `… Foundation Integration` product. A use case target is core too, and is not judged until its name tells it
-    /// apart.
     public static let `core import` = Lint.Rule(
         id: "core import",
         default: .warning,
@@ -252,7 +233,6 @@ extension Lint.Rule {
     )
 }
 
-/// What `module` is when a core target may not import it, or `nil` when it may.
 internal func productCoreForbidden(_ dotted: Swift::String) -> Swift::String? {
     let module = Swift::String(dotted.split(separator: ".").first ?? "")
     if module.hasPrefix("Foundation") || module == "CoreFoundation" { return "Foundation" }
@@ -279,7 +259,6 @@ internal func productCoreForbidden(_ dotted: Swift::String) -> Swift::String? {
     return nil
 }
 
-/// Apple's frameworks that only some platforms have.
 internal let productPlatformModules: Swift::Set<Swift::String> = [
     "AppKit", "UIKit", "SwiftUI", "Cocoa", "WatchKit", "AVFoundation", "AVFAudio", "AVKit", "ScreenCaptureKit",
     "WebKit", "CloudKit", "Metal", "MetalKit", "Vision", "VisionKit", "Speech", "PhotosUI", "Photos", "PDFKit",
@@ -289,7 +268,6 @@ internal let productPlatformModules: Swift::Set<Swift::String> = [
     "CoreSpotlight", "CoreML", "NaturalLanguage", "FoundationModels", "Contacts", "EventKit",
 ]
 
-/// The `import` declarations of `item`, also inside `#if` clauses.
 internal func productImports(_ item: CodeBlockItemSyntax.Item) -> [ImportDeclSyntax] {
     if let node = item.as(ImportDeclSyntax.self) { return [node] }
     guard let conditional = item.as(IfConfigDeclSyntax.self) else { return [] }
@@ -302,13 +280,6 @@ internal func productImports(_ item: CodeBlockItemSyntax.Item) -> [ImportDeclSyn
 }
 
 extension Lint.Rule {
-    /// R1, R9, Q7: in a package something else depends on (a root), no target but a test target links a heavy package:
-    /// a database driver, NIO or an HTTP server, http-server's Hummingbird bridge, a UI architecture library, or a
-    /// system C library. A leaf, a package nested in the product's repository, is where they go. Nor does a root ship
-    /// Test Support: no target but a test target or a Test Support target links a `… Test Support` (R13, X7), so an
-    /// instance root ships no invented data. Nor does a root ask a dependency that a shipped target links for a heavy
-    /// trait (`http-client` with `AsyncHTTPClient`): the trait reaches every consumer as the package does. A root that
-    /// nothing depends on (an instance that is itself a leaf) disables the rule in its lint configuration.
     public static let `heavy dependency` = Lint.Rule(
         id: "heavy dependency",
         default: .warning,
@@ -450,11 +421,6 @@ internal func productHeavyDependencyFindings(
 }
 
 extension Lint.Rule {
-    /// IS1: in a product's manifest (a root, a leaf, a host repository) `.defaultIsolation(MainActor.self)` sits only
-    /// on an app leaf's UI targets (`SwiftUI`, `App`, `Intents`) and their tests, so in a nested package and never in
-    /// a root manifest; every target enables `NonisolatedNonsendingByDefault` and `InferIsolatedConformances`; and the
-    /// package states `swiftLanguageModes: [.v6]`. A setting in a `for target in package.targets` loop whose only condition is the
-    /// target's type holds for every target.
     public static let `product isolation` = Lint.Rule(
         id: "product isolation",
         default: .warning,
@@ -558,8 +524,6 @@ internal func productIsolationFindings(
     return findings
 }
 
-/// Whether `name` is an app leaf's UI target or a test of one: its role, before a `Tests`, is `SwiftUI`, `App` or
-/// `Intents`.
 internal func productIsInterfaceTarget(_ name: Swift::String) -> Swift::Bool {
     var words = name.split(separator: " ").map(Swift::String.init)
     if words.last == "Tests" { words.removeLast() }
@@ -567,11 +531,6 @@ internal func productIsInterfaceTarget(_ name: Swift::String) -> Swift::Bool {
 }
 
 extension Lint.Rule {
-    /// L1, L7, X5: features, views and adapters work through the product's client contracts. A Feature or SwiftUI
-    /// target imports no store, schema, SQL or SQLite module and no Apple framework adapter, and an adapter imports no
-    /// `Store`; in a manifest, a feature, view, adapter or store depends only on the roles its layer admits; and a test
-    /// target in a product's root depends on no adapter that only a leaf may hold: a target or product whose last word
-    /// is `WebKit`, `CloudKit`, `AppKit`, `UIKit` or `SwiftUI`. A root's tests never use a leaf.
     public static let `layer import` = Lint.Rule(
         id: "layer import",
         default: .warning,
@@ -697,8 +656,6 @@ extension Lint.Rule {
     )
 }
 
-/// One observation of two halves of a rule over the same file: the findings of both, unmeasured when either is, and
-/// applicable when either is.
 internal func productMerged(_ first: Lint.Rule.Observation, _ second: Lint.Rule.Observation) -> Lint.Rule.Observation {
     let coverage: Lint.Rule.Coverage = first.coverage == .measured ? second.coverage : first.coverage
     let applicable = first.applicability == .applicable || second.applicability == .applicable
@@ -709,14 +666,9 @@ internal func productMerged(_ first: Lint.Rule.Observation, _ second: Lint.Rule.
     )
 }
 
-/// The last words of an adapter that only a leaf may hold.
 internal let productLeafAdapters: Swift::Set<Swift::String> = ["WebKit", "CloudKit", "AppKit", "UIKit", "SwiftUI"]
 
 extension Lint.Rule {
-    /// IS2: a product's root is nonisolated. In a root's targets that ship, and its `Test Support`, no `@MainActor`
-    /// on a declaration, an extension, a closure or a conformance. An app leaf's targets (`SwiftUI`, `App`,
-    /// `Intents`, hosts) choose the isolation and are not judged. A target of the root named `… App`, `… SwiftUI` or
-    /// `… Intents` is judged: only a leaf makes such a target one of an app leaf.
     public static let `main actor in root` = Lint.Rule(
         id: "main actor in root",
         default: .warning,
@@ -776,12 +728,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// A product writes its pages, styles and drawings with the DSLs (html, css, svg), never as text. Outside tests:
-    /// no `HTML.Raw(...)`, no string literal that holds CSS (a selector followed by `{ property: value`, an `@media`
-    /// block) or markup (a tag of an HTML or SVG element, such as `<svg width="1">` or `<p>…</p>`; a placeholder
-    /// such as `<path>` in a command's help is not one), and no class name passed as a literal string to
-    /// `.attribute("class", ...)`. A text joined with `+` from literals is one finding. The packages that implement
-    /// the DSLs are not products and are not linted with this rule.
     public static let `markup as text` = Lint.Rule(
         id: "markup as text",
         default: .warning,
@@ -850,14 +796,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// IS8: a product's own events are contracts, never `NotificationCenter`. Outside tests: no
-    /// `NotificationCenter.default.post`, no notification name defined (`Notification.Name("…")`,
-    /// `NSNotification.Name("…")`), no `DistributedNotificationCenter`, and no observer (`addObserver`,
-    /// `notifications(named:)`, `publisher(for:)`) unless an adapter target observes a system notification, one whose
-    /// name is the platform's own (`NSWorkspace.didWakeNotification`, `UIResponder.keyboardWillShowNotification`). An
-    /// adapter target is one whose role is none of a product's other roles (`Census Power`, `Census Keyboard`). A name
-    /// defined as `Self("…")` in `extension Notification.Name`, and a center held in a variable, are read too: a call
-    /// is a center's by its signature (`post(name:…)`, `addObserver(forName:…)`, `notifications(named:)`).
     public static let `notification center` = Lint.Rule(
         id: "notification center",
         default: .warning,
@@ -923,10 +861,6 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    /// V1: every word a product's own code shows lives in `<Product> Words`. In a file that imports SwiftUI, outside
-    /// `… Words` and test targets, the text given to `Text`, `Label`, `Button`, `.navigationTitle` or `.help` is not a
-    /// string literal with words in it. A
-    /// literal without letters (a format, a symbol) is allowed; a view takes its words from `<Product> Words`.
     public static let `word outside words` = Lint.Rule(
         id: "word outside words",
         default: .warning,

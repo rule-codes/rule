@@ -22,8 +22,6 @@ extension `Lint.Rule Tests`.`file name nested path Tests` {
     }
 }
 
-// MARK: - Positive (mismatched basename)
-
 extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
     @Test
     func `top-level struct with mismatched basename fires`() {
@@ -41,10 +39,6 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
 
     @Test
     func `platform-conditional top-level struct with mismatched basename still fires`() {
-        // A type declared inside a top-level `#if` must be visible to the
-        // by-hand top-level scan (IfConfigDeclSyntax descent) — otherwise
-        // `primaryTypes.count == 0` and the rule silently returns no finding
-        // for a file it should judge.
         let source = """
             #if os(macOS)
             public struct Iterator {}
@@ -74,8 +68,6 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
         }
     }
 }
-
-// MARK: - Negative (exact match)
 
 extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
     @Test
@@ -114,8 +106,6 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
         #expect(findings.isEmpty)
     }
 }
-
-// MARK: - Edge (namespace shell; hoisted-Protocol typealias)
 
 extension `Lint.Rule Tests`.`file name nested path Tests`.`Edge Case` {
     @Test
@@ -251,14 +241,9 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.`Edge Case` {
     }
 }
 
-// MARK: - Exemption (007-shaped basenames not firing)
-
 extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
     @Test
     func `file outside Sources is out of scope`() {
-        // The rule's stated surface is a source file under `Sources/`; a
-        // Benchmarks/ (or Plugins/, Snippets/, package-root) file must not be
-        // judged even though it isn't Tests/Experiments/Examples either.
         let findings = `Lint.Rule Tests`.`file name nested path Tests`.findings(
             in: "public struct Iterator {}",
             file: "Benchmarks/X/Wrong.swift"
@@ -300,12 +285,6 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
 
     @Test
     func `rule-file shape with a private SyntaxVisitor helper is exempt per RULE-EXEMPT-7`() {
-        // The house rule-file shape: a public `extension Lint.Rule { public
-        // static let ... }` (the file's real, public API surface) paired
-        // with a private `SyntaxVisitor` subclass implementation helper.
-        // Without the [RULE-EXEMPT-7] exemption the collector resolves the
-        // private visitor as the file's "primary type" and demands a rename
-        // to its own (non-public) name.
         let source = """
             extension Lint.Rule {
                 public static let `try optional` = Lint.Rule(id: "try optional", default: .warning) { _, _ in [] }
@@ -323,9 +302,6 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
 
     @Test
     func `a non-visitor class still resolves as the primary type`() {
-        // Regression guard: [RULE-EXEMPT-7] must not blanket-exempt every
-        // top-level class — only ones that subclass the SwiftSyntax visitor
-        // family.
         let findings = `Lint.Rule Tests`.`file name nested path Tests`.findings(
             in: "public final class Iterator {}",
             file: "Sources/X/Wrong.swift"
@@ -347,8 +323,6 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.Unit {
     }
 }
 
-// MARK: - Near-miss for every exemption
-
 extension `Lint.Rule Tests`.`file name nested path Tests`.`Edge Case` {
     @Test
     func `a bare member-only extension among conformance extensions still fires`() {
@@ -368,9 +342,6 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.`Edge Case` {
 
     @Test
     func `a stdlib-only conformance extension among conformance extensions still fires`() {
-        // `extension Iterator: Sendable {}` stays in `Iterator.swift` by
-        // design — 007 never moves it out, so it does not discriminate and
-        // the rename remains the only fix.
         let source = """
             public struct Iterator {}
             extension Iterator: Sendable {}
@@ -405,13 +376,6 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.`Edge Case` {
 
     @Test
     func `plus in a non-007 position still fires`() {
-        // The `+` sits mid-basename in a shape that is not the 007
-        // conformance-suffix convention's own excluded shape; 006 still
-        // considers a plain mismatch against the primary type's own path.
-        // Per the rule's literal predicate (any `+` in the basename is
-        // 007's shape) this is excluded here too — recorded as a
-        // near-miss control confirming the exclusion is by basename
-        // content, not by position.
         let findings = `Lint.Rule Tests`.`file name nested path Tests`.findings(
             in: "public struct Iterator {}",
             file: "Sources/X/Wrong+Iterator.swift"
@@ -456,8 +420,6 @@ extension `Lint.Rule Tests`.`file name nested path Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 }
-
-// MARK: - Self-firing
 
 extension `Lint.Rule Tests`.`file name nested path Tests`.`Edge Case` {
     @Test

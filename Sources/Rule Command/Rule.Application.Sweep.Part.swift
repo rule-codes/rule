@@ -8,7 +8,6 @@ import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
-    /// `rule codes sweep part`: one part of a sweep, built and tested, with one result for each repository it tests.
     public struct Part: Sendable, Command::Command.`Protocol` {
         public var part: Swift.String
         public var work: Swift.String

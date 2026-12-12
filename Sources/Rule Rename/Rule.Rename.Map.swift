@@ -4,16 +4,9 @@ import SwiftParser
 import SwiftSyntax
 
 extension Rule.Rename {
-    /// The renames no forwarder can carry: products, in the manifests that depend on them, and modules, where a
-    /// source imports or qualifies them. A removed product maps to the product that replaces it.
-    ///
-    /// It is read from text, one rename a line: `product: <old> => <new>`, `module: <old> => <new>` or
-    /// `trait: <package> <old> => <new>`, the package being the identity of the one that declares the trait. A
-    /// blank line and a line that begins with `#` say nothing.
     public struct Map: Sendable, Hashable {
         public var products: [Swift.String: Swift.String]
         public var modules: [Swift.String: Swift.String]
-        /// For each package's identity, its renamed traits.
         public var traits: [Swift.String: [Swift.String: Swift.String]]
 
         public init(
@@ -29,7 +22,6 @@ extension Rule.Rename {
 }
 
 extension Rule.Rename.Map {
-    /// The map a text states, or the first line it cannot read.
     public init(parsing text: Swift.String) throws(Rule.Error) {
         self.init()
         for (index, raw) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
@@ -58,10 +50,6 @@ extension Rule.Rename.Map {
         }
     }
 
-    /// A manifest with every product dependency `.product(name: "<old>", …)` renamed, every renamed trait
-    /// renamed in the `traits:` list of a dependency on its package (`.package(url: "…/buffer", …)`), as a string
-    /// or as `.trait(name:condition:)`, and a
-    /// product dependency or a trait that the rename makes a second copy of in its list removed.
     public func manifest(_ text: Swift.String) -> Swift.String {
         guard !products.isEmpty || !traits.isEmpty else { return text }
         let tree = Parser.parse(source: text)
@@ -110,17 +98,12 @@ extension Rule.Rename.Map {
         return Self.elements(in: Rule.Rename.Edit.applied(edits, to: text))
     }
 
-    /// The identity SwiftPM gives the package at a URL or a path: its last component, without `.git`, in
-    /// lowercase.
     static func identity(of location: Swift.String) -> Swift.String {
         var last = location.split(separator: "/").last.map(Swift.String.init) ?? location
         if last.hasSuffix(".git") { last.removeLast(4) }
         return last.lowercased()
     }
 
-    /// A source with every renamed module renamed where it is imported (`import Old`), selected (`Old::Name`),
-    /// or qualifies a name (`Old.Name`, for a module whose name has an underscore, which no type of the fleet
-    /// has), and an import that the rename makes a second copy of removed.
     public func source(_ text: Swift.String) -> Swift.String {
         guard !modules.isEmpty else { return text }
         let tree = Parser.parse(source: text)
@@ -148,8 +131,6 @@ extension Rule.Rename.Map {
         return Self.imports(in: Rule.Rename.Edit.applied(edits, to: text))
     }
 
-    /// The source without a second copy of an import: the copy a rename that merges two modules makes. Of two
-    /// imports of one module the one that states its access (`public import`) stays.
     static func imports(in text: Swift.String) -> Swift.String {
         let tree = Parser.parse(source: text)
         var kept: [Swift.String: CodeBlockItemSyntax] = [:]
@@ -170,8 +151,6 @@ extension Rule.Rename.Map {
         return Rule.Rename.Edit.applied(edits, to: text)
     }
 
-    /// The manifest without a second copy of an element of an array literal: the copy a rename that merges two
-    /// products makes.
     static func elements(in text: Swift.String) -> Swift.String {
         let tree = Parser.parse(source: text)
         var edits: [Rule.Rename.Edit] = []
@@ -186,7 +165,6 @@ extension Rule.Rename.Map {
 }
 
 extension SyntaxProtocol {
-    /// Every node of a kind below this one, in source order.
     fileprivate func descendants<Node: SyntaxProtocol>(_ kind: Node.Type) -> [Node] {
         var found: [Node] = []
         for child in children(viewMode: .sourceAccurate) {

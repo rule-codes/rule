@@ -6,7 +6,6 @@ public import Rule
 import Rule_Composition
 
 extension Rule.Application.Sweep {
-    /// `rule codes sweep plan`: the parts of a sweep, from its graph.
     public struct Plan: Sendable, Command::Command.`Protocol` {
         public var graph: Swift.String
         public var budget: Swift.Int

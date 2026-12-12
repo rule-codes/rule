@@ -212,7 +212,7 @@ extension `Lint.Rule.Database.Closure Tests`.`Edge Case` {
             ).first?.message ?? ""
         #expect(message.contains("checks every closure passed to `read`"))
         #expect(message.contains("Fix:"))
-            }
+    }
 }
 
 extension `Lint.Rule.Database.Closure Tests`.Integration {

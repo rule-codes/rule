@@ -2,8 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// Shared state is owned by its lock, not guarded by a bare one (rule-codes/issues#11). A bare lock protects code,
-    /// not data, so the compiler checks nothing; `Lock<Value>` and the standard library's `Mutex` own the value.
     public static let `legacy lock` = Lint.Rule(
         id: "legacy lock",
         default: .warning,

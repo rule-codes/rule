@@ -74,8 +74,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification Tests`.Unit {
 
     @Test
     func `composition with bare Sequence flags Sequence only`() {
-        // `some Sequence & Sendable` — Sequence flagged, Sendable is not
-        // in the shadowed set.
         let source = "func consume(_ bytes: some Sequence & Sendable) {}"
         let findings = `Lint.Rule Tests`.`swift protocol qualification Tests`.findings(in: source)
         #expect(findings.count == 1)
@@ -110,8 +108,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification Tests`.`Edge Case` {
 
     @Test
     func `member-type MyDomain dot Error throws is NOT flagged`() {
-        // `MyDomain.Error` is the project's typed-throws leaf, not the
-        // stdlib `Swift.Error` protocol bare. Member-type access is OK.
         let source = "func op() throws(MyDomain.Error) {}"
         let findings = `Lint.Rule Tests`.`swift protocol qualification Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -126,8 +122,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification Tests`.`Edge Case` {
 
     @Test
     func `Sendable in composition is NOT flagged`() {
-        // Sendable is not in the shadowed set (no rule.codes namespace
-        // collision). It's exempt.
         let source = "func consume(_ bytes: some Sendable) {}"
         let findings = `Lint.Rule Tests`.`swift protocol qualification Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -135,7 +129,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification Tests`.`Edge Case` {
 
     @Test
     func `Variable binding type Sequence is NOT flagged`() {
-        // Out of mechanical scope per rule body (variable bindings).
         let source = "let x: Sequence = fatalError() as Never"
         let findings = `Lint.Rule Tests`.`swift protocol qualification Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -143,18 +136,10 @@ extension `Lint.Rule Tests`.`swift protocol qualification Tests`.`Edge Case` {
 
     @Test
     func `function-return-type Sequence in non-some position is NOT flagged`() {
-        // Plain return-type position (not some/any) is out of scope —
-        // typically the type wouldn't even compile (Sequence is a PAT).
-        // Document the boundary as edge case.
         let source = "func op() -> Sequence { fatalError() }"
         let findings = `Lint.Rule Tests`.`swift protocol qualification Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
-
-    // Exemption shape: [RULE-EXEMPT-6] (stdlib-shadow). Inside an
-    // extension on a stdlib type, the `Swift.<Protocol>` form is
-    // structurally inexpressible — Swift name resolution treats the
-    // bare `Swift` identifier as the type's nested scope.
 
     @Test
     func `Sequence inside Array extension is exempt per RULE-EXEMPT-6`() {
@@ -180,9 +165,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification Tests`.`Edge Case` {
 
     @Test
     func `Sequence outside stdlib extension is still flagged`() {
-        // Negative case — the same bare `Sequence` outside an extension
-        // on a stdlib type is structurally expressible as `Swift.Sequence`,
-        // so the rule MUST still fire.
         let source = """
             extension MyType {
                 func process<T>(_ items: some Sequence<T>) {}
@@ -191,10 +173,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`swift protocol qualification Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // #21 defect 14: the `MemberTypeSyntax` arm of the stdlib-shadow
-    // check must verify the extended type actually IS the stdlib type
-    // (qualified `Swift.Array`), not merely share a leaf name with one.
 
     @Test
     func `Sequence inside qualified Swift dot Array extension is exempt`() {
@@ -209,8 +187,6 @@ extension `Lint.Rule Tests`.`swift protocol qualification Tests`.`Edge Case` {
 
     @Test
     func `Sequence inside foreign namespace dot Set extension still fires`() {
-        // `MyNamespace.Set` shares the leaf name `Set` with the stdlib
-        // type but is not it — the exemption must not apply.
         let source = """
             extension MyNamespace.Set {
                 func process<T>(_ items: some Sequence<T>) {}

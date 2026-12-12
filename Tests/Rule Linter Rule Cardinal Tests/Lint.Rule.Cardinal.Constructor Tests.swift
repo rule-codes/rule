@@ -28,7 +28,6 @@ extension `Lint.Rule Tests`.`zero or one literal Tests` {
         return Lint.Rule.`zero or one literal`.observe(parsed, .warning).findings
     }
 
-    /// Findings against a run whose brand pre-pass stamped `types`.
     static func findings(
         in source: Swift::String,
         types: Swift::Set<Swift::String>
@@ -41,8 +40,6 @@ extension `Lint.Rule Tests`.`zero or one literal Tests` {
 extension `Lint.Rule Tests`.`zero or one literal Tests`.`Edge Case` {
     @Test
     func `Cardinal brand-owner run self-suppresses (§A)`() {
-        // The run declares `Cardinal` — its own `Cardinal(0)` boundary
-        // constructions are legitimate. Zero findings.
         let findings = `Lint.Rule Tests`.`zero or one literal Tests`.findings(
             in: "let c = Cardinal(0)",
             types: ["Cardinal"]
@@ -52,8 +49,6 @@ extension `Lint.Rule Tests`.`zero or one literal Tests`.`Edge Case` {
 
     @Test
     func `a different brand-owner still fires on a stray Cardinal(0) (§A)`() {
-        // This rule is brand-SPECIFIC to `Cardinal`: a run that declares
-        // `Ordinal` (not `Cardinal`) still catches a stray `Cardinal(0)`.
         let findings = `Lint.Rule Tests`.`zero or one literal Tests`.findings(
             in: "let c = Cardinal(0)",
             types: ["Ordinal"]
@@ -90,8 +85,6 @@ extension `Lint.Rule Tests`.`zero or one literal Tests`.Unit {
 
     @Test
     func `Cardinal-of-T angle-bracket generic-specialized (0) is flagged`() {
-        // The doc advertises `Cardinal<T>(0)` explicitly; this exercises
-        // the `GenericSpecializationExprSyntax` branch of `calleeTypeName`.
         let findings = `Lint.Rule Tests`.`zero or one literal Tests`.findings(
             in: "let c = Cardinal<Int>(0)"
         )
@@ -108,8 +101,6 @@ extension `Lint.Rule Tests`.`zero or one literal Tests`.Unit {
 
     @Test
     func `Cardinal-qualified Cardinal(0) is flagged`() {
-        // Mirror image of the `.init` recursion: a qualified reference to
-        // the type itself, with no `.init` in between.
         let findings = `Lint.Rule Tests`.`zero or one literal Tests`.findings(
             in: "let c = Cardinal.Cardinal(0)"
         )
@@ -142,10 +133,6 @@ extension `Lint.Rule Tests`.`zero or one literal Tests`.Unit {
 
     @Test
     func `Cardinal(0, radix, 10) (true multi-arg) is NOT flagged`() {
-        // Regression guard: an actual multi-argument call site. The
-        // previous fixture under this title was a single labeled argument
-        // and never reached the `node.arguments.count == 1` guard at all —
-        // this exercises that guard directly.
         let findings = `Lint.Rule Tests`.`zero or one literal Tests`.findings(
             in: "let c = Cardinal(0, radix: 10)"
         )

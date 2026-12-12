@@ -72,8 +72,6 @@ extension `Lint.Rule Tests`.`unlabeled lifecycle closure Tests`.Unit {
         let source = """
             func f(_ body: () -> Void, count: Int, completion: () -> Void) {}
             """
-        // This file's rule only checks unlabelled secondary closures.
-        // The misordering is the closure_param_position rule's job.
         let findings = `Lint.Rule Tests`.`unlabeled lifecycle closure Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }

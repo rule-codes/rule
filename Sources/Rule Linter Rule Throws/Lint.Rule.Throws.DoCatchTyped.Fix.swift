@@ -1,13 +1,6 @@
 internal import Lint
 internal import SwiftSyntax
 
-/// The file with `throws(E)` written on each reported `do` whose error type the file itself states.
-///
-/// The type is stated when every `try` of the `do` body marks one call, by its bare name or on `self`, of a function
-/// the file declares with `throws(E)` in the same type as the `do`, or at file scope; the functions of that name
-/// agree on `E`; and the call's arguments hold no other call, whose failure would be of another type. A `do` is left
-/// as it is when its body throws by itself, when a `try` is inside a closure, or when a catch casts or tests the
-/// error, which a typed `error` would make a warning.
 internal func throwsDoCatchTypedFixed(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
     guard !source.tree.hasError else { return nil }
     let declarations = ThrowsTypedDeclarationCollector(viewMode: .sourceAccurate)
@@ -20,8 +13,6 @@ internal func throwsDoCatchTypedFixed(_ source: borrowing Lint.Source.Parsed) ->
     return rewriter.changed ? rewritten.description : nil
 }
 
-/// The type a declaration or `do` sits in: the name its `extension` extends or its type declares, outermost first;
-/// empty at file scope.
 private func throwsTypeContext(of node: Syntax) -> Swift::String {
     var names: [Swift::String] = []
     var current = node.parent
@@ -39,8 +30,6 @@ private func throwsTypeContext(of node: Syntax) -> Swift::String {
 }
 
 private final class ThrowsTypedDeclarationCollector: SyntaxVisitor {
-    /// For each function name, the error type and type context of every declaration; `nil` for a declaration that
-    /// throws no stated type.
     var declarations: [Swift::String: [(type: TypeSyntax?, context: Swift::String)]] = [:]
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
@@ -116,7 +105,6 @@ private final class ThrowsDoCatchTypedRewriter: SyntaxRewriter {
     }
 }
 
-/// The name of the one function `expression` calls, by its bare name or on `self`, with no call in its arguments.
 private func throwsSoleCallee(of expression: ExprSyntax) -> Swift::String? {
     var current = expression
     while true {
@@ -165,8 +153,6 @@ private func throwsSoleCallee(of expression: ExprSyntax) -> Swift::String? {
     return calls.found ? nil : name
 }
 
-/// The `try` expressions that throw out of a `do` body, and whether anything in it throws in a way this repair does
-/// not read: a `throw` statement, or a `try` inside a closure or a nested `do`.
 private final class ThrowsDoBodyFinder: SyntaxVisitor {
     var tries: [TryExprSyntax] = []
     var opaque = false

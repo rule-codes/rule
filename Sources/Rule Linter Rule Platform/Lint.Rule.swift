@@ -3,10 +3,6 @@ internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// I2: an adapter over a platform framework is a target of its own, named for the adapter. A platform framework
-    /// is imported only in a target whose name names it (`Picture AppKit`, `Sound AVFoundation`, `Capture Screen
-    /// Capture`), so a package's primary target never imports one. Test targets are not judged. Not judged here: that
-    /// the adapter target is conditional on the platform and holds no general logic.
     public static let `platform framework import` = Lint.Rule(
         id: "platform framework import",
         default: .warning,
@@ -85,7 +81,6 @@ extension Lint.Rule {
     )
 }
 
-/// Apple's frameworks that only some platforms have: what an adapter target wraps.
 internal let platformFrameworks: Swift::Set<Swift::String> = [
     "AppKit", "UIKit", "SwiftUI", "Cocoa", "WatchKit", "TVUIKit", "AVFoundation", "AVFAudio", "AVKit",
     "ScreenCaptureKit", "WebKit", "CloudKit", "Metal", "MetalKit", "Vision", "VisionKit", "Speech", "PhotosUI",
@@ -96,7 +91,6 @@ internal let platformFrameworks: Swift::Set<Swift::String> = [
     "AuthenticationServices", "CoreSpotlight", "CoreML", "NaturalLanguage", "FoundationModels",
 ]
 
-/// The `import` declarations of `item`, also inside `#if` clauses.
 private func platformFrameworkImports(_ item: CodeBlockItemSyntax.Item) -> [ImportDeclSyntax] {
     if let node = item.as(ImportDeclSyntax.self) { return [node] }
     guard let conditional = item.as(IfConfigDeclSyntax.self) else { return [] }
@@ -108,8 +102,6 @@ private func platformFrameworkImports(_ item: CodeBlockItemSyntax.Item) -> [Impo
     return imports
 }
 
-/// Whether `target`'s name names `framework`: a run of its words spells the framework, or the framework without
-/// `Kit` or `Foundation` when that leaves at least three letters.
 internal func platformFrameworkTarget(_ target: Swift::String, adapts framework: Swift::String) -> Swift::Bool {
     var stems = [framework]
     for suffix in ["Kit", "Foundation"] where framework.hasSuffix(suffix) && framework.count - suffix.count >= 3 {
@@ -126,7 +118,6 @@ internal func platformFrameworkTarget(_ target: Swift::String, adapts framework:
     return false
 }
 
-/// The name an adapter target of `target`'s package would start with: the target's first word.
 private func platformFrameworkOwner(_ target: Swift::String) -> Swift::String {
     target.split(separator: " ").first.map(Swift::String.init) ?? target
 }

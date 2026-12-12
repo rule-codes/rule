@@ -91,9 +91,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.Unit {
 
     @Test
     func `doc comment prose does not silence a genuine finding`() {
-        // `usedAsStoredValue` matches `"[Tag]"`, `"-> Tag"`, `": Tag "` as text
-        // heuristics; a `///` doc comment mentioning `[Tag]` must not read as
-        // code and suppress the real finding below.
         let source = """
             /// See [Tag] for background.
             extension Tagged where Underlying == Ordinal, Tag: ~Copyable {
@@ -106,8 +103,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.Unit {
 
     @Test
     func `doc comment prose does not manufacture a false positive`() {
-        // A doc comment showing `Tagged<Tag, Underlying>` must not turn a
-        // non-phantom parameter into a flagged one.
         let source = """
             extension Sequence {
                 /// Works like `Tagged<Tag, Underlying>` conceptually.
@@ -133,7 +128,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
 
     @Test
     func `stored Element parameter is NOT flagged`() {
-        // Element is the stored payload (Array element), not a phantom discriminator.
         let source = """
             extension Sequence {
                 public func collect<Element: ~Copyable>(_ x: [Element]) {}
@@ -145,8 +139,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
 
     @Test
     func `param both phantom and stored is conservatively NOT flagged`() {
-        // Tag is used as a Tagged discriminator AND as a by-value parameter — the
-        // rule never warns when the param appears in any stored position.
         let source = """
             extension Int {
                 public init<Tag: ~Copyable>(_ x: Tagged<Tag, Ordinal>, raw: Tag) { self = 0 }
@@ -169,10 +161,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
 
     @Test
     func `stored Underlying requirement in Tagged extension is NOT flagged`() {
-        // Underlying is Tagged's STORED value parameter, not the phantom —
-        // `~Copyable`-only is the correct bound there. FP class surfaced on
-        // swift-tagged' own surface (Tagged.swift map/retag
-        // extensions, 2026-07-07).
         let source = """
             extension Tagged where Tag: ~Copyable & ~Escapable, Underlying: ~Copyable {
                 public var probe: Int { 0 }
@@ -184,8 +172,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
 
     @Test
     func `positive Escapable composition on stored Underlying is NOT flagged`() {
-        // `Underlying: Escapable & ~Copyable` — the conditional-conformance
-        // companion shape (Tagged.swift:116). Stored param, out of scope.
         let source = """
             extension Tagged: Escapable where Tag: ~Copyable & ~Escapable, Underlying: Escapable & ~Copyable {}
             """
@@ -195,8 +181,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
 
     @Test
     func `Index extension with copyable-only Element phantom IS flagged`() {
-        // Index's phantom parameter is `Element` (Index<Element> =
-        // Tagged<Element, Ordinal>) — copyable-only on the phantom fires.
         let source = """
             extension Index where Element: ~Copyable {
                 public var probe: Int { 0 }
@@ -208,13 +192,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
 
     @Test
     func `same-signature where-clause container binding is NOT flagged`() {
-        // #33 regression fixture — the swift-array#9 shape
-        // (adjudication comment 5134794606, 2026-07-30): `E` looks like an
-        // `Index<E>` phantom discriminator by the text heuristic, but the
-        // init's own `where` clause binds the ENCLOSING type's `S` parameter
-        // to a concrete storage type that nests `E` as `Contiguous<E>`'s
-        // generic argument — `E` is the stored element type, not a phantom.
-        // Negative control for `usedAsWhereClauseContainerBinding`.
         let source = """
             struct Container<S: ~Copyable> {
                 init<E: ~Copyable, Resource: ~Copyable>(initialCapacity: Index<E>.Count)
@@ -229,9 +206,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
 
     @Test
     func `where-clause binding on an unrelated parameter still flags the true phantom`() {
-        // The container-binding exemption is scoped to the SPECIFIC parameter
-        // reached by the where-clause nesting — a sibling phantom parameter
-        // with no such binding must still fire.
         let source = """
             struct Container<S: ~Copyable> {
                 init<E: ~Copyable, Tag: ~Copyable, Resource: ~Copyable>(
@@ -243,8 +217,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
             }
             """
         let findings = `Lint.Rule Tests`.`phantom suppression Tests`.findings(in: source)
-        // Exactly one finding: `Tag` (no container binding fires); `E` (which
-        // has one) stays exempt.
         #expect(findings.count == 1)
         if findings.count == 1 {
             #expect(findings[0].identifier == "phantom suppression")
@@ -252,13 +224,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
     }
 }
 
-// Prescribed-fix-does-not-compile defect — ruled
-// an earlier ruling item 1 (batch-1 backlog,
-// comment 5150595934: "ordinal: phantom-suppression prescribed
-// fix doesn't compile (UnsafeMutablePointer Pointee structurally
-// Escapable)"). `UnsafeMutablePointer.Pointee` has no `~Escapable`
-// suppression, so `<P: ~Copyable & ~Escapable>` is rejected by the
-// compiler; such a parameter is not a pure phantom.
 extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
     @Test
     func `parameter used as UnsafeMutablePointer Pointee is NOT flagged`() {
@@ -296,8 +261,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // Near-miss / positive control: the same declaration WITHOUT the pointer
-    // position is a pure phantom and still fires.
     @Test
     func `phantom discriminator without a pointer position is still flagged`() {
         let source = """
@@ -307,8 +270,6 @@ extension `Lint.Rule Tests`.`phantom suppression Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 
-    // Near-miss: a similarly-named but distinct type does not carry the
-    // stdlib Escapable constraint, so the exemption must not apply.
     @Test
     func `a non-stdlib pointer-like generic does NOT exempt the phantom`() {
         let source = """

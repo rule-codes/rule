@@ -2,10 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// A lock's body never returns the value it protects (rule-codes/issues#10). Swift 6.4.2 accepts a `withLock` body
-    /// that returns the protected non-Sendable reference itself (swiftlang/swift#81274), and the caller then mutates it
-    /// outside the lock. The rule fires only where the lock's value type is spelled, in the same file, as a class
-    /// without `Sendable` or as `any` of a package protocol that does not refine `Sendable`.
     public static let `lock value escape` = Lint.Rule(
         id: "lock value escape",
         default: .warning,
@@ -71,8 +67,6 @@ internal let concurrencyLockValueEscapeMessage: Swift::String =
     + "outside the lock: a data race the compiler does not report (swiftlang/swift#81274). Return a value read from "
     + "it, or a fresh value; to take the value out, swap it (`let old = s; s = Box(); return old`)."
 
-/// The lock declarations of a file, by name, with the value type each is spelled with, and the classes the file
-/// declares, with whether each conforms to `Sendable` where it is declared.
 internal final class ConcurrencyLockDeclarationCollector: SyntaxVisitor {
     var locks: [Swift::String: TypeSyntax] = [:]
     var classes: [Swift::String: Swift::Bool] = [:]

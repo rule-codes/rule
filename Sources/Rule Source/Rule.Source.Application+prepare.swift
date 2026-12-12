@@ -9,18 +9,10 @@ import Thread
 
 extension Rule.Source.Application {
     public enum Executable: Sendable, Equatable {
-        /// The tool the source policy pins for this platform.
         case published
-        /// An executable on this machine, copied into the tools and checked
-        /// by its digest: for the linter runner, the `rule` executable.
         case local(executable: Swift.String)
     }
 
-    /// Fetches and verifies the pinned tools and renders the policy's
-    /// configurations for `subject`. The tools are kept in `tools`, or in
-    /// the package's own `.source/tools` when it is `nil`; a directory shared
-    /// between packages is fetched into once, and every use checks each
-    /// tool's digest again.
     public func prepare(
         subject: Rule::Rule.Source.Subject,
         xcodeApplication: Swift.String? = nil,
@@ -213,13 +205,6 @@ extension Rule.Source.Application {
         return engine
     }
 
-    /// What the linter runner needs in its environment to start.
-    ///
-    /// On Linux it loads the Swift runtime from the toolchain, and it is run
-    /// with an environment of its own, so the runtime directory of the
-    /// toolchain the pinned `swift-format` was found in is named here:
-    /// `<toolchain>/usr/lib/swift/linux` beside `<toolchain>/usr/bin`. On
-    /// macOS the runtime is the system's and nothing is needed.
     static func runtime(
         swiftFormat executable: Swift.String,
         on platform: Rule.Source.Policy.Platform? = .host
@@ -232,8 +217,6 @@ extension Rule.Source.Application {
         ]
     }
 
-    /// What the runner runs with: the toolchain's ``runtime(swiftFormat:on:)``
-    /// and the repository's standing.
     func linterEnvironment(swiftFormat executable: Swift.String) -> [Swift.String: Swift.String] {
         Self.runtime(swiftFormat: executable).merging(standing?.environment ?? [:]) { runtime, _ in runtime }
     }
@@ -254,8 +237,6 @@ extension Rule.Source.Application {
         return root[directory: File.Path.Component(unchecked: ".source")]
     }
 
-    /// The digest of the file at `path`, hashed again only when the file
-    /// changed since it was last hashed (see ``Rule/Source/Digests``).
     static func digest(
         file path: Swift.String
     ) throws(Rule.Error)
@@ -266,7 +247,6 @@ extension Rule.Source.Application {
         return try Rule.Source.Digests.shared.digest(of: file) { () throws(Rule.Error) in try Self.hash(file: path) }
     }
 
-    /// The digest of the bytes of the file at `path`.
     static func hash(
         file path: Swift.String
     ) throws(Rule.Error)
@@ -310,8 +290,5 @@ extension Rule.Source.Application {
 
 extension Rule.Source.Application.Executable {
 
-    /// The name the linter runner is copied into the tools under, with
-    /// its digest after it. The `rule` executable started under a name
-    /// that begins with it runs as the linter runner.
     public static let runner = "swift-linter"
 }

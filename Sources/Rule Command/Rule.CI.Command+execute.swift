@@ -63,16 +63,11 @@ extension Rule.CI.Command {
         }
     }
 
-    /// The verbs beside the `.gitignore` generator. Each maps arguments
-    /// onto an owner and prints its result; the decisions are the owners',
-    /// and the exit status is the verdict.
     enum Verb: Swift.String {
         case packageCommand = "package"
         case source
     }
 
-    /// The bytes of the file at `path`, or `nil` when the path is
-    /// invalid, missing, or unreadable.
     static func contents(atPath path: Swift.String) -> [Byte]? {
         let filePath: File.Path
         do { filePath = try File.Path(path) } catch { return nil }
@@ -90,7 +85,6 @@ extension Rule.CI.Command {
         }
     }
 
-    /// The UTF-8 text of the file at `path`, or `nil` when unreadable.
     static func text(atPath path: Swift.String) -> Swift.String? {
         contents(atPath: path).map { Swift.String(decoding: $0, as: Swift.UTF8.self) }
     }

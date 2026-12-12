@@ -59,8 +59,6 @@ extension `Lint.Rule Tests`.`single type namespace Tests`.Unit {
             }
             """
         let findings = `Lint.Rule Tests`.`single type namespace Tests`.findings(in: source)
-        // Outer has exactly one nested type (Inner) — flagged.
-        // Inner has cases — not flagged.
         #expect(findings.count == 1)
     }
 
@@ -73,8 +71,6 @@ extension `Lint.Rule Tests`.`single type namespace Tests`.Unit {
                 }
             }
             """
-        // File has one nested type (Directory) → flagged.
-        // Directory has one nested type (Walk) → flagged.
         let findings = `Lint.Rule Tests`.`single type namespace Tests`.findings(in: source)
         #expect(findings.count == 2)
     }
@@ -91,8 +87,6 @@ extension `Lint.Rule Tests`.`single type namespace Tests`.`Edge Case` {
                 }
             }
             """
-        // File has one nested type (Directory) → flagged.
-        // Directory has two nested types → NOT flagged.
         let findings = `Lint.Rule Tests`.`single type namespace Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
@@ -130,7 +124,6 @@ extension `Lint.Rule Tests`.`single type namespace Tests`.`Edge Case` {
                 struct Y {}
             }
             """
-        // Typealiases count as sibling labels; one type still flagged.
         let findings = `Lint.Rule Tests`.`single type namespace Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
@@ -140,15 +133,12 @@ extension `Lint.Rule Tests`.`single type namespace Tests`.`Edge Case` {
         let source = """
             enum Namespace {}
             """
-        // Zero types — not a single-type namespace.
         let findings = `Lint.Rule Tests`.`single type namespace Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
 
     @Test
     func `struct namespace with one nested type is NOT flagged`() {
-        // Rule scopes to caseless enums; structs/classes are not
-        // recognized rule.codes namespaces (they have storage / instances).
         let source = """
             struct Holder {
                 struct Inner {}

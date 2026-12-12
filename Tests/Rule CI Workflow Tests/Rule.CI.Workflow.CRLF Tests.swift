@@ -4,20 +4,6 @@ import Testing
 
 @testable import Rule_CI_Workflow
 
-/// Regression coverage for the Windows-only defect
-/// (institute-continuous-integration#13): a CRLF-encoded YAML
-/// document parsed to a single top-level key.
-///
-/// Root cause: `Line.scan` split on `"\n"` as a `Character`. Swift's
-/// `Character` is an extended grapheme cluster, and CR+LF is itself one
-/// grapheme cluster, so `text.split(separator: "\n")` on a CRLF document
-/// matches nothing and the whole document collapses into one pseudo-line.
-/// This is not Windows-conditional code — it is a Unicode-model fact that
-/// fires on any platform whenever the *input bytes* are CRLF, which in
-/// practice means every Windows `git checkout` of an LF-committed
-/// workflow file (default `core.autocrlf`). Reproduced here on macOS by
-/// feeding the parser CRLF text directly, with no Windows machine
-/// required.
 extension Rule.CI.Workflow {
     @Suite
     struct Test {

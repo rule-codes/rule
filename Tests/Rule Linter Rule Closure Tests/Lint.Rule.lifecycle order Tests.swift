@@ -65,9 +65,6 @@ extension `Lint.Rule Tests`.`lifecycle order Tests`.Unit {
 
     @Test
     func `body before setup is flagged`() {
-        // setup MUST precede body; a body-tier closure appearing before a
-        // later setup-tier closure is the setup-half of the documented
-        // order being violated.
         let source = """
             func op(_ body: () -> Void, setup: () -> Void) {}
             """
@@ -86,9 +83,6 @@ extension `Lint.Rule Tests`.`lifecycle order Tests`.Unit {
 
     @Test
     func `anonymous label with completion-tier internal name is flagged when before body`() {
-        // Regression for the wildcard-always-body bug: `_ completion:` was
-        // misclassified as .body purely from the wildcard external label,
-        // ignoring the completion-tier internal name entirely.
         let source = """
             func run(_ completion: () -> Void, body: () -> Void) {}
             """
@@ -100,9 +94,6 @@ extension `Lint.Rule Tests`.`lifecycle order Tests`.Unit {
     func
         `non-canonical external label with canonical internal name is classified by internal name`()
     {
-        // A two-part parameter name where the external label doesn't match
-        // any tier but the internal name does (`to completion:`) still
-        // reads as completion-tier.
         let source = """
             func run(to completion: () -> Void, _ body: () -> Void) {}
             """
@@ -132,8 +123,6 @@ extension `Lint.Rule Tests`.`lifecycle order Tests`.`Edge Case` {
 
     @Test
     func `both labelled non-body and non-completion is NOT flagged`() {
-        // progress / metric are domain labels, neither body nor completion;
-        // rule can't disambiguate intent without an anchor.
         let source = """
             func op(progress: () -> Void, metric: () -> Void) {}
             """
@@ -156,8 +145,6 @@ extension `Lint.Rule Tests`.`lifecycle order Tests`.`Edge Case` {
             func op(completion: () -> Void, cleanup: () -> Void) {}
             """
         let findings = `Lint.Rule Tests`.`lifecycle order Tests`.findings(in: source)
-        // No body-tier anchor — completion-tier closures alone are
-        // out of scope here (could be intentional, e.g., a tear-down API).
         #expect(findings.isEmpty)
     }
 

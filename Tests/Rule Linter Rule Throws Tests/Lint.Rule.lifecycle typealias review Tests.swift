@@ -83,8 +83,6 @@ extension `Lint.Rule Tests`.`lifecycle typealias review Tests`.`Edge Case` {
 
     @Test
     func `typealias E (non-Error name) to lifecycle error is NOT flagged`() {
-        // [API-ERR-008] is keyed on the per-primitive convention where the
-        // alias name is `Error`. Non-conforming names are out of scope.
         let source = """
             typealias E = Async.Lifecycle.Error
             """

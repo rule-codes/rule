@@ -1,8 +1,6 @@
 import Lint
 internal import SwiftSyntax
 
-/// Walks one function body in source order, recording for each stored property whether it was last read or written
-/// and at which step, the step of the last `await`, and the properties each local was copied from.
 internal final class ConcurrencyStateSplitWalker: SyntaxVisitor {
     enum Access { case read, write }
 
@@ -101,8 +99,6 @@ internal final class ConcurrencyStateSplitWalker: SyntaxVisitor {
         if let index = reads.indices.last { reads[index].insert(name) }
     }
 
-    /// The stored property an expression names: `count` and `self.count` in an actor, `actor.count` for an
-    /// `isolated actor` parameter.
     private func property(_ expression: ExprSyntax) -> Swift::String? {
         if let reference = expression.as(DeclReferenceExprSyntax.self) {
             guard isolated == nil, properties.contains(reference.baseName.text) else { return nil }
@@ -117,7 +113,6 @@ internal final class ConcurrencyStateSplitWalker: SyntaxVisitor {
         return base == "self" && properties.contains(name) ? name : nil
     }
 
-    /// The property an assignment's left side writes: `count`, `self.count`, `items[i]` or `state.field`.
     private func root(_ expression: ExprSyntax) -> Swift::String? {
         if let name = property(expression) { return name }
         if let subscriptCall = expression.as(SubscriptCallExprSyntax.self) { return root(subscriptCall.calledExpression) }
@@ -142,7 +137,6 @@ internal final class ConcurrencyStateSplitWalker: SyntaxVisitor {
         last[name] = (.write, step)
     }
 
-    /// An index copied from a property before the last `await`, with that property not read since.
     private func checkIndex(_ node: SubscriptCallExprSyntax) {
         for argument in node.arguments {
             for token in argument.expression.tokens(viewMode: .sourceAccurate) {

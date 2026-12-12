@@ -1,6 +1,3 @@
-/// The terms and conditions of the GNU Affero General Public License, version 3, from "TERMS AND CONDITIONS" to "END
-/// OF TERMS AND CONDITIONS", as GitHub's licence API gives them for `agpl-3.0`: the Free Software Foundation's text word
-/// for word. A repository in rule-codes carries the whole licence in `LICENSE.md`.
 package let agpl: Swift::String = """
                            TERMS AND CONDITIONS
 

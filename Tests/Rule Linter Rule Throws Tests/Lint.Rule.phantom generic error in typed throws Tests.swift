@@ -11,12 +11,6 @@ extension `Lint.Rule Tests` {
     struct `phantom generic error in typed throws Tests` {
         @Suite struct Unit {}
         @Suite struct `Edge Case` {}
-        /// Reduced forms of the four real manifestations of swiftlang/swift#89617,
-        /// each in BOTH its pre-fix and post-fix shape. The pre-fix forms must fire
-        /// (a clean run over them is a broken predicate, not a clean ecosystem —
-        /// same medicine as `Lint.Rule.Foundation.Import`'s named
-        /// `@_exported import` tests); the post-fix forms must NOT, or the rule
-        /// punishes the four packages that already did the right thing.
         @Suite struct Integration {}
     }
 }
@@ -32,27 +26,17 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests` {
         return Lint.Rule.`phantom generic error in typed throws`.observe(parsed, .warning).findings
     }
 
-    /// Which detector produced a finding.
-    ///
-    /// The rule has two, and they carry DIFFERENT messages because they prescribe
-    /// different remedies (`hoist it` vs `name the hoisted type directly`). A
-    /// `count == 1` assertion pins detector *existence* but not *identity*: swap
-    /// the two detectors' predicates and every count stays 1 while every
-    /// diagnostic becomes wrong. These assertions close that.
     enum Detector: Swift::String {
         case declarationSite
         case useSite
     }
 
-    /// Detectors that fired, in report order.
     static func detectors(in source: Swift::String) -> [Detector] {
         findings(in: source).map { record in
             record.message.contains("never uses its parameter") ? .declarationSite : .useSite
         }
     }
 }
-
-// MARK: - Unit
 
 extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Unit {
     @Test
@@ -71,7 +55,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Unit {
             #expect(findings[0].identifier == "phantom generic error in typed throws")
             #expect(findings[0].severity == .warning)
         }
-        // Pins detector IDENTITY, not just count.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source)
                 == [.declarationSite]
@@ -90,8 +73,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Unit {
             """
         let findings = `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.findings(in: source)
         #expect(findings.count == 1)
-        // Pins detector IDENTITY, not just count: a swapped predicate keeps the
-        // count and silently emits the wrong remedy.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source) == [
                 .declarationSite
@@ -101,11 +82,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Unit {
 
     @Test
     func `typealias Failure naming a generic-argument-bearing Error is flagged`() {
-        // Detector B: the error ENUM lives in another file, but the generic type and
-        // its `typealias Failure` share one — verified against the real pre-fix
-        // swift-rfc-9110 (`HTTP.Parse.Token.swift`: struct at :17, alias at :26) and
-        // swift-iso-8601 (`ISO_8601.Duration.Parser.swift`: struct at :22, alias at
-        // :30). That co-location is what makes `Input` resolvable in scope.
         let source = """
             extension RFC_9110.Parse {
                 public struct Token<Input: Collection.Slice.`Protocol`>: Sendable {}
@@ -116,8 +92,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Unit {
             """
         let findings = `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.findings(in: source)
         #expect(findings.count == 1)
-        // Pins detector IDENTITY, not just count: a swapped predicate keeps the
-        // count and silently emits the wrong remedy.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source) == [
                 .useSite
@@ -127,11 +101,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Unit {
 
     @Test
     func `use site whose generic type is declared in ANOTHER file is NOT detected`() {
-        // Stated recall limit, not a bug: with no declaration of `Token` in this
-        // file, `Input` cannot be resolved as a generic parameter, so the argument is
-        // indistinguishable from a concrete type. No real manifestation has this
-        // shape — every one co-locates the generic type with its `typealias Failure`
-        // — but a future package that splits them would be missed here.
         let source = """
             extension RFC_9110.Parse.Token: Parsing {
                 public typealias Failure = RFC_9110.Parse.Token<Input>.Error
@@ -146,8 +115,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Unit {
         let source = "func op<Input>() throws(Parse<Input>.Error) {}"
         let findings = `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.findings(in: source)
         #expect(findings.count == 1)
-        // Pins detector IDENTITY, not just count: a swapped predicate keeps the
-        // count and silently emits the wrong remedy.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source) == [
                 .useSite
@@ -157,10 +124,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Unit {
 
     @Test
     func `transitively phantom case is flagged`() {
-        // `Input` appears, but ONLY inside another type's generic arguments, so the
-        // payload is itself a phantom error. This is the swift-iso-8601
-        // Interval/RecurringInterval shape that a naive "body mentions the
-        // parameter" test drops.
         let source = """
             public struct Parse<Input> {
                 public enum Error: Swift.Error {
@@ -171,8 +134,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Unit {
             """
         let findings = `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.findings(in: source)
         #expect(findings.count == 1)
-        // Pins detector IDENTITY, not just count: a swapped predicate keeps the
-        // count and silently emits the wrong remedy.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source) == [
                 .declarationSite
@@ -191,8 +152,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Unit {
             """
         let findings = `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.findings(in: source)
         #expect(findings.count == 1)
-        // Pins detector IDENTITY, not just count: a swapped predicate keeps the
-        // count and silently emits the wrong remedy.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source) == [
                 .declarationSite
@@ -200,8 +159,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Unit {
         )
     }
 }
-
-// MARK: - Edge Case
 
 extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.`Edge Case` {
     @Test
@@ -232,8 +189,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.`Edge 
 
     @Test
     func `caseless namespace enum in a generic type is NOT flagged`() {
-        // `Parser<Input>.Consume` and friends are namespaces, not error types.
-        // Without the has-cases guard these dominate the findings.
         let source = """
             public struct Parser<Input> {
                 public enum Error {}
@@ -278,9 +233,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.`Edge 
 
     @Test
     func `extension of a generic type NOT declared in this file is not resolvable`() {
-        // Documents the known per-file limitation: with no declaration of `Parse`
-        // in this file, the declaration-site detector cannot know it is generic.
-        // The use-site detector is what covers this case in practice.
         let source = """
             extension Some.Other.Parse {
                 public enum Error: Swift.Error {
@@ -294,12 +246,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.`Edge 
 
     @Test
     func `concrete generic argument at a use site is NOT flagged`() {
-        // `ArraySlice<Byte>` is a concrete type, not an in-scope generic parameter, so the
-        // base is fully specialized and no type parameter reaches the `@error` SIL
-        // result. Measured false positive at
-        // swift-w3c-xml/Sources/W3C XML/W3C_XML.Parser.swift:409 — and an unfixable
-        // one, since it is a public throws clause where naming the hoisted
-        // `__W3CXMLParserError` would violate [API-ERR-007].
         let source = """
             extension W3C_XML {
                 public struct Parser<Input>: ~Copyable {}
@@ -326,18 +272,12 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.`Edge 
             """
         let findings = `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.findings(in: source)
         #expect(findings.count == 1)
-        // Dedup must keep the DECLARATION-SITE finding — it is the one whose remedy
-        // ("hoist the enum") is correct when the enum is genuinely still phantom.
-        // Count alone would pass even if dedup started keeping the use-site finding,
-        // silently swapping a correct remedy for the wrong one.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source)
                 == [.declarationSite]
         )
     }
 }
-
-// MARK: - Integration: the four real manifestations, pre-fix and post-fix
 
 extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Integration {
     @Test
@@ -358,8 +298,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Integr
             """
         let findings = `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.findings(in: source)
         #expect(findings.count == 1)
-        // Pins detector IDENTITY, not just count: a swapped predicate keeps the
-        // count and silently emits the wrong remedy.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source) == [
                 .declarationSite
@@ -387,8 +325,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Integr
 
     @Test
     func `swift-iso-8601 split-file pre-fix shape is flagged at the use site`() {
-        // The enum lives in ISO_8601.DateTime.Parse.Error.swift; this is the
-        // parser file, which is where the phantom spelling is visible.
         let source = """
             extension ISO_8601.DateTime {
                 public struct Parse<Input>: Sendable {}
@@ -399,8 +335,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Integr
             """
         let findings = `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.findings(in: source)
         #expect(findings.count == 1)
-        // Pins detector IDENTITY, not just count: a swapped predicate keeps the
-        // count and silently emits the wrong remedy.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source) == [
                 .useSite
@@ -424,9 +358,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Integr
 
     @Test
     func `swift-w3c-xml pre-fix shape with BARE throws is flagged`() {
-        // w3c-xml spells its throws clauses `throws(Error)` — no generic arguments
-        // anywhere — so ONLY the declaration-site detector catches it. Deleting
-        // that detector silently re-opens this manifestation.
         let source = """
             extension W3C_XML {
                 public struct Lexer<Input>: ~Copyable {
@@ -440,8 +371,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Integr
             """
         let findings = `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.findings(in: source)
         #expect(findings.count == 1)
-        // Pins detector IDENTITY, not just count: a swapped predicate keeps the
-        // count and silently emits the wrong remedy.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source) == [
                 .declarationSite
@@ -480,8 +409,6 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Integr
             """
         let findings = `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.findings(in: source)
         #expect(findings.count == 1)
-        // Pins detector IDENTITY, not just count: a swapped predicate keeps the
-        // count and silently emits the wrong remedy.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source) == [
                 .declarationSite
@@ -501,19 +428,8 @@ extension `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.Integr
                 typealias Failure = Digit<Input>.Error
             }
             """
-        // This post-fix form still SPELLS `Digit<Input>.Error`. The alias makes it
-        // resolve to a non-generic type — no crash — but the spelling is stale, so
-        // the use-site detector fires with the use-site message, whose remedy is
-        // "name the hoisted type directly", not "hoist it". Measured on the real
-        // ecosystem: 4 such residuals survive remediation (swift-iso-8601's
-        // Duration / Interval / RecurringInterval, swift-w3c-xml's Parser.fragment),
-        // and swift-iso-8601 is internally inconsistent — its DateTime parser
-        // already spells `typealias Failure = __DateTimeParserError`. Recorded, not
-        // silently tolerated.
         let findings = `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.findings(in: source)
         #expect(findings.count == 1)
-        // Pins detector IDENTITY, not just count: a swapped predicate keeps the
-        // count and silently emits the wrong remedy.
         #expect(
             `Lint.Rule Tests`.`phantom generic error in typed throws Tests`.detectors(in: source) == [
                 .useSite

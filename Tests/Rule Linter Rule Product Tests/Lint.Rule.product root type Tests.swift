@@ -1,8 +1,7 @@
 import Lint
 import Linter_Rule_Test_Support
-import Testing
-
 import Rule_Linter_Rule_Product
+import Testing
 
 @Suite
 struct `Lint.Rule.Product.Root.Type Tests` {

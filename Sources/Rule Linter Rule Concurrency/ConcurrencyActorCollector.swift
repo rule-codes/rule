@@ -1,7 +1,6 @@
 import Lint
 internal import SwiftSyntax
 
-/// The stored instance `var`s of each actor of a file.
 internal final class ConcurrencyActorCollector: SyntaxVisitor {
     var actors: [Swift::String: Swift::Set<Swift::String>] = [:]
 

@@ -2,24 +2,11 @@ import GitHub
 public import Rule
 
 extension Rule.CI.Workflow.YAML {
-    /// Plain-scalar resolution under **YAML 1.1**, matching PyYAML's
-    /// implicit resolver — the reader every retired validator used.
-    ///
-    /// The differences from 1.2 that matter to the workflow corpus:
-    ///
-    /// - `on`, `off`, `yes`, `no` (and their capitalised and upper-case
-    ///   spellings) are booleans. This is why `on:` is a boolean key.
-    /// - Integers accept `_` digit separators and a leading `0` octal
-    ///   form.
-    ///
-    /// Quoted scalars never reach this type: quoting suppresses implicit
-    /// resolution in both versions, so `"on"` stays a string.
     public enum Resolver {
     }
 }
 
 extension Rule.CI.Workflow.YAML.Resolver {
-    /// Resolve one plain scalar's text to a node.
     public static func resolve(_ text: String) -> Rule.CI.Workflow.YAML.Node {
         if text.isEmpty { return .null }
         if isNull(text) { return .null }

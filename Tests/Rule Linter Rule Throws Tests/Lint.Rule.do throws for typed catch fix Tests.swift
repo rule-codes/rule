@@ -20,7 +20,6 @@ extension `Lint.Rule Tests` {
             ).findings.count
         }
 
-        /// Reported, and the repair leaves it.
         static func declines(_ source: Swift::String, sourceLocation: Testing.SourceLocation = #_sourceLocation) {
             #expect(findings(source) > 0, "fixture must fire", sourceLocation: sourceLocation)
             #expect(fixed(source) == nil, sourceLocation: sourceLocation)

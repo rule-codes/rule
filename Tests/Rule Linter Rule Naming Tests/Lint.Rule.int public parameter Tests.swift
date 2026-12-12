@@ -37,9 +37,6 @@ extension `Lint.Rule Tests`.`int public parameter Tests`.Unit {
 
     @Test
     func `func with no modifier of its own inside a public extension is flagged`() {
-        // A member of a `public extension` is public API without carrying
-        // the `public` keyword itself — the rule must walk up to the
-        // extension's access level, not just the declaration's own.
         let source = "public extension Walker { func read(count: Int) {} }"
         let findings = `Lint.Rule Tests`.`int public parameter Tests`.findings(in: source)
         #expect(findings.count == 1)
@@ -198,8 +195,6 @@ extension `Lint.Rule Tests`.`int public parameter Tests`.`Edge Case` {
 
     @Test
     func `sized integer Int32 is NOT flagged`() {
-        // Sized integers (Int8/16/32/64, UInt*, ...) are valid domain types
-        // (e.g., Int32 for fd, UInt8 for byte). Rule scopes to bare `Int`.
         let source = "public func tag(fd: Int32) {}"
         let findings = `Lint.Rule Tests`.`int public parameter Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -214,7 +209,6 @@ extension `Lint.Rule Tests`.`int public parameter Tests`.`Edge Case` {
 
     @Test
     func `closure with internal Int parameter is NOT flagged`() {
-        // The Int is inside a closure type, not the outer signature.
         let source = "public func op(_ body: (Int) -> Void) {}"
         let findings = `Lint.Rule Tests`.`int public parameter Tests`.findings(in: source)
         #expect(findings.isEmpty)

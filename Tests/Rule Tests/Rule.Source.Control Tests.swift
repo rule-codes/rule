@@ -95,9 +95,6 @@ func `a repository without declared negative controls keeps them as governed sou
     #expect(subject.governed == subject)
 }
 
-/// A driver that reports one `test file suffix` finding per file whose name
-/// lacks " Tests.swift", the way the real rule does for these fixtures, and
-/// records which files it was asked to measure.
 private func driver(
     findingsPerFile: Swift.Int,
     measured: Measured
@@ -177,7 +174,6 @@ private func measure(findingsPerFile: Swift.Int) async throws(Fixture.Fault) -> 
 @Test
 func `a negative control that trips its rule as declared is clean evidence, and its finding is not a Quality finding`() async throws {
     let (measurement, runs) = try await measure(findingsPerFile: 1)
-    // One run over the whole tree, as swift-linter requires; the split is on the result.
     #expect(runs == [["/repo/Sources/Owned.swift", "/repo/\(compound)"]])
     #expect(measurement.files == ["/repo/Sources/Owned.swift"])
     guard case .clean = measurement.verdict else {

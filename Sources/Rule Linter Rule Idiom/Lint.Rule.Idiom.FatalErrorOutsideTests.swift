@@ -2,9 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// A `* Test Support` target exists only for tests, so its sources aren't checked. A `fatalError` that is the only
-    /// statement of the body of a function returning `Never`, or of a computed property or subscript of type `Never`,
-    /// isn't counted: the type already says the body never returns.
     public static let `fatal error outside tests` = Lint.Rule(
         id: "fatal error outside tests",
         default: .warning,
@@ -168,8 +165,6 @@ internal final class IdiomFatalErrorOutsideTestsVisitor: SyntaxVisitor {
         super.init(viewMode: .sourceAccurate)
     }
 
-    /// `@available(*, unavailable)` declarations can never be called; their
-    /// body exists only to satisfy the compiler.
     private func isInsideUnavailableDecl(_ node: Syntax) -> Swift::Bool {
         var current = node.parent
         while let candidate = current {
@@ -220,9 +215,6 @@ internal final class IdiomFatalErrorOutsideTestsVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// The call, or a `return` of it, is the only statement of the body of a function
-    /// returning `Never`, or of the getter of a computed property or subscript of type `Never`. The type already
-    /// says the body never returns, and the call is all the body does.
     private func isSoleStatementOfNeverBody(_ node: FunctionCallExprSyntax) -> Swift::Bool {
         let statement: Syntax =
             if let returned = node.parent?.as(ReturnStmtSyntax.self) {
@@ -250,7 +242,6 @@ internal final class IdiomFatalErrorOutsideTestsVisitor: SyntaxVisitor {
     }
 }
 
-/// The accessor block is that of a computed property or subscript of type `Never`.
 internal func idiomIsNeverTyped(_ block: AccessorBlockSyntax) -> Swift::Bool {
     if let binding = block.parent?.as(PatternBindingSyntax.self) {
         return binding.typeAnnotation.map { idiomIsNever($0.type) } ?? false

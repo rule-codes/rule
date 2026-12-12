@@ -1,8 +1,6 @@
 public import Rule
 
 extension Rule.CI.Command {
-    /// Every way the CI command family refuses, preserving the refusing
-    /// domain's own typed error.
     public enum Error: Swift.Error {
         case command(Rule.CI.Command.Gitignore.Error)
         case unreadable(String)

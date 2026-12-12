@@ -9,8 +9,6 @@ extension Rule.Repository {
 }
 
 extension Rule.Repository.Policy {
-    /// The UTF-8 text of the file at `path`, or `nil` when the path is
-    /// invalid, missing, or unreadable.
     static func text(at path: Swift.String) -> Swift.String? {
         let filePath: File.Path
         do { filePath = try File.Path(path) } catch { return nil }
@@ -28,8 +26,6 @@ extension Rule.Repository.Policy {
         }
     }
 
-    /// The entry names of the directory at `path`, or `nil` when the
-    /// path is invalid, missing, or not a directory.
     static func names(at path: Swift.String) -> [Swift.String]? {
         let filePath: File.Path
         do { filePath = try File.Path(path) } catch { return nil }
@@ -38,7 +34,6 @@ extension Rule.Repository.Policy {
         return entries.map { Swift.String(lossy: $0.name) }
     }
 
-    /// Whether a directory exists at `path`.
     static func isDirectory(at path: Swift.String) -> Swift.Bool {
         let filePath: File.Path
         do { filePath = try File.Path(path) } catch { return false }

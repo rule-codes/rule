@@ -15,8 +15,6 @@ extension Rule.Source.Policy.Platform {
         }
     }
 
-    /// The platform this process runs on, or `nil` where the policy pins no
-    /// tools.
     public static var host: Self? {
         #if os(macOS) && arch(arm64)
             .macOSARM64

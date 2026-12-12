@@ -6,17 +6,6 @@ import Tagged
 import Text
 
 extension Rule.Rename {
-    /// A file's text with the sites in it renamed.
-    ///
-    /// At each site the token the compiler points at must be the old name's base (`popBack` for
-    /// `popBack(_:)`, `init` or the type's name for an initializer); it becomes the new name's base. When the new
-    /// name has labels (`pop(from:)`), the call or reference there is relabelled: a reference written with its
-    /// labels (`ring.popBack(_:)`) takes the new ones, and a call takes them when it writes one argument for
-    /// each label, trailing closures included. At a site that is a rewrite, the whole use, from the old name
-    /// to the end of its call, becomes the site's text, with `$0`, `$1` … replaced by the arguments as they are
-    /// written, trailing closures after the others; where the use is a type written with generic arguments
-    /// (`Node<Element, 1>`), the type with its qualifiers becomes the text, and `$0`, `$1` … are those arguments.
-    /// Anything else is refused and left as it is.
     public static func apply(_ sites: [Rule.Rename.Site], to text: Swift.String) -> Rule.Rename.Outcome {
         let tree = Parser.parse(source: text)
         let converter = SourceLocationConverter(fileName: "", tree: tree)
@@ -104,10 +93,6 @@ extension Rule.Rename {
         }
     }
 
-    /// The edits at a use of a deprecated `callAsFunction` written as a call of the value (`serialize(pretty: true)`),
-    /// where the compiler points at `(`. A rewrite's text that starts with `callAsFunction` stays a call of the value;
-    /// one that names another member (`bytes($0)`) is written as that member's call. A rename to another name
-    /// (`apply(_:)`) writes `.apply` in front of the call; the labels follow as at any call.
     private static func callable(
         at token: TokenSyntax,
         site: Rule.Rename.Site,
@@ -141,8 +126,6 @@ extension Rule.Rename {
         }
     }
 
-    /// The edit that writes a rewrite's text over the use at `token`: the name alone where no call is written
-    /// (a property), else the name and its call.
     private static func rewrite(
         at token: TokenSyntax,
         site: Rule.Rename.Site
@@ -183,10 +166,6 @@ extension Rule.Rename {
         return .success([.init(start: start, end: call.endPositionBeforeTrailingTrivia.utf8Offset, text: text)])
     }
 
-    /// The qualifiers in front of `token` that a rewrite to a type's path replaces: `Terminal.Mode.Screen.enable`
-    /// with the rewrite ``ECMA.`48`.Screen.alternateBufferEnter`` is written over from `Terminal` on, because the old
-    /// qualifiers name where the property was. Only a chain of type names (each starting with a capital) counts, so
-    /// a use on a value (`screen.enable`) keeps its receiver.
     private static func qualified(at token: TokenSyntax, rewrittenTo text: Swift.String) -> Syntax? {
         guard text.contains("."), let first = text.first, first.isUppercase || first == "`" else { return nil }
         guard let reference = token.parent?.as(DeclReferenceExprSyntax.self),
@@ -209,10 +188,6 @@ extension Rule.Rename {
         return nil
     }
 
-    /// A rewrite's text with `$0`, `$1` … replaced, in one pass, by the arguments the call writes. When the call
-    /// leaves out defaulted arguments, the written ones are matched to the old name's labels in order, and an
-    /// argument of the text that is only a left-out `$n` (`palette: $5`) is dropped, so the new declaration's default
-    /// applies. A left-out `$n` inside a larger expression is refused.
     private static func filled(
         _ template: Swift.String,
         call: FunctionCallExprSyntax,
@@ -248,7 +223,6 @@ extension Rule.Rename {
         }
     }
 
-    /// The position in `labels` of each written label, matched in order as the compiler matches them.
     static func positions(of written: [Swift.String], in labels: [Swift.String]) -> [Swift.Int]? {
         var positions: [Swift.Int] = []
         var next = 0
@@ -261,7 +235,6 @@ extension Rule.Rename {
         return positions
     }
 
-    /// The text with each argument that is only `$n`, for `n` in `indices`, removed from its argument list.
     private static func dropping(_ indices: Swift.Set<Swift.Int>, from template: Swift.String) -> Swift.String {
         guard !indices.isEmpty else { return template }
         final class Dropper: SyntaxRewriter {
@@ -287,8 +260,6 @@ extension Rule.Rename {
         return Dropper(Swift.Set(indices.map { "$\($0)" })).rewrite(Syntax(tree)).description
     }
 
-    /// `template` with each `$n` replaced by `arguments[n]`, in one pass, so that a `$0` inside an argument (a
-    /// closure's own parameter) stays as it is. The failure is the first `n` that has no argument.
     static func substituted(_ template: Swift.String, _ arguments: [Swift.String?]) -> Swift.Result<Swift.String, Missing> {
         var result = ""
         var rest = Swift.Substring(template)
@@ -308,9 +279,6 @@ extension Rule.Rename {
         return .success(result)
     }
 
-    /// The edit that writes a rewrite's text over an initializer's call at `token`, which is the type's name
-    /// (`Tagged(x)`, `Tagged<A, B>(x)`) or `init` (`Tagged.init(x)`). The type as it is written stays; the text
-    /// from its first `.` on (`Tagged.quantized($0)` and `.quantized($0)` say the same) replaces the rest.
     private static func rewrite(
         initializerAt token: TokenSyntax,
         site: Rule.Rename.Site
@@ -335,9 +303,6 @@ extension Rule.Rename {
         return .success([.init(start: start, end: call.endPositionBeforeTrailingTrivia.utf8Offset, text: text)])
     }
 
-    /// The type written with generic arguments whose name is `token` (`Node<Element, 1>`, in a type position or
-    /// in an expression), with its qualifiers, and the arguments as they are written: what a rewrite of a type
-    /// replaces, `$0`, `$1` … being those arguments.
     private static func specialization(at token: TokenSyntax) -> (Syntax, [Swift.String])? {
         if let type = token.parent?.as(IdentifierTypeSyntax.self), let clause = type.genericArgumentClause {
             return (Syntax(type), clause.arguments.map { $0.argument.trimmedDescription })
@@ -356,9 +321,6 @@ extension Rule.Rename {
         return (Syntax(specialized), specialized.genericArgumentClause.arguments.map { $0.argument.trimmedDescription })
     }
 
-    /// The edit that writes a type's new path in place of the whole qualified name that ends at `token`
-    /// (`Type.Record.Field` becomes `Algebra.Shape.Field`), when the new name is a path to a type: the old
-    /// qualifiers name where the type was, not where it is.
     private static func path(at token: TokenSyntax, renamedTo new: Name) -> Rule.Rename.Edit? {
         guard new.base.contains("."), new.labels == nil, new.last.first?.isUppercase == true else { return nil }
         let qualified: Syntax? =
@@ -380,7 +342,6 @@ extension Rule.Rename {
         )
     }
 
-    /// The edits that give the reference or call written at `token` the labels `labels`.
     private static func relabel(
         at token: TokenSyntax,
         to labels: [Swift.String],
@@ -402,9 +363,6 @@ extension Rule.Rename {
         return Self.relabel(call, to: labels, site: site)
     }
 
-    /// The edits that give `call` the labels `labels`. A call that leaves out defaulted arguments is matched to the
-    /// old name's labels in order, and each written argument takes the new label at its place. A new name that
-    /// moves a label to another place is refused: relabelling by place would swap the values.
     private static func relabel(
         _ call: FunctionCallExprSyntax,
         to labels: [Swift.String],
@@ -458,8 +416,6 @@ extension Rule.Rename {
         return .success(edits)
     }
 
-    /// The call whose called expression holds `token`: walked up through the reference, member accesses and
-    /// generic arguments only, so that the token's own call is found and not one that encloses it.
     private static func call(around token: TokenSyntax) -> FunctionCallExprSyntax? {
         var node = Syntax(token)
         while let parent = node.parent {
@@ -482,8 +438,6 @@ extension Rule.Rename {
 
 extension Rule.Rename {
 
-    /// A name as `renamed:` spells it: a base, which may be a dotted path, and the labels when it has
-    /// parentheses (`pop(from:)` has the base `pop` and the label `from`; `vacancy()` has none).
     struct Name: Sendable, Hashable {
         let base: Swift.String
         let labels: [Swift.String]?
@@ -503,7 +457,6 @@ extension Rule.Rename {
 
 extension Rule.Rename.Name {
 
-    /// The last segment of the base, without backticks: the token a use of the name is written with.
     var last: Swift.String {
         let segment = base.split(separator: ".").last.map(Swift.String.init) ?? base
         return segment.replacing("`", with: "")

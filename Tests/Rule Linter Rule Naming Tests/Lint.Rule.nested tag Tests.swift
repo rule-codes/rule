@@ -110,13 +110,11 @@ extension `Lint.Rule Tests`.`nested tag Tests`.Unit {
             }
             """
         let findings = `Lint.Rule Tests`.`nested tag Tests`.findings(in: source)
-        // Both the Middle.Tag (literally named Tag, nested) — and that's the only Tag.
         #expect(findings.count == 1)
     }
 
     @Test
     func `nested struct Tag with computed-only members is flagged`() {
-        // Computed properties don't disqualify (still phantom-type-like — no storage).
         let source = """
             enum Order {
                 struct Tag {
@@ -130,8 +128,6 @@ extension `Lint.Rule Tests`.`nested tag Tests`.Unit {
 
     @Test
     func `nested struct Tag with only a static let is flagged`() {
-        // `static let` is type-level storage, not instance storage — it must
-        // not disqualify the phantom-type reading.
         let source = """
             enum Order {
                 struct Tag {
@@ -147,7 +143,6 @@ extension `Lint.Rule Tests`.`nested tag Tests`.Unit {
 extension `Lint.Rule Tests`.`nested tag Tests`.`Edge Case` {
     @Test
     func `top-level enum Tag is NOT flagged`() {
-        // Top-level Tag has no enclosing namespace whose role it would duplicate.
         let source = "enum Tag {}"
         let findings = `Lint.Rule Tests`.`nested tag Tests`.findings(in: source)
         #expect(findings.isEmpty)
@@ -162,7 +157,6 @@ extension `Lint.Rule Tests`.`nested tag Tests`.`Edge Case` {
 
     @Test
     func `nested enum Tag with cases is NOT flagged`() {
-        // Domain Tag type (HTML.Tag-style) — has cases, not a phantom marker.
         let source = """
             enum HTML {
                 enum Tag {
@@ -178,7 +172,6 @@ extension `Lint.Rule Tests`.`nested tag Tests`.`Edge Case` {
 
     @Test
     func `nested struct Tag with stored property is NOT flagged`() {
-        // Domain Tag type — has storage, not a phantom marker.
         let source = """
             enum XML {
                 struct Tag {
@@ -205,8 +198,6 @@ extension `Lint.Rule Tests`.`nested tag Tests`.`Edge Case` {
 
     @Test
     func `nested class Tag is NOT flagged`() {
-        // The rule visits StructDeclSyntax / EnumDeclSyntax; classes are not
-        // phantom-type carriers in the Tagged / Property API surface.
         let source = """
             enum Order {
                 class Tag {}
@@ -218,8 +209,6 @@ extension `Lint.Rule Tests`.`nested tag Tests`.`Edge Case` {
 
     @Test
     func `nested suffix-Tag (OrderTag) is NOT flagged here`() {
-        // Suffix-form is covered by Lint.Rule.Naming.Tag — this rule only
-        // catches the literal-Tag-nested form.
         let source = """
             enum Order {
                 enum OrderTag {}

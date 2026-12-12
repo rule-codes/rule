@@ -33,7 +33,6 @@ internal final class ConcurrencyLockValueEscapeVisitor: SyntaxVisitor {
         return nil
     }
 
-    /// A class of this file without `Sendable`, or `any` of a package protocol that does not refine `Sendable`.
     private func isUnprotected(_ type: TypeSyntax) -> Swift::Bool {
         if let existential = type.as(SomeOrAnyTypeSyntax.self), existential.someOrAnySpecifier.text == "any" {
             guard let name = concurrencyLeafName(existential.constraint) else { return false }
@@ -45,7 +44,6 @@ internal final class ConcurrencyLockValueEscapeVisitor: SyntaxVisitor {
         return !declaredSendable && !concurrencyRefinesSendable(identifier.name.text, index: index)
     }
 
-    /// The returns of the closure whose value is its parameter, or an alias of it taken since it was last assigned.
     private static func escapes(in closure: ClosureExprSyntax) -> [AbsolutePosition] {
         let parameter: Swift::String
         if let signature = closure.signature?.parameterClause {

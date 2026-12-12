@@ -211,14 +211,11 @@ internal func rawValueEnclosingTypeNames(at node: Syntax) -> Swift::Set<Swift::S
     return names
 }
 
-/// The raw types an enum can declare: its raw value is its spelling, not a brand's storage.
 internal let rawValueEnumRawTypes: Swift::Set<Swift::String> = [
     "String", "Character", "Int", "Int8", "Int16", "Int32", "Int64", "UInt", "UInt8", "UInt16", "UInt32",
     "UInt64", "Double", "Float",
 ]
 
-/// Whether `receiver` holds an enum of the package with a raw type: a parameter written as that enum, or a
-/// value named for it (`restart`, `timing.restart?` for `Restart`).
 internal func rawValueReceiverIsRawValuedEnum(
     _ receiver: ExprSyntax,
     at node: Syntax,
@@ -407,7 +404,6 @@ internal final class RawValueAccessVisitor: SyntaxVisitor {
         return namesEnclosingType(parameter.type, at: node)
     }
 
-    /// Whether `type` is written as the enclosing type: `Self`, its name, or a typealias of either.
     private func namesEnclosingType(_ type: TypeSyntax, at node: Syntax) -> Swift::Bool {
         let enclosing = rawValueEnclosingTypeNames(at: node)
         var written = rawValueNormalizedTypeName(type)
@@ -419,8 +415,6 @@ internal final class RawValueAccessVisitor: SyntaxVisitor {
         }
     }
 
-    /// A local binding in a same-package implementation that is not provably another type: one written as the
-    /// enclosing type, or one without a written type bound from something that is not provably another type.
     private func receiverIsUnprovenLocal(_ receiver: ExprSyntax, at node: Syntax) -> Swift::Bool {
         guard !rawValueEnclosingTypeNames(at: node).isEmpty,
             let reference = rawValueStrippingUnwrap(receiver).as(DeclReferenceExprSyntax.self),
@@ -440,9 +434,6 @@ internal final class RawValueAccessVisitor: SyntaxVisitor {
         return isProvablyForeign(initializer, at: node, depth: depth + 1)
     }
 
-    /// Whether the value `expression` gives is provably of another type than the enclosing one: a stored member,
-    /// an element of a collection, a parameter written as another type, or a binding of one of those. A call, a
-    /// literal or a static member of the enclosing type proves nothing.
     private func isProvablyForeign(_ expression: ExprSyntax, at node: Syntax, depth: Swift::Int) -> Swift::Bool {
         let expression = rawValueStrippingUnwrap(expression)
         if let reference = expression.as(DeclReferenceExprSyntax.self) {
@@ -489,7 +480,6 @@ internal final class RawValueAccessVisitor: SyntaxVisitor {
     }
 }
 
-/// The typealiases a file declares, from each alias to the name of the type it stands for.
 internal func rawValueTypeAliases(_ tree: Syntax) -> [Swift::String: Swift::String] {
     var aliases: [Swift::String: Swift::String] = [:]
     for node in tree.tokens(viewMode: .sourceAccurate) {
@@ -516,9 +506,6 @@ internal func rawValueStrippingUnwrap(_ expression: ExprSyntax) -> ExprSyntax {
     }
 }
 
-/// The written type and the initial value of the nearest local `let` or `var` named `name` before `node` in the
-/// enclosing function-like body: a declaration in an earlier statement, a `guard let`, or an `if let` or `while
-/// let` whose body holds `node`.
 internal func rawValueLocalBinding(
     named name: Swift::String,
     at node: Syntax

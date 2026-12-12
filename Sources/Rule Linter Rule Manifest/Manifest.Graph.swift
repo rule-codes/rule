@@ -3,20 +3,14 @@ package import Package
 package import SwiftSyntax
 
 extension Manifest {
-    /// What a package manifest declares that the target and product rules read: its name, its library products, its
-    /// traits and its targets with their edges. Strings that typed manifest accessors spell (`.owner` for `"Owner"`)
-    /// are resolved; a shape that cannot be read is named in `unhandledSourceShape`.
     package struct Graph: Sendable {
         package var name: Swift::String?
         package var namePosition: AbsolutePosition?
         package var products: [Product] = []
-        /// The executable products, which `products` (the libraries) leaves out.
         package var executables: [Product] = []
         package var targets: [Target] = []
         package var traits: [Swift::String] = []
-        /// The package dependencies the manifest declares.
         package var dependencies: [Dependency] = []
-        /// The packages a `.plugin(name:package:)` names, lowercased.
         package var pluginPackages: Swift::Set<Swift::String> = []
         var unhandledSourceShape: Swift::String?
 
@@ -25,7 +19,6 @@ extension Manifest {
 }
 
 extension Manifest.Graph {
-    /// The graph of `tree`, a manifest.
     package init(tree: SourceFileSyntax) {
         let visitor = ManifestGraphVisitor(accessorsOf: tree)
         visitor.walk(tree)
@@ -40,7 +33,6 @@ extension Manifest.Graph {
         }
     }
 
-    /// The concept the package's name claims, read in the vendor form where the name is in it.
     package var concept: Package.Concept? {
         name.map { manifestConcept(of: Package.Name(_unchecked: $0)) }
     }
@@ -49,19 +41,16 @@ extension Manifest.Graph {
         targets.first { $0.name == name }
     }
 
-    /// The regular target whose name claims the concept the package's name claims.
     package var primaryTarget: Target? {
         guard let concept else { return nil }
         return targets.first { $0.kind == .regular && Package.Concept(type: [$0.name]) == concept }
     }
 
-    /// The library product whose name claims the concept the package's name claims.
     package var primaryProduct: Product? {
         guard let concept else { return nil }
         return products.first { Package.Concept(type: [$0.name]) == concept }
     }
 
-    /// `target` and every target of the package it reaches through edges without a trait condition.
     package func closure(of target: Swift::String) -> Swift::Set<Swift::String> {
         var seen: Swift::Set<Swift::String> = []
         var stack = [target]
@@ -74,7 +63,6 @@ extension Manifest.Graph {
         return seen
     }
 
-    /// The packages `targets` take a product from without a trait condition.
     package func packages(reachedBy targets: Swift::Set<Swift::String>) -> Swift::Set<Swift::String> {
         var packages: Swift::Set<Swift::String> = []
         for name in targets {
@@ -85,13 +73,10 @@ extension Manifest.Graph {
         return packages
     }
 
-    /// The `.macro` targets that depend on `name` directly: `name` is their implementation.
     package func macros(implementedBy name: Swift::String) -> [Swift::String] {
         targets.filter { $0.kind == .macro && $0.edges.contains { $0.reference == .target(name) } }.map(\.name)
     }
 
-    /// The targets that share a trait with `name` under the macro clause: a `.macro` target, the targets it depends
-    /// on and the targets that depend on it.
     func macroGroup(of name: Swift::String) -> Swift::Set<Swift::String> {
         var group: Swift::Set<Swift::String> = [name]
         for macro in targets where macro.kind == .macro {

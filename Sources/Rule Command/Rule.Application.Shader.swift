@@ -7,9 +7,6 @@ public import Rule
 import Rule_Shader
 
 extension Rule.Application {
-    /// `rule shader` — the generated files of the package in the current
-    /// directory, written again from the kernels they are made from, or with
-    /// `--check` compared with them.
     public struct Shader: Sendable, Command::Command.`Protocol` {
         public var check: Swift.Bool
 
@@ -58,8 +55,6 @@ extension Rule.Application.Shader {
         Process.Exit.normal(code)
     }
 
-    /// The directory of the release's programs: swift.org's toolchain of that release on macOS, else the toolchain
-    /// of the `swift` on the PATH (Linux), whose release the build then has to match.
     private static func toolchain() throws(Rule::Rule.Error) -> Swift.String {
         guard let home = Environment.read("HOME") else { throw .configuration("HOME is not set") }
         let name = "swift-\(Rule::Rule.Shader.release)-RELEASE"

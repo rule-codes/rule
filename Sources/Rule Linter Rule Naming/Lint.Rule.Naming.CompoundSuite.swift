@@ -158,8 +158,6 @@ private func compoundSuiteIsSingleWordFallback(_ name: TokenSyntax) -> Swift::Bo
     return first.isUppercase && !word.contains(" ")
 }
 
-/// #239's layout: categories in a plain `enum Test` (or `struct Test`) namespace, or directly in the
-/// `enum \`Foo Tests\`` namespace through `extension \`Foo Tests\``.
 private func compoundSuiteIsTestNamespace(_ container: Syntax) -> Swift::Bool {
     if let extensionDecl = container.as(ExtensionDeclSyntax.self) {
         let last =

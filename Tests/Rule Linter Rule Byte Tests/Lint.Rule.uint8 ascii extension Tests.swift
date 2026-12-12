@@ -63,8 +63,6 @@ extension `Lint.Rule Tests`.`uint8 ascii extension Tests`.Unit {
         #expect(result.count == 1)
     }
 
-    // MARK: - #23 nit 5: decl-kind coverage and visibility indifference
-
     @Test
     func `extension UInt8 with nested ASCII class is flagged`() {
         let source = """
@@ -100,7 +98,6 @@ extension `Lint.Rule Tests`.`uint8 ascii extension Tests`.Unit {
 
     @Test
     func `non-public static var ascii is still flagged`() {
-        // The rule is about namespace shape, not visibility.
         let source = """
             extension UInt8 {
                 static var ascii: Int { 0 }

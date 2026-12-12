@@ -3,8 +3,6 @@ internal import Linter_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
 
-/// The package name the manifest one folder above `filePath`'s folder declares, or `nil` when that folder holds no
-/// `Package.swift` or the name isn't a string literal.
 internal func manifestParentPackageName(_ filePath: Swift::String) -> Swift::String? {
     guard let parent = manifestParentManifestPath(filePath),
         Lint.Scope.File.isFile(parent),
@@ -15,10 +13,6 @@ internal func manifestParentPackageName(_ filePath: Swift::String) -> Swift::Str
     return visitor.name
 }
 
-/// The path of the `Package.swift` one folder above the folder of the manifest at `filePath`, or `nil` for a manifest
-/// in the file system's root. A relative `filePath` gives a relative path, which the file system reads from the
-/// working directory as it does `filePath` itself: `Package.swift` gives `../Package.swift`, and `leaf/Package.swift`
-/// gives `Package.swift`.
 internal func manifestParentManifestPath(_ filePath: Swift::String) -> Swift::String? {
     let path = Swift::String(filePath.map { $0 == "\\" ? "/" : $0 })
     let rooted = path.hasPrefix("/")
@@ -33,7 +27,6 @@ internal func manifestParentManifestPath(_ filePath: Swift::String) -> Swift::St
     return (rooted ? "/" : "") + (folder + ["Package.swift"]).joined(separator: "/")
 }
 
-/// Finds the `name:` of a manifest's `Package(…)`.
 internal final class ManifestPackageNameVisitor: SyntaxVisitor {
     var name: Swift::String?
 

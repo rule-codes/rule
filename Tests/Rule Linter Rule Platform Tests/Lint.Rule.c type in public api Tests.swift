@@ -44,10 +44,6 @@ extension `Lint.Rule Tests`.`c type in public api Tests`.Unit {
 
     @Test
     func `member of a public extension with kevent parameter is flagged`() {
-        // Regression guard: a member of a `public extension` is public
-        // API in Swift without carrying the keyword itself — a rule
-        // scoped to public API that checks only the member's own
-        // modifiers is silently defeated by moving `public` outward.
         let source = """
             public extension Reactor {
                 func register(events: [kevent]) {}
@@ -76,8 +72,6 @@ extension `Lint.Rule Tests`.`c type in public api Tests`.Unit {
         let findings = `Lint.Rule Tests`.`c type in public api Tests`.findings(in: source)
         #expect(findings.count == 1)
     }
-
-    // #21 defect 9: every additional shape a C type can hide in.
 
     @Test
     func `public func with generic member-type C type is flagged`() {

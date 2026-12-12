@@ -27,9 +27,6 @@ extension `Lint.Rule Tests`.`path name grammar Tests` {
 }
 
 extension `Lint.Rule Tests`.`path name grammar Tests`.Unit {
-    // Positive control — the known real instance class: pre-split
-    // rule-application's concatenated `RuleArchitecture*`
-    // directories (#65's cited fixture pair).
     @Test
     func `concatenated directory under Sources is flagged`() {
         let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
@@ -52,9 +49,6 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.Unit {
 
     @Test
     func `concatenated basename segment naming a type declared elsewhere is flagged`() {
-        // Passes [API-IMPL-006] (basename matches the nested path) and
-        // never reaches [API-NAME-001] here (the compound outer type is
-        // declared in another file) — this rule's residual class.
         let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
             in: "extension RuleArchitectureCLI { struct Command {} }",
             file: "Sources/Rule Application/RuleArchitectureCLI.Command.swift"
@@ -99,7 +93,6 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.Unit {
         #expect(findings.isEmpty)
     }
 
-    // Negative controls — current correct spellings.
     @Test
     func `spaced directory and dotted basename are permitted`() {
         let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
@@ -179,8 +172,6 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
 
     @Test
     func `nested test package path is covered after its Tests root`() {
-        // Nested test packages live under Tests/ with their own manifest;
-        // their target directories bind to the same grammar.
         let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
             in: "struct Probe {}",
             file: "swift-example/Tests/ExampleSnapshotTests/Probe.swift"
@@ -199,8 +190,6 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
 
     @Test
     func `extension only file with descriptive basename is recorded residue`() {
-        // The linter rule packs' own house shape: extension + visitor
-        // subclass, no primary nominal type — no anchor, no finding.
         let source = """
             import SwiftSyntax
             extension Lint.Rule {
@@ -217,8 +206,6 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
 
     @Test
     func `conformance suffix after plus is not policed`() {
-        // The `+` suffix is [API-IMPL-007]'s surface; only the prefix
-        // segments bind here.
         let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
             in: "extension Array { struct Dynamic {} }",
             file: "Sources/Collections/Array.Dynamic+CustomStringConvertible.swift"
@@ -235,9 +222,6 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
-    // Near-miss — a type whose name legitimately differs from the file's
-    // basename is [API-IMPL-006]'s finding, never this rule's: the
-    // basename's own segments are grammatical, so this rule stays silent.
     @Test
     func `mismatched but grammatical basename is 006's surface not this rule's`() {
         let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
@@ -263,7 +247,6 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
     }
 }
 
-// A file named after a standard library type keeps the library's name for it.
 extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
     @Test(arguments: [
         "Tests/Random Tests/Swift.RandomNumberGenerator Tests.swift",

@@ -108,8 +108,6 @@ func `Rule source subject keeps a Package.swift that is not a manifest`() throws
         ]
     )
 
-    // Neither nested Package.swift is a manifest, so nothing is pruned: the same
-    // file set swift-linter measures.
     #expect(
         subject.paths(of: .swift) == [
             "Package.swift",

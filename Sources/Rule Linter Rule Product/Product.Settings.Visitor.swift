@@ -1,8 +1,6 @@
 internal import SwiftSyntax
 
 extension Product.Settings {
-    /// What a manifest's Swift settings say about isolation: per target, in a loop over every target, and the package's
-    /// language modes.
     internal final class Visitor: SyntaxVisitor {
         var targets: [Swift::String: Product.Settings] = [:]
         var global = Product.Settings()

@@ -66,7 +66,6 @@ internal final class ManifestGraphVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    /// A declared trait's name. A name that cannot be read leaves the trait out rather than the manifest unmeasured.
 }
 
 extension ManifestGraphVisitor {
@@ -187,7 +186,6 @@ extension ManifestGraphVisitor {
         )
     }
 
-    /// The names in a `traits:` argument: each string, and the `name:` of each `.trait(name:condition:)`.
     private func requestedTraits(_ expression: ExprSyntax?) -> Swift::Set<Swift::String> {
         guard let array = expression?.as(ArrayExprSyntax.self) else { return [] }
         var names: Swift::Set<Swift::String> = []

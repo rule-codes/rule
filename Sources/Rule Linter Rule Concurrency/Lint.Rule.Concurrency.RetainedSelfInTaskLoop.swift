@@ -2,9 +2,6 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    /// A long-lived task loop over weak self rebinds it per iteration (rule-codes/issues#16). A strong rebinding of
-    /// `self` before a `for await` or `while` loop holds the object for as long as the loop runs, so it never
-    /// deinitialises and its `deinit` never cancels the task.
     public static let `retained self in task loop` = Lint.Rule(
         id: "retained self in task loop",
         default: .warning,
@@ -69,7 +66,6 @@ internal final class ConcurrencyRetainedSelfInTaskLoopVisitor: SyntaxVisitor {
         } ?? false
     }
 
-    /// The strong rebindings of `self` in `statements` that a loop follows in the same scope.
     private static func retained(in statements: CodeBlockItemListSyntax) -> [AbsolutePosition] {
         var rebinding: AbsolutePosition?
         var found: [AbsolutePosition] = []
