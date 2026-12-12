@@ -14,11 +14,15 @@ extension RuleCommit {
             .buildCommand(
                 displayName: "Record the commit \(target.name) is built from",
                 executable: try context.tool(named: "Rule Commit Writer").url,
-                arguments: [read.commit, output.path(percentEncoded: false)],
+                arguments: [read.commit, Self.path(of: output)],
                 inputFiles: read.inputs,
                 outputFiles: [output]
             )
         ]
+    }
+
+    static func path(of url: URL) -> String {
+        url.withUnsafeFileSystemRepresentation { $0.map { String(cString: $0) } } ?? url.path(percentEncoded: false)
     }
 
     static func directory(of root: URL) -> URL? {
