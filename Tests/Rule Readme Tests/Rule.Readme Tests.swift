@@ -92,6 +92,13 @@ struct `Rule.Readme Tests` {
 
                 Class: standard.
 
+                Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).
+
+                ## Install
+
+                - `.package(url: "https://github.com/rule-codes/ietf-rfc-3339", branch: "main")`
+                - `.product(name: "IETF RFC 3339", package: "ietf-rfc-3339")`
+
                 ## Products
 
                 - `IETF RFC 3339` (library)
@@ -127,7 +134,7 @@ struct `Rule.Readme Tests` {
     func `with no interface record the README has no Interface section and no protocol is judged`() {
         let laws = Rule.Readme.Laws(sources: [])
         let readme = Rule.Readme.render(repository: "rule-codes/buffer", row: nil, manifest: .init(), interface: nil, laws: laws)
-        #expect(readme == "# buffer\n")
+        #expect(readme == "# buffer\n\nLicence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).\n")
         #expect(Rule.Readme.findings(existing: readme, generated: readme, interface: nil, laws: laws).isEmpty)
     }
 
@@ -183,6 +190,8 @@ struct `Rule.Readme Tests` {
         #expect(
             readme == """
                 # ietf-rfc-3339
+
+                Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).
 
                 ## Laws
 
@@ -373,6 +382,8 @@ struct `Rule.Readme Tests` {
             readme == """
                 # shop
 
+                Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).
+
                 ## Operations
 
                 ### `Shop.Orders`
@@ -417,7 +428,7 @@ struct `Rule.Readme Tests` {
             interface: nil,
             laws: laws
         )
-        #expect(readme == "# iso-8824\n\n## Laws\n\n- ``ISO.`8824`.Laws.bigEndianBytes(rebuild:)``\n")
+        #expect(readme == "# iso-8824\n\nLicence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).\n\n## Laws\n\n- ``ISO.`8824`.Laws.bigEndianBytes(rebuild:)``\n")
         let again = Rule.Readme.render(
             repository: "rule-codes/iso-8824",
             row: nil,
@@ -483,5 +494,92 @@ struct `Rule.Readme Tests` {
         let findings = Rule.Readme.findings(existing: readme, generated: readme, interface: interface, laws: laws)
         #expect(findings == [.unlawful(protocol: "IETF.RFC.3339.Clock")])
         #expect(Rule.Readme.state(of: [], measured: true) == "green")
+    }
+
+    static let offer = """
+        {"dated":"2026-12-01","currency":"EUR","selling":false,"tiers":[
+        {"size":"micro","staffBelow":10,"yearly":1000,"buyout":5000},
+        {"size":"small","staffBelow":50,"yearly":5000,"buyout":25000},
+        {"size":"large","staffBelow":null,"yearly":null,"buyout":null}],"freeBelow":100000}
+        """
+
+    @Test
+    func `the licence line names the lowest yearly price of the published offer`() throws {
+        let offer = try Rule.Readme.Offer(json: Self.offer)
+        #expect(offer.least == 1000)
+        #expect(offer.price == "€1,000")
+        #expect(
+            Rule.Readme.licence(offer)
+                == "Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year."
+        )
+        #expect(Rule.Readme.Offer(currency: "USD", yearly: [1_250_000, 900]).price == "USD 900")
+        #expect(Rule.Readme.Offer(currency: "EUR", yearly: []).price == nil)
+        #expect(throws: Rule.Error.self) { try Rule.Readme.Offer(json: #"{"tiers": []}"#) }
+        #expect(throws: Rule.Error.self) { try Rule.Readme.Offer(json: "not json") }
+    }
+
+    @Test
+    func `a vendor interface starts as unofficial, and the licence stands above the install lines and the clash`() throws {
+        let manifest = Rule.Readme.Manifest(
+            """
+            let package = Package(
+                name: "stripe",
+                products: [
+                    .library(name: "Stripe", targets: ["Stripe"]),
+                    .library(name: "Stripe HTTP Client", targets: ["Stripe HTTP Client"]),
+                ],
+                targets: [.target(name: "Stripe")]
+            )
+            """
+        )
+        #expect(manifest.module == "Stripe")
+        let readme = Rule.Readme.render(
+            repository: "rule-codes/stripe",
+            row: .init(
+                repository: .init(owner: "rule-codes", name: "stripe"),
+                description: "Use this package when a program takes payments through Stripe.",
+                vendor: "Stripe",
+                clash: "Stripe's own iOS SDK"
+            ),
+            manifest: manifest,
+            interface: nil,
+            offer: try .init(json: Self.offer),
+            laws: .init(sources: [])
+        )
+        #expect(
+            readme == """
+                # stripe
+
+                An unofficial interface for the Stripe API. Not affiliated with Stripe.
+
+                Use this package when a program takes payments through Stripe.
+
+                Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year.
+
+                ## Install
+
+                - `.package(url: "https://github.com/rule-codes/stripe", branch: "main")`
+                - `.product(name: "Stripe", package: "stripe")`
+                - `.product(name: "Stripe HTTP Client", package: "stripe")`
+
+                Module `Stripe` cannot be linked into one app beside Stripe's own iOS SDK.
+
+                ## Products
+
+                - `Stripe` (library)
+                - `Stripe HTTP Client` (library)
+
+                """
+        )
+    }
+
+    @Test
+    func `a private repository's README states no licence, and its vendor and clash come from its metadata`() {
+        let metadata = Rule.Readme.Metadata(yaml: "vendor: Stripe\nclash: Stripe's own iOS SDK\n")
+        let row = metadata.row(repository: .init(owner: "private-owner", name: "ledger"), manifest: .init())
+        #expect(row.vendor == "Stripe")
+        #expect(row.clash == "Stripe's own iOS SDK")
+        let readme = Rule.Readme.render(repository: "private-owner/ledger", row: row, manifest: .init(), interface: nil, laws: .init(sources: []))
+        #expect(readme == "# ledger\n\nAn unofficial interface for the Stripe API. Not affiliated with Stripe.\n")
     }
 }

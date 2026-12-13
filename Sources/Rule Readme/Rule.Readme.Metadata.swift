@@ -53,7 +53,9 @@ extension Rule.Readme.Metadata {
             visibility: values["visibility"] ?? "private",
             kind: kind,
             description: description,
-            platforms: manifest.platforms
+            platforms: manifest.platforms,
+            vendor: values["vendor"].flatMap { $0.isEmpty ? nil : $0 },
+            clash: values["clash"].flatMap { $0.isEmpty ? nil : $0 }
         )
     }
 

@@ -13,17 +13,22 @@ extension Rule.Readme {
         manifest: Manifest,
         interface: Interface?,
         contracts: [Contract] = [],
+        offer: Offer? = nil,
         laws: Laws,
         existing: Swift.String? = nil
     ) -> Swift.String {
         let name = repository.split(separator: "/").last.map(Swift.String.init) ?? repository
         var lines: [Swift.String] = ["# \(name)", ""]
+        if let vendor = row?.vendor, !vendor.isEmpty { lines += [unofficial(vendor), ""] }
         if let description = row?.description, !description.isEmpty { lines += [description, ""] }
         if let kind = row?.kind, !kind.isEmpty { lines += ["Class: \(kind).", ""] }
         func section(_ title: Swift.String, _ items: [Swift.String]) {
             guard !items.isEmpty else { return }
             lines += ["## \(title)", ""] + items.map { "- \($0)" } + [""]
         }
+        if row?.visibility != "private" { lines += [licence(offer), ""] }
+        section("Install", install(repository: repository, package: name, manifest: manifest))
+        if let clash = row?.clash, !clash.isEmpty, let module = manifest.module { lines += [beside(module: module, clash), ""] }
         section("Products", manifest.products.map { "\(code($0.name)) (\($0.kind))" })
         section("Traits", manifest.traits.map { code($0) })
         section("Platforms", manifest.platforms)
@@ -127,5 +132,29 @@ extension Rule.Readme {
 
     static func words(_ text: Swift.String) -> [Swift.String] {
         text.lowercased().split { !($0.isLetter || $0.isNumber) }.map(Swift.String.init)
+    }
+}
+
+extension Rule.Readme {
+    package static let commercial: Swift.String = "https://rule.codes/licence"
+
+    package static func licence(_ offer: Offer?) -> Swift.String {
+        let price = offer?.price.map { ", from \($0) a year" } ?? ""
+        return "Licence: AGPL 3.0 only, or the [commercial licence](\(commercial))\(price)."
+    }
+
+    package static func unofficial(_ vendor: Swift.String) -> Swift.String {
+        "An unofficial interface for the \(vendor) API. Not affiliated with \(vendor)."
+    }
+
+    package static func beside(module: Swift.String, _ clash: Swift.String) -> Swift.String {
+        "Module \(code(module)) cannot be linked into one app beside \(clash)."
+    }
+
+    package static func install(repository: Swift.String, package: Swift.String, manifest: Manifest) -> [Swift.String] {
+        let libraries = manifest.libraries
+        guard !libraries.isEmpty else { return [] }
+        return [code(".package(url: \"https://github.com/\(repository)\", branch: \"main\")")]
+            + libraries.map { code(".product(name: \"\($0)\", package: \"\(package)\")") }
     }
 }

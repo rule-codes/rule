@@ -8,7 +8,7 @@ extension Rule.Inventory {
         static let document = """
             {"placement": [
               {"repository": "rule-codes/byte", "owner": "rule-codes", "visibility": "public", "archived": false,
-               "class": "atom", "readme": "E", "platforms": ["apple", "linux"], "embedded-target": "Byte",
+               "class": "atom", "vendor": "Stripe", "clash": "Stripe's own iOS SDK", "readme": "E", "platforms": ["apple", "linux"], "embedded-target": "Byte",
                "ci": "per-issue", "depth": 0},
               {"repository": "rule-forks/swift-case-paths", "owner": "rule-forks", "visibility": "public",
                "archived": true, "class": "fork", "upstream": "https://github.com/pointfreeco/swift-case-paths",
@@ -29,7 +29,9 @@ extension Rule.Inventory {
                         platforms: ["apple", "linux"],
                         embeddedTarget: "Byte",
                         ci: "per-issue",
-                        depth: 0
+                        depth: 0,
+                        vendor: "Stripe",
+                        clash: "Stripe's own iOS SDK"
                     )
             )
             let fork = try #require(inventory["rule-forks/swift-case-paths"])

@@ -15,6 +15,7 @@ extension Rule.Application {
         package var repository: Swift.String
         package var inventory: Swift.String
         package var interface: Swift.String
+        package var offer: Swift.String
         package var local: Swift.Bool
         package var check: Swift.Bool
         package var write: Swift.Bool
@@ -24,6 +25,7 @@ extension Rule.Application {
             repository: Swift.String = "",
             inventory: Swift.String = "",
             interface: Swift.String = "",
+            offer: Swift.String = "",
             local: Swift.Bool = false,
             check: Swift.Bool = false,
             write: Swift.Bool = false,
@@ -32,6 +34,7 @@ extension Rule.Application {
             self.repository = repository
             self.inventory = inventory
             self.interface = interface
+            self.offer = offer
             self.local = local
             self.check = check
             self.write = write
@@ -47,7 +50,8 @@ extension Rule.Application.Readme {
             abstract: "Print or write the package's generated README, or check README.md against it.",
             discussion: """
                 Run it in a package directory. The README holds the repository's description and class from \
-                rule.codes' inventory, the products, traits and platforms of Package.swift, the types and \
+                rule.codes' inventory, the licence, the install lines of its library products, \
+                the products, traits and platforms of Package.swift, the types and \
                 protocols of the public interface rule.codes records for the repository, the operations of each \
                 @Interface its targets declare (by name, and by HTTP method and path where the operation has a \
                 route), and the law functions \
@@ -63,7 +67,15 @@ extension Rule.Application.Readme {
                 inventory statement from .github/metadata.yaml (its description and class lines) and the platforms \
                 of Package.swift, and the interface record from the symbol graphs `swift package \
                 dump-symbol-graph` writes for the library targets, as the sweep's interface check records them; \
-                it fetches nothing and sends nothing. --check prints \
+                it fetches nothing and sends nothing. The licence line stands above the install lines, in the \
+                README of every repository that is not private: AGPL 3.0 only, or the commercial licence with its \
+                lowest yearly price and the link to https://rule.codes/licence. The price is the lowest yearly \
+                figure of the published offer, https://rule.codes/licence.json, or of the local copy --offer \
+                names; with --local and no --offer the line names no price. A repository whose inventory statement \
+                names a vendor (vendor) is a vendor interface: its README starts by saying that it is unofficial \
+                and not affiliated with the vendor. Where the statement names other software that declares the \
+                module of the first library product (clash), the README says under the install lines that the two \
+                cannot be linked into one app. --check prints \
                 README-GENERATED when README.md is not the generated text, README-PROTOCOL-LAW for a public \
                 protocol no law function takes a conformer of, and README-LAW-BULLET for a bullet of README.md's \
                 Laws section that no law function states. --check --json prints instead one JSON object, as \
@@ -95,6 +107,12 @@ extension Rule.Application.Readme {
                 name: .long(.literal("interface")),
                 placeholder: "path",
                 help: .init(abstract: "A local copy of the interface record (default: fetched from rule.codes).")
+            )
+            Command::Command.Option(
+                \.offer,
+                name: .long(.literal("offer")),
+                placeholder: "path",
+                help: .init(abstract: "A local copy of the published offer (default: fetched from rule.codes).")
             )
             Command::Command.Flag(
                 \.local,
@@ -140,6 +158,16 @@ extension Rule.Application.Readme {
         let manifest = Rule::Rule.Readme.Manifest(package)
         let row: Rule::Rule.Inventory.Row?
         let interface: Rule::Rule.Readme.Interface?
+        let published: Swift.String? =
+            if !offer.isEmpty {
+                try Rule.Application.Rename.text(at: Rule.Application.Compose.path(offer))
+            } else if local {
+                nil
+            } else {
+                try await Self.fetched(Rule::Rule.Readme.Offer.location, what: "the published offer")
+            }
+        if !local, published == nil { throw .process("\(Rule::Rule.Readme.Offer.location) answers 404") }
+        let terms = try published.map { text throws(Rule::Rule.Error) in try Rule::Rule.Readme.Offer(json: text) }
         if local {
             row = try Self.metadata().row(repository: slug, manifest: manifest)
             interface = try await Self.built(Rule::Rule.Counted.Manifest(package))
@@ -169,6 +197,7 @@ extension Rule.Application.Readme {
             manifest: manifest,
             interface: interface,
             contracts: Rule::Rule.Readme.contracts(in: declarations),
+            offer: terms,
             laws: laws,
             existing: existing
         )
@@ -235,8 +264,11 @@ extension Rule.Application.Readme {
 
     private static func record(of repository: Swift.String, at path: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
         guard path.isEmpty else { return try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path)) }
-        let location = Rule::Rule.Readme.Interface.location(of: repository)
-        return try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) -> Swift.String? in
+        return try await fetched(Rule::Rule.Readme.Interface.location(of: repository), what: "the interface record")
+    }
+
+    private static func fetched(_ location: Swift.String, what: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
+        try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) -> Swift.String? in
             let output: Process.Output
             do throws(Process.Error) {
                 output = try Process.Spawn.run(
@@ -248,7 +280,7 @@ extension Rule.Application.Readme {
                     )
                 )
             } catch {
-                throw .process("cannot run curl to fetch the interface record: \(error)")
+                throw .process("cannot run curl to fetch \(what): \(error)")
             }
             let text = Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
             guard case .exited(0) = output.status, let newline = text.lastIndex(of: "\n") else {

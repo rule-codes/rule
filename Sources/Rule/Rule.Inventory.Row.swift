@@ -16,6 +16,8 @@ extension Rule.Inventory {
         public let matches: Swift.String?
         public let ci: Swift.String?
         public let depth: Cardinal?
+        public let vendor: Swift.String?
+        public let clash: Swift.String?
 
         public init(
             repository: GitHub.Repository.Slug,
@@ -30,7 +32,9 @@ extension Rule.Inventory {
             upstream: Swift.String? = nil,
             matches: Swift.String? = nil,
             ci: Swift.String? = nil,
-            depth: Cardinal? = nil
+            depth: Cardinal? = nil,
+            vendor: Swift.String? = nil,
+            clash: Swift.String? = nil
         ) {
             self.repository = repository
             self.owner = owner
@@ -45,6 +49,8 @@ extension Rule.Inventory {
             self.matches = matches
             self.ci = ci
             self.depth = depth
+            self.vendor = vendor
+            self.clash = clash
         }
     }
 }

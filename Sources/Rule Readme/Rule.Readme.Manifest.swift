@@ -84,6 +84,12 @@ extension Rule.Readme.Manifest {
         self.init(products: products, traits: traits, platforms: platforms, supports: supports, sources: sources)
     }
 
+    package var libraries: [Swift.String] { products.filter { $0.kind == "library" }.map(\.name) }
+
+    package var module: Swift.String? {
+        libraries.first.map { Swift.String($0.map { $0.isLetter || $0.isNumber || $0 == "_" ? $0 : "_" }) }
+    }
+
     static func member(_ call: FunctionCallExprSyntax) -> Swift.String? {
         call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
     }
