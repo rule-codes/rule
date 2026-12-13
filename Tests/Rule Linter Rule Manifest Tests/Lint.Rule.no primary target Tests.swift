@@ -183,3 +183,19 @@ extension `Lint.Rule Tests`.`no primary target Tests`.`Edge Case` {
         #expect(messages.first?.contains("The product `Kernel` does not hold the target `Kernel`.") == true)
     }
 }
+
+extension `Lint.Rule Tests`.`no primary target Tests`.Unit {
+    @Test(arguments: [("messagepack", "MessagePack"), ("linkedin", "LinkedIn")])
+    func `a brand's own spelling is the primary target of its package`(package: Swift::String, brand: Swift::String) {
+        let messages = `Lint.Rule Tests`.`no primary target Tests`.findings(
+            """
+            let package = Package(
+                name: "\(package)",
+                products: [.library(name: "\(brand)", targets: ["\(brand)"])],
+                targets: [.target(name: "\(brand)")]
+            )
+            """
+        )
+        #expect(messages.isEmpty, "\(brand)")
+    }
+}

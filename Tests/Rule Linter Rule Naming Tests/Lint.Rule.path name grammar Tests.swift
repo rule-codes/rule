@@ -282,3 +282,14 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
         #expect(rule.observe(runInto, .warning).findings.count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`path name grammar Tests`.Unit {
+    @Test(arguments: ["MessagePack", "LinkedIn"])
+    func `brand tokens MessagePack and LinkedIn name a module folder and a file`(brand: Swift::String) {
+        let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
+            in: "public enum \(brand) {}",
+            file: "Sources/\(brand) HTTP Client/\(brand).swift"
+        )
+        #expect(findings.isEmpty, "\(brand)")
+    }
+}

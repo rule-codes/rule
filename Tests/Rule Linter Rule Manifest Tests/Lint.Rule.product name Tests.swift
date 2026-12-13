@@ -71,3 +71,21 @@ extension `Lint.Rule Tests`.`product name Tests`.`Edge Case` {
         #expect(observation.findings.count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`product name Tests`.Unit {
+    @Test(arguments: [("messagepack", "MessagePack"), ("linkedin", "LinkedIn")])
+    func `a brand's own spelling is the primary product of its package`(package: Swift::String, brand: Swift::String) {
+        let observation = `Lint.Rule Tests`.`product name Tests`.observation(
+            """
+            let package = Package(
+                name: "\(package)",
+                products: [
+                    .library(name: "\(brand)", targets: ["\(brand)"]),
+                    .library(name: "\(brand) HTTP Client", targets: ["\(brand) HTTP Client"]),
+                ]
+            )
+            """
+        )
+        #expect(observation.findings.isEmpty, "\(brand)")
+    }
+}

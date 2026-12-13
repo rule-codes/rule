@@ -439,3 +439,11 @@ extension `Lint.Rule Tests`.`compound type name Tests`.Unit {
         #expect(findings.first?.message.contains("raw identifier with spaces") == false)
     }
 }
+
+extension `Lint.Rule Tests`.`compound type name Tests`.Unit {
+    @Test(arguments: ["MessagePack", "LinkedIn"])
+    func `brand tokens MessagePack and LinkedIn are NOT flagged`(brand: Swift::String) {
+        let findings = `Lint.Rule Tests`.`compound type name Tests`.findings(in: "public enum \(brand) {}")
+        #expect(findings.isEmpty, "\(brand)")
+    }
+}

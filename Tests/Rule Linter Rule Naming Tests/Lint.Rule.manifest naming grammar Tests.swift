@@ -337,3 +337,24 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
         #expect(Lint.Rule.`manifest naming grammar`(words: [], separators: ["."]).observe(parsed, .warning).findings.count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
+    @Test(arguments: [("messagepack", "MessagePack"), ("linkedin", "LinkedIn")])
+    func `brand tokens MessagePack and LinkedIn name a target and a product`(package: Swift::String, brand: Swift::String) {
+        let source = """
+            let package = Package(
+              name: "\(package)",
+              products: [
+                .library(name: "\(brand)", targets: ["\(brand)"]),
+                .library(name: "\(brand) HTTP Client", targets: ["\(brand) HTTP Client"]),
+              ],
+              targets: [
+                .target(name: "\(brand)"),
+                .target(name: "\(brand) HTTP Client"),
+              ]
+            )
+            """
+        let findings = `Lint.Rule Tests`.`manifest naming grammar Tests`.findings(in: source)
+        #expect(findings.isEmpty, "\(brand)")
+    }
+}
