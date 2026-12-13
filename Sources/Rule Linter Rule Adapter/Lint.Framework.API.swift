@@ -34,12 +34,12 @@ extension Lint.Framework.API {
 
     package static let replacements: [Swift::String: Swift::String] = [
         "JSONSerialization": "swift-json",
-        "Process()": "swift-process, inside Kernel.Thread.Pool.shared.run",
-        "Pipe": "swift-process, inside Kernel.Thread.Pool.shared.run",
-        "executableURL": "swift-process, inside Kernel.Thread.Pool.shared.run",
-        "terminationHandler": "swift-process, inside Kernel.Thread.Pool.shared.run",
-        "waitUntilExit": "swift-process, inside Kernel.Thread.Pool.shared.run",
-        "readDataToEndOfFile": "swift-process, inside Kernel.Thread.Pool.shared.run",
+        "Process()": "swift-process, inside Thread.Pool.shared.run",
+        "Pipe": "swift-process, inside Thread.Pool.shared.run",
+        "executableURL": "swift-process, inside Thread.Pool.shared.run",
+        "terminationHandler": "swift-process, inside Thread.Pool.shared.run",
+        "waitUntilExit": "swift-process, inside Thread.Pool.shared.run",
+        "readDataToEndOfFile": "swift-process, inside Thread.Pool.shared.run",
     ]
 
     package static func owns(_ target: Swift::String?, _ name: Swift::String) -> Swift::Bool {

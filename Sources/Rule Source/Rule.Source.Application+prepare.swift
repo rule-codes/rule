@@ -41,7 +41,7 @@ extension Rule.Source.Application {
         linter linterSelection: Executable
     ) async throws(Rule.Error) -> Rule.Source.Preparation {
         let policy = Rule.Source.Policy.current
-        do throws(Either<Kernel.Thread.Pool.Error, File.System.Create.Directory.Error>) {
+        do throws(Either<Thread::Thread.Pool.Error, File.System.Create.Directory.Error>) {
             try await directory.create.recursive(on: .shared)
         } catch {
             throw .filesystem("cannot create source profile directory \(directory): \(error)")
@@ -102,15 +102,15 @@ extension Rule.Source.Application {
         let swiftLintTool = swiftLint.digest
         let linterTool = linter.digest
         let format = directory[file: try Self.component(policy.swiftFormat.path)]
-        do throws(Either<Kernel.Thread.Pool.Error, File.System.Write.Atomic.Error>) {
+        do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
             try await format.write.atomic(policy.swiftFormat.contents, on: .shared)
         } catch { throw .filesystem("cannot render \(format): \(error)") }
         let formatRepair = directory[file: try Self.component(policy.swiftFormatRepair.path)]
-        do throws(Either<Kernel.Thread.Pool.Error, File.System.Write.Atomic.Error>) {
+        do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
             try await formatRepair.write.atomic(policy.swiftFormatRepair.contents, on: .shared)
         } catch { throw .filesystem("cannot render \(formatRepair): \(error)") }
         let swiftLintConfiguration = directory[file: try Self.component(policy.swiftLint.path)]
-        do throws(Either<Kernel.Thread.Pool.Error, File.System.Write.Atomic.Error>) {
+        do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
             try await swiftLintConfiguration.write.atomic(policy.swiftLint.contents, on: .shared)
         } catch { throw .filesystem("cannot render \(swiftLintConfiguration): \(error)") }
 
@@ -122,7 +122,7 @@ extension Rule.Source.Application {
             let linter = directory[
                 file: try Self.component("\(bundle.token)-\(artifact.path)")
             ]
-            do throws(Either<Kernel.Thread.Pool.Error, File.System.Write.Atomic.Error>) {
+            do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
                 try await linter.write.atomic(artifact.contents, on: .shared)
             } catch { throw .filesystem("cannot render \(linter): \(error)") }
             try await Self.verify(
@@ -160,7 +160,7 @@ extension Rule.Source.Application {
             swiftFormatXcodeBuild: swiftFormatXcodeBuild
         )
         let receipt = directory[file: File.Path.Component(unchecked: "receipt.json")]
-        do throws(Either<Kernel.Thread.Pool.Error, File.System.Write.Atomic.Error>) {
+        do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
             try await receipt.write.atomic(preparation.json.serialize(keys: true ? .sorted : .preserved) + "\n", on: .shared)
         } catch { throw .filesystem("cannot write source preparation receipt \(receipt): \(error)") }
         return preparation

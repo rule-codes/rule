@@ -46,7 +46,7 @@ extension Lint.Rule {
 internal let concurrencyDetachedTaskMessage: Swift::String =
     "[detached task]: `Task.detached` drops the caller's priority, task-local values and isolation, and nothing "
     + "awaits or cancels it. Mark work that leaves the caller's actor `@concurrent`, run blocking work on a thread "
-    + "made for it (`Kernel.Thread.Pool.shared.run`), and keep work that belongs to the caller structured "
+    + "made for it (`Thread.Pool.shared.run`), and keep work that belongs to the caller structured "
     + "(`async let`, a task group)."
 
 internal final class ConcurrencyDetachedTaskVisitor: SyntaxVisitor {

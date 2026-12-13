@@ -284,7 +284,7 @@ extension Rule.Application.Lint {
             } catch {
                 throw .configuration("--report \(report) is not a path: \(error)")
             }
-            do throws(Either<Kernel.Thread.Pool.Error, File.System.Write.Atomic.Error>) {
+            do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
                 try await file.write.atomic(bytes + "\n", on: .shared)
             } catch {
                 throw .filesystem("cannot write the report to \(report): \(error)")

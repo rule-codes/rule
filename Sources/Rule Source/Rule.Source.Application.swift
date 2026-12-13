@@ -275,7 +275,7 @@ extension Rule.Source.Application {
         profile: Rule::Rule.Source.Profile,
         execution: Rule::Rule.Source.Execution
     ) async throws(Rule.Error) -> Rule::Rule.Source.Measurement {
-        do throws(Either<Kernel.Thread.Pool.Error, File.System.Delete.Error>) {
+        do throws(Either<Thread::Thread.Pool.Error, File.System.Delete.Error>) {
             if scratch.stat.exists { try await scratch.delete.recursive(on: .shared) }
         } catch { throw .filesystem("cannot clear \(scratch): \(error)") }
         let files = files(root: scratch.description)

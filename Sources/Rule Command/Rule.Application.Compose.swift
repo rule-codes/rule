@@ -382,7 +382,7 @@ extension Rule.Application.Compose {
     static func blocking<Value: Sendable>(
         _ work: @escaping @Sendable () throws(Rule::Rule.Error) -> Value
     ) async throws(Rule::Rule.Error) -> Value {
-        do throws(Either<Kernel.Thread.Pool.Error, Rule::Rule.Error>) {
+        do throws(Either<Thread::Thread.Pool.Error, Rule::Rule.Error>) {
             return try await Thread::Thread.Pool.shared.run(work)
         } catch {
             switch error {
