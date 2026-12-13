@@ -344,6 +344,11 @@ extension Lint.Rule.Bundle.Test.Unit {
     }
 
     @Test
+    func `foreign package is an error`() {
+        #expect(Lint.Rule.Bundle.Test.effectiveSeverity(of: "foreign package") == .error)
+    }
+
+    @Test
     func `lifecycle typealias review stays a note`() {
         #expect(Lint.Rule.Bundle.Test.effectiveSeverity(of: "lifecycle typealias review") == .note)
     }
@@ -474,7 +479,8 @@ extension Lint.Rule.Bundle.Test.Unit {
     func `foreign package holds a repository of rule-codes only`() {
         let source =
             "let package = Package(name: \"Fixture\", dependencies: ["
-            + ".package(url: \"https://github.com/swiftlang/swift-syntax.git\", \"604.0.0\"..<\"605.0.0\")])"
+            + ".package(url: \"https://github.com/swiftlang/swift-syntax.git\", \"604.0.0\"..<\"605.0.0\"), "
+            + ".package(url: \"https://github.com/apple/swift-nio.git\", from: \"2.0.0\")])"
         let parsed = Lint.Source.parsed(from: source, file: "Package.swift")
         let codes = Lint.Rule.Bundle.rule.located(in: Rule.Repository.Coordinate(name: "rule"), standing: .init(kind: "composition"))
             .first { $0.rule.id.underlying == "foreign package" }?.rule

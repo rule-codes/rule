@@ -30,19 +30,23 @@ extension `Lint.Rule Tests`.`foreign package Tests`.`Edge Case` {
     }
 
     @Test
-    func `each foreign package is one finding`() {
+    func `each package outside rule-codes and the toolchain is one finding`() {
         let source = """
             let package = Package(
                 name: "Fixture",
                 dependencies: [
                     .package(url: "https://github.com/rule-codes/json", branch: "main"),
                     .package(url: "https://github.com/swiftlang/swift-syntax.git", "604.0.0"..<"605.0.0"),
+                    .package(url: "https://github.com/swiftlang/swift-testing", branch: "main"),
+                    .package(url: "https://github.com/apple/swift-nio", from: "2.0.0"),
                     .package(url: "https://gitlab.com/rule-codes/json", branch: "main"),
+                    .package(url: "https://gitlab.com/swiftlang/swift-syntax", branch: "main"),
                 ]
             )
             """
-        let observation = Lint.Rule.`foreign package`.observe(Lint.Source.parsed(from: source, file: "Package.swift"), .warning)
-        #expect(observation.findings.count == 2)
+        let observation = Lint.Rule.`foreign package`.observe(Lint.Source.parsed(from: source, file: "Package.swift"), .error)
+        #expect(observation.findings.count == 3)
+        #expect(observation.findings.map { "\($0.location.line)" } == ["7", "8", "9"])
         #expect(observation.findings[0].message.hasPrefix("[foreign package] [PACKAGE-FOREIGN]:"))
     }
 }

@@ -10,7 +10,7 @@ extension Lint.Rule {
     private static func `foreign package`(applies: Swift::Bool) -> Lint.Rule {
         Lint.Rule(
             id: "foreign package",
-            default: .warning,
+            default: .error,
             controls: applies ? manifestForeignPackageControls : [],
             observe: { source, severity in
                 guard applies,
@@ -30,9 +30,16 @@ private let manifestForeignPackageControls: [Lint.Rule.Control] = [
     .init(
         id: "foreign package of another organization",
         source: "let package = Package(name: \"Fixture\", dependencies: ["
-            + ".package(url: \"https://github.com/swiftlang/swift-syntax.git\", \"604.0.0\"..<\"605.0.0\")])",
+            + ".package(url: \"https://github.com/apple/swift-nio.git\", from: \"2.0.0\")])",
         path: "Package.swift",
         expectation: .findings(1)
+    ),
+    .init(
+        id: "foreign package of the toolchain",
+        source: "let package = Package(name: \"Fixture\", dependencies: ["
+            + ".package(url: \"https://github.com/swiftlang/swift-syntax.git\", \"604.0.0\"..<\"605.0.0\")])",
+        path: "Package.swift",
+        expectation: .clean
     ),
     .init(
         id: "foreign package of a fork",
@@ -74,8 +81,11 @@ private let manifestForeignPackageControls: [Lint.Rule.Control] = [
 @usableFromInline
 internal let manifestForeignPackageMessage: Swift::String =
     "[foreign package] [PACKAGE-FOREIGN]: a package of rule-codes names only packages of rule-codes, "
-    + "`.package(url: \"https://github.com/rule-codes/<name>\", …)`. A library from outside is given again "
+    + "`.package(url: \"https://github.com/rule-codes/<name>\", …)`, and the packages of the Swift toolchain, "
+    + "`https://github.com/swiftlang/<name>`. Every other library from outside is given again "
     + "as a rule-codes package, and nothing in the fleet depends on a fork of rule-forks."
+
+internal let manifestForeignPackageAdmitted: Swift::Set<Swift::String> = [Rule.organization, "swiftlang"]
 
 internal func manifestForeignPackageOwner(_ url: Swift::String) -> Swift::String? {
     var rest = Swift::Substring(url)
@@ -111,7 +121,7 @@ internal final class ManifestForeignPackageVisitor: SyntaxVisitor {
             let argument = node.arguments.first(where: { $0.label?.text == "url" }),
             let literal = argument.expression.as(StringLiteralExprSyntax.self),
             let url = manifestStringLiteralText(literal),
-            manifestForeignPackageOwner(url) != Rule.organization
+            !(manifestForeignPackageOwner(url).map(manifestForeignPackageAdmitted.contains) ?? false)
         else { return .visitChildren }
         let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
         matches.append(
