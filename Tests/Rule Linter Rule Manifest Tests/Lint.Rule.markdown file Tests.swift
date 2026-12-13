@@ -41,4 +41,14 @@ extension `Lint.Rule Tests`.`markdown file Tests`.Unit {
         let documents: Swift::Set<Swift::String> = ["README.md", "LICENSE.md", "CLAUDE.md", "AGENTS.md", "CHANGELOG.md"]
         #expect(Rule::Rule.Markdown.stray(documents) == ["AGENTS.md", "CHANGELOG.md", "CLAUDE.md"])
     }
+
+    @Test
+    func `the licence files are admitted at each nested package's root, and nowhere else`() {
+        let documents: Swift::Set<Swift::String> = [
+            "README.md", "LICENSE.md", "census-server/README.md", "census-server/LICENSE.md",
+            "census-server/LICENSE-COMMERCIAL.md", "census-film/LICENSE.md", "census-server/Docs/LICENSE.md",
+        ]
+        let stray = Rule::Rule.Markdown.stray(documents, packages: ["census-server"])
+        #expect(stray == ["census-film/LICENSE.md", "census-server/Docs/LICENSE.md"])
+    }
 }

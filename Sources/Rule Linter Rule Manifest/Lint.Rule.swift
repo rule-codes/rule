@@ -707,6 +707,17 @@ extension Lint.Rule {
                 packages: ["example-app"]
             ),
             .init(
+                id: "markdown file nested package licences",
+                source: "let package = Package(name: \"Fixture\")",
+                path: "Package.swift",
+                expectation: .findings(1),
+                documents: [
+                    "README.md", "LICENSE.md", "example-server/README.md", "example-server/LICENSE.md",
+                    "example-server/LICENSE-COMMERCIAL.md", "example-server/NOTICE.md", "Docs/LICENSE.md",
+                ],
+                packages: ["example-server"]
+            ),
+            .init(
                 id: "markdown file nested package",
                 source: "let package = Package(name: \"Fixture\")",
                 path: "Package.swift",

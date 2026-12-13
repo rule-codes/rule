@@ -21,10 +21,9 @@ extension Rule.Markdown {
     }
 
     public static func admits(_ document: Swift::String, packages: Swift::Set<Swift::String>) -> Swift::Bool {
-        if licenses.contains(document) { return true }
         let package = packages.filter { document.hasPrefix($0 + "/") }.max { $0.count < $1.count }
         let relative = package.map { Swift::String(document.dropFirst($0.count + 1)) } ?? document
-        if relative == readme { return true }
+        if relative == readme || licenses.contains(relative) { return true }
         let directories = relative.split(separator: "/").dropLast()
         if directories.contains(where: { $0.hasSuffix(".docc") }) { return true }
         let lowered = directories.map { $0.lowercased() }
@@ -35,7 +34,7 @@ extension Rule.Markdown {
     public static func message(_ document: Swift::String) -> Swift::String {
         "[markdown file]: `\(document)` is prose outside a package's README.md. A repository's prose is one README.md "
             + "per package, the root's and each nested package's; besides it only LICENSE.md, "
-            + "LICENSE-COMMERCIAL.md, NOTICE.md, DocC catalogs and test fixtures. Fold what is still true into a "
+            + "LICENSE-COMMERCIAL.md and NOTICE.md beside each README.md, DocC catalogs and test fixtures. Fold what is still true into a "
             + "README.md, a type, a test or an issue, and delete the file."
     }
 }

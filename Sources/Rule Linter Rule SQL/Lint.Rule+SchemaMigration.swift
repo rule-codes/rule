@@ -42,6 +42,11 @@ extension Lint.Rule {
             guard Lint.Scope.Target.named(source.path, suffix: " Schema"), !Lint.Scope.Target.isTest(source.path) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
+            if let lock = Lint.SQL.Migration.lock(beside: source),
+                Lint.SQL.Migration.isLocked(source.path.underlying, by: lock)
+            {
+                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
+            }
             let visitor = SchemaMigrationVisitor(viewMode: .sourceAccurate)
             visitor.walk(source.tree)
             return Lint.Rule.Observation(
