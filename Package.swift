@@ -59,7 +59,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/lexer", branch: "main"),
-        .package(url: "https://github.com/rule-codes/yaml", branch: "main"),
         .package(url: "https://github.com/rule-codes/yaml-org-yaml", branch: "main"),
         .package(url: "https://github.com/rule-codes/text", branch: "main", traits: ["Byte"]),
         .package(url: "https://github.com/rule-codes/tagged", branch: "main"),
@@ -231,8 +230,7 @@ let package = Package(
                 .product(name: "Lexer", package: "lexer"),
                 .target(name: "Rule"),
                 .product(name: "Text", package: "text"),
-                .product(name: "YAML", package: "yaml"),
-                .product(name: "YAML YAML", package: "yaml-org-yaml"),
+                .product(name: "YAML", package: "yaml-org-yaml"),
             ]
         ),
         .target(

@@ -3,7 +3,6 @@ import Lexer
 package import Rule
 import Text
 import YAML
-import YAML_YAML
 
 extension Rule.CI.Workflow.YAML {
     package struct Parser {
