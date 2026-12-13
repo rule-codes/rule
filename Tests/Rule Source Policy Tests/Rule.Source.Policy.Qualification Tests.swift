@@ -7,7 +7,7 @@ extension Rule.Source.Policy {
     @Suite
     struct Qualification {
         static let expression: NSRegularExpression? = {
-            let lines = Rule.Source.Policy.current.swiftLint.contents.split(separator: "\n")
+            let lines = Rule.Source.Policy.current.lint.document.contents.split(separator: "\n")
             guard let start = lines.firstIndex(where: { $0.hasSuffix("swift_error_qualification:") }) else { return nil }
             guard let line = lines[start...].first(where: { $0.contains("regex: '") }) else { return nil }
             let pattern = line.split(separator: "'", maxSplits: 1)[1].dropLast()

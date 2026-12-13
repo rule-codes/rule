@@ -32,8 +32,7 @@ extension Rule.Source.Application {
             .init(
                 engine: .init(engine),
                 subject: subject,
-                activeRules: [],
-                applicableRules: [],
+                rules: .init(active: [], applicable: []),
                 files: [file],
                 suppressions: suppressions,
                 verdict: findings.isEmpty ? .clean : .findings(findings)

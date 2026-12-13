@@ -1,4 +1,5 @@
 import Command
+import GitHub
 import Rule
 import Rule_Source
 import Testing
@@ -99,7 +100,7 @@ func `lint --fix names each file it wrote, made, moved or removed, then each fil
 
 @Test
 func `lint takes its class from the inventory row of its repository`() {
-    let inventory = Rule.Inventory(rows: [.init(repository: "rule-codes/Byte", kind: "atom")])
+    let inventory = Rule.Inventory(rows: [.init(repository: .init(owner: "rule-codes", name: "Byte"), kind: "atom")])
     let (standing, line) = Rule.Application.Lint.standing(of: "rule-codes/byte", in: inventory, stated: "product")
     #expect(standing == .init(kind: "atom", published: true))
     #expect(line == nil)

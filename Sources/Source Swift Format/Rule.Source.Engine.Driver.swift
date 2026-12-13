@@ -1,5 +1,5 @@
 extension Rule.Source.Engine.Driver {
-    package static func swiftFormat(process: Rule::Rule.Source.Engine.Process) -> Self {
+    package static func format(process: Rule::Rule.Source.Engine.Process) -> Self {
         let id = Rule::Rule.Source.Engine.ID("swift-format")
         return Self(
             id: id,
@@ -7,11 +7,11 @@ extension Rule.Source.Engine.Driver {
                 let files = sourceSwiftFormatFiles(subject)
                 let result = await process.run(
                     profile.executable,
-                    ["lint", "--strict", "--configuration", profile.configurationPath] + files,
+                    ["lint", "--strict", "--configuration", profile.configuration.path] + files,
                     subject.root,
                     profile.environment
                 )
-                return Rule::Rule.Source.Measurement.swiftFormat(
+                return Rule::Rule.Source.Measurement.format(
                     engine: id,
                     subject: subject,
                     rules: profile.rules,
@@ -24,11 +24,11 @@ extension Rule.Source.Engine.Driver {
                 let files = sourceSwiftFormatFiles(subject)
                 let lint = await process.run(
                     profile.executable,
-                    ["lint", "--strict", "--configuration", profile.configurationPath] + files,
+                    ["lint", "--strict", "--configuration", profile.configuration.path] + files,
                     subject.root,
                     profile.environment
                 )
-                let measurement = Rule::Rule.Source.Measurement.swiftFormat(
+                let measurement = Rule::Rule.Source.Measurement.format(
                     engine: id,
                     subject: subject,
                     rules: profile.rules,
@@ -44,7 +44,7 @@ extension Rule.Source.Engine.Driver {
                 for file in Set(findings.compactMap(\.diagnostic.location.file.path)).sorted() {
                     let repair = await process.run(
                         profile.executable,
-                        ["format", "--configuration", profile.configurationPath, file],
+                        ["format", "--configuration", profile.configuration.path, file],
                         subject.root,
                         profile.environment
                     )

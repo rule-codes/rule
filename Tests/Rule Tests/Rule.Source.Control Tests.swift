@@ -122,8 +122,7 @@ private func driver(
             return .init(
                 engine: linter,
                 subject: subject,
-                activeRules: engine.rules,
-                applicableRules: [],
+                rules: .init(active: engine.rules, applicable: []),
                 files: files,
                 verdict: findings.isEmpty ? .clean : .findings(findings)
             )
@@ -157,10 +156,9 @@ private func measure(findingsPerFile: Swift.Int) async throws(Fixture.Fault) -> 
                     id: linter,
                     executable: "/bin/false",
                     tool: .init("00"),
-                    configuration: .init("00"),
-                    configurationPath: "/dev/null",
                     artifactKinds: [.swift],
-                    rules: [suffix]
+                    rules: [suffix],
+                    configuration: .init(digest: .init("00"), path: "/dev/null")
                 )
             ]
         )

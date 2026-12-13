@@ -1,5 +1,5 @@
 extension Rule.Source.Engine.Driver {
-    package static func swiftLint(process: Rule::Rule.Source.Engine.Process) -> Self {
+    package static func lint(process: Rule::Rule.Source.Engine.Process) -> Self {
         let id = Rule::Rule.Source.Engine.ID("swiftlint")
         return Self(
             id: id,
@@ -12,7 +12,7 @@ extension Rule.Source.Engine.Driver {
                         "--quiet",
                         "--no-cache",
                         "--silence-deprecation-warnings",
-                        "--config", profile.configurationPath,
+                        "--config", profile.configuration.path,
                     ]
                     + profile.rules.flatMap { ["--only-rule", $0.token] }
                     + files
@@ -22,7 +22,7 @@ extension Rule.Source.Engine.Driver {
                     subject.root,
                     profile.environment
                 )
-                return Rule::Rule.Source.Measurement.swiftLint(
+                return Rule::Rule.Source.Measurement.lint(
                     engine: id,
                     subject: subject,
                     rules: profile.rules,

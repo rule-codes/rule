@@ -200,8 +200,7 @@ private enum PolicyReport {
                 .init(
                     engine: engine,
                     subject: subject,
-                    activeRules: [rule],
-                    applicableRules: [rule],
+                    rules: .init(active: [rule], applicable: [rule]),
                     files: [file],
                     observations: [.init(file: file, rule: rule, applicable: true, coverage: .measured)],
                     repairs: findings.isEmpty ? [] : [.init(file: file, rule: rule, disposition: .unchanged)],

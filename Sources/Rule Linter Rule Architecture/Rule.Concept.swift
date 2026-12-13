@@ -1,3 +1,4 @@
+public import Cardinal
 internal import Lint
 public import Rule
 
@@ -109,8 +110,8 @@ extension Rule.Concept {
 
     public static let rules: Swift::Set<Swift::String> = ["raw concept", "concept parallel"]
 
-    public static func overrun(package: Swift::String, findings: Swift::Int) -> Swift::String? {
-        guard let ceiling = Self.ceilings[package], findings > ceiling else { return nil }
+    public static func overrun(package: Swift::String, findings: Cardinal) -> Swift::String? {
+        guard let ceiling = Self.ceilings[package], findings > Cardinal(Swift::UInt(clamping: ceiling)) else { return nil }
         return "concept ratchet: \(package) has \(findings) findings of \(ceiling) allowed. Fix them; a ceiling never rises."
     }
 }

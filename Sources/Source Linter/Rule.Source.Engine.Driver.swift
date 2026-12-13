@@ -16,8 +16,7 @@ extension Rule.Source.Engine.Driver {
                     .init(
                         engine: id,
                         subject: subject,
-                        activeRules: profile.rules,
-                        applicableRules: [],
+                        rules: .init(active: profile.rules, applicable: []),
                         files: subject.linted(generated: generated(subject)),
                         verdict: .unmeasured([
                             .init(code: "in-process-linter-error", detail: detail)
@@ -25,7 +24,7 @@ extension Rule.Source.Engine.Driver {
                     )
                 }
                 let profilePath: Path::Path
-                do throws(Path::Path.Error) { profilePath = try Path::Path(profile.configurationPath) } catch {
+                do throws(Path::Path.Error) { profilePath = try Path::Path(profile.configuration.path) } catch {
                     return unmeasured("\(error)")
                 }
                 let lintProfile: Lint.Profile
@@ -37,8 +36,7 @@ extension Rule.Source.Engine.Driver {
                     return .init(
                         engine: id,
                         subject: subject,
-                        activeRules: profile.rules,
-                        applicableRules: [],
+                        rules: .init(active: profile.rules, applicable: []),
                         files: subject.linted(generated: generated(subject)),
                         verdict: .unmeasured([
                             .init(

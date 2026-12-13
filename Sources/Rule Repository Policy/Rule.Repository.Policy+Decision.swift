@@ -10,26 +10,6 @@ extension Rule.Repository.Policy {
         public let disabled: Bool
         public let fork: Bool
         public let size: Int
-
-        public init(
-            id: Int64,
-            name: String,
-            fullName: String,
-            visibility: String,
-            archived: Bool,
-            disabled: Bool,
-            fork: Bool,
-            size: Int
-        ) {
-            self.id = id
-            self.name = name
-            self.fullName = fullName
-            self.visibility = visibility
-            self.archived = archived
-            self.disabled = disabled
-            self.fork = fork
-            self.size = size
-        }
     }
 
     internal static func staticExclusion(

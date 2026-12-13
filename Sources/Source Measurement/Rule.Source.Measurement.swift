@@ -1,12 +1,10 @@
-internal import JSON_Macros
+package import JSON
 
 extension Rule.Source {
-    @Coded
     package struct Measurement: Sendable {
         package let engine: Engine.ID
         package let subject: Subject
-        package let activeRules: [Rule.Source.Check.ID]
-        package let applicableRules: [Rule.Source.Check.ID]
+        package let rules: Rules
         package let files: [Swift.String]
         package let observations: [Rule.Source.Check.Observation]
         package let suppressions: [Finding]
@@ -17,8 +15,7 @@ extension Rule.Source {
         package init(
             engine: Engine.ID,
             subject: Subject,
-            activeRules: [Rule.Source.Check.ID],
-            applicableRules: [Rule.Source.Check.ID],
+            rules: Rules,
             files: [Swift.String],
             observations: [Rule.Source.Check.Observation] = [],
             suppressions: [Finding] = [],
@@ -28,8 +25,7 @@ extension Rule.Source {
         ) {
             self.engine = engine
             self.subject = subject
-            self.activeRules = activeRules
-            self.applicableRules = applicableRules
+            self.rules = rules
             self.files = files.sorted()
             self.observations = observations.sorted {
                 ($0.file, $0.rule.token) < ($1.file, $1.rule.token)
@@ -58,8 +54,7 @@ extension Rule.Source.Measurement {
         return .init(
             engine: engine,
             subject: subject,
-            activeRules: activeRules,
-            applicableRules: applicableRules,
+            rules: rules,
             files: files,
             observations: observations,
             suppressions: suppressions,
@@ -83,8 +78,7 @@ extension Rule.Source.Measurement {
         return .init(
             engine: engine,
             subject: subject,
-            activeRules: activeRules,
-            applicableRules: applicableRules,
+            rules: rules,
             files: files,
             observations: observations,
             suppressions: suppressions + suppressed,
@@ -93,4 +87,8 @@ extension Rule.Source.Measurement {
             verdict: kept.isEmpty ? .clean : .findings(kept)
         )
     }
+}
+
+extension Rule.Source.Measurement: JSON.Coded {
+    package static var coder: Coder { Coder() }
 }

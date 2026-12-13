@@ -3,6 +3,7 @@ import Compiler
 import Compiler_Symbol_Graph
 import Console
 import File_System
+import GitHub
 import JSON
 import Process
 package import Rule
@@ -132,7 +133,7 @@ extension Rule.Application.Readme {
     }
 
     private func outcome() async throws(Rule::Rule.Error) -> Swift.Int32 {
-        guard repository.split(separator: "/").count == 2 else { throw .configuration("give --repository owner/name") }
+        guard let slug = GitHub.Repository.Slug(repository) else { throw .configuration("give --repository owner/name") }
         if write, check { throw .configuration("give --write or --check, not both") }
         if local, !inventory.isEmpty || !self.interface.isEmpty { throw .configuration("give --local or --inventory and --interface, not both") }
         let package = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
@@ -140,7 +141,7 @@ extension Rule.Application.Readme {
         let row: Rule::Rule.Inventory.Row?
         let interface: Rule::Rule.Readme.Interface?
         if local {
-            row = try Self.metadata().row(repository: repository, manifest: manifest)
+            row = try Self.metadata().row(repository: slug, manifest: manifest)
             interface = try await Self.built(Rule::Rule.Counted.Manifest(package))
         } else {
             row = try await Rule.Inventory.obtain(inventory)[repository]

@@ -43,9 +43,9 @@ private struct Mended {
             paths: paths
         )
         let policy = Rule.Source.Policy.current
-        write(policy.swiftFormat.contents, Fixture.join(directory, ".swift-format"))
-        write(policy.swiftFormatRepair.contents, Fixture.join(directory, ".swift-format-repair"))
-        write(policy.swiftLint.contents, Fixture.join(directory, ".swiftlint.yml"))
+        write(policy.format.document.contents, Fixture.join(directory, ".swift-format"))
+        write(policy.format.repair.contents, Fixture.join(directory, ".swift-format-repair"))
+        write(policy.lint.document.contents, Fixture.join(directory, ".swiftlint.yml"))
         func tool(_ name: Swift.String) throws(Rule.Error) -> (path: Swift.String, digest: Rule.Source.Profile.Digest) {
             let path = Fixture.join(directory, name)
             write("stand-in for \(name)", path)
@@ -63,12 +63,9 @@ private struct Mended {
         preparation = .init(
             policyRevision: policy.revision,
             binding: .package(subject.binding),
-            swiftFormatExecutable: format.path,
-            swiftFormatTool: format.digest,
-            swiftLintExecutable: swiftLint.path,
-            swiftLint: .init(origin: .local, digest: swiftLint.digest),
-            linterExecutable: linter.path,
-            linter: .init(origin: .local, digest: linter.digest),
+            format: .init(executable: format.path, tool: format.digest),
+            lint: .init(executable: swiftLint.path, tool: .init(origin: .local, digest: swiftLint.digest)),
+            linter: .init(executable: linter.path, tool: .init(origin: .local, digest: linter.digest)),
             directory: prepared,
             profiles: [:],
             verifiedProfiles: []
@@ -99,7 +96,7 @@ private struct Mended {
 
     var process: Rule.Source.Engine.Process {
         .init { [self] executable, arguments, _, _ in
-            guard executable == preparation.swiftLintExecutable, arguments.contains("--fix") else {
+            guard executable == preparation.lint.executable, arguments.contains("--fix") else {
                 return .init(status: 64, output: "", diagnostics: "unexpected command")
             }
             runs.corrected.withLock { rules in
@@ -137,8 +134,7 @@ private struct Mended {
                     return .init(
                         engine: id,
                         subject: subject,
-                        activeRules: engine.rules,
-                        applicableRules: [],
+                        rules: .init(active: engine.rules, applicable: []),
                         files: subject.linted(generated: generated),
                         verdict: .unmeasured([.init(code: "stand-in", detail: "\(error)")])
                     )
@@ -558,9 +554,9 @@ func `mend asks SwiftLint to correct the policy's rules but those whose correcti
     #expect(!corrected.contains("syntactic_sugar"))
     #expect(!corrected.contains("redundant_nil_coalescing"))
     let policy = Rule.Source.Policy.current
-    #expect(policy.swiftLintRules.map(\.token).contains("syntactic_sugar"))
-    #expect(policy.swiftLintRules.map(\.token).contains("redundant_nil_coalescing"))
-    #expect(policy.swiftLintRepairRules.count == policy.swiftLintRules.count - 2)
+    #expect(policy.lint.rules.map(\.token).contains("syntactic_sugar"))
+    #expect(policy.lint.rules.map(\.token).contains("redundant_nil_coalescing"))
+    #expect(policy.lint.correctable.count == policy.lint.rules.count - 2)
     package.remove()
 }
 

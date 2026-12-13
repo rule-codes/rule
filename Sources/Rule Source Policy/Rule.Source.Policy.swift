@@ -7,11 +7,8 @@ extension Rule.Source {
 
         package let revision: Swift.String
         package let requiredEngines: [Rule::Rule.Source.Engine.ID]
-        package let swiftFormat: Document
-        package let swiftFormatRepair: Document
-        package let swiftLint: Document
-        package let swiftLintRules: [Rule::Rule.Source.Check.ID]
-        package let swiftLintRepairRules: [Rule::Rule.Source.Check.ID]
+        package let format: Format
+        package let lint: Lint
         package let engines: [Engine]
         package let bundles: [Bundle]
         package let externallyStandardizedTargets: [Standard]
@@ -25,28 +22,33 @@ extension Rule.Source {
                 .init("swiftlint"),
                 .init("swift-linter"),
             ]
-            self.swiftFormat = .init(
-                path: ".swift-format",
-                contents: Self.swiftFormatConfiguration,
-                schema: "swift-format:1"
-            )
-            self.swiftFormatRepair = .init(
-                path: ".swift-format-repair",
-                contents: Self.swiftFormatRepairConfiguration,
-                schema: "swift-format:1"
-            )
-            self.swiftLint = .init(
-                path: ".swiftlint.yml",
-                contents: Self.swiftLintConfiguration,
-                schema: "swiftlint:0.65.1"
+            self.format = .init(
+                document: .init(
+                    path: ".swift-format",
+                    contents: Self.swiftFormatConfiguration,
+                    schema: "swift-format:1"
+                ),
+                repair: .init(
+                    path: ".swift-format-repair",
+                    contents: Self.swiftFormatRepairConfiguration,
+                    schema: "swift-format:1"
+                )
             )
             let swiftLintID = Rule::Rule.Source.Engine.ID("swiftlint")
-            self.swiftLintRules = Self.swiftLintRuleTokens.map {
-                .init(engine: swiftLintID, token: $0)
+            let swiftLintRules = Self.swiftLintRuleTokens.map {
+                Rule::Rule.Source.Check.ID(engine: swiftLintID, token: $0)
             }
-            self.swiftLintRepairRules = swiftLintRules.filter {
-                !Self.swiftLintUncorrectedRules.contains($0.token)
-            }
+            self.lint = .init(
+                document: .init(
+                    path: ".swiftlint.yml",
+                    contents: Self.swiftLintConfiguration,
+                    schema: "swiftlint:0.65.1"
+                ),
+                rules: swiftLintRules,
+                correctable: swiftLintRules.filter {
+                    !Self.swiftLintUncorrectedRules.contains($0.token)
+                }
+            )
             self.engines = [
                 .init(
                     id: .init("swift-format"),
@@ -295,9 +297,9 @@ extension Rule.Source.Policy {
     }
 
     package func profile(
-        swiftFormat formatInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configurationPath: Swift.String),
-        swiftLint lintInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configurationPath: Swift.String),
-        linter linterInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configurationPath: Swift.String),
+        format formatInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configuration: Swift.String),
+        lint lintInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configuration: Swift.String),
+        linter linterInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configuration: Swift.String),
         bundle: Rule.Source.Bundle,
         linterRules: [Rule::Rule.Source.Check.ID],
         repository: Rule::Rule.Repository.Coordinate? = nil,
@@ -310,7 +312,7 @@ extension Rule.Source.Policy {
         let swiftFormatID = Rule::Rule.Source.Engine.ID("swift-format")
         let swiftLintID = Rule::Rule.Source.Engine.ID("swiftlint")
         let linterID = Rule::Rule.Source.Engine.ID("swift-linter")
-        let formatConfiguration = repair ? swiftFormatRepair : swiftFormat
+        let formatConfiguration = repair ? format.repair : format.document
         return Rule::Rule.Source.Profile(
             revision: revision,
             engines: [
@@ -318,32 +320,29 @@ extension Rule.Source.Policy {
                     id: swiftFormatID,
                     executable: swiftFormatExecutable,
                     tool: swiftFormatTool,
-                    configuration: formatConfiguration.digest,
-                    configurationPath: swiftFormatConfigurationPath,
                     artifactKinds: [.swift],
-                    rules: [.init(engine: swiftFormatID, token: "format")]
+                    rules: [.init(engine: swiftFormatID, token: "format")],
+                    configuration: .init(digest: formatConfiguration.digest, path: swiftFormatConfigurationPath)
                 ),
                 .init(
                     id: swiftLintID,
                     executable: swiftLintExecutable,
                     tool: swiftLintTool,
-                    configuration: swiftLint.digest,
-                    configurationPath: swiftLintConfigurationPath,
                     artifactKinds: [.swift],
-                    rules: swiftLintRules
+                    rules: lint.rules,
+                    configuration: .init(digest: lint.document.digest, path: swiftLintConfigurationPath)
                 ),
                 .init(
                     id: linterID,
                     executable: linterExecutable,
                     tool: linterTool,
-                    configuration: linter(bundle: bundle, rules: linterRules).digest,
-                    configurationPath: linterConfigurationPath,
                     environment: ["SWIFT_LINTER_BUNDLE": bundle.token].merging(
                         repository.map { [Rule::Rule.Repository.Coordinate.variable: $0.description] } ?? [:],
                         uniquingKeysWith: { bundle, _ in bundle }
                     ).merging(linterEnvironment, uniquingKeysWith: { policy, _ in policy }),
                     artifactKinds: [.swift],
-                    rules: linterRules
+                    rules: linterRules,
+                    configuration: .init(digest: linter(bundle: bundle, rules: linterRules).digest, path: linterConfigurationPath)
                 ),
             ]
         )

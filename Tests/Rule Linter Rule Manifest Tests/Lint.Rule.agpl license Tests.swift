@@ -180,7 +180,7 @@ extension `Lint.Rule Tests`.`commercial license Tests`.Unit {
 }
 
 extension `Lint.Rule Tests`.`agpl license Tests`.`Edge Case` {
-    @Test(arguments: [Lint.Rule.`agpl license`(public: false), Lint.Rule.`commercial license`(public: false)])
+    @Test(arguments: [Lint.Rule.`agpl license in private repository`, Lint.Rule.`commercial license in private repository`])
     func `a private repository with no licence file has no licence finding`(rule: Lint.Rule) {
         let source = "let package = Package(name: \"Fixture\")"
         var index = Lint.Source.Index.collect(from: Parser.parse(source: source))
@@ -189,7 +189,7 @@ extension `Lint.Rule Tests`.`agpl license Tests`.`Edge Case` {
         #expect(observation.findings.isEmpty)
     }
 
-    @Test(arguments: [Lint.Rule.`agpl license`(public: true), Lint.Rule.`commercial license`(public: true)])
+    @Test(arguments: [Lint.Rule.`agpl license`, Lint.Rule.`commercial license`])
     func `a public repository with no licence file keeps its licence finding`(rule: Lint.Rule) {
         let source = "let package = Package(name: \"Fixture\")"
         var index = Lint.Source.Index.collect(from: Parser.parse(source: source))

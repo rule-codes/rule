@@ -101,17 +101,17 @@ extension Rule.Source.Application {
         let swiftFormatTool = swiftFormatAsset.digest
         let swiftLintTool = swiftLint.digest
         let linterTool = linter.digest
-        let format = directory[file: try Self.component(policy.swiftFormat.path)]
+        let format = directory[file: try Self.component(policy.format.document.path)]
         do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
-            try await format.write.atomic(policy.swiftFormat.contents, on: .shared)
+            try await format.write.atomic(policy.format.document.contents, on: .shared)
         } catch { throw .filesystem("cannot render \(format): \(error)") }
-        let formatRepair = directory[file: try Self.component(policy.swiftFormatRepair.path)]
+        let formatRepair = directory[file: try Self.component(policy.format.repair.path)]
         do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
-            try await formatRepair.write.atomic(policy.swiftFormatRepair.contents, on: .shared)
+            try await formatRepair.write.atomic(policy.format.repair.contents, on: .shared)
         } catch { throw .filesystem("cannot render \(formatRepair): \(error)") }
-        let swiftLintConfiguration = directory[file: try Self.component(policy.swiftLint.path)]
+        let swiftLintConfiguration = directory[file: try Self.component(policy.lint.document.path)]
         do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
-            try await swiftLintConfiguration.write.atomic(policy.swiftLint.contents, on: .shared)
+            try await swiftLintConfiguration.write.atomic(policy.lint.document.contents, on: .shared)
         } catch { throw .filesystem("cannot render \(swiftLintConfiguration): \(error)") }
 
         var profiles: [Swift.String: Rule::Rule.Source.Profile.Digest] = [:]
@@ -136,9 +136,9 @@ extension Rule.Source.Application {
             verifiedProfiles.append(bundle.token)
             profiles[bundle.token] =
                 policy.profile(
-                    swiftFormat: (executable: swiftFormatExecutable, tool: swiftFormatTool, configurationPath: format.description),
-                    swiftLint: (executable: swiftLintExecutable, tool: swiftLintTool, configurationPath: swiftLintConfiguration.description),
-                    linter: (executable: linterExecutable, tool: linterTool, configurationPath: linter.description),
+                    format: (executable: swiftFormatExecutable, tool: swiftFormatTool, configuration: format.description),
+                    lint: (executable: swiftLintExecutable, tool: swiftLintTool, configuration: swiftLintConfiguration.description),
+                    linter: (executable: linterExecutable, tool: linterTool, configuration: linter.description),
                     bundle: bundle,
                     linterRules: rules,
                     repository: repository,
@@ -148,16 +148,12 @@ extension Rule.Source.Application {
         let preparation = Rule.Source.Preparation(
             policyRevision: policy.revision,
             binding: binding,
-            swiftFormatExecutable: swiftFormatExecutable,
-            swiftFormatTool: swiftFormatTool,
-            swiftLintExecutable: swiftLintExecutable,
-            swiftLint: swiftLint,
-            linterExecutable: linterExecutable,
-            linter: linter,
+            format: .init(executable: swiftFormatExecutable, tool: swiftFormatTool, xcode: swiftFormatXcodeBuild),
+            lint: .init(executable: swiftLintExecutable, tool: swiftLint),
+            linter: .init(executable: linterExecutable, tool: linter),
             directory: directory,
             profiles: profiles,
-            verifiedProfiles: verifiedProfiles.sorted(),
-            swiftFormatXcodeBuild: swiftFormatXcodeBuild
+            verifiedProfiles: verifiedProfiles.sorted()
         )
         let receipt = directory[file: File.Path.Component(unchecked: "receipt.json")]
         do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {

@@ -399,7 +399,9 @@ extension Lint.Rule {
 
     public static let `package policy revision 1` = `package policy revision 1`(fork: false)
 
-    public static func `package policy revision 1`(fork: Swift::Bool) -> Lint.Rule {
+    public static let `package policy revision 1 in fork` = `package policy revision 1`(fork: true)
+
+    internal static func `package policy revision 1`(fork: Swift::Bool) -> Lint.Rule {
         Lint.Rule(
             id: "package policy revision 1",
             default: .error,
@@ -526,10 +528,8 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    public static func `commercial license`(public published: Swift::Bool) -> Lint.Rule {
-        guard !published else { return .`commercial license` }
-        return Lint.Rule.`commercial license`.unpublished(control: "commercial license private repository")
-    }
+    public static let `commercial license in private repository` =
+        Lint.Rule.`commercial license`.unpublished(control: "commercial license private repository")
 
     public static let `commercial license` = Lint.Rule(
         id: "commercial license",
@@ -1027,10 +1027,8 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    public static func `agpl license`(public published: Swift::Bool) -> Lint.Rule {
-        guard !published else { return .`agpl license` }
-        return Lint.Rule.`agpl license`.unpublished(control: "agpl license private repository")
-    }
+    public static let `agpl license in private repository` =
+        Lint.Rule.`agpl license`.unpublished(control: "agpl license private repository")
 
     public static let `agpl license` = Lint.Rule(
         id: "agpl license",

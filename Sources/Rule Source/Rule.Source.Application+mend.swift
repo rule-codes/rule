@@ -54,22 +54,22 @@ extension Rule.Source.Application {
         let linter = Rule::Rule.Source.Engine.ID("swift-linter")
         let swiftLint = Rule::Rule.Source.Engine.ID("swiftlint")
         let profile = policy.profile(
-            swiftFormat: (
-                executable: preparation.swiftFormatExecutable, tool: preparation.swiftFormatTool,
-                configurationPath: preparation.location(of: policy.swiftFormat.path)
+            format: (
+                executable: preparation.format.executable, tool: preparation.format.tool,
+                configuration: preparation.location(of: policy.format.document.path)
             ),
-            swiftLint: (
-                executable: preparation.swiftLintExecutable, tool: preparation.swiftLintTool,
-                configurationPath: preparation.location(of: policy.swiftLint.path)
+            lint: (
+                executable: preparation.lint.executable, tool: preparation.lint.tool.digest,
+                configuration: preparation.location(of: policy.lint.document.path)
             ),
             linter: (
-                executable: preparation.linterExecutable, tool: preparation.linterTool,
-                configurationPath: preparation.location(of: "\(bundle.token)-source-linter-profile.json")
+                executable: preparation.linter.executable, tool: preparation.linter.tool.digest,
+                configuration: preparation.location(of: "\(bundle.token)-source-linter-profile.json")
             ),
             bundle: bundle,
             linterRules: bundle.rules,
             repository: subject.repository.flatMap { Rule.Repository.Coordinate($0) },
-            linterEnvironment: linterEnvironment(swiftFormat: preparation.swiftFormatExecutable)
+            linterEnvironment: linterEnvironment(swiftFormat: preparation.format.executable)
         )
         let execution: Rule::Rule.Source.Execution
         do throws(Rule::Rule.Source.Execution.Error) {
@@ -251,9 +251,9 @@ extension Rule.Source.Application {
                 engine.executable,
                 [
                     "lint", "--fix", "--quiet", "--no-cache", "--silence-deprecation-warnings",
-                    "--config", engine.configurationPath,
+                    "--config", engine.configuration.path,
                 ]
-                    + engine.rules.filter { policy.swiftLintRepairRules.contains($0) }
+                    + engine.rules.filter { policy.lint.correctable.contains($0) }
                     .flatMap { ["--only-rule", $0.token] }
                     + governed.map { prefix + $0 },
                 scratch.description,
@@ -274,7 +274,7 @@ extension Rule.Source.Application {
                 engine.executable,
                 [
                     "lint", "--quiet", "--no-cache", "--silence-deprecation-warnings", "--reporter", "json",
-                    "--config", engine.configurationPath,
+                    "--config", engine.configuration.path,
                 ]
                     + engine.rules.flatMap { ["--only-rule", $0.token] }
                     + governed.map { prefix + $0 },

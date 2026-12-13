@@ -14,15 +14,15 @@ extension Rule.Source.Policy {
                 policy.requiredEngines.map(\.token)
                     == ["swift-format", "swiftlint", "swift-linter"]
             )
-            #expect(!policy.swiftFormat.contents.isEmpty)
-            #expect("\(policy.swiftFormat.path)" == ".swift-format")
-            #expect(!policy.swiftFormatRepair.contents.isEmpty)
-            #expect("\(policy.swiftFormatRepair.path)" == ".swift-format-repair")
-            #expect(!policy.swiftLint.contents.isEmpty)
-            #expect("\(policy.swiftLint.path)" == ".swiftlint.yml")
-            #expect(policy.swiftLintRules.count == 112)
-            #expect(policy.swiftLintRules.contains { $0.token == "no_existential_throws" })
-            #expect(!policy.swiftLintRules.contains { $0.token == "custom_rules" })
+            #expect(!policy.format.document.contents.isEmpty)
+            #expect("\(policy.format.document.path)" == ".swift-format")
+            #expect(!policy.format.repair.contents.isEmpty)
+            #expect("\(policy.format.repair.path)" == ".swift-format-repair")
+            #expect(!policy.lint.document.contents.isEmpty)
+            #expect("\(policy.lint.document.path)" == ".swiftlint.yml")
+            #expect(policy.lint.rules.count == 112)
+            #expect(policy.lint.rules.contains { $0.token == "no_existential_throws" })
+            #expect(!policy.lint.rules.contains { $0.token == "custom_rules" })
             #expect(policy.bundles == [.rule, .product])
             for platform in Rule.Source.Policy.Platform.allCases {
                 #expect(
@@ -109,9 +109,9 @@ extension Rule.Source.Policy {
             let policy = Rule.Source.Policy.current
             func profile(_ environment: [Swift.String: Swift.String]) -> Rule.Source.Profile {
                 policy.profile(
-                    swiftFormat: (executable: "/swift-format", tool: .init("format-tool"), configurationPath: "/.swift-format"),
-                    swiftLint: (executable: "/swiftlint", tool: .init("swiftlint-tool"), configurationPath: "/.swiftlint.yml"),
-                    linter: (executable: "/swift-linter", tool: .init("linter-tool"), configurationPath: "/source-linter-profile.json"),
+                    format: (executable: "/swift-format", tool: .init("format-tool"), configuration: "/.swift-format"),
+                    lint: (executable: "/swiftlint", tool: .init("swiftlint-tool"), configuration: "/.swiftlint.yml"),
+                    linter: (executable: "/swift-linter", tool: .init("linter-tool"), configuration: "/source-linter-profile.json"),
                     bundle: .rule,
                     linterRules: [],
                     linterEnvironment: environment
@@ -158,16 +158,16 @@ extension Rule.Source.Policy {
                 "BeginDocumentationCommentWithOneLineSummary",
                 "ValidateDocumentationComments",
             ] {
-                #expect(!policy.swiftFormat.contents.contains(retired))
-                #expect(!policy.swiftFormatRepair.contents.contains(retired))
+                #expect(!policy.format.document.contents.contains(retired))
+                #expect(!policy.format.repair.contents.contains(retired))
             }
         }
 
         @Test
         func `repair configuration enables only format-correctable rules`() throws {
             let policy = Rule.Source.Policy.current
-            let measure = try rules(in: policy.swiftFormat.contents)
-            let repair = try rules(in: policy.swiftFormatRepair.contents)
+            let measure = try rules(in: policy.format.document.contents)
+            let repair = try rules(in: policy.format.repair.contents)
             #expect(Set(measure.keys) == Set(repair.keys))
             for (rule, enabled) in repair where enabled {
                 #expect(measure[rule] == true)
@@ -231,9 +231,9 @@ extension Rule.Source.Policy {
             let linter = Rule.Source.Engine.ID("swift-linter")
             let rules = [Rule.Source.Check.ID(engine: linter, token: "rule")]
             let profile = policy.profile(
-                swiftFormat: (executable: "/swift-format", tool: .init("format-tool"), configurationPath: "/.swift-format"),
-                swiftLint: (executable: "/swiftlint", tool: .init("swiftlint-tool"), configurationPath: "/.swiftlint.yml"),
-                linter: (executable: "/swift-linter", tool: .init("linter-tool"), configurationPath: "/source-linter-profile.json"),
+                format: (executable: "/swift-format", tool: .init("format-tool"), configuration: "/.swift-format"),
+                lint: (executable: "/swiftlint", tool: .init("swiftlint-tool"), configuration: "/.swiftlint.yml"),
+                linter: (executable: "/swift-linter", tool: .init("linter-tool"), configuration: "/source-linter-profile.json"),
                 bundle: .rule,
                 linterRules: rules
             )
@@ -245,14 +245,14 @@ extension Rule.Source.Policy {
                 profile.engines.first { $0.id.token == token }
             }
             #expect(engine("swift-format")?.rules.map(\.token) == ["format"])
-            #expect(engine("swiftlint")?.rules == policy.swiftLintRules)
+            #expect(engine("swiftlint")?.rules == policy.lint.rules)
             #expect(engine("swift-linter")?.rules == rules)
             #expect(
                 profile.digest
                     == policy.profile(
-                        swiftFormat: (executable: "/swift-format", tool: .init("format-tool"), configurationPath: "/.swift-format"),
-                        swiftLint: (executable: "/swiftlint", tool: .init("swiftlint-tool"), configurationPath: "/.swiftlint.yml"),
-                        linter: (executable: "/swift-linter", tool: .init("linter-tool"), configurationPath: "/source-linter-profile.json"),
+                        format: (executable: "/swift-format", tool: .init("format-tool"), configuration: "/.swift-format"),
+                        lint: (executable: "/swiftlint", tool: .init("swiftlint-tool"), configuration: "/.swiftlint.yml"),
+                        linter: (executable: "/swift-linter", tool: .init("linter-tool"), configuration: "/source-linter-profile.json"),
                         bundle: .rule,
                         linterRules: rules
                     ).digest
@@ -266,9 +266,9 @@ extension Rule.Source.Policy {
             let rules = [Rule.Source.Check.ID(engine: linter, token: "rule")]
             func profile(repair: Bool) -> Rule.Source.Profile {
                 policy.profile(
-                    swiftFormat: (executable: "/swift-format", tool: .init("format-tool"), configurationPath: "/.swift-format"),
-                    swiftLint: (executable: "/swiftlint", tool: .init("swiftlint-tool"), configurationPath: "/.swiftlint.yml"),
-                    linter: (executable: "/swift-linter", tool: .init("linter-tool"), configurationPath: "/source-linter-profile.json"),
+                    format: (executable: "/swift-format", tool: .init("format-tool"), configuration: "/.swift-format"),
+                    lint: (executable: "/swiftlint", tool: .init("swiftlint-tool"), configuration: "/.swiftlint.yml"),
+                    linter: (executable: "/swift-linter", tool: .init("linter-tool"), configuration: "/source-linter-profile.json"),
                     bundle: .rule,
                     linterRules: rules,
                     repair: repair
@@ -278,10 +278,10 @@ extension Rule.Source.Policy {
                 profile.engines.first { $0.id.token == "swift-format" }
             }
             #expect(
-                format(profile(repair: false))?.configuration == policy.swiftFormat.digest
+                format(profile(repair: false))?.configuration.digest == policy.format.document.digest
             )
             #expect(
-                format(profile(repair: true))?.configuration == policy.swiftFormatRepair.digest
+                format(profile(repair: true))?.configuration.digest == policy.format.repair.digest
             )
             #expect(profile(repair: false).digest != profile(repair: true).digest)
         }

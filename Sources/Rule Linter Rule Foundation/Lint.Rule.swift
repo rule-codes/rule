@@ -91,9 +91,18 @@ extension Lint.Rule {
                 path: "Sources/Foundation Extensions Core/FoundationImport.swift",
                 expectation: .findings(1)
             ),
+            .init(
+                id: "foundation import package plugin",
+                source: "import Foundation\nimport PackagePlugin",
+                path: "Sources/Foundation Stamp/Stamp.swift",
+                expectation: .clean
+            ),
         ],
         observe: Lint.Rule.measured { source, severity in
             guard !foundationImportIsInsideFoundationIntegrationTarget(source.file.name.path) else {
+                return []
+            }
+            guard !foundationImportIsPackagePlugin(source.tree) else {
                 return []
             }
             guard !foundationImportIsOutsideMainTarget(source.file.name.path) else {
@@ -155,6 +164,14 @@ private func foundationImportIsPackageManifest(_ filePath: Swift::String) -> Swi
     return filename.hasPrefix("Package@swift-") && filename.hasSuffix(".swift")
 }
 
+private func foundationImportIsPackagePlugin(_ tree: SourceFileSyntax) -> Swift::Bool {
+    !Lint.Syntax.collect(
+        ImportDeclSyntax.self,
+        in: tree,
+        where: { $0.path.trimmedDescription == "PackagePlugin" }
+    ).isEmpty
+}
+
 @usableFromInline
 internal let foundationImportMessage: Swift::String =
     "[foundation import] [ARCH-LAYER-007]: no package's main target may import "
@@ -164,7 +181,9 @@ internal let foundationImportMessage: Swift::String =
     + "`Binary`, etc.) instead. Foundation-adjacent interop belongs in "
     + "a separately-declared `* Foundation Integration` subtarget that consumers "
     + "opt into, never the main target; foundation-extensions' `Foundation "
-    + "Extensions` target is the one exception."
+    + "Extensions` target is the one exception. A file of a package plugin "
+    + "(it imports `PackagePlugin`) is not reported: a plugin can take no package's library, "
+    + "and `PluginContext` hands it Foundation's `URL`."
 
 private let foundationModuleFamily: Swift::Set<Swift::String> = [
     "Foundation",

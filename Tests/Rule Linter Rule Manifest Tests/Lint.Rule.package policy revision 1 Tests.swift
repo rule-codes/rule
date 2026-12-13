@@ -321,7 +321,7 @@ extension `Lint.Rule Tests`.`package policy revision 1 Tests`.Unit {
     @Test
     func `a fork may leave its upstream's test targets out of the settings loop`() {
         let parsed = Lint.Source.parsed(from: Self.fork, file: "Package.swift")
-        let observation = Lint.Rule.`package policy revision 1`(fork: true).observe(parsed, .error)
+        let observation = Lint.Rule.`package policy revision 1 in fork`.observe(parsed, .error)
         #expect(observation.coverage == .measured)
         #expect(observation.findings.isEmpty)
     }

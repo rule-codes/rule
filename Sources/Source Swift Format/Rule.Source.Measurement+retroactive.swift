@@ -33,8 +33,7 @@ extension Rule.Source.Measurement {
         return Self(
             engine: engine,
             subject: subject,
-            activeRules: activeRules,
-            applicableRules: applicableRules,
+            rules: rules,
             files: files,
             observations: observations,
             suppressions: suppressions,

@@ -104,28 +104,28 @@ extension Rule.Source.Application {
         let policy = Rule.Source.Policy.current
         let format = Rule::Rule.Source.Engine.ID("swift-format")
         let profile = policy.profile(
-            swiftFormat: (
-                executable: preparation.swiftFormatExecutable, tool: preparation.swiftFormatTool,
-                configurationPath: preparation.location(of: policy.swiftFormatRepair.path)
+            format: (
+                executable: preparation.format.executable, tool: preparation.format.tool,
+                configuration: preparation.location(of: policy.format.repair.path)
             ),
-            swiftLint: (
-                executable: preparation.swiftLintExecutable, tool: preparation.swiftLintTool,
-                configurationPath: preparation.location(of: policy.swiftLint.path)
+            lint: (
+                executable: preparation.lint.executable, tool: preparation.lint.tool.digest,
+                configuration: preparation.location(of: policy.lint.document.path)
             ),
             linter: (
-                executable: preparation.linterExecutable, tool: preparation.linterTool,
-                configurationPath: preparation.location(of: "\(bundle.token)-source-linter-profile.json")
+                executable: preparation.linter.executable, tool: preparation.linter.tool.digest,
+                configuration: preparation.location(of: "\(bundle.token)-source-linter-profile.json")
             ),
             bundle: bundle,
             linterRules: bundle.rules,
             repository: subject.repository.flatMap { Rule.Repository.Coordinate($0) },
             repair: true,
-            linterEnvironment: linterEnvironment(swiftFormat: preparation.swiftFormatExecutable)
+            linterEnvironment: linterEnvironment(swiftFormat: preparation.format.executable)
         )
         guard let engine = profile.engines.first(where: { $0.id == format }) else {
             throw .configuration("the repair profile has no swift-format engine")
         }
-        let driver = Rule::Rule.Source.Engine.Driver.swiftFormat(process: process)
+        let driver = Rule::Rule.Source.Engine.Driver.format(process: process)
         let execution: Rule::Rule.Source.Execution
         do throws(Rule::Rule.Source.Execution.Error) {
             execution = try .init(drivers: [driver])
@@ -208,8 +208,7 @@ extension Rule.Source.Application {
         let planned = Rule::Rule.Source.Measurement(
             engine: measured.engine,
             subject: measured.subject,
-            activeRules: measured.activeRules,
-            applicableRules: measured.applicableRules,
+            rules: .init(active: measured.rules.active, applicable: measured.rules.applicable),
             files: measured.files,
             observations: measured.observations,
             suppressions: measured.suppressions,
@@ -352,8 +351,7 @@ extension Rule.Source.Application {
         return .init(
             engine: measurement.engine,
             subject: subject,
-            activeRules: measurement.activeRules,
-            applicableRules: measurement.applicableRules,
+            rules: .init(active: measurement.rules.active, applicable: measurement.rules.applicable),
             files: measurement.files.map(moved),
             observations: measurement.observations.map {
                 .init(file: moved($0.file), rule: $0.rule, applicable: $0.applicable, coverage: $0.coverage)
@@ -524,12 +522,12 @@ extension Rule.Source.Application {
         if let reason = Self.staleness(of: preparation) {
             throw .configuration("source preparation is stale: \(reason.code): \(reason.detail)")
         }
-        var environment = linterEnvironment(swiftFormat: preparation.swiftFormatExecutable)
+        var environment = linterEnvironment(swiftFormat: preparation.format.executable)
         if let repository = subject.repository.flatMap({ Rule.Repository.Coordinate($0) }) {
             environment[Rule.Repository.Coordinate.variable] = repository.description
         }
         let result = await process.run(
-            preparation.linterExecutable,
+            preparation.linter.executable,
             ["--catalog", bundle.token] + (kind.map { ["\($0)"] } ?? []),
             subject.root,
             environment
@@ -560,8 +558,8 @@ extension Rule.Source.Application {
         let directory = preparation.directory
         let declared: [(artifact: Rule.Source.Policy.Document, path: Swift.String)] =
             [
-                (policy.swiftFormat, policy.swiftFormat.path),
-                (policy.swiftLint, policy.swiftLint.path),
+                (policy.format.document, policy.format.document.path),
+                (policy.lint.document, policy.lint.document.path),
             ]
             + policy.bundles.map { bundle in
                 let artifact = policy.linter(
@@ -793,7 +791,7 @@ extension Rule.Source.Application {
                     rules = [.init(engine: engine, token: "format")]
 
                 case "swiftlint":
-                    rules = policy.swiftLintRules
+                    rules = policy.lint.rules
 
                 case "swift-linter":
                     rules = bundle.rules
@@ -812,7 +810,7 @@ extension Rule.Source.Application {
             }
         }
         let measuredBySubject: [[Rule::Rule.Source.Measurement]] = await Async.Fanout(
-            jobs: jobs ?? 1
+            jobs: Cardinal(Swift.UInt(clamping: jobs ?? 1))
         ).map(entries) { entry in
             let subject = entry.subject
             let bundle = entry.bundle
@@ -825,8 +823,7 @@ extension Rule.Source.Application {
                     .init(
                         engine: $0,
                         subject: subject,
-                        activeRules: [],
-                        applicableRules: [],
+                        rules: .init(active: [], applicable: []),
                         files: subject.governed.paths(of: .swift),
                         verdict: .unmeasured([
                             .init(code: "unverified-profile", detail: bundle.rawValue)
@@ -839,8 +836,7 @@ extension Rule.Source.Application {
                     .init(
                         engine: $0,
                         subject: subject,
-                        activeRules: [],
-                        applicableRules: [],
+                        rules: .init(active: [], applicable: []),
                         files: subject.governed.paths(of: .swift),
                         verdict: .unmeasured([
                             .init(code: "stale-configuration", detail: linterConfiguration)
@@ -849,21 +845,20 @@ extension Rule.Source.Application {
                 }
             }
             let profile = policy.profile(
-                swiftFormat: (executable: preparation.swiftFormatExecutable, tool: preparation.swiftFormatTool, configurationPath: preparation.location(of: ".swift-format")),
-                swiftLint: (executable: preparation.swiftLintExecutable, tool: preparation.swiftLintTool, configurationPath: preparation.location(of: ".swiftlint.yml")),
-                linter: (executable: preparation.linterExecutable, tool: preparation.linterTool, configurationPath: linterConfiguration),
+                format: (executable: preparation.format.executable, tool: preparation.format.tool, configuration: preparation.location(of: ".swift-format")),
+                lint: (executable: preparation.lint.executable, tool: preparation.lint.tool.digest, configuration: preparation.location(of: ".swiftlint.yml")),
+                linter: (executable: preparation.linter.executable, tool: preparation.linter.tool.digest, configuration: linterConfiguration),
                 bundle: bundle,
                 linterRules: rules,
                 repository: subject.repository.flatMap { Rule.Repository.Coordinate($0) },
-                linterEnvironment: linterEnvironment(swiftFormat: preparation.swiftFormatExecutable)
+                linterEnvironment: linterEnvironment(swiftFormat: preparation.format.executable)
             )
             guard preparation.profiles[bundle.rawValue] == profile.digest else {
                 return profile.engines.map {
                     .init(
                         engine: $0.id,
                         subject: subject,
-                        activeRules: $0.rules,
-                        applicableRules: [],
+                        rules: .init(active: $0.rules, applicable: []),
                         files: subject.governed.paths(of: .swift),
                         verdict: .unmeasured([.init(code: "stale-profile", detail: bundle.rawValue)]
                         )
@@ -901,8 +896,7 @@ extension Rule.Source.Application {
                     .init(
                         engine: $0.id,
                         subject: subject,
-                        activeRules: $0.rules,
-                        applicableRules: [],
+                        rules: .init(active: $0.rules, applicable: []),
                         files: subject.governed.paths(of: .swift),
                         verdict: .unmeasured([
                             .init(code: "source-changed", detail: "\(error)")
@@ -915,8 +909,7 @@ extension Rule.Source.Application {
                     .init(
                         engine: $0.id,
                         subject: subject,
-                        activeRules: $0.rules,
-                        applicableRules: [],
+                        rules: .init(active: $0.rules, applicable: []),
                         files: subject.governed.paths(of: .swift),
                         verdict: .unmeasured([
                             .init(code: "source-changed", detail: subject.identity)
@@ -997,25 +990,25 @@ extension Rule.Source.Application {
         }
         guard
             Self.matches(
-                file: preparation.swiftFormatExecutable,
-                digest: preparation.swiftFormatTool
+                file: preparation.format.executable,
+                digest: preparation.format.tool
             ),
             Self.matches(
-                file: preparation.swiftLintExecutable,
-                digest: preparation.swiftLintTool
+                file: preparation.lint.executable,
+                digest: preparation.lint.tool.digest
             ),
-            Self.matches(file: preparation.linterExecutable, digest: preparation.linterTool)
+            Self.matches(file: preparation.linter.executable, digest: preparation.linter.tool.digest)
         else {
             return .init(code: "stale-tool", detail: preparation.directory.description)
         }
         guard
             Self.matches(
                 file: preparation.location(of: ".swift-format"),
-                digest: policy.swiftFormat.digest
+                digest: policy.format.document.digest
             ),
             Self.matches(
                 file: preparation.location(of: ".swiftlint.yml"),
-                digest: policy.swiftLint.digest
+                digest: policy.lint.document.digest
             )
         else {
             return .init(code: "stale-configuration", detail: ".swift-format")
@@ -1056,9 +1049,9 @@ extension Rule.Source.Application {
         let rules = bundle.rules
         let text = [
             preparation.policyRevision,
-            preparation.swiftFormatTool.hex,
-            preparation.swiftLintTool.hex,
-            preparation.linterTool.hex,
+            preparation.format.tool.hex,
+            preparation.lint.tool.digest.hex,
+            preparation.linter.tool.digest.hex,
             bundle.rawValue,
             policy.linter(bundle: bundle, rules: rules).digest.hex,
         ].joined(separator: "\u{0}")

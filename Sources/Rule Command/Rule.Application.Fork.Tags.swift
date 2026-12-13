@@ -1,4 +1,5 @@
 package import Command
+import GitHub
 import Process
 package import Rule
 import Rule_Fork
@@ -54,7 +55,7 @@ extension Rule.Application.Fork.Tags {
         guard let row, row.kind == "fork", let upstream = row.upstream else {
             throw .configuration("rule.codes' inventory states no fork \(self.fork) with an upstream")
         }
-        let work = try Rule.Application.Fork.work("", tool: "tags", for: row.repository)
+        let work = try Rule.Application.Fork.work("", tool: "tags", for: row.repository.description)
         Rule.Application.Sweep.remove(work)
         defer { Rule.Application.Sweep.remove(work) }
         let fork = "https://github.com/\(row.repository)"

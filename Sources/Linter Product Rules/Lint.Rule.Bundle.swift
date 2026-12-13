@@ -128,8 +128,7 @@ extension Lint.Rule.Bundle {
             Lint.Rule.`path name grammar`.id: .`path name grammar`(words: words),
             Lint.Rule.`manifest naming grammar`.id: .`manifest naming grammar`(words: words, separators: ["."]),
             Lint.Rule.`architecture foundation type`.id: .`architecture foundation type`(
-                interfaces: Lint.Framework.interfaces,
-                delegates: true
+                frameworks: Lint.Framework.interfaces
             ),
         ]
         guard let rule = rules[configuration.rule.id] else { return configuration }

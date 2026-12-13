@@ -186,6 +186,7 @@ let package = Package(
             name: "Rule",
             dependencies: [
                 .product(name: "GitHub", package: "github"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Async Fanout", package: "async"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Kernel System", package: "kernel"),
@@ -308,6 +309,7 @@ let package = Package(
             name: "Rule Tests",
             dependencies: [
                 .product(name: "GitHub", package: "github"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Rule"),
                 .target(name: "Rule Source"),
                 .target(name: "Rule Source Policy"),
@@ -472,6 +474,7 @@ let package = Package(
             name: "Rule Readme",
             dependencies: [
                 .target(name: "Rule"),
+                .product(name: "GitHub", package: "github"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -482,6 +485,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Rule Readme"),
                 .target(name: "Rule"),
+                .product(name: "GitHub", package: "github"),
             ]
         ),
         .target(
@@ -667,6 +671,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Architecture",
         dependencies: [
             .target(name: "Rule"),
+            .product(name: "Cardinal", package: "cardinal"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Package", package: "package"),

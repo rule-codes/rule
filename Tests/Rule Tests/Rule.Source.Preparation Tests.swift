@@ -17,40 +17,30 @@ func `Rule source preparation round trips its parse receipt`() throws {
     let preparation = Rule.Source.Preparation(
         policyRevision: "source-enforcement-v3",
         binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180`.`4`.SHA256.digest([]))),
-        swiftFormatExecutable: "/tools/swift-format",
-        swiftFormatTool: .init("format-tool"),
-        swiftLintExecutable: "/tools/swiftlint",
-        swiftLint: .init(
-            origin: .published(asset: "swiftlint"),
-            digest: .init("swiftlint-tool")
-        ),
-        linterExecutable: "/tools/swift-linter",
-        linter: .init(
-            origin: .published(asset: "swift-linter-macos-arm64"),
-            digest: .init("linter-tool")
-        ),
+        format: .init(executable: "/tools/swift-format", tool: .init("format-tool"), xcode: "27A9275"),
+        lint: .init(executable: "/tools/swiftlint", tool: .init(origin: .published(asset: "swiftlint"), digest: .init("swiftlint-tool"))),
+        linter: .init(executable: "/tools/swift-linter", tool: .init(origin: .published(asset: "swift-linter-macos-arm64"), digest: .init("linter-tool"))),
         directory: try File.Directory(validating: "/artifacts/.source"),
         profiles: ["rule": .init("profile-digest")],
-        verifiedProfiles: ["rule"],
-        swiftFormatXcodeBuild: "27A9275"
+        verifiedProfiles: ["rule"]
     )
 
     let decoded = try Rule.Source.Preparation(
         jsonString: preparation.json.serialize(keys: true ? .sorted : .preserved)
     )
 
-    #expect(decoded.swiftFormatXcodeBuild == "27A9275")
+    #expect(decoded.format.xcode == "27A9275")
 
     #expect(decoded.policyRevision == preparation.policyRevision)
     #expect(decoded.binding == preparation.binding)
-    #expect(decoded.swiftFormatExecutable == preparation.swiftFormatExecutable)
-    #expect(decoded.swiftFormatTool == preparation.swiftFormatTool)
-    #expect(decoded.swiftLintExecutable == preparation.swiftLintExecutable)
-    #expect(decoded.swiftLintTool == preparation.swiftLintTool)
-    #expect(decoded.swiftLint.origin == .published(asset: "swiftlint"))
-    #expect(decoded.linterExecutable == preparation.linterExecutable)
-    #expect(decoded.linterTool == preparation.linterTool)
-    #expect(decoded.linter.origin == .published(asset: "swift-linter-macos-arm64"))
+    #expect(decoded.format.executable == preparation.format.executable)
+    #expect(decoded.format.tool == preparation.format.tool)
+    #expect(decoded.lint.executable == preparation.lint.executable)
+    #expect(decoded.lint.tool.digest == preparation.lint.tool.digest)
+    #expect(decoded.lint.tool.origin == .published(asset: "swiftlint"))
+    #expect(decoded.linter.executable == preparation.linter.executable)
+    #expect(decoded.linter.tool.digest == preparation.linter.tool.digest)
+    #expect(decoded.linter.tool.origin == .published(asset: "swift-linter-macos-arm64"))
     #expect(decoded.directory == preparation.directory)
     #expect(decoded.profiles == preparation.profiles)
     #expect(decoded.verifiedProfiles == ["rule"])
@@ -64,12 +54,9 @@ func `Rule source preparation binds one exact package subject`() throws {
     let preparation = Rule.Source.Preparation(
         policyRevision: "source-enforcement-v3",
         binding: binding,
-        swiftFormatExecutable: "/tools/swift-format",
-        swiftFormatTool: .init("format-tool"),
-        swiftLintExecutable: "/tools/swiftlint",
-        swiftLint: .init(origin: .local, digest: .init("swiftlint-tool")),
-        linterExecutable: "/tools/swift-linter",
-        linter: .init(origin: .local, digest: .init("linter-tool")),
+        format: .init(executable: "/tools/swift-format", tool: .init("format-tool")),
+        lint: .init(executable: "/tools/swiftlint", tool: .init(origin: .local, digest: .init("swiftlint-tool"))),
+        linter: .init(executable: "/tools/swift-linter", tool: .init(origin: .local, digest: .init("linter-tool"))),
         directory: try File.Directory(validating: "/package/.source"),
         profiles: [:],
         verifiedProfiles: []
@@ -87,12 +74,9 @@ func `Rule source preparation rejects receipts without a parse verdict`() throws
     let preparation = Rule.Source.Preparation(
         policyRevision: "source-enforcement-v3",
         binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180`.`4`.SHA256.digest([]))),
-        swiftFormatExecutable: "/tools/swift-format",
-        swiftFormatTool: .init("format-tool"),
-        swiftLintExecutable: "/tools/swiftlint",
-        swiftLint: .init(origin: .local, digest: .init("swiftlint-tool")),
-        linterExecutable: "/tools/swift-linter",
-        linter: .init(origin: .local, digest: .init("linter-tool")),
+        format: .init(executable: "/tools/swift-format", tool: .init("format-tool")),
+        lint: .init(executable: "/tools/swiftlint", tool: .init(origin: .local, digest: .init("swiftlint-tool"))),
+        linter: .init(executable: "/tools/swift-linter", tool: .init(origin: .local, digest: .init("linter-tool"))),
         directory: try File.Directory(validating: "/artifacts/.source"),
         profiles: [:],
         verifiedProfiles: []
@@ -285,20 +269,16 @@ func `Xcode source acquisition succeeds across build changes and records the obs
     let preparation = Rule.Source.Preparation(
         policyRevision: "source-enforcement-v3",
         binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180`.`4`.SHA256.digest([]))),
-        swiftFormatExecutable: tool.description,
-        swiftFormatTool: digest,
-        swiftLintExecutable: "/tools/swiftlint",
-        swiftLint: .init(origin: .local, digest: .init("swiftlint-tool")),
-        linterExecutable: "/tools/swift-linter",
-        linter: .init(origin: .local, digest: .init("linter-tool")),
+        format: .init(executable: tool.description, tool: digest, xcode: observed),
+        lint: .init(executable: "/tools/swiftlint", tool: .init(origin: .local, digest: .init("swiftlint-tool"))),
+        linter: .init(executable: "/tools/swift-linter", tool: .init(origin: .local, digest: .init("linter-tool"))),
         directory: try File.Directory(validating: root),
         profiles: [:],
-        verifiedProfiles: [],
-        swiftFormatXcodeBuild: observed
+        verifiedProfiles: []
     )
     let decoded = try Rule.Source.Preparation(jsonString: preparation.json.serialize(keys: true ? .sorted : .preserved))
-    #expect(decoded.swiftFormatXcodeBuild == build)
-    #expect(decoded.swiftFormatTool == digest)
+    #expect(decoded.format.xcode == build)
+    #expect(decoded.format.tool == digest)
 }
 
 @Test
@@ -361,12 +341,9 @@ func `Local source linter snapshot is content addressed and omits its input path
     let preparation = Rule.Source.Preparation(
         policyRevision: "source-enforcement-v3",
         binding: .package(.init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180`.`4`.SHA256.digest([]))),
-        swiftFormatExecutable: "/tools/swift-format",
-        swiftFormatTool: .init("format-tool"),
-        swiftLintExecutable: "/tools/swiftlint",
-        swiftLint: .init(origin: .local, digest: .init("swiftlint-tool")),
-        linterExecutable: snapshot.file.description,
-        linter: .init(origin: .local, digest: snapshot.digest),
+        format: .init(executable: "/tools/swift-format", tool: .init("format-tool")),
+        lint: .init(executable: "/tools/swiftlint", tool: .init(origin: .local, digest: .init("swiftlint-tool"))),
+        linter: .init(executable: snapshot.file.description, tool: .init(origin: .local, digest: snapshot.digest)),
         directory: try File.Directory(validating: root),
         profiles: [:],
         verifiedProfiles: []
@@ -385,9 +362,9 @@ func `Local source linter snapshot is content addressed and omits its input path
     #expect(receipt.contains("\"kind\":\"local\""))
     #expect(!receipt.contains(input))
     let decoded = try Rule.Source.Preparation(jsonString: receipt)
-    #expect(decoded.linter.origin == .local)
-    #expect(decoded.linterTool == snapshot.digest)
-    #expect(decoded.linterExecutable == snapshot.file.description)
+    #expect(decoded.linter.tool.origin == .local)
+    #expect(decoded.linter.tool.digest == snapshot.digest)
+    #expect(decoded.linter.executable == snapshot.file.description)
 }
 
 @Test
@@ -471,16 +448,16 @@ func `Different local source linter bytes change tool and profile identity`() th
     let policy = Rule.Source.Policy.current
     let rules = Rule.Source.Bundle.rule.rules
     let firstProfile = policy.profile(
-        swiftFormat: (executable: "/tools/swift-format", tool: .init("format"), configurationPath: "/profile/.swift-format"),
-        swiftLint: (executable: "/tools/swiftlint", tool: .init("swiftlint"), configurationPath: "/profile/.swiftlint.yml"),
-        linter: (executable: firstSnapshot.file.description, tool: firstSnapshot.digest, configurationPath: "/profile/rule-source-linter-profile.json"),
+        format: (executable: "/tools/swift-format", tool: .init("format"), configuration: "/profile/.swift-format"),
+        lint: (executable: "/tools/swiftlint", tool: .init("swiftlint"), configuration: "/profile/.swiftlint.yml"),
+        linter: (executable: firstSnapshot.file.description, tool: firstSnapshot.digest, configuration: "/profile/rule-source-linter-profile.json"),
         bundle: .rule,
         linterRules: rules
     )
     let secondProfile = policy.profile(
-        swiftFormat: (executable: "/tools/swift-format", tool: .init("format"), configurationPath: "/profile/.swift-format"),
-        swiftLint: (executable: "/tools/swiftlint", tool: .init("swiftlint"), configurationPath: "/profile/.swiftlint.yml"),
-        linter: (executable: secondSnapshot.file.description, tool: secondSnapshot.digest, configurationPath: "/profile/rule-source-linter-profile.json"),
+        format: (executable: "/tools/swift-format", tool: .init("format"), configuration: "/profile/.swift-format"),
+        lint: (executable: "/tools/swiftlint", tool: .init("swiftlint"), configuration: "/profile/.swiftlint.yml"),
+        linter: (executable: secondSnapshot.file.description, tool: secondSnapshot.digest, configuration: "/profile/rule-source-linter-profile.json"),
         bundle: .rule,
         linterRules: rules
     )
@@ -516,18 +493,9 @@ func `Source measurement refuses a tampered local linter snapshot`() async throw
     let preparation = Rule.Source.Preparation(
         policyRevision: Rule.Source.Policy.current.revision,
         binding: .package(subject.binding),
-        swiftFormatExecutable: format,
-        swiftFormatTool: try Rule.Source.Application.digest(file: format),
-        swiftLintExecutable: swiftLint,
-        swiftLint: .init(
-            origin: .local,
-            digest: try Rule.Source.Application.digest(file: swiftLint)
-        ),
-        linterExecutable: linter,
-        linter: .init(
-            origin: .local,
-            digest: try Rule.Source.Application.digest(file: linter)
-        ),
+        format: .init(executable: format, tool: try Rule.Source.Application.digest(file: format)),
+        lint: .init(executable: swiftLint, tool: .init(origin: .local, digest: try Rule.Source.Application.digest(file: swiftLint))),
+        linter: .init(executable: linter, tool: .init(origin: .local, digest: try Rule.Source.Application.digest(file: linter))),
         directory: try File.Directory(validating: root),
         profiles: [:],
         verifiedProfiles: []

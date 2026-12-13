@@ -7,13 +7,9 @@ extension Rule.Source {
     package struct Preparation: Sendable {
         package let policyRevision: Swift.String
         package let binding: Binding
-        package let swiftFormatExecutable: Swift.String
-        package let swiftFormatTool: Rule::Rule.Source.Profile.Digest
-        package let swiftFormatXcodeBuild: Swift.String?
-        package let swiftLintExecutable: Swift.String
-        package let swiftLint: Tool
-        package let linterExecutable: Swift.String
-        package let linter: Tool
+        package let format: Format
+        package let lint: Installation
+        package let linter: Installation
         package let directory: File.Directory
         package let profiles: [Swift.String: Rule::Rule.Source.Profile.Digest]
         package let verifiedProfiles: [Swift.String]
@@ -21,36 +17,23 @@ extension Rule.Source {
         package init(
             policyRevision: Swift.String,
             binding: Binding,
-            swiftFormatExecutable: Swift.String,
-            swiftFormatTool: Rule::Rule.Source.Profile.Digest,
-            swiftLintExecutable: Swift.String,
-            swiftLint: Tool,
-            linterExecutable: Swift.String,
-            linter: Tool,
+            format: Format,
+            lint: Installation,
+            linter: Installation,
             directory: File.Directory,
             profiles: [Swift.String: Rule::Rule.Source.Profile.Digest],
-            verifiedProfiles: [Swift.String],
-            swiftFormatXcodeBuild: Swift.String? = nil
+            verifiedProfiles: [Swift.String]
         ) {
             self.policyRevision = policyRevision
             self.binding = binding
-            self.swiftFormatExecutable = swiftFormatExecutable
-            self.swiftFormatTool = swiftFormatTool
-            self.swiftFormatXcodeBuild = swiftFormatXcodeBuild
-            self.swiftLintExecutable = swiftLintExecutable
-            self.swiftLint = swiftLint
-            self.linterExecutable = linterExecutable
+            self.format = format
+            self.lint = lint
             self.linter = linter
             self.directory = directory
             self.profiles = profiles
             self.verifiedProfiles = verifiedProfiles
         }
     }
-}
-
-extension Rule.Source.Preparation {
-    package var swiftLintTool: Rule::Rule.Source.Profile.Digest { swiftLint.digest }
-    package var linterTool: Rule::Rule.Source.Profile.Digest { linter.digest }
 }
 
 extension Rule.Source.Preparation {

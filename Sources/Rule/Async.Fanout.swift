@@ -2,11 +2,11 @@ public import Async_Fanout
 internal import Kernel_System
 
 extension Async.Fanout {
-    public static var processors: Swift.Int {
-        Swift.Int(CPU.Logical.count)
+    public static var processors: Cardinal {
+        CPU.Logical.count.underlying
     }
 
-    public init(jobs: Swift.Int? = nil) {
-        self.init(jobs: Cardinal(UInt(clamping: jobs ?? Self.processors)))
+    public init() {
+        self.init(jobs: Self.processors)
     }
 }

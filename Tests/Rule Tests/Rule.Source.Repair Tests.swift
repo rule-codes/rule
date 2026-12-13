@@ -31,9 +31,9 @@ private struct Package {
             paths: ["Package.swift"] + files.keys
         )
         let policy = Rule.Source.Policy.current
-        write(policy.swiftFormat.contents, Fixture.join(directory, ".swift-format"))
-        write(policy.swiftFormatRepair.contents, Fixture.join(directory, ".swift-format-repair"))
-        write(policy.swiftLint.contents, Fixture.join(directory, ".swiftlint.yml"))
+        write(policy.format.document.contents, Fixture.join(directory, ".swift-format"))
+        write(policy.format.repair.contents, Fixture.join(directory, ".swift-format-repair"))
+        write(policy.lint.document.contents, Fixture.join(directory, ".swiftlint.yml"))
         func tool(_ name: Swift.String) throws(Rule.Error) -> (path: Swift.String, digest: Rule.Source.Profile.Digest) {
             let path = Fixture.join(directory, name)
             write("stand-in for \(name)", path)
@@ -51,12 +51,9 @@ private struct Package {
         preparation = .init(
             policyRevision: policy.revision,
             binding: .package(subject.binding),
-            swiftFormatExecutable: format.path,
-            swiftFormatTool: format.digest,
-            swiftLintExecutable: swiftLint.path,
-            swiftLint: .init(origin: .local, digest: swiftLint.digest),
-            linterExecutable: linter.path,
-            linter: .init(origin: .local, digest: linter.digest),
+            format: .init(executable: format.path, tool: format.digest),
+            lint: .init(executable: swiftLint.path, tool: .init(origin: .local, digest: swiftLint.digest)),
+            linter: .init(executable: linter.path, tool: .init(origin: .local, digest: linter.digest)),
             directory: prepared,
             profiles: [:],
             verifiedProfiles: []
@@ -202,7 +199,7 @@ func `repair refuses a preparation made for another subject`() async throws {
 func `repair refuses a preparation whose tool changed since it was made`() async throws {
     let package = try Package(files: ["Sources/A.swift": "let a = \"BAD\"\n"])
     #expect(
-        Fixture.createFile(package.preparation.swiftFormatExecutable, contents: Swift.Array("another tool".utf8))
+        Fixture.createFile(package.preparation.format.executable, contents: Swift.Array("another tool".utf8))
     )
 
     await #expect(throws: Rule.Error.self) {
@@ -225,8 +222,7 @@ func `a measurement of the staged copy is reported at the subject's own paths`()
     let measurement = Rule.Source.Measurement(
         engine: rule.engine,
         subject: .init(identity: package.subject.identity, root: scratch, artifacts: package.subject.artifacts),
-        activeRules: [rule],
-        applicableRules: [rule],
+        rules: .init(active: [rule], applicable: [rule]),
         files: [staged],
         observations: [.init(file: staged, rule: rule, applicable: true, coverage: .measured)],
         repairs: [.init(file: staged, rule: rule, disposition: .refused(.init(code: "unavailable", detail: staged)))],
@@ -284,7 +280,7 @@ func `the rules are what the pinned swift-linter prints for the bundle, the kind
     #expect(tests == every)
     let made = calls.withLock { $0 }
     #expect(made.map(\.arguments) == [["--catalog", "rule"], ["--catalog", "product", "test"]])
-    #expect(made.allSatisfy { $0.executable == package.preparation.linterExecutable })
+    #expect(made.allSatisfy { $0.executable == package.preparation.linter.executable })
     #expect(made.allSatisfy { $0.repository == "rule-codes/example" })
     package.remove()
 }

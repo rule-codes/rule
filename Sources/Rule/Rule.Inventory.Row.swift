@@ -1,6 +1,9 @@
+public import Cardinal
+public import GitHub
+
 extension Rule.Inventory {
     public struct Row: Swift.Sendable, Swift.Equatable {
-        public let repository: Swift.String
+        public let repository: GitHub.Repository.Slug
         public let owner: Swift.String
         public let visibility: Swift.String
         public let archived: Swift.Bool
@@ -12,10 +15,10 @@ extension Rule.Inventory {
         public let upstream: Swift.String?
         public let matches: Swift.String?
         public let ci: Swift.String?
-        public let depth: Swift.Int?
+        public let depth: Cardinal?
 
         public init(
-            repository: Swift.String,
+            repository: GitHub.Repository.Slug,
             owner: Swift.String = "",
             visibility: Swift.String = "public",
             archived: Swift.Bool = false,
@@ -27,7 +30,7 @@ extension Rule.Inventory {
             upstream: Swift.String? = nil,
             matches: Swift.String? = nil,
             ci: Swift.String? = nil,
-            depth: Swift.Int? = nil
+            depth: Cardinal? = nil
         ) {
             self.repository = repository
             self.owner = owner

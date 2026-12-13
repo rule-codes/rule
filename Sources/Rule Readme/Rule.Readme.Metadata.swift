@@ -1,3 +1,4 @@
+package import GitHub
 package import Rule
 
 extension Rule.Readme {
@@ -45,12 +46,10 @@ extension Rule.Readme.Metadata {
 
     package var kind: Swift.String? { values["class"].flatMap { $0.isEmpty ? nil : $0 } }
 
-    // swift-linter:disable:next raw concept
-    // REASON: the owner/name an inventory row holds as text, as Rule.Inventory.Row does; looked at GitHub.Repository.Slug.
-    package func row(repository: Swift.String, manifest: Rule.Readme.Manifest) -> Rule.Inventory.Row {
+    package func row(repository: GitHub.Repository.Slug, manifest: Rule.Readme.Manifest) -> Rule.Inventory.Row {
         Rule.Inventory.Row(
             repository: repository,
-            owner: repository.split(separator: "/").first.map(Swift.String.init) ?? "",
+            owner: repository.owner.underlying,
             visibility: values["visibility"] ?? "private",
             kind: kind,
             description: description,

@@ -64,8 +64,7 @@ private func repairCoverageReplacing(
     .init(
         engine: measurement.engine,
         subject: measurement.subject,
-        activeRules: measurement.activeRules,
-        applicableRules: measurement.applicableRules,
+        rules: .init(active: measurement.rules.active, applicable: measurement.rules.applicable),
         files: measurement.files,
         observations: measurement.observations,
         suppressions: measurement.suppressions,
@@ -79,7 +78,7 @@ private let swiftFormatEngine = Rule.Source.Engine.ID("swift-format")
 private let swiftFormatRules = [Rule.Source.Check.ID(engine: swiftFormatEngine, token: "format")]
 
 private func swiftFormatFindings() -> Rule.Source.Measurement {
-    Rule.Source.Measurement.swiftFormat(
+    Rule.Source.Measurement.format(
         engine: swiftFormatEngine,
         subject: repairCoverageSubject(),
         rules: swiftFormatRules,
@@ -111,7 +110,7 @@ private func swiftLintFinding(
 }
 
 private func swiftLintFindings() -> Rule.Source.Measurement {
-    Rule.Source.Measurement.swiftLint(
+    Rule.Source.Measurement.lint(
         engine: swiftLintEngine,
         subject: repairCoverageSubject(),
         rules: swiftLintRules,
@@ -227,7 +226,7 @@ func `A refused repair for a file outside the measurement keeps the report unmea
 
 @Test
 func `A clean formatter run carries no repairs and the report is clean`() {
-    let measurement = Rule.Source.Measurement.swiftFormat(
+    let measurement = Rule.Source.Measurement.format(
         engine: swiftFormatEngine,
         subject: repairCoverageSubject(),
         rules: swiftFormatRules,
@@ -248,7 +247,7 @@ func `A clean formatter run carries no repairs and the report is clean`() {
 
 @Test
 func `A genuinely unmeasured formatter or SwiftLint run stays unmeasured`() {
-    let formatter = Rule.Source.Measurement.swiftFormat(
+    let formatter = Rule.Source.Measurement.format(
         engine: swiftFormatEngine,
         subject: repairCoverageSubject(),
         rules: swiftFormatRules,
@@ -256,7 +255,7 @@ func `A genuinely unmeasured formatter or SwiftLint run stays unmeasured`() {
         output: "",
         diagnostics: ""
     )
-    let lint = Rule.Source.Measurement.swiftLint(
+    let lint = Rule.Source.Measurement.lint(
         engine: swiftLintEngine,
         subject: repairCoverageSubject(),
         rules: swiftLintRules,
@@ -286,7 +285,7 @@ func `Source report status codes give findings a distinct exit from clean and un
 @Test
 func `Identical repeated formatter diagnostics collapse to one finding and one refused repair`() {
     let repeated = "\(repairCoverageRoot)/Sources/A.swift:52:37: error: [DoNotUseSemicolons] remove ';'"
-    let measurement = Rule.Source.Measurement.swiftFormat(
+    let measurement = Rule.Source.Measurement.format(
         engine: swiftFormatEngine,
         subject: repairCoverageSubject(),
         rules: swiftFormatRules,
@@ -313,7 +312,7 @@ func `Identical repeated formatter diagnostics collapse to one finding and one r
 
 @Test
 func `Distinct formatter diagnostics at one location are kept`() {
-    let measurement = Rule.Source.Measurement.swiftFormat(
+    let measurement = Rule.Source.Measurement.format(
         engine: swiftFormatEngine,
         subject: repairCoverageSubject(),
         rules: swiftFormatRules,
@@ -338,7 +337,7 @@ func `Distinct formatter diagnostics at one location are kept`() {
 }
 
 private func swiftFormatMeasurement(_ diagnostics: [Swift::String]) -> Rule.Source.Measurement {
-    Rule.Source.Measurement.swiftFormat(
+    Rule.Source.Measurement.format(
         engine: swiftFormatEngine,
         subject: repairCoverageSubject(),
         rules: swiftFormatRules,
@@ -442,7 +441,7 @@ func `An apostrophe in a one-line formatter message does not absorb the next dia
 func `A formatter diagnostic for a file with a colon of its own is a finding`() {
     let subject = repairCoverageSubject()
     let root = "C:/subjects/example"
-    let measurement = Rule.Source.Measurement.swiftFormat(
+    let measurement = Rule.Source.Measurement.format(
         engine: swiftFormatEngine,
         subject: .init(identity: subject.identity, root: root, artifacts: subject.artifacts),
         rules: swiftFormatRules,
@@ -478,7 +477,7 @@ extension `Source.Measurement Tests`.Severity.Unit {
                 swiftLintFinding("Sources/A.swift", line: index + 1, rule: "line_length", severity: severity)
             }.joined(separator: ",") + "]"
         let status: Swift::Int32 = severities.contains("Error") ? 2 : 0
-        let measurement = Rule.Source.Measurement.swiftLint(
+        let measurement = Rule.Source.Measurement.lint(
             engine: swiftLintEngine,
             subject: repairCoverageSubject(),
             rules: swiftLintRules,
@@ -501,7 +500,7 @@ extension `Source.Measurement Tests`.Severity.Unit {
             #expect(findings.map { $0.diagnostic.severity == .error } == severities.map { $0 == "Error" })
         }
         for mismatch in [Swift::Int32(0), 1, 2, 127] where mismatch != status {
-            let invalid = Rule.Source.Measurement.swiftLint(
+            let invalid = Rule.Source.Measurement.lint(
                 engine: swiftLintEngine,
                 subject: repairCoverageSubject(),
                 rules: swiftLintRules,
@@ -522,7 +521,7 @@ extension `Source.Measurement Tests`.Severity.Unit {
 extension `Source.Measurement Tests`.Severity.Unit {
     @Test(arguments: ["not JSON", "{}", "[{}]", "[" + swiftLintFinding("Sources/A.swift", line: 1, rule: "line_length", severity: "Unknown") + "]"])
     func `SwiftLint malformed or unknown severity output remains unmeasured`(output: Swift::String) {
-        let measurement = Rule.Source.Measurement.swiftLint(
+        let measurement = Rule.Source.Measurement.lint(
             engine: swiftLintEngine,
             subject: repairCoverageSubject(),
             rules: swiftLintRules,
@@ -540,7 +539,7 @@ extension `Source.Measurement Tests`.Severity.Unit {
 
 @Test
 func `A retroactive conformance refined by the package's own protocol is admitted, any other still found`() {
-    let measurement = Rule.Source.Measurement.swiftFormat(
+    let measurement = Rule.Source.Measurement.format(
         engine: swiftFormatEngine,
         subject: repairCoverageSubject(),
         rules: swiftFormatRules,
@@ -568,7 +567,7 @@ func `A retroactive conformance refined by the package's own protocol is admitte
 
 @Test
 func `An admitted retroactive conformance leaves no repair behind`() {
-    let measurement = Rule.Source.Measurement.swiftFormat(
+    let measurement = Rule.Source.Measurement.format(
         engine: swiftFormatEngine,
         subject: repairCoverageSubject(),
         rules: swiftFormatRules,

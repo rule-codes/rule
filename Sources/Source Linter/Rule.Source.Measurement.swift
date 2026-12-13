@@ -16,8 +16,7 @@ extension Rule.Source.Measurement {
             return .init(
                 engine: engine,
                 subject: subject,
-                activeRules: rules,
-                applicableRules: [],
+                rules: .init(active: rules, applicable: []),
                 files: linted,
                 verdict: .unmeasured([.init(code: "zero-files", detail: "no source files")])
             )
@@ -26,8 +25,7 @@ extension Rule.Source.Measurement {
             return .init(
                 engine: engine,
                 subject: subject,
-                activeRules: rules,
-                applicableRules: [],
+                rules: .init(active: rules, applicable: []),
                 files: linted,
                 verdict: .unmeasured([.init(code: "zero-rules", detail: "no active rules")])
             )
@@ -176,8 +174,7 @@ extension Rule.Source.Measurement {
         return Rule::Rule.Source.Measurement(
             engine: engine,
             subject: subject,
-            activeRules: rules,
-            applicableRules: outcome.applicable.map { .init(engine: engine, token: $0.underlying) },
+            rules: .init(active: rules, applicable: outcome.applicable.map { .init(engine: engine, token: $0.underlying) }),
             files: files,
             observations: observations,
             suppressions: suppressions,

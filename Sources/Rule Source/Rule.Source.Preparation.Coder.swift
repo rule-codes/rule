@@ -45,16 +45,12 @@ extension Rule.Source.Preparation.Coder {
         return Rule.Source.Preparation(
             policyRevision: output.1,
             binding: output.2,
-            swiftFormatExecutable: output.3,
-            swiftFormatTool: output.4,
-            swiftLintExecutable: output.6,
-            swiftLint: output.7,
-            linterExecutable: output.8,
-            linter: output.9,
+            format: .init(executable: output.3, tool: output.4, xcode: output.5),
+            lint: .init(executable: output.6, tool: output.7),
+            linter: .init(executable: output.8, tool: output.9),
             directory: directory,
             profiles: output.11,
-            verifiedProfiles: output.12,
-            swiftFormatXcodeBuild: output.5
+            verifiedProfiles: output.12
         )
     }
 
@@ -68,13 +64,13 @@ extension Rule.Source.Preparation.Coder {
                 Rule.Source.Preparation.schema,
                 preparation.policyRevision,
                 preparation.binding,
-                preparation.swiftFormatExecutable,
-                preparation.swiftFormatTool,
-                preparation.swiftFormatXcodeBuild,
-                preparation.swiftLintExecutable,
-                preparation.swiftLint,
-                preparation.linterExecutable,
-                preparation.linter,
+                preparation.format.executable,
+                preparation.format.tool,
+                preparation.format.xcode,
+                preparation.lint.executable,
+                preparation.lint.tool,
+                preparation.linter.executable,
+                preparation.linter.tool,
                 preparation.directory.path.string,
                 preparation.profiles,
                 preparation.verifiedProfiles

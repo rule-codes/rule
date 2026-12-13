@@ -1,5 +1,5 @@
 extension Rule.Source.Measurement {
-    package static func swiftFormat(
+    package static func format(
         engine: Rule::Rule.Source.Engine.ID,
         subject: Rule::Rule.Source.Subject,
         rules: [Rule::Rule.Source.Check.ID],
@@ -110,8 +110,7 @@ extension Rule.Source.Measurement {
         return Self(
             engine: engine,
             subject: subject,
-            activeRules: rules,
-            applicableRules: rules,
+            rules: .init(active: rules, applicable: rules),
             files: files,
             observations: observations,
             repairs: Rule::Rule.Source.Repair.Evidence.refusals(for: findings),
@@ -213,8 +212,7 @@ private func sourceSwiftFormatUnmeasured(
     .init(
         engine: engine,
         subject: subject,
-        activeRules: rules,
-        applicableRules: [],
+        rules: .init(active: rules, applicable: []),
         files: subject.paths(of: .swift),
         verdict: .unmeasured([.init(code: code, detail: detail)])
     )

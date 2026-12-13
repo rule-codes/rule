@@ -1,7 +1,7 @@
 internal import JSON
 
 extension Rule.Source.Measurement {
-    package static func swiftLint(
+    package static func lint(
         engine: Rule::Rule.Source.Engine.ID,
         subject: Rule::Rule.Source.Subject,
         rules: [Rule::Rule.Source.Check.ID],
@@ -194,8 +194,7 @@ private func sourceSwiftLintMeasurement(
     return .init(
         engine: engine,
         subject: subject,
-        activeRules: rules,
-        applicableRules: rules,
+        rules: .init(active: rules, applicable: rules),
         files: files,
         observations: observations,
         repairs: Rule::Rule.Source.Repair.Evidence.refusals(for: findings),
@@ -236,8 +235,7 @@ private func sourceSwiftLintUnmeasured(
     .init(
         engine: engine,
         subject: subject,
-        activeRules: rules,
-        applicableRules: [],
+        rules: .init(active: rules, applicable: []),
         files: files,
         verdict: .unmeasured([.init(code: code, detail: detail)])
     )

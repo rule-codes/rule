@@ -1,10 +1,11 @@
+import GitHub
 import Rule
 import Testing
 
 extension Rule.Repository.Standing {
     @Suite struct Test {
         @Test func `a row gives its class and that it is public`() {
-            let standing = Rule.Repository.Standing(.init(repository: "rule-codes/byte", kind: "atom"), stated: "product")
+            let standing = Rule.Repository.Standing(.init(repository: .init(owner: "rule-codes", name: "byte"), kind: "atom"), stated: "product")
             #expect(standing == .init(kind: "atom", published: true))
         }
 

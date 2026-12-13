@@ -1,3 +1,5 @@
+import Cardinal
+import GitHub
 import Rule
 import Testing
 
@@ -20,7 +22,7 @@ extension Rule.Inventory {
             #expect(
                 inventory["rule-codes/byte"]
                     == .init(
-                        repository: "rule-codes/byte",
+                        repository: .init(owner: "rule-codes", name: "byte"),
                         owner: "rule-codes",
                         kind: "atom",
                         readme: "E",

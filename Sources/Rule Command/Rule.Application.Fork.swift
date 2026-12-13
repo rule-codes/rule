@@ -2,6 +2,7 @@ package import Command
 import Environment
 import File_System
 import Git
+import GitHub
 import JSON
 package import Rule
 import Rule_Composition
@@ -169,7 +170,7 @@ extension Rule.Application.Fork {
         guard standing.fork, let row, let upstream = row.upstream, let matches = row.matches else { return (standing, nil) }
         let directory: Swift.String
         do throws(Rule::Rule.Error) {
-            directory = try work("", tool: "upstream", for: row.repository)
+            directory = try work("", tool: "upstream", for: row.repository.description)
             try clone(upstream, at: matches, to: directory)
         } catch {
             return (standing, "rule codes lint: cannot read the default traits of \(upstream) \(matches): \(error)")

@@ -14,8 +14,8 @@ extension Array where Element == Lint.Rule.Configuration {
         standing: Rule.Repository.Standing = .init()
     ) -> Self {
         var located: [Lint.Rule.ID: Lint.Rule] = [
-            Lint.Rule.`agpl license`.id: .`agpl license`(public: standing.published),
-            Lint.Rule.`commercial license`.id: .`commercial license`(public: standing.published),
+            Lint.Rule.`agpl license`.id: standing.published ? .`agpl license` : .`agpl license in private repository`,
+            Lint.Rule.`commercial license`.id: standing.published ? .`commercial license` : .`commercial license in private repository`,
             Lint.Rule.`libc import in composition`.id: .`libc import in composition`(in: repository),
             Lint.Rule.`top level type owner`.id: .`top level type owner`(in: repository),
             Lint.Rule.`claimed path owner`.id: .`claimed path owner`(in: repository),
@@ -30,7 +30,7 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`actor call in loop`.id: .`actor call in loop`(in: repository),
         ]
         if standing.fork {
-            located[Lint.Rule.`package policy revision 1`.id] = .`package policy revision 1`(fork: true)
+            located[Lint.Rule.`package policy revision 1`.id] = .`package policy revision 1 in fork`
             located[Lint.Rule.`xctest import`.id] = .`xctest import in fork`
             located[Lint.Rule.`default trait`.id] = .`default trait`(upstream: standing.defaults)
         }

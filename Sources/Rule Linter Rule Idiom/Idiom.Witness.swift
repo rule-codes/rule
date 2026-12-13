@@ -50,6 +50,20 @@ extension Lint.Rule {
                 files: ["Sources/Idiom Consumer/Box.swift": "public struct Box: Decodable {}"]
             ),
             .init(
+                id: "existential parameter build tool plugin witness",
+                source: "struct Stamp: BuildToolPlugin {}\n"
+                    + "extension Stamp { func createBuildCommands(context: PluginContext, target: any Target) throws -> [Command] { [] } }",
+                path: "Sources/Idiom Stamp/Stamp.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "existential parameter target outside a build tool plugin",
+                source: "struct Stamp {}\n"
+                    + "extension Stamp { func createBuildCommands(context: PluginContext, target: any Target) throws -> [Command] { [] } }",
+                path: "Sources/Idiom Consumer/Stamp.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "existential parameter isolation",
                 source: "func run(isolation: isolated (any Actor)? = #isolation) async {}\n"
                     + "func next(on actor: isolated any Actor) async {}",
@@ -92,7 +106,8 @@ internal let idiomExistentialParameterMessage: Swift::String =
     + "`any P` boxes its argument and erases its type; take `some P` or a "
     + "generic parameter instead. `any Error` is admitted, and so are signatures the "
     + "language or a protocol fixes: an `isolated` actor parameter, `init(from: any Decoder)` and "
-    + "`encode(to: any Encoder)` of a Codable type, and an Objective-C protocol of Apple's "
+    + "`encode(to: any Encoder)` of a Codable type, "
+    + "`createBuildCommands(context:target: any Target)` of a `BuildToolPlugin`, and an Objective-C protocol of Apple's "
     + "frameworks (`any MTLTexture`), whose value is a class reference and is not boxed."
 
 internal let idiomExistentialParameterNestedMessage: Swift::String =
@@ -141,7 +156,7 @@ extension Idiom {
 
 extension Idiom.Witness {
     static func matches(_ parameter: FunctionParameterSyntax, index: Lint.Source.Index) -> Bool {
-        guard let list = parameter.parent?.as(FunctionParameterListSyntax.self), list.count == 1,
+        guard let list = parameter.parent?.as(FunctionParameterListSyntax.self),
             let signature = list.parent?.parent?.as(FunctionSignatureSyntax.self),
             let type = parameter.type.as(SomeOrAnyTypeSyntax.self),
             type.someOrAnySpecifier.tokenKind == .keyword(.any)
@@ -150,25 +165,34 @@ extension Idiom.Witness {
         }
         let label = parameter.firstName.text
         let constraint = type.constraint.trimmedDescription
+        if let function = signature.parent, function.as(FunctionDeclSyntax.self)?.name.text == "createBuildCommands" {
+            return list.count == 2 && label == "target"
+                && ["Target", "PackagePlugin.Target", "PackagePlugin::Target"].contains(constraint)
+                && Self.conforms(function, to: ["BuildToolPlugin", "PackagePlugin.BuildToolPlugin", "PackagePlugin::BuildToolPlugin"], index: index)
+        }
+        guard list.count == 1 else { return false }
         return switch signature.parent {
         case let function? where function.as(FunctionDeclSyntax.self)?.name.text == "encode":
             label == "to" && ["Encoder", "Swift.Encoder", "Swift::Encoder"].contains(constraint)
-                && Self.conforms(function, to: "Encodable", index: index)
+                && Self.conforms(function, to: Self.coding("Encodable"), index: index)
 
         case let initializer? where initializer.is(InitializerDeclSyntax.self):
             label == "from" && ["Decoder", "Swift.Decoder", "Swift::Decoder"].contains(constraint)
-                && Self.conforms(initializer, to: "Decodable", index: index)
+                && Self.conforms(initializer, to: Self.coding("Decodable"), index: index)
 
         default:
             false
         }
     }
 
-    static func conforms(_ member: Syntax, to requirement: Swift::String, index: Lint.Source.Index) -> Bool {
-        let accepted: Set<Swift::String> = [
+    static func coding(_ requirement: Swift::String) -> Set<Swift::String> {
+        [
             requirement, "Swift.\(requirement)", "Swift::\(requirement)",
             "Codable", "Swift.Codable", "Swift::Codable",
         ]
+    }
+
+    static func conforms(_ member: Syntax, to accepted: Set<Swift::String>, index: Lint.Source.Index) -> Bool {
         guard
             let group = sequence(first: member, next: \.parent)
                 .dropFirst()

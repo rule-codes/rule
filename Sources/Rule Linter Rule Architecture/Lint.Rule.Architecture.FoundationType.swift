@@ -7,7 +7,11 @@ extension Lint.Rule {
         delegates: false
     )
 
-    public static func `architecture foundation type`(
+    public static func `architecture foundation type`(frameworks interfaces: Swift::Set<Swift::String>) -> Lint.Rule {
+        .`architecture foundation type`(interfaces: interfaces, delegates: true)
+    }
+
+    internal static func `architecture foundation type`(
         interfaces: Swift::Set<Swift::String>,
         delegates: Swift::Bool
     ) -> Lint.Rule {

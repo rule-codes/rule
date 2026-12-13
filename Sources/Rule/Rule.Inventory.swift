@@ -1,3 +1,5 @@
+internal import Cardinal
+internal import GitHub
 internal import JSON
 
 extension Rule {
@@ -6,7 +8,7 @@ extension Rule {
 
         public init(rows: [Row]) {
             var keyed: [Swift.String: Row] = [:]
-            for row in rows { keyed[row.repository.lowercased()] = row }
+            for row in rows { keyed[row.repository.description.lowercased()] = row }
             self.rows = keyed
         }
     }
@@ -28,8 +30,8 @@ extension Rule.Inventory {
         var rows: [Row] = []
         rows.reserveCapacity(placement.count)
         for (index, row) in placement.enumerated() {
-            guard let repository = Swift.String(row["repository"] as JSON?), !repository.isEmpty else {
-                throw .configuration("row \(index) of rule.codes' inventory names no repository")
+            guard let repository = Swift.String(row["repository"] as JSON?).flatMap({ GitHub.Repository.Slug($0) }) else {
+                throw .configuration("row \(index) of rule.codes' inventory names no repository as owner/name")
             }
             rows.append(
                 .init(
@@ -45,7 +47,7 @@ extension Rule.Inventory {
                     upstream: Swift.String(row["upstream"] as JSON?),
                     matches: Swift.String(row["matches"] as JSON?),
                     ci: Swift.String(row["ci"] as JSON?),
-                    depth: Swift.Int(row["depth"])
+                    depth: Swift.Int(row["depth"]).flatMap(Swift.UInt.init(exactly:)).map(Cardinal.init)
                 )
             )
         }

@@ -17,12 +17,12 @@ private func renderedConfigurationPreparation(
         let policy = Rule.Source.Policy.current
         try Fixture.createDirectory(root)
         try Fixture.write(
-            bytes: Array(policy.swiftFormat.contents.utf8),
-            to: Fixture.join(root, policy.swiftFormat.path)
+            bytes: Array(policy.format.document.contents.utf8),
+            to: Fixture.join(root, policy.format.document.path)
         )
         try Fixture.write(
-            bytes: Array(policy.swiftLint.contents.utf8),
-            to: Fixture.join(root, policy.swiftLint.path)
+            bytes: Array(policy.lint.document.contents.utf8),
+            to: Fixture.join(root, policy.lint.document.path)
         )
         for bundle in policy.bundles {
             let artifact = policy.linter(
@@ -39,15 +39,9 @@ private func renderedConfigurationPreparation(
             binding: .package(
                 .init(identity: "rule-codes/example@revision", digest: NIST.FIPS.`180`.`4`.SHA256.digest([]))
             ),
-            swiftFormatExecutable: "/tools/swift-format",
-            swiftFormatTool: .init("format-tool"),
-            swiftLintExecutable: "/tools/swiftlint",
-            swiftLint: .init(origin: .published(asset: "swiftlint"), digest: .init("swiftlint-tool")),
-            linterExecutable: "/tools/swift-linter",
-            linter: .init(
-                origin: .published(asset: "swift-linter-macos-arm64"),
-                digest: .init("linter-tool")
-            ),
+            format: .init(executable: "/tools/swift-format", tool: .init("format-tool")),
+            lint: .init(executable: "/tools/swiftlint", tool: .init(origin: .published(asset: "swiftlint"), digest: .init("swiftlint-tool"))),
+            linter: .init(executable: "/tools/swift-linter", tool: .init(origin: .published(asset: "swift-linter-macos-arm64"), digest: .init("linter-tool"))),
             directory: try File.Directory(validating: root),
             profiles: [:],
             verifiedProfiles: []
@@ -92,8 +86,7 @@ private func configurationReport(
         return .init(
             engine: format.engine,
             subject: subject,
-            activeRules: [format],
-            applicableRules: [format],
+            rules: .init(active: [format], applicable: [format]),
             files: files,
             observations: files.map {
                 .init(file: $0, rule: format, applicable: true, coverage: .measured)

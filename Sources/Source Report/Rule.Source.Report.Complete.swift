@@ -245,8 +245,8 @@ extension Rule.Source.Report {
                                 artifacts.map { $0.path },
                                 under: subject.root
                             ),
-                        Set(measurement.activeRules) == Set(requirement.rules),
-                        measurement.activeRules.count == requirement.rules.count
+                        Set(measurement.rules.active) == Set(requirement.rules),
+                        measurement.rules.active.count == requirement.rules.count
                     else { throw .coverage(subject.identity) }
                     try Self.validate(measurement)
                 }
@@ -333,7 +333,7 @@ extension Rule.Source.Report {
 extension Rule.Source.Report.Complete {
     private static func validate(_ measurement: Rule::Rule.Source.Measurement) throws(Error) {
         let files = measurement.files
-        let rules = measurement.activeRules
+        let rules = measurement.rules.active
         let observationKeys = measurement.observations.map {
             Self.key(file: $0.file, rule: $0.rule)
         }
@@ -363,9 +363,9 @@ extension Rule.Source.Report.Complete {
                 $0.applicable ? $0.rule : nil
             }
         )
-        guard applicable == Set(measurement.applicableRules),
-            measurement.applicableRules.count == applicable.count,
-            measurement.applicableRules.allSatisfy(rules.contains)
+        guard applicable == Set(measurement.rules.applicable),
+            measurement.rules.applicable.count == applicable.count,
+            measurement.rules.applicable.allSatisfy(rules.contains)
         else { throw .coverage(measurement.subject.identity) }
         let applicableKeys = Set(
             measurement.observations.compactMap {

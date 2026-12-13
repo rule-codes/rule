@@ -18,7 +18,7 @@ extension Rule.Source.Execution {
         process: Rule::Rule.Source.Engine.Process,
         linter: Rule::Rule.Source.Engine.Driver
     ) throws(Error) {
-        try self.init(drivers: [.swiftFormat(process: process), .swiftLint(process: process), linter])
+        try self.init(drivers: [.format(process: process), .lint(process: process), linter])
     }
 }
 
@@ -38,8 +38,7 @@ extension Rule.Source.Execution {
                     .init(
                         engine: engine.id,
                         subject: subject,
-                        activeRules: engine.rules,
-                        applicableRules: [],
+                        rules: .init(active: engine.rules, applicable: []),
                         files: artifacts.map { $0.path },
                         verdict: .unmeasured([
                             .init(
@@ -74,8 +73,8 @@ extension Rule.Source.Execution {
         let observations = measurement.observations.filter { governed($0.file) }
         let applicableRules =
             measurement.observations.isEmpty
-            ? measurement.applicableRules
-            : measurement.applicableRules.filter { rule in
+            ? measurement.rules.applicable
+            : measurement.rules.applicable.filter { rule in
                 observations.contains { $0.rule == rule && $0.applicable }
             }
         let verdict: Rule.Source.Measurement.Verdict
@@ -141,8 +140,7 @@ extension Rule.Source.Execution {
         return .init(
             engine: measurement.engine,
             subject: measurement.subject,
-            activeRules: measurement.activeRules,
-            applicableRules: applicableRules,
+            rules: .init(active: measurement.rules.active, applicable: applicableRules),
             files: measurement.files.filter { governed($0) },
             observations: observations,
             suppressions: measurement.suppressions.filter { governed($0.diagnostic.location.file.path) },
@@ -227,8 +225,7 @@ extension Rule.Source.Execution {
                 .init(
                     engine: measurement.engine,
                     subject: measurement.subject,
-                    activeRules: measurement.activeRules,
-                    applicableRules: measurement.applicableRules,
+                    rules: .init(active: measurement.rules.active, applicable: measurement.rules.applicable),
                     files: measurement.files,
                     observations: measurement.observations,
                     suppressions: measurement.suppressions,

@@ -1,3 +1,4 @@
+import GitHub
 import Rule
 import Rule_Readme
 import Testing
@@ -50,7 +51,7 @@ struct `Rule.Readme Tests` {
         """
 
     static let row = Rule.Inventory.Row(
-        repository: "rule-codes/ietf-rfc-3339",
+        repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
         kind: "standard",
         description: "Use this package when you read or write Internet timestamps."
     )
@@ -458,7 +459,7 @@ struct `Rule.Readme Tests` {
                 class: standard
                 """
         )
-        let row = metadata.row(repository: "private-owner/ledger", manifest: manifest)
+        let row = metadata.row(repository: .init(owner: "private-owner", name: "ledger"), manifest: manifest)
         #expect(row.visibility == "private")
         #expect(row.owner == "private-owner")
         #expect(row.platforms == manifest.platforms)
@@ -475,7 +476,7 @@ struct `Rule.Readme Tests` {
             ]
         )
         let laws = Rule.Readme.Laws(sources: [])
-        let readme = Rule.Readme.render(repository: row.repository, row: row, manifest: manifest, interface: interface, laws: laws)
+        let readme = Rule.Readme.render(repository: row.repository.description, row: row, manifest: manifest, interface: interface, laws: laws)
         #expect(readme.contains("\nUse this package when you read or write Internet timestamps.\n"))
         #expect(readme.contains("\nClass: standard.\n"))
         #expect(readme.contains("- `IETF.RFC.3339.Clock` (protocol)"))

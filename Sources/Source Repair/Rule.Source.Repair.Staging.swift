@@ -176,8 +176,8 @@ extension Rule.Source.Repair.Staging {
             if !required.isEmpty {
                 let complete = required.allSatisfy { id in
                     measurement.files.contains(id.file)
-                        && measurement.activeRules.contains(id.rule)
-                        && measurement.applicableRules.contains(id.rule)
+                        && measurement.rules.active.contains(id.rule)
+                        && measurement.rules.applicable.contains(id.rule)
                         && measurement.observations.contains { observation in
                             observation.file == id.file && observation.rule == id.rule
                                 && observation.applicable && observation.coverage == .measured
