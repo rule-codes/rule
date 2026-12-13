@@ -3,6 +3,7 @@ package import Compiler_Symbol_Graph
 package import Rule
 internal import SwiftParser
 internal import SwiftSyntax
+internal import Text
 
 extension Rule.Fork {
     package enum Surface {}
@@ -250,7 +251,7 @@ extension Rule.Fork.Surface {
                 let path = Swift.String(symbol.location.dropFirst(7))
                 if sources[path] == nil { sources[path] = .some(text(path)) }
                 guard case .some(.some(let source)) = sources[path] else { continue }
-                let group = Self.group(at: symbol.line, in: source)
+                let group = Self.group(at: Swift.Int(symbol.line.underlying), in: source)
                 if !group.isEmpty { groups[symbol.identifier] = group }
             }
         }

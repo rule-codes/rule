@@ -541,6 +541,7 @@ let package = Package(
                 .product(name: "JSON", package: "json"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Text", package: "text"),
             ]
         ),
         .testTarget(
