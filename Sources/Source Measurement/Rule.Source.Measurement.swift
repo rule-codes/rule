@@ -2,19 +2,19 @@ internal import JSON_Macros
 
 extension Rule.Source {
     @Coded
-    public struct Measurement: Sendable {
-        public let engine: Engine.ID
-        public let subject: Subject
-        public let activeRules: [Rule.Source.Check.ID]
-        public let applicableRules: [Rule.Source.Check.ID]
-        public let files: [Swift.String]
-        public let observations: [Rule.Source.Check.Observation]
-        public let suppressions: [Finding]
-        public let repairs: [Repair.Evidence]
-        public let controls: [Rule.Source.Check.Control.Evidence]
-        public let verdict: Verdict
+    package struct Measurement: Sendable {
+        package let engine: Engine.ID
+        package let subject: Subject
+        package let activeRules: [Rule.Source.Check.ID]
+        package let applicableRules: [Rule.Source.Check.ID]
+        package let files: [Swift.String]
+        package let observations: [Rule.Source.Check.Observation]
+        package let suppressions: [Finding]
+        package let repairs: [Repair.Evidence]
+        package let controls: [Rule.Source.Check.Control.Evidence]
+        package let verdict: Verdict
 
-        public init(
+        package init(
             engine: Engine.ID,
             subject: Subject,
             activeRules: [Rule.Source.Check.ID],
@@ -51,7 +51,7 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Measurement {
-    public func demoting(
+    package func demoting(
         findingsWhere predicate: (Rule::Rule.Source.Finding) -> Swift.Bool
     ) -> Self {
         guard case .findings(let findings) = verdict else { return self }
@@ -73,7 +73,7 @@ extension Rule.Source.Measurement {
 }
 
 extension Rule.Source.Measurement {
-    public func suppressing(
+    package func suppressing(
         findingsWhere predicate: (Rule::Rule.Source.Finding) -> Swift.Bool
     ) -> Self {
         guard case .findings(let findings) = verdict else { return self }

@@ -1,14 +1,14 @@
-public import JSON
-public import Rule
+package import JSON
+package import Rule
 
 extension Rule.Fork {
-    public struct Difference: Swift.Sendable, Swift.Hashable {
-        public var kind: Kind?
-        public var subject: Swift.String
-        public var line: Swift.Int
-        public var text: Swift.String
+    package struct Difference: Swift.Sendable, Swift.Hashable {
+        package var kind: Kind?
+        package var subject: Swift.String
+        package var line: Swift.Int
+        package var text: Swift.String
 
-        public init(kind: Kind?, subject: Swift.String = "", line: Swift.Int, text: Swift.String) {
+        package init(kind: Kind?, subject: Swift.String = "", line: Swift.Int, text: Swift.String) {
             self.kind = kind
             self.subject = subject
             self.line = line
@@ -18,7 +18,7 @@ extension Rule.Fork {
 }
 
 extension Rule.Fork.Difference {
-    public init(item text: Swift.String, line: Swift.Int) {
+    package init(item text: Swift.String, line: Swift.Int) {
         self.init(kind: nil, line: line, text: text)
         guard let marker = ["- ", "* "].first(where: { text.hasPrefix($0) }) else { return }
         let body = text.dropFirst(marker.count)
@@ -32,7 +32,7 @@ extension Rule.Fork.Difference {
         self.subject = Swift.String(inside[..<close])
     }
 
-    public func matches(_ gap: Rule.Fork.Oracle.Gap) -> Swift.Bool {
+    package func matches(_ gap: Rule.Fork.Oracle.Gap) -> Swift.Bool {
         guard kind == Kind(gap.kind) else { return false }
         switch gap.kind {
         case .target: return gap.symbol == subject
@@ -42,16 +42,16 @@ extension Rule.Fork.Difference {
         }
     }
 
-    public func matches(_ gap: Rule.Fork.Surface.Gap) -> Swift.Bool {
+    package func matches(_ gap: Rule.Fork.Surface.Gap) -> Swift.Bool {
         kind == Kind(gap.kind) && (gap.symbol == subject || "\(gap.module).\(gap.symbol)" == subject)
     }
 
-    public var message: Swift.String {
+    package var message: Swift.String {
         guard let kind else { return "README line \(line): not checked: \(text)" }
         return "README line \(line): the README lists \(kind.rawValue) `\(subject)`, and the tool finds no such gap"
     }
 
-    public func json(of subject: Rule.Fork.Oracle.Subject) -> JSON {
+    package func json(of subject: Rule.Fork.Oracle.Subject) -> JSON {
         .object([
             ("repository", .string(subject.repository)),
             ("revision", .string(subject.revision)),

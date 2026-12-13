@@ -1,11 +1,11 @@
-public import JSON
-public import Rule
+package import JSON
+internal import Rule
 
 extension Rule.Sweep.Choice {
-    public struct Tested: Swift.Sendable, Swift.Equatable {
-        public let names: [Swift.String]?
+    package struct Tested: Swift.Sendable, Swift.Equatable {
+        package let names: [Swift.String]?
 
-        public init(
+        package init(
             heads: [Swift.String: Swift.String],
             names: [Swift.String],
             dependencies: [Swift.String: [Swift.String]],

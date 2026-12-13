@@ -1,19 +1,19 @@
 import Async_Fanout
-public import Command
+package import Command
 import Console
 import File_System
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 
 extension Rule.Application.Sweep {
-    public struct Graph: Sendable, Command::Command.`Protocol` {
-        public var fleet: Swift.String
-        public var heads: Swift.String
-        public var inventory: Swift.String
+    package struct Graph: Sendable, Command::Command.`Protocol` {
+        package var fleet: Swift.String
+        package var heads: Swift.String
+        package var inventory: Swift.String
 
-        public init(fleet: Swift.String = "fleet", heads: Swift.String = "work/heads.json", inventory: Swift.String = "") {
+        package init(fleet: Swift.String = "fleet", heads: Swift.String = "work/heads.json", inventory: Swift.String = "") {
             self.fleet = fleet
             self.heads = heads
             self.inventory = inventory
@@ -22,7 +22,7 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep.Graph {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "graph",
             abstract: "Print the graph of the fetched fleet as JSON.",
@@ -36,7 +36,7 @@ extension Rule.Application.Sweep.Graph {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.fleet,
@@ -59,7 +59,7 @@ extension Rule.Application.Sweep.Graph {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             let nodes = try await Self.nodes(
                 fleet: fleet,

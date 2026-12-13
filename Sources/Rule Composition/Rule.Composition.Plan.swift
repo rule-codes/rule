@@ -1,15 +1,15 @@
-public import JSON
-public import Rule
+package import JSON
+package import Rule
 
 extension Rule.Composition {
-    public struct Plan: Swift.Sendable, Swift.Equatable {
-        public let parts: [Part]
+    package struct Plan: Swift.Sendable, Swift.Equatable {
+        package let parts: [Part]
 
-        public init(parts: [Part]) {
+        package init(parts: [Part]) {
             self.parts = parts
         }
 
-        public init(nodes: [Node], budget: Swift.Int, tested: Swift.Set<Swift.String>? = nil, prefix: Swift.String) {
+        package init(nodes: [Node], budget: Swift.Int, tested: Swift.Set<Swift.String>? = nil, prefix: Swift.String) {
             let ordered = nodes.sorted { $0.name < $1.name }
             var by: [Swift.String: Node] = [:]
             for node in ordered { by[node.name] = node }
@@ -66,21 +66,21 @@ extension Rule.Composition.Plan {
 }
 
 extension Rule.Composition.Plan {
-    public var json: JSON {
+    package var json: JSON {
         .object([("parts", .array(parts.map(\.json)))])
     }
 
-    public init(json: JSON) {
+    package init(json: JSON) {
         self.init(parts: (json["parts"].array ?? []).map(Part.init(json:)))
     }
 }
 
 extension Rule.Composition.Plan.Node {
-    public func runs(on platform: Swift.String) -> Swift.Bool {
+    package func runs(on platform: Swift.String) -> Swift.Bool {
         platforms.isEmpty || platforms.contains(platform)
     }
 
-    public var json: JSON {
+    package var json: JSON {
         .object([
             ("name", .string(name)),
             ("sha", .string(sha)),
@@ -92,7 +92,7 @@ extension Rule.Composition.Plan.Node {
         ])
     }
 
-    public init(json: JSON) {
+    package init(json: JSON) {
         self.init(
             name: Swift.String(json["name"]),
             kind: Rule.Kind(name: Swift.String(json["class"])),
@@ -104,7 +104,7 @@ extension Rule.Composition.Plan.Node {
         )
     }
 
-    public static func platforms(_ value: Swift.String) -> [Swift.String] {
+    package static func platforms(_ value: Swift.String) -> [Swift.String] {
         value.split(separator: ",").map { name in
             Swift.String(name.filter { $0 != " " && $0 != "\"" && $0 != "'" })
         }.filter { !$0.isEmpty }
@@ -112,7 +112,7 @@ extension Rule.Composition.Plan.Node {
 }
 
 extension Rule.Composition.Plan.Part {
-    public var json: JSON {
+    package var json: JSON {
         .object([
             ("id", .string(id)),
             ("tested", .array(tested.map(JSON.string))),
@@ -121,7 +121,7 @@ extension Rule.Composition.Plan.Part {
         ])
     }
 
-    public init(json: JSON) {
+    package init(json: JSON) {
         self.init(
             id: Swift.String(json["id"]),
             tested: (json["tested"].array ?? []).map { Swift.String($0) },

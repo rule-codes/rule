@@ -1,15 +1,15 @@
-public import Command
+package import Command
 import Process
-public import Rule
+package import Rule
 import Rule_Fork
 
 extension Rule.Application.Fork {
     // UNFROZEN: the command will gain options.
-    public struct Closure: Sendable, Command::Command.`Protocol` {
-        public var upstream: Swift.String
-        public var inventory: Swift.String
+    package struct Closure: Sendable, Command::Command.`Protocol` {
+        package var upstream: Swift.String
+        package var inventory: Swift.String
 
-        public init(upstream: Swift.String = "", inventory: Swift.String = "") {
+        package init(upstream: Swift.String = "", inventory: Swift.String = "") {
             self.upstream = upstream
             self.inventory = inventory
         }
@@ -17,7 +17,7 @@ extension Rule.Application.Fork {
 }
 
 extension Rule.Application.Fork.Closure {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "closure",
             abstract: "Print the upstream packages that must be forked before an upstream, bottom-up.",
@@ -35,7 +35,7 @@ extension Rule.Application.Fork.Closure {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.inventory,
@@ -52,7 +52,7 @@ extension Rule.Application.Fork.Closure {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         guard let upstream = Rule::Rule.Fork.Closure.Upstream(self.upstream) else {
             throw .configuration("cannot read the upstream \(self.upstream); expected owner/name or a repository's address")
         }

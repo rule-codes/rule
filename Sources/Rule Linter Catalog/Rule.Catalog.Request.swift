@@ -1,11 +1,11 @@
-public import Rule
+package import Rule
 
 extension Rule.Catalog {
-    public struct Request: Sendable, Equatable {
-        public let bundle: Swift::String
-        public let kind: Rule.Source.Kind?
+    package struct Request: Sendable, Equatable {
+        package let bundle: Swift::String
+        package let kind: Rule.Source.Kind?
 
-        public init(bundle: Swift::String, kind: Rule.Source.Kind? = nil) {
+        package init(bundle: Swift::String, kind: Rule.Source.Kind? = nil) {
             self.bundle = bundle
             self.kind = kind
         }
@@ -13,11 +13,11 @@ extension Rule.Catalog {
 }
 
 extension Rule.Catalog.Request {
-    public static let usage: Swift::String =
+    package static let usage: Swift::String =
         "usage: \(Rule.Catalog.option) <bundle> ["
         + Rule.Source.Kind.allCases.map { "\($0)" }.joined(separator: " | ") + "]"
 
-    public init(arguments: [Swift::String]) throws(Rule.Error) {
+    package init(arguments: [Swift::String]) throws(Rule.Error) {
         guard let bundle = arguments.first, !bundle.isEmpty, arguments.count <= 2 else {
             throw .configuration(Self.usage)
         }

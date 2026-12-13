@@ -1,8 +1,8 @@
 extension Rule.Source.Report {
-    public struct Complete: Sendable {
-        public let report: Rule::Rule.Source.Report
+    package struct Complete: Sendable {
+        package let report: Rule::Rule.Source.Report
 
-        public init(
+        package init(
             _ report: Rule::Rule.Source.Report,
             expected commitment: Rule::Rule.Source.Report.Commitment
         ) throws(Error) {

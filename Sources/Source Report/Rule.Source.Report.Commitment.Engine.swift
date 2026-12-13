@@ -2,12 +2,12 @@ internal import JSON_Macros
 
 extension Rule.Source.Report.Commitment {
     @Coded
-    public struct Engine: Equatable, Sendable {
-        public let id: Rule::Rule.Source.Engine.ID
-        public let artifactKinds: [Rule::Rule.Source.Artifact.Kind]
-        public let controlPolicy: Controls
+    package struct Engine: Equatable, Sendable {
+        package let id: Rule::Rule.Source.Engine.ID
+        package let artifactKinds: [Rule::Rule.Source.Artifact.Kind]
+        package let controlPolicy: Controls
 
-        public init(
+        package init(
             id: Rule::Rule.Source.Engine.ID,
             artifactKinds: [Rule::Rule.Source.Artifact.Kind],
             controlPolicy: Controls = .required

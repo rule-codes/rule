@@ -1,11 +1,11 @@
-public import Rule
+package import Rule
 
 extension Rule.Counted {
-    public static func plan(_ declarations: [Declaration], shapes: [Swift.String: Shape] = [:]) -> Plan {
+    package static func plan(_ declarations: [Declaration], shapes: [Swift.String: Shape] = [:]) -> Plan {
         plan(declarations, types: .init(shapes: shapes))
     }
 
-    public static func plan(_ declarations: [Declaration], types: Types) -> Plan {
+    package static func plan(_ declarations: [Declaration], types: Types) -> Plan {
         var planner = Planner(declarations: declarations, types: types)
         return planner.plan()
     }
@@ -85,7 +85,7 @@ extension Rule.Counted {
         "Hasher", "SystemRandomNumberGenerator", "CancellationError", "Slice", "IndexingIterator", "Error",
     ]
 
-    public static func qualified(_ type: Swift.String) -> Swift.String {
+    package static func qualified(_ type: Swift.String) -> Swift.String {
         let characters = Swift.Array(type)
         var result = ""
         var index = 0

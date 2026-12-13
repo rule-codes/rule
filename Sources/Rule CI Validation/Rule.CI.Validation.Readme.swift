@@ -1,12 +1,12 @@
 import GitHub
-public import Rule
+package import Rule
 import Standard_Library_Extensions
 
 import struct Swift.String
 
 extension Rule.CI.Validation {
-    public struct Readme: Validator {
-        public let rules: [Code] = [
+    package struct Readme: Validator {
+        package let rules: [Code] = [
             "README-016",
             "README-017",
             "README-026",
@@ -20,9 +20,9 @@ extension Rule.CI.Validation {
             "README-presence",
             "README-read-failed",
         ]
-        public let family: String?
+        package let family: String?
 
-        public init(family: String? = nil) {
+        package init(family: String? = nil) {
             self.family = family
         }
     }
@@ -300,9 +300,9 @@ extension Rule.CI.Validation.Readme {
 }
 
 extension Rule.CI.Validation.Readme {
-    public static let exemptions: Set<String> = ["vendored-upstream"]
+    package static let exemptions: Set<String> = ["vendored-upstream"]
 
-    public static let families: Set<String> = ["A", "C", "E", "F", "G"]
+    package static let families: Set<String> = ["A", "C", "E", "F", "G"]
 
     static let statusValues: Set<String> = [
         "Pre-implementation", "Namespace-reservation", "Unnecessary", "Archived",
@@ -324,7 +324,7 @@ extension Rule.CI.Validation.Readme {
     static let fencedBlock = Rule.CI.Validation.Pattern(#"```.*?```"#, dotMatchesNewlines: true)
     static let statusLine = Rule.CI.Validation.Pattern(#">\s*\*\*Status:\s*([^*]+?)\*\*"#)
 
-    public func findings(in subject: Rule.CI.Validation.Subject) throws(Rule.CI.Validation.Defect) -> [Rule.CI.Validation.Finding] {
+    package func findings(in subject: Rule.CI.Validation.Subject) throws(Rule.CI.Validation.Defect) -> [Rule.CI.Validation.Finding] {
         guard let family = Self.family(family) else {
             return [
                 Rule.CI.Validation.Finding(

@@ -1,12 +1,12 @@
-public import Rule
+internal import Rule
 
 extension Rule.Conformance.Reading {
-    public struct Extension: Sendable, Hashable {
-        public let type: Swift.String
-        public let protocols: Swift.Set<Swift.String>
-        public let sendableWritten: Swift.Bool
+    package struct Extension: Sendable, Hashable {
+        package let type: Swift.String
+        package let protocols: Swift.Set<Swift.String>
+        package let sendableWritten: Swift.Bool
 
-        public init(type: Swift.String, protocols: Swift.Set<Swift.String>, sendableWritten: Swift.Bool) {
+        package init(type: Swift.String, protocols: Swift.Set<Swift.String>, sendableWritten: Swift.Bool) {
             self.type = type
             self.protocols = protocols
             self.sendableWritten = sendableWritten

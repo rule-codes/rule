@@ -1,16 +1,16 @@
 import GitHub
-public import Rule
-public import Rule_CI_Workflow
+package import Rule
+package import Rule_CI_Workflow
 
 import struct Swift.String
 
 extension Rule.CI.Validation {
-    public enum Retired {
+    package enum Retired {
     }
 }
 
 extension Rule.CI.Validation.Retired {
-    public static func quoted(_ value: String) -> String {
+    package static func quoted(_ value: String) -> String {
         let escaped =
             value
             .replacing("\\", with: "\\\\")
@@ -23,11 +23,11 @@ extension Rule.CI.Validation.Retired {
         return "'\(escaped.replacing("'", with: "\\'"))'"
     }
 
-    public static func list(_ values: [String]) -> String {
+    package static func list(_ values: [String]) -> String {
         "[\(values.map(quoted).joined(separator: ", "))]"
     }
 
-    public static func value(_ node: Rule::Rule.CI.Workflow.YAML.Node) -> String {
+    package static func value(_ node: Rule::Rule.CI.Workflow.YAML.Node) -> String {
         switch node {
         case .null: "None"
         case .boolean(let value): value ? "True" : "False"
@@ -39,7 +39,7 @@ extension Rule.CI.Validation.Retired {
         }
     }
 
-    public static func isTruthy(_ node: Rule::Rule.CI.Workflow.YAML.Node) -> Bool {
+    package static func isTruthy(_ node: Rule::Rule.CI.Workflow.YAML.Node) -> Bool {
         switch node {
         case .null: false
         case .boolean(let value): value

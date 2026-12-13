@@ -1,20 +1,20 @@
 internal import Byte
-public import Lint
-public import Rule
+package import Lint
+package import Rule
 internal import SwiftParser
 internal import SwiftSyntax
 
 extension Rule.Catalog {
-    public struct Entry: Sendable, Equatable {
-        public let id: Lint.Rule.ID
-        public let severity: Diagnostic.Severity
-        public let message: Swift::String?
-        public let applies: Swift::Bool
-        public let written: Swift::Set<Rule.Source.Kind>
-        public let kinds: Swift::Set<Rule.Source.Kind>
-        public let examples: [Example]
+    package struct Entry: Sendable, Equatable {
+        package let id: Lint.Rule.ID
+        package let severity: Diagnostic.Severity
+        package let message: Swift::String?
+        package let applies: Swift::Bool
+        package let written: Swift::Set<Rule.Source.Kind>
+        package let kinds: Swift::Set<Rule.Source.Kind>
+        package let examples: [Example]
 
-        public init(
+        package init(
             id: Lint.Rule.ID,
             severity: Diagnostic.Severity,
             message: Swift::String?,
@@ -35,7 +35,7 @@ extension Rule.Catalog {
 }
 
 extension Rule.Catalog.Entry {
-    public init(_ configuration: Lint.Rule.Configuration) {
+    package init(_ configuration: Lint.Rule.Configuration) {
         let rule = configuration.rule
         let severity = configuration.severity ?? rule.severity.default
         var message: Swift::String?
@@ -125,9 +125,9 @@ extension Rule.Catalog.Entry {
 }
 
 extension Rule.Catalog.Entry {
-    public var citation: Swift::String? { parts?.citation }
+    package var citation: Swift::String? { parts?.citation }
 
-    public var statement: Swift::String? {
+    package var statement: Swift::String? {
         guard let message else { return nil }
         return Self.sentence(parts?.description ?? message)
     }

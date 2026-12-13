@@ -1,19 +1,19 @@
-public import File_System
-public import Rule
-public import Source_Profile
+package import File_System
+package import Rule
+package import Source_Profile
 import Synchronization
 
 extension Rule.Source {
-    public final class Digests: Sendable {
+    package final class Digests: Sendable {
 
         private let state = Mutex(State())
 
-        public init() {}
+        package init() {}
     }
 }
 
 extension Rule.Source.Digests {
-    public static let shared = Rule.Source.Digests()
+    package static let shared = Rule.Source.Digests()
 
     private struct Entry: Sendable {
         let fingerprint: Swift.String
@@ -25,9 +25,9 @@ extension Rule.Source.Digests {
         var store: File.Path?
     }
 
-    public static let record = "digests"
+    package static let record = "digests"
 
-    public func keep(in directory: File.Directory) {
+    package func keep(in directory: File.Directory) {
         let store = directory[file: File.Path.Component(unchecked: Self.record)].path
         let read = Self.read(store)
         state.withLock { state in
@@ -39,7 +39,7 @@ extension Rule.Source.Digests {
         }
     }
 
-    public func digest<Failure: Swift.Error>(
+    package func digest<Failure: Swift.Error>(
         of file: File.Path,
         compute: () throws(Failure) -> Rule::Rule.Source.Profile.Digest
     ) throws(Failure) -> Rule::Rule.Source.Profile.Digest {

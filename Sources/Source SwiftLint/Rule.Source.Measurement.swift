@@ -1,7 +1,7 @@
 internal import JSON
 
 extension Rule.Source.Measurement {
-    public static func swiftLint(
+    package static func swiftLint(
         engine: Rule::Rule.Source.Engine.ID,
         subject: Rule::Rule.Source.Subject,
         rules: [Rule::Rule.Source.Check.ID],

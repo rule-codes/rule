@@ -1,20 +1,20 @@
-public import Command
+package import Command
 import Console
 import File_System
 import JSON
 import Object_Code
 import Process
-public import Rule
+package import Rule
 
 extension Rule.Application {
-    public struct Hops: Sendable, Command::Command.`Protocol` {
-        public var build: Swift.String
-        public var lines: Swift.Bool
-        public var all: Swift.Bool
-        public var check: Swift.Bool
-        public var json: Swift.Bool
+    package struct Hops: Sendable, Command::Command.`Protocol` {
+        package var build: Swift.String
+        package var lines: Swift.Bool
+        package var all: Swift.Bool
+        package var check: Swift.Bool
+        package var json: Swift.Bool
 
-        public init(
+        package init(
             build: Swift.String = ".build",
             lines: Swift.Bool = false,
             all: Swift.Bool = false,
@@ -31,7 +31,7 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Hops {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "hops",
             abstract: "Say which Swift functions of a release build can change executor or start a task.",
@@ -57,7 +57,7 @@ extension Rule.Application.Hops {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.build,
@@ -88,7 +88,7 @@ extension Rule.Application.Hops {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             if check {

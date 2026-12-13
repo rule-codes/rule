@@ -1,20 +1,20 @@
-public import Command
+package import Command
 import File_System
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Fork
 
 extension Rule.Application.Fork {
     // UNFROZEN: the command will gain options.
-    public struct Own: Sendable, Command::Command.`Protocol` {
-        public var directories: [Swift.String]
-        public var work: Swift.String
-        public var inventory: Swift.String
-        public var json: Swift.Bool
+    package struct Own: Sendable, Command::Command.`Protocol` {
+        package var directories: [Swift.String]
+        package var work: Swift.String
+        package var inventory: Swift.String
+        package var json: Swift.Bool
 
-        public init(
+        package init(
             directories: [Swift.String] = [],
             work: Swift.String = "",
             inventory: Swift.String = "",
@@ -29,7 +29,7 @@ extension Rule.Application.Fork {
 }
 
 extension Rule.Application.Fork.Own {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "own",
             abstract: "Count the fork's own code beside its upstream's.",
@@ -51,7 +51,7 @@ extension Rule.Application.Fork.Own {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.work,
@@ -80,7 +80,7 @@ extension Rule.Application.Fork.Own {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         var unmeasured = false
         for directory in directories.isEmpty ? ["."] : directories {
             do throws(Rule::Rule.Error) {

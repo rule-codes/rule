@@ -1,7 +1,7 @@
-public import Rule
+internal import Rule
 
 extension Rule.Counted.Declaration {
-    public enum Kind: Sendable, Hashable {
+    package enum Kind: Sendable, Hashable {
         case initializer
         case staticFunction
         case staticProperty

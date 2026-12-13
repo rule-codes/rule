@@ -1,12 +1,12 @@
 import GitHub
 import Lexer
-public import Rule
+package import Rule
 import Text
 import YAML
 import YAML_YAML
 
 extension Rule.CI.Workflow.YAML {
-    public struct Parser {
+    package struct Parser {
         private let events: [YAML.Serialization.Event]
         private var index: Int = 0
         private var anchors: [String: Rule.CI.Workflow.YAML.Node] = [:]
@@ -18,7 +18,7 @@ extension Rule.CI.Workflow.YAML {
 }
 
 extension Rule.CI.Workflow.YAML.Parser {
-    public static func parse(_ text: String) throws(Rule.CI.Workflow.YAML.Error) -> Rule.CI.Workflow.YAML.Node {
+    package static func parse(_ text: String) throws(Rule.CI.Workflow.YAML.Error) -> Rule.CI.Workflow.YAML.Node {
         let normalized = text.replacing("\r\n", with: "\n").replacing("\r", with: "\n")
         let stream: YAML.Serialization.Stream
         do throws(YAML.Parse.Error) {

@@ -1,12 +1,12 @@
-public import Rule
-public import Source_Profile
+package import Rule
+package import Source_Profile
 
 extension Rule.Source.Policy {
-    public struct Configuration: Sendable {
-        public let engine: Rule::Rule.Source.Engine.ID
-        public let predicate: Rule::Rule.Source.Check.ID
+    package struct Configuration: Sendable {
+        package let engine: Rule::Rule.Source.Engine.ID
+        package let predicate: Rule::Rule.Source.Check.ID
 
-        public init(
+        package init(
             engine: Rule::Rule.Source.Engine.ID,
             predicate: Rule::Rule.Source.Check.ID
         ) {

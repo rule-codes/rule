@@ -1,5 +1,5 @@
 extension Rule.Source.Measurement {
-    public static func swiftFormat(
+    package static func swiftFormat(
         engine: Rule::Rule.Source.Engine.ID,
         subject: Rule::Rule.Source.Subject,
         rules: [Rule::Rule.Source.Check.ID],

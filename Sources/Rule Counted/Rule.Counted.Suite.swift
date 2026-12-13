@@ -1,13 +1,13 @@
-public import Rule
+package import Rule
 
 extension Rule.Counted {
-    public struct Suite: Sendable, Hashable {
+    package struct Suite: Sendable, Hashable {
 
-        public let text: Swift.String
-        public let module: Swift.String
-        public let owners: [Swift.Int: Swift.String]
+        package let text: Swift.String
+        package let module: Swift.String
+        package let owners: [Swift.Int: Swift.String]
 
-        public init(module: Swift.String, imports: [Swift.String], plan: Plan) {
+        package init(module: Swift.String, imports: [Swift.String], plan: Rule.Counted.Plan) {
             var lines: [Swift.String] = []
             var owners: [Swift.Int: Swift.String] = [:]
             func line(_ text: Swift.String, owner: Swift.String? = nil) {
@@ -125,7 +125,7 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Suite {
-    public static let name = "Allocations"
+    package static let name = "Allocations"
 
-    public static let marker = "counted"
+    package static let marker = "counted"
 }

@@ -1,13 +1,13 @@
-public import Rule
-public import Source_Profile
+package import Rule
+package import Source_Profile
 
 extension Rule.Source.Policy {
-    public struct Asset: Sendable, Equatable {
-        public let name: Swift.String
-        public let digest: Rule::Rule.Source.Profile.Digest
-        public let origin: Origin
+    package struct Asset: Sendable, Equatable {
+        package let name: Swift.String
+        package let digest: Rule::Rule.Source.Profile.Digest
+        package let origin: Origin
 
-        public init(
+        package init(
             name: Swift.String,
             digest: Rule::Rule.Source.Profile.Digest,
             origin: Origin

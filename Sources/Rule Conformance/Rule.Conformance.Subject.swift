@@ -1,18 +1,18 @@
-public import Rule
+package import Rule
 
 extension Rule.Conformance {
-    public struct Subject: Sendable, Hashable {
-        public let name: Swift.String
-        public let kind: Kind
-        public let file: Swift.String
-        public let frozen: Swift.Bool
-        public let parameters: [Swift.String]?
-        public let inhabited: Swift.Bool
-        public let condition: Swift.String?
-        public var declared: Swift.Set<Swift.String>
-        public var sendableWritten: Swift.Bool
+    package struct Subject: Sendable, Hashable {
+        package let name: Swift.String
+        package let kind: Kind
+        package let file: Swift.String
+        package let frozen: Swift.Bool
+        package let parameters: [Swift.String]?
+        package let inhabited: Swift.Bool
+        package let condition: Swift.String?
+        package var declared: Swift.Set<Swift.String>
+        package var sendableWritten: Swift.Bool
 
-        public init(
+        package init(
             name: Swift.String,
             kind: Kind,
             file: Swift.String,
@@ -37,19 +37,19 @@ extension Rule.Conformance {
 }
 
 extension Rule.Conformance.Subject {
-    public var key: Swift.String { Rule.Conformance.key(name) }
+    package var key: Swift.String { Rule.Conformance.key(name) }
 
-    public var simple: Swift.String {
+    package var simple: Swift.String {
         Swift.String(key.split(separator: ".").last ?? "")
     }
 
-    public func declares(_ conformance: Rule.Conformance.Name) -> Swift.Bool {
+    package func declares(_ conformance: Rule.Conformance.Name) -> Swift.Bool {
         !declared.isDisjoint(with: conformance.declaring)
     }
 }
 
 extension Rule.Conformance {
-    public static func key(_ written: Swift.String) -> Swift.String {
+    package static func key(_ written: Swift.String) -> Swift.String {
         var text = written.filter { $0 != "`" && !$0.isWhitespace }
         while let range = text.firstRange(of: "::") {
             let start = text[..<range.lowerBound].lastIndex { !($0.isLetter || $0.isNumber || $0 == "_") }

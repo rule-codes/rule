@@ -1,7 +1,7 @@
-public import Rule
+package import Rule
 
 extension Rule.Coverage {
-    public enum State: Sendable, Hashable {
+    package enum State: Sendable, Hashable {
         case green
         case red
         case excepted
@@ -9,7 +9,7 @@ extension Rule.Coverage {
 }
 
 extension Rule.Coverage.State {
-    public init(functions: [Rule.Coverage.Function]?, declared: Swift.Int) {
+    package init(functions: [Rule.Coverage.Function]?, declared: Swift.Int) {
         guard let functions else {
             self = declared == 0 ? .excepted : .red
             return
@@ -21,7 +21,7 @@ extension Rule.Coverage.State {
         }
     }
 
-    public var spelled: Swift.String {
+    package var spelled: Swift.String {
         switch self {
         case .green: "green"
         case .red: "red"

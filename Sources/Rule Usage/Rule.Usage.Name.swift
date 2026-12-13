@@ -1,15 +1,15 @@
-public import Compiler
-public import Compiler_Symbol_Graph
-public import Rule
+package import Compiler
+package import Compiler_Symbol_Graph
+internal import Rule
 
 extension Rule.Usage {
-    public struct Name: Sendable, Hashable {
-        public let module: Swift.String
-        public let symbol: Swift.String
-        public let kind: Swift.String
-        public let word: Swift.String
+    package struct Name: Sendable, Hashable {
+        package let module: Swift.String
+        package let symbol: Swift.String
+        package let kind: Swift.String
+        package let word: Swift.String
 
-        public init(module: Swift.String, symbol: Swift.String, kind: Swift.String, word: Swift.String) {
+        package init(module: Swift.String, symbol: Swift.String, kind: Swift.String, word: Swift.String) {
             self.module = module
             self.symbol = symbol
             self.kind = kind
@@ -19,7 +19,7 @@ extension Rule.Usage {
 }
 
 extension Rule.Usage.Name {
-    public init?(module: Swift.String, symbol: Compiler.Symbol) {
+    package init?(module: Swift.String, symbol: Compiler.Symbol) {
         guard symbol.kind != "extension", let last = symbol.components.last else { return nil }
         var spelled = last
         let builder = symbol.kind == "type.method" && last.hasPrefix("build")

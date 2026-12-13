@@ -1,15 +1,15 @@
-public import Command
+package import Command
 import Console
 import Process
-public import Rule
+package import Rule
 
 extension Rule.Application.Sweep {
-    public struct Fetch: Sendable, Command::Command.`Protocol` {
-        public var names: [Swift.String]
-        public var heads: Swift.String
-        public var into: Swift.String
+    package struct Fetch: Sendable, Command::Command.`Protocol` {
+        package var names: [Swift.String]
+        package var heads: Swift.String
+        package var into: Swift.String
 
-        public init(names: [Swift.String] = [], heads: Swift.String = "work/heads.json", into: Swift.String = "fleet") {
+        package init(names: [Swift.String] = [], heads: Swift.String = "work/heads.json", into: Swift.String = "fleet") {
             self.names = names
             self.heads = heads
             self.into = into
@@ -18,7 +18,7 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep.Fetch {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "fetch",
             abstract: "Fetch repositories of the organization at the sweep's heads, one commit deep.",
@@ -32,7 +32,7 @@ extension Rule.Application.Sweep.Fetch {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.heads,
@@ -56,7 +56,7 @@ extension Rule.Application.Sweep.Fetch {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             let heads = try Rule.Application.Sweep.heads(self.heads)

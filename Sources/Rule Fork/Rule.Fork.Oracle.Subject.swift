@@ -1,14 +1,14 @@
-public import Rule
+internal import Rule
 
 extension Rule.Fork.Oracle {
-    public struct Subject: Swift.Sendable, Swift.Hashable {
-        public var repository: Swift.String
-        public var revision: Swift.String
-        public var upstream: Swift.String
-        public var matches: Swift.String
-        public var tag: Swift.String
+    package struct Subject: Swift.Sendable, Swift.Hashable {
+        package var repository: Swift.String
+        package var revision: Swift.String
+        package var upstream: Swift.String
+        package var matches: Swift.String
+        package var tag: Swift.String
 
-        public init(
+        package init(
             repository: Swift.String,
             revision: Swift.String,
             upstream: Swift.String,

@@ -1,14 +1,14 @@
 import Async_Fanout
-public import Command
+package import Command
 import File_System
 import Git
 import JSON
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application {
-    public enum Sweep: Sendable, Command::Command.`Protocol` {
+    package enum Sweep: Sendable, Command::Command.`Protocol` {
         case fetch(Fetch)
         case graph(Graph)
         case plan(Plan)
@@ -140,11 +140,11 @@ extension Rule.Application.Sweep {
 
 extension Rule.Application.Sweep {
 
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, reports, settings, choose, package and harness.")
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Subcommand.Group {
                 Command::Command.Subcommand.Case(
@@ -223,7 +223,7 @@ extension Rule.Application.Sweep {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         switch self {
         case .fetch(var command):
             try await command.run()

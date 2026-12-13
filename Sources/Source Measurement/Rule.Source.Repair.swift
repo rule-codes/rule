@@ -1,3 +1,3 @@
 extension Rule.Source {
-    public enum Repair {}
+    package enum Repair {}
 }

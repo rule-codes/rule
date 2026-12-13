@@ -1,24 +1,24 @@
-public import Command
+package import Command
 import File_System
 import GitHub
 import Package_Manager
-public import Rule
+package import Rule
 import Rule_CI_Validation
 import Rule_Repository_Policy
 
 import struct Swift.String
 
 extension Rule.CI {
-    public struct Command: Sendable, Command::Command.`Protocol` {
-        public var arguments: [Swift.String]
+    package struct Command: Sendable, Command::Command.`Protocol` {
+        package var arguments: [Swift.String]
 
-        public init(arguments: [Swift.String] = []) { self.arguments = arguments }
+        package init(arguments: [Swift.String] = []) { self.arguments = arguments }
     }
 }
 
 extension Rule.CI.Command {
 
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "ci",
             abstract: "Operate the reabsorbed Rule.CI domain.",
@@ -26,7 +26,7 @@ extension Rule.CI.Command {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Positional<Self, Swift.String>.Many(
                 \.arguments,
@@ -38,7 +38,7 @@ extension Rule.CI.Command {
         }
     }
 
-    public mutating func run() async throws(Rule.Error) {
+    package mutating func run() async throws(Rule.Error) {
         await Rule.CI.Command.execute(arguments)
     }
 }

@@ -2,14 +2,14 @@ internal import JSON_Macros
 
 extension Rule.Source.Check.Control {
     @Coded
-    public struct Evidence: Sendable {
-        public let identity: Swift.String
-        public let rule: Rule::Rule.Source.Check.ID
-        public let expectation: Rule::Rule.Source.Artifact.Purpose.Control.Expectation
-        public let actualFindings: Swift.Int
-        public let verdict: Rule::Rule.Source.Artifact.Verdict
+    package struct Evidence: Sendable {
+        package let identity: Swift.String
+        package let rule: Rule::Rule.Source.Check.ID
+        package let expectation: Rule::Rule.Source.Artifact.Purpose.Control.Expectation
+        package let actualFindings: Swift.Int
+        package let verdict: Rule::Rule.Source.Artifact.Verdict
 
-        public init(
+        package init(
             identity: Swift.String,
             rule: Rule::Rule.Source.Check.ID,
             expectation: Rule::Rule.Source.Artifact.Purpose.Control.Expectation,

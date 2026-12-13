@@ -1,17 +1,17 @@
-public import GitHub
-public import Rule
-public import Source_Profile
+package import GitHub
+package import Rule
+package import Source_Profile
 
 extension Rule.Source.Policy {
-    public struct Control: Hashable, Sendable {
-        public let repository: GitHub::GitHub.Repository.Slug
+    package struct Control: Hashable, Sendable {
+        package let repository: GitHub::GitHub.Repository.Slug
         // swift-linter:disable:next raw concept
         // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
-        public let path: Swift.String
-        public let rule: Rule.Source.Check.ID
-        public let findings: Swift.Int
+        package let path: Swift.String
+        package let rule: Rule.Source.Check.ID
+        package let findings: Swift.Int
 
-        public init(
+        package init(
             repository: GitHub::GitHub.Repository.Slug,
             // swift-linter:disable:next raw concept
             // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
@@ -27,7 +27,7 @@ extension Rule.Source.Policy {
         }
     }
 
-    public func controls(
+    package func controls(
         negativeFor repository: GitHub::GitHub.Repository.Slug
     ) -> [Swift.String: Control] {
         var controls: [Swift.String: Control] = [:]
@@ -40,5 +40,5 @@ extension Rule.Source.Policy {
 
 extension Rule.Source.Policy.Control {
 
-    public var identity: Swift.String { "\(repository):\(path)" }
+    package var identity: Swift.String { "\(repository):\(path)" }
 }

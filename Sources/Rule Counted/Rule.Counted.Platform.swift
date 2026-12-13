@@ -1,13 +1,13 @@
-public import Rule
+package import Rule
 
 extension Rule.Counted {
-    public enum Platform {}
+    package enum Platform {}
 }
 
 extension Rule.Counted.Platform {
-    public static let marker = "platform"
+    package static let marker = "platform"
 
-    public static func probe(_ conditions: [Swift.String], module: Swift.String) -> Swift.String {
+    package static func probe(_ conditions: [Swift.String], module: Swift.String) -> Swift.String {
         var lines = [
             "#if (os(macOS) || os(Linux)) && !DEBUG",
             "    import Testing",
@@ -29,7 +29,7 @@ extension Rule.Counted.Platform {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    public static func warnings(_ conditions: [Swift.String], module: Swift.String) -> Swift.String {
+    package static func warnings(_ conditions: [Swift.String], module: Swift.String) -> Swift.String {
         var lines: [Swift.String] = []
         for (place, condition) in conditions.enumerated() {
             lines.append("#if \(condition)")
@@ -41,7 +41,7 @@ extension Rule.Counted.Platform {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    public static func decided(_ output: Swift.String, conditions: [Swift.String], module: Swift.String) -> [Swift.String: Swift.Bool] {
+    package static func decided(_ output: Swift.String, conditions: [Swift.String], module: Swift.String) -> [Swift.String: Swift.Bool] {
         var decided: [Swift.String: Swift.Bool] = [:]
         for line in Rule.Counted.Outcome.plain(output).split(separator: "\n") {
             let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
@@ -54,7 +54,7 @@ extension Rule.Counted.Platform {
         return decided
     }
 
-    public static func absent(_ declarations: [Rule.Counted.Declaration], decided: [Swift.String: Swift.Bool]) -> Swift.Set<Swift.String> {
+    package static func absent(_ declarations: [Rule.Counted.Declaration], decided: [Swift.String: Swift.Bool]) -> Swift.Set<Swift.String> {
         var absent: Swift.Set<Swift.String> = []
         var present: Swift.Set<Swift.String> = []
         for declaration in declarations {

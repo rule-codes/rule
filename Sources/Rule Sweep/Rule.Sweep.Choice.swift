@@ -1,13 +1,13 @@
-public import JSON
-public import Rule
+package import JSON
+internal import Rule
 
 extension Rule.Sweep {
-    public struct Choice: Swift.Sendable, Swift.Equatable {
-        public let moved: Swift.Bool
-        public let owed: [Swift.String]
-        public let shards: [[Swift.String]]
+    package struct Choice: Swift.Sendable, Swift.Equatable {
+        package let moved: Swift.Bool
+        package let owed: [Swift.String]
+        package let shards: [[Swift.String]]
 
-        public init(
+        package init(
             heads: [Swift.String: Swift.String],
             names: [Swift.String],
             state: JSON,
@@ -33,12 +33,12 @@ extension Rule.Sweep {
 
 extension Rule.Sweep.Choice {
 
-    public static func shards(_ names: [Swift.String]) -> [[Swift.String]] {
+    package static func shards(_ names: [Swift.String]) -> [[Swift.String]] {
         let count = Swift.min((names.count + 24) / 25, 24)
         return (0..<count).map { shard in names.enumerated().filter { $0.offset % count == shard }.map(\.element) }
     }
 
-    public var json: JSON {
+    package var json: JSON {
         .object([("shards", .array(shards.map { .array($0.map(JSON.string)) }))])
     }
 }

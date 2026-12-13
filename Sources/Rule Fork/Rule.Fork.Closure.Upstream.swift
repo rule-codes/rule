@@ -1,12 +1,12 @@
-public import Rule
+package import Rule
 
 extension Rule.Fork.Closure {
-    public struct Upstream: Swift.Sendable, Swift.Hashable {
-        public let owner: Swift.String
-        public let name: Swift.String
-        public let address: Swift.String
+    package struct Upstream: Swift.Sendable, Swift.Hashable {
+        package let owner: Swift.String
+        package let name: Swift.String
+        package let address: Swift.String
 
-        public init(owner: Swift.String, name: Swift.String, address: Swift.String) {
+        package init(owner: Swift.String, name: Swift.String, address: Swift.String) {
             self.owner = owner
             self.name = name
             self.address = address
@@ -15,17 +15,17 @@ extension Rule.Fork.Closure {
 }
 
 extension Rule.Fork.Closure.Upstream {
-    public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+    package static func == (lhs: Rule.Fork.Closure.Upstream, rhs: Rule.Fork.Closure.Upstream) -> Swift.Bool {
         lhs.repository.lowercased() == rhs.repository.lowercased()
     }
 
-    public func hash(into hasher: inout Swift.Hasher) {
+    package func hash(into hasher: inout Swift.Hasher) {
         hasher.combine(repository.lowercased())
     }
 }
 
 extension Rule.Fork.Closure.Upstream {
-    public init?(_ text: Swift.String) {
+    package init?(_ text: Swift.String) {
         var rest = Swift.Substring(text.trimmingPrefix(while: \.isWhitespace))
         while rest.last?.isWhitespace == true || rest.last == "/" { rest.removeLast() }
         if rest.hasSuffix(".git") { rest.removeLast(4) }
@@ -46,7 +46,7 @@ extension Rule.Fork.Closure.Upstream {
         self.init(owner: Swift.String(parts[0]), name: Swift.String(parts[1]), address: address)
     }
 
-    public var repository: Swift.String { "\(owner)/\(name)" }
+    package var repository: Swift.String { "\(owner)/\(name)" }
 
-    public var fork: Swift.String { "rule-forks/\(owner)-\(name)" }
+    package var fork: Swift.String { "rule-forks/\(owner)-\(name)" }
 }

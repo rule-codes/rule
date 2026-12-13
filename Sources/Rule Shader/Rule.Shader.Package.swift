@@ -1,17 +1,17 @@
 import Byte
-public import File_System
+package import File_System
 import Git
 import Process
-public import Rule
+package import Rule
 import Shader_Compiler
 import W3C_WebAssembly
 
 extension Rule.Shader {
-    public struct Package: Sendable {
-        public var root: File.Path
-        public var toolchain: Swift.String
+    package struct Package: Sendable {
+        package var root: File.Path
+        package var toolchain: Swift.String
 
-        public init(root: File.Path, toolchain: Swift.String) {
+        package init(root: File.Path, toolchain: Swift.String) {
             self.root = root
             self.toolchain = toolchain
         }
@@ -19,7 +19,7 @@ extension Rule.Shader {
 }
 
 extension Rule.Shader.Package {
-    public func generated() throws(Rule.Error) -> [Rule.Shader.Generated] {
+    package func generated() throws(Rule.Error) -> [Rule.Shader.Generated] {
         let paths: [Swift.String]
         do throws(Git.Client.Error) {
             paths = try Git.Client().paths(at: root)
@@ -44,7 +44,7 @@ extension Rule.Shader.Package {
         return generated
     }
 
-    public func write(_ generated: Rule.Shader.Generated) throws(Rule.Error) {
+    package func write(_ generated: Rule.Shader.Generated) throws(Rule.Error) {
         let path = try path(generated.path)
         let bytes = Swift.Array(generated.wanted.utf8).map(Byte.init(bitPattern:))
         do throws(File.System.Write.Atomic.Error) {

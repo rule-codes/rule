@@ -1,12 +1,12 @@
-public import JSON
-public import Rule
+package import JSON
+internal import Rule
 
 extension Rule.Sweep {
-    public enum Checks {}
+    package enum Checks {}
 }
 
 extension Rule.Sweep.Checks {
-    public static func allocations(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String, error: Swift.String) -> JSON {
+    package static func allocations(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String, error: Swift.String) -> JSON {
         var lines: [JSON] = []
         var package: JSON = .null
         for text in output.split(separator: "\n") where text.hasPrefix("{") {
@@ -39,14 +39,14 @@ extension Rule.Sweep.Checks {
         return line(name: name, sha: sha, state: state, detail: detail, lines: lines)
     }
 
-    public static func offplatform(name: Swift.String, sha: Swift.String, platforms: [Swift.String], os: Swift.String) -> JSON? {
+    package static func offplatform(name: Swift.String, sha: Swift.String, platforms: [Swift.String], os: Swift.String) -> JSON? {
         let platform = os == "linux" ? "linux" : "apple"
         guard !platforms.isEmpty, !platforms.contains(platform) else { return nil }
         let detail = "its inventory row names platforms \(platforms.joined(separator: ",")), not \(platform)"
         return line(name: name, sha: sha, state: "excepted", detail: detail, lines: [])
     }
 
-    public static func validate(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String) -> JSON {
+    package static func validate(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String) -> JSON {
         let state =
             switch status {
             case 0: "green"
@@ -57,7 +57,7 @@ extension Rule.Sweep.Checks {
         return .object([("name", .string(name)), ("sha", .string(sha)), ("state", .string(state)), ("detail", .string(detail))])
     }
 
-    public static func hops(
+    package static func hops(
         name: Swift.String,
         sha: Swift.String,
         key: Swift.String = "",
@@ -86,7 +86,7 @@ extension Rule.Sweep.Checks {
         )
     }
 
-    public static func readme(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String, error: Swift.String) -> JSON {
+    package static func readme(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String, error: Swift.String) -> JSON {
         let text = output.split(separator: "\n").last { $0.hasPrefix("{") }.map(Swift.String.init) ?? ""
         let checked: JSON
         do { checked = try JSON.parse(text) } catch { checked = .null }
@@ -108,7 +108,7 @@ extension Rule.Sweep.Checks {
         )
     }
 
-    public static func notrun(name: Swift.String, sha: Swift.String, detail: Swift.String) -> (allocations: JSON, validate: JSON, readme: JSON) {
+    package static func notrun(name: Swift.String, sha: Swift.String, detail: Swift.String) -> (allocations: JSON, validate: JSON, readme: JSON) {
         let plain: JSON = .object([("name", .string(name)), ("sha", .string(sha)), ("state", .string("notrun")), ("detail", .string(detail))])
         return (line(name: name, sha: sha, state: "notrun", detail: detail, lines: []), plain, plain)
     }

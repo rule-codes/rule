@@ -1,24 +1,24 @@
-public import Rule
+package import Rule
 import SwiftParser
 import SwiftSyntax
 
 extension Rule.Counted {
-    public struct Manifest: Sendable, Hashable {
-        public let text: Swift.String
+    package struct Manifest: Sendable, Hashable {
+        package let text: Swift.String
 
-        public init(_ text: Swift.String) {
+        package init(_ text: Swift.String) {
             self.text = text
         }
     }
 }
 
 extension Rule.Counted.Manifest {
-    public var name: Swift.String? {
+    package var name: Swift.String? {
         let package = Self.calls(in: Parser.parse(source: text)).first { $0.calledExpression.trimmedDescription == "Package" }
         return package.flatMap { Self.argument($0, "name") }.flatMap(Self.literal)
     }
 
-    public var traits: [Swift.String] {
+    package var traits: [Swift.String] {
         let package = Self.calls(in: Parser.parse(source: text)).first { $0.calledExpression.trimmedDescription == "Package" }
         guard let list = package.flatMap({ Self.argument($0, "traits") })?.as(ArrayExprSyntax.self) else { return [] }
         var names: [Swift.String] = []
@@ -34,7 +34,7 @@ extension Rule.Counted.Manifest {
         return names
     }
 
-    public var libraries: [Library] {
+    package var libraries: [Rule.Counted.Manifest.Library] {
         let tree = Parser.parse(source: text)
         let calls = Self.calls(in: tree)
         let shared = tree.statements.flatMap { statement -> [Swift.String] in

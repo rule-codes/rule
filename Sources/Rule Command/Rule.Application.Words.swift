@@ -1,16 +1,16 @@
-public import Command
+package import Command
 import Lint
-public import Rule
+package import Rule
 import Rule_Linter_Rule_Naming
 
 extension Rule.Application {
-    public struct Words: Sendable, Command::Command.`Protocol` {
-        public init() {}
+    package struct Words: Sendable, Command::Command.`Protocol` {
+        package init() {}
     }
 }
 
 extension Rule.Application.Words {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "words",
             abstract: "Print the fleet's fixed words and the names each one replaces.",
@@ -21,15 +21,15 @@ extension Rule.Application.Words {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {}
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         for line in Self.lines() { print(line) }
     }
 
-    public static func lines() -> [Swift.String] {
+    package static func lines() -> [Swift.String] {
         Lint.Word.fleet.map { word in
             let replaced = word.members + word.labels.map { "\($0):" } + word.cases.map { ".\($0)" } + word.types
             return "\(word.meaning): \(word.word)" + (replaced.isEmpty ? "" : "; replaces \(replaced.joined(separator: ", "))")

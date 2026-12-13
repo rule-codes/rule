@@ -1,28 +1,28 @@
 import Async_Fanout
 import Byte
 import FIPS_180_4
-public import File_System
+package import File_System
 import JSON
 import Process
-public import Rule
-public import Rule_Source_Policy
+package import Rule
+package import Rule_Source_Policy
 import Rule_Source_Profile
 import Rule_Source_Workspace
 import Source_Execution
 import Source_Linter
-public import Source_Measurement
-public import Source_Profile
+package import Source_Measurement
+package import Source_Profile
 import Source_Repair
-public import Source_Report
+package import Source_Report
 import Source_Swift_Format
 import Thread
 
 extension Rule.Source {
-    public struct Application: Sendable {
-        public let process: Rule::Rule.Source.Engine.Process
-        public let standing: Rule::Rule.Repository.Standing?
+    package struct Application: Sendable {
+        package let process: Rule::Rule.Source.Engine.Process
+        package let standing: Rule::Rule.Repository.Standing?
 
-        public let linter: Rule::Rule.Source.Engine.Driver
+        package let linter: Rule::Rule.Source.Engine.Driver
 
         init(
             process: Rule::Rule.Source.Engine.Process,
@@ -34,7 +34,7 @@ extension Rule.Source {
             self.linter = linter
         }
 
-        public init(timeout: Swift.Duration = .seconds(300), standing: Rule::Rule.Repository.Standing? = nil) {
+        package init(timeout: Swift.Duration = .seconds(300), standing: Rule::Rule.Repository.Standing? = nil) {
             self.standing = standing
             self.linter = Self.baked
             self.process = .init { executable, arguments, directory, environment in
@@ -87,7 +87,7 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Application {
-    public func repair(
+    package func repair(
         subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
         // swift-linter:disable:next raw concept
@@ -493,7 +493,7 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    public static func tools(cache: Swift.String?, home: Swift.String?) -> File.Directory? {
+    package static func tools(cache: Swift.String?, home: Swift.String?) -> File.Directory? {
         let kept = File.Path("rule/source-tools")
         if let cache = absolute(cache) { return File.Directory(cache / kept) }
         if let home = absolute(home) { return File.Directory(home / File.Path(".cache") / kept) }
@@ -512,7 +512,7 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    public func rules(
+    package func rules(
         subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
         kind: Rule.Source.Kind? = nil,
@@ -699,7 +699,7 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    public static func generated(in subject: Rule::Rule.Source.Subject) -> Swift.Set<Swift.String> {
+    package static func generated(in subject: Rule::Rule.Source.Subject) -> Swift.Set<Swift.String> {
         var generated: Swift.Set<Swift.String> = []
         for path in subject.paths(of: .swift) {
             let absolute =
@@ -724,7 +724,7 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    public static func bundle(
+    package static func bundle(
         _ token: Swift.String
     ) throws(Rule.Error)
         -> Rule.Source.Bundle
@@ -735,7 +735,7 @@ extension Rule.Source.Application {
         return bundle
     }
 
-    public func measure(
+    package func measure(
         subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
         engines: Set<Rule::Rule.Source.Engine.ID>? = nil,
@@ -988,7 +988,7 @@ extension Rule.Source.Application {
         )
     }
 
-    public static func staleness(
+    package static func staleness(
         of preparation: Rule.Source.Preparation
     ) -> Rule::Rule.Source.Reason? {
         let policy = Rule.Source.Policy.current
@@ -1048,7 +1048,7 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    public static func measurer(
+    package static func measurer(
         of preparation: Rule.Source.Preparation,
         bundle: Rule.Source.Bundle
     ) -> Swift.String {
@@ -1067,7 +1067,7 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    public static func following(
+    package static func following(
         _ measured: [Rule::Rule.Source.Measurement],
         root: Swift.String
     ) -> [Rule::Rule.Source.Measurement] {

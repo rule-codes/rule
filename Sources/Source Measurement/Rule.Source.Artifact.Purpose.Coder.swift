@@ -1,6 +1,6 @@
 extension Rule.Source.Artifact.Purpose {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("role", JSON.String()),
             JSON.Member(
                 "control",
@@ -9,14 +9,14 @@ extension Rule.Source.Artifact.Purpose {
             )
         )
 
-        public init() {}
+        package init() {}
     }
 }
 
 extension Rule.Source.Artifact.Purpose.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Artifact.Purpose {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Artifact.Purpose {
         let (role, control) = try object.parse(&input)
         switch (role, control) {
         case ("governed-source", nil): return .governedSource
@@ -26,7 +26,7 @@ extension Rule.Source.Artifact.Purpose.Coder {
         }
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule::Rule.Source.Artifact.Purpose,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

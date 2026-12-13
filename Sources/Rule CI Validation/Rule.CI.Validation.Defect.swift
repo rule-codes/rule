@@ -1,10 +1,10 @@
 import GitHub
-public import Rule
+internal import Rule
 
 import struct Swift.String
 
 extension Rule.CI.Validation {
-    public enum Defect: Swift.Error, Sendable, Equatable {
+    package enum Defect: Swift.Error, Sendable, Equatable {
         case unreadableSubject(root: String)
 
         case unreadableFile(path: String)
@@ -15,7 +15,7 @@ extension Rule.CI.Validation {
 
 extension Rule.CI.Validation.Defect {
 
-    public var message: String {
+    package var message: String {
         switch self {
         case .unreadableSubject(let root):
             "subject root is not a readable directory: \(root)"
@@ -28,5 +28,5 @@ extension Rule.CI.Validation.Defect {
         }
     }
 
-    public static var exitCode: Int32 { 2 }
+    package static var exitCode: Int32 { 2 }
 }

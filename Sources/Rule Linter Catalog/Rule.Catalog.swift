@@ -1,11 +1,11 @@
-public import Lint
-public import Rule
+package import Lint
+package import Rule
 
 extension Rule {
-    public struct Catalog: Sendable, Equatable {
-        public let entries: [Entry]
+    package struct Catalog: Sendable, Equatable {
+        package let entries: [Entry]
 
-        public init(_ bundle: [Lint.Rule.Configuration]) {
+        package init(_ bundle: [Lint.Rule.Configuration]) {
             self.entries =
                 bundle
                 .filter { $0.mode == .enabled }
@@ -16,21 +16,21 @@ extension Rule {
 }
 
 extension Rule.Catalog {
-    public static let option: Swift::String = "--catalog"
+    package static let option: Swift::String = "--catalog"
 
-    public func entries(for kind: Rule.Source.Kind?) -> [Entry] {
+    package func entries(for kind: Rule.Source.Kind?) -> [Entry] {
         guard let kind else { return entries }
         return entries.filter { $0.kinds.contains(kind) }
     }
 
-    public func summary(of bundle: Swift::String, for kind: Rule.Source.Kind? = nil) -> Swift::String {
+    package func summary(of bundle: Swift::String, for kind: Rule.Source.Kind? = nil) -> Swift::String {
         guard let kind else { return "bundle \(bundle): \(entries.count) rules" }
         let kept = entries(for: kind)
         return "bundle \(bundle): \(kept.count) of \(entries.count) rules give findings in a \(kind) file; "
             + "the \(kept.count { $0.written.contains(kind) }) written for one come first"
     }
 
-    public func lines(for kind: Rule.Source.Kind? = nil) -> [Swift::String] {
+    package func lines(for kind: Rule.Source.Kind? = nil) -> [Swift::String] {
         guard let kind else { return entries.flatMap { Self.lines($0, preferring: nil) } }
         let kept = entries(for: kind)
         let own = kept.filter { $0.written.contains(kind) }

@@ -1,16 +1,16 @@
-public import Rule
+package import Rule
 import SwiftParser
 import SwiftSyntax
 
 extension Rule.Readme {
-    public struct Manifest: Sendable, Hashable {
-        public let products: [Product]
-        public let traits: [Swift.String]
-        public let platforms: [Swift.String]
-        public let supports: [Swift.String]
-        public let sources: [Swift.String]
+    package struct Manifest: Sendable, Hashable {
+        package let products: [Product]
+        package let traits: [Swift.String]
+        package let platforms: [Swift.String]
+        package let supports: [Swift.String]
+        package let sources: [Swift.String]
 
-        public init(
+        package init(
             products: [Product] = [],
             traits: [Swift.String] = [],
             platforms: [Swift.String] = [],
@@ -27,7 +27,7 @@ extension Rule.Readme {
 }
 
 extension Rule.Readme.Manifest {
-    public init(_ text: Swift.String) {
+    package init(_ text: Swift.String) {
         let visitor = Visitor()
         visitor.walk(Parser.parse(source: text))
         guard let package = visitor.package else {

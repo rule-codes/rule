@@ -2,12 +2,12 @@ import Byte
 import Console
 import File_System
 import Process
-public import Rule
+internal import Rule
 
 import struct Swift.String
 
 extension Rule.CI.Command {
-    public static func execute(_ arguments: [Swift.String]) async {
+    package static func execute(_ arguments: [Swift.String]) async {
         do throws(Error) {
             try await run(arguments)
         } catch {
@@ -41,7 +41,7 @@ extension Rule.CI.Command {
         }
     }
 
-    public static func terminate(_ status: Swift.Int32) -> Never {
+    package static func terminate(_ status: Swift.Int32) -> Never {
         Process.Exit.normal(status)
     }
 

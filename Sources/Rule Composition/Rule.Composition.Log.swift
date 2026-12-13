@@ -1,11 +1,11 @@
-public import Rule
+internal import Rule
 
 extension Rule.Composition {
-    public enum Log {}
+    package enum Log {}
 }
 
 extension Rule.Composition.Log {
-    public static func plain(_ text: Swift.String) -> Swift.String {
+    package static func plain(_ text: Swift.String) -> Swift.String {
         var plain: [Swift.UInt8] = []
         let bytes = Swift.Array(text.utf8)
         var index = 0
@@ -43,7 +43,7 @@ extension Rule.Composition.Log {
         return Swift.String(decoding: plain, as: Swift.UTF8.self)
     }
 
-    public static func tests(in text: Swift.String) -> Swift.Int? {
+    package static func tests(in text: Swift.String) -> Swift.Int? {
         var testing: Swift.Int?
         var xctest: Swift.Int?
         var whole: Swift.Int?
@@ -62,7 +62,7 @@ extension Rule.Composition.Log {
         return (testing ?? 0) + (whole ?? xctest ?? 0)
     }
 
-    public static func failed(in text: Swift.String) -> Swift.Bool {
+    package static func failed(in text: Swift.String) -> Swift.Bool {
         for line in plain(text).split(separator: "\n") {
             if line.contains("Test run with "), line.contains(" failed after ") { return true }
             if line.contains("Executed "), let range = line.firstRange(of: ", with ") {
@@ -73,7 +73,7 @@ extension Rule.Composition.Log {
         return false
     }
 
-    public static func failure(in text: Swift.String) -> Swift.String? {
+    package static func failure(in text: Swift.String) -> Swift.String? {
         let signs = ["✘", ": error: ", "Fatal error", "Assertion failed", "Precondition failed", "exited with signal", "crashed"]
         for line in plain(text).split(separator: "\n") where signs.contains(where: { line.contains($0) }) {
             return Swift.String(shortened(Swift.String(line)).prefix(600))
@@ -81,7 +81,7 @@ extension Rule.Composition.Log {
         return nil
     }
 
-    public static func shortened(_ line: Swift.String) -> Swift.String {
+    package static func shortened(_ line: Swift.String) -> Swift.String {
         let marker = "/\(Rule.Composition.packages)/"
         guard let range = line.firstRange(of: marker) else { return line }
         let start = line[..<range.lowerBound].lastIndex(of: " ").map { line.index(after: $0) } ?? line.startIndex

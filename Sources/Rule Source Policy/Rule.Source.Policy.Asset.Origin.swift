@@ -1,8 +1,8 @@
-public import Rule
-public import Source_Profile
+package import Rule
+package import Source_Profile
 
 extension Rule.Source.Policy.Asset {
-    public enum Origin: Sendable, Equatable {
+    package enum Origin: Sendable, Equatable {
         case release(base: Swift.String)
         case releaseArchive(
             base: Swift.String,

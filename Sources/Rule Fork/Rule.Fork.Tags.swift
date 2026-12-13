@@ -1,14 +1,14 @@
 import Process
-public import Rule
+package import Rule
 
 extension Rule.Fork {
-    public struct Tags: Swift.Sendable, Swift.Hashable {
-        public var fork: Swift.String
-        public var upstream: Swift.String
-        public var tags: [Rule.Fork.Tag]
-        public var findings: [Rule.Fork.Tag]
+    package struct Tags: Swift.Sendable, Swift.Hashable {
+        package var fork: Swift.String
+        package var upstream: Swift.String
+        package var tags: [Rule.Fork.Tag]
+        package var findings: [Rule.Fork.Tag]
 
-        public init(
+        package init(
             fork: Swift.String,
             upstream: Swift.String,
             tags: [Rule.Fork.Tag],
@@ -23,11 +23,11 @@ extension Rule.Fork {
 }
 
 extension Rule.Fork.Tags {
-    public func message(_ finding: Rule.Fork.Tag) -> Swift.String {
+    package func message(_ finding: Rule.Fork.Tag) -> Swift.String {
         "\(fork): the tag \(finding.name) is on \(finding.commit), a commit of the history of \(upstream)"
     }
 
-    public var report: Swift.String {
+    package var report: Swift.String {
         let lines = findings.map(message)
         let count = "\(fork): \(tags.count) tags, \(findings.count) on the history of \(upstream)"
         return (lines + [count]).joined(separator: "\n")
@@ -35,7 +35,7 @@ extension Rule.Fork.Tags {
 }
 
 extension Rule.Fork.Tags {
-    public init(fork: Swift.String, upstream: Swift.String, work: Swift.String) throws(Rule.Error) {
+    package init(fork: Swift.String, upstream: Swift.String, work: Swift.String) throws(Rule.Error) {
         try Self.git(["init", "--bare", "--quiet", work], as: "make a bare repository at \(work)")
         try Self.git(
             ["-C", work, "fetch", "--quiet", "--no-tags", fork, "+refs/tags/*:refs/fork/tags/*"],

@@ -1,5 +1,5 @@
 extension Rule.Source.Subject {
-    public func linted(generated: Swift.Set<Swift.String>) -> [Swift.String] {
+    package func linted(generated: Swift.Set<Swift.String>) -> [Swift.String] {
         paths(of: .swift).filter { path in
             !generated.contains(path) && !Self.isWalkerExcluded(path)
         }
@@ -15,7 +15,7 @@ extension Rule.Source.Subject {
         }
     }
 
-    public static func isGenerated(_ bytes: [Swift.UInt8]) -> Swift.Bool {
+    package static func isGenerated(_ bytes: [Swift.UInt8]) -> Swift.Bool {
         let directive = Swift.Array("// swift-format-ignore-file".utf8)
         let slash = Swift.UInt8(ascii: "/")
         let star = Swift.UInt8(ascii: "*")

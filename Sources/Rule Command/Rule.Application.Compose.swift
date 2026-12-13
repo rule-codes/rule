@@ -1,6 +1,6 @@
 import Async_Fanout
 import Cardinal
-public import Command
+package import Command
 import Console
 import Either
 import File_System
@@ -9,32 +9,32 @@ import JSON
 import Kernel
 import Package_Manager
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Thread
 
 extension Rule.Application {
-    public struct Compose: Sendable, Command::Command.`Protocol` {
-        public var repositories: [Swift.String]
-        public var into: Swift.String
-        public var defaults: Swift.Bool
-        public var lenient: Swift.Bool
-        public var untested: [Swift.String]
-        public var tested: [Swift.String]
-        public var untraited: [Swift.String]
-        public var unlaunched: [Swift.String]
-        public var test: Swift.Bool
-        public var build: Swift.Bool
-        public var xcodebuild: Swift.Bool
-        public var platform: Swift.String
-        public var configuration: Swift.String
-        public var timeout: Swift.Int?
-        public var rounds: Swift.Int?
-        public var parts: Swift.Int?
-        public var loops: Swift.Bool
-        public var inventory: Swift.String
+    package struct Compose: Sendable, Command::Command.`Protocol` {
+        package var repositories: [Swift.String]
+        package var into: Swift.String
+        package var defaults: Swift.Bool
+        package var lenient: Swift.Bool
+        package var untested: [Swift.String]
+        package var tested: [Swift.String]
+        package var untraited: [Swift.String]
+        package var unlaunched: [Swift.String]
+        package var test: Swift.Bool
+        package var build: Swift.Bool
+        package var xcodebuild: Swift.Bool
+        package var platform: Swift.String
+        package var configuration: Swift.String
+        package var timeout: Swift.Int?
+        package var rounds: Swift.Int?
+        package var parts: Swift.Int?
+        package var loops: Swift.Bool
+        package var inventory: Swift.String
 
-        public init(
+        package init(
             repositories: [Swift.String] = [],
             into: Swift.String = "composition",
             defaults: Swift.Bool = false,
@@ -77,7 +77,7 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Compose {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "compose",
             abstract: "Write one package that builds and tests a list of repositories.",
@@ -140,7 +140,7 @@ extension Rule.Application.Compose {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.into,
@@ -248,7 +248,7 @@ extension Rule.Application.Compose {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             guard ["debug", "release"].contains(configuration) else {
                 throw .configuration("--configuration is debug or release, not \(configuration)")

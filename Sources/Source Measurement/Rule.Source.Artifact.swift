@@ -2,16 +2,16 @@ internal import JSON_Macros
 
 extension Rule.Source {
     @Coded
-    public struct Artifact: Hashable, Sendable {
+    package struct Artifact: Hashable, Sendable {
         // swift-linter:disable:next raw concept
         // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
-        public let path: Swift.String
-        public let kind: Kind
-        public let purpose: Purpose
-        public let provenance: Provenance
-        public let digest: Digest
+        package let path: Swift.String
+        package let kind: Kind
+        package let purpose: Purpose
+        package let provenance: Provenance
+        package let digest: Digest
 
-        public init(
+        package init(
             // swift-linter:disable:next raw concept
             // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
             path: Swift.String,

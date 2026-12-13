@@ -1,17 +1,17 @@
 extension Rule.Source.Files.Digest {
-    public struct Coder: JSON.Coding {
-        public init() {}
+    package struct Coder: JSON.Coding {
+        package init() {}
     }
 }
 
 extension Rule.Source.Files.Digest.Coder {
-    public var shape: JSON.Shape { .string }
+    package var shape: JSON.Shape { .string }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Files.Digest {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Files.Digest {
         Rule::Rule.Source.Files.Digest(try JSON.String().parse(&input))
     }
 
-    public func serialize(_ output: borrowing Rule::Rule.Source.Files.Digest, into buffer: inout [Swift.UInt8]) throws(JSON.Error) {
+    package func serialize(_ output: borrowing Rule::Rule.Source.Files.Digest, into buffer: inout [Swift.UInt8]) throws(JSON.Error) {
         try JSON.String().serialize(output.hex, into: &buffer)
     }
 }

@@ -1,6 +1,6 @@
 extension Rule.Source.Measurement.Verdict: JSON.Coded {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("state", JSON.String()),
             JSON.Member(
                 "findings",
@@ -14,16 +14,16 @@ extension Rule.Source.Measurement.Verdict: JSON.Coded {
             )
         )
 
-        public init() {}
+        package init() {}
     }
 
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }
 
 extension Rule.Source.Measurement.Verdict.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Measurement.Verdict {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Measurement.Verdict {
         let (state, findings, reasons) = try object.parse(&input)
         switch (state, findings, reasons) {
         case ("clean", nil, nil): return .clean
@@ -34,7 +34,7 @@ extension Rule.Source.Measurement.Verdict.Coder {
         }
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule::Rule.Source.Measurement.Verdict,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

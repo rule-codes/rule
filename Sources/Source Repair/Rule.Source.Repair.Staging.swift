@@ -1,16 +1,16 @@
 extension Rule.Source.Repair {
-    public struct Staging: Sendable {
-        public let subject: Rule::Rule.Source.Subject
-        public let binding: Rule::Rule.Source.Subject.Binding
-        public let profile: Rule::Rule.Source.Profile.Digest
-        public let sources: Rule::Rule.Source.Files.Digest
-        public let files: [Staged.File]
-        public let operations: [Operation]
-        public let refusals: [Refusal]
+    package struct Staging: Sendable {
+        package let subject: Rule::Rule.Source.Subject
+        package let binding: Rule::Rule.Source.Subject.Binding
+        package let profile: Rule::Rule.Source.Profile.Digest
+        package let sources: Rule::Rule.Source.Files.Digest
+        package let files: [Staged.File]
+        package let operations: [Operation]
+        package let refusals: [Refusal]
         private let engines: Swift.Set<Rule::Rule.Source.Engine.ID>
         private let selectedEvidence: Swift.Set<Rule::Rule.Source.Repair.Evidence.ID>
 
-        public init(
+        package init(
             subject: Rule::Rule.Source.Subject,
             profile: Rule::Rule.Source.Profile.Digest,
             sources: Rule::Rule.Source.Files.Digest,
@@ -149,7 +149,7 @@ extension Rule.Source.Repair {
 
 extension Rule.Source.Repair.Staging {
 
-    public func finish(remeasured: [Rule::Rule.Source.Measurement]) -> Rule.Source.Repair.Plan {
+    package func finish(remeasured: [Rule::Rule.Source.Measurement]) -> Rule.Source.Repair.Plan {
         var refusals = self.refusals
         let repeated = Swift.Set(remeasured.map(\.engine))
         if repeated != engines || repeated.count != remeasured.count {

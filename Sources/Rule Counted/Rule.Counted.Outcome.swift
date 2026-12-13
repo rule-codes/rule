@@ -1,22 +1,22 @@
-public import Rule
+package import Rule
 
 extension Rule.Counted {
-    public struct Outcome: Sendable, Hashable {
-        public var failed: Swift.Set<Swift.String> = []
-        public var messages: [Swift.String: Swift.String] = [:]
-        public var counted: [Swift.String: Swift.Int] = [:]
-        public var expected: [Swift.String: Swift.Int] = [:]
-        public var crashed: Swift.String?
-        public var elsewhere = false
+    package struct Outcome: Sendable, Hashable {
+        package var failed: Swift.Set<Swift.String> = []
+        package var messages: [Swift.String: Swift.String] = [:]
+        package var counted: [Swift.String: Swift.Int] = [:]
+        package var expected: [Swift.String: Swift.Int] = [:]
+        package var crashed: Swift.String?
+        package var elsewhere = false
 
-        public init() {}
+        package init() {}
     }
 }
 
 extension Rule.Counted.Outcome {
     // swift-linter:disable:next raw concept
     // REASON: the last component of a path the compiler printed, matched as text; it is never opened.
-    public static func build(_ output: Swift.String, file: Swift.String, suite: Rule.Counted.Suite) -> Self {
+    package static func build(_ output: Swift.String, file: Swift.String, suite: Rule.Counted.Suite) -> Self {
         var outcome = Self()
         for line in plain(output).split(separator: "\n") where line.contains(": error:") {
             guard let place = Self.place(line, file: file) else {
@@ -37,7 +37,7 @@ extension Rule.Counted.Outcome {
 
     // swift-linter:disable:next raw concept
     // REASON: the last component of a path the compiler printed, matched as text; it is never opened.
-    public static func run(_ output: Swift.String, file: Swift.String, suite: Rule.Counted.Suite) -> Self {
+    package static func run(_ output: Swift.String, file: Swift.String, suite: Rule.Counted.Suite) -> Self {
         var outcome = Self()
         var open: [Swift.String] = []
         for line in plain(output).split(separator: "\n") {
@@ -60,7 +60,7 @@ extension Rule.Counted.Outcome {
         return outcome
     }
 
-    public static func errors(_ output: Swift.String) -> [Swift.String] {
+    package static func errors(_ output: Swift.String) -> [Swift.String] {
         var seen: Swift.Set<Swift.String> = []
         var lines: [Swift.String] = []
         let all = plain(output).split(separator: "\n").map(Swift.String.init)
@@ -70,7 +70,7 @@ extension Rule.Counted.Outcome {
         return lines.isEmpty ? all.filter { !$0.allSatisfy(\.isWhitespace) }.suffix(20).map { $0 } : lines
     }
 
-    public static func dependencies(_ output: Swift.String, package: Swift.String) -> [Swift.String] {
+    package static func dependencies(_ output: Swift.String, package: Swift.String) -> [Swift.String] {
         var found: Swift.Set<Swift.String> = []
         for line in plain(output).split(separator: "\n") where line.contains(": error:") {
             guard let range = line.firstRange(of: "/checkouts/") else { continue }

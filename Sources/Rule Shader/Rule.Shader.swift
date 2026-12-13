@@ -1,9 +1,9 @@
-public import Rule
+package import Rule
 
 extension Rule {
-    public enum Shader {}
+    package enum Shader {}
 }
 
 extension Rule.Shader {
-    public static let release: Swift.String = "6.4.2"
+    package static let release: Swift.String = "6.4.2"
 }

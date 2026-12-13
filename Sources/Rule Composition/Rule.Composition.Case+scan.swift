@@ -1,9 +1,9 @@
-public import Rule
+package import Rule
 import SwiftParser
 import SwiftSyntax
 
 extension Rule.Composition.Case {
-    public static func cases(in texts: [Swift.String]) -> [Self] {
+    package static func cases(in texts: [Swift.String]) -> [Self] {
         var classes: [Swift.String: Declared] = [:]
         var extended: [Swift.String: [Test]] = [:]
         for text in texts {

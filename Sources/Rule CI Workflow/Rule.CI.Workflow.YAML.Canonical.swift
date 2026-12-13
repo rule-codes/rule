@@ -1,13 +1,13 @@
 import GitHub
-public import Rule
+package import Rule
 
 extension Rule.CI.Workflow.YAML {
-    public enum Canonical {
+    package enum Canonical {
     }
 }
 
 extension Rule.CI.Workflow.YAML.Canonical {
-    public static func json(_ node: Rule.CI.Workflow.YAML.Node) -> String {
+    package static func json(_ node: Rule.CI.Workflow.YAML.Node) -> String {
         switch node {
         case .null:
             return "null"

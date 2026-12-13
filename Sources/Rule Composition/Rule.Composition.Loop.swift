@@ -1,12 +1,12 @@
-public import Package_Manager
-public import Rule
+package import Package_Manager
+package import Rule
 
 extension Rule.Composition {
-    public struct Loop: Swift.Sendable, Swift.Equatable {
-        public var members: [Package.Name]
-        public var cycle: [Package.Name]
+    package struct Loop: Swift.Sendable, Swift.Equatable {
+        package var members: [Package.Name]
+        package var cycle: [Package.Name]
 
-        public init(members: [Package.Name], cycle: [Package.Name]) {
+        package init(members: [Package.Name], cycle: [Package.Name]) {
             self.members = members
             self.cycle = cycle
         }
@@ -14,13 +14,13 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition.Loop {
-    public var line: Swift.String {
+    package var line: Swift.String {
         "\(members.count) packages: " + cycle.map { "\($0)" }.joined(separator: " → ")
     }
 }
 
 extension Rule.Composition {
-    public static func loops(among members: [Member]) -> [Loop] {
+    package static func loops(among members: [Rule.Composition.Member]) -> [Loop] {
         let graph = Graph(members)
         return graph.components().filter { $0.count > 1 }.map { component in
             let names = component.sorted()

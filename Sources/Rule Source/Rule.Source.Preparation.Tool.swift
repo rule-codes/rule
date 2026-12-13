@@ -1,14 +1,14 @@
 internal import File_System
-public import JSON
-public import Rule
-public import Source_Profile
+package import JSON
+package import Rule
+package import Source_Profile
 
 extension Rule.Source.Preparation {
-    public struct Tool: Sendable {
-        public let origin: Origin
-        public let digest: Rule::Rule.Source.Profile.Digest
+    package struct Tool: Sendable {
+        package let origin: Origin
+        package let digest: Rule::Rule.Source.Profile.Digest
 
-        public init(
+        package init(
             origin: Origin,
             digest: Rule::Rule.Source.Profile.Digest
         ) {
@@ -22,5 +22,5 @@ extension Rule.Source.Preparation.Tool {
 }
 
 extension Rule.Source.Preparation.Tool: JSON.Coded {
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }

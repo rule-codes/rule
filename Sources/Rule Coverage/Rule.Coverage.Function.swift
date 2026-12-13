@@ -1,15 +1,15 @@
-public import Rule
+internal import Rule
 
 extension Rule.Coverage {
-    public struct Function: Sendable, Hashable {
-        public let target: Swift.String
-        public let mangled: Swift.String
-        public var name: Swift.String
-        public let file: Swift.String
-        public let line: Swift.Int
-        public let count: Swift.Int
+    package struct Function: Sendable, Hashable {
+        package let target: Swift.String
+        package let mangled: Swift.String
+        package var name: Swift.String
+        package let file: Swift.String
+        package let line: Swift.Int
+        package let count: Swift.Int
 
-        public init(target: Swift.String, mangled: Swift.String, name: Swift.String? = nil, file: Swift.String, line: Swift.Int, count: Swift.Int) {
+        package init(target: Swift.String, mangled: Swift.String, name: Swift.String? = nil, file: Swift.String, line: Swift.Int, count: Swift.Int) {
             self.target = target
             self.mangled = mangled
             self.name = name ?? mangled

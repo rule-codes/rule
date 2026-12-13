@@ -1,10 +1,10 @@
-public import Rule
+internal import Rule
 
 extension Rule.Source.Repaired {
-    public struct Refusal: Swift.Error, Sendable, Equatable, CustomStringConvertible {
-        public let description: Swift.String
+    package struct Refusal: Swift.Error, Sendable, Equatable, CustomStringConvertible {
+        package let description: Swift.String
 
-        public init(_ description: Swift.String) {
+        package init(_ description: Swift.String) {
             self.description = description
         }
     }

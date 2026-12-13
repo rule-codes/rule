@@ -1,18 +1,18 @@
 extension Rule.Source.Artifact.Purpose.Control.Expectation {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("status", JSON.String()),
             JSON.Member("count", JSON.Optional(JSON.Number<Swift.Int>(), nulls: .omitted), absent: .some(nil))
         )
 
-        public init() {}
+        package init() {}
     }
 }
 
 extension Rule.Source.Artifact.Purpose.Control.Expectation.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(
+    package func parse(
         _ input: inout JSON.Span.Stream
     ) throws(JSON.Error) -> Rule::Rule.Source.Artifact.Purpose.Control.Expectation {
         let (status, count) = try object.parse(&input)
@@ -23,7 +23,7 @@ extension Rule.Source.Artifact.Purpose.Control.Expectation.Coder {
         }
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule::Rule.Source.Artifact.Purpose.Control.Expectation,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

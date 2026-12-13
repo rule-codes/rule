@@ -1,12 +1,12 @@
-public import Rule
+internal import Rule
 
 extension Rule.Counted {
-    public struct Requirement: Sendable, Hashable {
-        public let subject: Swift.String
-        public let protocols: [Swift.String]
-        public let same: Swift.String?
+    package struct Requirement: Sendable, Hashable {
+        package let subject: Swift.String
+        package let protocols: [Swift.String]
+        package let same: Swift.String?
 
-        public init(subject: Swift.String, protocols: [Swift.String] = [], same: Swift.String? = nil) {
+        package init(subject: Swift.String, protocols: [Swift.String] = [], same: Swift.String? = nil) {
             self.subject = subject
             self.protocols = protocols
             self.same = same

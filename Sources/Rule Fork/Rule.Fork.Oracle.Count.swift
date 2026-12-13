@@ -1,17 +1,17 @@
-public import Rule
+internal import Rule
 import Rule_Sweep
 
 extension Rule.Fork.Oracle {
-    public struct Count: Swift.Sendable, Swift.Equatable {
-        public var upstream: Swift.Int
-        public var own: Swift.Int
+    package struct Count: Swift.Sendable, Swift.Equatable {
+        package var upstream: Swift.Int
+        package var own: Swift.Int
 
         init(upstream: Swift.Int = 0, own: Swift.Int = 0) {
             self.upstream = upstream
             self.own = own
         }
 
-        public init(reports: [Swift.String], upstream targets: [Swift.String]) {
+        package init(reports: [Swift.String], upstream targets: [Swift.String]) {
             let modules = Swift.Set(targets.map(Self.module(of:)))
             self.init()
             for (name, module) in Rule.Sweep.XUnit(reports: reports).modules {

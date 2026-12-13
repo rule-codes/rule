@@ -1,5 +1,5 @@
 extension Rule.Source.Engine.Driver {
-    public static func swiftFormat(process: Rule::Rule.Source.Engine.Process) -> Self {
+    package static func swiftFormat(process: Rule::Rule.Source.Engine.Process) -> Self {
         let id = Rule::Rule.Source.Engine.ID("swift-format")
         return Self(
             id: id,

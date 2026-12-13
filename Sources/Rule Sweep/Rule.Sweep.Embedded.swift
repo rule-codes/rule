@@ -1,13 +1,13 @@
-public import JSON
-public import Rule
+package import JSON
+internal import Rule
 
 extension Rule.Sweep {
-    public enum Embedded {
+    package enum Embedded {
     }
 }
 
 extension Rule.Sweep.Embedded {
-    public static func targets(of dump: JSON) -> [Swift.String] {
+    package static func targets(of dump: JSON) -> [Swift.String] {
         let targets = dump["targets"].array ?? []
         var by: [Swift.String: JSON] = [:]
         for target in targets { by[Swift.String(target["name"])] = target }
@@ -45,7 +45,7 @@ extension Rule.Sweep.Embedded {
         }
     }
 
-    public static func programs(of dump: JSON) -> [Swift.String] {
+    package static func programs(of dump: JSON) -> [Swift.String] {
         (dump["targets"].array ?? []).compactMap { target in
             let name = Swift.String(target["name"])
             guard Swift.String(target["type"]) == "executable", program(name) else { return nil }
@@ -53,7 +53,7 @@ extension Rule.Sweep.Embedded {
         }
     }
 
-    public static func linking(info: JSON, exists: (Swift.String) -> Swift.Bool) -> [Swift.String] {
+    package static func linking(info: JSON, exists: (Swift.String) -> Swift.Bool) -> [Swift.String] {
         let resource = Swift.String(info["paths"]["runtimeResourcePath"])
         let triple = Swift.String(info["target"]["triple"])
         guard !resource.isEmpty, !triple.isEmpty else { return [] }
@@ -63,7 +63,7 @@ extension Rule.Sweep.Embedded {
         return ["-L", directory] + libraries.map { "-l\($0)" }
     }
 
-    public static func program(_ name: Swift.String) -> Swift.Bool {
+    package static func program(_ name: Swift.String) -> Swift.Bool {
         name == "Embedded Tests" || name.hasSuffix(" Embedded Tests")
     }
 
@@ -75,7 +75,7 @@ extension Rule.Sweep.Embedded {
         return exact.contains(product) || product.hasPrefix("SwiftSyntax") || product.hasPrefix("SwiftParser")
     }
 
-    public static func imports(test source: Swift.String) -> Swift.Bool {
+    package static func imports(test source: Swift.String) -> Swift.Bool {
         let words: Swift.Set<Swift.Substring> = ["@testable", "@_exported", "public", "package", "internal"]
         for line in source.split(separator: "\n", omittingEmptySubsequences: true) {
             var tokens = line.split(whereSeparator: { $0 == " " || $0 == "\t" })[...]

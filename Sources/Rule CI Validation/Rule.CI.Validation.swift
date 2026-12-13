@@ -1,11 +1,11 @@
 import Byte
 import File_System
-public import Rule
+package import Rule
 
 import struct Swift.String
 
 extension Rule.CI {
-    public enum Validation {}
+    package enum Validation {}
 }
 
 extension Rule.CI.Validation {

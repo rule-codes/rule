@@ -1,6 +1,6 @@
 extension Rule.Source.Engine {
-    public struct Process: Sendable {
-        public let run:
+    package struct Process: Sendable {
+        package let run:
             @Sendable (
                 _ executable: Swift.String,
                 _ arguments: [Swift.String],
@@ -8,7 +8,7 @@ extension Rule.Source.Engine {
                 _ environment: [Swift.String: Swift.String]
             ) async -> Result
 
-        public init(
+        package init(
             run:
                 @escaping @Sendable (
                     _ executable: Swift.String,

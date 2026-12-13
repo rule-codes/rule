@@ -1,19 +1,19 @@
-public import Rule
+package import Rule
 
 extension Rule.Fork {
-    public struct Accepted: Swift.Sendable, Swift.Hashable {
-        public var differences: [Difference]
+    package struct Accepted: Swift.Sendable, Swift.Hashable {
+        package var differences: [Difference]
 
-        public init(differences: [Difference] = []) {
+        package init(differences: [Difference] = []) {
             self.differences = differences
         }
     }
 }
 
 extension Rule.Fork.Accepted {
-    public static let heading = "## What differs from "
+    package static let heading = "## What differs from "
 
-    public init(readme: Swift.String) {
+    package init(readme: Swift.String) {
         var differences: [Rule.Fork.Difference] = []
         var inside = false
         var fenced = false
@@ -49,11 +49,11 @@ extension Rule.Fork.Accepted {
         self.init(differences: differences)
     }
 
-    public var unchecked: [Rule.Fork.Difference] {
+    package var unchecked: [Rule.Fork.Difference] {
         differences.filter { $0.kind == nil }
     }
 
-    public func review(_ gaps: [Rule.Fork.Oracle.Gap]) -> Rule.Fork.Review<Rule.Fork.Oracle.Gap> {
+    package func review(_ gaps: [Rule.Fork.Oracle.Gap]) -> Rule.Fork.Review<Rule.Fork.Oracle.Gap> {
         Rule.Fork.Review(
             gaps: gaps,
             differences: differences.filter { $0.kind?.oracle == true },
@@ -61,7 +61,7 @@ extension Rule.Fork.Accepted {
         )
     }
 
-    public func review(_ gaps: [Rule.Fork.Surface.Gap]) -> Rule.Fork.Review<Rule.Fork.Surface.Gap> {
+    package func review(_ gaps: [Rule.Fork.Surface.Gap]) -> Rule.Fork.Review<Rule.Fork.Surface.Gap> {
         Rule.Fork.Review(
             gaps: gaps,
             differences: differences.filter { $0.kind?.oracle == false },

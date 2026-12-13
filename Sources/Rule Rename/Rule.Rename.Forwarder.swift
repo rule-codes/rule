@@ -1,14 +1,14 @@
-public import Rule
-public import SwiftSyntax
+package import Rule
+package import SwiftSyntax
 
 extension Rule.Rename {
-    public struct Forwarder: Sendable, Hashable {
-        public let name: Swift.String
-        public let target: Swift.String
-        public let rewrite: Swift.Bool
-        public let line: Swift.Int
+    package struct Forwarder: Sendable, Hashable {
+        package let name: Swift.String
+        package let target: Swift.String
+        package let rewrite: Swift.Bool
+        package let line: Swift.Int
 
-        public init(name: Swift.String, target: Swift.String, rewrite: Swift.Bool, line: Swift.Int) {
+        package init(name: Swift.String, target: Swift.String, rewrite: Swift.Bool, line: Swift.Int) {
             self.name = name
             self.target = target
             self.rewrite = rewrite
@@ -18,9 +18,9 @@ extension Rule.Rename {
 }
 
 extension Rule.Rename.Forwarder {
-    public var key: Key { .init(name: name, target: target, rewrite: rewrite) }
+    package var key: Rule.Rename.Forwarder.Key { .init(name: name, target: target, rewrite: rewrite) }
 
-    public static func forwarding(_ attribute: AttributeSyntax) -> (target: Swift.String, rewrite: Swift.Bool)? {
+    package static func forwarding(_ attribute: AttributeSyntax) -> (target: Swift.String, rewrite: Swift.Bool)? {
         guard attribute.attributeName.trimmedDescription == "available",
             case .availability(let arguments)? = attribute.arguments
         else { return nil }

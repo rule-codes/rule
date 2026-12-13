@@ -1,16 +1,16 @@
-public import JSON
-public import Rule
+package import JSON
+package import Rule
 
 extension Rule.Sweep {
-    public struct Lint: Swift.Sendable, Swift.Equatable {
-        public var findings: [(tool: Swift.String, count: Swift.Int)]
-        public var notes: [(tool: Swift.String, count: Swift.Int)]
-        public var rules: [Count]
-        public var unmeasured: [Swift.String]
-        public var measurements: Swift.Int
-        public var reason: Swift.String
+    package struct Lint: Swift.Sendable, Swift.Equatable {
+        package var findings: [(tool: Swift.String, count: Swift.Int)]
+        package var notes: [(tool: Swift.String, count: Swift.Int)]
+        package var rules: [Count]
+        package var unmeasured: [Swift.String]
+        package var measurements: Swift.Int
+        package var reason: Swift.String
 
-        public init(report: JSON) {
+        package init(report: JSON) {
             let measurements = report["measurements"].array ?? []
             let measured = measurements.filter { Swift.String($0["verdict"]["state"]) != "unmeasured" }
             var findings: [Swift.String: Swift.Int] = [:]
@@ -49,17 +49,17 @@ extension Rule.Sweep {
 }
 
 extension Rule.Sweep.Lint {
-    public var complete: Swift.Bool { measurements > 0 && unmeasured.isEmpty }
+    package var complete: Swift.Bool { measurements > 0 && unmeasured.isEmpty }
 
-    public var counted: [Swift.String: Swift.Int] {
+    package var counted: [Swift.String: Swift.Int] {
         var counted: [Swift.String: Swift.Int] = [:]
         for rule in rules where rule.severity != "note" { counted["\(rule.tool) \(rule.rule)", default: 0] += rule.findings }
         return counted
     }
 
-    public var total: Swift.Int { findings.reduce(0) { $0 + $1.count } }
+    package var total: Swift.Int { findings.reduce(0) { $0 + $1.count } }
 
-    public func line(
+    package func line(
         name: Swift.String,
         sha: Swift.String,
         source: Swift.Int,
@@ -98,7 +98,7 @@ extension Rule.Sweep.Lint {
         ])
     }
 
-    public static func excepted(
+    package static func excepted(
         name: Swift.String,
         sha: Swift.String,
         detail: Swift.String,
@@ -112,13 +112,13 @@ extension Rule.Sweep.Lint {
         ])
     }
 
-    public static func unfetched(name: Swift.String, sha: Swift.String) -> JSON {
+    package static func unfetched(name: Swift.String, sha: Swift.String) -> JSON {
         .object([("name", .string(name)), ("sha", .string(sha)), ("measured", .bool(false)), ("detail", .string("not fetched"))])
     }
 }
 
 extension Rule.Sweep.Lint {
-    public static func == (lhs: Self, rhs: Self) -> Swift.Bool {
+    package static func == (lhs: Self, rhs: Self) -> Swift.Bool {
         lhs.findings.elementsEqual(rhs.findings) { $0 == $1 } && lhs.notes.elementsEqual(rhs.notes) { $0 == $1 }
             && lhs.rules == rhs.rules && lhs.unmeasured == rhs.unmeasured && lhs.measurements == rhs.measurements
             && lhs.reason == rhs.reason

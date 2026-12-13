@@ -2,15 +2,15 @@ internal import JSON_Macros
 
 extension Rule.Source.Report {
     @Coded
-    public struct Commitment: Equatable, Sendable {
-        public let subjects: [Rule::Rule.Source.Subject]
-        public let engines: [Engine]
-        public let rules: [Check]
-        public let requirements: [Requirement]
-        public let predicates: [Predicate]
-        public let predicateRequirements: [Predicate.Requirement]
+    package struct Commitment: Equatable, Sendable {
+        package let subjects: [Rule::Rule.Source.Subject]
+        package let engines: [Engine]
+        package let rules: [Check]
+        package let requirements: [Requirement]
+        package let predicates: [Predicate]
+        package let predicateRequirements: [Predicate.Requirement]
 
-        public init(
+        package init(
             subjects: [Rule::Rule.Source.Subject],
             engines: [Engine],
             rules: [Check],

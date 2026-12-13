@@ -1,14 +1,14 @@
 import File_System
-public import Package_Manager
-public import Rule
+package import Package_Manager
+package import Rule
 
 extension Rule.Composition {
-    public struct Failure: Swift.Sendable, Swift.Equatable {
-        public var member: Package.Name
-        public var inTests: Swift.Bool
-        public var message: Swift.String
+    package struct Failure: Swift.Sendable, Swift.Equatable {
+        package var member: Package.Name
+        package var inTests: Swift.Bool
+        package var message: Swift.String
 
-        public init(member: Package.Name, inTests: Swift.Bool, message: Swift.String) {
+        package init(member: Package.Name, inTests: Swift.Bool, message: Swift.String) {
             self.member = member
             self.inTests = inTests
             self.message = message
@@ -17,7 +17,7 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition {
-    public func failures(in output: Swift.String, root: Swift.String) -> [Failure] {
+    package func failures(in output: Swift.String, root: Swift.String) -> [Failure] {
         var found: [Package.Name: Failure] = [:]
         let lines = Log.plain(output).split(separator: "\n")
         for (index, line) in lines.enumerated() {
@@ -103,7 +103,7 @@ extension Rule.Composition {
         return "swift-frontend crashed"
     }
 
-    public static func path(inError line: Swift.Substring) -> Swift.String? {
+    package static func path(inError line: Swift.Substring) -> Swift.String? {
         guard line.hasPrefix("/"), let error = line.firstRange(of: ": error: ") else { return nil }
         var head = line[..<error.lowerBound]
         for _ in 0..<2 {
@@ -125,13 +125,13 @@ extension Rule.Composition.Member {
         }
     }
 
-    public var dependencies: Swift.Set<Swift.String> {
+    package var dependencies: Swift.Set<Swift.String> {
         Swift.Set(manifest.dependencies.map { "\($0.identity)".lowercased() })
     }
 }
 
 extension Rule.Composition {
-    public static func dependents(of names: Swift.Set<Package.Name>, among members: [Member]) -> [Package.Name] {
+    package static func dependents(of names: Swift.Set<Package.Name>, among members: [Member]) -> [Package.Name] {
         var reached = Swift.Set(names.map { "\($0)" })
         var found: [Package.Name] = []
         var grew = true
@@ -149,7 +149,7 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition {
-    public static func layers(of members: [Member]) -> [[Package.Name]] {
+    package static func layers(of members: [Rule.Composition.Member]) -> [[Package.Name]] {
         let names = Swift.Set(members.map { "\($0.name)" })
         var unit: [Swift.String: Swift.Set<Swift.String>] = [:]
         for loop in loops(among: members) {

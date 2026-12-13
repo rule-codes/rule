@@ -1,11 +1,11 @@
-public import Rule
+internal import Rule
 
 extension Rule.Sweep {
-    public enum Harness {}
+    package enum Harness {}
 }
 
 extension Rule.Sweep.Harness {
-    public static func uses(in text: Swift.String, fleet: Swift.String) -> [Swift.String] {
+    package static func uses(in text: Swift.String, fleet: Swift.String) -> [Swift.String] {
         let signs = ["is deprecated", "has been renamed", "has been replaced"]
         var found: Swift.Set<Swift.String> = []
         for line in text.split(separator: "\n", omittingEmptySubsequences: true) where signs.contains(where: { line.contains($0) }) {
@@ -18,7 +18,7 @@ extension Rule.Sweep.Harness {
         return found.sorted()
     }
 
-    public static func imports(unusedIn text: Swift.String, of name: Swift.String) -> [(file: Swift.String, line: Swift.Int)]? {
+    package static func imports(unusedIn text: Swift.String, of name: Swift.String) -> [(file: Swift.String, line: Swift.Int)]? {
         let marker = "/fleet/\(name)/"
         var errors: Swift.Set<Swift.String> = []
         for line in text.split(separator: "\n") {
@@ -36,7 +36,7 @@ extension Rule.Sweep.Harness {
         }
     }
 
-    public static func lowered(_ source: Swift.String, line: Swift.Int) -> Swift.String {
+    package static func lowered(_ source: Swift.String, line: Swift.Int) -> Swift.String {
         var lines = source.split(separator: "\n", omittingEmptySubsequences: false).map(Swift.String.init)
         guard line >= 1, line <= lines.count else { return source }
         let text = lines[line - 1]
@@ -46,7 +46,7 @@ extension Rule.Sweep.Harness {
         return lines.joined(separator: "\n")
     }
 
-    public static func interface(exitedCleanly: Swift.Bool, output: Swift.String) -> Swift.String {
+    package static func interface(exitedCleanly: Swift.Bool, output: Swift.String) -> Swift.String {
         if exitedCleanly { return "same" }
         let lines = output.split(separator: "\n")
         if output.contains("breaking change") {

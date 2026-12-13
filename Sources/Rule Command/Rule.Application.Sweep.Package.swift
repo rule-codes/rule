@@ -1,25 +1,25 @@
-public import Command
+package import Command
 import Console
 import File_System
 import Git
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
     // UNFROZEN: the command will gain options.
-    public struct Package: Sendable, Command::Command.`Protocol` {
-        public var platform: Swift.String
-        public var part: Swift.String
-        public var work: Swift.String
-        public var deadline: Swift.Int
-        public var flags: [Swift.String]
-        public var scratch: Swift.String
-        public var image: Swift.String
+    package struct Package: Sendable, Command::Command.`Protocol` {
+        package var platform: Swift.String
+        package var part: Swift.String
+        package var work: Swift.String
+        package var deadline: Swift.Int
+        package var flags: [Swift.String]
+        package var scratch: Swift.String
+        package var image: Swift.String
 
-        public init(
+        package init(
             platform: Swift.String = "embedded",
             part: Swift.String = "",
             work: Swift.String = "work",
@@ -40,7 +40,7 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep.Package {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "package",
             abstract: "Build the packages of one group of a daily sweep, each on its own, from nothing.",
@@ -66,7 +66,7 @@ extension Rule.Application.Sweep.Package {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.deadline, name: .long(.literal("deadline")), placeholder: "seconds", help: .init(abstract: "The seconds the group may take (default: 19200)."))
@@ -88,7 +88,7 @@ extension Rule.Application.Sweep.Package {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             guard ["windows", "embedded"].contains(platform) || Rule::Rule.Sweep.Device(rawValue: platform) != nil else {
                 throw .configuration("<platform> is windows, embedded, ios, tvos, watchos or visionos, not \(platform)")

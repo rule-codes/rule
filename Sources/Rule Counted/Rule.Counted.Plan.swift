@@ -1,12 +1,12 @@
-public import Rule
+package import Rule
 
 extension Rule.Counted {
-    public struct Plan: Sendable, Hashable {
-        public var values: [Value]
-        public var calls: [Call]
-        public var refusals: [Refusal]
+    package struct Plan: Sendable, Hashable {
+        package var values: [Value]
+        package var calls: [Call]
+        package var refusals: [Refusal]
 
-        public init(values: [Value], calls: [Call], refusals: [Refusal]) {
+        package init(values: [Value], calls: [Call], refusals: [Refusal]) {
             self.values = values
             self.calls = calls
             self.refusals = refusals
@@ -15,7 +15,7 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Plan {
-    public func removing(values removed: Swift.Set<Swift.String>, calls failed: Swift.Set<Swift.String>) -> Self {
+    package func removing(values removed: Swift.Set<Swift.String>, calls failed: Swift.Set<Swift.String>) -> Self {
         var gone = removed
         var changed = true
         while changed {

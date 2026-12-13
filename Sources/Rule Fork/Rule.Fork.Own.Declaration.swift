@@ -1,14 +1,14 @@
-public import JSON
-public import Rule
+package import JSON
+internal import Rule
 
 extension Rule.Fork.Own {
-    public struct Declaration: Swift.Sendable, Swift.Hashable {
-        public var path: Swift.String
-        public var line: Swift.Int
-        public var name: Swift.String
-        public var lines: Swift.Int
+    package struct Declaration: Swift.Sendable, Swift.Hashable {
+        package var path: Swift.String
+        package var line: Swift.Int
+        package var name: Swift.String
+        package var lines: Swift.Int
 
-        public init(path: Swift.String, line: Swift.Int, name: Swift.String, lines: Swift.Int) {
+        package init(path: Swift.String, line: Swift.Int, name: Swift.String, lines: Swift.Int) {
             self.path = path
             self.line = line
             self.name = name
@@ -18,11 +18,11 @@ extension Rule.Fork.Own {
 }
 
 extension Rule.Fork.Own.Declaration {
-    public var message: Swift.String {
+    package var message: Swift.String {
         "\(path):\(line): \(name), \(lines) \(lines == 1 ? "line" : "lines")"
     }
 
-    public var json: JSON {
+    package var json: JSON {
         .object([
             ("path", .string(path)),
             ("line", .number(line)),

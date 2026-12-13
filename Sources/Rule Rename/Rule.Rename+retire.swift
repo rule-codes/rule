@@ -1,16 +1,16 @@
-public import Rule
+package import Rule
 import SwiftParser
 import SwiftSyntax
 
 extension Rule.Rename {
-    public struct Retirement: Sendable, Hashable {
-        public let text: Swift.String
-        public let deleted: [Rule.Rename.Forwarder]
-        public let kept: [Rule.Rename.Forwarder]
-        public let empty: Swift.Bool
+    package struct Retirement: Sendable, Hashable {
+        package let text: Swift.String
+        package let deleted: [Rule.Rename.Forwarder]
+        package let kept: [Rule.Rename.Forwarder]
+        package let empty: Swift.Bool
     }
 
-    public static func retire(_ text: Swift.String, keeping used: Swift.Set<Rule.Rename.Forwarder.Key>) -> Retirement {
+    package static func retire(_ text: Swift.String, keeping used: Swift.Set<Rule.Rename.Forwarder.Key>) -> Retirement {
         let tree = Parser.parse(source: text)
         let converter = SourceLocationConverter(fileName: "", tree: tree)
         let retirer = Retirer(used: used, converter: converter)

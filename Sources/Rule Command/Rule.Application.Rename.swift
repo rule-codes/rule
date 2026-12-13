@@ -1,20 +1,20 @@
 import Byte
-public import Command
+package import Command
 import Console
 import Either
 import File_System
 import Git
 import Process
-public import Rule
+package import Rule
 import Rule_Rename
 
 extension Rule.Application {
-    public struct Rename: Sendable, Command::Command.`Protocol` {
-        public var directories: [Swift.String]
-        public var logs: [Swift.String]
-        public var map: Swift.String?
+    package struct Rename: Sendable, Command::Command.`Protocol` {
+        package var directories: [Swift.String]
+        package var logs: [Swift.String]
+        package var map: Swift.String?
 
-        public init(directories: [Swift.String] = [], logs: [Swift.String] = [], map: Swift.String? = nil) {
+        package init(directories: [Swift.String] = [], logs: [Swift.String] = [], map: Swift.String? = nil) {
             self.directories = directories
             self.logs = logs
             self.map = map
@@ -23,7 +23,7 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Rename {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "rename",
             abstract: "Apply a lower package's renames to the checkouts that use it.",
@@ -47,7 +47,7 @@ extension Rule.Application.Rename {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option<Self, Swift.String>.Many(
                 \.logs,
@@ -71,7 +71,7 @@ extension Rule.Application.Rename {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             code = try outcome()

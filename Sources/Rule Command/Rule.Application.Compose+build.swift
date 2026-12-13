@@ -1,7 +1,7 @@
 import File_System
 import Package_Manager
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 
 extension Rule.Application.Compose {

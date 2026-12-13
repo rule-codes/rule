@@ -1,22 +1,22 @@
-public import Rule
-public import Source_Profile
+package import Rule
+package import Source_Profile
 
 extension Rule.Source.Policy {
-    public struct Engine: Sendable {
-        public let id: Rule::Rule.Source.Engine.ID
-        public let platform: Platform
+    package struct Engine: Sendable {
+        package let id: Rule::Rule.Source.Engine.ID
+        package let platform: Platform
         // swift-linter:disable:next raw concept
         // REASON: the engine's version as the policy pins it, free text such as `main` beside `0.65.1`: Version.Semantic and Version.Tools refuse those.
-        public let version: Swift.String
-        public let revision: Swift.String
-        public let toolchain: Swift.String
-        public let schema: Swift.String
-        public let executable: Asset
-        public let manifest: Asset?
-        public let inventory: Asset?
-        public let checksums: Asset?
+        package let version: Swift.String
+        package let revision: Swift.String
+        package let toolchain: Swift.String
+        package let schema: Swift.String
+        package let executable: Asset
+        package let manifest: Asset?
+        package let inventory: Asset?
+        package let checksums: Asset?
 
-        public init(
+        package init(
             id: Rule::Rule.Source.Engine.ID,
             platform: Platform,
             // swift-linter:disable:next raw concept

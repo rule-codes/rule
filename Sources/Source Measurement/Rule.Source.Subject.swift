@@ -2,12 +2,12 @@ internal import JSON_Macros
 
 extension Rule.Source {
     @Coded
-    public struct Subject: Hashable, Sendable {
-        public let identity: Swift.String
-        public let root: Swift.String
-        public let artifacts: [Artifact]
+    package struct Subject: Hashable, Sendable {
+        package let identity: Swift.String
+        package let root: Swift.String
+        package let artifacts: [Artifact]
 
-        public init(identity: Swift.String, root: Swift.String, artifacts: [Artifact]) {
+        package init(identity: Swift.String, root: Swift.String, artifacts: [Artifact]) {
             self.identity = identity
             self.root = root
             self.artifacts = artifacts.sorted { $0.path < $1.path }
@@ -17,7 +17,7 @@ extension Rule.Source {
 
 extension Rule.Source.Subject {
 
-    public var governed: Self {
+    package var governed: Self {
         .init(
             identity: identity,
             root: root,
@@ -28,7 +28,7 @@ extension Rule.Source.Subject {
         )
     }
 
-    public func paths(of kind: Rule.Source.Artifact.Kind) -> [Swift.String] {
+    package func paths(of kind: Rule.Source.Artifact.Kind) -> [Swift.String] {
         artifacts.lazy.filter { $0.kind == kind }.map { $0.path }
     }
 }

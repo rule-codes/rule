@@ -1,13 +1,13 @@
-public import JSON
-public import Rule
+package import JSON
+package import Rule
 
 extension Rule.Sweep.Harness {
-    public struct Verdict: Swift.Sendable, Swift.Equatable {
-        public let verdict: Swift.String
-        public let reason: Swift.String
-        public let rose: [Swift.String]
+    package struct Verdict: Swift.Sendable, Swift.Equatable {
+        package let verdict: Swift.String
+        package let reason: Swift.String
+        package let rose: [Swift.String]
 
-        public init(
+        package init(
             tool: Swift.String,
             before: Rule.Sweep.Lint,
             after: Rule.Sweep.Lint,
@@ -45,9 +45,9 @@ extension Rule.Sweep.Harness {
 }
 
 extension Rule.Sweep.Harness.Verdict {
-    public var kept: Swift.Bool { verdict == "kept" }
+    package var kept: Swift.Bool { verdict == "kept" }
 
-    public func line(
+    package func line(
         name: Swift.String,
         sha: Swift.String,
         tool: Swift.String,

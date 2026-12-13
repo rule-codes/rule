@@ -1,11 +1,11 @@
 internal import File_System
-public import JSON
-public import Rule
-public import Source_Profile
+package import JSON
+package import Rule
+package import Source_Profile
 
 extension Rule.Source.Preparation {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("schema", JSON.Number<Swift.Int>()),
             JSON.Member("policyRevision", JSON.String()),
             JSON.Member("binding", Rule.Source.Preparation.Binding.coder),
@@ -21,14 +21,14 @@ extension Rule.Source.Preparation {
             JSON.Member("verifiedProfiles", JSON.Array(JSON.String()))
         )
 
-        public init() {}
+        package init() {}
     }
 }
 
 extension Rule.Source.Preparation.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule.Source.Preparation {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule.Source.Preparation {
         let output = try object.parse(&input)
         guard output.0 == Rule.Source.Preparation.schema else {
             throw .typeMismatch(
@@ -58,7 +58,7 @@ extension Rule.Source.Preparation.Coder {
         )
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule.Source.Preparation,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

@@ -1,18 +1,18 @@
-public import JSON
-public import Rule
+package import JSON
+package import Rule
 
 extension Rule.Coverage {
-    public struct Export: Sendable {
-        public let json: JSON
+    package struct Export: Sendable {
+        package let json: JSON
 
-        public init(_ json: JSON) {
+        package init(_ json: JSON) {
             self.json = json
         }
     }
 }
 
 extension Rule.Coverage.Export {
-    public typealias Library = (target: Swift.String, directory: Swift.String)
+    package typealias Library = (target: Swift.String, directory: Swift.String)
 
     static func place(of file: Swift.String, root: Swift.String, libraries: [Library]) -> (target: Swift.String, file: Swift.String)? {
         for library in libraries {
@@ -24,7 +24,7 @@ extension Rule.Coverage.Export {
         return nil
     }
 
-    public func functions(root: Swift.String, libraries: [Library]) -> [Rule.Coverage.Function] {
+    package func functions(root: Swift.String, libraries: [Library]) -> [Rule.Coverage.Function] {
         var found: [Swift.String: Rule.Coverage.Function] = [:]
         for data in json["data"].array ?? [] {
             for function in data["functions"].array ?? [] {
@@ -42,7 +42,7 @@ extension Rule.Coverage.Export {
         return found.values.sorted { ($0.file, $0.line, $0.mangled) < ($1.file, $1.line, $1.mangled) }
     }
 
-    public func lines(root: Swift.String, libraries: [Library]) -> [Swift.String: (count: Swift.Int, covered: Swift.Int)] {
+    package func lines(root: Swift.String, libraries: [Library]) -> [Swift.String: (count: Swift.Int, covered: Swift.Int)] {
         var lines: [Swift.String: (count: Swift.Int, covered: Swift.Int)] = [:]
         for data in json["data"].array ?? [] {
             for file in data["files"].array ?? [] {
@@ -57,7 +57,7 @@ extension Rule.Coverage.Export {
         return lines
     }
 
-    public static func demangled(_ output: Swift.String) -> [Swift.String: Swift.String] {
+    package static func demangled(_ output: Swift.String) -> [Swift.String: Swift.String] {
         var names: [Swift.String: Swift.String] = [:]
         for line in output.split(separator: "\n") {
             guard let arrow = line.firstRange(of: " ---> ") else { continue }

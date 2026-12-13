@@ -1,13 +1,13 @@
-public import Rule
+package import Rule
 
 extension Rule.Conformance {
-    public struct Diagnostic: Sendable, Hashable {
-        public let file: Swift.String
-        public let line: Swift.Int
-        public let error: Swift.Bool
-        public let message: Swift.String
+    package struct Diagnostic: Sendable, Hashable {
+        package let file: Swift.String
+        package let line: Swift.Int
+        package let error: Swift.Bool
+        package let message: Swift.String
 
-        public init(file: Swift.String, line: Swift.Int, error: Swift.Bool, message: Swift.String) {
+        package init(file: Swift.String, line: Swift.Int, error: Swift.Bool, message: Swift.String) {
             self.file = file
             self.line = line
             self.error = error
@@ -17,7 +17,7 @@ extension Rule.Conformance {
 }
 
 extension Rule.Conformance.Diagnostic {
-    public static func all(in output: Swift.String) -> [Self] {
+    package static func all(in output: Swift.String) -> [Self] {
         var seen: Swift.Set<Self> = []
         var found: [Self] = []
         for line in plain(output).split(separator: "\n") {
@@ -51,12 +51,12 @@ extension Rule.Conformance.Diagnostic {
         return result
     }
 
-    public func refuses(_ conformance: Rule.Conformance.Name) -> Swift.Bool {
+    package func refuses(_ conformance: Rule.Conformance.Name) -> Swift.Bool {
         message.contains("conform to the '\(conformance.spelled)' protocol") || message.contains("conform to '\(conformance.spelled)'")
             || message.contains("conform to protocol '\(conformance.spelled)'")
     }
 
-    public var sendableSubject: Swift.String? {
+    package var sendableSubject: Swift.String? {
         guard let range = message.firstRange(of: "'Sendable'-conforming ") else { return nil }
         let rest = message[range.upperBound...].drop { $0 != "'" }.dropFirst()
         guard let end = rest.firstIndex(of: "'") else { return nil }

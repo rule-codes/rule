@@ -1,11 +1,11 @@
-public import Rule
+package import Rule
 
 extension Rule.Fork {
-    public struct Closure: Swift.Sendable, Swift.Hashable {
-        public var upstream: Upstream
-        public var entries: [Entry]
+    package struct Closure: Swift.Sendable, Swift.Hashable {
+        package var upstream: Upstream
+        package var entries: [Entry]
 
-        public init(upstream: Upstream, entries: [Entry]) {
+        package init(upstream: Upstream, entries: [Entry]) {
             self.upstream = upstream
             self.entries = entries
         }
@@ -13,7 +13,7 @@ extension Rule.Fork {
 }
 
 extension Rule.Fork.Closure {
-    public static let replaced: [Swift.String: Swift.String] = [
+    package static let replaced: [Swift.String: Swift.String] = [
         "swift-syntax": "coupled to the toolchain",
         "swift-foundation": "coupled to the toolchain",
         "swift-testing": "coupled to the toolchain",
@@ -21,7 +21,7 @@ extension Rule.Fork.Closure {
         "swift-docc-plugin": "a tool, coupled to the toolchain's swift-docc",
     ]
 
-    public init(
+    package init(
         upstream: Upstream,
         manifest: (Upstream) -> Swift.String?,
         fork: (Upstream) -> Swift.String?
@@ -70,11 +70,11 @@ extension Rule.Fork.Closure {
         self.init(upstream: upstream, entries: entries)
     }
 
-    public var wanted: [Entry] {
+    package var wanted: [Entry] {
         entries.filter { $0.standing == .wanted || $0.standing == .unread }
     }
 
-    public var report: Swift.String {
+    package var report: Swift.String {
         var lines = ["rule codes fork closure: \(upstream.address)"]
         for (index, entry) in entries.enumerated() {
             lines.append("\(index + 1). \(entry.line)")
@@ -90,7 +90,7 @@ extension Rule.Fork.Closure {
 }
 
 extension Rule.Fork.Closure {
-    public static func edges(in manifest: Swift.String) -> [Edge] {
+    package static func edges(in manifest: Swift.String) -> [Edge] {
         let text = Swift.Array(Self.uncommented(manifest))
         var dependencies: [(upstream: Upstream, names: Swift.Set<Swift.String>)] = []
         var named: [Swift.String: Swift.Bool] = [:]

@@ -1,20 +1,20 @@
-public import JSON
-public import Rule
+package import JSON
+package import Rule
 internal import SwiftParser
 internal import SwiftSyntax
 
 extension Rule.Fork {
-    public struct Own: Swift.Sendable, Swift.Hashable {
-        public var declarations: [Rule.Fork.Own.Declaration]
+    package struct Own: Swift.Sendable, Swift.Hashable {
+        package var declarations: [Rule.Fork.Own.Declaration]
 
-        public init(declarations: [Rule.Fork.Own.Declaration]) {
+        package init(declarations: [Rule.Fork.Own.Declaration]) {
             self.declarations = declarations
         }
     }
 }
 
 extension Rule.Fork.Own {
-    public init(files: [(path: Swift.String, text: Swift.String)]) {
+    package init(files: [(path: Swift.String, text: Swift.String)]) {
         var declarations: [Rule.Fork.Own.Declaration] = []
         for file in files.sorted(by: { $0.path < $1.path }) {
             let tree = Parser.parse(source: file.text)
@@ -28,11 +28,11 @@ extension Rule.Fork.Own {
         self.init(declarations: declarations)
     }
 
-    public var lines: Swift.Int { declarations.reduce(0) { $0 + $1.lines } }
+    package var lines: Swift.Int { declarations.reduce(0) { $0 + $1.lines } }
 }
 
 extension Rule.Fork.Own {
-    public static func report(
+    package static func report(
         fork: Rule.Fork.Own,
         upstream: Rule.Fork.Own,
         of subject: Rule.Fork.Oracle.Subject
@@ -45,7 +45,7 @@ extension Rule.Fork.Own {
         return (lines + [count]).joined(separator: "\n")
     }
 
-    public static func json(
+    package static func json(
         fork: Rule.Fork.Own,
         upstream: Rule.Fork.Own,
         of subject: Rule.Fork.Oracle.Subject
@@ -63,7 +63,7 @@ extension Rule.Fork.Own {
         ])
     }
 
-    public static func line(unmeasured checkout: Swift.String, reason: Swift.String) -> Swift.String {
+    package static func line(unmeasured checkout: Swift.String, reason: Swift.String) -> Swift.String {
         "rule codes fork own: \(checkout): not measured: \(reason)"
     }
 }

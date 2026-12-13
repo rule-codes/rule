@@ -1,10 +1,10 @@
 extension Rule.Source.Engine {
-    public struct Driver: Sendable {
-        public let id: ID
-        public let measure: @Sendable (Rule::Rule.Source.Subject, Rule::Rule.Source.Profile.Engine) async -> Rule::Rule.Source.Measurement
-        public let repair: @Sendable (Rule::Rule.Source.Subject, Rule::Rule.Source.Profile.Engine) async -> Rule::Rule.Source.Repair.Proposal
+    package struct Driver: Sendable {
+        package let id: ID
+        package let measure: @Sendable (Rule::Rule.Source.Subject, Rule::Rule.Source.Profile.Engine) async -> Rule::Rule.Source.Measurement
+        package let repair: @Sendable (Rule::Rule.Source.Subject, Rule::Rule.Source.Profile.Engine) async -> Rule::Rule.Source.Repair.Proposal
 
-        public init(
+        package init(
             id: ID,
             measure:
                 @escaping @Sendable (

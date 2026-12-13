@@ -1,13 +1,13 @@
-public import Rule
+package import Rule
 import SwiftParser
 import SwiftSyntax
 
 extension Rule.Readme {
-    public struct Contract: Sendable, Hashable {
-        public let name: Swift.String
-        public let operations: [Operation]
+    package struct Contract: Sendable, Hashable {
+        package let name: Swift.String
+        package let operations: [Operation]
 
-        public init(name: Swift.String, operations: [Operation]) {
+        package init(name: Swift.String, operations: [Operation]) {
             self.name = name
             self.operations = operations
         }
@@ -15,7 +15,7 @@ extension Rule.Readme {
 }
 
 extension Rule.Readme {
-    public static func contracts(in sources: [Swift.String]) -> [Contract] {
+    package static func contracts(in sources: [Swift.String]) -> [Contract] {
         let visitor = Contract.Visitor()
         for text in sources { visitor.walk(Parser.parse(source: text)) }
         return visitor.declared.map { declared in

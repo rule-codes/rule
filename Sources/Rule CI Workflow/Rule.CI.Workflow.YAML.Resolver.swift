@@ -1,13 +1,13 @@
 import GitHub
-public import Rule
+package import Rule
 
 extension Rule.CI.Workflow.YAML {
-    public enum Resolver {
+    package enum Resolver {
     }
 }
 
 extension Rule.CI.Workflow.YAML.Resolver {
-    public static func resolve(_ text: String) -> Rule.CI.Workflow.YAML.Node {
+    package static func resolve(_ text: String) -> Rule.CI.Workflow.YAML.Node {
         if text.isEmpty { return .null }
         if isNull(text) { return .null }
         if let value = boolean(text) { return .boolean(value) }

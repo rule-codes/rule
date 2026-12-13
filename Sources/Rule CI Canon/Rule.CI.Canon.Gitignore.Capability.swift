@@ -1,7 +1,7 @@
-public import Rule
+internal import Rule
 
 extension Rule.CI.Canon.Gitignore {
-    public enum Capability: String, CaseIterable, Sendable, Equatable {
+    package enum Capability: String, CaseIterable, Sendable, Equatable {
         case benchmark = "benchmark baseline"
         case snapshot = "snapshot baseline"
         case environment = "environment example"
@@ -13,7 +13,7 @@ extension Rule.CI.Canon.Gitignore {
 
 extension Rule.CI.Canon.Gitignore.Capability {
 
-    public var admission: String {
+    package var admission: String {
         switch self {
         case .benchmark: "!**/.benchmarks/"
         case .snapshot: "!**/.snapshots/"
@@ -24,7 +24,7 @@ extension Rule.CI.Canon.Gitignore.Capability {
         }
     }
 
-    public static var block: String {
+    package static var block: String {
         "# Closed semantic capability admissions\n"
             + allCases.map(\.admission).joined(separator: "\n") + "\n"
     }

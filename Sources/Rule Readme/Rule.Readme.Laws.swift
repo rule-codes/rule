@@ -1,14 +1,14 @@
-public import Rule
+package import Rule
 import SwiftParser
 import SwiftSyntax
 
 extension Rule.Readme {
     // UNFROZEN: the laws record is still being designed and will gain fields.
-    public struct Laws: Sendable, Hashable {
-        public let functions: [Function]
-        public let statements: [Swift.String]
+    package struct Laws: Sendable, Hashable {
+        package let functions: [Function]
+        package let statements: [Swift.String]
 
-        public init(functions: [Function] = [], statements: [Swift.String] = []) {
+        package init(functions: [Function] = [], statements: [Swift.String] = []) {
             self.functions = functions
             self.statements = statements
         }
@@ -16,7 +16,7 @@ extension Rule.Readme {
 }
 
 extension Rule.Readme.Laws {
-    public init(sources: [Swift.String]) {
+    package init(sources: [Swift.String]) {
         var functions: [Function] = []
         var statements: [Swift.String] = []
         for text in sources {
@@ -33,7 +33,7 @@ extension Rule.Readme.Laws {
         )
     }
 
-    public func covers(protocol name: Swift.String) -> Swift.Bool {
+    package func covers(protocol name: Swift.String) -> Swift.Bool {
         let full = name.filter { $0 != "`" }
         return functions.contains { function in
             function.types.contains { $0 == full || full.hasSuffix("." + $0) }

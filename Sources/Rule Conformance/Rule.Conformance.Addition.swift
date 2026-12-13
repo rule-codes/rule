@@ -1,12 +1,12 @@
-public import Rule
+package import Rule
 
 extension Rule.Conformance {
-    public struct Addition: Sendable, Hashable {
-        public let subject: Subject
-        public let conformance: Name
-        public let parameters: [Swift.String]
+    package struct Addition: Sendable, Hashable {
+        package let subject: Subject
+        package let conformance: Name
+        package let parameters: [Swift.String]
 
-        public init(subject: Subject, conformance: Name, parameters: [Swift.String]) {
+        package init(subject: Subject, conformance: Name, parameters: [Swift.String]) {
             self.subject = subject
             self.conformance = conformance
             self.parameters = parameters
@@ -15,13 +15,13 @@ extension Rule.Conformance {
 }
 
 extension Rule.Conformance.Addition {
-    public var line: Swift.String {
+    package var line: Swift.String {
         let name = "Swift.\(conformance.spelled)"
         let clause = parameters.isEmpty ? "" : " where " + parameters.map { "\($0): \(name)" }.joined(separator: ", ")
         return "extension \(subject.name): \(name)\(clause) {}"
     }
 
-    public static func appended(_ additions: [Self], to text: Swift.String) -> (text: Swift.String, lines: [Swift.Int: Self]) {
+    package static func appended(_ additions: [Self], to text: Swift.String) -> (text: Swift.String, lines: [Swift.Int: Self]) {
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(Swift.String.init)
         if lines.last?.isEmpty == true { lines.removeLast() }
         var placed: [Swift.Int: Self] = [:]

@@ -1,10 +1,10 @@
-public import JSON
+package import JSON
 internal import Package_Manager
-public import Rule
+internal import Rule
 
 extension Rule.Composition.Result {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("name", JSON.String()),
             JSON.Member("sha", JSON.String()),
             JSON.Member("platform", JSON.String()),
@@ -13,6 +13,6 @@ extension Rule.Composition.Result {
             JSON.Member("tests", JSON.Optional(JSON.Number<Swift.Int>()), absent: .some(nil))
         )
 
-        public init() {}
+        package init() {}
     }
 }

@@ -1,24 +1,24 @@
-public import Command
+package import Command
 import Compiler
 import Compiler_Symbol_Graph
 import Console
 import File_System
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Fork
 
 extension Rule.Application.Fork {
     // UNFROZEN: the command will gain options.
-    public struct Surface: Sendable, Command::Command.`Protocol` {
-        public var directories: [Swift.String]
-        public var work: Swift.String
-        public var output: Swift.String
-        public var inventory: Swift.String
-        public var tag: Swift.String
+    package struct Surface: Sendable, Command::Command.`Protocol` {
+        package var directories: [Swift.String]
+        package var work: Swift.String
+        package var output: Swift.String
+        package var inventory: Swift.String
+        package var tag: Swift.String
 
-        public init(
+        package init(
             directories: [Swift.String] = [],
             work: Swift.String = "",
             output: Swift.String = "",
@@ -35,7 +35,7 @@ extension Rule.Application.Fork {
 }
 
 extension Rule.Application.Fork.Surface {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "surface",
             abstract: "Compare the fork's public API with its upstream's, and write each difference.",
@@ -77,7 +77,7 @@ extension Rule.Application.Fork.Surface {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.work,
@@ -113,7 +113,7 @@ extension Rule.Application.Fork.Surface {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         var lines = ""
         var file = output
         var written = false

@@ -1,18 +1,18 @@
-public import Command
-public import Rule
+package import Command
+package import Rule
 
 extension Rule.Application {
-    public enum Program: Sendable, Command::Command.`Protocol` {
+    package enum Program: Sendable, Command::Command.`Protocol` {
         case codes(Rule::Rule.Application.CLI)
     }
 }
 
 extension Rule.Application.Program {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(name: "rule", abstract: "Operate rule.codes and its code fleet.")
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Subcommand.Group {
                 Command::Command.Subcommand.Case(
@@ -25,7 +25,7 @@ extension Rule.Application.Program {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         switch self {
         case .codes(var command):
             try await command.run()

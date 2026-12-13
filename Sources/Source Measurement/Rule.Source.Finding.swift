@@ -1,10 +1,10 @@
 extension Rule.Source {
-    public struct Finding: Hashable, Sendable {
-        public let rule: Rule.Source.Check.ID
-        public let diagnostic: Diagnostic.Record
-        public let repair: Repair.Capability
+    package struct Finding: Hashable, Sendable {
+        package let rule: Rule.Source.Check.ID
+        package let diagnostic: Diagnostic.Record
+        package let repair: Repair.Capability
 
-        public init(
+        package init(
             rule: Rule.Source.Check.ID,
             diagnostic: Diagnostic.Record,
             repair: Repair.Capability
@@ -17,7 +17,7 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Finding {
-    public var demoted: Self {
+    package var demoted: Self {
         .init(
             rule: rule,
             diagnostic: .init(

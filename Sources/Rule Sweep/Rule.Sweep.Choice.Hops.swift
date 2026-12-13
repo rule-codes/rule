@@ -1,12 +1,12 @@
-public import JSON
-public import Rule
+package import JSON
+internal import Rule
 
 extension Rule.Sweep.Choice {
-    public struct Hops: Swift.Sendable, Swift.Equatable {
-        public let owed: [Swift.String]
-        public let keys: [Swift.String: Swift.String]
+    package struct Hops: Swift.Sendable, Swift.Equatable {
+        package let owed: [Swift.String]
+        package let keys: [Swift.String: Swift.String]
 
-        public init(
+        package init(
             heads: [Swift.String: Swift.String],
             names: [Swift.String],
             dependencies: [Swift.String: [Swift.String]],
@@ -36,7 +36,7 @@ extension Rule.Sweep.Choice {
 }
 
 extension Rule.Sweep.Choice.Hops {
-    public var json: JSON {
+    package var json: JSON {
         .object([
             ("shards", .array(Rule.Sweep.Choice.shards(owed).map { .array($0.map(JSON.string)) })),
             ("keys", .object(owed.map { ($0, .string(keys[$0] ?? "")) })),

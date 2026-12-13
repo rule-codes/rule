@@ -1,12 +1,12 @@
-public import Rule
+package import Rule
 
 extension Rule.Sweep.XUnit {
-    public struct Failure: Swift.Sendable, Swift.Hashable {
-        public var suite: Swift.String
-        public var name: Swift.String
-        public var message: Swift.String
+    package struct Failure: Swift.Sendable, Swift.Hashable {
+        package var suite: Swift.String
+        package var name: Swift.String
+        package var message: Swift.String
 
-        public init(suite: Swift.String, name: Swift.String, message: Swift.String) {
+        package init(suite: Swift.String, name: Swift.String, message: Swift.String) {
             self.suite = suite
             self.name = name
             self.message = message
@@ -15,7 +15,7 @@ extension Rule.Sweep.XUnit {
 }
 
 extension Rule.Sweep.XUnit {
-    public static func failures(in reports: [Swift.String]) -> [Failure] {
+    package static func failures(in reports: [Swift.String]) -> [Rule.Sweep.XUnit.Failure] {
         var failures: [Failure] = []
         for report in reports {
             var current: (suite: Swift.String, name: Swift.String)?

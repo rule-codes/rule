@@ -1,12 +1,12 @@
 import JSON
-public import Rule
+package import Rule
 
 extension Rule.Readme {
-    public struct Interface: Sendable, Hashable {
-        public let sha: Swift.String
-        public let modules: [Module]
+    package struct Interface: Sendable, Hashable {
+        package let sha: Swift.String
+        package let modules: [Module]
 
-        public init(sha: Swift.String, modules: [Module]) {
+        package init(sha: Swift.String, modules: [Module]) {
             self.sha = sha
             self.modules = modules
         }
@@ -14,7 +14,7 @@ extension Rule.Readme {
 }
 
 extension Rule.Readme.Interface {
-    public init(json text: Swift.String) throws(Rule.Error) {
+    package init(json text: Swift.String) throws(Rule.Error) {
         let document: JSON
         do throws(JSON.Error) {
             document = try JSON.parse(text)
@@ -37,11 +37,11 @@ extension Rule.Readme.Interface {
         )
     }
 
-    public var protocols: [Swift.String] {
+    package var protocols: [Swift.String] {
         modules.flatMap(\.symbols).filter { $0.kind == "protocol" }.map(\.name)
     }
 
-    public static func location(of repository: Swift.String) -> Swift.String {
+    package static func location(of repository: Swift.String) -> Swift.String {
         "https://rule.codes/packages/\(repository)/interface.json"
     }
 }

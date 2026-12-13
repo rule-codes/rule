@@ -1,10 +1,10 @@
 internal import File_System
-public import Lint
-public import Linter
+package import Lint
+internal import Linter
 import Path
 
 extension Rule.Source.Engine.Driver {
-    public static func linter(
+    package static func linter(
         bundles: @escaping @Sendable ([Swift.String: Swift.String]) -> [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]],
         generated: @escaping @Sendable (Rule::Rule.Source.Subject) -> Swift.Set<Swift.String>
     ) -> Self {

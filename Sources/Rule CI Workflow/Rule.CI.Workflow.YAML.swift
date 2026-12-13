@@ -1,6 +1,6 @@
 import GitHub
-public import Rule
+internal import Rule
 
 extension Rule.CI.Workflow {
-    public enum YAML {}
+    package enum YAML {}
 }

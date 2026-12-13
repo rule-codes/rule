@@ -1,4 +1,4 @@
-public import Command
+package import Command
 import Console
 import Diagnostic
 import Environment
@@ -7,7 +7,7 @@ import Git
 import GitHub
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Repository_Policy
 import Rule_Source
 import Rule_Source_Policy
@@ -17,16 +17,16 @@ import Source_Report
 import Thread
 
 extension Rule.Application {
-    public struct Lint: Sendable, Command::Command.`Protocol` {
-        public var fix: Swift.Bool
-        public var changed: Swift.Bool
-        public var report: Swift.String
-        public var rules: Swift.Bool
-        public var kind: Swift.String
-        public var inventory: Swift.String
-        public var `class`: Swift.String
+    package struct Lint: Sendable, Command::Command.`Protocol` {
+        package var fix: Swift.Bool
+        package var changed: Swift.Bool
+        package var report: Swift.String
+        package var rules: Swift.Bool
+        package var kind: Swift.String
+        package var inventory: Swift.String
+        package var `class`: Swift.String
 
-        public init(
+        package init(
             fix: Swift.Bool = false,
             changed: Swift.Bool = false,
             report: Swift.String = "",
@@ -47,7 +47,7 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Lint {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "lint",
             abstract: "Lint the package in the current directory as Quality · source does.",
@@ -75,7 +75,7 @@ extension Rule.Application.Lint {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Flag(
                 \.fix,
@@ -119,7 +119,7 @@ extension Rule.Application.Lint {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             code = try await outcome()

@@ -1,10 +1,10 @@
-public import Rule
+package import Rule
 extension Rule.Usage {
-    public struct Use: Sendable, Hashable {
-        public let name: Name
-        public let dependents: [Swift.String]
+    package struct Use: Sendable, Hashable {
+        package let name: Name
+        package let dependents: [Swift.String]
 
-        public init(name: Name, dependents: [Swift.String]) {
+        package init(name: Name, dependents: [Swift.String]) {
             self.name = name
             self.dependents = dependents
         }
@@ -12,5 +12,5 @@ extension Rule.Usage {
 }
 
 extension Rule.Usage.Use {
-    public var unused: Swift.Bool { dependents.isEmpty }
+    package var unused: Swift.Bool { dependents.isEmpty }
 }

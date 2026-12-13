@@ -1,22 +1,22 @@
-public import Command
+package import Command
 import Console
 import GitHub
 import GitHub_CLI
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
     // UNFROZEN: the command will gain options.
-    public struct Settings: Sendable, Command::Command.`Protocol` {
-        public var work: Swift.String
-        public var slice: Swift.Int
-        public var slices: Swift.Int
-        public var only: [Swift.String]
+    package struct Settings: Sendable, Command::Command.`Protocol` {
+        package var work: Swift.String
+        package var slice: Swift.Int
+        package var slices: Swift.Int
+        package var only: [Swift.String]
 
-        public init(work: Swift.String = "work", slice: Swift.Int = 0, slices: Swift.Int = 1, only: [Swift.String] = []) {
+        package init(work: Swift.String = "work", slice: Swift.Int = 0, slices: Swift.Int = 1, only: [Swift.String] = []) {
             self.work = work
             self.slice = slice
             self.slices = slices
@@ -26,7 +26,7 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep.Settings {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "settings",
             abstract: "Read back from GitHub whether main and the tags are protected and private vulnerability reporting and secret scanning are on.",
@@ -44,7 +44,7 @@ extension Rule.Application.Sweep.Settings {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.slice, name: .long(.literal("slice")), placeholder: "number", help: .init(abstract: "The slice to read, counted from 0 (default: 0)."))
@@ -58,7 +58,7 @@ extension Rule.Application.Sweep.Settings {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             try await read()
         } catch {

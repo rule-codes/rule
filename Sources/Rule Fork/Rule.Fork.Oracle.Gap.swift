@@ -1,17 +1,17 @@
-public import JSON
-public import Rule
+package import JSON
+package import Rule
 
 extension Rule.Fork.Oracle {
-    public struct Gap: Swift.Sendable, Swift.Hashable {
-        public var kind: Kind
-        public var file: Swift.String
-        public var line: Swift.Int
-        public var column: Swift.Int
-        public var symbol: Swift.String
-        public var message: Swift.String
-        public var round: Swift.Int
+    package struct Gap: Swift.Sendable, Swift.Hashable {
+        package var kind: Kind
+        package var file: Swift.String
+        package var line: Swift.Int
+        package var column: Swift.Int
+        package var symbol: Swift.String
+        package var message: Swift.String
+        package var round: Swift.Int
 
-        public init(
+        package init(
             kind: Kind,
             file: Swift.String = "",
             line: Swift.Int = 0,
@@ -32,7 +32,7 @@ extension Rule.Fork.Oracle {
 }
 
 extension Rule.Fork.Oracle.Gap {
-    public func json(of subject: Rule.Fork.Oracle.Subject, in review: Rule.Fork.Review<Self> = .init()) -> JSON {
+    package func json(of subject: Rule.Fork.Oracle.Subject, in review: Rule.Fork.Review<Self> = .init()) -> JSON {
         .object([
             ("repository", .string(subject.repository)),
             ("revision", .string(subject.revision)),

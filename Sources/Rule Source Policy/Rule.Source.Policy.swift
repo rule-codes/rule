@@ -1,24 +1,24 @@
 import GitHub
-public import Rule
-public import Source_Profile
+package import Rule
+package import Source_Profile
 
 extension Rule.Source {
-    public struct Policy: Sendable {
+    package struct Policy: Sendable {
 
-        public let revision: Swift.String
-        public let requiredEngines: [Rule::Rule.Source.Engine.ID]
-        public let swiftFormat: Document
-        public let swiftFormatRepair: Document
-        public let swiftLint: Document
-        public let swiftLintRules: [Rule::Rule.Source.Check.ID]
-        public let swiftLintRepairRules: [Rule::Rule.Source.Check.ID]
-        public let engines: [Engine]
-        public let bundles: [Bundle]
-        public let externallyStandardizedTargets: [Standard]
-        public let negativeControls: [Control]
-        public let configuration: Configuration
+        package let revision: Swift.String
+        package let requiredEngines: [Rule::Rule.Source.Engine.ID]
+        package let swiftFormat: Document
+        package let swiftFormatRepair: Document
+        package let swiftLint: Document
+        package let swiftLintRules: [Rule::Rule.Source.Check.ID]
+        package let swiftLintRepairRules: [Rule::Rule.Source.Check.ID]
+        package let engines: [Engine]
+        package let bundles: [Bundle]
+        package let externallyStandardizedTargets: [Standard]
+        package let negativeControls: [Control]
+        package let configuration: Configuration
 
-        public init(revision: Swift.String) {
+        package init(revision: Swift.String) {
             self.revision = revision
             self.requiredEngines = [
                 .init("swift-format"),
@@ -205,7 +205,7 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Policy {
-    public func engine(
+    package func engine(
         _ id: Rule::Rule.Source.Engine.ID,
         on platform: Platform
     ) -> Engine? {
@@ -223,11 +223,11 @@ extension Rule.Source.Policy {
         "force_try",
     ]
 
-    public static let followedRules: [Swift.String: Swift.String] = [
+    package static let followedRules: [Swift.String: Swift.String] = [
         "no_xctest_import": "xctest import"
     ]
 
-    public func reports(
+    package func reports(
         warning identifier: Swift.String,
         // swift-linter:disable:next raw concept
         // REASON: a finding's filePath or fileID as the engine reported it, absolute, relative or a file ID, only classified by prefix against root: File.Path misdescribes a file ID and adds a parse that can fail.
@@ -242,9 +242,9 @@ extension Rule.Source.Policy {
 }
 
 extension Rule.Source.Policy {
-    public static let current = Self(revision: "source-enforcement-v3")
+    package static let current = Self(revision: "source-enforcement-v3")
 
-    public func linter(
+    package func linter(
         bundle: Rule.Source.Bundle,
         rules: [Rule::Rule.Source.Check.ID]
     ) -> Document {
@@ -294,7 +294,7 @@ extension Rule.Source.Policy {
         )
     }
 
-    public func profile(
+    package func profile(
         swiftFormat formatInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configurationPath: Swift.String),
         swiftLint lintInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configurationPath: Swift.String),
         linter linterInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configurationPath: Swift.String),

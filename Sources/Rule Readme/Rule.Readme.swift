@@ -1,13 +1,13 @@
-public import Rule
+package import Rule
 
 extension Rule {
-    public enum Readme {}
+    package enum Readme {}
 }
 
 extension Rule.Readme {
-    public static let listed: Swift.Set<Swift.String> = ["struct", "enum", "class", "actor", "protocol", "typealias", "macro"]
+    package static let listed: Swift.Set<Swift.String> = ["struct", "enum", "class", "actor", "protocol", "typealias", "macro"]
 
-    public static func render(
+    package static func render(
         repository: Swift.String,
         row: Rule.Inventory.Row?,
         manifest: Manifest,
@@ -57,7 +57,7 @@ extension Rule.Readme {
 }
 
 extension Rule.Readme {
-    public static func code(_ text: Swift.String) -> Swift.String {
+    package static func code(_ text: Swift.String) -> Swift.String {
         var longest = 0
         var run = 0
         for character in text {
@@ -71,7 +71,7 @@ extension Rule.Readme {
 }
 
 extension Rule.Readme {
-    public static func findings(
+    package static func findings(
         existing: Swift.String?,
         generated: Swift.String,
         interface: Interface?,
@@ -86,18 +86,18 @@ extension Rule.Readme {
         return findings
     }
 
-    public static func unstated(in existing: Swift.String?, laws: Laws) -> [Swift.String] {
+    package static func unstated(in existing: Swift.String?, laws: Laws) -> [Swift.String] {
         let named = Swift.Set(laws.functions.map { code($0.name) })
         return bullets(in: existing ?? "").filter { bullet in
             !named.contains(bullet) && !laws.statements.contains { states($0, bullet) != nil }
         }
     }
 
-    public static func state(of findings: [Finding], measured: Swift.Bool) -> Swift.String {
+    package static func state(of findings: [Finding], measured: Swift.Bool) -> Swift.String {
         findings.isEmpty ? (measured ? "green" : "not measured") : "red"
     }
 
-    public static func bullets(in text: Swift.String) -> [Swift.String] {
+    package static func bullets(in text: Swift.String) -> [Swift.String] {
         var bullets: [Swift.String] = []
         var inside = false
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
@@ -115,7 +115,7 @@ extension Rule.Readme {
         return bullets
     }
 
-    public static func states(_ statement: Swift.String, _ bullet: Swift.String) -> Match? {
+    package static func states(_ statement: Swift.String, _ bullet: Swift.String) -> Match? {
         let said = words(statement)
         let written = words(bullet)
         guard !said.isEmpty else { return nil }

@@ -1,7 +1,7 @@
-public import Rule
+internal import Rule
 
 extension Rule.Counted {
-    public enum Standard {}
+    package enum Standard {}
 }
 
 extension Rule.Counted.Standard {
@@ -122,7 +122,7 @@ extension Rule.Counted.Standard {
         "Cardinal": "1", "Ordinal": "1", "Rational": "1", "ASCII.Code": "65", "Byte": "T(bitPattern: 1)",
     ]
 
-    public static func atom(_ type: Swift.String) -> Swift.String? {
+    package static func atom(_ type: Swift.String) -> Swift.String? {
         let plain = Rule.Counted.unqualified(type)
         if let expression = atoms[plain] { return expression.replacing("T(", with: "\(type)(") }
         let open = plain.firstIndex(of: "<") ?? plain.endIndex

@@ -1,7 +1,7 @@
-public import Rule
+internal import Rule
 
 extension Rule.Composition {
-    public enum Deprecations: Swift.Sendable {
+    package enum Deprecations: Swift.Sendable {
         case stated
         case warnings
     }

@@ -1,15 +1,15 @@
-public import GitHub
-public import JSON
-public import Rule
+package import GitHub
+package import JSON
+internal import Rule
 
 extension Rule.Sweep {
-    public struct Settings: Swift.Sendable, Swift.Equatable {
-        public var main: Swift.Bool
-        public var tags: Swift.Bool
-        public var reporting: Swift.Bool
-        public var scanning: Swift.Bool
+    package struct Settings: Swift.Sendable, Swift.Equatable {
+        package var main: Swift.Bool
+        package var tags: Swift.Bool
+        package var reporting: Swift.Bool
+        package var scanning: Swift.Bool
 
-        public init(main: Swift.Bool, tags: Swift.Bool, reporting: Swift.Bool, scanning: Swift.Bool) {
+        package init(main: Swift.Bool, tags: Swift.Bool, reporting: Swift.Bool, scanning: Swift.Bool) {
             self.main = main
             self.tags = tags
             self.reporting = reporting
@@ -19,7 +19,7 @@ extension Rule.Sweep {
 }
 
 extension Rule.Sweep.Settings {
-    public init(
+    package init(
         rules: [GitHub.Ruleset.Rule],
         rulesets: [GitHub.Ruleset],
         reporting: GitHub.Repository.Reporting,
@@ -34,7 +34,7 @@ extension Rule.Sweep.Settings {
         )
     }
 
-    public var missing: [Swift.String] {
+    package var missing: [Swift.String] {
         var missing: [Swift.String] = []
         if !main { missing.append("main is not protected") }
         if !tags { missing.append("tags are not protected") }
@@ -43,7 +43,7 @@ extension Rule.Sweep.Settings {
         return missing
     }
 
-    public func line(name: Swift.String, sha: Swift.String) -> JSON {
+    package func line(name: Swift.String, sha: Swift.String) -> JSON {
         let missing = self.missing
         return .object([
             ("name", .string(name)), ("sha", .string(sha)), ("state", .string(missing.isEmpty ? "green" : "red")),
@@ -52,7 +52,7 @@ extension Rule.Sweep.Settings {
         ])
     }
 
-    public static func slice(_ names: [Swift.String], number slice: Swift.Int, of slices: Swift.Int) -> [Swift.String] {
+    package static func slice(_ names: [Swift.String], number slice: Swift.Int, of slices: Swift.Int) -> [Swift.String] {
         guard slices > 1 else { return names.sorted() }
         let start = ((slice % slices) + slices) % slices
         return names.sorted().enumerated().filter { $0.offset % slices == start }.map(\.element)

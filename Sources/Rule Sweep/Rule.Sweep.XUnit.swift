@@ -1,14 +1,14 @@
-public import Rule
+package import Rule
 
 extension Rule.Sweep {
-    public struct XUnit: Swift.Sendable, Swift.Equatable {
-        public var modules: [Swift.String: Module]
+    package struct XUnit: Swift.Sendable, Swift.Equatable {
+        package var modules: [Swift.String: Module]
 
-        public init(modules: [Swift.String: Module] = [:]) {
+        package init(modules: [Swift.String: Module] = [:]) {
             self.modules = modules
         }
 
-        public init(reports: [Swift.String]) {
+        package init(reports: [Swift.String]) {
             var modules: [Swift.String: Module] = [:]
             for report in reports {
                 var current: Swift.String?

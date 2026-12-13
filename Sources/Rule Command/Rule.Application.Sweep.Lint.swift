@@ -1,21 +1,21 @@
-public import Command
+package import Command
 import Console
 import File_System
 import JSON
 import Package_Manager
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
-    public struct Lint: Sendable, Command::Command.`Protocol` {
-        public var shard: Swift.Int
-        public var work: Swift.String
-        public var rule: Swift.String
-        public var inventory: Swift.String
+    package struct Lint: Sendable, Command::Command.`Protocol` {
+        package var shard: Swift.Int
+        package var work: Swift.String
+        package var rule: Swift.String
+        package var inventory: Swift.String
 
-        public init(shard: Swift.Int = 1, work: Swift.String = "work", rule: Swift.String = "", inventory: Swift.String = "") {
+        package init(shard: Swift.Int = 1, work: Swift.String = "work", rule: Swift.String = "", inventory: Swift.String = "") {
             self.shard = shard
             self.work = work
             self.rule = rule
@@ -25,7 +25,7 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep.Lint {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "lint",
             abstract: "Lint the repositories of one shard at the sweep's heads.",
@@ -43,7 +43,7 @@ extension Rule.Application.Sweep.Lint {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.rule, name: .long(.literal("rule")), placeholder: "file", help: .init(abstract: "The rule program the checks run as (default: this program)."))
@@ -52,7 +52,7 @@ extension Rule.Application.Sweep.Lint {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             try await lint()
         } catch {

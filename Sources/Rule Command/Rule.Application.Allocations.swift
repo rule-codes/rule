@@ -1,22 +1,22 @@
-public import Command
+package import Command
 import Console
 import File_System
 import JSON
 import Object_Code
 import Process
-public import Rule
+package import Rule
 import Rule_Counted
 
 extension Rule.Application {
-    public struct Allocations: Sendable, Command::Command.`Protocol` {
-        public var build: Swift.String
-        public var lines: Swift.Bool
-        public var all: Swift.Bool
-        public var check: Swift.Bool
-        public var count: Swift.Bool
-        public var json: Swift.Bool
+    package struct Allocations: Sendable, Command::Command.`Protocol` {
+        package var build: Swift.String
+        package var lines: Swift.Bool
+        package var all: Swift.Bool
+        package var check: Swift.Bool
+        package var count: Swift.Bool
+        package var json: Swift.Bool
 
-        public init(
+        package init(
             build: Swift.String = ".build",
             lines: Swift.Bool = false,
             all: Swift.Bool = false,
@@ -35,7 +35,7 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Allocations {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "allocations",
             abstract: "Say which Swift functions of a release build can reach a heap allocation.",
@@ -59,7 +59,7 @@ extension Rule.Application.Allocations {
                 reads the public declarations of each library target and writes, for each one it can call, a \
                 counted test into a scratch package under <build>/allocations. Values are built from literals, \
                 the standard library's types (strings, numbers, Bool, Void, optionals, arrays, sets, \
-                dictionaries, ranges, Result), cases, static properties and public initializers; a generic \
+                dictionaries, ranges, Result), cases, static properties and package initializers; a generic \
                 parameter is given a standard type that meets its requirements, and a parameter that takes a \
                 function gets a closure that captures nothing. Hand-written counted calls under \
                 Tests/Allocations/<target>, which the package's manifest does not name, are compiled into that \
@@ -89,7 +89,7 @@ extension Rule.Application.Allocations {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.build,
@@ -125,7 +125,7 @@ extension Rule.Application.Allocations {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             if count {

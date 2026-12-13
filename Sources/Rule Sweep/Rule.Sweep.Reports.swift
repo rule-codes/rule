@@ -1,12 +1,12 @@
-public import JSON
-public import Rule
+package import JSON
+internal import Rule
 
 extension Rule.Sweep {
-    public enum Reports {}
+    package enum Reports {}
 }
 
 extension Rule.Sweep.Reports {
-    public static func interface(name: Swift.String, sha: Swift.String, status: Swift.Int, error: Swift.String) -> JSON {
+    package static func interface(name: Swift.String, sha: Swift.String, status: Swift.Int, error: Swift.String) -> JSON {
         let said = last(error)
         guard status == 0 else {
             let why = said.isEmpty ? "census interface ended with \(status)" : said
@@ -15,7 +15,7 @@ extension Rule.Sweep.Reports {
         return line(name: name, sha: sha, state: "green", detail: said.isEmpty ? "the interface is read" : said)
     }
 
-    public static func coverage(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String, error: Swift.String) -> JSON {
+    package static func coverage(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String, error: Swift.String) -> JSON {
         guard let package = package(in: output, status: status) else {
             return line(name: name, sha: sha, state: "notrun", detail: why(error, "rule codes coverage --json", status))
         }
@@ -31,7 +31,7 @@ extension Rule.Sweep.Reports {
         return line(name: name, sha: sha, state: state, detail: detail)
     }
 
-    public static func conformances(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String, error: Swift.String) -> JSON {
+    package static func conformances(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String, error: Swift.String) -> JSON {
         guard let package = package(in: output, status: status) else {
             return line(name: name, sha: sha, state: "notrun", detail: why(error, "rule codes conformances --json", status))
         }
@@ -47,7 +47,7 @@ extension Rule.Sweep.Reports {
         return line(name: name, sha: sha, state: state, detail: detail)
     }
 
-    public static func notrun(name: Swift.String, sha: Swift.String, detail: Swift.String) -> JSON {
+    package static func notrun(name: Swift.String, sha: Swift.String, detail: Swift.String) -> JSON {
         line(name: name, sha: sha, state: "notrun", detail: detail)
     }
 

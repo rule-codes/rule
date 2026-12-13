@@ -1,21 +1,21 @@
 internal import GitHub
-public import Lint
-public import Linter
+package import Lint
+package import Linter
 internal import Linter_Product_Rules
 internal import Linter_Rule_Rules
-public import Rule
-public import Rule_Source_Policy
-public import Source_Measurement
+package import Rule
+package import Rule_Source_Policy
+package import Source_Measurement
 
 extension Rule::Rule.Source.Bundle {
-    public var configurations: [Lint.Rule.Configuration] {
+    package var configurations: [Lint.Rule.Configuration] {
         switch self {
         case .rule: Lint.Rule.Bundle.rule
         case .product: Lint.Rule.Bundle.product
         }
     }
 
-    public static func bundles(
+    package static func bundles(
         environment: [Swift.String: Swift.String]
     ) -> [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]] {
         let standing = Rule::Rule.Repository.Standing(environment: { environment[$0] })
@@ -31,7 +31,7 @@ extension Rule::Rule.Source.Bundle {
         ]
     }
 
-    public var rules: [Rule::Rule.Source.Check.ID] {
+    package var rules: [Rule::Rule.Source.Check.ID] {
         configurations.map(\.rule.id.underlying).sorted().map {
             .init(engine: .init("swift-linter"), token: $0)
         }

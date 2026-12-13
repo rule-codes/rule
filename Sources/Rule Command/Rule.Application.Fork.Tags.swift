@@ -1,15 +1,15 @@
-public import Command
+package import Command
 import Process
-public import Rule
+package import Rule
 import Rule_Fork
 
 extension Rule.Application.Fork {
     // UNFROZEN: the command will gain options.
-    public struct Tags: Sendable, Command::Command.`Protocol` {
-        public var fork: Swift.String
-        public var inventory: Swift.String
+    package struct Tags: Sendable, Command::Command.`Protocol` {
+        package var fork: Swift.String
+        package var inventory: Swift.String
 
-        public init(fork: Swift.String = "", inventory: Swift.String = "") {
+        package init(fork: Swift.String = "", inventory: Swift.String = "") {
             self.fork = fork
             self.inventory = inventory
         }
@@ -17,7 +17,7 @@ extension Rule.Application.Fork {
 }
 
 extension Rule.Application.Fork.Tags {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "tags",
             abstract: "Print each tag of a fork whose commit is in its upstream's history.",
@@ -32,7 +32,7 @@ extension Rule.Application.Fork.Tags {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.inventory,
@@ -49,7 +49,7 @@ extension Rule.Application.Fork.Tags {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let row = try await Rule.Inventory.obtain(self.inventory)[self.fork]
         guard let row, row.kind == "fork", let upstream = row.upstream else {
             throw .configuration("rule.codes' inventory states no fork \(self.fork) with an upstream")

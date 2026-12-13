@@ -1,11 +1,11 @@
-public import Rule
+internal import Rule
 
 extension Rule.Readme.Laws {
-    public struct Function: Sendable, Hashable {
-        public let name: Swift.String
-        public let types: Swift.Set<Swift.String>
+    package struct Function: Sendable, Hashable {
+        package let name: Swift.String
+        package let types: Swift.Set<Swift.String>
 
-        public init(name: Swift.String, types: Swift.Set<Swift.String>) {
+        package init(name: Swift.String, types: Swift.Set<Swift.String>) {
             self.name = name
             self.types = types
         }

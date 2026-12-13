@@ -1,19 +1,19 @@
 import Byte
 import FIPS_180_4
 import File_System
-public import Rule
-public import Rule_Source_Policy
+package import Rule
+package import Rule_Source_Policy
 internal import Rule_Source_Profile
 import Rule_Source_Workspace
 import Source_Execution
 import Source_Linter
-public import Source_Measurement
+package import Source_Measurement
 internal import Source_Profile
 import Source_Repair
 import Thread
 
 extension Rule.Source.Application {
-    public func unlist(
+    package func unlist(
         // swift-linter:disable:next raw concept
         // REASON: paths inside the repository as Git lists them, handed to Git as they are; looked at Path and File.Path, which add a parse that can fail.
         _ paths: [Swift.String],
@@ -32,7 +32,7 @@ extension Rule.Source.Application {
         }
     }
 
-    public func mend(
+    package func mend(
         subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
         // swift-linter:disable:next raw concept

@@ -1,12 +1,12 @@
 extension Rule.Source.Repair.Transaction {
-    public struct Member: Sendable {
-        public let plan: Rule::Rule.Source.Repair.Plan
-        public let subject: Rule::Rule.Source.Subject.Binding
-        public let profile: Rule::Rule.Source.Profile.Digest
-        public let sources: Rule::Rule.Source.Files.Digest
-        public let files: Rule::Rule.Source.Repair.Disk
+    package struct Member: Sendable {
+        package let plan: Rule::Rule.Source.Repair.Plan
+        package let subject: Rule::Rule.Source.Subject.Binding
+        package let profile: Rule::Rule.Source.Profile.Digest
+        package let sources: Rule::Rule.Source.Files.Digest
+        package let files: Rule::Rule.Source.Repair.Disk
 
-        public init(
+        package init(
             plan: Rule::Rule.Source.Repair.Plan,
             subject: Rule::Rule.Source.Subject.Binding,
             profile: Rule::Rule.Source.Profile.Digest,

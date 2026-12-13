@@ -1,19 +1,19 @@
-public import Command
+package import Command
 import Console
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 
 extension Rule.Application.Sweep {
-    public struct Plan: Sendable, Command::Command.`Protocol` {
-        public var graph: Swift.String
-        public var budget: Swift.Int
-        public var platform: Swift.String
-        public var only: [Swift.String]
-        public var ids: Swift.Bool = false
+    package struct Plan: Sendable, Command::Command.`Protocol` {
+        package var graph: Swift.String
+        package var budget: Swift.Int
+        package var platform: Swift.String
+        package var only: [Swift.String]
+        package var ids: Swift.Bool = false
 
-        public init(graph: Swift.String = "work/graph.json", budget: Swift.Int = 16000, platform: Swift.String = "linux", only: [Swift.String] = []) {
+        package init(graph: Swift.String = "work/graph.json", budget: Swift.Int = 16000, platform: Swift.String = "linux", only: [Swift.String] = []) {
             self.graph = graph
             self.budget = budget
             self.platform = platform
@@ -23,7 +23,7 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep.Plan {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "plan",
             abstract: "Print the parts of a sweep as JSON.",
@@ -36,7 +36,7 @@ extension Rule.Application.Sweep.Plan {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.graph,
@@ -70,7 +70,7 @@ extension Rule.Application.Sweep.Plan {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             let plan = Rule::Rule.Composition.Plan(
                 nodes: try Rule.Application.Sweep.graph(graph),

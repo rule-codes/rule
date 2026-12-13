@@ -1,8 +1,8 @@
 extension Rule.Source.Engine {
-    public struct ID: Hashable, Sendable {
-        public let token: Swift.String
+    package struct ID: Hashable, Sendable {
+        package let token: Swift.String
 
-        public init(_ token: Swift.String) {
+        package init(_ token: Swift.String) {
             self.token = token
         }
     }
@@ -10,5 +10,5 @@ extension Rule.Source.Engine {
 
 extension Rule.Source.Engine.ID: JSON.Coded {
 
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }

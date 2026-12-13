@@ -1,15 +1,15 @@
-public import File_System
-public import Package_Manager
-public import Rule
+package import File_System
+package import Package_Manager
+package import Rule
 
 extension Rule {
-    public struct Composition: Swift.Sendable {
-        public let members: [Member]
-        public let traits: Traits
-        public let deprecations: Deprecations
-        public let departures: [Departure]
+    package struct Composition: Swift.Sendable {
+        package let members: [Member]
+        package let traits: Traits
+        package let deprecations: Deprecations
+        package let departures: [Departure]
 
-        public init(_ members: [Member], traits: Traits = .declared, deprecations: Deprecations = .stated) throws(Rule.Error) {
+        package init(_ members: [Member], traits: Traits = .declared, deprecations: Deprecations = .stated) throws(Rule.Error) {
             var ordered = members.sorted { "\($0.name)" < "\($1.name)" }
             for index in ordered.indices.dropFirst() where ordered[index - 1].name == ordered[index].name {
                 throw .configuration(
@@ -46,19 +46,19 @@ extension Rule {
 }
 
 extension Rule.Composition {
-    public static let mark = "// Written by `rule codes compose`. Do not edit: the next run writes it again."
+    package static let mark = "// Written by `rule codes compose`. Do not edit: the next run writes it again."
 
-    public static let packages = "packages"
+    package static let packages = "packages"
 
-    public static let testable = ".compose"
+    package static let testable = ".compose"
 
-    public static let sources = "Composed Sources"
+    package static let sources = "Composed Sources"
 
-    public static let libraries = "Composed Libraries"
+    package static let libraries = "Composed Libraries"
 }
 
 extension Rule.Composition {
-    public func manifest(name: Package.Name) -> Swift.String {
+    package func manifest(name: Package.Name) -> Swift.String {
         var text = """
             // swift-tools-version: \(tools)
             \(Self.mark)
@@ -117,11 +117,11 @@ extension Rule.Composition {
         return text
     }
 
-    public var tools: Version.Tools {
+    package var tools: Version.Tools {
         members.map(\.manifest.toolsVersion).max() ?? .init(major: 6, minor: 0)
     }
 
-    public var platforms: [Package.Platform.Deployment] {
+    package var platforms: [Package.Platform.Deployment] {
         var highest: [Package.Platform: Version.Tools] = [:]
         for member in members {
             for stated in member.manifest.platforms ?? [] {
@@ -153,7 +153,7 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition {
-    public func renamed(in member: Member) -> [Package.Target.Name] {
+    package func renamed(in member: Member) -> [Package.Target.Name] {
         var others: Swift.Set<Package.Target.Name> = []
         for other in members where other.name != member.name {
             others.formUnion(other.manifest.targets.map(\.name))
@@ -161,7 +161,7 @@ extension Rule.Composition {
         return member.tests.map(\.name).filter(others.contains).sorted { "\($0)" < "\($1)" }
     }
 
-    public func modules(of member: Member) -> [Swift.String] {
+    package func modules(of member: Member) -> [Swift.String] {
         let renamed = Swift.Set(renamed(in: member))
         return member.tests.map { test in
             Member.module(of: renamed.contains(test.name) ? .init(_unchecked: "\(member.name) \(test.name)") : test.name)
@@ -169,7 +169,7 @@ extension Rule.Composition {
         .sorted()
     }
 
-    public func cases(of member: Member) throws(Rule.Error) -> [(module: Swift.String, cases: [Case])] {
+    package func cases(of member: Member) throws(Rule.Error) -> [(module: Swift.String, cases: [Case])] {
         let renamed = Swift.Set(renamed(in: member))
         var found: [(module: Swift.String, cases: [Case])] = []
         for test in member.tests {
@@ -192,7 +192,7 @@ extension Rule.Composition {
         return found.sorted { $0.module < $1.module }
     }
 
-    public func addition(to member: Member) -> Swift.String {
+    package func addition(to member: Member) -> Swift.String {
         let traits = member.manifest.toolsVersion >= .init(major: 6, minor: 1)
         let names = members.map { Self.literal("\($0.name)") }.joined(separator: ", ")
         let omitted = member.omitted.map { Self.literal("\($0.name)") }.joined(separator: ", ")
@@ -325,7 +325,7 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition {
-    public func write(into directory: File.Directory) throws(Rule.Error) {
+    package func write(into directory: File.Directory) throws(Rule.Error) {
         let root = "\(directory.path)"
         let name = Swift.String(root.split(separator: "/").last ?? "")
         guard !name.isEmpty else {
@@ -413,7 +413,7 @@ extension Rule.Composition {
         }
     }
 
-    public static func link(at link: Swift.String, to target: Swift.String) throws(Rule.Error) {
+    package static func link(at link: Swift.String, to target: Swift.String) throws(Rule.Error) {
         let from = try path(link)
         let destination = try path(target)
         do throws(File.System.Link.Symbolic.Error) {
@@ -432,7 +432,7 @@ extension Rule.Composition {
         }
     }
 
-    public static func text(at path: File.Path) throws(Rule.Error) -> Swift.String {
+    package static func text(at path: File.Path) throws(Rule.Error) -> Swift.String {
         do throws(Either<File.System.Read.Full.Error, Never>) {
             return try File(path).read.full { bytes in
                 var storage = [Byte]()
@@ -478,7 +478,7 @@ extension Rule.Composition {
 extension Rule.Composition {
     static let framework = "XCTest"
 
-    public static func suite(of member: Package.Name, cases: [(module: Swift.String, cases: [Case])]) -> Swift.String {
+    package static func suite(of member: Package.Name, cases: [(module: Swift.String, cases: [Case])]) -> Swift.String {
         var text = "\(mark)\n// The tests of \(member) are in the products this target depends on.\n"
         let found = cases.filter { !$0.cases.isEmpty }
         guard !found.isEmpty else { return text }

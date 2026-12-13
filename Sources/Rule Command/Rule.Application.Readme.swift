@@ -1,25 +1,25 @@
-public import Command
+package import Command
 import Compiler
 import Compiler_Symbol_Graph
 import Console
 import File_System
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Counted
 import Rule_Readme
 
 extension Rule.Application {
-    public struct Readme: Sendable, Command::Command.`Protocol` {
-        public var repository: Swift.String
-        public var inventory: Swift.String
-        public var interface: Swift.String
-        public var local: Swift.Bool
-        public var check: Swift.Bool
-        public var write: Swift.Bool
-        public var json: Swift.Bool
+    package struct Readme: Sendable, Command::Command.`Protocol` {
+        package var repository: Swift.String
+        package var inventory: Swift.String
+        package var interface: Swift.String
+        package var local: Swift.Bool
+        package var check: Swift.Bool
+        package var write: Swift.Bool
+        package var json: Swift.Bool
 
-        public init(
+        package init(
             repository: Swift.String = "",
             inventory: Swift.String = "",
             interface: Swift.String = "",
@@ -40,7 +40,7 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Readme {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "readme",
             abstract: "Print or write the package's generated README, or check README.md against it.",
@@ -50,8 +50,8 @@ extension Rule.Application.Readme {
                 protocols of the public interface rule.codes records for the repository, the operations of each \
                 @Interface its targets declare (by name, and by HTTP method and path where the operation has a \
                 route), and the law functions \
-                of its Test Support targets, in the directories Package.swift gives them: their public functions \
-                whose result names Violation, and the public static functions returning Bool in a type named \
+                of its Test Support targets, in the directories Package.swift gives them: their package functions \
+                whose result names Violation, and the package static functions returning Bool in a type named \
                 Laws. A Bool law states its name and argument labels as words. A bullet of README.md's Laws \
                 section that no law function states stays in the generated Laws section, after the law \
                 functions, until a law function states it. --write writes the generated README to README.md, \
@@ -75,7 +75,7 @@ extension Rule.Application.Readme {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.repository,
@@ -120,7 +120,7 @@ extension Rule.Application.Readme {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             code = try await outcome()

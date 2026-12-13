@@ -2,19 +2,19 @@ internal import JSON_Macros
 
 extension Rule.Source.Profile {
     @Coded
-    public struct Engine: Equatable, Sendable {
-        public let id: Rule::Rule.Source.Engine.ID
-        public let executable: Swift.String
-        public let tool: Digest
-        public let configuration: Digest
+    package struct Engine: Equatable, Sendable {
+        package let id: Rule::Rule.Source.Engine.ID
+        package let executable: Swift.String
+        package let tool: Digest
+        package let configuration: Digest
         // swift-linter:disable:next raw concept
         // REASON: a field of the serialized source profile, written into its JSON and handed to the engine as an argument; the profile's digest covers the text as written; looked at File.Path.
-        public let configurationPath: Swift.String
-        public let environment: [Swift.String: Swift.String]
-        public let artifactKinds: [Rule::Rule.Source.Artifact.Kind]
-        public let rules: [Rule::Rule.Source.Check.ID]
+        package let configurationPath: Swift.String
+        package let environment: [Swift.String: Swift.String]
+        package let artifactKinds: [Rule::Rule.Source.Artifact.Kind]
+        package let rules: [Rule::Rule.Source.Check.ID]
 
-        public init(
+        package init(
             id: Rule::Rule.Source.Engine.ID,
             executable: Swift.String,
             tool: Digest,

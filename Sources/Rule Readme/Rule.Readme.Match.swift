@@ -1,7 +1,7 @@
-public import Rule
+internal import Rule
 
 extension Rule.Readme {
-    public enum Match: Sendable, Hashable {
+    package enum Match: Sendable, Hashable {
         case strict
         case loose
     }

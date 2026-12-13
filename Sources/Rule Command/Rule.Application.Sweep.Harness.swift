@@ -1,21 +1,21 @@
-public import Command
+package import Command
 import Console
 import Process
-public import Rule
+package import Rule
 
 extension Rule.Application.Sweep {
-    public struct Harness: Sendable, Command::Command.`Protocol` {
-        public var part: Swift.String
-        public var tool: Swift.String
-        public var work: Swift.String
-        public var rule: Swift.String
-        public var platform: Swift.String
-        public var configuration: Swift.String
-        public var untested: [Swift.String]
-        public var untraited: [Swift.String]
-        public var defaults: Swift.Bool
+    package struct Harness: Sendable, Command::Command.`Protocol` {
+        package var part: Swift.String
+        package var tool: Swift.String
+        package var work: Swift.String
+        package var rule: Swift.String
+        package var platform: Swift.String
+        package var configuration: Swift.String
+        package var untested: [Swift.String]
+        package var untraited: [Swift.String]
+        package var defaults: Swift.Bool
 
-        public init(
+        package init(
             part: Swift.String = "",
             tool: Swift.String = "fix",
             work: Swift.String = "work",
@@ -40,7 +40,7 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep.Harness {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "harness",
             abstract: "Change the repositories one part of a sweep tests with a tool, and keep each change only when it is proven.",
@@ -64,7 +64,7 @@ extension Rule.Application.Sweep.Harness {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(\.tool, name: .long(.literal("tool")), placeholder: "fix|uses|rename|retire", help: .init(abstract: "The tool that changes each repository (default: fix)."))
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
@@ -88,7 +88,7 @@ extension Rule.Application.Sweep.Harness {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             guard ["fix", "uses", "rename", "retire"].contains(tool) else {
                 throw .configuration("--tool is fix, uses, rename or retire, not \(tool)")

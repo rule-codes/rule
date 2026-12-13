@@ -1,7 +1,7 @@
 import File_System
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Sweep
 

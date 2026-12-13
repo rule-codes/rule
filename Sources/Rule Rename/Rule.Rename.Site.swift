@@ -1,19 +1,19 @@
-public import Cardinal
-public import File_System
-public import Rule
+package import Cardinal
+package import File_System
+package import Rule
 import Standard_Library_Extensions
-public import Text
+package import Text
 
 extension Rule.Rename {
-    public struct Site: Sendable, Hashable {
-        public let path: File.Path
-        public let line: Text.Line.Number
-        public let column: Text.Line.Column
-        public let old: Swift.String
-        public let new: Swift.String
-        public let rewrite: Swift.Bool
+    package struct Site: Sendable, Hashable {
+        package let path: File.Path
+        package let line: Text.Line.Number
+        package let column: Text.Line.Column
+        package let old: Swift.String
+        package let new: Swift.String
+        package let rewrite: Swift.Bool
 
-        public init(
+        package init(
             path: File.Path,
             line: Text.Line.Number,
             column: Text.Line.Column,
@@ -32,7 +32,7 @@ extension Rule.Rename {
 }
 
 extension Rule.Rename.Site {
-    public static func all(in output: Swift.String) -> [Self] {
+    package static func all(in output: Swift.String) -> [Rule.Rename.Site] {
         var seen: Swift.Set<Self> = []
         var sites: [Self] = []
         for line in output.split(separator: "\n", omittingEmptySubsequences: true) {

@@ -1,6 +1,6 @@
 extension Rule.Source.Repair.Operation: JSON.Coded {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("kind", JSON.String()),
             JSON.Member("path", JSON.Optional(JSON.String(), nulls: .omitted), absent: .some(nil)),
             JSON.Member("from", JSON.Optional(JSON.String(), nulls: .omitted), absent: .some(nil)),
@@ -18,16 +18,16 @@ extension Rule.Source.Repair.Operation: JSON.Coded {
             )
         )
 
-        public init() {}
+        package init() {}
     }
 
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }
 
 extension Rule.Source.Repair.Operation.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Repair.Operation {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Repair.Operation {
         let (kind, path, from, to, expected, replacement, contents) = try object.parse(&input)
         switch (kind, path, from, to, expected, replacement, contents) {
         case ("rewrite", let path?, nil, nil, let expected?, let replacement?, nil):
@@ -47,7 +47,7 @@ extension Rule.Source.Repair.Operation.Coder {
         }
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule::Rule.Source.Repair.Operation,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

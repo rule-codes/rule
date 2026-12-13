@@ -1,8 +1,8 @@
-public import GitHub
-public import Rule
+package import GitHub
+package import Rule
 
 extension Rule.CI.Canon.Gitignore {
-    public enum Class: String, CaseIterable, Sendable, Equatable {
+    package enum Class: String, CaseIterable, Sendable, Equatable {
         case package
 
         case scaffold
@@ -20,9 +20,9 @@ extension Rule.CI.Canon.Gitignore.Class {
     // REASON: a path inside the control-plane checkout, interpolated from the class name; its one caller parses it with File.Path and treats failure as no canon; looked at File.Path.
     internal var canonPath: String { "canon/gitignore-\(rawValue).txt" }
 
-    public static let assignments: [GitHub::GitHub.Repository.Slug: Self] = [:]
+    package static let assignments: [GitHub::GitHub.Repository.Slug: Self] = [:]
 
-    public static func of(repository: GitHub::GitHub.Repository.Slug, manifest: String?) -> Self {
+    package static func of(repository: GitHub::GitHub.Repository.Slug, manifest: String?) -> Rule.CI.Canon.Gitignore.Class {
         if let assigned = assignments[repository] { return assigned }
         if ["rule-codes/.github", "rule-codes/rule"].contains(repository.description) { return .rule }
         guard let manifest else { return .scaffold }

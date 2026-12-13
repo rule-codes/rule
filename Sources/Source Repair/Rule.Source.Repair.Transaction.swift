@@ -1,12 +1,12 @@
 extension Rule.Source.Repair {
-    public struct Transaction: Sendable {
-        public init() {}
+    package struct Transaction: Sendable {
+        package init() {}
     }
 }
 
 extension Rule.Source.Repair.Transaction {
 
-    public func apply(_ members: [Member]) -> Result<Void, Rule::Rule.Source.Reason> {
+    package func apply(_ members: [Member]) -> Result<Void, Rule::Rule.Source.Reason> {
         guard !members.isEmpty else {
             return .failure(.init(code: "empty-transaction", detail: "no repair subjects"))
         }

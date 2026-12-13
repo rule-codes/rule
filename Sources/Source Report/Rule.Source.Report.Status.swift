@@ -1,10 +1,10 @@
 extension Rule.Source.Report {
-    public enum Status: Swift.Int32, Sendable {
+    package enum Status: Swift.Int32, Sendable {
         case clean = 0
         case findings = 1
         case unmeasured = 2
 
-        public init(
+        package init(
             _ report: Rule::Rule.Source.Report,
             expected commitment: Rule::Rule.Source.Report.Commitment
         ) {
@@ -28,5 +28,5 @@ extension Rule.Source.Report {
 
 extension Rule.Source.Report.Status {
 
-    public var code: Swift.Int32 { rawValue }
+    package var code: Swift.Int32 { rawValue }
 }

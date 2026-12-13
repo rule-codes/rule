@@ -1,15 +1,15 @@
-public import Rule
+package import Rule
 import Standard_Library_Extensions
 import SwiftParser
 import SwiftSyntax
 
 extension Rule.Rename {
-    public struct Map: Sendable, Hashable {
-        public var products: [Swift.String: Swift.String]
-        public var modules: [Swift.String: Swift.String]
-        public var traits: [Swift.String: [Swift.String: Swift.String]]
+    package struct Map: Sendable, Hashable {
+        package var products: [Swift.String: Swift.String]
+        package var modules: [Swift.String: Swift.String]
+        package var traits: [Swift.String: [Swift.String: Swift.String]]
 
-        public init(
+        package init(
             products: [Swift.String: Swift.String] = [:],
             modules: [Swift.String: Swift.String] = [:],
             traits: [Swift.String: [Swift.String: Swift.String]] = [:]
@@ -22,7 +22,7 @@ extension Rule.Rename {
 }
 
 extension Rule.Rename.Map {
-    public init(parsing text: Swift.String) throws(Rule.Error) {
+    package init(parsing text: Swift.String) throws(Rule.Error) {
         self.init()
         for (index, raw) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             let line = raw.trimmingPrefix(while: \.isWhitespace)
@@ -50,7 +50,7 @@ extension Rule.Rename.Map {
         }
     }
 
-    public func manifest(_ text: Swift.String) -> Swift.String {
+    package func manifest(_ text: Swift.String) -> Swift.String {
         guard !products.isEmpty || !traits.isEmpty else { return text }
         let tree = Parser.parse(source: text)
         var edits: [Rule.Rename.Edit] = []
@@ -104,7 +104,7 @@ extension Rule.Rename.Map {
         return last.lowercased()
     }
 
-    public func source(_ text: Swift.String) -> Swift.String {
+    package func source(_ text: Swift.String) -> Swift.String {
         guard !modules.isEmpty else { return text }
         let tree = Parser.parse(source: text)
         var edits: [Rule.Rename.Edit] = []

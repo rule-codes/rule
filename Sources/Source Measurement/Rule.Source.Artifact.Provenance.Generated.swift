@@ -2,13 +2,13 @@ internal import JSON_Macros
 
 extension Rule.Source.Artifact.Provenance {
     @Coded
-    public struct Generated: Hashable, Sendable {
-        public let owner: Rule::Rule.Source.Artifact.Provenance.Owner
-        public let input: Swift.String
-        public let revision: Swift.String
-        public let digest: Rule::Rule.Source.Artifact.Digest
+    package struct Generated: Hashable, Sendable {
+        package let owner: Rule::Rule.Source.Artifact.Provenance.Owner
+        package let input: Swift.String
+        package let revision: Swift.String
+        package let digest: Rule::Rule.Source.Artifact.Digest
 
-        public init(
+        package init(
             owner: Rule::Rule.Source.Artifact.Provenance.Owner,
             input: Swift.String,
             revision: Swift.String,

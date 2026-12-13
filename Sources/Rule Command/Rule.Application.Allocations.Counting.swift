@@ -1,4 +1,4 @@
-public import Rule
+package import Rule
 import Rule_Counted
 
 extension Rule.Application.Allocations {

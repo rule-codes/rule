@@ -1,5 +1,5 @@
-public import Rule
+package import Rule
 
 extension Rule.CI {
-    public enum Canon {}
+    package enum Canon {}
 }

@@ -1,17 +1,17 @@
-public import JSON
-public import Package_Manager
-public import Rule
+package import JSON
+package import Package_Manager
+package import Rule
 
 extension Rule.Composition {
-    public struct Result: Swift.Sendable, Swift.Equatable {
-        public var name: Package.Name
-        public var sha: Swift.String
-        public var platform: Swift.String
-        public var state: State
-        public var detail: Swift.String
-        public var tests: Swift.Int?
+    package struct Result: Swift.Sendable, Swift.Equatable {
+        package var name: Package.Name
+        package var sha: Swift.String
+        package var platform: Swift.String
+        package var state: State
+        package var detail: Swift.String
+        package var tests: Swift.Int?
 
-        public init(
+        package init(
             name: Package.Name,
             sha: Swift.String,
             platform: Swift.String,
@@ -30,13 +30,13 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition.Result: JSON.Coded {
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }
 
 extension Rule.Composition.Result.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule.Composition.Result {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule.Composition.Result {
         let (name, sha, platform, state, detail, tests) = try object.parse(&input)
         guard let state = Rule.Composition.Result.State(rawValue: state) else {
             throw .typeMismatch(expected: "a state", got: state)
@@ -51,7 +51,7 @@ extension Rule.Composition.Result.Coder {
         )
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule.Composition.Result,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

@@ -1,19 +1,19 @@
 internal import Byte
 internal import FIPS_180_4
 import File_System
-public import Git
-public import GitHub
+package import Git
+package import GitHub
 internal import Package_Manager_Model
-public import Rule
+package import Rule
 internal import Rule_Source_Policy
-public import Source_Measurement
+package import Source_Measurement
 
 extension Rule.Source {
-    public enum Workspace {}
+    package enum Workspace {}
 }
 
 extension Rule.Source.Workspace {
-    public static func repository(remote: Swift.String) -> GitHub::GitHub.Repository.Slug? {
+    package static func repository(remote: Swift.String) -> GitHub::GitHub.Repository.Slug? {
         var path = Swift.Substring(remote)
         var hosted = false
         if let scheme = path.firstRange(of: "://") {
@@ -29,7 +29,7 @@ extension Rule.Source.Workspace {
 }
 
 extension Rule.Source.Workspace {
-    public static func subject(
+    package static func subject(
         repository: GitHub::GitHub.Repository.Slug,
         revision: Swift.String,
         root: Swift.String,
@@ -58,7 +58,7 @@ extension Rule.Source.Workspace {
         return try subject(identity: "\(repository)@\(revision)", root: root, using: git)
     }
 
-    public static func subject(
+    package static func subject(
         identity: Swift.String,
         root: Swift.String,
         using git: Git.Client = .init()
@@ -82,7 +82,7 @@ extension Rule.Source.Workspace {
         return try subject(identity: identity, root: root, paths: present)
     }
 
-    public static func subject(
+    package static func subject(
         identity: Swift.String,
         // swift-linter:disable:next raw concept
         // REASON: a member root as the workspace lists it; this function is where it becomes a File.Directory, with a configuration error when it can't; looked at File.Directory, File.Path.

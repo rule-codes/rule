@@ -1,19 +1,19 @@
 import FIPS_180_4
-public import File_System
-public import Rule
+package import File_System
+package import Rule
 import Rule_Source_Policy
 internal import Rule_Source_Profile
-public import Source_Profile
+package import Source_Profile
 import Source_Repair
 import Thread
 
 extension Rule.Source.Application {
-    public enum Executable: Sendable, Equatable {
+    package enum Executable: Sendable, Equatable {
         case published
         case local(executable: Swift.String)
     }
 
-    public func prepare(
+    package func prepare(
         subject: Rule::Rule.Source.Subject,
         xcodeApplication: Swift.String? = nil,
         tools: File.Directory? = nil,
@@ -221,7 +221,7 @@ extension Rule.Source.Application {
         Self.runtime(swiftFormat: executable).merging(standing?.environment ?? [:]) { runtime, _ in runtime }
     }
 
-    public static func directory(
+    package static func directory(
         artifactsIn packageRoot: Swift.String
     ) throws(Rule.Error)
         -> File.Directory
@@ -290,5 +290,5 @@ extension Rule.Source.Application {
 
 extension Rule.Source.Application.Executable {
 
-    public static let runner = "swift-linter"
+    package static let runner = "swift-linter"
 }

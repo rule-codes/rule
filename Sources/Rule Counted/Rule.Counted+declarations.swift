@@ -1,26 +1,26 @@
-public import Rule
+package import Rule
 import SwiftParser
 import SwiftSyntax
 
 extension Rule.Counted {
-    public static func declarations(in text: Swift.String, traits: Swift.Set<Swift.String> = []) -> [Declaration] {
+    package static func declarations(in text: Swift.String, traits: Swift.Set<Swift.String> = []) -> [Declaration] {
         let reader = Reader(viewMode: .sourceAccurate)
         reader.traits = traits
         reader.walk(Parser.parse(source: text))
         return reader.found
     }
 
-    public static func shapes(in text: Swift.String) -> [Swift.String: Shape] {
+    package static func shapes(in text: Swift.String) -> [Swift.String: Shape] {
         types(in: text).shapes
     }
 
-    public static func types(in text: Swift.String) -> Types {
+    package static func types(in text: Swift.String) -> Types {
         let reader = Reader(viewMode: .sourceAccurate)
         reader.walk(Parser.parse(source: text))
         return .init(shapes: reader.shapes, protocols: reader.protocols, conformances: reader.conformances, aliases: reader.aliases)
     }
 
-    public static func imports(in text: Swift.String) -> [Swift.String] {
+    package static func imports(in text: Swift.String) -> [Swift.String] {
         Parser.parse(source: text).statements.compactMap { statement in
             guard let decl = statement.item.as(ImportDeclSyntax.self), decl.importKindSpecifier == nil else { return nil }
             let hidden = decl.modifiers.contains { ["internal", "private", "fileprivate", "package"].contains($0.name.text) }
@@ -29,7 +29,7 @@ extension Rule.Counted {
         }
     }
 
-    public static func recorded(in text: Swift.String) -> Swift.Set<Swift.String> {
+    package static func recorded(in text: Swift.String) -> Swift.Set<Swift.String> {
         var names: Swift.Set<Swift.String> = []
         var rest = Swift.Substring(text)
         while let start = rest.firstRange(of: "record(") {

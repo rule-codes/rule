@@ -1,11 +1,11 @@
-public import Rule
+package import Rule
 
 extension Rule.Conformance {
-    public struct Probe: Sendable {
-        public let text: Swift.String
-        public let lines: [Swift.Int: Question]
+    package struct Probe: Sendable {
+        package let text: Swift.String
+        package let lines: [Swift.Int: Question]
 
-        public init(imports: [Swift.String], questions: [Question]) {
+        package init(imports: [Swift.String], questions: [Question]) {
             var text: [Swift.String] = imports.sorted().map { "import \($0)" }
             text += [
                 "",
@@ -50,5 +50,5 @@ extension Rule.Conformance.Name {
 
 extension Rule.Conformance.Probe {
 
-    public static let absent = "absent on this platform"
+    package static let absent = "absent on this platform"
 }

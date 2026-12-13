@@ -1,7 +1,7 @@
-public import Rule
+package import Rule
 
 extension Rule.Fork.Difference {
-    public enum Kind: Swift.String, Swift.Sendable, Swift.Hashable, Swift.CaseIterable {
+    package enum Kind: Swift.String, Swift.Sendable, Swift.Hashable, Swift.CaseIterable {
         case target
         case compile
         case test
@@ -15,7 +15,7 @@ extension Rule.Fork.Difference {
 }
 
 extension Rule.Fork.Difference.Kind {
-    public init(_ kind: Rule.Fork.Oracle.Gap.Kind) {
+    package init(_ kind: Rule.Fork.Oracle.Gap.Kind) {
         switch kind {
         case .target: self = .target
         case .compile: self = .compile
@@ -24,7 +24,7 @@ extension Rule.Fork.Difference.Kind {
         }
     }
 
-    public init(_ kind: Rule.Fork.Surface.Gap.Kind) {
+    package init(_ kind: Rule.Fork.Surface.Gap.Kind) {
         switch kind {
         case .missing: self = .missing
         case .different: self = .different
@@ -34,7 +34,7 @@ extension Rule.Fork.Difference.Kind {
         }
     }
 
-    public var oracle: Swift.Bool {
+    package var oracle: Swift.Bool {
         switch self {
         case .target, .compile, .test, .run: true
         case .missing, .different, .relationship, .added, .spi: false

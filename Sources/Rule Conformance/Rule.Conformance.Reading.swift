@@ -1,13 +1,13 @@
-public import Rule
+package import Rule
 
 extension Rule.Conformance {
-    public struct Reading: Sendable {
-        public var subjects: [Subject]
-        public var shapes: [Swift.String: [Swift.String]?]
-        public var extensions: [Extension]
-        public var arguments: [Swift.String: [Swift.String]]
+    package struct Reading: Sendable {
+        package var subjects: [Subject]
+        package var shapes: [Swift.String: [Swift.String]?]
+        package var extensions: [Extension]
+        package var arguments: [Swift.String: [Swift.String]]
 
-        public init(
+        package init(
             subjects: [Subject] = [],
             shapes: [Swift.String: [Swift.String]?] = [:],
             extensions: [Extension] = [],
@@ -22,14 +22,14 @@ extension Rule.Conformance {
 }
 
 extension Rule.Conformance.Reading {
-    public mutating func merge(_ other: Self) {
+    package mutating func merge(_ other: Self) {
         subjects += other.subjects
         shapes.merge(other.shapes) { first, _ in first }
         extensions += other.extensions
         arguments.merge(other.arguments) { first, _ in first }
     }
 
-    public var resolved: [Rule.Conformance.Subject] {
+    package var resolved: [Rule.Conformance.Subject] {
         subjects.filter(\.inhabited).map { subject in
             var subject = subject
             for written in extensions where written.type == subject.key {
@@ -40,7 +40,7 @@ extension Rule.Conformance.Reading {
         }
     }
 
-    public func expression(of subject: Rule.Conformance.Subject, module: Swift.String) -> Swift.String? {
+    package func expression(of subject: Rule.Conformance.Subject, module: Swift.String) -> Swift.String? {
         let parts = Rule.Conformance.parts(subject.name)
         var written: [Swift.String] = []
         for (index, part) in parts.enumerated() {
@@ -61,7 +61,7 @@ extension Rule.Conformance.Reading {
         return qualified + written.joined(separator: ".")
     }
 
-    public func parameters(of subject: Rule.Conformance.Subject) -> [Swift.String]? {
+    package func parameters(of subject: Rule.Conformance.Subject) -> [Swift.String]? {
         var all: [Swift.String] = []
         let parts = Rule.Conformance.parts(subject.name)
         for index in parts.indices {

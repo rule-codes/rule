@@ -1,15 +1,15 @@
-public import GitHub
-public import Rule
+package import GitHub
+package import Rule
 
 import struct Swift.String
 
 extension Rule.CI.Validation {
-    public struct Finding: Sendable, Equatable, Comparable {
-        public let repository: GitHub::GitHub.Repository.Slug
-        public let rule: Code
-        public let message: String
+    package struct Finding: Sendable, Equatable, Comparable {
+        package let repository: GitHub::GitHub.Repository.Slug
+        package let rule: Code
+        package let message: String
 
-        public init(repository: GitHub::GitHub.Repository.Slug, rule: Code, message: String) {
+        package init(repository: GitHub::GitHub.Repository.Slug, rule: Code, message: String) {
             self.repository = repository
             self.rule = rule
             self.message = message
@@ -19,7 +19,7 @@ extension Rule.CI.Validation {
 
 extension Rule.CI.Validation.Finding {
 
-    public var tsv: String {
+    package var tsv: String {
         var flattened = ""
         flattened.reserveCapacity(message.count)
         for character in message {
@@ -28,5 +28,5 @@ extension Rule.CI.Validation.Finding {
         return "\(repository)\t\(rule)\t\(flattened)"
     }
 
-    public static func < (lhs: Self, rhs: Self) -> Bool { lhs.tsv < rhs.tsv }
+    package static func < (lhs: Self, rhs: Self) -> Bool { lhs.tsv < rhs.tsv }
 }

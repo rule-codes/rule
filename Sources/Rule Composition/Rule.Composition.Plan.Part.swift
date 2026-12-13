@@ -1,14 +1,14 @@
 internal import JSON
-public import Rule
+internal import Rule
 
 extension Rule.Composition.Plan {
-    public struct Part: Swift.Sendable, Swift.Equatable {
-        public var id: Swift.String
-        public var tested: [Swift.String]
-        public var members: [Swift.String]
-        public var files: Swift.Int
+    package struct Part: Swift.Sendable, Swift.Equatable {
+        package var id: Swift.String
+        package var tested: [Swift.String]
+        package var members: [Swift.String]
+        package var files: Swift.Int
 
-        public init(id: Swift.String, tested: [Swift.String], members: [Swift.String], files: Swift.Int) {
+        package init(id: Swift.String, tested: [Swift.String], members: [Swift.String], files: Swift.Int) {
             self.id = id
             self.tested = tested
             self.members = members

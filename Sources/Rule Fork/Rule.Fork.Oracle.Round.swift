@@ -1,8 +1,8 @@
-public import Rule
+package import Rule
 import Rule_Composition
 
 extension Rule.Fork.Oracle {
-    public enum Round: Swift.Sendable, Swift.Equatable {
+    package enum Round: Swift.Sendable, Swift.Equatable {
         case compiled
         case aside(gaps: [Gap], files: [Swift.String])
         case stopped(Swift.String)
@@ -10,7 +10,7 @@ extension Rule.Fork.Oracle {
 }
 
 extension Rule.Fork.Oracle.Round {
-    public init(
+    package init(
         output: Swift.String,
         succeeded: Swift.Bool,
         roots: [Swift.String: Swift.String],

@@ -1,7 +1,7 @@
-public import Rule
+internal import Rule
 
 extension Rule.Conformance {
-    public enum Name: Sendable, Hashable, CaseIterable {
+    package enum Name: Sendable, Hashable, CaseIterable {
         case sendable
         case equatable
         case hashable
@@ -9,7 +9,7 @@ extension Rule.Conformance {
 }
 
 extension Rule.Conformance.Name {
-    public var spelled: Swift.String {
+    package var spelled: Swift.String {
         switch self {
         case .sendable: "Sendable"
         case .equatable: "Equatable"

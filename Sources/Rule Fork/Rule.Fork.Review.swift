@@ -1,12 +1,12 @@
-public import Rule
+package import Rule
 
 extension Rule.Fork {
-    public struct Review<Gap: Swift.Sendable & Swift.Hashable>: Swift.Sendable, Swift.Hashable {
-        public var accepted: [Gap]
-        public var unlisted: [Gap]
-        public var stale: [Difference]
+    package struct Review<Gap: Swift.Sendable & Swift.Hashable>: Swift.Sendable, Swift.Hashable {
+        package var accepted: [Gap]
+        package var unlisted: [Gap]
+        package var stale: [Difference]
 
-        public init(accepted: [Gap] = [], unlisted: [Gap] = [], stale: [Difference] = []) {
+        package init(accepted: [Gap] = [], unlisted: [Gap] = [], stale: [Difference] = []) {
             self.accepted = accepted
             self.unlisted = unlisted
             self.stale = stale
@@ -15,7 +15,7 @@ extension Rule.Fork {
 }
 
 extension Rule.Fork.Review {
-    public init(
+    package init(
         gaps: [Gap],
         differences: [Rule.Fork.Difference],
         matches: (Rule.Fork.Difference, Gap) -> Swift.Bool

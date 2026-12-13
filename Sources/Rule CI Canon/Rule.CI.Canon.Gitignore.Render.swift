@@ -1,11 +1,11 @@
 import ASCII
-public import Rule
+package import Rule
 
 extension Rule.CI.Canon.Gitignore {
-    public struct Render: Sendable, Equatable {
-        public let canon: String
+    package struct Render: Sendable, Equatable {
+        package let canon: String
 
-        public init(canon: Rule.CI.Canon.Gitignore) throws(Error) {
+        package init(canon: Rule.CI.Canon.Gitignore) throws(Error) {
             guard canon.isGenerated else { throw .terminatorAbsent }
             let normalized = canon.text.normalized(to: .lf)
             guard
@@ -19,7 +19,7 @@ extension Rule.CI.Canon.Gitignore {
 }
 
 extension Rule.CI.Canon.Gitignore.Render {
-    public func callAsFunction(
+    package func callAsFunction(
         over existing: Rule.CI.Canon.Gitignore?
     ) -> String {
         _ = existing
@@ -28,7 +28,7 @@ extension Rule.CI.Canon.Gitignore.Render {
 }
 
 extension Rule.CI.Canon.Gitignore.Render.Error {
-    public var message: String {
+    package var message: String {
         switch self {
         case .terminatorAbsent:
             "canon has no \(Rule.CI.Canon.Gitignore.terminator) marker"

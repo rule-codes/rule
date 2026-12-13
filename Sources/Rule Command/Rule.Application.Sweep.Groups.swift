@@ -1,23 +1,23 @@
-public import Command
+package import Command
 import Console
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
-    public struct Groups: Sendable, Command::Command.`Protocol` {
-        public var graph: Swift.String
-        public var budget: Swift.Int
-        public var most: Swift.Int
-        public var platform: Swift.String
-        public var only: [Swift.String]
-        public var heads: Swift.String = "work/heads.json"
-        public var results: Swift.String = ""
-        public var ids: Swift.Bool = false
+    package struct Groups: Sendable, Command::Command.`Protocol` {
+        package var graph: Swift.String
+        package var budget: Swift.Int
+        package var most: Swift.Int
+        package var platform: Swift.String
+        package var only: [Swift.String]
+        package var heads: Swift.String = "work/heads.json"
+        package var results: Swift.String = ""
+        package var ids: Swift.Bool = false
 
-        public init(
+        package init(
             graph: Swift.String = "work/graph.json",
             budget: Swift.Int = 4000,
             most: Swift.Int = 40,
@@ -34,7 +34,7 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep.Groups {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "groups",
             abstract: "Print the groups of a daily sweep (Windows or Embedded) as JSON.",
@@ -49,7 +49,7 @@ extension Rule.Application.Sweep.Groups {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.graph,
@@ -101,7 +101,7 @@ extension Rule.Application.Sweep.Groups {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             let groups = Rule::Rule.Sweep.Groups(
                 nodes: try Rule.Application.Sweep.graph(graph),

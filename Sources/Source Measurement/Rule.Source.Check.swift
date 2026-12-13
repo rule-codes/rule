@@ -1,3 +1,3 @@
 extension Rule.Source {
-    public enum Check {}
+    package enum Check {}
 }

@@ -1,8 +1,8 @@
 import JSON
-public import Rule
+internal import Rule
 
 extension Rule.Sweep {
-    public enum Device: Swift.String, Swift.CaseIterable, Swift.Sendable {
+    package enum Device: Swift.String, Swift.CaseIterable, Swift.Sendable {
         case ios
         case tvos
         case watchos
@@ -11,7 +11,7 @@ extension Rule.Sweep {
 }
 
 extension Rule.Sweep.Device {
-    public var destination: Swift.String {
+    package var destination: Swift.String {
         switch self {
         case .ios: "iOS"
         case .tvos: "tvOS"
@@ -20,11 +20,11 @@ extension Rule.Sweep.Device {
         }
     }
 
-    public func admits(_ platforms: [Swift.String]) -> Swift.Bool {
+    package func admits(_ platforms: [Swift.String]) -> Swift.Bool {
         platforms.isEmpty || platforms.contains("apple") || platforms.contains(rawValue)
     }
 
-    public static func scheme(listed text: Swift.String) -> Swift.String? {
+    package static func scheme(listed text: Swift.String) -> Swift.String? {
         let listed: JSON
         do { listed = try JSON.parse(Swift.String(text.drop { $0 != "{" })) } catch { return nil }
         let holder = listed["workspace"].isObject ? listed["workspace"] : listed["project"]

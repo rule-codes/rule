@@ -1,8 +1,8 @@
 import GitHub
-public import Rule
+package import Rule
 
 extension Rule.CI.Workflow.YAML {
-    public indirect enum Node: Sendable, Equatable {
+    package indirect enum Node: Sendable, Equatable {
         case null
         case boolean(Bool)
         case integer(Int)
@@ -14,32 +14,32 @@ extension Rule.CI.Workflow.YAML {
 }
 
 extension Rule.CI.Workflow.YAML.Node {
-    public var text: String? {
+    package var text: String? {
         guard case .text(let value) = self else { return nil }
         return value
     }
 
-    public var boolean: Bool? {
+    package var boolean: Bool? {
         guard case .boolean(let value) = self else { return nil }
         return value
     }
 
-    public var integer: Int? {
+    package var integer: Int? {
         guard case .integer(let value) = self else { return nil }
         return value
     }
 
-    public var mapping: Rule.CI.Workflow.YAML.Mapping? {
+    package var mapping: Rule.CI.Workflow.YAML.Mapping? {
         guard case .mapping(let value) = self else { return nil }
         return value
     }
 
-    public var sequence: [Self]? {
+    package var sequence: [Self]? {
         guard case .sequence(let value) = self else { return nil }
         return value
     }
 
-    public subscript(key: String) -> Self? {
+    package subscript(key: String) -> Self? {
         mapping?[key]
     }
 }
@@ -71,7 +71,7 @@ extension Rule.CI.Workflow.YAML.Node {
         }
     }
 
-    public static func repr(_ value: String) -> String {
+    package static func repr(_ value: String) -> String {
         let quote: Character =
             value.contains("'") && !value.contains("\"") ? "\"" : "'"
         var result = String(quote)

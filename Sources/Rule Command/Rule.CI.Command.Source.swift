@@ -1,27 +1,27 @@
-public import Command
+package import Command
 import Console
 import Environment
 import File_System
 import GitHub
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Source
 import Rule_Source_Policy
 import Rule_Source_Workspace
 import Source_Report
 
 extension Rule.CI.Command {
-    public struct Source: Sendable, Command::Command.`Protocol` {
-        public var repository: Swift.String
-        public var revision: Swift.String
-        public var root: Swift.String
-        public var xcodeApplication: Swift.String
-        public var jobs: Swift.Int?
-        public var exitPolicy: Swift.String
-        public var inventory: Swift.String
+    package struct Source: Sendable, Command::Command.`Protocol` {
+        package var repository: Swift.String
+        package var revision: Swift.String
+        package var root: Swift.String
+        package var xcodeApplication: Swift.String
+        package var jobs: Swift.Int?
+        package var exitPolicy: Swift.String
+        package var inventory: Swift.String
 
-        public init(
+        package init(
             repository: Swift.String = "",
             revision: Swift.String = "",
             root: Swift.String = "",
@@ -160,7 +160,7 @@ extension Rule.CI.Command.Source {
 
 extension Rule.CI.Command.Source {
 
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(name: "source", abstract: "Measure one checked-out package source subject.")
     }
 
@@ -203,7 +203,7 @@ extension Rule.CI.Command.Source {
         Invalid arguments exit 64 before measurement; other failures exit 2.
         """
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.repository,
@@ -243,7 +243,7 @@ extension Rule.CI.Command.Source {
         }
     }
 
-    public mutating func validate() throws(Command::Command.Error) {
+    package mutating func validate() throws(Command::Command.Error) {
         guard GitHub::GitHub.Repository.Slug(repository) != nil else {
             throw .validationFailed(reason: "--repository must be owner/name")
         }
@@ -270,7 +270,7 @@ extension Rule.CI.Command.Source {
         }
     }
 
-    public mutating func run() async throws(Rule.Error) {
+    package mutating func run() async throws(Rule.Error) {
         guard let slug = GitHub::GitHub.Repository.Slug(self.repository) else {
             throw .configuration("--repository must be owner/name")
         }

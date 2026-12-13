@@ -1,10 +1,10 @@
-public import Rule
+internal import Rule
 
 extension Rule.Source.Policy {
-    public struct Standard: Hashable, Sendable {
-        public let identity: Swift.String
+    package struct Standard: Hashable, Sendable {
+        package let identity: Swift.String
 
-        public init(_ identity: Swift.String) {
+        package init(_ identity: Swift.String) {
             self.identity = identity
         }
     }

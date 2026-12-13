@@ -1,14 +1,14 @@
-public import Rule
+package import Rule
 
 extension Rule.CI.Command {
-    public enum Error: Swift.Error {
+    package enum Error: Swift.Error {
         case command(Rule.CI.Command.Gitignore.Error)
         case unreadable(String)
     }
 }
 
 extension Rule.CI.Command.Error {
-    public var message: String {
+    package var message: String {
         switch self {
         case .command(let error): error.message
 

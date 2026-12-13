@@ -1,8 +1,8 @@
-public import Command
-public import Rule
+package import Command
+package import Rule
 
 extension Rule.Application {
-    public enum CLI: Sendable, Command::Command.`Protocol` {
+    package enum CLI: Sendable, Command::Command.`Protocol` {
         case lint(Rule::Rule.Application.Lint)
         case ci(Rule::Rule.CI.Command)
         case shader(Rule::Rule.Application.Shader)
@@ -23,14 +23,14 @@ extension Rule.Application {
 
 extension Rule.Application.CLI {
 
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "codes",
             abstract: "Compose, lint and check the packages of rule.codes."
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Subcommand.Group {
                 Command::Command.Subcommand.Case(
@@ -127,7 +127,7 @@ extension Rule.Application.CLI {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         switch self {
         case .lint(var command):
             try await command.run()

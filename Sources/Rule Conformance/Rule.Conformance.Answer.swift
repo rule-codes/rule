@@ -1,7 +1,7 @@
-public import Rule
+package import Rule
 
 extension Rule.Conformance {
-    public enum Answer: Sendable, Hashable {
+    package enum Answer: Sendable, Hashable {
         case holds
         case missing
         case absent
@@ -10,7 +10,7 @@ extension Rule.Conformance {
 }
 
 extension Rule.Conformance.Answer {
-    public static func reading(_ diagnostics: [Rule.Conformance.Diagnostic], question: Rule.Conformance.Question) -> Self? {
+    package static func reading(_ diagnostics: [Rule.Conformance.Diagnostic], question: Rule.Conformance.Question) -> Self? {
         if diagnostics.contains(where: { !$0.error && $0.message.contains(Rule.Conformance.Probe.absent) }) { return .absent }
         let errors = diagnostics.filter(\.error)
         guard let first = errors.first else { return nil }
@@ -18,7 +18,7 @@ extension Rule.Conformance.Answer {
         return .unknown(first.message)
     }
 
-    public var spelled: Swift.String {
+    package var spelled: Swift.String {
         switch self {
         case .holds: "holds"
         case .missing: "missing"

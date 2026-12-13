@@ -1,11 +1,11 @@
 import GitHub
-public import Rule
+package import Rule
 
 import struct Swift.String
 
 extension Rule.CI.Validation {
-    public protocol Validator: Sendable {
-        var rules: [Code] { get }
+    package protocol Validator: Sendable {
+        var rules: [Rule.CI.Validation.Code] { get }
 
         func findings(in subject: Subject) throws(Defect) -> [Finding]
     }

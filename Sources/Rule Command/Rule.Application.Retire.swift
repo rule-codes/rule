@@ -1,17 +1,17 @@
-public import Command
+package import Command
 import Console
 import File_System
 import Process
-public import Rule
+package import Rule
 import Rule_Rename
 
 extension Rule.Application {
-    public struct Retire: Sendable, Command::Command.`Protocol` {
-        public var directories: [Swift.String]
-        public var logs: [Swift.String]
-        public var renamed: [Swift.String]
+    package struct Retire: Sendable, Command::Command.`Protocol` {
+        package var directories: [Swift.String]
+        package var logs: [Swift.String]
+        package var renamed: [Swift.String]
 
-        public init(directories: [Swift.String] = [], logs: [Swift.String] = [], renamed: [Swift.String] = []) {
+        package init(directories: [Swift.String] = [], logs: [Swift.String] = [], renamed: [Swift.String] = []) {
             self.directories = directories
             self.logs = logs
             self.renamed = renamed
@@ -20,7 +20,7 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Retire {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "retire",
             abstract: "Delete the forwarders that no build of the users warns at.",
@@ -40,7 +40,7 @@ extension Rule.Application.Retire {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option<Self, Swift.String>.Many(
                 \.logs,
@@ -64,7 +64,7 @@ extension Rule.Application.Retire {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             code = try outcome()

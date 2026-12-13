@@ -1,12 +1,12 @@
-public import Package_Manager
-public import Rule
+package import Package_Manager
+package import Rule
 
 extension Rule.Composition {
-    public struct Absence: Swift.Sendable, Swift.Equatable {
-        public var name: Swift.String
-        public var users: [Package.Name]
+    package struct Absence: Swift.Sendable, Swift.Equatable {
+        package var name: Swift.String
+        package var users: [Package.Name]
 
-        public init(name: Swift.String, users: [Package.Name]) {
+        package init(name: Swift.String, users: [Package.Name]) {
             self.name = name
             self.users = users
         }
@@ -14,7 +14,7 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition.Member {
-    public func remotes(in organization: Swift.String) -> Swift.Set<Swift.String> {
+    package func remotes(in organization: Swift.String) -> Swift.Set<Swift.String> {
         var names: Swift.Set<Swift.String> = []
         for dependency in manifest.dependencies {
             guard case .sourceControl(_, .remote(let address), _) = dependency.source else { continue }
@@ -25,13 +25,13 @@ extension Rule.Composition.Member {
 }
 
 extension Rule.Composition {
-    public static func absences(among members: [Member], organization: Swift.String) -> [Absence] {
+    package static func absences(among members: [Rule.Composition.Member], organization: Swift.String) -> [Absence] {
         var remotes: [Package.Name: Swift.Set<Swift.String>] = [:]
         for member in members { remotes[member.name] = member.remotes(in: organization) }
         return absences(of: remotes)
     }
 
-    public static func absences(of remotes: [Package.Name: Swift.Set<Swift.String>]) -> [Absence] {
+    package static func absences(of remotes: [Package.Name: Swift.Set<Swift.String>]) -> [Absence] {
         let present = Swift.Set(remotes.keys.map { "\($0)" })
         var users: [Swift.String: [Package.Name]] = [:]
         for (member, names) in remotes {
@@ -44,7 +44,7 @@ extension Rule.Composition {
         }
     }
 
-    public static func repositories(of organization: Swift.String, namedIn text: Swift.String) -> Swift.Set<Swift.String> {
+    package static func repositories(of organization: Swift.String, namedIn text: Swift.String) -> Swift.Set<Swift.String> {
         let marker = Swift.Array("/\(organization.lowercased())/".utf8)
         let bytes = Swift.Array(text.lowercased().utf8)
         var names: Swift.Set<Swift.String> = []

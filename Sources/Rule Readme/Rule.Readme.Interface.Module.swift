@@ -1,11 +1,11 @@
-public import Rule
+package import Rule
 
 extension Rule.Readme.Interface {
-    public struct Module: Sendable, Hashable {
-        public let name: Swift.String
-        public let symbols: [Symbol]
+    package struct Module: Sendable, Hashable {
+        package let name: Swift.String
+        package let symbols: [Symbol]
 
-        public init(name: Swift.String, symbols: [Symbol]) {
+        package init(name: Swift.String, symbols: [Symbol]) {
             self.name = name
             self.symbols = symbols
         }

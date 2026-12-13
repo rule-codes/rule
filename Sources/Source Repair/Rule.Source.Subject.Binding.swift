@@ -1,9 +1,9 @@
 extension Rule.Source.Subject {
-    public struct Binding: Hashable, Sendable {
-        public let identity: Swift.String
-        public let digest: NIST.FIPS.`180`.`4`.Digest
+    package struct Binding: Hashable, Sendable {
+        package let identity: Swift.String
+        package let digest: NIST.FIPS.`180`.`4`.Digest
 
-        public init(identity: Swift.String, digest: NIST.FIPS.`180`.`4`.Digest) {
+        package init(identity: Swift.String, digest: NIST.FIPS.`180`.`4`.Digest) {
             self.identity = identity
             self.digest = digest
         }
@@ -12,5 +12,5 @@ extension Rule.Source.Subject {
 
 extension Rule.Source.Subject.Binding: JSON.Coded {
 
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }

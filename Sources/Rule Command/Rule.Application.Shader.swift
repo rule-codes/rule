@@ -1,23 +1,23 @@
-public import Command
+package import Command
 import Console
 import Environment
 import File_System
 import Process
-public import Rule
+package import Rule
 import Rule_Shader
 
 extension Rule.Application {
-    public struct Shader: Sendable, Command::Command.`Protocol` {
-        public var check: Swift.Bool
+    package struct Shader: Sendable, Command::Command.`Protocol` {
+        package var check: Swift.Bool
 
-        public init(check: Swift.Bool = false) {
+        package init(check: Swift.Bool = false) {
             self.check = check
         }
     }
 }
 
 extension Rule.Application.Shader {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "shader",
             abstract: "Write the package's kernels in a GPU's language.",
@@ -34,7 +34,7 @@ extension Rule.Application.Shader {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Flag(
                 \.check,
@@ -44,7 +44,7 @@ extension Rule.Application.Shader {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             code = try outcome()

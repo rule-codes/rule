@@ -1,12 +1,12 @@
 import Cardinal
-public import Rule
+package import Rule
 import SwiftParser
 import SwiftSyntax
 import Tagged
 import Text
 
 extension Rule.Rename {
-    public static func apply(_ sites: [Rule.Rename.Site], to text: Swift.String) -> Rule.Rename.Outcome {
+    package static func apply(_ sites: [Rule.Rename.Site], to text: Swift.String) -> Rule.Rename.Outcome {
         let tree = Parser.parse(source: text)
         let converter = SourceLocationConverter(fileName: "", tree: tree)
         var edits: [Rule.Rename.Edit] = []

@@ -1,17 +1,17 @@
 internal import JSON
-public import Rule
+package import Rule
 
 extension Rule.Composition.Plan {
-    public struct Node: Swift.Sendable, Swift.Equatable {
-        public var name: Swift.String
-        public var kind: Rule.Kind?
-        public var files: Swift.Int
-        public var dependencies: [Swift.String]
-        public var sha: Swift.String
-        public var platforms: [Swift.String]
-        public var target: Swift.String
+    package struct Node: Swift.Sendable, Swift.Equatable {
+        package var name: Swift.String
+        package var kind: Rule.Kind?
+        package var files: Swift.Int
+        package var dependencies: [Swift.String]
+        package var sha: Swift.String
+        package var platforms: [Swift.String]
+        package var target: Swift.String
 
-        public init(
+        package init(
             name: Swift.String,
             kind: Rule.Kind?,
             files: Swift.Int,

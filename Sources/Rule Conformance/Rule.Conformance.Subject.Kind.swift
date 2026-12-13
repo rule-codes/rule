@@ -1,7 +1,7 @@
-public import Rule
+internal import Rule
 
 extension Rule.Conformance.Subject {
-    public enum Kind: Sendable, Hashable {
+    package enum Kind: Sendable, Hashable {
         case `struct`
         case `enum`
     }

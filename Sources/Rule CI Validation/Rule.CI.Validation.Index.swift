@@ -1,6 +1,6 @@
 import Environment
 import Process
-public import Rule
+package import Rule
 
 import struct Swift.String
 
@@ -9,7 +9,7 @@ import struct Swift.String
 #endif
 
 extension Rule.CI.Validation {
-    public enum Index {}
+    package enum Index {}
 }
 
 extension Rule.CI.Validation.Index {

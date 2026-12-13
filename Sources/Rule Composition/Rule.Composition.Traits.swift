@@ -1,7 +1,7 @@
-public import Rule
+internal import Rule
 
 extension Rule.Composition {
-    public enum Traits: Swift.Sendable {
+    package enum Traits: Swift.Sendable {
         case declared
         case defaults
     }

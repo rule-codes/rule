@@ -1,5 +1,5 @@
 extension Rule.Source.Repair {
-    public enum Postcondition: Hashable, Sendable {
+    package enum Postcondition: Hashable, Sendable {
         case file(path: Swift.String, digest: Swift.String)
         case absent(path: Swift.String)
     }
@@ -7,5 +7,5 @@ extension Rule.Source.Repair {
 
 extension Rule.Source.Repair.Postcondition: JSON.Coded {
 
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }

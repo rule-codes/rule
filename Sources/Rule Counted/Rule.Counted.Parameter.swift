@@ -1,14 +1,14 @@
-public import Rule
+package import Rule
 
 extension Rule.Counted {
-    public struct Parameter: Sendable, Hashable {
-        public let label: Swift.String?
-        public let type: Swift.String
-        public let defaulted: Swift.Bool
-        public let closure: Closure?
-        public let isInout: Swift.Bool
+    package struct Parameter: Sendable, Hashable {
+        package let label: Swift.String?
+        package let type: Swift.String
+        package let defaulted: Swift.Bool
+        package let closure: Closure?
+        package let isInout: Swift.Bool
 
-        public init(label: Swift.String?, type: Swift.String, defaulted: Swift.Bool, closure: Closure? = nil, isInout: Swift.Bool = false) {
+        package init(label: Swift.String?, type: Swift.String, defaulted: Swift.Bool, closure: Closure? = nil, isInout: Swift.Bool = false) {
             self.label = label
             self.type = type
             self.defaulted = defaulted

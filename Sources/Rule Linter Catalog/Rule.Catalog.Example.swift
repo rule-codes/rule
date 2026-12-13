@@ -1,14 +1,14 @@
-public import Lint
-public import Rule
+package import Lint
+package import Rule
 
 extension Rule.Catalog {
-    public struct Example: Sendable, Equatable {
-        public let path: Lint.Source.Path
-        public let source: Swift::String
-        public let files: [Swift::String: Swift::String]
-        public let facts: [Swift::String]
+    package struct Example: Sendable, Equatable {
+        package let path: Lint.Source.Path
+        package let source: Swift::String
+        package let files: [Swift::String: Swift::String]
+        package let facts: [Swift::String]
 
-        public init(
+        package init(
             path: Lint.Source.Path,
             source: Swift::String,
             files: [Swift::String: Swift::String] = [:],
@@ -23,7 +23,7 @@ extension Rule.Catalog {
 }
 
 extension Rule.Catalog.Example {
-    public init(_ control: Lint.Rule.Control) {
+    package init(_ control: Lint.Rule.Control) {
         var facts: [Swift::String] = []
         switch control.license {
         case .unread: break
@@ -38,5 +38,5 @@ extension Rule.Catalog.Example {
         self.init(path: control.path, source: control.source, files: control.files, facts: facts)
     }
 
-    public var kind: Rule.Source.Kind { Rule.Catalog.kind(of: path) }
+    package var kind: Rule.Source.Kind { Rule.Catalog.kind(of: path) }
 }

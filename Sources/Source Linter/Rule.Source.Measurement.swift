@@ -1,10 +1,10 @@
 internal import File_System
-public import Lint
-public import Linter
+package import Lint
+internal import Linter
 import Path
 
 extension Rule.Source.Measurement {
-    public static func linter(
+    package static func linter(
         engine: Rule::Rule.Source.Engine.ID,
         subject: Rule::Rule.Source.Subject,
         rules: [Rule::Rule.Source.Check.ID],

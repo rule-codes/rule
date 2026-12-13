@@ -1,5 +1,5 @@
 extension Rule.Source.Engine.Driver {
-    public static func swiftLint(process: Rule::Rule.Source.Engine.Process) -> Self {
+    package static func swiftLint(process: Rule::Rule.Source.Engine.Process) -> Self {
         let id = Rule::Rule.Source.Engine.ID("swiftlint")
         return Self(
             id: id,

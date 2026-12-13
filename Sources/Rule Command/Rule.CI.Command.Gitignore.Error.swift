@@ -1,8 +1,8 @@
-public import Rule
+internal import Rule
 import Rule_CI_Canon
 
 extension Rule.CI.Command.Gitignore {
-    public enum Error: Swift.Error, Sendable, Equatable {
+    package enum Error: Swift.Error, Sendable, Equatable {
         case missingCommand
         case unknownCommand(String)
         case missingValue(String)
@@ -14,7 +14,7 @@ extension Rule.CI.Command.Gitignore {
 }
 
 extension Rule.CI.Command.Gitignore.Error {
-    public var message: String {
+    package var message: String {
         switch self {
         case .missingCommand:
             "expected render-gitignore"

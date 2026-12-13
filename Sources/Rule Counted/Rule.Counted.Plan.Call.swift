@@ -1,13 +1,13 @@
-public import Rule
+internal import Rule
 
 extension Rule.Counted.Plan {
-    public struct Call: Sendable, Hashable {
-        public let test: Swift.String
-        public let expression: Swift.String
-        public let expected: Swift.Int
-        public let uses: [Swift.String]
-        public let declaration: Swift.String
-        public let setup: [Swift.String]
+    package struct Call: Sendable, Hashable {
+        package let test: Swift.String
+        package let expression: Swift.String
+        package let expected: Swift.Int
+        package let uses: [Swift.String]
+        package let declaration: Swift.String
+        package let setup: [Swift.String]
 
         init(test: Swift.String, expression: Swift.String, expected: Swift.Int, uses: [Swift.String], declaration: Swift.String, setup: [Swift.String] = []) {
             self.test = test

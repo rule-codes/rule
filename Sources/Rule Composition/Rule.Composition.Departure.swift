@@ -1,13 +1,13 @@
-public import Package_Manager
-public import Rule
+package import Package_Manager
+package import Rule
 
 extension Rule.Composition {
-    public struct Departure: Swift.Sendable, Swift.Equatable {
-        public var member: Package.Name
-        public var state: Result.State
-        public var detail: Swift.String
+    package struct Departure: Swift.Sendable, Swift.Equatable {
+        package var member: Package.Name
+        package var state: Result.State
+        package var detail: Swift.String
 
-        public init(member: Package.Name, state: Result.State, detail: Swift.String) {
+        package init(member: Package.Name, state: Result.State, detail: Swift.String) {
             self.member = member
             self.state = state
             self.detail = detail

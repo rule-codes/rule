@@ -1,23 +1,23 @@
 internal import File_System
-public import JSON
-public import Rule
+package import JSON
+package import Rule
 internal import Source_Profile
 
 extension Rule.Source.Preparation.Tool.Origin {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("kind", JSON.String()),
             JSON.Member("asset", JSON.Optional(JSON.String(), nulls: .omitted), absent: .some(nil))
         )
 
-        public init() {}
+        package init() {}
     }
 }
 
 extension Rule.Source.Preparation.Tool.Origin.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule.Source.Preparation.Tool.Origin {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule.Source.Preparation.Tool.Origin {
         let (kind, asset) = try object.parse(&input)
         switch (kind, asset) {
         case ("published", let asset?): return .published(asset: asset)
@@ -26,7 +26,7 @@ extension Rule.Source.Preparation.Tool.Origin.Coder {
         }
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule.Source.Preparation.Tool.Origin,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

@@ -1,18 +1,18 @@
-public import Command
+package import Command
 import Console
 import File_System
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Conformance
 import Rule_Counted
 
 extension Rule.Application {
-    public struct Conformances: Sendable, Command::Command.`Protocol` {
-        public var build: Swift.String
-        public var json: Swift.Bool
+    package struct Conformances: Sendable, Command::Command.`Protocol` {
+        package var build: Swift.String
+        package var json: Swift.Bool
 
-        public init(build: Swift.String = ".build", json: Swift.Bool = false) {
+        package init(build: Swift.String = ".build", json: Swift.Bool = false) {
             self.build = build
             self.json = json
         }
@@ -20,12 +20,12 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Conformances {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "conformances",
             abstract: "Say which of Sendable, Equatable and Hashable hold for the package's public value types.",
             discussion: """
-                Run it in a package directory (rule-codes/Issues#134). It reads the public structs and enums of \
+                Run it in a package directory (rule-codes/Issues#134). It reads the package structs and enums of \
                 each library target, an enum without a case left out, and asks the compiler from a scratch package \
                 under <build>/conformances, which names this one by its path, whether each type conforms to \
                 Sendable, Equatable and Hashable, inferred conformances included; each generic parameter is given \
@@ -39,7 +39,7 @@ extension Rule.Application.Conformances {
                 not hold here is absent and not asked. Nothing is written into this package. It prints, per \
                 target, each finding and each conformance that could not be asked, and a last line with the \
                 state: green when there is no finding, red when there is one, excepted when the libraries have no \
-                public struct or enum with a value. --json prints instead one JSON object per type and \
+                package struct or enum with a value. --json prints instead one JSON object per type and \
                 conformance (target, type, conformance, state declared, inferred, missing, absent or unknown, \
                 frozen, generic, finding, message) and last the package's state with its totals. The exit status \
                 is 0 when green or excepted, 1 when red, and 2 when it could not run.
@@ -47,7 +47,7 @@ extension Rule.Application.Conformances {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.build,
@@ -63,7 +63,7 @@ extension Rule.Application.Conformances {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             code = try await checked()

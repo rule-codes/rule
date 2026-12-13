@@ -1,14 +1,14 @@
 internal import GitHub
-public import Rule
+package import Rule
 import Tagged
 
 import struct Swift.String
 
 extension Rule.CI.Validation {
-    public struct Corpus: Sendable {
-        public let root: String
+    package struct Corpus: Sendable {
+        package let root: String
 
-        public init(root: String) {
+        package init(root: String) {
             self.root = root
         }
     }
@@ -28,7 +28,7 @@ extension Rule.CI.Validation.Corpus {
 
     // swift-linter:disable:next raw concept
     // REASON: a fixture directory's name, the rule identifier lower-cased: a name, not a location, so File.Directory and File.Path misdescribe it, and Rule holds the registered spelling, not this one.
-    public func scenarios(in directory: String) throws(Rule.CI.Validation.Defect) -> [Scenario] {
+    package func scenarios(in directory: String) throws(Rule.CI.Validation.Defect) -> [Scenario] {
         var scenarios: [Scenario] = []
         for expectation in Expectation.allCases.sorted(by: { $0.directory < $1.directory }) {
             let path = "\(root)/\(directory)/\(expectation.directory)"

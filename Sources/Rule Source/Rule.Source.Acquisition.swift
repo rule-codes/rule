@@ -1,16 +1,16 @@
 import Environment
 import File_System
-public import Rule
+package import Rule
 import Rule_Source_Policy
-public import Source_Profile
+package import Source_Profile
 import Thread
 
 extension Rule.Source {
-    public struct Acquisition: Sendable {
+    package struct Acquisition: Sendable {
         let process: Rule::Rule.Source.Engine.Process
         let search: [Swift.String]
 
-        public init(process: Rule::Rule.Source.Engine.Process) {
+        package init(process: Rule::Rule.Source.Engine.Process) {
             self.init(
                 process: process,
                 search: (Environment.read("PATH") ?? "").split(separator: ":").map(Swift.String.init)

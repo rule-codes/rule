@@ -1,12 +1,12 @@
-public import Rule
+internal import Rule
 
 extension Rule.Readme.Contract {
-    public struct Operation: Sendable, Hashable {
-        public let name: Swift.String
-        public let method: Swift.String?
-        public let path: Swift.String?
+    package struct Operation: Sendable, Hashable {
+        package let name: Swift.String
+        package let method: Swift.String?
+        package let path: Swift.String?
 
-        public init(name: Swift.String, method: Swift.String? = nil, path: Swift.String? = nil) {
+        package init(name: Swift.String, method: Swift.String? = nil, path: Swift.String? = nil) {
             self.name = name
             self.method = method
             self.path = path

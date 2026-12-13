@@ -1,13 +1,13 @@
-public import Rule
+package import Rule
 import Rule_CI_Canon
 
 extension Rule.CI.Command {
-    public enum Gitignore {
+    package enum Gitignore {
     }
 }
 
 extension Rule.CI.Command.Gitignore {
-    public static func parse(_ arguments: [String]) throws(Error) -> Action {
+    package static func parse(_ arguments: [String]) throws(Rule.CI.Command.Gitignore.Error) -> Rule.CI.Command.Gitignore.Action {
         guard let command = arguments.first else { throw .missingCommand }
         switch command {
         case "render-gitignore":
@@ -22,7 +22,7 @@ extension Rule.CI.Command.Gitignore {
         }
     }
 
-    public static func render(canon: String, target: String?) throws(Error) -> String {
+    package static func render(canon: String, target: String?) throws(Error) -> String {
         do throws(Rule.CI.Canon.Gitignore.Render.Error) {
             return try Rule.CI.Canon.Gitignore.Render(
                 canon: .init(canon)

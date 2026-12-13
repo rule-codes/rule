@@ -1,16 +1,16 @@
-public import Command
+package import Command
 import Environment
 import File_System
 import Git
 import JSON
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Fork
 import Rule_Linter_Rule_Manifest
 import Rule_Source_Workspace
 
 extension Rule.Application {
-    public enum Fork: Sendable, Command::Command.`Protocol` {
+    package enum Fork: Sendable, Command::Command.`Protocol` {
         case closure(Closure)
         case oracle(Oracle)
         case own(Own)
@@ -20,11 +20,11 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Fork {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(name: "fork", abstract: "Check a fork against the library from outside whose API it gives.")
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Subcommand.Group {
                 Command::Command.Subcommand.Case(
@@ -61,7 +61,7 @@ extension Rule.Application.Fork {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         switch self {
         case .closure(var command):
             try await command.run()

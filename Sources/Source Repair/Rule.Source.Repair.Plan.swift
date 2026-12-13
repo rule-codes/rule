@@ -1,13 +1,13 @@
 extension Rule.Source.Repair {
-    public struct Plan: Sendable {
-        public let subject: Rule::Rule.Source.Subject.Binding
-        public let profile: Rule::Rule.Source.Profile.Digest
-        public let sources: Rule::Rule.Source.Files.Digest
-        public let operations: [Rule::Rule.Source.Repair.Operation]
-        public let refusals: [Rule::Rule.Source.Repair.Refusal]
-        public let postconditions: [Rule::Rule.Source.Repair.Postcondition]
+    package struct Plan: Sendable {
+        package let subject: Rule::Rule.Source.Subject.Binding
+        package let profile: Rule::Rule.Source.Profile.Digest
+        package let sources: Rule::Rule.Source.Files.Digest
+        package let operations: [Rule::Rule.Source.Repair.Operation]
+        package let refusals: [Rule::Rule.Source.Repair.Refusal]
+        package let postconditions: [Rule::Rule.Source.Repair.Postcondition]
 
-        public init(
+        package init(
             subject: Rule::Rule.Source.Subject.Binding,
             profile: Rule::Rule.Source.Profile.Digest,
             sources: Rule::Rule.Source.Files.Digest,
@@ -26,10 +26,10 @@ extension Rule.Source.Repair {
 }
 
 extension Rule.Source.Repair.Plan {
-    public static let schema = 3
+    package static let schema = 3
 }
 
 extension Rule.Source.Repair.Plan: JSON.Coded {
 
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }

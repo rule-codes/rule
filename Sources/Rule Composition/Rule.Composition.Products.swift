@@ -1,12 +1,12 @@
-public import Package_Manager
-public import Rule
+package import Package_Manager
+internal import Rule
 
 extension Rule.Composition {
-    public struct Products: Swift.Sendable {
-        public let sources: Package.Product.Name
-        public let tests: Package.Product.Name
+    package struct Products: Swift.Sendable {
+        package let sources: Package.Product.Name
+        package let tests: Package.Product.Name
 
-        public init(member: Package.Name) {
+        package init(member: Package.Name) {
             self.sources = .init(_unchecked: "\(member) (sources)")
             self.tests = .init(_unchecked: "\(member) (tests)")
         }

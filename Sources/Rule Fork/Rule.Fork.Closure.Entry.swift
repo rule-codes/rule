@@ -1,12 +1,12 @@
-public import Rule
+package import Rule
 
 extension Rule.Fork.Closure {
-    public struct Entry: Swift.Sendable, Swift.Hashable {
-        public var upstream: Upstream
-        public var need: Need
-        public var standing: Standing
+    package struct Entry: Swift.Sendable, Swift.Hashable {
+        package var upstream: Upstream
+        package var need: Need
+        package var standing: Standing
 
-        public init(upstream: Upstream, need: Need, standing: Standing) {
+        package init(upstream: Upstream, need: Need, standing: Standing) {
             self.upstream = upstream
             self.need = need
             self.standing = standing
@@ -15,7 +15,7 @@ extension Rule.Fork.Closure {
 }
 
 extension Rule.Fork.Closure.Entry {
-    public var line: Swift.String {
+    package var line: Swift.String {
         let what: Swift.String
         switch standing {
         case .forked(let repository): what = "forked as \(repository)"

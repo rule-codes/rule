@@ -1,23 +1,23 @@
-public import Rule
+package import Rule
 
 extension Rule.Counted {
-    public struct Declaration: Sendable, Hashable {
-        public let kind: Kind
-        public let owner: Swift.String?
-        public let name: Swift.String
-        public let parameters: [Parameter]
-        public let result: Swift.String?
-        public let isOfClass: Swift.Bool
-        public let throwing: Swift.Bool
-        public let failable: Swift.Bool
-        public let stored: Swift.Bool
-        public let generics: [Swift.String]
-        public let requirements: [Requirement]
-        public let refusal: Swift.String?
-        public let isMutating: Swift.Bool
-        public var condition: Swift.String?
+    package struct Declaration: Sendable, Hashable {
+        package let kind: Kind
+        package let owner: Swift.String?
+        package let name: Swift.String
+        package let parameters: [Parameter]
+        package let result: Swift.String?
+        package let isOfClass: Swift.Bool
+        package let throwing: Swift.Bool
+        package let failable: Swift.Bool
+        package let stored: Swift.Bool
+        package let generics: [Swift.String]
+        package let requirements: [Requirement]
+        package let refusal: Swift.String?
+        package let isMutating: Swift.Bool
+        package var condition: Swift.String?
 
-        public init(
+        package init(
             kind: Kind,
             owner: Swift.String?,
             name: Swift.String,
@@ -50,7 +50,7 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Declaration {
-    public static func isPlatform(_ condition: Swift.String) -> Swift.Bool {
+    package static func isPlatform(_ condition: Swift.String) -> Swift.Bool {
         isPlatform(condition, literals: false)
     }
 
@@ -81,7 +81,7 @@ extension Rule.Counted.Declaration {
         return tests > 0
     }
 
-    public var spelled: Swift.String {
+    package var spelled: Swift.String {
         let base = owner.map { "\($0)." } ?? ""
         switch kind {
         case .staticProperty, .instanceProperty:

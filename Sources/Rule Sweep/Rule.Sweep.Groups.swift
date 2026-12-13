@@ -1,13 +1,13 @@
-public import JSON
-public import Rule
-public import Rule_Composition
+package import JSON
+package import Rule
+package import Rule_Composition
 
 extension Rule.Sweep {
-    public struct Groups: Swift.Sendable, Swift.Equatable {
-        public let parts: [Rule.Composition.Plan.Part]
-        public let excepted: [Exception]
+    package struct Groups: Swift.Sendable, Swift.Equatable {
+        package let parts: [Rule.Composition.Plan.Part]
+        package let excepted: [Exception]
 
-        public init(
+        package init(
             nodes: [Rule.Composition.Plan.Node],
             platform: Swift.String,
             budget: Swift.Int,
@@ -77,7 +77,7 @@ extension Rule.Sweep {
 }
 
 extension Rule.Sweep.Groups {
-    public var json: JSON {
+    package var json: JSON {
         .object([
             ("parts", .array(parts.map(\.json))),
             ("excepted", .array(excepted.map { .object([("name", .string($0.name)), ("detail", .string($0.detail))]) })),

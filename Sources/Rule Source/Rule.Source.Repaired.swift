@@ -1,14 +1,14 @@
-public import Rule
+package import Rule
 
 extension Rule.Source {
-    public struct Repaired: Sendable, Equatable {
-        public let rewritten: [Swift.String]
-        public let added: [Swift.String]
-        public let deleted: [Swift.String]
-        public let moved: [Moved]
-        public let declined: [Declined]
+    package struct Repaired: Sendable, Equatable {
+        package let rewritten: [Swift.String]
+        package let added: [Swift.String]
+        package let deleted: [Swift.String]
+        package let moved: [Moved]
+        package let declined: [Declined]
 
-        public init(
+        package init(
             rewritten: [Swift.String],
             added: [Swift.String] = [],
             deleted: [Swift.String] = [],
@@ -25,7 +25,7 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Repaired {
-    public var changed: Swift.Bool {
+    package var changed: Swift.Bool {
         !(rewritten.isEmpty && added.isEmpty && deleted.isEmpty && moved.isEmpty)
     }
 }

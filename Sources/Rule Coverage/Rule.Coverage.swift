@@ -1,5 +1,5 @@
-public import Rule
+package import Rule
 
 extension Rule {
-    public enum Coverage {}
+    package enum Coverage {}
 }

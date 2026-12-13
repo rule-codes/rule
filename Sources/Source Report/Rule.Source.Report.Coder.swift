@@ -1,6 +1,6 @@
 extension Rule.Source.Report {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("schema", JSON.Number<Swift.Int>()),
             JSON.Member("scope", Rule::Rule.Source.Report.Scope.coder),
             JSON.Member("profile", Rule::Rule.Source.Profile.Digest.coder),
@@ -12,14 +12,14 @@ extension Rule.Source.Report {
             JSON.Member("controlEvidence", JSON.Array(Rule::Rule.Source.Check.Control.Evidence.coder))
         )
 
-        public init() {}
+        package init() {}
     }
 }
 
 extension Rule.Source.Report.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Report {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Report {
         let output = try object.parse(&input)
         guard output.0 == Rule::Rule.Source.Report.schema else {
             throw .typeMismatch(expected: "source report schema 10", got: "other schema")
@@ -36,7 +36,7 @@ extension Rule.Source.Report.Coder {
         )
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule::Rule.Source.Report,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

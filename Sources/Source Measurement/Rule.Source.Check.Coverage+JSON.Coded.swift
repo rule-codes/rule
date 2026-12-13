@@ -1,6 +1,6 @@
 extension Rule.Source.Check.Coverage: JSON.Coded {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("status", JSON.String()),
             JSON.Member(
                 "reason",
@@ -9,16 +9,16 @@ extension Rule.Source.Check.Coverage: JSON.Coded {
             )
         )
 
-        public init() {}
+        package init() {}
     }
 
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }
 
 extension Rule.Source.Check.Coverage.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Check.Coverage {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Check.Coverage {
         let (status, reason) = try object.parse(&input)
         switch (status, reason) {
         case ("measured", nil): return .measured
@@ -27,7 +27,7 @@ extension Rule.Source.Check.Coverage.Coder {
         }
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule::Rule.Source.Check.Coverage,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

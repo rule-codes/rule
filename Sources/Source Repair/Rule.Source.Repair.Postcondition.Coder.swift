@@ -1,19 +1,19 @@
 extension Rule.Source.Repair.Postcondition {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("state", JSON.String()),
             JSON.Member("path", JSON.String()),
             JSON.Member("digest", JSON.Optional(JSON.String(), nulls: .omitted), absent: .some(nil))
         )
 
-        public init() {}
+        package init() {}
     }
 }
 
 extension Rule.Source.Repair.Postcondition.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Repair.Postcondition {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Repair.Postcondition {
         let (state, path, digest) = try object.parse(&input)
         switch (state, digest) {
         case ("file", let digest?): return .file(path: path, digest: digest)
@@ -22,7 +22,7 @@ extension Rule.Source.Repair.Postcondition.Coder {
         }
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule::Rule.Source.Repair.Postcondition,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

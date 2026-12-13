@@ -1,8 +1,8 @@
-public import Rule
-public import Source_Report
+package import Rule
+package import Source_Report
 
 extension Rule.CI.Command.Source {
-    public enum Policy: Swift.String, Sendable, CaseIterable {
+    package enum Policy: Swift.String, Sendable, CaseIterable {
         case advisory
         case strict
     }
@@ -10,7 +10,7 @@ extension Rule.CI.Command.Source {
 
 extension Rule.CI.Command.Source.Policy {
 
-    public func code(
+    package func code(
         status: Rule::Rule.Source.Report.Status,
         errors: Swift.Bool
     ) -> Swift.Int32 {

@@ -2,12 +2,12 @@ internal import JSON_Macros
 
 extension Rule.Source.Report.Commitment.Predicate {
     @Coded
-    public struct Requirement: Equatable, Sendable {
-        public let subject: Swift.String
-        public let artifacts: [Swift.String]
-        public let predicates: [Rule::Rule.Source.Check.ID]
+    package struct Requirement: Equatable, Sendable {
+        package let subject: Swift.String
+        package let artifacts: [Swift.String]
+        package let predicates: [Rule::Rule.Source.Check.ID]
 
-        public init(
+        package init(
             subject: Swift.String,
             artifacts: [Swift.String],
             predicates: [Rule::Rule.Source.Check.ID]

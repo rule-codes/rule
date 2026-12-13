@@ -1,25 +1,25 @@
-public import Command
+package import Command
 import Console
 import File_System
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
-    public struct Choose: Sendable, Command::Command.`Protocol` {
-        public var work: Swift.String
-        public var linter: Swift.String
-        public var only: [Swift.String]
-        public var relint: Swift.Bool
-        public var unlinted: Swift.Bool
-        public var checks: Swift.Bool
-        public var hops: Swift.Bool
-        public var narrow: Swift.Bool
-        public var toolchain: Swift.String
+    package struct Choose: Sendable, Command::Command.`Protocol` {
+        package var work: Swift.String
+        package var linter: Swift.String
+        package var only: [Swift.String]
+        package var relint: Swift.Bool
+        package var unlinted: Swift.Bool
+        package var checks: Swift.Bool
+        package var hops: Swift.Bool
+        package var narrow: Swift.Bool
+        package var toolchain: Swift.String
 
-        public init(
+        package init(
             work: Swift.String = "work",
             linter: Swift.String = "",
             only: [Swift.String] = [],
@@ -44,7 +44,7 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep.Choose {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "choose",
             abstract: "Say whether a head moved since the last sweep, and write the shards of the lint it owes.",
@@ -68,7 +68,7 @@ extension Rule.Application.Sweep.Choose {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.linter, name: .long(.literal("linter")), placeholder: "commit", help: .init(abstract: "The commit of rule the lint runs."))
@@ -87,7 +87,7 @@ extension Rule.Application.Sweep.Choose {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             let heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
             var state: JSON = .null

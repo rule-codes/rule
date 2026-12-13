@@ -1,13 +1,13 @@
-public import Rule
+package import Rule
 import SwiftParser
 import SwiftSyntax
 
 extension Rule {
-    public enum Usage {}
+    package enum Usage {}
 }
 
 extension Rule.Usage {
-    public static func words(in source: Swift.String) -> Swift.Set<Swift.String> {
+    package static func words(in source: Swift.String) -> Swift.Set<Swift.String> {
         var words: Swift.Set<Swift.String> = []
         for token in Parser.parse(source: source).tokens(viewMode: .sourceAccurate) {
             switch token.tokenKind {
@@ -21,7 +21,7 @@ extension Rule.Usage {
         return words
     }
 
-    public static func uses(
+    package static func uses(
         of names: [Name],
         by dependents: [(repository: Swift.String, words: Swift.Set<Swift.String>)]
     ) -> [Use] {

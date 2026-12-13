@@ -1,7 +1,7 @@
-public import Rule
+internal import Rule
 
 extension Rule.Composition.Result {
-    public enum State: Swift.String, Swift.Sendable, Swift.CaseIterable {
+    package enum State: Swift.String, Swift.Sendable, Swift.CaseIterable {
         case green
         case red
         case excepted
@@ -12,7 +12,7 @@ extension Rule.Composition.Result {
 
 extension Rule.Composition.Result.State {
 
-    public var failed: Swift.Bool {
+    package var failed: Swift.Bool {
         switch self {
         case .green, .excepted: false
         case .red, .notbuilt, .notrun: true

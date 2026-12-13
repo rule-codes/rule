@@ -1,18 +1,18 @@
-public import Command
+package import Command
 import Console
 import File_System
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Counted
 import Rule_Coverage
 
 extension Rule.Application {
-    public struct Coverage: Sendable, Command::Command.`Protocol` {
-        public var build: Swift.String
-        public var json: Swift.Bool
+    package struct Coverage: Sendable, Command::Command.`Protocol` {
+        package var build: Swift.String
+        package var json: Swift.Bool
 
-        public init(build: Swift.String = ".build", json: Swift.Bool = false) {
+        package init(build: Swift.String = ".build", json: Swift.Bool = false) {
             self.build = build
             self.json = json
         }
@@ -20,7 +20,7 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Coverage {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "coverage",
             abstract: "Say which functions of the package's library targets its tests executed.",
@@ -33,7 +33,7 @@ extension Rule.Application.Coverage {
                 condition does not hold where it runs does not exist there: it is printed as an exception, absent \
                 on this platform, and asked of the compiler with `swiftc -typecheck`. The state is green when every \
                 function with a record ran, red when one never ran, or when the tests gave no record while the \
-                libraries declare public functions, and excepted when they declare none. --json prints instead one \
+                libraries declare package functions, and excepted when they declare none. --json prints instead one \
                 JSON object per function (target, function, file, line, count, state executed or never executed), \
                 one per declaration absent on this platform (target, declaration, state absent), and last the \
                 package's state with its totals. The exit status is 0 when green or excepted, 1 when red, and 2 \
@@ -42,7 +42,7 @@ extension Rule.Application.Coverage {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.build,
@@ -58,7 +58,7 @@ extension Rule.Application.Coverage {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             code = try await measured()

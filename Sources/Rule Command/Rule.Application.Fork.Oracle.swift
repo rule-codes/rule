@@ -1,4 +1,4 @@
-public import Command
+package import Command
 import Console
 import Environment
 import File_System
@@ -6,20 +6,20 @@ import Git
 import JSON
 import Package_Manager
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Fork
 import Rule_Source_Workspace
 import Rule_Sweep
 
 extension Rule.Application.Fork {
-    public struct Oracle: Sendable, Command::Command.`Protocol` {
-        public var directories: [Swift.String]
-        public var work: Swift.String
-        public var output: Swift.String
-        public var inventory: Swift.String
+    package struct Oracle: Sendable, Command::Command.`Protocol` {
+        package var directories: [Swift.String]
+        package var work: Swift.String
+        package var output: Swift.String
+        package var inventory: Swift.String
 
-        public init(
+        package init(
             directories: [Swift.String] = [],
             work: Swift.String = "",
             output: Swift.String = "",
@@ -34,7 +34,7 @@ extension Rule.Application.Fork {
 }
 
 extension Rule.Application.Fork.Oracle {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "oracle",
             abstract: "Build and run the upstream's tests against the fork, and write each gap.",
@@ -64,7 +64,7 @@ extension Rule.Application.Fork.Oracle {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.work,
@@ -94,7 +94,7 @@ extension Rule.Application.Fork.Oracle {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             var lines = ""

@@ -1,5 +1,5 @@
 extension Rule.Source.Repair {
-    public enum Capability: Hashable, Sendable {
+    package enum Capability: Hashable, Sendable {
         case automatic
         case guarded
         case transactional

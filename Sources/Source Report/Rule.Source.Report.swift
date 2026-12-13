@@ -1,16 +1,16 @@
 extension Rule.Source {
-    public struct Report: Sendable {
+    package struct Report: Sendable {
 
-        public let scope: Scope
-        public let profile: Profile.Digest
-        public let commitment: Commitment
-        public let subjects: [Subject]
-        public let references: [Reason]
-        public let measurements: [Measurement]
-        public let artifacts: [Artifact.Evidence]
-        public let controls: [Rule.Source.Check.Control.Evidence]
+        package let scope: Scope
+        package let profile: Profile.Digest
+        package let commitment: Commitment
+        package let subjects: [Subject]
+        package let references: [Reason]
+        package let measurements: [Measurement]
+        package let artifacts: [Artifact.Evidence]
+        package let controls: [Rule.Source.Check.Control.Evidence]
 
-        public init(
+        package init(
             scope: Scope,
             profile: Profile.Digest,
             commitment: Commitment,
@@ -41,7 +41,7 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Report {
-    public var errors: Swift.Bool {
+    package var errors: Swift.Bool {
         measurements.contains { measurement in
             guard case .findings(let findings) = measurement.verdict else { return false }
             return findings.contains { $0.diagnostic.severity == .error }
@@ -56,7 +56,7 @@ extension Rule.Source.Report {
 }
 
 extension Rule.Source.Report {
-    public var human: Swift.String {
+    package var human: Swift.String {
         var lines = [
             "source profile \(profile.hex)",
             "scope: \(scope.rawValue)",
@@ -113,10 +113,10 @@ extension Rule.Source.Report {
 }
 
 extension Rule.Source.Report {
-    public static let schema = 10
+    package static let schema = 10
 }
 
 extension Rule.Source.Report: JSON.Coded {
 
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }

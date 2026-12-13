@@ -1,18 +1,18 @@
-public import File_System
-public import Package_Manager
-public import Rule
+package import File_System
+package import Package_Manager
+package import Rule
 
 extension Rule.Composition {
-    public struct Member: Swift.Sendable {
-        public var name: Package.Name
-        public var checkout: File.Directory
-        public var entries: [Swift.String]
-        public var manifest: Package.Manifest.Evaluation
-        public var tested: Swift.Bool = true
-        public var traited: Swift.Bool = true
-        public var launched: Swift.Bool = true
+    package struct Member: Swift.Sendable {
+        package var name: Package.Name
+        package var checkout: File.Directory
+        package var entries: [Swift.String]
+        package var manifest: Package.Manifest.Evaluation
+        package var tested: Swift.Bool = true
+        package var traited: Swift.Bool = true
+        package var launched: Swift.Bool = true
 
-        public init(
+        package init(
             name: Package.Name,
             checkout: File.Directory,
             entries: [Swift.String],
@@ -27,7 +27,7 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition.Member {
-    public init(checkout: File.Directory, manager: Package.Manager = .init()) throws(Rule.Error) {
+    package init(checkout: File.Directory, manager: Package.Manager = .init()) throws(Rule.Error) {
         let root = "\(checkout.path)"
         guard let location = Package.Manifest.Dependency.Location(root) else {
             throw .configuration("\(root) has no name to give the package")
@@ -60,19 +60,19 @@ extension Rule.Composition.Member {
 }
 
 extension Rule.Composition.Member {
-    public var hasSources: Swift.Bool {
+    package var hasSources: Swift.Bool {
         manifest.targets.contains { $0.kind == .regular }
     }
 
-    public static func tested(_ name: Package.Name, without: [Swift.String], with: [Swift.String]) -> Swift.Bool {
+    package static func tested(_ name: Package.Name, without: [Swift.String], with: [Swift.String]) -> Swift.Bool {
         !without.contains("\(name)") && (with.isEmpty || with.contains("\(name)"))
     }
 
-    public var omitted: [Package.Manifest.Target] {
+    package var omitted: [Package.Manifest.Target] {
         tested ? [] : manifest.targets.filter { $0.kind == .test }
     }
 
-    public var executables: [Package.Product.Name] {
+    package var executables: [Package.Product.Name] {
         guard launched else { return [] }
         let declared = manifest.products.filter { $0.kind == .executable }
         var covered: Swift.Set<Package.Target.Name> = []
@@ -82,17 +82,17 @@ extension Rule.Composition.Member {
         return names.sorted().map { Package.Product.Name(_unchecked: $0) }
     }
 
-    public var libraries: [Package.Product.Name] {
+    package var libraries: [Package.Product.Name] {
         guard launched else { return [] }
         return manifest.products.filter { $0.kind == .library(.dynamic) }.map(\.name).sorted { "\($0)" < "\($1)" }
     }
 
-    public var tests: [Package.Manifest.Target] {
+    package var tests: [Package.Manifest.Target] {
         let omitted = Swift.Set(omitted.map(\.name))
         return manifest.targets.filter { $0.kind == .test && !omitted.contains($0.name) }
     }
 
-    public var twins: [Package.Manifest.Target] {
+    package var twins: [Package.Manifest.Target] {
         var wanted: Swift.Set<Package.Target.Name> = []
         for test in tests { wanted.formUnion(Self.local(of: test)) }
         return manifest.targets.filter { $0.kind == .macro && wanted.contains($0.name) }
@@ -108,22 +108,22 @@ extension Rule.Composition.Member {
         }
     }
 
-    public var manifests: [Swift.String] {
+    package var manifests: [Swift.String] {
         entries.filter(Package.Manifest.Identity.Conflict.isRootManifest(_:)).sorted()
     }
 
-    public var linked: [Swift.String] {
+    package var linked: [Swift.String] {
         let kept: Swift.Set<Swift.String> = ["Package.resolved", ".build", ".git", ".swiftpm", Rule.Composition.testable]
         return entries.filter { !kept.contains($0) && !Package.Manifest.Identity.Conflict.isRootManifest($0) }.sorted()
     }
 
-    public var suite: Package.Target.Name { .init(_unchecked: "\(name) (package)") }
+    package var suite: Package.Target.Name { .init(_unchecked: "\(name) (package)") }
 
-    public var products: Rule.Composition.Products { .init(member: name) }
+    package var products: Rule.Composition.Products { .init(member: name) }
 
-    public static func twin(of macro: Package.Target.Name) -> Package.Target.Name { .init(_unchecked: "\(macro) (testable)") }
+    package static func twin(of macro: Package.Target.Name) -> Package.Target.Name { .init(_unchecked: "\(macro) (testable)") }
 
-    public static func module(of target: Package.Target.Name) -> Swift.String {
+    package static func module(of target: Package.Target.Name) -> Swift.String {
         var module: [Swift.UInt8] = []
         for byte in "\(target)".utf8 {
             let letter =

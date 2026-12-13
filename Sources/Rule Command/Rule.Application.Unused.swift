@@ -1,22 +1,22 @@
-public import Command
+package import Command
 import Compiler
 import Compiler_Symbol_Graph
 import Console
 import File_System
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Counted
 import Rule_Usage
 
 extension Rule.Application {
-    public struct Unused: Sendable, Command::Command.`Protocol` {
-        public var fleet: Swift.String
-        public var build: Swift.String
-        public var json: Swift.Bool
+    package struct Unused: Sendable, Command::Command.`Protocol` {
+        package var fleet: Swift.String
+        package var build: Swift.String
+        package var json: Swift.Bool
 
-        public init(fleet: Swift.String = "fleet", build: Swift.String = ".build", json: Swift.Bool = false) {
+        package init(fleet: Swift.String = "fleet", build: Swift.String = ".build", json: Swift.Bool = false) {
             self.fleet = fleet
             self.build = build
             self.json = json
@@ -25,7 +25,7 @@ extension Rule.Application {
 }
 
 extension Rule.Application.Unused {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "unused",
             abstract: "List the public names of the package's library targets that no other repository of the fleet uses.",
@@ -44,7 +44,7 @@ extension Rule.Application.Unused {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(
                 \.fleet,
@@ -66,7 +66,7 @@ extension Rule.Application.Unused {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
             try await report()

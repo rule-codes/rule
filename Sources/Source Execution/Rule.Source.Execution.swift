@@ -1,8 +1,8 @@
 extension Rule.Source {
-    public struct Execution: Sendable {
+    package struct Execution: Sendable {
         private let drivers: [Engine.ID: Engine.Driver]
 
-        public init(drivers: [Engine.Driver]) throws(Error) {
+        package init(drivers: [Engine.Driver]) throws(Error) {
             var registered: [Engine.ID: Engine.Driver] = [:]
             for driver in drivers {
                 guard registered[driver.id] == nil else { throw .duplicate(driver.id) }
@@ -14,7 +14,7 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Execution {
-    public init(
+    package init(
         process: Rule::Rule.Source.Engine.Process,
         linter: Rule::Rule.Source.Engine.Driver
     ) throws(Error) {
@@ -24,7 +24,7 @@ extension Rule.Source.Execution {
 
 extension Rule.Source.Execution {
 
-    public func measure(
+    package func measure(
         _ subject: Rule.Source.Subject,
         profile: Rule.Source.Profile,
         engines selected: Set<Rule.Source.Engine.ID>? = nil
@@ -152,7 +152,7 @@ extension Rule.Source.Execution {
         )
     }
 
-    public func plan(
+    package func plan(
         _ subject: Rule.Source.Subject,
         profile: Rule.Source.Profile,
         engines selected: Set<Rule.Source.Engine.ID>? = nil

@@ -1,31 +1,31 @@
-public import Command
+package import Command
 import Console
 import File_System
 import JSON
 import Process
-public import Rule
+package import Rule
 import Rule_Composition
 import Rule_Sweep
 
 extension Rule.Application.Sweep {
-    public struct Part: Sendable, Command::Command.`Protocol` {
-        public var part: Swift.String
-        public var work: Swift.String
-        public var rule: Swift.String
-        public var platform: Swift.String
-        public var configuration: Swift.String
-        public var rounds: Swift.Int
-        public var deadline: Swift.Int
-        public var untested: [Swift.String]
-        public var untraited: [Swift.String]
-        public var defaults: Swift.Bool
-        public var listing: Swift.Int
-        public var alone: Swift.Int
-        public var chunk: Swift.Int
+    package struct Part: Sendable, Command::Command.`Protocol` {
+        package var part: Swift.String
+        package var work: Swift.String
+        package var rule: Swift.String
+        package var platform: Swift.String
+        package var configuration: Swift.String
+        package var rounds: Swift.Int
+        package var deadline: Swift.Int
+        package var untested: [Swift.String]
+        package var untraited: [Swift.String]
+        package var defaults: Swift.Bool
+        package var listing: Swift.Int
+        package var alone: Swift.Int
+        package var chunk: Swift.Int
         internal var chunkTimeout: Swift.Int
-        public var image: Swift.String
+        package var image: Swift.String
 
-        public init(
+        package init(
             part: Swift.String = "",
             work: Swift.String = "work",
             rule: Swift.String = "",
@@ -62,7 +62,7 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep.Part {
-    public static var configuration: Command::Command.Configuration {
+    package static var configuration: Command::Command.Configuration {
         .init(
             name: "part",
             abstract: "Build and test one part of a sweep, with one result for each repository it tests.",
@@ -84,7 +84,7 @@ extension Rule.Application.Sweep.Part {
         )
     }
 
-    public static var schema: Command::Command.Schema.Definition<Self> {
+    package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.rule, name: .long(.literal("rule")), placeholder: "file", help: .init(abstract: "The rule program compose runs as (default: this program)."))
@@ -114,7 +114,7 @@ extension Rule.Application.Sweep.Part {
         }
     }
 
-    public mutating func run() async throws(Rule::Rule.Error) {
+    package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             guard ["debug", "release"].contains(configuration) else {
                 throw .configuration("--configuration is debug or release, not \(configuration)")

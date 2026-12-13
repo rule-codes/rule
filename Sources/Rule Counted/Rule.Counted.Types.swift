@@ -1,13 +1,13 @@
-public import Rule
+package import Rule
 
 extension Rule.Counted {
-    public struct Types: Sendable {
-        public var shapes: [Swift.String: Shape]
-        public var protocols: [Swift.String: [Swift.String]]
-        public var conformances: [Conformance]
-        public var aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)]
+    package struct Types: Sendable {
+        package var shapes: [Swift.String: Shape]
+        package var protocols: [Swift.String: [Swift.String]]
+        package var conformances: [Conformance]
+        package var aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)]
 
-        public init(
+        package init(
             shapes: [Swift.String: Shape] = [:],
             protocols: [Swift.String: [Swift.String]] = [:],
             conformances: [Conformance] = [],
@@ -23,7 +23,7 @@ extension Rule.Counted {
 
 extension Rule.Counted.Types {
 
-    public mutating func merge(_ other: Self) {
+    package mutating func merge(_ other: Self) {
         shapes.merge(other.shapes) { first, _ in first }
         protocols.merge(other.protocols) { first, _ in first }
         conformances += other.conformances

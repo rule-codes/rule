@@ -1,10 +1,10 @@
-public import Rule
+package import Rule
 
 extension Rule.Readme {
-    public struct Metadata: Sendable, Hashable {
-        public let values: [Swift.String: Swift.String]
+    package struct Metadata: Sendable, Hashable {
+        package let values: [Swift.String: Swift.String]
 
-        public init(values: [Swift.String: Swift.String]) {
+        package init(values: [Swift.String: Swift.String]) {
             self.values = values
         }
     }
@@ -13,9 +13,9 @@ extension Rule.Readme {
 extension Rule.Readme.Metadata {
     // swift-linter:disable:next raw concept
     // REASON: a path inside a repository, written with / on every platform; looked at File.Path.
-    public static let path: Swift.String = ".github/metadata.yaml"
+    package static let path: Swift.String = ".github/metadata.yaml"
 
-    public init(yaml text: Swift.String) {
+    package init(yaml text: Swift.String) {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { $0.filter { $0 != "\r" } }
         var values: [Swift.String: Swift.String] = [:]
         var index = 0
@@ -41,13 +41,13 @@ extension Rule.Readme.Metadata {
         self.init(values: values)
     }
 
-    public var description: Swift.String? { values["description"].flatMap { $0.isEmpty ? nil : $0 } }
+    package var description: Swift.String? { values["description"].flatMap { $0.isEmpty ? nil : $0 } }
 
-    public var kind: Swift.String? { values["class"].flatMap { $0.isEmpty ? nil : $0 } }
+    package var kind: Swift.String? { values["class"].flatMap { $0.isEmpty ? nil : $0 } }
 
     // swift-linter:disable:next raw concept
     // REASON: the owner/name an inventory row holds as text, as Rule.Inventory.Row does; looked at GitHub.Repository.Slug.
-    public func row(repository: Swift.String, manifest: Rule.Readme.Manifest) -> Rule.Inventory.Row {
+    package func row(repository: Swift.String, manifest: Rule.Readme.Manifest) -> Rule.Inventory.Row {
         Rule.Inventory.Row(
             repository: repository,
             owner: repository.split(separator: "/").first.map(Swift.String.init) ?? "",

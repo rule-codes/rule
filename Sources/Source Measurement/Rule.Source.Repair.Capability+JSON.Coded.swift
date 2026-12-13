@@ -1,6 +1,6 @@
 extension Rule.Source.Repair.Capability: JSON.Coded {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("state", JSON.String()),
             JSON.Member(
                 "reason",
@@ -9,16 +9,16 @@ extension Rule.Source.Repair.Capability: JSON.Coded {
             )
         )
 
-        public init() {}
+        package init() {}
     }
 
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }
 
 extension Rule.Source.Repair.Capability.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Repair.Capability {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Repair.Capability {
         let (state, reason) = try object.parse(&input)
         switch (state, reason) {
         case ("automatic", nil): return .automatic
@@ -29,7 +29,7 @@ extension Rule.Source.Repair.Capability.Coder {
         }
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule::Rule.Source.Repair.Capability,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

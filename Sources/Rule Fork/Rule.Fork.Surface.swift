@@ -1,15 +1,15 @@
-public import Compiler
-public import Compiler_Symbol_Graph
-public import Rule
+package import Compiler
+package import Compiler_Symbol_Graph
+package import Rule
 internal import SwiftParser
 internal import SwiftSyntax
 
 extension Rule.Fork {
-    public enum Surface {}
+    package enum Surface {}
 }
 
 extension Rule.Fork.Surface {
-    public static func gaps(
+    package static func gaps(
         upstream: [Compiler.Symbol.Graph],
         fork: [Compiler.Symbol.Graph],
         sides: (upstream: Side, fork: Side) = (Side(), Side())
@@ -199,11 +199,11 @@ extension Rule.Fork.Surface {
 }
 
 extension Rule.Fork.Surface {
-    public static func line(unmeasured checkout: Swift.String, reason: Swift.String) -> Swift.String {
+    package static func line(unmeasured checkout: Swift.String, reason: Swift.String) -> Swift.String {
         "rule codes fork surface: \(checkout): not compared: \(reason)"
     }
 
-    public static func cause(in output: Swift.String) -> Swift.String {
+    package static func cause(in output: Swift.String) -> Swift.String {
         let lines = output.split(whereSeparator: \.isNewline).map { Self.plain(Swift.String($0)) }
         let errors = lines.filter { $0.contains("error: ") }
         let diagnostic = errors.first { line in
@@ -239,7 +239,7 @@ extension Rule.Fork.Surface {
 }
 
 extension Rule.Fork.Surface {
-    public static func groups(
+    package static func groups(
         of graphs: [Compiler.Symbol.Graph],
         text: (Swift.String) -> Swift.String?
     ) -> [Swift.String: Swift.String] {
@@ -257,7 +257,7 @@ extension Rule.Fork.Surface {
         return groups
     }
 
-    public static func group(at line: Swift.Int, in source: Swift.String) -> Swift.String {
+    package static func group(at line: Swift.Int, in source: Swift.String) -> Swift.String {
         let tree = Parser.parse(source: source)
         let converter = SourceLocationConverter(fileName: "", tree: tree)
         let token = tree.tokens(viewMode: .sourceAccurate).first {
@@ -280,7 +280,7 @@ extension Rule.Fork.Surface {
 }
 
 extension Rule.Fork.Surface {
-    public static func spi(of graphs: [Compiler.Symbol.Graph], on side: Side) -> [Compiler.Symbol.Graph] {
+    package static func spi(of graphs: [Compiler.Symbol.Graph], on side: Rule.Fork.Surface.Side) -> [Compiler.Symbol.Graph] {
         graphs.compactMap { graph in
             let symbols = graph.symbols.filter { $0.spi && !$0.isSynthesized && side.declares($0) }
             guard !symbols.isEmpty else { return nil }

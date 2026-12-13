@@ -1,21 +1,21 @@
-public import Rule
+package import Rule
 
 extension Rule.Source.Policy {
-    public enum Platform: Sendable, CaseIterable {
+    package enum Platform: Sendable, CaseIterable {
         case linuxX86_64
         case macOSARM64
     }
 }
 
 extension Rule.Source.Policy.Platform {
-    public var token: Swift.String {
+    package var token: Swift.String {
         switch self {
         case .linuxX86_64: "linux-x86_64"
         case .macOSARM64: "macos-arm64"
         }
     }
 
-    public static var host: Self? {
+    package static var host: Rule.Source.Policy.Platform? {
         #if os(macOS) && arch(arm64)
             .macOSARM64
         #elseif os(Linux) && arch(x86_64)

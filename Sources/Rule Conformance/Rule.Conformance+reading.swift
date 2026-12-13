@@ -1,10 +1,10 @@
-public import Rule
+package import Rule
 import Rule_Counted
 import SwiftParser
 import SwiftSyntax
 
 extension Rule.Conformance {
-    public static func reading(_ text: Swift.String, file: Swift.String) -> Reading {
+    package static func reading(_ text: Swift.String, file: Swift.String) -> Rule.Conformance.Reading {
         let reader = Reader(file: file, viewMode: .sourceAccurate)
         reader.walk(Parser.parse(source: text))
         return reader.reading

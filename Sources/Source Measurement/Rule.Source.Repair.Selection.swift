@@ -1,8 +1,8 @@
 extension Rule.Source.Repair {
-    public struct Selection: Sendable {
-        public let automaticRules: Swift.Set<Rule::Rule.Source.Check.ID>?
+    package struct Selection: Sendable {
+        package let automaticRules: Swift.Set<Rule::Rule.Source.Check.ID>?
 
-        public init(automaticRules: Swift.Set<Rule::Rule.Source.Check.ID>?) {
+        package init(automaticRules: Swift.Set<Rule::Rule.Source.Check.ID>?) {
             self.automaticRules = automaticRules
         }
     }

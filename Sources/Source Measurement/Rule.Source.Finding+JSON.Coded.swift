@@ -1,6 +1,6 @@
 extension Rule.Source.Finding: JSON.Coded {
-    public struct Coder: JSON.Coding {
-        public let object = JSON.Object(
+    package struct Coder: JSON.Coding {
+        package let object = JSON.Object(
             JSON.Member("rule", Rule::Rule.Source.Check.ID.coder),
             JSON.Member("fileID", JSON.String()),
             JSON.Member("filePath", JSON.Optional(JSON.String())),
@@ -12,16 +12,16 @@ extension Rule.Source.Finding: JSON.Coded {
             JSON.Member("repair", Rule::Rule.Source.Repair.Capability.coder)
         )
 
-        public init() {}
+        package init() {}
     }
 
-    public static var coder: Coder { Coder() }
+    package static var coder: Coder { Coder() }
 }
 
 extension Rule.Source.Finding.Coder {
-    public var shape: JSON.Shape { object.shape }
+    package var shape: JSON.Shape { object.shape }
 
-    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Finding {
+    package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Finding {
         let (rule, fileID, filePath, line, column, severity, identifier, message, repair) =
             try object.parse(&input)
         let level: Diagnostic.Severity
@@ -52,7 +52,7 @@ extension Rule.Source.Finding.Coder {
         )
     }
 
-    public func serialize(
+    package func serialize(
         _ output: borrowing Rule::Rule.Source.Finding,
         into buffer: inout [Swift.UInt8]
     ) throws(JSON.Error) {

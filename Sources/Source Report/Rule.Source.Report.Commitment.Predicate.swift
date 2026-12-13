@@ -2,11 +2,11 @@ internal import JSON_Macros
 
 extension Rule.Source.Report.Commitment {
     @Coded
-    public struct Predicate: Equatable, Sendable {
-        public let id: Rule::Rule.Source.Check.ID
-        public let artifactKinds: [Rule::Rule.Source.Artifact.Kind]
+    package struct Predicate: Equatable, Sendable {
+        package let id: Rule::Rule.Source.Check.ID
+        package let artifactKinds: [Rule::Rule.Source.Artifact.Kind]
 
-        public init(
+        package init(
             id: Rule::Rule.Source.Check.ID,
             artifactKinds: [Rule::Rule.Source.Artifact.Kind]
         ) {

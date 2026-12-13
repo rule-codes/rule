@@ -1,17 +1,17 @@
-public import JSON
-public import Rule
+package import JSON
+package import Rule
 
 extension Rule.Fork.Surface {
-    public struct Gap: Swift.Sendable, Swift.Hashable {
-        public var kind: Kind
-        public var module: Swift.String
-        public var symbol: Swift.String
-        public var upstream: Swift.String
-        public var fork: Swift.String
-        public var message: Swift.String
-        public var group: Swift.String
+    package struct Gap: Swift.Sendable, Swift.Hashable {
+        package var kind: Kind
+        package var module: Swift.String
+        package var symbol: Swift.String
+        package var upstream: Swift.String
+        package var fork: Swift.String
+        package var message: Swift.String
+        package var group: Swift.String
 
-        public init(
+        package init(
             kind: Kind,
             module: Swift.String,
             symbol: Swift.String,
@@ -32,7 +32,7 @@ extension Rule.Fork.Surface {
 }
 
 extension Rule.Fork.Surface.Gap {
-    public func json(of subject: Rule.Fork.Oracle.Subject, in review: Rule.Fork.Review<Self> = .init()) -> JSON {
+    package func json(of subject: Rule.Fork.Oracle.Subject, in review: Rule.Fork.Review<Self> = .init()) -> JSON {
         .object([
             ("repository", .string(subject.repository)),
             ("revision", .string(subject.revision)),
