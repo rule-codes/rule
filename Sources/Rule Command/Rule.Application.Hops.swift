@@ -42,7 +42,7 @@ extension Rule.Application.Hops {
                 Swift functions can change executor (a call that reaches swift_task_switch), how many start a task \
                 and change no executor, how many reach code it cannot see, and how many do neither; --lines adds \
                 each function that can change executor with the source lines of those calls, and --all prints the \
-                count of every package of the build. The verdicts are rule-codes/object-code's Object.Code.Hop. A \
+                count of every package of the build. The verdicts are rule-codes/object-code's Object Code.Hop. A \
                 switch to the executor a task is already on makes no hop, so the count is an upper bound. The exit \
                 status is 0, or 2 when the objects could not be read. --json prints instead one JSON object \
                 per package shown: package, functions, switches, spawns, unknown and neither.
@@ -121,13 +121,13 @@ extension Rule.Application.Hops {
         guard !objects.isEmpty else {
             throw .configuration("no release object files under \(build)/out/Intermediates.noindex: run swift build -c release first")
         }
-        let graph: Object.Code.Graph
-        do throws(Object.Code.Error) {
-            graph = try Object.Code.Graph(reading: objects)
+        let graph: `Object Code`.Graph
+        do throws(`Object Code`.Error) {
+            graph = try `Object Code`.Graph(reading: objects)
         } catch {
             throw .filesystem("cannot read the object files: \(error)")
         }
-        let verdicts = Object.Code.Hop.verdicts(of: graph)
+        let verdicts = `Object Code`.Hop.verdicts(of: graph)
         var counts: [Swift.String: Count] = [:]
         var listed: [(name: Swift.String, lines: [Swift.String])] = []
         for (function, verdict) in zip(graph.functions, verdicts)

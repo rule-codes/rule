@@ -158,13 +158,13 @@ extension Rule.Application.Allocations {
         guard !objects.isEmpty else {
             throw .configuration("no release object files under \(build)/out/Intermediates.noindex: run swift build -c release first")
         }
-        let graph: Object.Code.Graph
-        do throws(Object.Code.Error) {
-            graph = try Object.Code.Graph(reading: objects)
+        let graph: `Object Code`.Graph
+        do throws(`Object Code`.Error) {
+            graph = try `Object Code`.Graph(reading: objects)
         } catch {
             throw .filesystem("cannot read the object files: \(error)")
         }
-        let verdicts = Object.Code.Allocation.verdicts(of: graph)
+        let verdicts = `Object Code`.Allocation.verdicts(of: graph)
         var counts: [Swift.String: (functions: Swift.Int, allocate: Swift.Int, unknown: Swift.Int)] = [:]
         var listed: [(name: Swift.String, lines: [Swift.String])] = []
         for (function, verdict) in zip(graph.functions, verdicts) where Self.isOwnSwift(function.name) {
