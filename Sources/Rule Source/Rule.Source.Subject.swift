@@ -1,8 +1,8 @@
-package import GitHub
+package import Rule
 import Source_Measurement
 
 extension Rule::Rule.Source.Subject {
-    package var repository: GitHub::GitHub.Repository.Slug? {
-        GitHub::GitHub.Repository.Slug(identity.prefix { $0 != "@" })
+    package var repository: Rule::Rule.Repository.Slug? {
+        Rule::Rule.Repository.Slug(identity.prefix { $0 != "@" })
     }
 }

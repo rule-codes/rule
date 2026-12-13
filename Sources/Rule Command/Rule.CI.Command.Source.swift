@@ -2,7 +2,6 @@ package import Command
 import Console
 import Environment
 import File_System
-import GitHub
 import JSON
 import Process
 package import Rule
@@ -244,7 +243,7 @@ extension Rule.CI.Command.Source {
     }
 
     package mutating func validate() throws(Command::Command.Error) {
-        guard GitHub::GitHub.Repository.Slug(repository) != nil else {
+        guard Rule::Rule.Repository.Slug(repository) != nil else {
             throw .validationFailed(reason: "--repository must be owner/name")
         }
         guard revision.utf8.count == 40,
@@ -271,7 +270,7 @@ extension Rule.CI.Command.Source {
     }
 
     package mutating func run() async throws(Rule.Error) {
-        guard let slug = GitHub::GitHub.Repository.Slug(self.repository) else {
+        guard let slug = Rule::Rule.Repository.Slug(self.repository) else {
             throw .configuration("--repository must be owner/name")
         }
         let row = try await Rule.Inventory.obtain(inventory)["\(slug)"]

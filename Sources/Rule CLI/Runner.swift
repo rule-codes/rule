@@ -1,6 +1,5 @@
 import Console
 import Environment
-import GitHub
 import Linter
 import Linter_Product_Rules
 import Linter_Rule_Rules
@@ -22,7 +21,7 @@ extension Runner {
     static func main() {
         let standing = Rule.Repository.Standing(environment: { Environment.read($0) })
         let repository = Environment.read(Rule.Repository.Coordinate.variable)
-            .flatMap { GitHub.Repository.Slug($0) }
+            .flatMap { Rule.Repository.Slug($0) }
             .flatMap { Rule.Repository.Coordinate($0, kind: Rule.Kind(name: standing.kind)) }
         let bundles: [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]] = [
             "rule": Lint.Rule.Bundle.rule.located(in: repository, standing: standing),

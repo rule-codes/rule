@@ -80,7 +80,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/nist-fips-180-4", branch: "main"),
         .package(url: "https://github.com/rule-codes/object-code", branch: "main"),
         .package(url: "https://github.com/rule-codes/w3c-webassembly", branch: "main"),
-        .package(url: "https://github.com/rule-codes/github", branch: "main", traits: ["CLI"]),
         .package(url: "https://github.com/rule-codes/command", branch: "main"),
         .package(url: "https://github.com/rule-codes/console", branch: "main"),
         .package(url: "https://github.com/rule-codes/environment", branch: "main"),
@@ -185,7 +184,6 @@ let package = Package(
         .target(
             name: "Rule",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Async Fanout", package: "async"),
                 .product(name: "JSON", package: "json"),
@@ -195,7 +193,6 @@ let package = Package(
         .target(
             name: "Rule Source Workspace",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .target(name: "Rule"),
                 .target(name: "Rule Source Policy"),
                 .product(name: "Byte", package: "byte"),
@@ -209,7 +206,6 @@ let package = Package(
         .target(
             name: "Rule Source Policy",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .target(name: "Rule"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "FIPS 180-4", package: "nist-fips-180-4"),
@@ -219,7 +215,6 @@ let package = Package(
         .target(
             name: "Rule CI Canon",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .target(name: "Rule"),
                 .product(name: "ASCII", package: "ascii"),
             ]
@@ -227,7 +222,6 @@ let package = Package(
         .target(
             name: "Rule CI Workflow",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .product(name: "Lexer", package: "lexer"),
                 .target(name: "Rule"),
                 .product(name: "Text", package: "text"),
@@ -242,7 +236,6 @@ let package = Package(
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Environment", package: "environment"),
                 .product(name: "File System", package: "file-system"),
-                .product(name: "GitHub", package: "github"),
                 .product(name: "Process", package: "process"),
                 .product(
                     name: "Standard Library Extensions",
@@ -253,7 +246,6 @@ let package = Package(
         .target(
             name: "Rule Repository Policy",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .product(name: "ISO 8601", package: "iso-8601"),
                 .target(name: "Rule"),
                 .product(name: "Byte", package: "byte"),
@@ -266,7 +258,6 @@ let package = Package(
         .target(
             name: "Rule Source Profile",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .product(name: "Lint", package: "lint"),
                 .product(name: "Linter", package: "linter"),
                 .target(name: "Linter Product Rules"),
@@ -281,7 +272,6 @@ let package = Package(
             name: "Rule Source",
             dependencies: [
                 .product(name: "Environment", package: "environment"),
-                .product(name: "GitHub", package: "github"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "JSON", package: "json"),
                 .target(name: "Rule"),
@@ -308,7 +298,6 @@ let package = Package(
         .testTarget(
             name: "Rule Tests",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Rule"),
                 .target(name: "Rule Source"),
@@ -331,12 +320,11 @@ let package = Package(
         ),
         .testTarget(
             name: "Rule CI Canon Tests",
-            dependencies: [.product(name: "GitHub", package: "github"), .target(name: "Rule CI Canon")]
+            dependencies: [.target(name: "Rule"), .target(name: "Rule CI Canon")]
         ),
         .testTarget(
             name: "Rule CI Workflow Tests",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .target(name: "Rule"),
                 .target(name: "Rule CI Workflow"),
             ]
@@ -344,7 +332,6 @@ let package = Package(
         .testTarget(
             name: "Rule Repository Policy Tests",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .target(name: "Rule Repository Policy"),
                 .target(name: "Rule"),
                 .product(name: "JSON", package: "json"),
@@ -364,7 +351,6 @@ let package = Package(
             name: "Rule CI Validation Tests",
             dependencies: [
                 .product(name: "Path", package: "path"),
-                .product(name: "GitHub", package: "github"),
                 .target(name: "Rule CI Validation"),
                 .target(name: "Rule"),
                 .product(name: "File System", package: "file-system"),
@@ -408,7 +394,6 @@ let package = Package(
         .target(
             name: "Rule Sweep",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .target(name: "Rule Composition"),
                 .target(name: "Rule"),
                 .product(name: "JSON", package: "json"),
@@ -417,7 +402,6 @@ let package = Package(
         .testTarget(
             name: "Rule Sweep Tests",
             dependencies: [
-                .product(name: "GitHub", package: "github"),
                 .target(name: "Rule Composition"),
                 .target(name: "Rule"),
                 .target(name: "Rule Sweep"),
@@ -474,7 +458,6 @@ let package = Package(
             name: "Rule Readme",
             dependencies: [
                 .target(name: "Rule"),
-                .product(name: "GitHub", package: "github"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -485,7 +468,6 @@ let package = Package(
             dependencies: [
                 .target(name: "Rule Readme"),
                 .target(name: "Rule"),
-                .product(name: "GitHub", package: "github"),
             ]
         ),
         .target(
@@ -565,7 +547,6 @@ let package = Package(
                 .target(name: "Rule Linter Rule Naming"),
                 .target(name: "Rule Linter Rule Manifest"),
                 .product(name: "Lint", package: "lint"),
-                .product(name: "GitHub", package: "github"),
                 .target(name: "Rule CI Canon"),
                 .target(name: "Rule CI Validation"),
                 .target(name: "Rule Composition"),
@@ -576,8 +557,6 @@ let package = Package(
                 .target(name: "Rule Usage"),
                 .product(name: "Compiler", package: "compiler"),
                 .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
-                .product(name: "GitHub", package: "github"),
-                .product(name: "GitHub CLI", package: "github"),
                 .target(name: "Rule"),
                 .target(name: "Rule Rename"),
                 .target(name: "Rule Repository Policy"),
@@ -633,7 +612,6 @@ let package = Package(
                 .product(name: "Command", package: "command"),
                 .product(name: "Console", package: "console"),
                 .product(name: "Environment", package: "environment"),
-                .product(name: "GitHub", package: "github"),
                 .product(name: "Linter", package: "linter"),
                 .product(name: "Process", package: "process"),
             ]
@@ -642,7 +620,6 @@ let package = Package(
             name: "Rule Command Tests",
             dependencies: [
                 .product(name: "Git", package: "git"),
-                .product(name: "GitHub", package: "github"),
                 .product(name: "FIPS 180-4", package: "nist-fips-180-4"),
                 .product(name: "ISO 8601", package: "iso-8601"),
                 .product(name: "File System", package: "file-system"),
@@ -934,7 +911,6 @@ let linterRuleTargets: [Target] = [
     .testTarget(
         name: "Rule Linter Rule Manifest Tests",
         dependencies: [
-            .product(name: "GitHub", package: "github"),
             .target(name: "Rule"),
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Linter Rule Scope", package: "linter-rule"),
@@ -1206,7 +1182,6 @@ let linterRuleTargets: [Target] = [
     .testTarget(
         name: "Rule Linter Catalog Tests",
         dependencies: [
-            .product(name: "GitHub", package: "github"),
             .target(name: "Rule Linter Catalog"),
             .target(name: "Rule Linter Rule Naming"),
             .target(name: "Rule"),

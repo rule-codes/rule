@@ -1,5 +1,4 @@
 import File_System
-import GitHub
 import Rule
 import Rule_Source
 import Rule_Source_Workspace

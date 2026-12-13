@@ -1,5 +1,3 @@
-public import GitHub
-
 extension Rule.Repository {
     public struct Coordinate: Swift.Hashable, Swift.Sendable {
         public let name: Swift.String
@@ -10,7 +8,7 @@ extension Rule.Repository {
             self.kind = kind
         }
 
-        public init?(_ repository: GitHub::GitHub.Repository.Slug, kind: Rule.Kind? = nil) {
+        public init?(_ repository: Rule::Rule.Repository.Slug, kind: Rule.Kind? = nil) {
             let components = repository.description.split(separator: "/", omittingEmptySubsequences: false)
             guard components.count == 2, !components[1].isEmpty, components[0] == Rule.organization
             else { return nil }

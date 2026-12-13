@@ -1,4 +1,3 @@
-import GitHub
 internal import Rule
 
 import struct Swift.String

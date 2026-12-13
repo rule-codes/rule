@@ -1,4 +1,3 @@
-import GitHub
 import Lint
 import Linter_Rule_Rules
 import Rule
@@ -27,7 +26,7 @@ extension Rule.Catalog.Test {
     static let repositories: [Swift::String] = layers.keys.sorted()
 
     static func bundle(for repository: Swift::String) -> [Lint.Rule.Configuration] {
-        let slug = GitHub.Repository.Slug(repository)
+        let slug = Rule.Repository.Slug(repository)
         let coordinate = slug.flatMap { Rule.Repository.Coordinate($0, kind: layers[repository]) }
         let standing = Rule.Repository.Standing(kind: layers[repository]?.name ?? "")
         return Lint.Rule.Bundle.rule.located(in: coordinate, standing: standing)

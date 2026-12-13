@@ -1,4 +1,3 @@
-import GitHub
 package import Rule
 import Standard_Library_Extensions
 
@@ -35,7 +34,7 @@ extension Rule.CI.Validation.Readme {
         return families.contains(stated) ? stated : nil
     }
 
-    static func readmePath(family: String, repository: GitHub::GitHub.Repository.Slug) -> String {
+    static func readmePath(family: String, repository: Rule::Rule.Repository.Slug) -> String {
         guard family == "G" else { return "README.md" }
         let lastComponent = repository.description.split(separator: "/").last.map(String.init) ?? repository.description
         return lastComponent == ".github"
@@ -86,7 +85,7 @@ extension Rule.CI.Validation.Readme {
     }
 
     static func universal(
-        _ repository: GitHub::GitHub.Repository.Slug,
+        _ repository: Rule::Rule.Repository.Slug,
         name: String,
         content: String
     ) -> [Rule::Rule.CI.Validation.Finding] {
@@ -178,7 +177,7 @@ extension Rule.CI.Validation.Readme {
     }
 
     static func familyC(
-        _ repository: GitHub::GitHub.Repository.Slug,
+        _ repository: Rule::Rule.Repository.Slug,
         name: String,
         content: String
     ) -> [Rule::Rule.CI.Validation.Finding] {
@@ -226,7 +225,7 @@ extension Rule.CI.Validation.Readme {
     }
 
     static func familyF(
-        _ repository: GitHub::GitHub.Repository.Slug,
+        _ repository: Rule::Rule.Repository.Slug,
         name: String,
         content: String
     ) -> [Rule::Rule.CI.Validation.Finding] {
@@ -264,7 +263,7 @@ extension Rule.CI.Validation.Readme {
     }
 
     static func familyG(
-        _ repository: GitHub::GitHub.Repository.Slug,
+        _ repository: Rule::Rule.Repository.Slug,
         name: String,
         content: String
     ) -> [Rule::Rule.CI.Validation.Finding] {

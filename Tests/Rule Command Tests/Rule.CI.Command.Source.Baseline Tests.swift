@@ -1,0 +1,45 @@
+import File_System
+import Process
+import Rule
+import Testing
+
+@testable import Rule_Command
+
+extension Rule.CI.Command.Source.Baseline {
+    @Suite struct Test {
+        typealias Baseline = Rule.CI.Command.Source.Baseline
+
+        static func temporary() throws -> File.Directory {
+            let anchor = try File.Path.Temporary.deterministic(prefix: "rule-baseline-tests", key: "", suffix: "")
+            return File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-baseline-tests-"))
+        }
+
+        static func git(_ arguments: [Swift.String]) throws -> Swift.String {
+            let identity = ["-c", "user.name=rule", "-c", "user.email=rule@example.com", "-c", "commit.gpgsign=false"]
+            let output = try Process.Spawn.run(
+                .init(executable: "/usr/bin/env", arguments: ["git"] + identity + arguments, stdout: .pipe, stderr: .pipe)
+            )
+            guard case .exited(0) = output.status else {
+                throw Rule.Error.filesystem(Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self))
+            }
+            return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self).split(separator: "\n").first.map(Swift.String.init) ?? ""
+        }
+
+        @Test func `git names the parent of a commit, and none for the first commit`() throws {
+            let directory = try Self.temporary()
+            defer { try? directory.delete.recursive() }
+            let remote = "\(directory.path)/remote"
+            _ = try Self.git(["init", "--quiet", remote])
+            _ = try Self.git(["-C", remote, "commit", "--quiet", "--allow-empty", "-m", "first"])
+            let first = try Self.git(["-C", remote, "rev-parse", "HEAD"])
+            _ = try Self.git(["-C", remote, "commit", "--quiet", "--allow-empty", "-m", "second\n\nparent 0123456789abcdef0123456789abcdef01234567"])
+            let second = try Self.git(["-C", remote, "rev-parse", "HEAD"])
+            #expect(try Baseline.parents(of: second, from: remote, at: "\(directory.path)/second") == [first])
+            #expect(try Baseline.parents(of: first, from: remote, at: "\(directory.path)/first") == [])
+        }
+
+        @Test func `a repository's address is its place at GitHub`() {
+            #expect(Baseline.address(of: .init(owner: "rule-codes", name: "example")) == "https://github.com/rule-codes/example.git")
+        }
+    }
+}

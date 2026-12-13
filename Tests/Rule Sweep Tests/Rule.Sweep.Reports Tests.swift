@@ -1,4 +1,3 @@
-import GitHub
 import JSON
 import Rule
 import Rule_Composition
@@ -37,34 +36,6 @@ import Testing
         #expect(String(read["state"]) == "green")
         #expect(String(read["detail"]) == "rule-codes/a: 41 symbols in 2 modules")
         #expect(String(Rule.Sweep.Reports.interface(name: "a", sha: sha, status: 1, error: "")["state"]) == "notrun")
-    }
-
-    @Test func `the settings are green only when main and the tags are protected and both features are on`() throws {
-        let rules = [GitHub.Ruleset.Rule(type: "deletion", ruleset: 1), GitHub.Ruleset.Rule(type: "non_fast_forward", ruleset: 1)]
-        let rulesets = [
-            GitHub.Ruleset(id: 1, name: "main", target: "branch", enforcement: "active"),
-            GitHub.Ruleset(id: 2, name: "tags", target: "tag", enforcement: "evaluate"),
-        ]
-        let settings = Rule.Sweep.Settings(
-            rules: rules,
-            rulesets: rulesets,
-            reporting: .init(isEnabled: true),
-            security: .init(isScanning: false)
-        )
-        #expect(settings == .init(main: true, tags: false, reporting: true, scanning: false))
-        let line = settings.line(name: "a", sha: sha)
-        #expect(String(line["state"]) == "red")
-        #expect(String(line["detail"]) == "tags are not protected, secret scanning is off")
-        let whole = Rule.Sweep.Settings(main: true, tags: true, reporting: true, scanning: true).line(name: "a", sha: sha)
-        #expect(String(whole["state"]) == "green")
-        #expect(!Rule.Sweep.Settings(rules: [], rulesets: rulesets, reporting: .init(isEnabled: true), security: nil).main)
-    }
-
-    @Test func `a slice holds every n-th name of the sorted list, and the slices hold every name once`() {
-        let names = ["e", "a", "d", "b", "c"]
-        #expect(Rule.Sweep.Settings.slice(names, number: 1, of: 2) == ["b", "d"])
-        #expect(Rule.Sweep.Settings.slice(names, number: 26, of: 2) == ["a", "c", "e"])
-        #expect(Rule.Sweep.Settings.slice(names, number: 7, of: 1) == ["a", "b", "c", "d", "e"])
     }
 
     @Test func `a device platform builds the scheme of the whole package, and admits a package for apple`() {

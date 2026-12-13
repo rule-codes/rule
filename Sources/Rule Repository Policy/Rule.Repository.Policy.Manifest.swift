@@ -1,4 +1,3 @@
-public import GitHub
 public import Package_Manager
 public import Rule
 
@@ -30,7 +29,7 @@ extension Rule.Repository.Policy.Manifest {
     }
 
     public func findings(
-        identityOf repository: GitHub::GitHub.Repository.Slug
+        identityOf repository: Rule::Rule.Repository.Slug
     ) throws(Package.Manifest.Identity.Conflict.Error) -> [Package.Manifest.Identity.Conflict.Finding] {
         guard !Self.identityExempt(repository: repository) else { return [] }
         var entries: [Package.Manifest.Identity.Conflict.Entry] = []
@@ -46,7 +45,7 @@ extension Rule.Repository.Policy.Manifest {
         return Package.Manifest.Identity.Conflict.findings(in: entries)
     }
 
-    static func identityExempt(repository: GitHub::GitHub.Repository.Slug) -> Swift.Bool {
+    static func identityExempt(repository: Rule::Rule.Repository.Slug) -> Swift.Bool {
         repository.description.split(separator: "/").last == "swift-html-prism"
     }
 }

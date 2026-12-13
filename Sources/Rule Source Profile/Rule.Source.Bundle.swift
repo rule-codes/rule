@@ -1,4 +1,3 @@
-internal import GitHub
 package import Lint
 package import Linter
 internal import Linter_Product_Rules
@@ -20,7 +19,7 @@ extension Rule::Rule.Source.Bundle {
     ) -> [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]] {
         let standing = Rule::Rule.Repository.Standing(environment: { environment[$0] })
         let repository = environment[Rule::Rule.Repository.Coordinate.variable]
-            .flatMap { GitHub.Repository.Slug($0) }
+            .flatMap { Rule.Repository.Slug($0) }
             .flatMap { Rule::Rule.Repository.Coordinate($0, kind: Rule::Rule.Kind(name: standing.kind)) }
         func located(_ bundle: Self) -> [Lint.Rule.Configuration] {
             bundle.configurations.located(in: repository, standing: standing)

@@ -4,7 +4,6 @@ import Diagnostic
 import Environment
 import File_System
 import Git
-import GitHub
 import JSON
 import Process
 package import Rule

@@ -1,4 +1,3 @@
-import GitHub
 package import Rule
 
 extension Rule.CI.Workflow.YAML {

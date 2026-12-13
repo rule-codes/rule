@@ -1,4 +1,3 @@
-import GitHub
 import Rule
 import Testing
 

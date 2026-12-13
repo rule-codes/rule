@@ -1,4 +1,3 @@
-public import GitHub
 public import Rule
 
 extension Rule.Repository.Policy {
@@ -8,7 +7,7 @@ extension Rule.Repository.Policy {
 extension Rule.Repository.Policy.Prose {
     public static let extensions: Swift.Set<Swift.String> = ["md", "markdown", "mdx"]
 
-    public static func findings(in tracked: [Swift.String], repository: GitHub::GitHub.Repository.Slug) -> [Swift.String] {
+    public static func findings(in tracked: [Swift.String], repository: Rule::Rule.Repository.Slug) -> [Swift.String] {
         guard !Admitted.repositories.contains(repository.description) else { return [] }
         let communityHealth = repository.description.split(separator: "/").last == ".github"
         let readmes = Swift.Set(

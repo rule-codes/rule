@@ -1,4 +1,3 @@
-import GitHub
 import Lexer
 package import Rule
 import Text

@@ -1,6 +1,4 @@
 import File_System
-import GitHub
-import GitHub_CLI
 import JSON
 import Process
 import Rule
@@ -17,20 +15,83 @@ extension Rule.CI.Command.Source {
 extension Rule.CI.Command.Source.Baseline {
     static func revision(
         for revision: Swift.String,
-        of repository: GitHub::GitHub.Repository.Slug
+        of repository: Rule::Rule.Repository.Slug
     ) async throws(Rule.Error) -> Swift.String? {
-        let github = GitHub::GitHub.CLI().api
-        do throws(GitHub::GitHub.Failure) {
-            let commit = try await github.repositories.commit(repository, reference: .init(revision))
-            guard let baseline = commit.parents.first else { return nil }
-            return baseline == revision ? nil : baseline
+        let parents = try await Self.scratch(for: "the parents of \(revision) of \(repository)") { root throws(Rule.Error) in
+            try Self.parents(of: revision, from: Self.address(of: repository), at: root)
+        }
+        guard let baseline = parents.first else { return nil }
+        return baseline == revision ? nil : baseline
+    }
+
+    static func address(of repository: Rule::Rule.Repository.Slug) -> Swift.String {
+        "https://github.com/\(repository).git"
+    }
+
+    static func parents(of revision: Swift.String, from address: Swift.String, at root: Swift.String) throws(Rule.Error) -> [Swift.String] {
+        let what = "the parents of \(revision)"
+        _ = try Self.git(["init", "--quiet", root], for: what)
+        _ = try Self.git(["-C", root, "fetch", "--quiet", "--depth", "1", "--filter=tree:0", address, revision], for: what)
+        let commit = try Self.git(["-C", root, "cat-file", "commit", revision], for: what)
+        return commit.split(separator: "\n", omittingEmptySubsequences: false)
+            .prefix { !$0.isEmpty }
+            .filter { $0.hasPrefix("parent ") }
+            .map { Swift.String($0.dropFirst("parent ".count)) }
+    }
+
+    private static func git(_ arguments: [Swift.String], for what: Swift.String) throws(Rule.Error) -> Swift.String {
+        let output: Process.Output
+        do throws(Process.Error) {
+            output = try Process.Spawn.run(
+                .init(executable: "/usr/bin/env", arguments: ["git"] + arguments, stdout: .pipe, stderr: .pipe)
+            )
         } catch {
-            throw .configuration("cannot tell the ratchet's baseline commit of \(repository): \(error)")
+            throw .filesystem("cannot run git for \(what): \(error)")
+        }
+        guard case .exited(0) = output.status else {
+            let message = Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
+            throw .filesystem("git did not give \(what): \(message)")
+        }
+        return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
+    }
+
+    private static func scratch<Value: Swift.Sendable>(
+        for what: Swift.String,
+        _ body: @escaping @Sendable (Swift.String) throws(Rule.Error) -> Value
+    ) async throws(Rule.Error) -> Value {
+        let anchor: File.Path
+        do throws(File.Path.Error) {
+            anchor = try File.Path.Temporary.deterministic(prefix: "rule-source-baseline", key: "", suffix: "")
+        } catch {
+            throw .filesystem("cannot resolve a temporary directory: \(error)")
+        }
+        let directory: File.Directory
+        do throws(File.Path.Temporary.Error) {
+            directory = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-source-baseline-"))
+        } catch {
+            throw .filesystem("cannot mint a directory for \(what): \(error)")
+        }
+        defer {
+            do throws(File.System.Delete.Error) {
+                if directory.stat.exists { try directory.delete.recursive() }
+            } catch {}
+        }
+        let root = "\(directory.path)"
+        do throws(Either<Thread::Thread.Pool.Error, Rule.Error>) {
+            return try await Thread::Thread.Pool.shared.run { () throws(Rule.Error) in try body(root) }
+        } catch {
+            switch error {
+            case .left(let error):
+                throw .filesystem("cannot read \(what): \(error)")
+
+            case .right(let error):
+                throw error
+            }
         }
     }
 
     static func counts(
-        of repository: GitHub::GitHub.Repository.Slug,
+        of repository: Rule::Rule.Repository.Slug,
         at baseline: Swift.String,
         bundle: Rule.Source.Bundle,
         measurer: Swift.String,
@@ -63,7 +124,7 @@ extension Rule.CI.Command.Source.Baseline {
     }
 
     private static func measure(
-        _ repository: GitHub::GitHub.Repository.Slug,
+        _ repository: Rule::Rule.Repository.Slug,
         at baseline: Swift.String,
         bundle: Rule.Source.Bundle,
         xcodeApplication: Swift.String?,
@@ -127,12 +188,12 @@ extension Rule.CI.Command.Source.Baseline {
 
     private static func checkout(
         _ baseline: Swift.String,
-        of repository: GitHub::GitHub.Repository.Slug,
+        of repository: Rule::Rule.Repository.Slug,
         at root: Swift.String
     ) throws(Rule.Error) {
         for arguments in [
             ["init", "--quiet", root],
-            ["-C", root, "fetch", "--quiet", "--depth", "1", "https://github.com/\(repository).git", baseline],
+            ["-C", root, "fetch", "--quiet", "--depth", "1", Self.address(of: repository), baseline],
             ["-C", root, "checkout", "--quiet", "--detach", baseline],
         ] {
             let output: Process.Output
@@ -151,7 +212,7 @@ extension Rule.CI.Command.Source.Baseline {
     }
 
     static func overruns(
-        repository: GitHub::GitHub.Repository.Slug,
+        repository: Rule::Rule.Repository.Slug,
         revision: Swift.String,
         counts: [Swift.String: Swift.Int],
         bundle: Rule.Source.Bundle,

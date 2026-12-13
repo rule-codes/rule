@@ -1,6 +1,5 @@
 package import Command
 import File_System
-import GitHub
 import Package_Manager
 package import Rule
 import Rule_CI_Validation
@@ -58,7 +57,7 @@ extension Rule.CI.Command {
 
     private static func packageValidate(_ arguments: [Swift.String]) async {
         let root = value("--root", in: arguments)
-        guard let repository = GitHub::GitHub.Repository.Slug(value("--repository", in: arguments)), !root.isEmpty else {
+        guard let repository = Rule::Rule.Repository.Slug(value("--repository", in: arguments)), !root.isEmpty else {
             refuse("package validate requires --repository and --root")
         }
 
@@ -149,7 +148,7 @@ extension Rule.CI.Command {
     }
 
     private static func readmeFindings(
-        repository: GitHub::GitHub.Repository.Slug,
+        repository: Rule::Rule.Repository.Slug,
         root: Swift.String,
         family: Swift.String?
     ) -> Swift.Bool {

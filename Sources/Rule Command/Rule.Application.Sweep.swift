@@ -17,7 +17,6 @@ extension Rule.Application {
         case lint(Lint)
         case checks(Checks)
         case reports(Reports)
-        case settings(Settings)
         case choose(Choose)
         case package(Package)
         case harness(Harness)
@@ -141,7 +140,7 @@ extension Rule.Application.Sweep {
 extension Rule.Application.Sweep {
 
     package static var configuration: Command::Command.Configuration {
-        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, reports, settings, choose, package and harness.")
+        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, reports, choose, package and harness.")
     }
 
     package static var schema: Command::Command.Schema.Definition<Self> {
@@ -194,12 +193,6 @@ extension Rule.Application.Sweep {
                     help: .init(abstract: "Run the checks interface, coverage and conformances of the repositories of one shard at the sweep's heads."),
                     initial: { .init() },
                     map: Self.reports
-                )
-                Command::Command.Subcommand.Case(
-                    "settings",
-                    help: .init(abstract: "Read back from GitHub whether main and the tags are protected and private vulnerability reporting and secret scanning are on."),
-                    initial: { .init() },
-                    map: Self.settings
                 )
                 Command::Command.Subcommand.Case(
                     "choose",
@@ -256,10 +249,6 @@ extension Rule.Application.Sweep {
         case .reports(var command):
             try await command.run()
             self = .reports(command)
-
-        case .settings(var command):
-            try await command.run()
-            self = .settings(command)
 
         case .choose(var command):
             try await command.run()

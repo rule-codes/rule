@@ -1,4 +1,3 @@
-internal import GitHub
 package import Rule
 import Tagged
 

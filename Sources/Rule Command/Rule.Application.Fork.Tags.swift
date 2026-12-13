@@ -1,5 +1,4 @@
 package import Command
-import GitHub
 import Process
 package import Rule
 import Rule_Fork

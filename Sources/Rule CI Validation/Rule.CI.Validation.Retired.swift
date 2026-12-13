@@ -1,4 +1,3 @@
-import GitHub
 package import Rule
 package import Rule_CI_Workflow
 

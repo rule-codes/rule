@@ -1,9 +1,8 @@
 public import Cardinal
-public import GitHub
 
 extension Rule.Inventory {
     public struct Row: Swift.Sendable, Swift.Equatable {
-        public let repository: GitHub.Repository.Slug
+        public let repository: Rule.Repository.Slug
         public let owner: Swift.String
         public let visibility: Swift.String
         public let archived: Swift.Bool
@@ -20,7 +19,7 @@ extension Rule.Inventory {
         public let clash: Swift.String?
 
         public init(
-            repository: GitHub.Repository.Slug,
+            repository: Rule.Repository.Slug,
             owner: Swift.String = "",
             visibility: Swift.String = "public",
             archived: Swift.Bool = false,

@@ -3,7 +3,6 @@ import Compiler
 import Compiler_Symbol_Graph
 import Console
 import File_System
-import GitHub
 import JSON
 import Process
 package import Rule
@@ -151,7 +150,7 @@ extension Rule.Application.Readme {
     }
 
     private func outcome() async throws(Rule::Rule.Error) -> Swift.Int32 {
-        guard let slug = GitHub.Repository.Slug(repository) else { throw .configuration("give --repository owner/name") }
+        guard let slug = Rule.Repository.Slug(repository) else { throw .configuration("give --repository owner/name") }
         if write, check { throw .configuration("give --write or --check, not both") }
         if local, !inventory.isEmpty || !self.interface.isEmpty { throw .configuration("give --local or --inventory and --interface, not both") }
         let package = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))

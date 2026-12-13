@@ -2,7 +2,6 @@ internal import Byte
 internal import FIPS_180_4
 import File_System
 package import Git
-package import GitHub
 internal import Package_Manager_Model
 package import Rule
 internal import Rule_Source_Policy
@@ -13,7 +12,7 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Workspace {
-    package static func repository(remote: Swift.String) -> GitHub::GitHub.Repository.Slug? {
+    package static func repository(remote: Swift.String) -> Rule::Rule.Repository.Slug? {
         var path = Swift.Substring(remote)
         var hosted = false
         if let scheme = path.firstRange(of: "://") {
@@ -24,13 +23,13 @@ extension Rule.Source.Workspace {
         if path.hasSuffix(".git") { path = path.dropLast(4) }
         let segments = path.split(whereSeparator: { $0 == "/" || $0 == ":" })
         guard segments.count >= (hosted ? 3 : 2) else { return nil }
-        return GitHub::GitHub.Repository.Slug(segments.suffix(2).joined(separator: "/"))
+        return Rule::Rule.Repository.Slug(segments.suffix(2).joined(separator: "/"))
     }
 }
 
 extension Rule.Source.Workspace {
     package static func subject(
-        repository: GitHub::GitHub.Repository.Slug,
+        repository: Rule::Rule.Repository.Slug,
         revision: Swift.String,
         root: Swift.String,
         using git: Git.Client = .init()
@@ -170,8 +169,8 @@ extension Rule.Source.Workspace {
         return .init(identity: identity, root: rootPath, artifacts: artifacts)
     }
 
-    private static func repository(of identity: Swift.String) -> GitHub::GitHub.Repository.Slug? {
-        GitHub::GitHub.Repository.Slug(identity.prefix { $0 != "@" })
+    private static func repository(of identity: Swift.String) -> Rule::Rule.Repository.Slug? {
+        Rule::Rule.Repository.Slug(identity.prefix { $0 != "@" })
     }
 
     private static func bytes(

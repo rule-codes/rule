@@ -1,5 +1,4 @@
 import Foundation
-import GitHub
 import Process
 import Rule
 
@@ -8,10 +7,10 @@ import struct Swift.String
 @testable import Rule_CI_Validation
 
 struct Scratch: ~Copyable {
-    let repository: GitHub::GitHub.Repository.Slug
+    let repository: Rule::Rule.Repository.Slug
     let root: String
 
-    init(repository: GitHub::GitHub.Repository.Slug = .init(owner: "rule-codes-test", name: "fixture")) {
+    init(repository: Rule::Rule.Repository.Slug = .init(owner: "rule-codes-test", name: "fixture")) {
         self.repository = repository
         self.root = NSTemporaryDirectory() + "rule-ci-tests/" + UUID().uuidString
         do {

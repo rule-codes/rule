@@ -1,4 +1,3 @@
-package import GitHub
 package import Rule
 import Tagged
 import struct Swift.String
@@ -15,7 +14,7 @@ extension Rule.CI.Validation.Corpus {
 }
 
 extension Rule.CI.Validation.Corpus.Scenario {
-    package var repository: GitHub::GitHub.Repository.Slug { .init(owner: "rule-codes-test", name: .init(_unchecked: name)) }
+    package var repository: Rule::Rule.Repository.Slug { .init(owner: "rule-codes-test", name: name) }
 
     package var subject: Rule.CI.Validation.Subject {
         Rule.CI.Validation.Subject(repository: repository, root: root)

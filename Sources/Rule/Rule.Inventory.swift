@@ -1,5 +1,4 @@
 internal import Cardinal
-internal import GitHub
 internal import JSON
 
 extension Rule {
@@ -30,7 +29,7 @@ extension Rule.Inventory {
         var rows: [Row] = []
         rows.reserveCapacity(placement.count)
         for (index, row) in placement.enumerated() {
-            guard let repository = Swift.String(row["repository"] as JSON?).flatMap({ GitHub.Repository.Slug($0) }) else {
+            guard let repository = Swift.String(row["repository"] as JSON?).flatMap({ Rule.Repository.Slug($0) }) else {
                 throw .configuration("row \(index) of rule.codes' inventory names no repository as owner/name")
             }
             rows.append(

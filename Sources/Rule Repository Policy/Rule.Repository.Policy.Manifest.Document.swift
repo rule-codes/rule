@@ -1,4 +1,3 @@
-internal import GitHub
 internal import Package_Manager
 public import Rule
 

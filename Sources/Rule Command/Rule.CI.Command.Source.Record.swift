@@ -1,7 +1,6 @@
 import Byte
 import FIPS_180_4
 import File_System
-import GitHub
 import Rule
 
 extension Rule.CI.Command.Source {
@@ -12,7 +11,7 @@ extension Rule.CI.Command.Source.Record {
     static let directory = "counts"
 
     static func name(
-        repository: GitHub::GitHub.Repository.Slug,
+        repository: Rule::Rule.Repository.Slug,
         revision: Swift.String,
         measurer: Swift.String
     ) -> Swift.String {
@@ -21,7 +20,7 @@ extension Rule.CI.Command.Source.Record {
     }
 
     static func counts(
-        of repository: GitHub::GitHub.Repository.Slug,
+        of repository: Rule::Rule.Repository.Slug,
         at revision: Swift.String,
         measurer: Swift.String,
         in tools: File.Directory?
@@ -44,7 +43,7 @@ extension Rule.CI.Command.Source.Record {
 
     static func keep(
         _ counts: [Swift.String: Swift.Int],
-        of repository: GitHub::GitHub.Repository.Slug,
+        of repository: Rule::Rule.Repository.Slug,
         at revision: Swift.String,
         measurer: Swift.String,
         in tools: File.Directory?
@@ -88,7 +87,7 @@ extension Rule.CI.Command.Source.Record {
     }
 
     private static func file(
-        repository: GitHub::GitHub.Repository.Slug,
+        repository: Rule::Rule.Repository.Slug,
         revision: Swift.String,
         measurer: Swift.String,
         in tools: File.Directory?

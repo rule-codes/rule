@@ -1,4 +1,3 @@
-import GitHub
 import Rule
 import Rule_Repository_Policy
 import Tagged
@@ -34,7 +33,7 @@ extension `Rule.Repository.Policy.Prose Tests` {
                 "Tests/Core Tests/NOTES.md",
                 "Fixtures/notes.md",
             ]
-            let repository: GitHub::GitHub.Repository.Slug = .init(owner: "rule-codes", name: "affine")
+            let repository: Rule::Rule.Repository.Slug = .init(owner: "rule-codes", name: "affine")
             let findings = Rule.Repository.Policy.Prose.findings(in: tracked, repository: repository)
             #expect(
                 findings == [
@@ -65,7 +64,7 @@ extension `Rule.Repository.Policy.Prose Tests` {
                 "brand/README.md",
                 "profile/NOTES.md",
             ]
-            let repository: GitHub::GitHub.Repository.Slug = .init(owner: "rule-codes", name: ".github")
+            let repository: Rule::Rule.Repository.Slug = .init(owner: "rule-codes", name: ".github")
             let findings = Rule.Repository.Policy.Prose.findings(in: tracked, repository: repository)
             #expect(findings == ["brand/README.md", "profile/NOTES.md"])
         }

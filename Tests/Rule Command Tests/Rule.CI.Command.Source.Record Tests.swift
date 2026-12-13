@@ -1,5 +1,4 @@
 import File_System
-import GitHub
 import Rule
 import Testing
 
@@ -9,7 +8,7 @@ extension Rule.CI.Command.Source.Record {
     @Suite struct Test {
         typealias Record = Rule.CI.Command.Source.Record
 
-        static let repository = GitHub.Repository.Slug(owner: "rule-codes", name: "example")
+        static let repository = Rule.Repository.Slug(owner: "rule-codes", name: "example")
         static let revision = "0123456789abcdef0123456789abcdef01234567"
         static let measurer = Swift.String(repeating: "a", count: 64)
 
@@ -44,7 +43,7 @@ extension Rule.CI.Command.Source.Record {
             #expect(Record.counts(of: Self.repository, at: Self.revision, measurer: other, in: tools) == nil)
             let parent = "1123456789abcdef0123456789abcdef01234567"
             #expect(Record.counts(of: Self.repository, at: parent, measurer: Self.measurer, in: tools) == nil)
-            let sibling = GitHub.Repository.Slug(owner: "rule-codes", name: "other")
+            let sibling = Rule.Repository.Slug(owner: "rule-codes", name: "other")
             #expect(Record.counts(of: sibling, at: Self.revision, measurer: Self.measurer, in: tools) == nil)
         }
 

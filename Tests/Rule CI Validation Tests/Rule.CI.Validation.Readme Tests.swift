@@ -1,4 +1,3 @@
-import GitHub
 import Rule
 import Tagged
 import Testing
@@ -55,7 +54,7 @@ extension Rule.CI.Validation.Readme {
             #expect(findings.map(\.rule) == ["README-117"])
         }
 
-        func findings(_ profile: String, repository: GitHub::GitHub.Repository.Slug = .init(owner: "rule-law", name: ".github")) throws -> [Rule.CI.Validation.Finding] {
+        func findings(_ profile: String, repository: Rule::Rule.Repository.Slug = .init(owner: "rule-law", name: ".github")) throws -> [Rule.CI.Validation.Finding] {
             let temporary = Scratch(repository: repository)
             temporary.write(profile, to: "profile/README.md")
             return try Rule.CI.Validation.Readme(family: "G").findings(in: temporary.subject)

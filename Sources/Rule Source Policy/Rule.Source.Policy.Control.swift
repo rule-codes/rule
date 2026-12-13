@@ -1,10 +1,9 @@
-package import GitHub
 package import Rule
 package import Source_Profile
 
 extension Rule.Source.Policy {
     package struct Control: Hashable, Sendable {
-        package let repository: GitHub::GitHub.Repository.Slug
+        package let repository: Rule::Rule.Repository.Slug
         // swift-linter:disable:next raw concept
         // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
         package let path: Swift.String
@@ -12,7 +11,7 @@ extension Rule.Source.Policy {
         package let findings: Swift.Int
 
         package init(
-            repository: GitHub::GitHub.Repository.Slug,
+            repository: Rule::Rule.Repository.Slug,
             // swift-linter:disable:next raw concept
             // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
             path: Swift.String,
@@ -28,7 +27,7 @@ extension Rule.Source.Policy {
     }
 
     package func controls(
-        negativeFor repository: GitHub::GitHub.Repository.Slug
+        negativeFor repository: Rule::Rule.Repository.Slug
     ) -> [Swift.String: Control] {
         var controls: [Swift.String: Control] = [:]
         for control in negativeControls where control.repository == repository {

@@ -1,4 +1,3 @@
-package import GitHub
 package import Rule
 
 extension Rule.Readme {
@@ -46,10 +45,10 @@ extension Rule.Readme.Metadata {
 
     package var kind: Swift.String? { values["class"].flatMap { $0.isEmpty ? nil : $0 } }
 
-    package func row(repository: GitHub.Repository.Slug, manifest: Rule.Readme.Manifest) -> Rule.Inventory.Row {
+    package func row(repository: Rule.Repository.Slug, manifest: Rule.Readme.Manifest) -> Rule.Inventory.Row {
         Rule.Inventory.Row(
             repository: repository,
-            owner: repository.owner.underlying,
+            owner: repository.owner,
             visibility: values["visibility"] ?? "private",
             kind: kind,
             description: description,

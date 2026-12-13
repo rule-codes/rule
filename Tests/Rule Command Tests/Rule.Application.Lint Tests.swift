@@ -1,5 +1,4 @@
 import Command
-import GitHub
 import Rule
 import Rule_Source
 import Testing
