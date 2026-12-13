@@ -73,6 +73,8 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "task sleep",
     "lock value escape",
     "legacy lock",
+    "nonstandard lock",
+    "lock without reason",
     "detached task",
     "discarded task",
     "unchecked sendable without reason",

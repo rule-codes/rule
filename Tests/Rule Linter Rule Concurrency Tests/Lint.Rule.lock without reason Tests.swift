@@ -1,0 +1,87 @@
+import Lint
+import Linter
+import Linter_Rule_Test_Support
+import SwiftParser
+import SwiftSyntax
+import Testing
+import Text
+
+@testable import Rule_Linter_Rule_Concurrency
+
+extension `Lint.Rule Tests` {
+    @Suite struct `lock without reason Tests` {
+        static let rule = Lint.Rule.`lock without reason`
+
+        static func findings(_ source: Swift::String, file: Swift::String = "Sources/Consumer/File.swift") -> [Diagnostic.Record] {
+            rule.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        }
+
+        @Test func `a stored lock of any kind is a finding`() {
+            #expect(Self.findings("final class C { let count = Mutex(0) }").map(\.message) == [concurrencyLockWithoutReasonMessage])
+            #expect(Self.findings("final class C { let state: Lock<State> }").count == 1)
+            #expect(Self.findings("final class C { let state: Async.Mutex<State> }").count == 1)
+            #expect(Self.findings("struct S { let mutex: Kernel.Thread.Mutex }").count == 1)
+            #expect(Self.findings("struct S { let mutex = Kernel.Thread.Mutex() }").count == 1)
+            #expect(Self.findings("struct S { let condition: Kernel.Thread.Condition }").count == 1)
+            #expect(Self.findings("struct S { let sync: Synchronizer.Blocking<State> }").count == 1)
+            #expect(Self.findings("struct S { let sync = Synchronizer.Owning(State()) }").count == 1)
+            #expect(Self.findings("struct S { let wait: Thread.Executor.Wait.Condvar }").count == 1)
+            #expect(Self.findings("final class C { let lock = NSLock() }").count == 1)
+            #expect(Self.findings("let shared = Mutex(0)").count == 1)
+            #expect(Self.findings("#if os(Linux)\nlet shared = Mutex(0)\n#endif").count == 1)
+            #expect(Self.findings("enum E { static let shared = Mutex(0) }").count == 1)
+            #expect(Self.findings("final class C { let a = Mutex(0), b = Mutex(1) }").count == 2)
+        }
+
+        @Test func `the lock inside a lock's own definition is a finding`() {
+            #expect(Self.findings("struct Lock<Value: ~Copyable>: ~Copyable { let spin: Lock.Spin }").count == 1)
+            #expect(Self.findings("extension Kernel.Thread { struct Mutex { var raw: pthread_mutex_t } }").count == 1)
+            #expect(Self.findings("final class Storage { let raw: UnsafeMutablePointer<pthread_mutex_t> }").count == 1)
+            #expect(Self.findings("struct Mutex { var raw = os_unfair_lock() }").count == 1)
+            #expect(Self.findings("struct Mutex { var raw: SRWLOCK }").count == 1)
+        }
+
+        @Test func `a semaphore of one permit is a finding and a larger one is not`() {
+            #expect(Self.findings("final class C { let turn = Async.Semaphore(capacity: 1) }").count == 1)
+            #expect(
+                Self.findings(
+                    "final class C { let turn: Async.Semaphore\nlet bytes: Async.Semaphore\n"
+                        + "init(n: Int) { self.turn = Async.Semaphore(capacity: 1)\nself.bytes = Async.Semaphore(capacity: n) } }"
+                ).count == 1
+            )
+            #expect(Self.findings("final class C { let turn = Async.Semaphore(capacity: 4) }").isEmpty)
+            #expect(Self.findings("final class C { let gate = DispatchSemaphore(value: 0) }").isEmpty)
+        }
+
+        @Test func `a local, a computed property, a parameter, a file lock and a test are not`() {
+            #expect(Self.findings("func f() { let count = Mutex(0) }").isEmpty)
+            #expect(Self.findings("struct S { func f() { let turn = Async.Semaphore(capacity: 1) } }").isEmpty)
+            #expect(Self.findings("struct S { var lock: Mutex<Int> { fatalError() } }").isEmpty)
+            #expect(Self.findings("func f(_ lock: borrowing Mutex<Int>) {}").isEmpty)
+            #expect(Self.findings("struct S { let lock: File.Lock }").isEmpty)
+            #expect(Self.findings("actor A { var n = 0 }").isEmpty)
+            #expect(Self.findings("final class C { let count = Mutex(0) }", file: "Tests/Consumer Tests/File.swift").isEmpty)
+            #expect(Self.findings("final class C { let count = Mutex(0) }", file: "Sources/Consumer Test Support/File.swift").isEmpty)
+        }
+
+        @Test func `disable next with a reason is sanctioned`() {
+            let source = """
+                final class Counter {
+                    // swift-linter:disable:next lock without reason
+                    // REASON: read from synchronous code on any thread; no await inside.
+                    @usableFromInline
+                    let count = Mutex(0)
+                }
+                """
+            let tree = Parser.parse(source: source)
+            let suppression = Lint.Suppression.scan(tree: tree, converter: SourceLocationConverter(fileName: "test.swift", tree: tree))
+            let line = Self.findings(source).first?.location.line
+            #expect(line == 4)
+            #expect(suppression.suppresses(line: Text.Line.Number(4), rule: Self.rule.id, sanctioned: Self.rule.suppression))
+        }
+
+        @Test func `the rule's controls hold`() {
+            for outcome in Self.rule.outcomes() { #expect(outcome.holds, "\(outcome)") }
+        }
+    }
+}
