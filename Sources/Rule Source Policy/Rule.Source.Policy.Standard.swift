@@ -12,7 +12,7 @@ extension Rule.Source.Policy {
 
 extension Rule.Source.Policy.Standard {
 
-    public var sourceRoot: Swift.String {
+    internal var sourceRoot: Swift.String {
         "Sources/\(identity)/"
     }
 }

@@ -3,7 +3,7 @@ package struct PackageTargetImportEdgeManifest {
 
     package var products: [Swift::String: Swift::Set<Swift::String>] = [:]
 
-    package var urlDependencies: [Swift::String] = []
+    internal var urlDependencies: [Swift::String] = []
 
-    package var pathDependencies: [Swift::String] = []
+    internal var pathDependencies: [Swift::String] = []
 }

@@ -29,8 +29,8 @@ extension Rule.Repository.Policy.Manifest {
         }
     }
 
-    public func identityFindings(
-        repository: GitHub::GitHub.Repository.Slug
+    public func findings(
+        identityOf repository: GitHub::GitHub.Repository.Slug
     ) throws(Package.Manifest.Identity.Conflict.Error) -> [Package.Manifest.Identity.Conflict.Finding] {
         guard !Self.identityExempt(repository: repository) else { return [] }
         var entries: [Package.Manifest.Identity.Conflict.Entry] = []

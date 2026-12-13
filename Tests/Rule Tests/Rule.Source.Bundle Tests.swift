@@ -1,7 +1,8 @@
-import Rule
 import Rule_Source_Profile
 import Source_Linter
 import Testing
+
+@testable import Rule
 
 private func licenceControls(visibility: Swift.String?) -> [Swift.String] {
     var environment: [Swift.String: Swift.String] = [:]

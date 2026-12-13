@@ -83,7 +83,7 @@ package final class PackageTargetImportEdgeManifestVisitor: SyntaxVisitor {
             else { break }
             var target = Manifest.Target()
             target.name = name
-            target.namePosition = nameExpression.positionAfterSkippingLeadingTrivia
+            target.position = nameExpression.positionAfterSkippingLeadingTrivia
             switch member.declName.baseName.text {
             case "executableTarget": target.kind = .executableTarget
             case "testTarget": target.kind = .testTarget

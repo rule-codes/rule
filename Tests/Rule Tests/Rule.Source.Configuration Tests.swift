@@ -131,8 +131,8 @@ private func configurationReport(
         subjects: subjects,
         references: [],
         measurements: measurements,
-        artifactEvidence: configuration.evidence,
-        controlEvidence: []
+        artifacts: configuration.evidence,
+        controls: []
     )
 }
 

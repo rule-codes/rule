@@ -82,7 +82,7 @@ extension Rule.CI.Command {
 
         let identityFindings: [Package.Manifest.Identity.Conflict.Finding]
         do throws(Package.Manifest.Identity.Conflict.Error) {
-            identityFindings = try manifest.identityFindings(repository: repository)
+            identityFindings = try manifest.findings(identityOf: repository)
         } catch {
             refuse("package validate could not read Package.resolved: \(error)")
         }

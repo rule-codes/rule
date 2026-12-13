@@ -32,7 +32,7 @@ extension Rule.Repository.Policy {
         }
     }
 
-    public static func staticExclusion(
+    internal static func staticExclusion(
         of repository: Repository
     ) -> Exclusion? {
         guard repository.owner != "tenthijeboonkkamp" else {

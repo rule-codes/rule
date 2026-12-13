@@ -2,7 +2,7 @@ internal import SwiftParser
 internal import SwiftSyntax
 
 extension Rule.Source.Measurement {
-    package func admittingRetroactiveRefinements(text: (Swift.String) -> Swift.String?) -> Self {
+    package func admitting(retroactiveRefinementsFrom text: (Swift.String) -> Swift.String?) -> Self {
         guard case .findings(let findings) = verdict,
             findings.contains(where: { $0.diagnostic.identifier == "AvoidRetroactiveConformances" })
         else { return self }

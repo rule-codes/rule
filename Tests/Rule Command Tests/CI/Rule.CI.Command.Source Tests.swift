@@ -210,7 +210,7 @@ private enum PolicyReport {
                         ?? (findings.isEmpty ? .clean : .findings(findings))
                 )
             ],
-            artifactEvidence: [
+            artifacts: [
                 .init(
                     subject: subject.identity,
                     artifact: artifact,
@@ -222,7 +222,7 @@ private enum PolicyReport {
                     verdict: artifactFinding ? .findings([reason]) : .clean
                 )
             ],
-            controlEvidence: controls
+            controls: controls
         )
     }
 }

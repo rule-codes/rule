@@ -10,10 +10,10 @@ internal func architectureClaims(
     extendsStandard: Swift::Bool = false
 ) -> Swift::Bool {
     let name = Package.Name(_unchecked: repository.name)
-    if Package.Concept(type: declaration.path) == manifestConcept(of: name) { return true }
+    if Package.Concept(type: declaration.path) == Manifest.concept(of: name) { return true }
     if extendsStandard, repository.kind == .composition,
         (1..<declaration.path.count).contains(where: { end in
-            Package.Concept(type: declaration.path[..<end]) == manifestConcept(of: name)
+            Package.Concept(type: declaration.path[..<end]) == Manifest.concept(of: name)
         })
     {
         return true
@@ -35,7 +35,7 @@ internal func architectureImportsItsStandard(
     _ modules: some Swift::Sequence<Swift::String>,
     repository: Rule.Repository.Coordinate
 ) -> Swift::Bool {
-    let key = manifestConcept(of: Package.Name(_unchecked: repository.name)).text
+    let key = Manifest.concept(of: Package.Name(_unchecked: repository.name)).text
     return modules.contains { module in
         let text = Swift::String(module.lowercased().filter { $0.isLetter || $0.isNumber })
         return text.count > key.count && text.hasPrefix(key)
@@ -66,7 +66,7 @@ internal func architectureClaimedPathOwnerControls(
             )
         ]
     }
-    let zebra = manifestConcept(of: Package.Name(_unchecked: repository.name)).text == "zebra"
+    let zebra = Manifest.concept(of: Package.Name(_unchecked: repository.name)).text == "zebra"
     return [
         .init(
             id: "claimed path owner none at the claimed path",

@@ -27,8 +27,8 @@ extension Rule.Source.Policy {
         }
     }
 
-    public func negativeControls(
-        for repository: GitHub::GitHub.Repository.Slug
+    public func controls(
+        negativeFor repository: GitHub::GitHub.Repository.Slug
     ) -> [Swift.String: Control] {
         var controls: [Swift.String: Control] = [:]
         for control in negativeControls where control.repository == repository {

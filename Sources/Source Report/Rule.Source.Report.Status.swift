@@ -15,10 +15,10 @@ extension Rule.Source.Report {
             let engineFindings = report.measurements.contains { measurement in
                 if case .findings = measurement.verdict { true } else { false }
             }
-            let artifactFindings = report.artifactEvidence.contains { evidence in
+            let artifactFindings = report.artifacts.contains { evidence in
                 if case .findings = evidence.verdict { true } else { false }
             }
-            let controlFindings = report.controlEvidence.contains { evidence in
+            let controlFindings = report.controls.contains { evidence in
                 if case .findings = evidence.verdict { true } else { false }
             }
             self = engineFindings || artifactFindings || controlFindings ? .findings : .clean

@@ -34,7 +34,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            if manifestLicenseIsUpstream(source.index.license) { return [] }
+            if Manifest.isUpstream(source.index.license) { return [] }
             let filePath = source.file.name.path
             let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
             guard components.contains("Tests") else { return [] }

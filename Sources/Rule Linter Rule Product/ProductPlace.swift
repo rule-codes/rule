@@ -10,9 +10,9 @@ package struct ProductPlace: Sendable {
 }
 
 extension ProductPlace {
-    package static let coreRoles: Swift::Set<Swift::String> = ["Words", "View", "SQL", "Schema", "API", "Remote"]
+    internal static let coreRoles: Swift::Set<Swift::String> = ["Words", "View", "SQL", "Schema", "API", "Remote"]
 
-    package static let interfaceRoles: Swift::Set<Swift::String> = ["SwiftUI", "App", "Intents"]
+    internal static let interfaceRoles: Swift::Set<Swift::String> = ["SwiftUI", "App", "Intents"]
 
     package init?(_ source: borrowing Lint.Source.Parsed) {
         let components = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true)
@@ -37,7 +37,7 @@ extension ProductPlace {
         !leaf && !test && (primary || Self.coreRoles.contains(role))
     }
 
-    package static let nonAdapterRoles: Swift::Set<Swift::String> = coreRoles.union(interfaceRoles).union([
+    internal static let nonAdapterRoles: Swift::Set<Swift::String> = coreRoles.union(interfaceRoles).union([
         "Store", "Feature", "Dependency", "HTML", "Site", "MCP", "Command", "Support", "Integration", "Server",
     ])
 

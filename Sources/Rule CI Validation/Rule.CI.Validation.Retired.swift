@@ -39,18 +39,6 @@ extension Rule.CI.Validation.Retired {
         }
     }
 
-    public static func typeName(_ node: Rule::Rule.CI.Workflow.YAML.Node) -> String {
-        switch node {
-        case .null: "NoneType"
-        case .boolean: "bool"
-        case .integer: "int"
-        case .number: "float"
-        case .text: "str"
-        case .sequence: "list"
-        case .mapping: "dict"
-        }
-    }
-
     public static func isTruthy(_ node: Rule::Rule.CI.Workflow.YAML.Node) -> Bool {
         switch node {
         case .null: false

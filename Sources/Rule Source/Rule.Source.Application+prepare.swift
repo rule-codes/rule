@@ -21,7 +21,7 @@ extension Rule.Source.Application {
         linter linterSelection: Executable
     ) async throws(Rule.Error) -> Rule.Source.Preparation {
         try await prepare(
-            directory: try Self.artifactDirectory(packageRoot: subject.root),
+            directory: try Self.directory(artifactsIn: subject.root),
             tools: tools,
             binding: .package(subject.binding),
             repository: subject.repository.flatMap { Rule.Repository.Coordinate($0) },
@@ -221,8 +221,8 @@ extension Rule.Source.Application {
         Self.runtime(swiftFormat: executable).merging(standing?.environment ?? [:]) { runtime, _ in runtime }
     }
 
-    public static func artifactDirectory(
-        packageRoot: Swift.String
+    public static func directory(
+        artifactsIn packageRoot: Swift.String
     ) throws(Rule.Error)
         -> File.Directory
     {

@@ -6,6 +6,6 @@ extension Manifest {
         package var kind: Kind = .target
         package var explicitPath: Swift::String?
         package var dependencies: [Dependency] = []
-        package var namePosition: AbsolutePosition = AbsolutePosition(utf8Offset: 0)
+        package var position: AbsolutePosition = AbsolutePosition(utf8Offset: 0)
     }
 }

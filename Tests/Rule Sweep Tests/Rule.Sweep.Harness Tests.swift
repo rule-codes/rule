@@ -84,10 +84,10 @@ import Testing
             /w/fleet/a/Sources/A/C.swift:1:8: error: public import of 'D' was not used in public declarations or inlinable code [#UnusedImportAccess]
             /w/fleet/b/Sources/B/B.swift:4:1: error: cannot find 'x' in scope
             """
-        let places = Rule.Sweep.Harness.unusedImports(in: unused, of: "a")
+        let places = Rule.Sweep.Harness.imports(unusedIn: unused, of: "a")
         #expect(places?.map { "\($0.file):\($0.line)" } == ["a/Sources/A/A.swift:2", "a/Sources/A/C.swift:1"])
-        #expect(Rule.Sweep.Harness.unusedImports(in: unused, of: "b") == nil)
-        #expect(Rule.Sweep.Harness.unusedImports(in: unused, of: "c") == nil)
+        #expect(Rule.Sweep.Harness.imports(unusedIn: unused, of: "b") == nil)
+        #expect(Rule.Sweep.Harness.imports(unusedIn: unused, of: "c") == nil)
         #expect(Rule.Sweep.Harness.lowered("import A\n    public import B\npublic import C\n", line: 2) == "import A\n    import B\npublic import C\n")
         #expect(Rule.Sweep.Harness.lowered("import A\n", line: 1) == "import A\n")
         #expect(Rule.Sweep.Harness.lowered("import A\n", line: 9) == "import A\n")

@@ -66,7 +66,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            if manifestLicenseIsUpstream(source.index.license) { return [] }
+            if Manifest.isUpstream(source.index.license) { return [] }
             let path = source.file.name.path
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
                 return []

@@ -45,14 +45,14 @@ extension Rule.CI.Workflow.YAML.Node {
 }
 
 extension Rule.CI.Workflow.YAML.Node {
-    public var pythonString: String {
+    internal var pythonString: String {
         switch self {
         case .text(let value): value
         default: pythonRepr
         }
     }
 
-    public var pythonRepr: String {
+    internal var pythonRepr: String {
         switch self {
         case .null: "None"
         case .boolean(let value): value ? "True" : "False"

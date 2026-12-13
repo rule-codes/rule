@@ -208,7 +208,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsRootManifest(source),
+            guard Manifest.isRoot(source),
                 manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description)
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
@@ -216,7 +216,7 @@ extension Lint.Rule {
             let graph = Manifest.Graph(tree: source.tree)
             let coverage: Lint.Rule.Coverage =
                 graph.unhandledSourceShape.map { .unmeasured(.unsupportedSourceShape($0)) } ?? .measured
-            guard !graph.products.isEmpty, let name = graph.name, let position = graph.namePosition else {
+            guard !graph.products.isEmpty, let name = graph.name, let position = graph.position else {
                 return Lint.Rule.Observation(findings: [], coverage: coverage, applicability: .inapplicable)
             }
             guard let message = manifestNoPrimaryTargetMessage(graph, package: name) else {
@@ -284,7 +284,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsRootManifest(source),
+            guard Manifest.isRoot(source),
                 manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description)
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
@@ -576,7 +576,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsRootPackageManifest(source.path.underlying), source.index.license != .unread
+            guard Manifest.isRoot(path: source.path.underlying), source.index.license != .unread
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
@@ -649,8 +649,9 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            Lint.Rule.manifestGraphObservation(
-                source,
+            Lint.Rule.observation(
+                manifest:
+                    source,
                 severity: severity,
                 identifier: "trait conditional product dependency"
             ) { graph in
@@ -731,7 +732,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsRootPackageManifest(source.path.underlying) else {
+            guard Manifest.isRoot(path: source.path.underlying) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let findings = Rule::Rule.Markdown.stray(source.index.documents, packages: source.index.packages).map { document in
@@ -753,8 +754,8 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    package static func manifestGraphObservation(
-        _ source: borrowing Lint.Source.Parsed,
+    package static func observation(
+        manifest source: borrowing Lint.Source.Parsed,
         severity: Diagnostic.Severity,
         identifier: Swift::String,
         findings: (Manifest.Graph) -> [(position: AbsolutePosition, message: Swift::String)]?
@@ -848,7 +849,7 @@ package let packageTargetImportEdgeToolchainModules: Swift::Set<Swift::String> =
     "ServiceManagement", "StoreKit", "TabularData", "TipKit", "UserNotifications",
 ]
 
-package func packageTargetImportEdgeNormalize(_ name: Swift::String) -> Swift::String {
+internal func packageTargetImportEdgeNormalize(_ name: Swift::String) -> Swift::String {
     var out = ""
     out.reserveCapacity(name.count)
     for character in name {
@@ -857,7 +858,7 @@ package func packageTargetImportEdgeNormalize(_ name: Swift::String) -> Swift::S
     return out
 }
 
-package func packageTargetImportEdgeFindings(
+internal func packageTargetImportEdgeFindings(
     source: borrowing Lint.Source.Parsed,
     severity: Diagnostic.Severity
 ) -> [Diagnostic.Record] {
@@ -982,7 +983,7 @@ package func packageTargetImportEdgeFindings(
             if module.hasPrefix("_") { continue }
             if allowed.contains(module) { continue }
             if unresolvableDependencies { continue }
-            let location = source.converter.location(for: target.namePosition)
+            let location = source.converter.location(for: target.position)
             records.append(
                 Diagnostic.Record(
                     location: Source.Location(
@@ -1122,7 +1123,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsRootPackageManifest(source.path.underlying), source.index.license != .unread
+            guard Manifest.isRoot(path: source.path.underlying), source.index.license != .unread
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
@@ -1154,10 +1155,6 @@ extension Lint.Rule {
     )
 }
 
-package func manifestIsRootPackageManifest(_ path: Swift::String) -> Swift::Bool {
-    path.split(separator: "/").filter { $0 != "." } == ["Package.swift"]
-}
-
 package let manifestLicenseOwnHolders: [Swift::String] = [
     "coen ten thije boonkkamp",
     "swift institute",
@@ -1165,7 +1162,7 @@ package let manifestLicenseOwnHolders: [Swift::String] = [
     "free software foundation",
 ]
 
-package func manifestLicenseNamesUpstreamHolder(_ text: Swift::String) -> Swift::Bool {
+internal func manifestLicenseNamesUpstreamHolder(_ text: Swift::String) -> Swift::Bool {
     text.split(separator: "\n").contains { line in
         var rest = Swift::Substring(manifestLicenseNormalized(Swift::String(line)))
         guard rest.hasPrefix("copyright ") else { return false }
@@ -1197,7 +1194,7 @@ internal func manifestLicenseMessage(_ license: Lint.Source.Index.License) -> Sw
         + "names that holder in a `Copyright (c) <year> <holder>` line."
 }
 
-package func manifestLicenseNormalized(_ text: Swift::String) -> Swift::String {
+internal func manifestLicenseNormalized(_ text: Swift::String) -> Swift::String {
     var result = ""
     var pendingSpace = false
     for character in text.lowercased() {
@@ -1213,12 +1210,6 @@ package func manifestLicenseNormalized(_ text: Swift::String) -> Swift::String {
 }
 
 package let manifestLicenseCanonical: Swift::String = manifestLicenseNormalized(agpl)
-
-package func manifestLicenseIsUpstream(_ license: Lint.Source.Index.License) -> Swift::Bool {
-    guard case .text(let text) = license else { return false }
-    return !manifestLicenseNormalized(text).contains(manifestLicenseCanonical)
-        && manifestLicenseNamesUpstreamHolder(text)
-}
 
 extension Lint.Rule {
     public static let `canonical settings tail` = Lint.Rule(
@@ -1443,7 +1434,7 @@ extension Lint.Rule {
         ],
         observe: { source, severity in
             let root = Lint.Scope.File.root(of: source)
-            return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "target kind") { graph in
+            return Lint.Rule.observation(manifest: source, severity: severity, identifier: "target kind") { graph in
                 guard graph.primaryProduct != nil, !graph.dependencies.contains(where: { $0.path == ".." }) else {
                     return nil
                 }
@@ -1549,7 +1540,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "test support dependency") {
+            Lint.Rule.observation(manifest: source, severity: severity, identifier: "test support dependency") {
                 manifestTestSupportDependencyFindings($0)
             }
         }
@@ -1632,7 +1623,7 @@ extension Lint.Rule {
         ],
         observe: { source, severity in
             let root = manifestPackageRoot(source)
-            return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "unnamed product trait") {
+            return Lint.Rule.observation(manifest: source, severity: severity, identifier: "unnamed product trait") {
                 graph in
                 guard let root else { return [] }
                 return manifestUnnamedProductTraitFindings(graph, root: root)
@@ -1746,8 +1737,8 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            let nested = !manifestIsRootManifest(source)
-            return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "unused package dependency") {
+            let nested = !Manifest.isRoot(source)
+            return Lint.Rule.observation(manifest: source, severity: severity, identifier: "unused package dependency") {
                 nested ? nil : manifestUnusedPackageDependencyFindings($0)
             }
         }
@@ -1811,8 +1802,8 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "package name affix") { graph in
-                guard let name = graph.name, let position = graph.namePosition,
+            Lint.Rule.observation(manifest: source, severity: severity, identifier: "package name affix") { graph in
+                guard let name = graph.name, let position = graph.position,
                     name.lowercased().hasPrefix("swift-") || name.lowercased().hasSuffix("-standard")
                 else { return [] }
                 return [
@@ -1857,14 +1848,14 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsRootPackageManifest(source.path.underlying) else {
+            guard Manifest.isRoot(path: source.path.underlying) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let folders = [""] + source.index.packages.filter { !$0.split(separator: "/").contains("Tests") }.sorted()
             let missing = folders.filter { !source.index.documents.contains($0.isEmpty ? "README.md" : $0 + "/README.md") }
             return Lint.Rule.Observation(
                 findings: missing.map { folder in
-                    manifestPackageRecord(
+                    Manifest.record(
                         source,
                         severity: severity,
                         identifier: "package readme",
@@ -1878,7 +1869,7 @@ extension Lint.Rule {
     )
 }
 
-package func packageTargetImportEdgeMessage(
+internal func packageTargetImportEdgeMessage(
     relative: Swift::String,
     line: Swift::Int,
     target: Swift::String,
@@ -1889,7 +1880,7 @@ package func packageTargetImportEdgeMessage(
         + "'\(target)' imports '\(module)'. Fix: declare the target or product dependency."
 }
 
-package func packageTargetImportEdgeIndexFindings(
+internal func packageTargetImportEdgeIndexFindings(
     source: borrowing Lint.Source.Parsed,
     severity: Diagnostic.Severity
 ) -> [Diagnostic.Record] {
@@ -1913,7 +1904,7 @@ package func packageTargetImportEdgeIndexFindings(
                 guard !allowed.contains(module), !packageTargetImportEdgeToolchainModules.contains(module),
                     !module.hasPrefix("_")
                 else { continue }
-                let location = source.converter.location(for: target.namePosition)
+                let location = source.converter.location(for: target.position)
                 records.append(
                     Diagnostic.Record(
                         location: Source.Location(
@@ -1960,8 +1951,8 @@ extension Lint.Rule {
         ],
         observe: { source, severity in
             let root = Lint.Scope.File.root(of: source)
-            return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "package cycle") { graph in
-                guard manifestIsRootPackageManifest(source.path.underlying), let name = graph.name?.lowercased() else {
+            return Lint.Rule.observation(manifest: source, severity: severity, identifier: "package cycle") { graph in
+                guard Manifest.isRoot(path: source.path.underlying), let name = graph.name?.lowercased() else {
                     return nil
                 }
                 let identity = root.flatMap { $0.split(separator: "/").last.map { Swift::String($0).lowercased() } }
@@ -2015,9 +2006,9 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "standard name") { graph in
-                guard manifestIsRootPackageManifest(source.path.underlying), let name = graph.name,
-                    let position = graph.namePosition
+            Lint.Rule.observation(manifest: source, severity: severity, identifier: "standard name") { graph in
+                guard Manifest.isRoot(path: source.path.underlying), let name = graph.name,
+                    let position = graph.position
                 else { return nil }
                 let lowercase = name.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
                 let spelled =
@@ -2058,7 +2049,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "ui test target") { graph in
+            Lint.Rule.observation(manifest: source, severity: severity, identifier: "ui test target") { graph in
                 graph.targets.filter { $0.kind == .test && ($0.name == "UI Tests" || $0.name.hasSuffix(" UI Tests")) }
                     .map { target in
                         (
@@ -2094,7 +2085,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsRootPackageManifest(source.path.underlying) else {
+            guard Manifest.isRoot(path: source.path.underlying) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let files =
@@ -2103,7 +2094,7 @@ extension Lint.Rule {
             return Lint.Rule.Observation(
                 findings: files.compactMap { file -> Diagnostic.Record? in
                     guard let kind = fileKindForbidden(file) else { return nil }
-                    return manifestPackageRecord(
+                    return Manifest.record(
                         source,
                         severity: severity,
                         identifier: "file kind",
@@ -2182,13 +2173,13 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsRootPackageManifest(source.path.underlying) else {
+            guard Manifest.isRoot(path: source.path.underlying) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let nested = source.index.packages.filter { !$0.split(separator: "/").contains("Tests") }.sorted()
             return Lint.Rule.Observation(
                 findings: nested.map { folder in
-                    manifestPackageRecord(
+                    Manifest.record(
                         source,
                         severity: severity,
                         identifier: "nested library package",
@@ -2201,20 +2192,6 @@ extension Lint.Rule {
                 coverage: .measured
             )
         }
-    )
-}
-
-package func manifestPackageRecord(
-    _ source: borrowing Lint.Source.Parsed,
-    severity: Diagnostic.Severity,
-    identifier: Swift::String,
-    message: Swift::String
-) -> Diagnostic.Record {
-    Diagnostic.Record(
-        location: Source.Location(fileID: source.file.name.id, filePath: source.file.name.path, line: 1, column: 1),
-        severity: severity,
-        identifier: identifier,
-        message: message
     )
 }
 
@@ -2255,9 +2232,9 @@ private func repositoryNameRule(standards: Swift::Bool) -> Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "repository name") { graph in
-                guard manifestIsRootPackageManifest(source.path.underlying), let name = graph.name,
-                    let position = graph.namePosition, !name.contains(".")
+            Lint.Rule.observation(manifest: source, severity: severity, identifier: "repository name") { graph in
+                guard Manifest.isRoot(path: source.path.underlying), let name = graph.name,
+                    let position = graph.position, !name.contains(".")
                 else { return nil }
                 let statement =
                     "[repository name]: a repository is named for its concept in the singular, and names no "

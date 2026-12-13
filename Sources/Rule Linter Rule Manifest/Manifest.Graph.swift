@@ -5,7 +5,7 @@ package import SwiftSyntax
 extension Manifest {
     package struct Graph: Sendable {
         package var name: Swift::String?
-        package var namePosition: AbsolutePosition?
+        package var position: AbsolutePosition?
         package var products: [Product] = []
         package var executables: [Product] = []
         package var targets: [Target] = []
@@ -34,7 +34,7 @@ extension Manifest.Graph {
     }
 
     package var concept: Package.Concept? {
-        name.map { manifestConcept(of: Package.Name(_unchecked: $0)) }
+        name.map { Manifest.concept(of: Package.Name(_unchecked: $0)) }
     }
 
     package func target(named name: Swift::String) -> Target? {
@@ -46,7 +46,7 @@ extension Manifest.Graph {
         return targets.first { $0.kind == .regular && Package.Concept(type: [$0.name]) == concept }
     }
 
-    package var primaryProduct: Product? {
+    internal var primaryProduct: Product? {
         guard let concept else { return nil }
         return products.first { Package.Concept(type: [$0.name]) == concept }
     }

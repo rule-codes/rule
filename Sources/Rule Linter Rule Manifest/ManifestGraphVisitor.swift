@@ -38,7 +38,7 @@ internal final class ManifestGraphVisitor: SyntaxVisitor {
         if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package" {
             if let nameArgument = node.arguments.first(where: { $0.label?.text == "name" }) {
                 graph.name = resolved(nameArgument.expression)
-                graph.namePosition = nameArgument.expression.positionAfterSkippingLeadingTrivia
+                graph.position = nameArgument.expression.positionAfterSkippingLeadingTrivia
             }
             if let traits = node.arguments.first(where: { $0.label?.text == "traits" })?.expression.as(ArrayExprSyntax.self) {
                 graph.traits = traits.elements.compactMap { trait($0.expression) }

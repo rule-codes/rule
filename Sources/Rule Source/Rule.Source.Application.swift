@@ -875,16 +875,16 @@ extension Rule.Source.Application {
             let measured = Self.following(await execution.measure(subject, profile: profile, engines: engines), root: root)
                 .map { measurement in
                     guard measurement.engine.token == "swift-format" else { return measurement }
-                    return measurement.admittingRetroactiveRefinements { path in
+                    return measurement.admitting { path in
                         let relative = path.hasPrefix(root) ? Swift.String(path.dropFirst(root.count)) : path
                         guard case .success(let bytes) = sources.read(relative) else { return nil }
                         return Swift.String(decoding: bytes, as: Swift.UTF8.self)
                     }
                 }
                 .map { measurement in
-                    measurement.demotingFindings { finding in
-                        policy.reportsAsWarning(
-                            identifier: finding.diagnostic.identifier,
+                    measurement.demoting { finding in
+                        policy.reports(
+                            warning: finding.diagnostic.identifier,
                             path: finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id,
                             root: subject.root
                         )
@@ -983,8 +983,8 @@ extension Rule.Source.Application {
             subjects: subjects,
             references: references,
             measurements: measurements,
-            artifactEvidence: configuration.evidence,
-            controlEvidence: controlEvidence
+            artifacts: configuration.evidence,
+            controls: controlEvidence
         )
     }
 
@@ -1041,8 +1041,8 @@ extension Rule.Source.Application {
             subjects: [],
             references: [reason],
             measurements: [],
-            artifactEvidence: [],
-            controlEvidence: []
+            artifacts: [],
+            controls: []
         )
     }
 }

@@ -52,8 +52,8 @@ private func repairCoverageReport(
         subjects: [subject],
         references: [],
         measurements: [measurement],
-        artifactEvidence: [],
-        controlEvidence: []
+        artifacts: [],
+        controls: []
     )
 }
 
@@ -558,7 +558,7 @@ func `A retroactive conformance refined by the package's own protocol is admitte
         "\(repairCoverageRoot)/Sources/B.swift":
             "extension WHATWG.HTML {\n    public protocol View: Renderer.Document.View {}\n}\nprotocol Other {}\n",
     ]
-    let admitted = measurement.admittingRetroactiveRefinements { texts[$0] }
+    let admitted = measurement.admitting { texts[$0] }
     guard case .findings(let findings) = admitted.verdict else {
         Issue.record("expected the unrefined conformance to stay found")
         return
@@ -583,7 +583,7 @@ func `An admitted retroactive conformance leaves no repair behind`() {
         "\(repairCoverageRoot)/Sources/B.swift":
             "extension WHATWG.HTML {\n    public protocol View: Renderer.Document.View {}\n}\n",
     ]
-    let admitted = measurement.admittingRetroactiveRefinements { texts[$0] }
+    let admitted = measurement.admitting { texts[$0] }
     guard case .clean = admitted.verdict else {
         Issue.record("expected the admitted conformance to leave the measurement clean")
         return

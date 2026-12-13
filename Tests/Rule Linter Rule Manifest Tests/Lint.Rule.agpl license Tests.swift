@@ -72,7 +72,7 @@ extension `Lint.Rule Tests`.`agpl license Tests`.Unit {
 
     @Test
     func `an AGPL text is not an upstream holder's licence`() {
-        #expect(!manifestLicenseIsUpstream(.text(agpl)))
+        #expect(!Manifest.isUpstream(.text(agpl)))
     }
 }
 

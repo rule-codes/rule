@@ -365,7 +365,7 @@ extension Rule.Application.Conformances {
             guard !keys.isEmpty else { return [] }
             for (file, original) in originals {
                 try Rule.Application.Rename.write(
-                    Rule::Rule.Conformance.removingSendable(from: original, keys: keys),
+                    Rule::Rule.Conformance.text(removingSendableFrom: original, keys: keys),
                     to: Rule.Application.Compose.path("\(copy)/\(file)")
                 )
             }

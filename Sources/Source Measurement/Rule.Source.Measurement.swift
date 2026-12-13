@@ -51,8 +51,8 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Measurement {
-    public func demotingFindings(
-        where predicate: (Rule::Rule.Source.Finding) -> Swift.Bool
+    public func demoting(
+        findingsWhere predicate: (Rule::Rule.Source.Finding) -> Swift.Bool
     ) -> Self {
         guard case .findings(let findings) = verdict else { return self }
         return .init(
@@ -74,7 +74,7 @@ extension Rule.Source.Measurement {
 
 extension Rule.Source.Measurement {
     public func suppressing(
-        where predicate: (Rule::Rule.Source.Finding) -> Swift.Bool
+        findingsWhere predicate: (Rule::Rule.Source.Finding) -> Swift.Bool
     ) -> Self {
         guard case .findings(let findings) = verdict else { return self }
         let suppressed = findings.filter(predicate)

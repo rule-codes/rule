@@ -18,7 +18,7 @@ extension Rule.CI.Canon.Gitignore {
 extension Rule.CI.Canon.Gitignore.Class {
     // swift-linter:disable:next raw concept
     // REASON: a path inside the control-plane checkout, interpolated from the class name; its one caller parses it with File.Path and treats failure as no canon; looked at File.Path.
-    public var canonPath: String { "canon/gitignore-\(rawValue).txt" }
+    internal var canonPath: String { "canon/gitignore-\(rawValue).txt" }
 
     public static let assignments: [GitHub::GitHub.Repository.Slug: Self] = [:]
 

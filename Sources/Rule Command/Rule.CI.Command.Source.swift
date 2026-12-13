@@ -106,13 +106,13 @@ extension Rule.CI.Command.Source {
                     lines.append("unmeasured: \(measurement.engine.token): \(reason.code): \(reason.detail)")
                 }
             }
-            for evidence in report.artifactEvidence {
+            for evidence in report.artifacts {
                 guard case .unmeasured(let reasons) = evidence.verdict else { continue }
                 for reason in reasons {
                     lines.append("unmeasured: \(evidence.artifact.path): \(reason.code): \(reason.detail)")
                 }
             }
-            for evidence in report.controlEvidence {
+            for evidence in report.controls {
                 guard case .unmeasured(let reasons) = evidence.verdict else { continue }
                 for reason in reasons {
                     lines.append("unmeasured: control \(evidence.identity): \(reason.code): \(reason.detail)")
@@ -133,7 +133,7 @@ extension Rule.CI.Command.Source {
                 )
             }
         }
-        for evidence in report.artifactEvidence {
+        for evidence in report.artifacts {
             guard case .findings(let reasons) = evidence.verdict else { continue }
             for reason in reasons {
                 findings.append(
@@ -141,7 +141,7 @@ extension Rule.CI.Command.Source {
                 )
             }
         }
-        for evidence in report.controlEvidence {
+        for evidence in report.controls {
             guard case .findings(let reasons) = evidence.verdict else { continue }
             for reason in reasons {
                 findings.append("control \(evidence.identity): \(reason.code): \(reason.detail)")
@@ -287,7 +287,7 @@ extension Rule.CI.Command.Source {
         )
         let application = Rule.Source.Application(standing: standing)
         let linter = try Rule.Source.Application.Executable.running()
-        let local = try Rule.Source.Application.artifactDirectory(packageRoot: root)[
+        let local = try Rule.Source.Application.directory(artifactsIn: root)[
             directory: File.Path.Component(unchecked: "tools")
         ]
         let tools =

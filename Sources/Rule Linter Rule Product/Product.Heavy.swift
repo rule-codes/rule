@@ -5,17 +5,17 @@ package let productHeavyPackages: Swift::Set<Swift::String> = [
     "async-http-client", "vapor", "swift-composable-architecture",
 ]
 
-package func productIsHeavyPackage(_ identity: Swift::String) -> Swift::Bool {
+internal func productIsHeavyPackage(_ identity: Swift::String) -> Swift::Bool {
     let identity = identity.lowercased()
     return productHeavyPackages.contains(identity) || identity.hasPrefix("swift-nio") || identity.hasPrefix("hummingbird")
 }
 
-package func productIsHeavy(_ name: Swift::String, of package: Swift::String) -> Swift::Bool {
+internal func productIsHeavy(_ name: Swift::String, of package: Swift::String) -> Swift::Bool {
     if productIsHeavyPackage(package) { return true }
     return package.lowercased() == "http-server" && name.contains("Hummingbird")
 }
 
-package func productIsTestSupport(_ name: Swift::String) -> Swift::Bool {
+internal func productIsTestSupport(_ name: Swift::String) -> Swift::Bool {
     name == "Test Support" || name.hasSuffix(" Test Support")
 }
 

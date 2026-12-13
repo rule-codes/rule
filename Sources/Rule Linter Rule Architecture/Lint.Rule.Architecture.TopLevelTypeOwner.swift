@@ -14,7 +14,7 @@ extension Lint.Rule {
             controls: architectureTopLevelTypeOwnerControls(in: repository),
             observe: { source, severity in
                 guard let repository, (repository.kind ?? .control) != .control,
-                    let target = manifestSourceTarget(ofPath: source.file.name.path),
+                    let target = Manifest.target(ofPath: source.file.name.path),
                     !target.hasSuffix("Test Support"),
                     !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
                 else {
@@ -151,7 +151,7 @@ private func architectureTopLevelTypeOwnerAllows(
     isProtocol: Swift::Bool,
     package: Swift::String
 ) -> Swift::Bool {
-    let owner = manifestConcept(of: Package.Name(_unchecked: package))
+    let owner = Manifest.concept(of: Package.Name(_unchecked: package))
     let key = Package.Concept(type: [name])
     if key == owner { return true }
     if let vendor = ManifestVendor(Package.Name(_unchecked: package)), vendor.isNamespace(name) { return true }
@@ -185,7 +185,7 @@ private func architectureTopLevelTypeOwnerReexportsOwnPath(
     package: Swift::String
 ) -> Swift::Bool {
     guard let path = architectureTopLevelTypeOwnerPath(of: type) else { return false }
-    return Package.Concept(type: path) == manifestConcept(of: Package.Name(_unchecked: package))
+    return Package.Concept(type: path) == Manifest.concept(of: Package.Name(_unchecked: package))
 }
 
 private func architectureTopLevelTypeOwnerNamesOwnProtocol(
@@ -195,7 +195,7 @@ private func architectureTopLevelTypeOwnerNamesOwnProtocol(
     guard let path = architectureTopLevelTypeOwnerPath(of: type), path.count > 1, path.last == "Protocol" else {
         return false
     }
-    return Package.Concept(type: Swift::Array(path.dropLast())) == manifestConcept(of: Package.Name(_unchecked: package))
+    return Package.Concept(type: Swift::Array(path.dropLast())) == Manifest.concept(of: Package.Name(_unchecked: package))
 }
 
 internal final class ArchitectureTopLevelTypeOwnerVisitor: SyntaxVisitor {

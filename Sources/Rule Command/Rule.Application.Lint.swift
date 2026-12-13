@@ -361,10 +361,10 @@ extension Rule.Application.Lint {
                     && only.contains(file.hasPrefix(prefix) ? Swift.String(file.dropFirst(prefix.count)) : file)
             }
         }
-            || report.artifactEvidence.contains { evidence in
+            || report.artifacts.contains { evidence in
                 if case .findings = evidence.verdict { only.contains(evidence.artifact.path) } else { false }
             }
-            || report.controlEvidence.contains { evidence in
+            || report.controls.contains { evidence in
                 if case .findings = evidence.verdict { true } else { false }
             }
     }
@@ -446,13 +446,13 @@ extension Rule.Application.Lint {
             return first.text < second.text
         }
         var lines = findings.map(\.text)
-        for evidence in report.artifactEvidence {
+        for evidence in report.artifacts {
             guard case .findings(let reasons) = evidence.verdict else { continue }
             guard only?.contains(evidence.artifact.path) ?? true else { continue }
             counts.errors += reasons.count
             lines += reasons.map { "\(evidence.artifact.path): error: [\(evidence.predicate.token)] \($0.code): \($0.detail)" }
         }
-        for evidence in report.controlEvidence {
+        for evidence in report.controls {
             guard case .findings(let reasons) = evidence.verdict else { continue }
             counts.errors += reasons.count
             lines += reasons.map { "control \(evidence.identity): error: \($0.code): \($0.detail)" }

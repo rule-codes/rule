@@ -13,9 +13,9 @@ extension Rule.Repository {
 }
 
 extension Rule.Repository.Standing {
-    public static let kindVariable: Swift.String = "RULE_CLASS"
-    public static let visibilityVariable: Swift.String = "RULE_VISIBILITY"
-    public static let defaultsVariable: Swift.String = "RULE_UPSTREAM_DEFAULT_TRAITS"
+    internal static let kindVariable: Swift.String = "RULE_CLASS"
+    internal static let visibilityVariable: Swift.String = "RULE_VISIBILITY"
+    internal static let defaultsVariable: Swift.String = "RULE_UPSTREAM_DEFAULT_TRAITS"
 
     public var fork: Swift.Bool { kind == "fork" }
 

@@ -22,7 +22,7 @@ extension Rule.Application.Sweep {
         public var listing: Swift.Int
         public var alone: Swift.Int
         public var chunk: Swift.Int
-        public var chunkTimeout: Swift.Int
+        internal var chunkTimeout: Swift.Int
         public var image: Swift.String
 
         public init(

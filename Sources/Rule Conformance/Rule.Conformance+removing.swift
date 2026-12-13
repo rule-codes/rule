@@ -3,7 +3,7 @@ import SwiftParser
 import SwiftSyntax
 
 extension Rule.Conformance {
-    public static func removingSendable(from text: Swift.String, keys: Swift.Set<Swift.String>) -> Swift.String {
+    public static func text(removingSendableFrom text: Swift.String, keys: Swift.Set<Swift.String>) -> Swift.String {
         let finder = Remover(keys: keys, viewMode: .sourceAccurate)
         finder.walk(Parser.parse(source: text))
         var bytes = Swift.Array(text.utf8)

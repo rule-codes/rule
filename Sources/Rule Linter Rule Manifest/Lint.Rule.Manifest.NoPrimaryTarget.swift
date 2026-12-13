@@ -1,10 +1,6 @@
-package import Lint
+internal import Lint
 internal import Package
 internal import SwiftSyntax
-
-package func manifestIsRootManifest(_ source: borrowing Lint.Source.Parsed) -> Swift::Bool {
-    !ManifestPackageSources.relative(source).contains("/")
-}
 
 internal func manifestNoPrimaryTargetMessage(_ graph: Manifest.Graph, package: Swift::String) -> Swift::String? {
     let statement =

@@ -61,7 +61,7 @@ extension Lint.Rule {
                 empty = !namespace && files.allSatisfy { sources.facts[$0]?.empty ?? false }
                 target = owner.name
             } else {
-                guard let owner = manifestSourceTarget(ofPath: source.file.name.path),
+                guard let owner = Manifest.target(ofPath: source.file.name.path),
                     !source.file.name.path.split(separator: "/").contains("Tests")
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
@@ -151,7 +151,7 @@ extension Lint.Rule {
                     }
                 }
             } else {
-                guard manifestSourceTarget(ofPath: source.file.name.path) != nil,
+                guard Manifest.target(ofPath: source.file.name.path) != nil,
                     !source.file.name.path.split(separator: "/").contains("Tests")
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
@@ -194,7 +194,7 @@ extension Lint.Rule {
             controls: architectureClaimedPathOwnerControls(in: repository),
             observe: { source, severity in
                 guard let repository, (repository.kind ?? .control) != .control,
-                    let target = manifestSourceTarget(ofPath: source.file.name.path),
+                    let target = Manifest.target(ofPath: source.file.name.path),
                     !target.hasSuffix("Test Support")
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)

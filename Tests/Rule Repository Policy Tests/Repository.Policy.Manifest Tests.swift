@@ -62,7 +62,7 @@ extension Rule.Repository.Policy.Manifest {
                 .write(to: sibling.appending(path: "Package.swift"))
 
             let manifest = try Rule.Repository.Policy.Manifest.read(at: root.path)
-            let findings = try manifest.identityFindings(repository: .init(owner: "rule-codes", name: "fixture"))
+            let findings = try manifest.findings(identityOf: .init(owner: "rule-codes", name: "fixture"))
 
             #expect(manifest.graph.map(\.name) == [".build/checkouts/performer/Package.swift"])
             #expect(findings.count == 1)
@@ -95,7 +95,7 @@ extension Rule.Repository.Policy.Manifest {
             let manifest = try Rule.Repository.Policy.Manifest.read(at: root.path)
 
             #expect(manifest.graph.map(\.name) == ["Root/Package.swift"])
-            #expect(try manifest.identityFindings(repository: .init(owner: "rule-codes", name: "fixture")).isEmpty)
+            #expect(try manifest.findings(identityOf: .init(owner: "rule-codes", name: "fixture")).isEmpty)
         }
 
         @Test
@@ -123,15 +123,15 @@ extension Rule.Repository.Policy.Manifest {
                 resolved: nil
             )
 
-            #expect(try !manifest.identityFindings(repository: .init(owner: "owner", name: "swift-other")).isEmpty)
-            #expect(try manifest.identityFindings(repository: .init(owner: "owner", name: "swift-html-prism")).isEmpty)
+            #expect(try !manifest.findings(identityOf: .init(owner: "owner", name: "swift-other")).isEmpty)
+            #expect(try manifest.findings(identityOf: .init(owner: "owner", name: "swift-html-prism")).isEmpty)
         }
 
         @Test
         func `an unreadable Package.resolved throws instead of passing with no pins`() {
             let manifest = Rule.Repository.Policy.Manifest(documents: [], resolved: "not json")
             #expect(throws: Package.Manifest.Identity.Conflict.Error.self) {
-                try manifest.identityFindings(repository: .init(owner: "owner", name: "swift-other"))
+                try manifest.findings(identityOf: .init(owner: "owner", name: "swift-other"))
             }
         }
     }

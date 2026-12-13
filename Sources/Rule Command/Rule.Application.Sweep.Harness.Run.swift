@@ -252,7 +252,7 @@ extension Rule.Application.Sweep.Harness.Run {
         text = Rule::Rule.Composition.Log.plain(text)
         var lowered: [Swift.String] = []
         for name in plan.tested where changed.contains(name) && Swift.String(results[name]?["state"] ?? .null) == "red" {
-            guard let imports = Rule::Rule.Sweep.Harness.unusedImports(in: text, of: name) else { continue }
+            guard let imports = Rule::Rule.Sweep.Harness.imports(unusedIn: text, of: name) else { continue }
             for place in imports {
                 let path = try Rule.Application.Compose.path("\(fleet)/\(place.file)")
                 let source = try Rule::Rule.Composition.text(at: path)

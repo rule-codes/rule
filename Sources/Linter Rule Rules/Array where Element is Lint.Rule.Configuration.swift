@@ -41,7 +41,7 @@ extension Array where Element == Lint.Rule.Configuration {
         }.map { configuration in
             if let repository, claimed.contains(configuration.rule.id) {
                 return Lint.Rule.Configuration(
-                    rule: configuration.rule.`sparing claimed root`(manifestConcept(of: Package.Name(_unchecked: repository.name))),
+                    rule: configuration.rule.`sparing claimed root`(Manifest.concept(of: Package.Name(_unchecked: repository.name))),
                     mode: configuration.mode,
                     severity: configuration.severity
                 )

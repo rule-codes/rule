@@ -170,7 +170,7 @@ struct `Rule.Conformance Tests` {
             extension F: Sendable {}
             extension G: Sendable where T: Sendable {}
             """
-        let removed = Rule.Conformance.removingSendable(from: text, keys: ["A", "B", "C", "D", "F", "G"])
+        let removed = Rule.Conformance.text(removingSendableFrom: text, keys: ["A", "B", "C", "D", "F", "G"])
         #expect(
             removed == """
                 @frozen public struct A {}

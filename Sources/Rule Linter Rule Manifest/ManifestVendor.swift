@@ -15,10 +15,6 @@ package struct ManifestVendor: Sendable {
     }
 }
 
-package func manifestConcept(of name: Package.Name) -> Package.Concept {
-    ManifestVendor(name)?.concept ?? Package.Concept(name)
-}
-
 extension ManifestVendor {
 
     package var claim: [Swift::String] {

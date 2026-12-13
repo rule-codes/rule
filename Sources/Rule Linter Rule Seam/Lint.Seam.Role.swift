@@ -12,13 +12,13 @@ extension Lint.Seam.Role {
         "Test Support",
     ]
 
-    package static let rootOnly: Swift::Set<Swift::String> = [
+    internal static let rootOnly: Swift::Set<Swift::String> = [
         "Words", "View", "SQL", "Schema", "API", "Remote", "Store", "HTML", "Site", "MCP", "Dependency", "Feature",
     ]
 
-    package static let hostForbidden: Swift::Set<Swift::String> = rootOnly.union(["SwiftUI", "Intents", "App"])
+    internal static let hostForbidden: Swift::Set<Swift::String> = rootOnly.union(["SwiftUI", "Intents", "App"])
 
-    package static let instanceForbidden: Swift::Set<Swift::String> = [
+    internal static let instanceForbidden: Swift::Set<Swift::String> = [
         "SQL", "Schema", "Store", "HTML", "Site", "API", "Remote", "MCP", "Feature", "SwiftUI", "Intents", "App", "Server",
     ]
 

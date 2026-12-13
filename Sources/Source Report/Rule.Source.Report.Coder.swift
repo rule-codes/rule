@@ -31,8 +31,8 @@ extension Rule.Source.Report.Coder {
             subjects: output.4,
             references: output.5,
             measurements: output.6,
-            artifactEvidence: output.7,
-            controlEvidence: output.8
+            artifacts: output.7,
+            controls: output.8
         )
     }
 
@@ -50,8 +50,8 @@ extension Rule.Source.Report.Coder {
                 report.subjects,
                 report.references,
                 report.measurements,
-                report.artifactEvidence,
-                report.controlEvidence
+                report.artifacts,
+                report.controls
             ),
             into: &buffer
         )

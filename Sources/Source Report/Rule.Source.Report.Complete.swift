@@ -136,9 +136,9 @@ extension Rule.Source.Report {
                     }
                 })
             else { throw .commitment }
-            guard report.controlEvidence.count == committedControls.count,
-                Set(report.controlEvidence.map(\.identity)).count == report.controlEvidence.count,
-                report.controlEvidence.allSatisfy({ evidence in
+            guard report.controls.count == committedControls.count,
+                Set(report.controls.map(\.identity)).count == report.controls.count,
+                report.controls.allSatisfy({ evidence in
                     committedControls.contains {
                         $0.identity == evidence.identity && $0.rule == evidence.rule
                     }
@@ -146,19 +146,19 @@ extension Rule.Source.Report {
             else { throw .coverage("control evidence") }
             let transportedControls = report.measurements.flatMap(\.controls)
             guard
-                report.controlEvidence.filter({ measuredRuleIDs.contains($0.rule) }).allSatisfy({
+                report.controls.filter({ measuredRuleIDs.contains($0.rule) }).allSatisfy({
                     expected in
                     transportedControls.contains { Self.same($0, expected) }
                 }),
                 transportedControls.allSatisfy({ measured in
-                    report.controlEvidence.contains { Self.same(measured, $0) }
+                    report.controls.contains { Self.same(measured, $0) }
                 }),
                 report.measurements.allSatisfy({ measurement in
                     Set(measurement.controls.map(\.identity)).count == measurement.controls.count
                 })
             else { throw .coverage("transported control evidence") }
             for control in committedControls {
-                let evidence = report.controlEvidence.filter {
+                let evidence = report.controls.filter {
                     $0.identity == control.identity && $0.rule == control.rule
                 }
                 guard evidence.count == 1, let measured = evidence.first, measured.actualFindings >= 0
@@ -261,7 +261,7 @@ extension Rule.Source.Report {
                     }
                     let controlCoverage: Swift.Bool =
                         if case .control(let control) = artifact.purpose {
-                            report.controlEvidence.contains {
+                            report.controls.contains {
                                 $0.identity == control.identity && $0.rule == control.predicate
                             }
                         } else {
@@ -277,7 +277,7 @@ extension Rule.Source.Report {
                         throw .artifacts(subject.identity)
                     }
                     for predicate in requiredPredicateIDs {
-                        let evidence = report.artifactEvidence.filter {
+                        let evidence = report.artifacts.filter {
                             $0.subject == subject.identity
                                 && $0.artifact == artifact
                                 && $0.predicate == predicate
@@ -322,7 +322,7 @@ extension Rule.Source.Report {
                         .map { (subject.identity, artifact, $0) }
                 }
             }
-            guard report.artifactEvidence.count == expectedEvidence.count else {
+            guard report.artifacts.count == expectedEvidence.count else {
                 throw .artifacts("unexpected evidence")
             }
             self.report = report

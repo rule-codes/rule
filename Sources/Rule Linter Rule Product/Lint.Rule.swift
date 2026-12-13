@@ -347,10 +347,10 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            let nested = !manifestIsRootManifest(source)
+            let nested = !Manifest.isRoot(source)
             let traits = ProductHeavyTraitVisitor(viewMode: .sourceAccurate)
             traits.walk(source.tree)
-            return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "heavy dependency") { graph in
+            return Lint.Rule.observation(manifest: source, severity: severity, identifier: "heavy dependency") { graph in
                 guard !productManifestIsLeaf(nested: nested, graph) else { return nil }
                 return productHeavyDependencyFindings(graph) + productHeavyTraitFindings(traits, graph)
             }
@@ -477,8 +477,8 @@ extension Lint.Rule {
         observe: { source, severity in
             let settings = Product.Settings.Visitor(viewMode: .sourceAccurate)
             settings.walk(source.tree)
-            let nested = !manifestIsRootManifest(source)
-            return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "product isolation") {
+            let nested = !Manifest.isRoot(source)
+            return Lint.Rule.observation(manifest: source, severity: severity, identifier: "product isolation") {
                 productIsolationFindings($0, settings: settings, leaf: productManifestIsLeaf(nested: nested, $0))
             }
         }
@@ -495,7 +495,7 @@ internal func productIsolationFindings(
         + "and `InferIsolatedConformances`, and `.defaultIsolation(MainActor.self)` sits only on an app leaf's UI "
         + "targets (`SwiftUI`, `App`, `Intents`) and their tests."
     var findings: [(position: AbsolutePosition, message: Swift::String)] = []
-    if !settings.languageModeSix, let position = graph.namePosition {
+    if !settings.languageModeSix, let position = graph.position {
         findings.append((position, statement + " The package does not state `swiftLanguageModes: [.v6]`."))
     }
     for target in graph.targets where target.kind != .macro && target.kind != .other {
@@ -630,8 +630,8 @@ extension Lint.Rule {
                 identifier: "layer import",
                 findings: Lint.Seam.Manifest.layers
             )
-            let nested = !manifestIsRootManifest(source)
-            let tests = Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "layer import") { graph in
+            let nested = !Manifest.isRoot(source)
+            let tests = Lint.Rule.observation(manifest: source, severity: severity, identifier: "layer import") { graph in
                 guard !productManifestIsLeaf(nested: nested, graph) else { return nil }
                 return graph.targets.filter { $0.kind == .test }.flatMap { target in
                     target.edges.compactMap { edge -> (position: AbsolutePosition, message: Swift::String)? in
@@ -1145,7 +1145,7 @@ extension Lint.Rule {
                 : linted.flatMap { $0.split(separator: "/").last.map(Swift::String.init) }.flatMap { $0 == "." ? nil : $0 }
             let root = nested ? linted : linted.map { $0 + "/.." }
             let leaf = nested ? linted.map { $0 + "/" + relative.dropLast().joined(separator: "/") } : linted
-            return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "nested package") { graph in
+            return Lint.Rule.observation(manifest: source, severity: severity, identifier: "nested package") { graph in
                 guard productManifestIsLeaf(nested: nested, graph) else { return nil }
                 return productNestedPackageFindings(graph, folder: folder)
                     + productNestedPackageDependentFindings(graph, root: root, leaf: leaf)
@@ -1161,7 +1161,7 @@ internal func productNestedPackageFindings(
     let statement =
         "[nested package] [R3]: a package nested in a product's repository is a leaf: it exists only for a heavy set, "
         + "and its folder and package are named for the repository plus `-app`, `-server`, `-film` or `-cli`."
-    guard let position = graph.namePosition else { return [] }
+    guard let position = graph.position else { return [] }
     var findings: [(position: AbsolutePosition, message: Swift::String)] = []
     let heavy =
         graph.dependencies.contains { productHeavyPackages.contains($0.identity) }
@@ -1284,7 +1284,7 @@ extension Lint.Rule {
                 guard name != "InfoPlist.xcstrings", name != "AppShortcuts.xcstrings" else { continue }
                 guard let keys = catalog.keys else {
                     findings.append(
-                        manifestPackageRecord(
+                        Manifest.record(
                             source,
                             severity: severity,
                             identifier: "string catalog",
@@ -1296,7 +1296,7 @@ extension Lint.Rule {
                 }
                 for key in keys where !admitted.contains(key) {
                     findings.append(
-                        manifestPackageRecord(
+                        Manifest.record(
                             source,
                             severity: severity,
                             identifier: "string catalog",
@@ -1406,7 +1406,7 @@ extension Lint.Rule {
             if path.hasSuffix(".pbxproj") {
                 return Lint.Rule.Observation(
                     findings: xcodePackageReferences(source.tree.description).map { reference in
-                        manifestPackageRecord(
+                        Manifest.record(
                             source,
                             severity: severity,
                             identifier: "xcode package reference",
@@ -1416,7 +1416,7 @@ extension Lint.Rule {
                     coverage: .measured
                 )
             }
-            guard manifestIsRootPackageManifest(path), let root = Lint.Scope.File.root(of: source) else {
+            guard Manifest.isRoot(path: path), let root = Lint.Scope.File.root(of: source) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             var findings: [Diagnostic.Record] = []
@@ -1424,7 +1424,7 @@ extension Lint.Rule {
                 guard let text = Lint.Scope.File.text(at: root + "/" + project + "/project.pbxproj") else { continue }
                 for reference in xcodePackageReferences(text) {
                     findings.append(
-                        manifestPackageRecord(
+                        Manifest.record(
                             source,
                             severity: severity,
                             identifier: "xcode package reference",

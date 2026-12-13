@@ -15,7 +15,7 @@ extension Rule.CI.Validation {
 }
 
 extension Rule.CI.Validation.Corpus {
-    public func ruleDirectories(matching prefix: String = "") throws(Rule.CI.Validation.Defect) -> [String] {
+    internal func ruleDirectories(matching prefix: String = "") throws(Rule.CI.Validation.Defect) -> [String] {
         guard let names = Rule::Rule.CI.Validation.names(at: root) else {
             throw Rule.CI.Validation.Defect.unreadableSubject(root: root)
         }

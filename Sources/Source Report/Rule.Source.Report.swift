@@ -7,8 +7,8 @@ extension Rule.Source {
         public let subjects: [Subject]
         public let references: [Reason]
         public let measurements: [Measurement]
-        public let artifactEvidence: [Artifact.Evidence]
-        public let controlEvidence: [Rule.Source.Check.Control.Evidence]
+        public let artifacts: [Artifact.Evidence]
+        public let controls: [Rule.Source.Check.Control.Evidence]
 
         public init(
             scope: Scope,
@@ -17,8 +17,8 @@ extension Rule.Source {
             subjects: [Subject],
             references: [Reason],
             measurements: [Measurement],
-            artifactEvidence: [Artifact.Evidence],
-            controlEvidence: [Rule.Source.Check.Control.Evidence]
+            artifacts: [Artifact.Evidence],
+            controls: [Rule.Source.Check.Control.Evidence]
         ) {
             self.scope = scope
             self.profile = profile
@@ -28,11 +28,11 @@ extension Rule.Source {
             self.measurements = measurements.sorted {
                 ($0.subject.identity, $0.engine.token) < ($1.subject.identity, $1.engine.token)
             }
-            self.artifactEvidence = artifactEvidence.sorted {
+            self.artifacts = artifacts.sorted {
                 ($0.subject, $0.artifact.path, $0.predicate.engine.token, $0.predicate.token)
                     < ($1.subject, $1.artifact.path, $1.predicate.engine.token, $1.predicate.token)
             }
-            self.controlEvidence = controlEvidence.sorted {
+            self.controls = controls.sorted {
                 ($0.rule.engine.token, $0.rule.token, $0.identity)
                     < ($1.rule.engine.token, $1.rule.token, $1.identity)
             }
@@ -46,10 +46,10 @@ extension Rule.Source.Report {
             guard case .findings(let findings) = measurement.verdict else { return false }
             return findings.contains { $0.diagnostic.severity == .error }
         }
-            || artifactEvidence.contains { evidence in
+            || artifacts.contains { evidence in
                 if case .findings = evidence.verdict { true } else { false }
             }
-            || controlEvidence.contains { evidence in
+            || controls.contains { evidence in
                 if case .findings = evidence.verdict { true } else { false }
             }
     }
@@ -88,7 +88,7 @@ extension Rule.Source.Report {
                 )
             }
         }
-        for evidence in artifactEvidence {
+        for evidence in artifacts {
             switch evidence.verdict {
             case .clean:
                 lines.append(

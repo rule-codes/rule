@@ -1,1 +1,45 @@
+package import Lint
+package import Package
+
 package enum Manifest {}
+
+extension Manifest {
+    package static func concept(of name: Package.Name) -> Package.Concept {
+        ManifestVendor(name)?.concept ?? Package.Concept(name)
+    }
+
+    package static func isRoot(path: Swift::String) -> Swift::Bool {
+        path.split(separator: "/").filter { $0 != "." } == ["Package.swift"]
+    }
+
+    package static func isUpstream(_ license: Lint.Source.Index.License) -> Swift::Bool {
+        guard case .text(let text) = license else { return false }
+        return !manifestLicenseNormalized(text).contains(manifestLicenseCanonical)
+            && manifestLicenseNamesUpstreamHolder(text)
+    }
+
+    package static func record(
+        _ source: borrowing Lint.Source.Parsed,
+        severity: Diagnostic.Severity,
+        identifier: Swift::String,
+        message: Swift::String
+    ) -> Diagnostic.Record {
+        Diagnostic.Record(
+            location: Source.Location(fileID: source.file.name.id, filePath: source.file.name.path, line: 1, column: 1),
+            severity: severity,
+            identifier: identifier,
+            message: message
+        )
+    }
+
+    package static func isRoot(_ source: borrowing Lint.Source.Parsed) -> Swift::Bool {
+        !ManifestPackageSources.relative(source).contains("/")
+    }
+
+    package static func target(ofPath path: Swift::String) -> Swift::String? {
+        let directories = path.split(separator: "/").dropLast().map(Swift::String.init)
+        guard let sources = directories.lastIndex(of: "Sources"), sources + 1 < directories.count
+        else { return nil }
+        return directories[sources + 1]
+    }
+}

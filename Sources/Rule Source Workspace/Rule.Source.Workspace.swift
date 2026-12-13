@@ -121,7 +121,7 @@ extension Rule.Source.Workspace {
             candidates.insert(path)
         }
         let controls =
-            repository(of: identity).map { Rule::Rule.Source.Policy.current.negativeControls(for: $0) } ?? [:]
+            repository(of: identity).map { Rule::Rule.Source.Policy.current.controls(negativeFor: $0) } ?? [:]
         for path in controls.keys.sorted() where !paths.isEmpty && !candidates.contains(path) {
             throw .configuration("declared negative control is not a source artifact: \(path)")
         }

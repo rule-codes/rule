@@ -18,7 +18,7 @@ extension Rule.Sweep.Harness {
         return found.sorted()
     }
 
-    public static func unusedImports(in text: Swift.String, of name: Swift.String) -> [(file: Swift.String, line: Swift.Int)]? {
+    public static func imports(unusedIn text: Swift.String, of name: Swift.String) -> [(file: Swift.String, line: Swift.Int)]? {
         let marker = "/fleet/\(name)/"
         var errors: Swift.Set<Swift.String> = []
         for line in text.split(separator: "\n") {
