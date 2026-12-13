@@ -12,6 +12,8 @@ extension Lint.Rule.Configuration {
             replaced = .`path name grammar of directories`
         } else if id == Lint.Rule.`repository name`.id {
             replaced = .`repository name of a standards package`
+        } else if id == Lint.Rule.`fleet word`.id {
+            replaced = .`fleet word of a standards package`
         } else if Lint.Rule.Bundle.spelling.contains(id) {
             replaced = rule.`sparing C mirrors`
         } else if Lint.Rule.Bundle.boundary.contains(id) {

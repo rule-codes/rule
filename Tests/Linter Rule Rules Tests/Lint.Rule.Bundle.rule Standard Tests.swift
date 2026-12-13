@@ -217,6 +217,22 @@ extension Lint.Rule.Bundle.Test.`standard Tests` {
         #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, other) == 1)
     }
 
+    @Test func `a standard keeps its standard's value names`() {
+        let source =
+            "extension W3C.CSS { public enum TextTransform { case uppercase, lowercase }\n"
+            + "public enum TextWrap { case pretty }\npublic enum MathShift { case compact } }"
+        #expect(Self.findings(Lint.Rule.`fleet word`.id, source) == 0)
+        #expect(Self.findings(Lint.Rule.`fleet word`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 4)
+        let member = "extension W3C.CSS { public func render(prettyPrinted: Bool) {} }"
+        #expect(Self.findings(Lint.Rule.`fleet word`.id, member) == 1)
+    }
+
+    @Test func `a repository named for an operating system is no plural`() {
+        let source = "let package = Package(name: \"windows\")"
+        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source) == 0)
+        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 0)
+    }
+
     @Test func `a standards body named by its domain is spelled without the domain ending`() {
         let primary = "let package = Package(name: \"dwarfstd-org-dwarf\", targets: [.target(name: \"Dwarfstd Dwarf\")])"
         #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, primary) == 0)

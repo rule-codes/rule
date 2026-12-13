@@ -3,17 +3,23 @@ internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `fleet word` = Lint.Rule(
+    public static let `fleet word` = fleetWordRule(standards: false)
+
+    public static let `fleet word of a standards package` = fleetWordRule(standards: true)
+}
+
+private func fleetWordRule(standards: Swift::Bool) -> Lint.Rule {
+    Lint.Rule(
         id: "fleet word",
         default: .warning,
-        controls: [
+        controls: (standards ? fleetWordStandardsControls : []) + [
             .init(
                 id: "fleet word replaced words",
                 source: "extension Deque {\n  public mutating func pushBack(_ element: Element) {}\n"
                     + "  public func reserveCapacity(_ count: Int) {}\n"
                     + "  public func render(prettyPrinted: Bool) {}\n}\nenum Verdict { case allow, deny }",
                 path: "Sources/Deque/Deque+push.swift",
-                expectation: .findings(5)
+                expectation: .findings(standards ? 3 : 5)
             ),
             .init(
                 id: "fleet word the fleet's words",
@@ -56,6 +62,7 @@ extension Lint.Rule {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let visitor = FleetWordVisitor(viewMode: .sourceAccurate)
+            visitor.standards = standards
             visitor.walk(source.tree)
             return Lint.Rule.Observation(
                 findings: visitor.found.map { found in
@@ -75,8 +82,25 @@ extension Lint.Rule {
     )
 }
 
+private let fleetWordStandardsControls: [Lint.Rule.Control] = [
+    .init(
+        id: "fleet word a standard's own value names",
+        source: "extension W3C.CSS {\n  public enum TextTransform { case uppercase, lowercase }\n"
+            + "  public enum TextWrap { case pretty }\n  public enum MathStyle { case compact }\n}",
+        path: "Sources/W3C CSS Text/W3C.CSS.TextTransform.swift",
+        expectation: .clean
+    ),
+    .init(
+        id: "fleet word a standards package's members",
+        source: "extension W3C.CSS {\n  public func render(prettyPrinted: Bool) {}\n}",
+        path: "Sources/W3C CSS/W3C.CSS.swift",
+        expectation: .findings(1)
+    ),
+]
+
 private final class FleetWordVisitor: SyntaxVisitor {
     var found: [(node: Syntax, name: Swift::String, word: Lint.Word)] = []
+    var standards = false
 
     private static let members = index(\.members)
     private static let labels = index(\.labels)
@@ -123,6 +147,7 @@ private final class FleetWordVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: EnumCaseElementSyntax) -> SyntaxVisitorContinueKind {
+        guard !standards else { return .visitChildren }
         let name = node.name.text
         if let word = Self.cases[name] { found.append((Syntax(node.name), name, word)) }
         return .visitChildren

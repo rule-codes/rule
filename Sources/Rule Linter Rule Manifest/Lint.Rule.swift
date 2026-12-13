@@ -198,6 +198,14 @@ extension Lint.Rule {
                 applicability: .inapplicable
             ),
             .init(
+                id: "no primary target a module of the platform's SDK",
+                source: "let package = Package(name: \"darwin\", products: ["
+                    + ".library(name: \"Darwin Kernel\", targets: [\"Darwin Kernel\"])], targets: ["
+                    + ".target(name: \"Darwin Kernel\")])",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "no primary target nested package",
                 source: "let package = Package(name: \"fixture\", products: ["
                     + ".library(name: \"Fixture Kernel\", targets: [\"Fixture Kernel\"])], targets: ["
@@ -2268,6 +2276,12 @@ private func repositoryNameRule(standards: Swift::Bool) -> Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "repository name an operating system's name",
+                source: "let package = Package(name: \"windows\")",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "repository name words that end in s",
                 source: "let package = Package(name: \"acoustics-analysis\")",
                 path: "Package.swift",
@@ -2323,7 +2337,9 @@ private let repositoryNameLanguages: Swift::Set<Swift::String> = [
     "swift", "c", "cpp", "objc", "js", "javascript", "typescript", "python", "rust", "go", "kotlin", "java",
 ]
 
+private let repositoryNameProperNames: Swift::Set<Swift::String> = ["windows"]
+
 private func repositoryNameIsPlural(_ word: Swift::String) -> Swift::Bool {
-    guard word.count > 2, word.hasSuffix("s") else { return false }
+    guard word.count > 2, word.hasSuffix("s"), !repositoryNameProperNames.contains(word) else { return false }
     return !["ss", "us", "is", "ics", "ys", "ous"].contains { word.hasSuffix($0) }
 }

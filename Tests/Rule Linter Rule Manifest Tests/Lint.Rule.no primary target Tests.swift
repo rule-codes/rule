@@ -126,6 +126,30 @@ extension `Lint.Rule Tests`.`no primary target Tests`.Unit {
 
 extension `Lint.Rule Tests`.`no primary target Tests`.`Edge Case` {
     @Test
+    func `a package named for a module of the platform's SDK is not asked for that target`() {
+        let darwin = `Lint.Rule Tests`.`no primary target Tests`.findings(
+            """
+            let package = Package(
+                name: "darwin",
+                products: [.library(name: "Darwin Kernel", targets: ["Darwin Kernel"])],
+                targets: [.target(name: "Darwin Kernel")]
+            )
+            """
+        )
+        #expect(darwin.isEmpty)
+        let other = `Lint.Rule Tests`.`no primary target Tests`.findings(
+            """
+            let package = Package(
+                name: "linux",
+                products: [.library(name: "Linux Kernel", targets: ["Linux Kernel"])],
+                targets: [.target(name: "Linux Kernel")]
+            )
+            """
+        )
+        #expect(other.count == 1)
+    }
+
+    @Test
     func `a package with no library product and a nested package are inapplicable`() {
         let executable = Lint.Rule.`no primary target`.observe(
             Lint.Source.parsed(
