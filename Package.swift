@@ -87,7 +87,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/environment", branch: "main"),
         .package(url: "https://github.com/rule-codes/file-system", branch: "main", traits: ["Threads"]),
         .package(url: "https://github.com/rule-codes/git", branch: "main"),
-        .package(url: "https://github.com/rule-codes/json", branch: "main"),
+        .package(url: "https://github.com/rule-codes/json", branch: "main", traits: ["Macros"]),
         .package(url: "https://github.com/rule-codes/kernel", branch: "main"),
         .package(url: "https://github.com/rule-codes/package-manager", branch: "main"),
         .package(url: "https://github.com/rule-codes/package", branch: "main"),
