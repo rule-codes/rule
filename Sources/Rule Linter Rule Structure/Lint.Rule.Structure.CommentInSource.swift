@@ -2,172 +2,215 @@ public import Lint
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `comment in source` = Lint.Rule(
-        id: "comment in source",
-        default: .error,
-        controls: [
-            .init(
-                id: "comment in source line",
-                source: "// Implementation note\nstruct Value {}",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "comment in source documentation",
-                source: "/// A value.\n/** A block. */\nstruct Value {}",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "comment in source disclosure markers",
-                source: "// SAFETY: Allocated once.\n// and never freed.\n"
-                    + "// WHEN TO REMOVE: When the compiler lands it.\n// REMOVE-WHEN: Fixed upstream.\n"
-                    + "// TRACKING: rule-codes/toolchain-issues#1\n// UNFROZEN: a registry that gains codes.\nstruct Value {}",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "comment in source the invariant of nonisolated unsafe",
-                source: "// WHY: Written once, before any task starts.\nnonisolated(unsafe) var table: [Int] = []\n"
-                    + "// Read on the main thread only.\n// SAFETY: the main thread writes it.\n"
-                    + "nonisolated(unsafe) let cache = Cache()",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "comment in source why marker",
-                source: "// WHY: Routine narration.\nstruct Value {}",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "comment in source marker near miss",
-                source: "// Safety: lower case\n// SAFETY: ok\n\n// detached\n/* SAFETY: block */\nstruct Value {}",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .findings(3)
-            ),
-            .init(
-                id: "comment in source block and trailing",
-                source: "/* block */\nlet value = 1 // trailing",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "comment in source directive",
-                source: "// swift-linter:disable:next comment in source\nstruct Value {}",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "comment in source engine directives",
-                source: "// swift-format-ignore: NeverUseForceTry\nlet value = try! load()\n"
-                    + "// swiftlint:disable:next force_try\nlet other = try! load()\n"
-                    + "// swift-format-ignore-file",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "comment in source directive reason",
-                source: "func f() {\n    // swift-linter:disable:next do throws for typed catch\n    // REASON: Task.sleep throws untyped\n    try await Task.sleep(for: .seconds(1))\n}",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "comment in source reason without directive",
-                source: "// REASON: no directive above\nstruct Value {}",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "comment in source reason after a blank line",
-                source: "// swift-linter:disable:next comment in source\n\n// REASON: detached\nstruct Value {}",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "comment in source string",
-                source: "let text = \"// not a comment\"",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "comment in source ceiling of a counted call",
-                source: "extension Allocations {\n    // CEILING: The stream keeps the iterator in one object.\n"
-                    + "    //   It is part of the stream the caller asks for.\n    @Test\n    func `count`() {}\n}",
-                path: "Tests/Allocations/Structure Core/Allocations+Value Tests.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "comment in source ceiling outside counted calls",
-                source: "// CEILING: Not a counted call.\nstruct Value {}",
-                path: "Tests/Structure Core Tests/Value Tests.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "comment in source verify diagnostics in tests",
-                source: "// expected-error@+1 {{cannot convert}}\nlet invalid = Time.Coordinate.reference * 2\n"
-                    + "let other = value + 1 // expected-warning {{unused}}\n"
-                    + "//expected-note 2 {{declared here}}\nlet third = 3 // expected-remark{{remark}}",
-                path: "Tests/Typechecking/InvalidCoordinateScaling.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "comment in source verify diagnostics outside tests",
-                source: "// expected-error {{cannot convert}}\nstruct Value {}",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "comment in source verify near miss",
-                source: "// expected-errors are listed below\n// expected-error {{a}}\n// and its note\nstruct Value {}",
-                path: "Tests/Typechecking/Value.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "comment in source test",
-                source: "// Test note\nstruct Value {}",
-                path: "Tests/Structure Core Tests/Value.swift",
-                expectation: .findings(1)
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let path = source.file.name.path
-            guard
-                path.hasPrefix("Sources/") || path.contains("/Sources/")
-                    || path.hasPrefix("Tests/") || path.contains("/Tests/")
-            else {
-                return []
+    public static let `comment in source` = Lint.Rule.`comment in source`(fork: false)
+
+    public static let `comment in source in fork` = Lint.Rule.`comment in source`(fork: true)
+
+    private static func `comment in source`(fork: Swift::Bool) -> Lint.Rule {
+        Lint.Rule(
+            id: "comment in source",
+            default: .error,
+            controls: (fork ? structureCommentInSourceForkControls : []) + [
+                .init(
+                    id: "comment in source line",
+                    source: "// Implementation note\nstruct Value {}",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .findings(1)
+                ),
+                .init(
+                    id: "comment in source documentation",
+                    source: "/// A value.\n/** A block. */\nstruct Value {}",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .findings(2)
+                ),
+                .init(
+                    id: "comment in source disclosure markers",
+                    source: "// SAFETY: Allocated once.\n// and never freed.\n"
+                        + "// WHEN TO REMOVE: When the compiler lands it.\n// REMOVE-WHEN: Fixed upstream.\n"
+                        + "// TRACKING: rule-codes/toolchain-issues#1\n// UNFROZEN: a registry that gains codes.\nstruct Value {}",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .clean
+                ),
+                .init(
+                    id: "comment in source the invariant of nonisolated unsafe",
+                    source: "// WHY: Written once, before any task starts.\nnonisolated(unsafe) var table: [Int] = []\n"
+                        + "// Read on the main thread only.\n// SAFETY: the main thread writes it.\n"
+                        + "nonisolated(unsafe) let cache = Cache()",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .clean
+                ),
+                .init(
+                    id: "comment in source why marker",
+                    source: "// WHY: Routine narration.\nstruct Value {}",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .findings(1)
+                ),
+                .init(
+                    id: "comment in source marker near miss",
+                    source: "// Safety: lower case\n// SAFETY: ok\n\n// detached\n/* SAFETY: block */\nstruct Value {}",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .findings(3)
+                ),
+                .init(
+                    id: "comment in source block and trailing",
+                    source: "/* block */\nlet value = 1 // trailing",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .findings(2)
+                ),
+                .init(
+                    id: "comment in source directive",
+                    source: "// swift-linter:disable:next comment in source\nstruct Value {}",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .clean
+                ),
+                .init(
+                    id: "comment in source engine directives",
+                    source: "// swift-format-ignore: NeverUseForceTry\nlet value = try! load()\n"
+                        + "// swiftlint:disable:next force_try\nlet other = try! load()\n"
+                        + "// swift-format-ignore-file",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .clean
+                ),
+                .init(
+                    id: "comment in source directive reason",
+                    source: "func f() {\n    // swift-linter:disable:next do throws for typed catch\n    // REASON: Task.sleep throws untyped\n    try await Task.sleep(for: .seconds(1))\n}",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .clean
+                ),
+                .init(
+                    id: "comment in source reason without directive",
+                    source: "// REASON: no directive above\nstruct Value {}",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .findings(1)
+                ),
+                .init(
+                    id: "comment in source reason after a blank line",
+                    source: "// swift-linter:disable:next comment in source\n\n// REASON: detached\nstruct Value {}",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .findings(1)
+                ),
+                .init(
+                    id: "comment in source string",
+                    source: "let text = \"// not a comment\"",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .clean
+                ),
+                .init(
+                    id: "comment in source ceiling of a counted call",
+                    source: "extension Allocations {\n    // CEILING: The stream keeps the iterator in one object.\n"
+                        + "    //   It is part of the stream the caller asks for.\n    @Test\n    func `count`() {}\n}",
+                    path: "Tests/Allocations/Structure Core/Allocations+Value Tests.swift",
+                    expectation: .clean
+                ),
+                .init(
+                    id: "comment in source ceiling outside counted calls",
+                    source: "// CEILING: Not a counted call.\nstruct Value {}",
+                    path: "Tests/Structure Core Tests/Value Tests.swift",
+                    expectation: .findings(1)
+                ),
+                .init(
+                    id: "comment in source verify diagnostics in tests",
+                    source: "// expected-error@+1 {{cannot convert}}\nlet invalid = Time.Coordinate.reference * 2\n"
+                        + "let other = value + 1 // expected-warning {{unused}}\n"
+                        + "//expected-note 2 {{declared here}}\nlet third = 3 // expected-remark{{remark}}",
+                    path: "Tests/Typechecking/InvalidCoordinateScaling.swift",
+                    expectation: .clean
+                ),
+                .init(
+                    id: "comment in source verify diagnostics outside tests",
+                    source: "// expected-error {{cannot convert}}\nstruct Value {}",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .findings(1)
+                ),
+                .init(
+                    id: "comment in source verify near miss",
+                    source: "// expected-errors are listed below\n// expected-error {{a}}\n// and its note\nstruct Value {}",
+                    path: "Tests/Typechecking/Value.swift",
+                    expectation: .findings(2)
+                ),
+                .init(
+                    id: "comment in source test",
+                    source: "// Test note\nstruct Value {}",
+                    path: "Tests/Structure Core Tests/Value.swift",
+                    expectation: .findings(1)
+                ),
+            ],
+            observe: Lint.Rule.measured { source, severity in
+                let path = source.file.name.path
+                guard
+                    path.hasPrefix("Sources/") || path.contains("/Sources/")
+                        || path.hasPrefix("Tests/") || path.contains("/Tests/")
+                else {
+                    return []
+                }
+                let visitor = StructureCommentInSourceVisitor(
+                    source: source.file,
+                    severity: severity,
+                    converter: source.converter,
+                    ceiling: structureCommentInSourceIsCounted(path),
+                    verify: structureCommentInSourceIsTest(path),
+                    header: fork
+                )
+                visitor.walk(source.tree)
+                return visitor.matches
+            },
+            repair: { source in
+                let path = source.file.name.path
+                guard
+                    path.hasPrefix("Sources/") || path.contains("/Sources/")
+                        || path.hasPrefix("Tests/") || path.contains("/Tests/")
+                else {
+                    return .unchanged
+                }
+                let original = source.tree.description
+                let contents = StructureCommentInSourceRewriter(
+                    ceiling: structureCommentInSourceIsCounted(path),
+                    verify: structureCommentInSourceIsTest(path),
+                    header: fork
+                )
+                .rewrite(Syntax(source.tree)).description
+                return contents == original
+                    ? .unchanged
+                    : .edits([.rewrite(path: source.path, contents: contents)])
             }
-            let visitor = StructureCommentInSourceVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                ceiling: structureCommentInSourceIsCounted(path),
-                verify: structureCommentInSourceIsTest(path)
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
-        },
-        repair: { source in
-            let path = source.file.name.path
-            guard
-                path.hasPrefix("Sources/") || path.contains("/Sources/")
-                    || path.hasPrefix("Tests/") || path.contains("/Tests/")
-            else {
-                return .unchanged
-            }
-            let original = source.tree.description
-            let contents = StructureCommentInSourceRewriter(
-                ceiling: structureCommentInSourceIsCounted(path),
-                verify: structureCommentInSourceIsTest(path)
-            )
-            .rewrite(Syntax(source.tree)).description
-            return contents == original
-                ? .unchanged
-                : .edits([.rewrite(path: source.path, contents: contents)])
-        }
-    )
+        )
+    }
 }
+
+private let structureCommentInSourceForkControls: [Lint.Rule.Control] = [
+    .init(
+        id: "comment in source in fork upstream licence header",
+        source: "//===--- Value.swift ---===//\n//\n// Copyright (c) 2014 - 2020 Apple Inc. and the Swift project authors\n"
+            + "// Licensed under Apache License v2.0 with Runtime Library Exception\n//\n//===---===//\n\n"
+            + "// Changed by rule-forks: the value is stored directly.\n\nstruct Value {}",
+        path: "Sources/Fork Core/Value.swift",
+        expectation: .clean
+    ),
+    .init(
+        id: "comment in source in fork mit header",
+        source: "// Copyright (c) 2019 Sergej Jaskiewicz\n// SPDX-License-Identifier: MIT\n\nstruct Value {}",
+        path: "Sources/Fork Core/Value.swift",
+        expectation: .clean
+    ),
+    .init(
+        id: "comment in source in fork leading narration",
+        source: "// Value.swift\n// Created on 15.10.2019.\n\nstruct Value {}",
+        path: "Sources/Fork Core/Value.swift",
+        expectation: .findings(2)
+    ),
+    .init(
+        id: "comment in source in fork header attached to the code",
+        source: "// Copyright (c) 2019 Sergej Jaskiewicz\nstruct Value {}",
+        path: "Sources/Fork Core/Value.swift",
+        expectation: .findings(1)
+    ),
+    .init(
+        id: "comment in source in fork licence comment below the code",
+        source: "struct Value {}\n\n// Copyright (c) 2019 Sergej Jaskiewicz\n\nstruct Other {}",
+        path: "Sources/Fork Core/Value.swift",
+        expectation: .findings(1)
+    ),
+]
 
 @usableFromInline
 internal let structureCommentInSourceMessage: Swift::String =
@@ -183,7 +226,9 @@ internal let structureCommentInSourceMessage: Swift::String =
     + "reads, and in a counted call under Tests/Allocations the "
     + "`// CEILING:` line that says why its count is what it is (`--fix` writes a "
     + "`///` comment of a counted test as one). This checks that a comment is one "
-    + "of these, not that what it says is true."
+    + "of these, not that what it says is true. In a fork, the comments at the top of a file before its first blank line "
+    + "are admitted when one of them names a copyright or a licence: the header a file from the upstream keeps, "
+    + "and the notice that a changed file of an Apache 2.0 upstream carries."
 
 internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
     let source: Source.File
@@ -191,6 +236,7 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
     let converter: SourceLocationConverter
     let ceiling: Swift::Bool
     let verify: Swift::Bool
+    let header: Swift::Bool
     var matches: [Diagnostic.Record] = []
 
     init(
@@ -198,25 +244,33 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
         severity: Diagnostic.Severity,
         converter: SourceLocationConverter,
         ceiling: Swift::Bool,
-        verify: Swift::Bool
+        verify: Swift::Bool,
+        header: Swift::Bool = false
     ) {
         self.source = source
         self.severity = severity
         self.converter = converter
         self.ceiling = ceiling
         self.verify = verify
+        self.header = header
         super.init(viewMode: .sourceAccurate)
     }
 
     override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
-        scan(token.leadingTrivia, from: token.position, invariant: structureCommentInSourceOpensUnsafe(token))
-        scan(token.trailingTrivia, from: token.endPositionBeforeTrailingTrivia, invariant: false)
+        scan(
+            token.leadingTrivia,
+            from: token.position,
+            invariant: structureCommentInSourceOpensUnsafe(token),
+            header: header && token.previousToken(viewMode: .sourceAccurate) == nil
+        )
+        scan(token.trailingTrivia, from: token.endPositionBeforeTrailingTrivia, invariant: false, header: false)
         return .visitChildren
     }
 
-    private func scan(_ trivia: Trivia, from start: AbsolutePosition, invariant: Swift::Bool) {
+    private func scan(_ trivia: Trivia, from start: AbsolutePosition, invariant: Swift::Bool, header: Swift::Bool) {
         var position = start
         let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant, ceiling: ceiling)
+            .union(header ? structureCommentInSourceLicenceHeader(trivia) : [])
         for (index, piece) in trivia.enumerated() {
             defer { position = position.advanced(by: piece.sourceLength.utf8Length) }
             guard !admitted.contains(index) else { continue }
@@ -425,4 +479,31 @@ internal func structureCommentInSourceInvariantBlock(_ pieces: [TriviaPiece]) ->
         }
     }
     return marked ? block : []
+}
+
+internal let structureCommentInSourceLicenceWords: [Swift::String] = ["copyright", "licence", "license", "spdx-license-identifier"]
+
+internal func structureCommentInSourceLicenceHeader(_ trivia: Trivia) -> Swift::Set<Swift::Int> {
+    let pieces = Array(trivia)
+    let blank = pieces.lastIndex { piece in
+        switch piece {
+        case .newlines(let count), .carriageReturnLineFeeds(let count): count > 1
+        default: false
+        }
+    }
+    guard let blank else { return [] }
+    var block: Swift::Set<Swift::Int> = []
+    var licensed = false
+    for (index, piece) in pieces[..<blank].enumerated() {
+        let text: Swift::String? =
+            switch piece {
+            case .lineComment(let text), .docLineComment(let text), .blockComment(let text), .docBlockComment(let text): text
+            default: nil
+            }
+        guard let text else { continue }
+        block.insert(index)
+        let lowered = text.lowercased()
+        if structureCommentInSourceLicenceWords.contains(where: { lowered.contains($0) }) { licensed = true }
+    }
+    return licensed ? block : []
 }

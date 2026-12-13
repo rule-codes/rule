@@ -42,6 +42,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "manifest naming grammar",
     "macro expansion short name",
     "path dependency",
+    "foreign package",
     "agpl license",
     "commercial license",
     "type name capital",
@@ -442,5 +443,45 @@ extension Lint.Rule.Bundle.Test.Unit {
         #expect(other?.observe(parsed, .error).findings.count == 1)
         #expect(unknown?.observe(parsed, .error).findings.count == 1)
         #expect(product?.observe(parsed, .error).findings.count == 1)
+    }
+}
+
+extension Lint.Rule.Bundle.Test.Unit {
+    @Test
+    func `comment in source in a fork yields the finding count of each control`() {
+        let fork = Lint.Rule.Bundle.Test.located("comment in source", standing: .init(kind: "fork"))
+        #expect(fork?.controls.contains { $0.id.underlying == "comment in source in fork upstream licence header" } == true)
+        for control in fork?.controls ?? [] where control.applicability == .applicable {
+            let parsed = Lint.Source.parsed(from: control.source, file: control.path.underlying)
+            #expect(
+                fork?.observe(parsed, .error).findings.count == control.expectation.count,
+                "control \(control.id.underlying)"
+            )
+        }
+    }
+
+    @Test
+    func `a licence header is a comment in source outside forks`() {
+        let source = "// Copyright (c) 2019 Example\n// Licensed under Apache License v2.0\n\nstruct Value {}"
+        let parsed = Lint.Source.parsed(from: source, file: "Sources/Fork Core/Value.swift")
+        let fork = Lint.Rule.Bundle.Test.located("comment in source", standing: .init(kind: "fork"))
+        let composition = Lint.Rule.Bundle.Test.located("comment in source", standing: .init(kind: "composition"))
+        #expect(fork?.observe(parsed, .error).findings.isEmpty == true)
+        #expect(composition?.observe(parsed, .error).findings.count == 2)
+    }
+
+    @Test
+    func `foreign package holds a repository of rule-codes only`() {
+        let source =
+            "let package = Package(name: \"Fixture\", dependencies: ["
+            + ".package(url: \"https://github.com/swiftlang/swift-syntax.git\", \"604.0.0\"..<\"605.0.0\")])"
+        let parsed = Lint.Source.parsed(from: source, file: "Package.swift")
+        let codes = Lint.Rule.Bundle.rule.located(in: Rule.Repository.Coordinate(name: "rule"), standing: .init(kind: "composition"))
+            .first { $0.rule.id.underlying == "foreign package" }?.rule
+        let fork = Lint.Rule.Bundle.Test.located("foreign package", standing: .init(kind: "fork"))
+        let unknown = Lint.Rule.Bundle.Test.located("foreign package", standing: .init(kind: "product"))
+        #expect(codes?.observe(parsed, .error).findings.count == 1)
+        #expect(fork?.observe(parsed, .error).findings.isEmpty == true)
+        #expect(unknown?.observe(parsed, .error).findings.isEmpty == true)
     }
 }

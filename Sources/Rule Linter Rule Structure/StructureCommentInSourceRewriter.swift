@@ -4,10 +4,12 @@ internal import SwiftSyntax
 internal final class StructureCommentInSourceRewriter: SyntaxRewriter {
     let ceiling: Swift::Bool
     let verify: Swift::Bool
+    let header: Swift::Bool
 
-    init(ceiling: Swift::Bool, verify: Swift::Bool) {
+    init(ceiling: Swift::Bool, verify: Swift::Bool, header: Swift::Bool = false) {
         self.ceiling = ceiling
         self.verify = verify
+        self.header = header
         super.init(viewMode: .sourceAccurate)
     }
 
@@ -18,14 +20,23 @@ internal final class StructureCommentInSourceRewriter: SyntaxRewriter {
             : token.leadingTrivia
         return
             token
-            .with(\.leadingTrivia, stripped(leading, leading: true, invariant: structureCommentInSourceOpensUnsafe(token)))
-            .with(\.trailingTrivia, stripped(token.trailingTrivia, leading: false, invariant: false))
+            .with(
+                \.leadingTrivia,
+                stripped(
+                    leading,
+                    leading: true,
+                    invariant: structureCommentInSourceOpensUnsafe(token),
+                    header: header && token.previousToken(viewMode: .sourceAccurate) == nil
+                )
+            )
+            .with(\.trailingTrivia, stripped(token.trailingTrivia, leading: false, invariant: false, header: false))
     }
 
-    private func stripped(_ trivia: Trivia, leading: Swift::Bool, invariant: Swift::Bool) -> Trivia {
+    private func stripped(_ trivia: Trivia, leading: Swift::Bool, invariant: Swift::Bool, header: Swift::Bool) -> Trivia {
         var pieces: [TriviaPiece] = []
         var skipNewline = false
         let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant, ceiling: ceiling)
+            .union(header ? structureCommentInSourceLicenceHeader(trivia) : [])
         for (index, piece) in trivia.enumerated() {
             if skipNewline {
                 skipNewline = false

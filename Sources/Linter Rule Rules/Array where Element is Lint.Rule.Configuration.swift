@@ -7,6 +7,7 @@ internal import Rule_Linter_Rule_Framework
 internal import Rule_Linter_Rule_Manifest
 internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Platform
+internal import Rule_Linter_Rule_Structure
 
 extension Array where Element == Lint.Rule.Configuration {
     public func located(
@@ -29,7 +30,11 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`split then pick`.id: .`split then pick`(in: repository),
             Lint.Rule.`actor call in loop`.id: .`actor call in loop`(in: repository),
         ]
+        if repository == nil || standing.fork {
+            located[Lint.Rule.`foreign package`.id] = .`foreign package outside the organization`
+        }
         if standing.fork {
+            located[Lint.Rule.`comment in source`.id] = .`comment in source in fork`
             located[Lint.Rule.`package policy revision 1`.id] = .`package policy revision 1 in fork`
             located[Lint.Rule.`xctest import`.id] = .`xctest import in fork`
             located[Lint.Rule.`default trait`.id] = .`default trait`(upstream: standing.defaults)
