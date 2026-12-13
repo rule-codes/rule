@@ -125,7 +125,7 @@ private struct Mended {
             measure: { [runs] subject, engine in
                 runs.count.withLock { $0 += 1 }
                 let generated = Rule.Source.Application.generated(in: subject)
-                do {
+                do throws(File.Path.Error) {
                     return .linter(
                         engine: id,
                         subject: subject,
@@ -164,7 +164,7 @@ private struct Mended {
         return found
     }
 
-    private static func outcome(of root: Swift.String) throws -> Lint.Run.Outcome {
+    private static func outcome(of root: Swift.String) throws(File.Path.Error) -> Lint.Run.Outcome {
         let rules = Rule.Source.Bundle.rule.rules.map { Lint.Rule.ID($0.token) }
         let first = rules[0]
         let second = rules[1]
@@ -244,7 +244,7 @@ private struct Mended {
                 )
             }
         }
-        let files = try relative.map { try File.Path(root + "/" + $0) }
+        let files = try relative.map { path throws(File.Path.Error) in try File.Path(root + "/" + path) }
         return .init(
             findings: findings,
             suppressed: suppressed,

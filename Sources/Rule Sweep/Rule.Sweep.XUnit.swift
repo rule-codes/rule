@@ -38,21 +38,9 @@ extension Rule.Sweep {
 }
 
 extension Rule.Sweep.XUnit {
-    public struct Module: Swift.Sendable, Swift.Equatable {
-        public var tests: Swift.Int
-        public var failed: Swift.Int
-        public var longest: Swift.Int
-
-        public init(tests: Swift.Int = 0, failed: Swift.Int = 0, longest: Swift.Int = 0) {
-            self.tests = tests
-            self.failed = failed
-            self.longest = longest
-        }
-    }
 }
 
 extension Rule.Sweep.XUnit {
-
     static func attribute(_ name: Swift.String, in element: Swift.Substring) -> Swift.Substring {
         guard let range = element.firstRange(of: " \(name)=\"") else { return "" }
         let value = element[range.upperBound...]

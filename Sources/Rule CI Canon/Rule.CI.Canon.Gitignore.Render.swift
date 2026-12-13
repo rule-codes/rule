@@ -25,15 +25,9 @@ extension Rule.CI.Canon.Gitignore.Render {
         _ = existing
         return canon
     }
-
-    public enum Error: Swift.Error, Sendable, Equatable {
-        case terminatorAbsent
-        case capabilityBlockAbsent
-    }
 }
 
 extension Rule.CI.Canon.Gitignore.Render.Error {
-
     public var message: String {
         switch self {
         case .terminatorAbsent:

@@ -1,0 +1,232 @@
+public import Lint
+internal import Linter_Rule_Scope
+internal import SwiftSyntax
+
+extension Lint.Rule {
+    public static let `unchecked call site` = Lint.Rule(
+        id: "unchecked call site",
+        default: .error,
+        suppression: .next,
+        controls: [
+            .init(
+                id: "unchecked call site consumer bypass",
+                source: "let value = Cardinal(__unchecked: raw)",
+                path: "Sources/Unchecked Consumer/ConsumerBypass.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "unchecked call site declaration parameter",
+                source: "struct Cardinal { init(__unchecked _: Int) {} }",
+                path: "Sources/Unchecked Consumer/DeclarationParameter.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "unchecked call site own constant",
+                source: "extension Cardinal { static let zero = Self(__unchecked: (), 0); static let one = Cardinal(__unchecked: (), 1) }",
+                path: "Sources/Unchecked Consumer/Constants.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "unchecked call site foreign constant",
+                source: "extension Ordinal { static let zero = Cardinal(__unchecked: (), 0) }",
+                path: "Sources/Unchecked Consumer/ForeignConstant.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "unchecked call site own construction",
+                source: "extension IETF.RFC.Domain { public static let root = IETF.RFC.Domain(__unchecked: (), labels: []); "
+                    + "public init(_ text: String) throws { let labels = try Self.labels(text); "
+                    + "self = Domain(__unchecked: (), labels: labels) } }\n"
+                    + "struct Charset { static func parse(_ text: String) -> Charset { Charset(__unchecked: (), rawValue: text) } }",
+                path: "Sources/Unchecked Consumer/Domain.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "unchecked call site method label",
+                source: "func f() { buffer.take(__unchecked: index) }",
+                path: "Sources/Unchecked Consumer/MethodLabel.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "unchecked call site extension initializer bottom out",
+                source: "extension Cardinal { init(validated value: Int) { "
+                    + "self.init(__unchecked: value) } }",
+                path: "Sources/Unchecked Consumer/ExtensionInitializer.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
+            return Lint.Syntax.collect(LabeledExprSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
+                guard let label = node.label, label.text == "__unchecked",
+                    let call = node.parent?.parent?.as(FunctionCallExprSyntax.self),
+                    !uncheckedIsExtensionInitBottomOut(call: call, at: Syntax(node)),
+                    uncheckedIsConstruction(call.calledExpression),
+                    !uncheckedIsOwnConstant(call: call, at: Syntax(node)),
+                    !uncheckedIsOwnConstruction(call: call, at: Syntax(node))
+                else { return nil }
+                return source.record(
+                    at: label,
+                    severity: severity,
+                    identifier: "unchecked call site",
+                    message: uncheckedCallSiteMessage
+                )
+            }
+        }
+    )
+}
+
+@usableFromInline
+internal let uncheckedCallSiteMessage: Swift::String =
+    "[unchecked call site] [CONV-016]: `__unchecked:` at a call site is a Tier-5 "
+    + "last-resort bypass of the typed system. Prefer `.retag()` (Tier 1) or `.map()` "
+    + "(Tier 2) before resorting to `__unchecked:`. The [CONV-001] extension-init "
+    + "bottom-out does NOT fire: a call sitting directly in an `extension` "
+    + "initializer's body that constructs that extension's own type. "
+    + "Nor does a call that builds its own enclosing type's value anywhere in that "
+    + "type's declaration or extensions: the type validates its parts itself. "
+    + "The code changes: a bottom-out spelled some other way — a private same-package factory function "
+    + "outside the type, or an init constructing a sibling type — moves into the declaration or an extension of "
+    + "the type it constructs, where the construction is that type's own; anywhere else, use `.retag()` or "
+    + "`.map()`."
+
+internal func uncheckedIsExtensionInitBottomOut(
+    call: FunctionCallExprSyntax,
+    at node: Syntax
+) -> Swift::Bool {
+    var current: Syntax? = node.parent
+    var initializer: InitializerDeclSyntax?
+    while let candidate = current {
+        if let found = candidate.as(InitializerDeclSyntax.self) {
+            initializer = found
+            break
+        }
+        if candidate.is(ClosureExprSyntax.self)
+            || candidate.is(FunctionDeclSyntax.self)
+            || candidate.is(AccessorDeclSyntax.self)
+            || candidate.is(SubscriptDeclSyntax.self)
+            || candidate.is(DeinitializerDeclSyntax.self)
+        {
+            return false
+        }
+        current = candidate.parent
+    }
+    guard let initializer else { return false }
+    var owning: Syntax? = initializer.parent
+    var extended: TypeSyntax?
+    while let candidate = owning {
+        if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
+            extended = extensionDecl.extendedType
+            break
+        }
+        if candidate.is(StructDeclSyntax.self)
+            || candidate.is(ClassDeclSyntax.self)
+            || candidate.is(EnumDeclSyntax.self)
+            || candidate.is(ActorDeclSyntax.self)
+        {
+            return false
+        }
+        owning = candidate.parent
+    }
+    guard let extended else { return false }
+    let owner = uncheckedTypeNameTail(extended.trimmedDescription)
+    return uncheckedCalleeNames(owner, in: call.calledExpression)
+}
+
+internal func uncheckedIsConstruction(_ callee: ExprSyntax) -> Swift::Bool {
+    if let specialized = callee.as(GenericSpecializationExprSyntax.self) {
+        return uncheckedIsConstruction(specialized.expression)
+    }
+    if let reference = callee.as(DeclReferenceExprSyntax.self) {
+        return reference.baseName.text.first?.isUppercase ?? false
+    }
+    if let member = callee.as(MemberAccessExprSyntax.self) {
+        let name = member.declName.baseName.text
+        if name == "init" || (name.first?.isUppercase ?? false) { return true }
+        guard let base = member.base else { return true }
+        return uncheckedIsConstruction(base)
+    }
+    return true
+}
+
+internal func uncheckedIsOwnConstant(
+    call: FunctionCallExprSyntax,
+    at node: Syntax
+) -> Swift::Bool {
+    var current: Syntax? = node.parent
+    var inBinding = false
+    while let candidate = current {
+        if candidate.is(PatternBindingSyntax.self) { inBinding = true }
+        if candidate.is(ClosureExprSyntax.self)
+            || candidate.is(FunctionDeclSyntax.self)
+            || candidate.is(AccessorDeclSyntax.self)
+            || candidate.is(InitializerDeclSyntax.self)
+            || candidate.is(SubscriptDeclSyntax.self)
+        {
+            return false
+        }
+        var owner: Swift::String?
+        if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
+            owner = uncheckedTypeNameTail(extensionDecl.extendedType.trimmedDescription)
+        } else if let decl = candidate.asProtocol((any NamedDeclSyntax).self),
+            candidate.is(StructDeclSyntax.self) || candidate.is(EnumDeclSyntax.self)
+                || candidate.is(ClassDeclSyntax.self) || candidate.is(ActorDeclSyntax.self)
+        {
+            owner = decl.name.text
+        }
+        if let owner {
+            return inBinding && uncheckedCalleeNames(owner, in: call.calledExpression)
+        }
+        current = candidate.parent
+    }
+    return false
+}
+
+internal func uncheckedTypeNameTail(_ written: Swift::String) -> Swift::String {
+    let base = written.split(separator: "<", maxSplits: 1).first.map(Swift::String.init) ?? written
+    return base.split(separator: ".").last.map(Swift::String.init) ?? base
+}
+
+internal func uncheckedCalleeNames(
+    _ owner: Swift::String,
+    in callee: ExprSyntax
+) -> Swift::Bool {
+    if let specialized = callee.as(GenericSpecializationExprSyntax.self) {
+        return uncheckedCalleeNames(owner, in: specialized.expression)
+    }
+    if let reference = callee.as(DeclReferenceExprSyntax.self) {
+        let name = reference.baseName.text
+        return name == "Self" || name == owner
+    }
+    if let member = callee.as(MemberAccessExprSyntax.self) {
+        if member.declName.baseName.text == owner { return true }
+        guard member.declName.baseName.text == "init" else { return false }
+        guard let base = member.base else { return true }
+        return uncheckedCalleeNames(owner, in: base)
+            || base.as(DeclReferenceExprSyntax.self)?.baseName.text == "self"
+    }
+    return false
+}
+
+internal func uncheckedIsOwnConstruction(
+    call: FunctionCallExprSyntax,
+    at node: Syntax
+) -> Swift::Bool {
+    var current: Syntax? = node.parent
+    while let candidate = current {
+        var owner: Swift::String?
+        if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
+            owner = uncheckedTypeNameTail(extensionDecl.extendedType.trimmedDescription)
+        } else if let decl = candidate.asProtocol((any NamedDeclSyntax).self),
+            candidate.is(StructDeclSyntax.self) || candidate.is(EnumDeclSyntax.self)
+                || candidate.is(ClassDeclSyntax.self) || candidate.is(ActorDeclSyntax.self)
+        {
+            owner = decl.name.text
+        }
+        if let owner {
+            return uncheckedCalleeNames(Swift::String(owner.filter { $0 != "`" }), in: call.calledExpression)
+        }
+        current = candidate.parent
+    }
+    return false
+}

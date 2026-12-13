@@ -74,7 +74,8 @@ extension Rule.Source.Workspace {
             throw .filesystem("cannot enumerate Git paths for \(identity): \(error)")
         }
         let present = paths.filter { path in
-            guard let parsed = try? File.Path(path) else { return true }
+            let parsed: File.Path
+            do throws(File.Path.Error) { parsed = try File.Path(path) } catch { return true }
             let stat = File(directory / parsed).stat
             return stat.isFile || stat.isSymlink
         }

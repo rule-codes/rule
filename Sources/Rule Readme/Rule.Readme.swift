@@ -51,7 +51,7 @@ extension Rule.Readme {
             }
         }
         section("Laws", laws.functions.map { code($0.name) } + unstated(in: existing, laws: laws))
-        while lines.last == "" { lines.removeLast() }
+        while lines.last?.isEmpty == true { lines.removeLast() }
         return lines.joined(separator: "\n") + "\n"
     }
 }

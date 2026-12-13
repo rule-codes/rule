@@ -1,0 +1,100 @@
+internal import Lint
+internal import SwiftSyntax
+
+internal final class `Manifest Trait Consistency Collector`: SyntaxVisitor {
+    struct Dependency {
+        let name: Swift::String
+        let position: AbsolutePosition
+        let traits: Swift::Set<Swift::String>?
+    }
+
+    struct Target {
+        let name: Swift::String
+        let path: Swift::String?
+        let defaultRoot: Swift::String
+        let dependencies: [Dependency]
+    }
+
+    var traits: [Swift::String: [Swift::String]] = [:]
+
+    var targets: [Target] = []
+
+    var defines: [Swift::String: Swift::Set<Swift::String>] = [:]
+
+    var unhandledSourceShape: Swift::String?
+
+    private static let roots: [Swift::String: Swift::String] = [
+        "target": "Sources", "executableTarget": "Sources", "macro": "Sources", "testTarget": "Tests",
+    ]
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else { return .visitChildren }
+        let callee = member.declName.baseName.text
+        if callee == "trait", !Self.isInside(Syntax(node), call: "package"),
+            let name = Self.string(node, "name")
+        {
+            traits[name] = Self.strings(node.arguments.first { $0.label?.text == "enabledTraits" }?.expression) ?? []
+        } else if let root = Self.roots[callee], let name = Self.string(node, "name") {
+            var dependencies: [Dependency] = []
+            for argument in node.arguments where argument.label?.text == "dependencies" {
+                guard let array = argument.expression.as(ArrayExprSyntax.self) else {
+                    unhandledSourceShape = unhandledSourceShape ?? "computed target dependencies of '\(name)'"
+                    continue
+                }
+                dependencies += array.elements.compactMap { dependency($0.expression) }
+            }
+            targets.append(Target(name: name, path: Self.string(node, "path"), defaultRoot: root, dependencies: dependencies))
+            let settings = ManifestTraitConsistencyDefineCollector(viewMode: .sourceAccurate)
+            settings.walk(node)
+            defines.merge(settings.defines) { $0.union($1) }
+            return .skipChildren
+        }
+        return .visitChildren
+    }
+
+    private func dependency(_ expression: ExprSyntax) -> Dependency? {
+        let position = expression.positionAfterSkippingLeadingTrivia
+        if let literal = expression.as(StringLiteralExprSyntax.self) {
+            return manifestStringLiteralText(literal).map {
+                Dependency(name: $0, position: position, traits: nil)
+            }
+        }
+        guard let call = expression.as(FunctionCallExprSyntax.self),
+            let callee = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text,
+            callee == "product" || callee == "byName",
+            let name = Self.string(call, "name")
+        else {
+            if expression.as(FunctionCallExprSyntax.self) == nil {
+                unhandledSourceShape = unhandledSourceShape ?? "unhandled target dependency '\(expression.trimmedDescription)'"
+            }
+            return nil
+        }
+        let condition = call.arguments.first { $0.label?.text == "condition" }?.expression.as(FunctionCallExprSyntax.self)
+        let traits = Self.strings(condition?.arguments.first { $0.label?.text == "traits" }?.expression).map(Swift::Set.init)
+        return Dependency(name: name, position: position, traits: traits)
+    }
+
+    private static func isInside(_ node: Syntax, call name: Swift::String) -> Swift::Bool {
+        var current = node.parent
+        while let candidate = current {
+            if let call = candidate.as(FunctionCallExprSyntax.self),
+                call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == name
+            {
+                return true
+            }
+            current = candidate.parent
+        }
+        return false
+    }
+
+    private static func string(_ call: FunctionCallExprSyntax, _ label: Swift::String) -> Swift::String? {
+        call.arguments.first { $0.label?.text == label }?.expression.as(StringLiteralExprSyntax.self)
+            .flatMap(manifestStringLiteralText)
+    }
+
+    private static func strings(_ expression: ExprSyntax?) -> [Swift::String]? {
+        expression?.as(ArrayExprSyntax.self)?.elements.compactMap {
+            $0.expression.as(StringLiteralExprSyntax.self).flatMap(manifestStringLiteralText)
+        }
+    }
+}

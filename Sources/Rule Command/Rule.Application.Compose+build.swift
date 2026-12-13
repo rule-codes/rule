@@ -12,77 +12,6 @@ extension Rule.Application.Compose {
         var untested: Swift.Set<Swift.String> = []
         var runs = 0
         var finished = false
-
-        struct Verdict {
-            var member: Package.Name
-            var state: Rule::Rule.Composition.Result.State
-            var detail: Swift.String
-        }
-
-        mutating func say(
-            _ member: Package.Name,
-            _ state: Rule::Rule.Composition.Result.State,
-            _ detail: Swift.String
-        ) {
-            guard !verdicts.contains(where: { $0.member == member }) else { return }
-            verdicts.append(.init(member: member, state: state, detail: detail))
-        }
-
-        mutating func absorb(
-            _ failures: [Rule::Rule.Composition.Failure],
-            among members: [Rule::Rule.Composition.Member]
-        ) {
-            var leaving: [Package.Name] = []
-            let unresolved = "Unable to resolve module dependency"
-            let first = failures.filter { !$0.message.contains(unresolved) }
-            let then = failures.filter { $0.message.contains(unresolved) }
-            for failure in first + then {
-                guard let member = members.first(where: { $0.name == failure.member }) else { continue }
-                if failure.message.contains(unresolved),
-                    leaving.contains(where: { leaving in
-                        Rule::Rule.Composition.dependents(of: [leaving], among: members).contains(
-                            member.name
-                        )
-                    })
-                {
-                    continue
-                }
-                if failure.inTests && member.tested && !untested.contains("\(member.name)") {
-                    untested.insert("\(member.name)")
-                    say(member.name, .red, "its tests do not compile: \(failure.message)")
-                } else {
-                    say(member.name, .red, "its sources do not compile: \(failure.message)")
-                    leaving.append(member.name)
-                }
-            }
-            for name in leaving {
-                remove(name, among: members, because: "it depends on \(name), whose sources do not compile")
-            }
-        }
-
-        mutating func remove(
-            _ name: Package.Name,
-            among members: [Rule::Rule.Composition.Member],
-            because reason: Swift.String
-        ) {
-            removed.insert("\(name)")
-            for dependent in Rule::Rule.Composition.dependents(of: [name], among: members) {
-                removed.insert("\(dependent)")
-                say(dependent, .notbuilt, reason)
-            }
-        }
-
-        func kept(
-            _ members: [Rule::Rule.Composition.Member]
-        ) -> [Rule::Rule.Composition
-            .Member]
-        {
-            members.filter { !removed.contains("\($0.name)") }.map { member in
-                var member = member
-                if untested.contains("\(member.name)") { member.tested = false }
-                return member
-            }
-        }
     }
 
     func building(
@@ -298,5 +227,72 @@ extension Rule.Application.Compose {
         Rule::Rule.Composition.Log.plain(text).split(separator: "\n").first {
             $0.contains("error:")
         }.map(Swift.String.init)
+    }
+}
+
+extension Rule.Application.Compose.Build {
+    mutating func say(
+        _ member: Package.Name,
+        _ state: Rule::Rule.Composition.Result.State,
+        _ detail: Swift.String
+    ) {
+        guard !verdicts.contains(where: { $0.member == member }) else { return }
+        verdicts.append(.init(member: member, state: state, detail: detail))
+    }
+
+    mutating func absorb(
+        _ failures: [Rule::Rule.Composition.Failure],
+        among members: [Rule::Rule.Composition.Member]
+    ) {
+        var leaving: [Package.Name] = []
+        let unresolved = "Unable to resolve module dependency"
+        let first = failures.filter { !$0.message.contains(unresolved) }
+        let then = failures.filter { $0.message.contains(unresolved) }
+        for failure in first + then {
+            guard let member = members.first(where: { $0.name == failure.member }) else { continue }
+            if failure.message.contains(unresolved),
+                leaving.contains(where: { leaving in
+                    Rule::Rule.Composition.dependents(of: [leaving], among: members).contains(
+                        member.name
+                    )
+                })
+            {
+                continue
+            }
+            if failure.inTests && member.tested && !untested.contains("\(member.name)") {
+                untested.insert("\(member.name)")
+                say(member.name, .red, "its tests do not compile: \(failure.message)")
+            } else {
+                say(member.name, .red, "its sources do not compile: \(failure.message)")
+                leaving.append(member.name)
+            }
+        }
+        for name in leaving {
+            remove(name, among: members, because: "it depends on \(name), whose sources do not compile")
+        }
+    }
+
+    mutating func remove(
+        _ name: Package.Name,
+        among members: [Rule::Rule.Composition.Member],
+        because reason: Swift.String
+    ) {
+        removed.insert("\(name)")
+        for dependent in Rule::Rule.Composition.dependents(of: [name], among: members) {
+            removed.insert("\(dependent)")
+            say(dependent, .notbuilt, reason)
+        }
+    }
+
+    func kept(
+        _ members: [Rule::Rule.Composition.Member]
+    ) -> [Rule::Rule.Composition
+        .Member]
+    {
+        members.filter { !removed.contains("\($0.name)") }.map { member in
+            var member = member
+            if untested.contains("\(member.name)") { member.tested = false }
+            return member
+        }
     }
 }

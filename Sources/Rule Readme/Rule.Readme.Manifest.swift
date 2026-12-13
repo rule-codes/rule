@@ -60,14 +60,14 @@ extension Rule.Readme.Manifest {
             guard let call = element.as(FunctionCallExprSyntax.self), let platform = Self.member(call),
                 let version = call.arguments.first?.expression
             else { continue }
-            let spelled: Swift.String
-            if let literal = Self.literal(version) {
-                spelled = literal
-            } else if let member = version.as(MemberAccessExprSyntax.self)?.declName.baseName.text, member.hasPrefix("v") {
-                spelled = Swift.String(member.dropFirst().map { $0 == "_" ? "." : $0 })
-            } else {
-                spelled = version.trimmedDescription
-            }
+            let spelled: Swift.String =
+                if let literal = Self.literal(version) {
+                    literal
+                } else if let member = version.as(MemberAccessExprSyntax.self)?.declName.baseName.text, member.hasPrefix("v") {
+                    Swift.String(member.dropFirst().map { $0 == "_" ? "." : $0 })
+                } else {
+                    version.trimmedDescription
+                }
             platforms.append("\(platform) \(spelled)")
         }
         var supports: [Swift.String] = []

@@ -203,22 +203,36 @@ extension Rule.Application.Fork.Surface {
     }
 
     static func text(_ path: Swift.String) -> Swift.String? {
-        try? Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(path))
+        do throws(Rule::Rule.Error) {
+            return try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(path))
+        } catch {
+            return nil
+        }
+    }
+
+    static func entries(of directory: Swift.String) -> [Swift.String] {
+        do throws(Rule::Rule.Error) {
+            return try Rule.Application.Sweep.Graph.entries(of: directory)
+        } catch {
+            return []
+        }
     }
 
     static let extract = ["symbolgraph-extract", "-include-spi-symbols", "-minimum-access-level", "public", "-skip-synthesized-members"]
 
     static func products(of directory: Swift.String) -> [Swift.String] {
         let products = "\(directory)/.build/out/Products"
-        if let entries = try? Rule.Application.Sweep.Graph.entries(of: products) {
+        do throws(Rule::Rule.Error) {
+            let entries = try Rule.Application.Sweep.Graph.entries(of: products)
             return entries.filter { $0.hasPrefix("Debug") }.sorted().map { "\(products)/\($0)" }
+        } catch {
+            return ["\(directory)/.build/debug/Modules", "\(directory)/.build/debug"]
         }
-        return ["\(directory)/.build/debug/Modules", "\(directory)/.build/debug"]
     }
 
     static func clang(of directory: Swift.String) -> [Swift.String] {
         func entries(_ path: Swift.String) -> [Swift.String] {
-            ((try? Rule.Application.Sweep.Graph.entries(of: path)) ?? []).sorted().map { "\(path)/\($0)" }
+            Self.entries(of: path).sorted().map { "\(path)/\($0)" }
         }
         var maps: [Swift.String] = []
         let packages = [directory] + entries("\(directory)/.build/checkouts")
@@ -243,7 +257,7 @@ extension Rule.Application.Fork.Surface {
         try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in try Rule.Application.Compose.make(written) }
         let products = Self.products(of: directory)
         let includes = products.flatMap { ["-I", $0] } + Self.clang(of: directory)
-        let importable = Swift.Set(products.flatMap { (try? Rule.Application.Sweep.Graph.entries(of: $0)) ?? [] })
+        let importable = Swift.Set(products.flatMap { Self.entries(of: $0) })
         for module in Swift.Set(dumped.map(\.module)).sorted() where importable.contains("\(module).swiftmodule") {
             let log = "\(logs)/\(name)-spi-\(module).log"
             let run = try await Rule.Application.Compose().swift(

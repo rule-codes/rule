@@ -1,3 +1,4 @@
+internal import File_System
 public import Lint
 internal import Linter_Rule_Scope
 internal import Rule_Linter_Rule_Adapter
@@ -1007,4 +1008,465 @@ extension Lint.Rule {
             }
         }
     )
+}
+
+extension Lint.Rule {
+    public static let `executable declaration` = Lint.Rule(
+        id: "executable declaration",
+        default: .warning,
+        controls: [
+            .init(
+                id: "executable declaration beside the entry point",
+                source: "import Census\n@main struct Main { static func main() async { await serve(Census.routes) } }\n"
+                    + "struct Routes {}\nfunc serve(_ routes: Routes) async {}\nextension Census.Page { var path: String { \"\" } }",
+                path: "Hosts/census/Main.swift",
+                expectation: .findings(3)
+            ),
+            .init(
+                id: "executable declaration the entry point alone",
+                source: "import Census\nlet server = Census.Server()\nawait server.run()",
+                path: "Hosts/census/main.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "executable declaration a library target",
+                source: "struct Routes {}",
+                path: "Sources/Census/Routes.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            guard let target = executableTarget(source) else {
+                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
+            }
+            let found = source.tree.statements.compactMap { item -> (position: AbsolutePosition, name: Swift::String)? in
+                guard let declaration = item.item.as(DeclSyntax.self) else { return nil }
+                if declaration.is(ImportDeclSyntax.self) || declaration.is(VariableDeclSyntax.self)
+                    || declaration.is(IfConfigDeclSyntax.self)
+                {
+                    return nil
+                }
+                if let attributes = declaration.asProtocol((any WithAttributesSyntax).self)?.attributes,
+                    attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "main" })
+                {
+                    return nil
+                }
+                let name =
+                    declaration.asProtocol((any NamedDeclSyntax).self)?.name.text
+                    ?? declaration.as(ExtensionDeclSyntax.self).map { "extension " + $0.extendedType.trimmedDescription }
+                    ?? "\(declaration.kind)"
+                return (declaration.positionAfterSkippingLeadingTrivia, name)
+            }
+            return Lint.Rule.Observation(
+                findings: found.map { found in
+                    Lint.Scope.record(
+                        at: found.position,
+                        in: source,
+                        severity: severity,
+                        identifier: "executable declaration",
+                        message: "[executable declaration] [R8]: an executable target holds only its entry point, the "
+                            + "`@main` type or the top-level code of `main.swift`. `\(found.name)` in `\(target)` "
+                            + "belongs in a library target, where tests reach it."
+                    )
+                },
+                coverage: .measured
+            )
+        }
+    )
+}
+
+private func executableTarget(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
+    let components = ManifestPackageSources.relative(source).split(separator: "/").map(Swift::String.init)
+    if components.dropLast().contains("Hosts") { return "Hosts" }
+    guard let anchor = components.dropLast().firstIndex(of: "Sources"), anchor + 2 < components.count,
+        let root = Lint.Scope.File.root(of: source)
+    else { return nil }
+    let folder = ([root] + components[..<anchor]).joined(separator: "/")
+    let target = components[anchor + 1]
+    guard ManifestPackageSources.graph(root: folder)?.target(named: target)?.kind == .executable else { return nil }
+    return target
+}
+
+extension Lint.Rule {
+    public static let `nested package` = Lint.Rule(
+        id: "nested package",
+        default: .warning,
+        controls: [
+            .init(
+                id: "nested package with no heavy package",
+                source: "let package = Package(name: \"census-app\", dependencies: [.package(name: \"census\", "
+                    + "path: \"..\")], targets: [.target(name: \"Census App\", dependencies: ["
+                    + ".product(name: \"Census\", package: \"census\")])])",
+                path: "census-app/Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "nested package named for another repository",
+                source: "let package = Package(name: \"law-server\", dependencies: [.package(name: \"census\", "
+                    + "path: \"..\"), .package(url: \"https://github.com/rule-codes/postgresql\", branch: \"main\")], "
+                    + "targets: [.target(name: \"Census Server\", dependencies: ["
+                    + ".product(name: \"PostgreSQL\", package: \"postgresql\")])])",
+                path: "law-server/Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "nested package server leaf",
+                source: "let package = Package(name: \"census-server\", dependencies: [.package(name: \"census\", "
+                    + "path: \"..\"), .package(url: \"https://github.com/rule-codes/postgresql\", branch: \"main\")], "
+                    + "targets: [.target(name: \"Census Server\", dependencies: ["
+                    + ".product(name: \"PostgreSQL\", package: \"postgresql\")])])",
+                path: "census-server/Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "nested package linted on its own",
+                source: "let package = Package(name: \"wrong-name\", dependencies: [.package(name: \"census\", "
+                    + "path: \"..\")], targets: [.target(name: \"Census App\", dependencies: ["
+                    + ".product(name: \"Census\", package: \"census\")])])",
+                path: "Package.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "nested package root manifest",
+                source: "let package = Package(name: \"census\", targets: [.target(name: \"Census\")])",
+                path: "Package.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            let relative = ManifestPackageSources.relative(source).split(separator: "/").map(Swift::String.init)
+            let nested = relative.count >= 2
+            let linted = productRepositoryRoot(source)
+            let folder =
+                nested
+                ? relative[relative.count - 2]
+                : linted.flatMap { $0.split(separator: "/").last.map(Swift::String.init) }.flatMap { $0 == "." ? nil : $0 }
+            let root = nested ? linted : linted.map { $0 + "/.." }
+            let leaf = nested ? linted.map { $0 + "/" + relative.dropLast().joined(separator: "/") } : linted
+            return Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "nested package") { graph in
+                guard productManifestIsLeaf(nested: nested, graph) else { return nil }
+                return productNestedPackageFindings(graph, folder: folder)
+                    + productNestedPackageDependentFindings(graph, root: root, leaf: leaf)
+            }
+        }
+    )
+}
+
+internal func productNestedPackageFindings(
+    _ graph: Manifest.Graph,
+    folder: Swift::String?
+) -> [(position: AbsolutePosition, message: Swift::String)] {
+    let statement =
+        "[nested package] [R3]: a package nested in a product's repository is a leaf: it exists only for a heavy set, "
+        + "and its folder and package are named for the repository plus `-app`, `-server`, `-film` or `-cli`."
+    guard let position = graph.namePosition else { return [] }
+    var findings: [(position: AbsolutePosition, message: Swift::String)] = []
+    let heavy =
+        graph.dependencies.contains { productHeavyPackages.contains($0.identity) }
+        || graph.targets.contains { target in
+            target.c && target.kind == .other
+                || target.edges.contains { edge in
+                    guard case .product(let name, let package) = edge.reference else { return false }
+                    return productIsHeavy(name, of: package)
+                }
+        }
+    if !heavy {
+        findings.append(
+            (
+                position,
+                statement + " `\(graph.name ?? folder ?? "")` links no heavy package; fold its targets into the root, "
+                    + "or remove the leaf."
+            )
+        )
+    }
+    let name = graph.name ?? ""
+    let suffix = ["-app", "-server", "-film", "-cli"].first { name.hasSuffix($0) }
+    let repository = graph.dependencies.first { $0.path == ".." }?.name
+    var wanted: [Swift::String] = []
+    if let repository {
+        wanted = ["-app", "-server", "-film", "-cli"].map { Swift::String(repository.map { $0 == "." ? "-" : $0 }) + $0 }
+    }
+    if (folder.map { name != $0 } ?? false) || suffix == nil || (!wanted.isEmpty && !wanted.contains(name)) {
+        let expected =
+            repository.map { "`\(Swift::String($0.map { $0 == "." ? "-" : $0 }))-app`, `-server`, `-film` or `-cli`" }
+            ?? "the repository's name plus `-app`, `-server`, `-film` or `-cli`"
+        findings.append(
+            (
+                position,
+                statement + (folder.map { " The folder `\($0)` holds" } ?? " The leaf is") + " the package `\(name)`; "
+                    + "name both \(expected)."
+            )
+        )
+    }
+    return findings
+}
+
+private func productRepositoryRoot(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
+    if let root = Lint.Scope.File.root(of: source) { return root }
+    let file = Swift::String(source.file.name.path.map { $0 == "\\" ? "/" : $0 })
+    let relative = ManifestPackageSources.relative(source)
+    guard !relative.isEmpty, file == "./" + relative else { return nil }
+    return "."
+}
+
+internal func productNestedPackageDependentFindings(
+    _ graph: Manifest.Graph,
+    root: Swift::String?,
+    leaf: Swift::String?
+) -> [(position: AbsolutePosition, message: Swift::String)] {
+    guard let root, let leaf, let repository = graph.dependencies.first(where: { $0.path == ".." })?.name else {
+        return []
+    }
+    return graph.dependencies.compactMap { dependency in
+        guard dependency.path == nil else { return nil }
+        let checkouts = [leaf + "/.build/checkouts/", root + "/.build/checkouts/", root + "/../"]
+        guard let other = checkouts.lazy.compactMap({ ManifestPackageSources.graph(root: $0 + dependency.identity) }).first,
+            other.dependencies.contains(where: { $0.identity == repository || $0.name == repository })
+        else { return nil }
+        return (
+            dependency.position,
+            "[nested package] [R6]: a leaf names no repository that depends on its root, and so no second product. "
+                + "`\(dependency.identity)` depends on `\(repository)`; compose the two in a host repository "
+                + "(`<organisation>-host`), which links both roots."
+        )
+    }
+}
+
+extension Lint.Rule {
+    public static let `string catalog` = Lint.Rule(
+        id: "string catalog",
+        default: .warning,
+        controls: [
+            .init(
+                id: "string catalog of the interface",
+                source: "let package = Package(name: \"census-app\")",
+                path: "Package.swift",
+                expectation: .findings(1),
+                documents: ["Sources/Census App/Localizable.xcstrings", "Sources/Census App/InfoPlist.xcstrings"]
+            ),
+            .init(
+                id: "string catalog what the system reads",
+                source: "let package = Package(name: \"census-app\")",
+                path: "Package.swift",
+                expectation: .clean,
+                documents: ["Sources/Census App/InfoPlist.xcstrings", "Sources/Census App/AppShortcuts.xcstrings"]
+            ),
+        ],
+        observe: { source, severity in
+            guard let folder = Lint.Seam.Manifest.prefix(of: source.path.underlying) else {
+                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
+            }
+            let catalogs: [(path: Swift::String, keys: [Swift::String]?)]
+            var admitted: Swift::Set<Swift::String> = []
+            if let root = Lint.Scope.File.root(of: source) {
+                let files = stringCatalogFiles(under: root, relative: folder + "Sources")
+                catalogs = files.filter { $0.hasSuffix(".xcstrings") }.map { path in
+                    (path, Lint.Scope.File.text(at: root + "/" + path).map(stringCatalogKeys) ?? [])
+                }
+                for path in files where path.hasSuffix(".swift") {
+                    guard let text = Lint.Scope.File.text(at: root + "/" + path), text.contains("import AppIntents") else {
+                        continue
+                    }
+                    admitted.formUnion(stringCatalogLiterals(text))
+                }
+            } else {
+                catalogs = source.index.documents.filter { $0.hasPrefix(folder) && $0.hasSuffix(".xcstrings") }.sorted()
+                    .map { ($0, nil) }
+            }
+            let statement =
+                "[string catalog] [V2]: a product's words live in its `Words` target; a String Catalog holds only "
+                + "what the system reads from one: `Info.plist` strings, App Shortcuts phrases and App Intents titles."
+            var findings: [Diagnostic.Record] = []
+            for catalog in catalogs {
+                let name = catalog.path.split(separator: "/").last.map(Swift::String.init) ?? catalog.path
+                guard name != "InfoPlist.xcstrings", name != "AppShortcuts.xcstrings" else { continue }
+                guard let keys = catalog.keys else {
+                    findings.append(
+                        manifestPackageRecord(
+                            source,
+                            severity: severity,
+                            identifier: "string catalog",
+                            message: statement + " `\(catalog.path)` is a catalog of the interface; move its words "
+                                + "into the `Words` target."
+                        )
+                    )
+                    continue
+                }
+                for key in keys where !admitted.contains(key) {
+                    findings.append(
+                        manifestPackageRecord(
+                            source,
+                            severity: severity,
+                            identifier: "string catalog",
+                            message: statement + " `\(key)` in `\(catalog.path)` is no App Intents title; move it "
+                                + "into the `Words` target."
+                        )
+                    )
+                }
+            }
+            return Lint.Rule.Observation(findings: findings, coverage: .measured)
+        }
+    )
+}
+
+private func stringCatalogFiles(under root: Swift::String, relative: Swift::String) -> [Swift::String] {
+    let directory: File.Directory
+    do { directory = try File.Directory(validating: root + "/" + relative) } catch { return [] }
+    var files: [Swift::String] = []
+    for name in Lint.Scope.File.entries(in: directory) {
+        let path = relative + "/" + name
+        if Lint.Scope.File.isDirectory(root + "/" + path) {
+            guard !Lint.Scope.File.skipped.contains(name) else { continue }
+            files += stringCatalogFiles(under: root, relative: path)
+        } else {
+            files.append(path)
+        }
+    }
+    return files
+}
+
+private func stringCatalogKeys(_ text: Swift::String) -> [Swift::String] {
+    let characters = Swift::Array(text)
+    guard let start = text.firstRange(of: "\"strings\"") else { return [] }
+    var index = text.distance(from: text.startIndex, to: start.upperBound)
+    while index < characters.count, characters[index] != "{" { index += 1 }
+    var depth = 0
+    var keys: [Swift::String] = []
+    var expectingKey = true
+    while index < characters.count {
+        let character = characters[index]
+        if character == "\"" {
+            var end = index + 1
+            var value = ""
+            while end < characters.count, characters[end] != "\"" {
+                if characters[end] == "\\", end + 1 < characters.count { end += 1 }
+                value.append(characters[end])
+                end += 1
+            }
+            if depth == 1, expectingKey { keys.append(value) }
+            index = end
+        } else if character == "{" || character == "[" {
+            depth += 1
+            expectingKey = true
+        } else if character == "}" || character == "]" {
+            depth -= 1
+            if depth == 0 { break }
+        } else if character == ":" {
+            expectingKey = false
+        } else if character == "," {
+            expectingKey = true
+        }
+        index += 1
+    }
+    return keys
+}
+
+private func stringCatalogLiterals(_ text: Swift::String) -> Swift::Set<Swift::String> {
+    var literals: Swift::Set<Swift::String> = []
+    var current: Swift::String?
+    for character in text {
+        if character == "\"" {
+            if let value = current {
+                literals.insert(value)
+                current = nil
+            } else {
+                current = ""
+            }
+        } else if character == "\n" {
+            current = nil
+        } else {
+            current?.append(character)
+        }
+    }
+    return literals
+}
+
+extension Lint.Rule {
+    public static let `xcode package reference` = Lint.Rule(
+        id: "xcode package reference",
+        default: .warning,
+        controls: [
+            .init(
+                id: "xcode package reference another checkout",
+                source: "relativePath = \"../../rule-codes/sqlite\";\nrelativePath = ..;",
+                path: "census-app/Census.xcodeproj/project.pbxproj",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "xcode package reference the leaf and its root",
+                source: "relativePath = .;\nrelativePath = ..;",
+                path: "census-app/Census.xcodeproj/project.pbxproj",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            let path = source.path.underlying
+            if path.hasSuffix(".pbxproj") {
+                return Lint.Rule.Observation(
+                    findings: xcodePackageReferences(source.tree.description).map { reference in
+                        manifestPackageRecord(
+                            source,
+                            severity: severity,
+                            identifier: "xcode package reference",
+                            message: xcodePackageReferenceMessage(reference, project: path)
+                        )
+                    },
+                    coverage: .measured
+                )
+            }
+            guard manifestIsRootPackageManifest(path), let root = Lint.Scope.File.root(of: source) else {
+                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
+            }
+            var findings: [Diagnostic.Record] = []
+            for project in xcodeProjects(under: root, relative: "") {
+                guard let text = Lint.Scope.File.text(at: root + "/" + project + "/project.pbxproj") else { continue }
+                for reference in xcodePackageReferences(text) {
+                    findings.append(
+                        manifestPackageRecord(
+                            source,
+                            severity: severity,
+                            identifier: "xcode package reference",
+                            message: xcodePackageReferenceMessage(reference, project: project)
+                        )
+                    )
+                }
+            }
+            return Lint.Rule.Observation(findings: findings, coverage: .measured)
+        }
+    )
+}
+
+private func xcodePackageReferenceMessage(_ reference: Swift::String, project: Swift::String) -> Swift::String {
+    "[xcode package reference]: an Xcode project references only the local packages beside it: `.`, its own leaf, and "
+        + "`..`, its root. `\(project)` references `\(reference)`; take it as a dependency of the root's manifest."
+}
+
+private func xcodePackageReferences(_ text: Swift::String) -> [Swift::String] {
+    text.split(separator: "\n").compactMap { line -> Swift::String? in
+        let trimmed = line.drop { $0 == " " || $0 == "\t" }
+        guard trimmed.hasPrefix("relativePath = ") else { return nil }
+        var value = Swift::String(trimmed.dropFirst("relativePath = ".count))
+        if value.hasSuffix(";") { value.removeLast() }
+        if value.hasPrefix("\""), value.hasSuffix("\""), value.count >= 2 { value = Swift::String(value.dropFirst().dropLast()) }
+        return value == "." || value == ".." || value == "./" || value == "../" ? nil : value
+    }
+}
+
+private func xcodeProjects(under root: Swift::String, relative: Swift::String) -> [Swift::String] {
+    let folder = relative.isEmpty ? root : root + "/" + relative
+    let directory: File.Directory
+    do { directory = try File.Directory(validating: folder) } catch { return [] }
+    var projects: [Swift::String] = []
+    for name in Lint.Scope.File.entries(in: directory) {
+        let path = relative.isEmpty ? name : relative + "/" + name
+        guard Lint.Scope.File.isDirectory(root + "/" + path) else { continue }
+        if name.hasSuffix(".xcodeproj") {
+            projects.append(path)
+        } else if !Lint.Scope.File.skipped.contains(name), !name.hasPrefix("."), name != "Sources", name != "Tests" {
+            projects += xcodeProjects(under: root, relative: path)
+        }
+    }
+    return projects
 }

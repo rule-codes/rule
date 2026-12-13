@@ -151,7 +151,7 @@ private let nestedTagMarkerProtocols: Swift::Set<Swift::String> = [
     "Sendable", "Hashable", "Equatable", "Copyable", "Escapable", "BitwiseCopyable",
 ]
 
-private func nestedTagConformsBeyondMarkers(inheritance: InheritanceClauseSyntax?) -> Swift::Bool {
+internal func nestedTagConformsBeyondMarkers(inheritance: InheritanceClauseSyntax?) -> Swift::Bool {
     inheritance?.inheritedTypes.contains { inherited in
         inherited.type.is(SuppressedTypeSyntax.self) == false
             && !nestedTagMarkerProtocols.contains(
@@ -179,15 +179,4 @@ private func nestedTagQualifiedName(of node: Syntax, name: Swift::String) -> Swi
         current = candidate.parent
     }
     return components.joined(separator: ".")
-}
-
-internal final class NamingNestedTagConformanceCollector: SyntaxVisitor {
-    var typesWithConformance: Swift::Set<Swift::String> = []
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if nestedTagConformsBeyondMarkers(inheritance: node.inheritanceClause) {
-            typesWithConformance.insert(node.extendedType.trimmedDescription)
-        }
-        return .visitChildren
-    }
 }

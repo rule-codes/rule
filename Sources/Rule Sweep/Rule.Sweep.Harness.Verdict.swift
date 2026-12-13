@@ -19,26 +19,26 @@ extension Rule.Sweep.Harness {
         ) {
             let counted = before.counted
             self.rose = after.counted.filter { $0.value > (counted[$0.key] ?? 0) }.keys.sorted()
-            let decided: (Swift.String, Swift.String)
-            if refused {
-                decided = ("unchanged", "other repositories use it; retire needs the uses of the whole fleet")
-            } else if !changed {
-                decided = ("unchanged", "the tool changed nothing")
-            } else if !(before.complete && after.complete) {
-                decided = ("discarded", "a lint was not measured")
-            } else if interface.hasPrefix("changed") {
-                decided = ("discarded", "the public interface \(interface)")
-            } else if interface.hasPrefix("not compared") {
-                decided = ("discarded", "the public interface was \(interface)")
-            } else if state != "green" && state != "excepted" {
-                decided = ("discarded", "\(state): \(detail.prefix(300))")
-            } else if !rose.isEmpty {
-                decided = ("discarded", "a rule rose: \(rose.joined(separator: ", "))")
-            } else if after.total >= before.total && tool != "rename" {
-                decided = ("discarded", "the count did not fall")
-            } else {
-                decided = ("kept", state == "excepted" ? "built; its tests are an exception of the platform" : "built and tested")
-            }
+            let decided: (Swift.String, Swift.String) =
+                if refused {
+                    ("unchanged", "other repositories use it; retire needs the uses of the whole fleet")
+                } else if !changed {
+                    ("unchanged", "the tool changed nothing")
+                } else if !(before.complete && after.complete) {
+                    ("discarded", "a lint was not measured")
+                } else if interface.hasPrefix("changed") {
+                    ("discarded", "the public interface \(interface)")
+                } else if interface.hasPrefix("not compared") {
+                    ("discarded", "the public interface was \(interface)")
+                } else if state != "green" && state != "excepted" {
+                    ("discarded", "\(state): \(detail.prefix(300))")
+                } else if !rose.isEmpty {
+                    ("discarded", "a rule rose: \(rose.joined(separator: ", "))")
+                } else if after.total >= before.total && tool != "rename" {
+                    ("discarded", "the count did not fall")
+                } else {
+                    ("kept", state == "excepted" ? "built; its tests are an exception of the platform" : "built and tested")
+                }
             (self.verdict, self.reason) = decided
         }
     }

@@ -219,17 +219,17 @@ internal final class ArchitectureTopLevelTypeOwnerVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
-        inspect(node.statements)
+        scan(node.statements)
         return .skipChildren
     }
 
-    private func inspect(_ statements: CodeBlockItemListSyntax) {
+    private func scan(_ statements: CodeBlockItemListSyntax) {
         for statement in statements {
             guard let decl = statement.item.as(DeclSyntax.self) else { continue }
             if let conditional = decl.as(IfConfigDeclSyntax.self) {
                 for clause in conditional.clauses {
                     if case .statements(let nested) = clause.elements {
-                        inspect(nested)
+                        scan(nested)
                     }
                 }
                 continue

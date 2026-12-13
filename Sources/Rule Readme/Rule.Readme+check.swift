@@ -39,7 +39,7 @@ extension Rule.Readme {
             if line.hasPrefix("- ") {
                 bullets.append(Swift.String(line.dropFirst(2)))
             } else if line.hasPrefix(" "), !line.allSatisfy({ $0 == " " }), !bullets.isEmpty {
-                bullets[bullets.count - 1] += " " + line.drop { $0 == " " }
+                bullets[bullets.endIndex - 1] += " " + line.drop { $0 == " " }
             }
         }
         return bullets

@@ -77,16 +77,6 @@ extension Rule.Sweep {
 }
 
 extension Rule.Sweep.Groups {
-    public struct Exception: Swift.Sendable, Swift.Equatable {
-        public var name: Swift.String
-        public var detail: Swift.String
-
-        public init(name: Swift.String, detail: Swift.String) {
-            self.name = name
-            self.detail = detail
-        }
-    }
-
     public var json: JSON {
         .object([
             ("parts", .array(parts.map(\.json))),
@@ -96,7 +86,6 @@ extension Rule.Sweep.Groups {
 }
 
 extension Rule.Sweep.Groups {
-
     static func runs(_ node: Rule.Composition.Plan.Node, on platform: Swift.String) -> Swift.Bool {
         guard let device = Rule.Sweep.Device(rawValue: platform) else { return node.runs(on: platform) }
         return device.admits(node.platforms)

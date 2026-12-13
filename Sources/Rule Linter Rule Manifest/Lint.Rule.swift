@@ -2072,3 +2072,231 @@ extension Lint.Rule {
         }
     )
 }
+
+extension Lint.Rule {
+    public static let `file kind` = Lint.Rule(
+        id: "file kind",
+        default: .warning,
+        controls: [
+            .init(
+                id: "file kind scripts and stray c",
+                source: "let package = Package(name: \"buffer\")",
+                path: "Package.swift",
+                expectation: .findings(3),
+                documents: ["Scripts/release.sh", "Makefile", "Sources/Buffer/buffer.c", "README.md"]
+            ),
+            .init(
+                id: "file kind swift and shims",
+                source: "let package = Package(name: \"buffer\")",
+                path: "Package.swift",
+                expectation: .clean,
+                documents: ["README.md", "Sources/Buffer Shims/include/shim.h", "Sources/Buffer Shims/shim.c"]
+            ),
+        ],
+        observe: { source, severity in
+            guard manifestIsRootPackageManifest(source.path.underlying) else {
+                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
+            }
+            let files =
+                Lint.Scope.File.root(of: source).map { fileKindFiles(under: $0, relative: "") }
+                ?? source.index.documents.sorted()
+            return Lint.Rule.Observation(
+                findings: files.compactMap { file -> Diagnostic.Record? in
+                    guard let kind = fileKindForbidden(file) else { return nil }
+                    return manifestPackageRecord(
+                        source,
+                        severity: severity,
+                        identifier: "file kind",
+                        message: "[file kind]: a package's code is Swift: no script and no Makefile, and C, C++ or "
+                            + "Objective-C only in a `… Shims` target. `\(file)` is \(kind); write it in Swift, or "
+                            + "move it into a `… Shims` target."
+                    )
+                },
+                coverage: .measured
+            )
+        }
+    )
+}
+
+private let fileKindScripts: Swift::Set<Swift::String> = ["sh", "bash", "zsh", "py", "jq", "rb", "pl", "js", "mjs", "ts"]
+private let fileKindC: Swift::Set<Swift::String> = ["c", "h", "cc", "cpp", "hpp", "m", "mm"]
+
+private func fileKindForbidden(_ path: Swift::String) -> Swift::String? {
+    let components = path.split(separator: "/").map(Swift::String.init)
+    guard let name = components.last else { return nil }
+    if components.contains(where: { $0.hasPrefix(".") }) { return nil }
+    if name == "Makefile" || name == "GNUmakefile" { return "a Makefile" }
+    guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return nil }
+    let suffix = Swift::String(name[name.index(after: dot)...]).lowercased()
+    if fileKindScripts.contains(suffix) { return "a script" }
+    if fileKindC.contains(suffix), !components.dropLast().contains(where: { $0.hasSuffix("Shims") }),
+        !components.contains("Tests")
+    {
+        return "C outside a `… Shims` target"
+    }
+    return nil
+}
+
+private func fileKindFiles(under root: Swift::String, relative: Swift::String) -> [Swift::String] {
+    let folder = relative.isEmpty ? root : root + "/" + relative
+    let directory: File.Directory
+    do { directory = try File.Directory(validating: folder) } catch { return [] }
+    var files: [Swift::String] = []
+    for name in Lint.Scope.File.entries(in: directory) {
+        let path = relative.isEmpty ? name : relative + "/" + name
+        if Lint.Scope.File.isDirectory(root + "/" + path) {
+            guard !Lint.Scope.File.skipped.contains(name), !name.hasPrefix(".") else { continue }
+            files += fileKindFiles(under: root, relative: path)
+        } else {
+            files.append(path)
+        }
+    }
+    return files
+}
+
+extension Lint.Rule {
+    public static let `nested library package` = Lint.Rule(
+        id: "nested library package",
+        default: .warning,
+        controls: [
+            .init(
+                id: "nested library package beside the root",
+                source: "let package = Package(name: \"buffer\")",
+                path: "Package.swift",
+                expectation: .findings(1),
+                packages: ["Benchmarks", "Tests/Fixtures/Valid"]
+            ),
+            .init(
+                id: "nested library package fixtures under Tests",
+                source: "let package = Package(name: \"buffer\")",
+                path: "Package.swift",
+                expectation: .clean,
+                packages: ["Tests/Fixtures/Valid", "Tests/Buffer Tests/Fixtures/Empty"]
+            ),
+            .init(
+                id: "nested library package a nested manifest",
+                source: "let package = Package(name: \"Benchmarks\")",
+                path: "Benchmarks/Package.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            guard manifestIsRootPackageManifest(source.path.underlying) else {
+                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
+            }
+            let nested = source.index.packages.filter { !$0.split(separator: "/").contains("Tests") }.sorted()
+            return Lint.Rule.Observation(
+                findings: nested.map { folder in
+                    manifestPackageRecord(
+                        source,
+                        severity: severity,
+                        identifier: "nested library package",
+                        message: "[nested library package] [R3]: a library is one package; only a product's "
+                            + "repository holds nested packages, its leaves. `\(folder)/Package.swift` is a second "
+                            + "package; fold its targets into the library, move it under `Tests` as a fixture, or give "
+                            + "it a repository of its own."
+                    )
+                },
+                coverage: .measured
+            )
+        }
+    )
+}
+
+package func manifestPackageRecord(
+    _ source: borrowing Lint.Source.Parsed,
+    severity: Diagnostic.Severity,
+    identifier: Swift::String,
+    message: Swift::String
+) -> Diagnostic.Record {
+    Diagnostic.Record(
+        location: Source.Location(fileID: source.file.name.id, filePath: source.file.name.path, line: 1, column: 1),
+        severity: severity,
+        identifier: identifier,
+        message: message
+    )
+}
+
+extension Lint.Rule {
+    public static let `repository name` = repositoryNameRule(standards: false)
+
+    public static let `repository name of a standards package` = repositoryNameRule(standards: true)
+}
+
+private func repositoryNameRule(standards: Swift::Bool) -> Lint.Rule {
+    Lint.Rule(
+        id: "repository name",
+        default: .warning,
+        controls: (standards ? repositoryNameStandardsControls : []) + [
+            .init(
+                id: "repository name plural and a language",
+                source: "let package = Package(name: \"swift-sockets\")",
+                path: "Package.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "repository name singular",
+                source: "let package = Package(name: \"socket\")",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "repository name a framework's extensions",
+                source: "let package = Package(name: \"standard-library-extensions\")",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "repository name words that end in s",
+                source: "let package = Package(name: \"acoustics-analysis\")",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Rule.manifestGraphObservation(source, severity: severity, identifier: "repository name") { graph in
+                guard manifestIsRootPackageManifest(source.path.underlying), let name = graph.name,
+                    let position = graph.namePosition, !name.contains(".")
+                else { return nil }
+                let statement =
+                    "[repository name]: a repository is named for its concept in the singular, and names no "
+                    + "programming language."
+                let words = name.lowercased().split(separator: "-").map(Swift::String.init)
+                var findings: [(position: AbsolutePosition, message: Swift::String)] = []
+                let body = standards && words.count == 1
+                if let last = words.last, !body, repositoryNameIsPlural(last), !(last == "extensions" && words.count > 1) {
+                    findings.append((position, statement + " `\(name)` ends in the plural `\(last)`; name the one thing."))
+                }
+                if let language = words.first(where: { repositoryNameLanguages.contains($0) }) {
+                    findings.append((position, statement + " `\(name)` names the language `\(language)`; leave it out."))
+                }
+                return findings
+            }
+        }
+    )
+}
+
+private let repositoryNameStandardsControls: [Lint.Rule.Control] = [
+    .init(
+        id: "repository name a standards body",
+        source: "let package = Package(name: \"incits\")",
+        path: "Package.swift",
+        expectation: .clean
+    ),
+    .init(
+        id: "repository name a standards document in the plural",
+        source: "let package = Package(name: \"incits-tables\")",
+        path: "Package.swift",
+        expectation: .findings(1)
+    ),
+]
+
+private let repositoryNameLanguages: Swift::Set<Swift::String> = [
+    "swift", "c", "cpp", "objc", "js", "javascript", "typescript", "python", "rust", "go", "kotlin", "java",
+]
+
+private func repositoryNameIsPlural(_ word: Swift::String) -> Swift::Bool {
+    guard word.count > 2, word.hasSuffix("s") else { return false }
+    return !["ss", "us", "is", "ics", "ys", "ous"].contains { word.hasSuffix($0) }
+}

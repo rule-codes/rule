@@ -11,17 +11,6 @@ extension Rule.Repository.Policy {
         public let fork: Bool
         public let size: Int
 
-        enum CodingKeys: String, CodingKey {
-            case id
-            case name
-            case fullName = "full_name"
-            case visibility
-            case archived
-            case disabled
-            case fork
-            case size
-        }
-
         public init(
             id: Int64,
             name: String,
@@ -41,32 +30,6 @@ extension Rule.Repository.Policy {
             self.fork = fork
             self.size = size
         }
-
-        public var owner: String {
-            String(fullName.prefix { $0 != "/" })
-        }
-    }
-
-    public enum Exclusion: String, Codable, Equatable, Sendable {
-        case deniedOwner = "denied-owner"
-        case notPublic = "not-public"
-        case archived
-        case disabled
-        case fork
-        case empty
-        case missingRootManifest = "missing-root-manifest"
-        case rootManifestNotFile = "root-manifest-not-file"
-    }
-
-    public enum Reporting: String, Codable, Equatable, Sendable {
-        case disabled
-        case enabled
-    }
-
-    public enum Decision: Equatable, Sendable {
-        case excluded(Exclusion)
-        case converged
-        case enable
     }
 
     public static func staticExclusion(
@@ -109,5 +72,11 @@ extension Rule.Repository.Policy {
         case nil:
             return .excluded(.missingRootManifest)
         }
+    }
+}
+
+extension Rule.Repository.Policy.Repository {
+    public var owner: String {
+        String(fullName.prefix { $0 != "/" })
     }
 }

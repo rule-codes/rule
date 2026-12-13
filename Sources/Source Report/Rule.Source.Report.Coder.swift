@@ -13,45 +13,47 @@ extension Rule.Source.Report {
         )
 
         public init() {}
+    }
+}
 
-        public var shape: JSON.Shape { object.shape }
+extension Rule.Source.Report.Coder {
+    public var shape: JSON.Shape { object.shape }
 
-        public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Report {
-            let output = try object.parse(&input)
-            guard output.0 == Rule::Rule.Source.Report.schema else {
-                throw .typeMismatch(expected: "source report schema 10", got: "other schema")
-            }
-            return Rule::Rule.Source.Report(
-                scope: output.1,
-                profile: output.2,
-                commitment: output.3,
-                subjects: output.4,
-                references: output.5,
-                measurements: output.6,
-                artifactEvidence: output.7,
-                controlEvidence: output.8
-            )
+    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Report {
+        let output = try object.parse(&input)
+        guard output.0 == Rule::Rule.Source.Report.schema else {
+            throw .typeMismatch(expected: "source report schema 10", got: "other schema")
         }
+        return Rule::Rule.Source.Report(
+            scope: output.1,
+            profile: output.2,
+            commitment: output.3,
+            subjects: output.4,
+            references: output.5,
+            measurements: output.6,
+            artifactEvidence: output.7,
+            controlEvidence: output.8
+        )
+    }
 
-        public func serialize(
-            _ output: borrowing Rule::Rule.Source.Report,
-            into buffer: inout [Swift.UInt8]
-        ) throws(JSON.Error) {
-            let report = copy output
-            try object.serialize(
-                (
-                    Rule::Rule.Source.Report.schema,
-                    report.scope,
-                    report.profile,
-                    report.commitment,
-                    report.subjects,
-                    report.references,
-                    report.measurements,
-                    report.artifactEvidence,
-                    report.controlEvidence
-                ),
-                into: &buffer
-            )
-        }
+    public func serialize(
+        _ output: borrowing Rule::Rule.Source.Report,
+        into buffer: inout [Swift.UInt8]
+    ) throws(JSON.Error) {
+        let report = copy output
+        try object.serialize(
+            (
+                Rule::Rule.Source.Report.schema,
+                report.scope,
+                report.profile,
+                report.commitment,
+                report.subjects,
+                report.references,
+                report.measurements,
+                report.artifactEvidence,
+                report.controlEvidence
+            ),
+            into: &buffer
+        )
     }
 }

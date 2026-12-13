@@ -216,42 +216,28 @@ extension Rule.Source.Engine.Driver {
         return Self(
             id: id,
             measure: { subject, profile in
-                do {
-                    let profilePath = try Path::Path(profile.configurationPath)
-                    let lintProfile = try Lint.Profile.read(at: profilePath)
-                    let bakedMap = bundles(profile.environment)
-                    guard let baked = bakedMap[lintProfile.bundle] else {
-                        return .init(
-                            engine: id,
-                            subject: subject,
-                            activeRules: profile.rules,
-                            applicableRules: [],
-                            files: subject.linted(generated: generated(subject)),
-                            verdict: .unmeasured([
-                                .init(
-                                    code: "unknown-bundle",
-                                    detail: "runner does not bake bundle '\(lintProfile.bundle.token)'"
-                                )
-                            ])
-                        )
-                    }
-                    let selected = try lintProfile.select(from: baked)
-                    let rootPath = try File.Path(subject.root)
-                    let listed = Swift.Set(subject.paths(of: .swift))
-                    let outcome = try Lint.Run.run(
-                        paths: [rootPath],
-                        capturing: .all,
-                        configuration: Lint.Configuration { selected },
-                        including: { listed.contains($0.underlying) }
-                    )
-                    return Rule::Rule.Source.Measurement.linter(
+                func unmeasured(_ detail: Swift.String) -> Rule::Rule.Source.Measurement {
+                    .init(
                         engine: id,
                         subject: subject,
-                        rules: profile.rules,
-                        generated: generated(subject),
-                        outcome: outcome
+                        activeRules: profile.rules,
+                        applicableRules: [],
+                        files: subject.linted(generated: generated(subject)),
+                        verdict: .unmeasured([
+                            .init(code: "in-process-linter-error", detail: detail)
+                        ])
                     )
-                } catch {
+                }
+                let profilePath: Path::Path
+                do throws(Path::Path.Error) { profilePath = try Path::Path(profile.configurationPath) } catch {
+                    return unmeasured("\(error)")
+                }
+                let lintProfile: Lint.Profile
+                do throws(Lint.Profile.Error) { lintProfile = try Lint.Profile.read(at: profilePath) } catch {
+                    return unmeasured("\(error)")
+                }
+                let bakedMap = bundles(profile.environment)
+                guard let baked = bakedMap[lintProfile.bundle] else {
                     return .init(
                         engine: id,
                         subject: subject,
@@ -259,10 +245,40 @@ extension Rule.Source.Engine.Driver {
                         applicableRules: [],
                         files: subject.linted(generated: generated(subject)),
                         verdict: .unmeasured([
-                            .init(code: "in-process-linter-error", detail: "\(error)")
+                            .init(
+                                code: "unknown-bundle",
+                                detail: "runner does not bake bundle '\(lintProfile.bundle.token)'"
+                            )
                         ])
                     )
                 }
+                let selected: [Lint.Rule.Configuration]
+                do throws(Lint.Profile.Error) { selected = try lintProfile.select(from: baked) } catch {
+                    return unmeasured("\(error)")
+                }
+                let rootPath: File.Path
+                do throws(File.Path.Error) { rootPath = try File.Path(subject.root) } catch {
+                    return unmeasured("\(error)")
+                }
+                let listed = Swift.Set(subject.paths(of: .swift))
+                let outcome: Lint.Run.Outcome
+                do throws(Lint.Run.Error) {
+                    outcome = try Lint.Run.run(
+                        paths: [rootPath],
+                        capturing: .all,
+                        configuration: Lint.Configuration { selected },
+                        including: { listed.contains($0.underlying) }
+                    )
+                } catch {
+                    return unmeasured("\(error)")
+                }
+                return Rule::Rule.Source.Measurement.linter(
+                    engine: id,
+                    subject: subject,
+                    rules: profile.rules,
+                    generated: generated(subject),
+                    outcome: outcome
+                )
             },
             repair: { _, _ in
                 .init(

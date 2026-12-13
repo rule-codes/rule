@@ -24,7 +24,7 @@ extension Rule.Conformance.Diagnostic {
             for (marker, error) in [(": error: ", true), (": warning: ", false)] {
                 guard let range = line.firstRange(of: marker) else { continue }
                 let place = line[..<range.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
-                guard place.count >= 3, let number = Swift.Int(place[place.count - 2]), Swift.Int(place[place.count - 1]) != nil else { continue }
+                guard place.count >= 3, let number = Swift.Int(place[place.endIndex - 2]), let column = place.last, Swift.Int(column) != nil else { continue }
                 let file = place.dropLast(2).joined(separator: ":").trimmingPrefix(while: \.isWhitespace)
                 let diagnostic = Self(file: Swift.String(file), line: number, error: error, message: Swift.String(line[range.upperBound...]))
                 if seen.insert(diagnostic).inserted { found.append(diagnostic) }

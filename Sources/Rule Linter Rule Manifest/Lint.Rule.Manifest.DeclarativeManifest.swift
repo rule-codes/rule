@@ -53,7 +53,7 @@ extension Lint.Rule {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let visitor = ManifestDeclarativeVisitor(source: source.file, severity: severity, converter: source.converter)
-            visitor.inspect(source.tree.statements)
+            visitor.scan(source.tree.statements)
             return Lint.Rule.Observation(findings: visitor.matches, coverage: .measured)
         }
     )
@@ -72,7 +72,7 @@ internal final class ManifestDeclarativeVisitor: SyntaxVisitor {
         super.init(viewMode: .sourceAccurate)
     }
 
-    func inspect(_ statements: CodeBlockItemListSyntax) {
+    func scan(_ statements: CodeBlockItemListSyntax) {
         for statement in statements {
             let item = statement.item
             if item.is(ImportDeclSyntax.self) { continue }
@@ -86,7 +86,7 @@ internal final class ManifestDeclarativeVisitor: SyntaxVisitor {
             }
             if let conditional = item.as(IfConfigDeclSyntax.self) {
                 for clause in conditional.clauses {
-                    if case .statements(let nested) = clause.elements { inspect(nested) }
+                    if case .statements(let nested) = clause.elements { scan(nested) }
                 }
                 continue
             }

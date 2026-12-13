@@ -124,7 +124,7 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
 
     override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
         collectTopLevelTypes(node.statements)
-        inspect(node.statements, prefix: [])
+        scan(node.statements, prefix: [])
         return .skipChildren
     }
 
@@ -145,20 +145,20 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
         }
     }
 
-    private func inspect(_ statements: CodeBlockItemListSyntax, prefix: [Swift::String]) {
+    private func scan(_ statements: CodeBlockItemListSyntax, prefix: [Swift::String]) {
         for statement in statements {
             guard let decl = statement.item.as(DeclSyntax.self) else { continue }
             if let conditional = decl.as(IfConfigDeclSyntax.self) {
                 for clause in conditional.clauses {
                     if case .statements(let nested) = clause.elements {
-                        inspect(nested, prefix: prefix)
+                        scan(nested, prefix: prefix)
                     }
                 }
                 continue
             }
             if let ext = decl.as(ExtensionDeclSyntax.self) {
                 let segments = typeSegments(of: ext.extendedType)
-                inspectMembers(ext.memberBlock.members, prefix: prefix + segments)
+                scanMembers(ext.memberBlock.members, prefix: prefix + segments)
                 continue
             }
             if let member = nominalDecl(of: decl) {
@@ -166,18 +166,18 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
                 if member.isPublicOrPackage {
                     check(path: path, position: member.token.positionAfterSkippingLeadingTrivia)
                 }
-                inspectMembers(member.members, prefix: path)
+                scanMembers(member.members, prefix: path)
             }
         }
     }
 
-    private func inspectMembers(_ members: MemberBlockItemListSyntax, prefix: [Swift::String]) {
+    private func scanMembers(_ members: MemberBlockItemListSyntax, prefix: [Swift::String]) {
         for item in members {
             let decl = item.decl
             if let conditional = decl.as(IfConfigDeclSyntax.self) {
                 for clause in conditional.clauses {
                     if case .decls(let nested) = clause.elements {
-                        inspectMembers(nested, prefix: prefix)
+                        scanMembers(nested, prefix: prefix)
                     }
                 }
                 continue
@@ -187,7 +187,7 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
                 if member.isPublicOrPackage {
                     check(path: path, position: member.token.positionAfterSkippingLeadingTrivia)
                 }
-                inspectMembers(member.members, prefix: path)
+                scanMembers(member.members, prefix: path)
             }
         }
     }

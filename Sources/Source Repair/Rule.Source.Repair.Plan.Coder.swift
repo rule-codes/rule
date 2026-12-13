@@ -11,41 +11,43 @@ extension Rule.Source.Repair.Plan {
         )
 
         public init() {}
+    }
+}
 
-        public var shape: JSON.Shape { object.shape }
+extension Rule.Source.Repair.Plan.Coder {
+    public var shape: JSON.Shape { object.shape }
 
-        public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Repair.Plan {
-            let (schema, subject, profile, sources, operations, refusals, postconditions) = try object.parse(&input)
-            guard schema == Rule::Rule.Source.Repair.Plan.schema else {
-                throw .typeMismatch(expected: "source repair schema 3", got: "other schema")
-            }
-            return Rule::Rule.Source.Repair.Plan(
-                subject: subject,
-                profile: profile,
-                sources: sources,
-                operations: operations,
-                refusals: refusals,
-                postconditions: postconditions
-            )
+    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Repair.Plan {
+        let (schema, subject, profile, sources, operations, refusals, postconditions) = try object.parse(&input)
+        guard schema == Rule::Rule.Source.Repair.Plan.schema else {
+            throw .typeMismatch(expected: "source repair schema 3", got: "other schema")
         }
+        return Rule::Rule.Source.Repair.Plan(
+            subject: subject,
+            profile: profile,
+            sources: sources,
+            operations: operations,
+            refusals: refusals,
+            postconditions: postconditions
+        )
+    }
 
-        public func serialize(
-            _ output: borrowing Rule::Rule.Source.Repair.Plan,
-            into buffer: inout [Swift.UInt8]
-        ) throws(JSON.Error) {
-            let plan = copy output
-            try object.serialize(
-                (
-                    Rule::Rule.Source.Repair.Plan.schema,
-                    plan.subject,
-                    plan.profile,
-                    plan.sources,
-                    plan.operations,
-                    plan.refusals,
-                    plan.postconditions
-                ),
-                into: &buffer
-            )
-        }
+    public func serialize(
+        _ output: borrowing Rule::Rule.Source.Repair.Plan,
+        into buffer: inout [Swift.UInt8]
+    ) throws(JSON.Error) {
+        let plan = copy output
+        try object.serialize(
+            (
+                Rule::Rule.Source.Repair.Plan.schema,
+                plan.subject,
+                plan.profile,
+                plan.sources,
+                plan.operations,
+                plan.refusals,
+                plan.postconditions
+            ),
+            into: &buffer
+        )
     }
 }

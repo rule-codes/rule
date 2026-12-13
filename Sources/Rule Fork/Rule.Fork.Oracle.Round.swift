@@ -48,15 +48,16 @@ extension Rule.Fork.Oracle.Round {
             gaps.append(gap)
             if !files.contains(inside) { files.append(inside) }
         }
-        if let outside {
-            self = .stopped(outside)
-        } else if !files.isEmpty {
-            self = .aside(gaps: gaps, files: files)
-        } else if succeeded {
-            self = .compiled
-        } else {
-            self = .stopped(first ?? "the build failed and its output names no error")
-        }
+        self =
+            if let outside {
+                .stopped(outside)
+            } else if !files.isEmpty {
+                .aside(gaps: gaps, files: files)
+            } else if succeeded {
+                .compiled
+            } else {
+                .stopped(first ?? "the build failed and its output names no error")
+            }
     }
 
     static func place(

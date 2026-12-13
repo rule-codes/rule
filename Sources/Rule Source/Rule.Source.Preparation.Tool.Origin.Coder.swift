@@ -1,0 +1,38 @@
+internal import File_System
+public import JSON
+public import Rule
+internal import Source_Profile
+
+extension Rule.Source.Preparation.Tool.Origin {
+    public struct Coder: JSON.Coding {
+        public let object = JSON.Object(
+            JSON.Member("kind", JSON.String()),
+            JSON.Member("asset", JSON.Optional(JSON.String(), nulls: .omitted), absent: .some(nil))
+        )
+
+        public init() {}
+    }
+}
+
+extension Rule.Source.Preparation.Tool.Origin.Coder {
+    public var shape: JSON.Shape { object.shape }
+
+    public func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule.Source.Preparation.Tool.Origin {
+        let (kind, asset) = try object.parse(&input)
+        switch (kind, asset) {
+        case ("published", let asset?): return .published(asset: asset)
+        case ("local", nil): return .local
+        default: throw .typeMismatch(expected: "published or local source tool origin", got: kind)
+        }
+    }
+
+    public func serialize(
+        _ output: borrowing Rule.Source.Preparation.Tool.Origin,
+        into buffer: inout [Swift.UInt8]
+    ) throws(JSON.Error) {
+        switch copy output {
+        case .published(let asset): try object.serialize(("published", asset), into: &buffer)
+        case .local: try object.serialize(("local", nil), into: &buffer)
+        }
+    }
+}

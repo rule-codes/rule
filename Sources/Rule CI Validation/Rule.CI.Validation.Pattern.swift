@@ -14,40 +14,35 @@ extension Rule.CI.Validation {
             self.dotMatchesNewlines = dotMatchesNewlines
             _ = expression
         }
+    }
+}
 
-        private var expression: Regex<AnyRegexOutput> {
-            do {
-                var expression = try Regex(pattern)
-                if anchorsMatchLines {
-                    expression = expression.anchorsMatchLineEndings()
-                }
-                if dotMatchesNewlines {
-                    expression = expression.dotMatchesNewlines()
-                }
-                return expression
-            } catch {
-                preconditionFailure("literal pattern does not compile: \(pattern)")
+extension Rule.CI.Validation.Pattern {
+    private var expression: Regex<AnyRegexOutput> {
+        do {
+            var expression = try Regex(pattern)
+            if anchorsMatchLines {
+                expression = expression.anchorsMatchLineEndings()
             }
-        }
-
-        struct Match {
-            let range: Range<String.Index>
-            let groups: [String?]
-
-            var whole: String { groups[0] ?? "" }
-        }
-
-        func firstMatch(in text: String) -> Match? {
-            matches(in: text).first
-        }
-
-        func matches(in text: String) -> [Match] {
-            text.matches(of: expression).map { result in
-                let groups = result.output.map { element in
-                    element.substring.map(String.init)
-                }
-                return Match(range: result.range, groups: groups)
+            if dotMatchesNewlines {
+                expression = expression.dotMatchesNewlines()
             }
+            return expression
+        } catch {
+            preconditionFailure("literal pattern does not compile: \(pattern)")
+        }
+    }
+
+    func firstMatch(in text: String) -> Match? {
+        matches(in: text).first
+    }
+
+    func matches(in text: String) -> [Match] {
+        text.matches(of: expression).map { result in
+            let groups = result.output.map { element in
+                element.substring.map(String.init)
+            }
+            return Match(range: result.range, groups: groups)
         }
     }
 }

@@ -80,7 +80,9 @@ extension Rule.Application.Sweep.Harness.Run {
     }
 
     func checkedOut(_ name: Swift.String) -> Swift.Bool {
-        File.System.Stat.exists(at: (try? Rule.Application.Compose.path("\(fleet)/\(name)/.git")) ?? "/")
+        let git: File.Path
+        do throws(Rule::Rule.Error) { git = try Rule.Application.Compose.path("\(fleet)/\(name)/.git") } catch { git = "/" }
+        return File.System.Stat.exists(at: git)
     }
 
     func uses() async throws(Rule::Rule.Error) -> [Swift.String] {

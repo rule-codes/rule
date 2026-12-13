@@ -2,11 +2,6 @@ public import Rule
 
 extension Rule.Conformance {
     public struct Subject: Sendable, Hashable {
-        public enum Kind: Sendable, Hashable {
-            case `struct`
-            case `enum`
-        }
-
         public let name: Swift.String
         public let kind: Kind
         public let file: Swift.String
@@ -64,4 +59,7 @@ extension Rule.Conformance {
         while text.hasPrefix("Swift.") { text.removeFirst(6) }
         return text
     }
+}
+
+extension Rule.Conformance.Subject {
 }

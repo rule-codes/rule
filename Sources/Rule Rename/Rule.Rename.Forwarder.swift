@@ -18,22 +18,6 @@ extension Rule.Rename {
 }
 
 extension Rule.Rename.Forwarder {
-    public struct Key: Sendable, Hashable {
-        public let name: Swift.String
-        public let target: Swift.String
-        public let rewrite: Swift.Bool
-
-        public init(name: Swift.String, target: Swift.String, rewrite: Swift.Bool) {
-            self.name = name
-            self.target = target
-            self.rewrite = rewrite
-        }
-
-        public init(_ site: Rule.Rename.Site) {
-            self.init(name: Rule.Rename.Name(site.old).last, target: site.new, rewrite: site.rewrite)
-        }
-    }
-
     public var key: Key { .init(name: name, target: target, rewrite: rewrite) }
 
     public static func forwarding(_ attribute: AttributeSyntax) -> (target: Swift.String, rewrite: Swift.Bool)? {

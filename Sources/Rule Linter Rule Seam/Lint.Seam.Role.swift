@@ -38,9 +38,9 @@ extension Lint.Seam.Role {
 
     package static func product(of manifest: Lint.Seam.Manifest) -> Swift::String? {
         guard let name = manifest.name else { return nil }
-        if let instance = instance(of: manifest) {
-            let code = instance.code.count <= 3 ? instance.code.uppercased() : instance.code.prefix(1).uppercased() + instance.code.dropFirst()
-            return code + " " + words(of: instance.product).joined(separator: " ")
+        if case (let code, let product)? = instance(of: manifest) {
+            let spelled = code.count <= 3 ? code.uppercased() : code.prefix(1).uppercased() + code.dropFirst()
+            return spelled + " " + words(of: product).joined(separator: " ")
         }
         var words = words(of: name)
         while words.count > 1, let last = words.last, leaves.contains(last.lowercased()) { words.removeLast() }
@@ -106,5 +106,29 @@ extension Lint.Seam.Role {
             return false
         }
         return libraries.contains(parts[host + 1].lowercased())
+    }
+}
+
+extension Lint.Seam.Role {
+    package static let products: Swift::Set<Swift::String> = ["coenttb", "rule-law", "rule-codes", "rule-forks"]
+
+    package static func owner(of url: Swift::String) -> Swift::String? {
+        let parts = url.split(separator: "/").map(Swift::String.init)
+        guard let host = parts.firstIndex(where: { $0.hasSuffix("github.com") }), host + 1 < parts.count else {
+            return nil
+        }
+        return parts[host + 1].lowercased()
+    }
+}
+
+extension Lint.Seam.Role {
+    package static func code(of identity: Swift::String) -> Swift::String? {
+        guard let dot = identity.firstIndex(of: ".") else { return nil }
+        let code = identity[..<dot]
+        let rest = identity[identity.index(after: dot)...]
+        guard (2...3).contains(code.count), code.allSatisfy({ ("a"..."z").contains($0) }), !rest.isEmpty else {
+            return nil
+        }
+        return Swift::String(code)
     }
 }

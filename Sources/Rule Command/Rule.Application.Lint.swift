@@ -186,7 +186,11 @@ extension Rule.Application.Lint {
                 among: paths
             )
             .filter { relative in
-                if let parsed = try? File.Path(relative) { File(root / parsed).stat.isFile } else { false }
+                do throws(File.Path.Error) {
+                    return File(root / (try File.Path(relative))).stat.isFile
+                } catch {
+                    return false
+                }
             }
             if selected.isEmpty {
                 print("rule codes lint: \(repository)@\(revision.prefix(12)), changed files: clean; Quality · source would pass (exit 0)")

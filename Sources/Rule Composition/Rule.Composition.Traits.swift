@@ -5,9 +5,4 @@ extension Rule.Composition {
         case declared
         case defaults
     }
-
-    public enum Deprecations: Swift.Sendable {
-        case stated
-        case warnings
-    }
 }

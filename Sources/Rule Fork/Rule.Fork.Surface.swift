@@ -249,7 +249,7 @@ extension Rule.Fork.Surface {
             for symbol in graph.symbols where symbol.spi && symbol.line > 0 && symbol.location.hasPrefix("file://") {
                 let path = Swift.String(symbol.location.dropFirst(7))
                 if sources[path] == nil { sources[path] = .some(text(path)) }
-                guard let source = sources[path] ?? nil else { continue }
+                guard case .some(.some(let source)) = sources[path] else { continue }
                 let group = Self.group(at: symbol.line, in: source)
                 if !group.isEmpty { groups[symbol.identifier] = group }
             }

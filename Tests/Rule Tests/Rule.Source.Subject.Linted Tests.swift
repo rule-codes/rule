@@ -57,9 +57,9 @@ func `the linted paths leave out generated files and the directories swift-linte
     )
 }
 
-private func outcome(files: [Swift.String], rule: Swift.String) throws -> Lint.Run.Outcome {
+private func outcome(files: [Swift.String], rule: Swift.String) throws(File.Path.Error) -> Lint.Run.Outcome {
     let ruleID = Lint.Rule.ID(rule)
-    let paths = try files.map { try File.Path($0) }
+    let paths = try files.map { file throws(File.Path.Error) in try File.Path(file) }
     let observations: [Lint.Run.Observation] = paths.map {
         .init(
             file: $0,

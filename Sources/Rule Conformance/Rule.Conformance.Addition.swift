@@ -23,7 +23,7 @@ extension Rule.Conformance.Addition {
 
     public static func appended(_ additions: [Self], to text: Swift.String) -> (text: Swift.String, lines: [Swift.Int: Self]) {
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(Swift.String.init)
-        if lines.last == "" { lines.removeLast() }
+        if lines.last?.isEmpty == true { lines.removeLast() }
         var placed: [Swift.Int: Self] = [:]
         lines.append("")
         for addition in additions {
