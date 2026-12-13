@@ -164,3 +164,28 @@ extension `Lint.Rule Tests`.`existential parameter Tests`.`Edge Case` {
         #expect(findings[2].message.contains("parameter pack"))
     }
 }
+
+extension `Lint.Rule Tests`.`existential parameter Tests`.`Edge Case` {
+    @Test
+    func `Sendable key path existentials are admitted`() {
+        let findings = `Lint.Rule Tests`.`existential parameter Tests`.findings(
+            """
+            init(_ keyPath: any WritableKeyPath<Root, Bool> & Sendable) {}
+            func read(_ keyPath: any Swift.KeyPath<Root, Int> & Swift.Sendable) {}
+            func write(_ keyPath: (any ReferenceWritableKeyPath<Root, Int> & Sendable)?) {}
+            """
+        )
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `key path existentials without Sendable are still flagged`() {
+        let findings = `Lint.Rule Tests`.`existential parameter Tests`.findings(
+            """
+            init(_ keyPath: any WritableKeyPath<Root, Bool>) {}
+            func read(_ value: any View & Sendable) {}
+            """
+        )
+        #expect(findings.count == 2)
+    }
+}

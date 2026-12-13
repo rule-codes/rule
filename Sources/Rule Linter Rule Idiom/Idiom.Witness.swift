@@ -77,6 +77,18 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "existential parameter sendable key path",
+                source: "init(_ keyPath: any WritableKeyPath<Root, Bool> & Sendable, read: any Swift.KeyPath<Root, Int> & Sendable) {}",
+                path: "Sources/Idiom Consumer/Flag.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "existential parameter key path without sendable",
+                source: "init(_ keyPath: any WritableKeyPath<Root, Bool>) {}",
+                path: "Sources/Idiom Consumer/Flag.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "existential parameter test",
                 source: "func render(_ view: any View) {}",
                 path: "Tests/Idiom Consumer Tests/Render.swift",
@@ -107,8 +119,10 @@ internal let idiomExistentialParameterMessage: Swift::String =
     + "generic parameter instead. `any Error` is admitted, and so are signatures the "
     + "language or a protocol fixes: an `isolated` actor parameter, `init(from: any Decoder)` and "
     + "`encode(to: any Encoder)` of a Codable type, "
-    + "`createBuildCommands(context:target: any Target)` of a `BuildToolPlugin`, and an Objective-C protocol of Apple's "
-    + "frameworks (`any MTLTexture`), whose value is a class reference and is not boxed."
+    + "`createBuildCommands(context:target: any Target)` of a `BuildToolPlugin`, an Objective-C protocol of Apple's "
+    + "frameworks (`any MTLTexture`), whose value is a class reference and is not boxed, and a "
+    + "key path `any WritableKeyPath<Root, V> & Sendable`: key path types do not conform to `Sendable`, "
+    + "so a generic or `some` refuses a key path literal, which is inferred `Sendable` only against the existential."
 
 internal let idiomExistentialParameterNestedMessage: Swift::String =
     "[existential parameter] [SOURCE-EXISTENTIAL-PARAMETER]: `any P` inside a "
@@ -148,6 +162,34 @@ internal func idiomExistentialParameterIsObjectiveCProtocol(_ constraint: Swift:
         let rest = constraint.dropFirst(prefix.count)
         return rest.first?.isUppercase == true && rest.dropFirst().first?.isLowercase == true
     }
+}
+
+internal let idiomExistentialParameterKeyPathKinds: Set<Swift::String> = [
+    "AnyKeyPath", "PartialKeyPath", "KeyPath", "WritableKeyPath", "ReferenceWritableKeyPath",
+]
+
+internal let idiomExistentialParameterSendable: Set<Swift::String> = [
+    "Sendable", "Swift.Sendable", "Swift::Sendable",
+]
+
+internal func idiomExistentialParameterIsSendableKeyPath(_ constraint: TypeSyntax) -> Bool {
+    guard let composition = constraint.as(CompositionTypeSyntax.self), composition.elements.count == 2 else {
+        return false
+    }
+    let types = composition.elements.map(\.type)
+    return types.contains(where: idiomExistentialParameterKeyPathKind)
+        && types.contains { idiomExistentialParameterSendable.contains($0.trimmedDescription) }
+}
+
+internal func idiomExistentialParameterKeyPathKind(_ type: TypeSyntax) -> Bool {
+    if let identifier = type.as(IdentifierTypeSyntax.self) {
+        return idiomExistentialParameterKeyPathKinds.contains(identifier.name.text)
+    }
+    if let member = type.as(MemberTypeSyntax.self) {
+        return member.baseType.trimmedDescription == "Swift"
+            && idiomExistentialParameterKeyPathKinds.contains(member.name.text)
+    }
+    return false
 }
 
 extension Idiom {

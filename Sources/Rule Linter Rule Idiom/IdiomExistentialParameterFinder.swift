@@ -8,7 +8,8 @@ internal final class IdiomExistentialParameterFinder: SyntaxVisitor {
         let constraint = node.constraint.trimmedDescription
         if node.someOrAnySpecifier.tokenKind == .keyword(.any),
             constraint != "Error", constraint != "Swift.Error", constraint != "Swift::Error",
-            !idiomExistentialParameterIsObjectiveCProtocol(constraint)
+            !idiomExistentialParameterIsObjectiveCProtocol(constraint),
+            !idiomExistentialParameterIsSendableKeyPath(node.constraint)
         {
             positions.append(node.positionAfterSkippingLeadingTrivia)
         }
