@@ -126,7 +126,7 @@ extension Rule.Application.CLI {
                 )
                 Command::Command.Subcommand.Case(
                     "tag",
-                    help: .init(abstract: "Pin the heads of a set of repositories, check them together once, and say which may be tagged."),
+                    help: .init(abstract: "Pin the heads of a set of repositories, check them together once, and tag the closed rows that are ready."),
                     initial: { .init() },
                     map: Self.tag
                 )

@@ -12,41 +12,62 @@ extension Rule.Application.Tag.Table {
     init(
         version: Swift.String,
         snapshot: [Rule.Application.Tag.Pin],
-        results: [Rule::Rule.Composition.Result],
-        readiness: Rule.Application.Tag.Readiness,
-        existing: Swift.Set<Swift.String>
+        takes: [Swift.String: Swift.Set<Swift.String>],
+        reasons: [Swift.String: [Swift.String]]
     ) {
+        let closure = Rule.Application.Tag.Closure(snapshot: snapshot, takes: takes)
+        let ready = Swift.Set(closure.rows.filter { (reasons[$0] ?? []).isEmpty })
+        let may = closure.settled(among: ready)
         var rows: [Rule.Application.Tag.Row] = []
         for pin in snapshot.sorted(by: { $0.name < $1.name }) {
-            var reasons: [Swift.String] = []
-            if let result = results.first(where: { "\($0.name)" == pin.name }) {
-                if result.state.failed { reasons.append("the composition: \(result.state.rawValue): \(result.detail)") }
-            } else {
-                reasons.append("the composition gave it no result")
+            var row = Rule.Application.Tag.Row(pin: pin, reasons: reasons[pin.name] ?? [])
+            if pin.role == .row {
+                row.open = closure.open(of: pin.name)
+                if row.open.isEmpty {
+                    row.waits = closure.reach(of: pin.name).filter { closure.roles[$0] == .row && !may.contains($0) }.sorted()
+                }
             }
-            if pin.tagged {
-                reasons += readiness.missing(pin.name, at: pin.sha)
-                if existing.contains(pin.name) { reasons.append("it has the tag \(version) already") }
-            }
-            rows.append(.init(pin: pin, reasons: reasons))
+            rows.append(row)
         }
         self.init(version: version, rows: rows)
     }
 
-    var tags: [Rule.Application.Tag.Pin] {
-        guard rows.allSatisfy(\.reasons.isEmpty) else { return [] }
-        return rows.map(\.pin).filter(\.tagged)
+    static func reasons(
+        of snapshot: [Rule.Application.Tag.Pin],
+        results: [Rule::Rule.Composition.Result],
+        readiness: Rule.Application.Tag.Readiness,
+        manifests: [Swift.String: [Swift.String]]
+    ) -> [Swift.String: [Swift.String]] {
+        var reasons: [Swift.String: [Swift.String]] = [:]
+        for pin in snapshot {
+            var found: [Swift.String] = []
+            if let result = results.first(where: { "\($0.name)" == pin.name }) {
+                if result.state.failed { found.append("the composition: \(result.state.rawValue): \(result.detail)") }
+            } else {
+                found.append("the composition gave it no result")
+            }
+            if pin.role == .row {
+                found += readiness.missing(pin.name, at: pin.sha)
+                found += manifests[pin.name] ?? []
+            }
+            reasons[pin.name] = found
+        }
+        return reasons
     }
+
+    var tags: [Rule.Application.Tag.Pin] { rows.filter(\.may).map(\.pin) }
+
+    var wanted: [Rule.Application.Tag.Row] { rows.filter { $0.pin.role == .row } }
 
     var summary: Swift.String {
-        let wanted = rows.filter(\.pin.tagged)
-        let may = wanted.filter(\.may).count
-        let pinned = rows.count - wanted.count
-        let failing = rows.filter { !$0.pin.tagged && !$0.reasons.isEmpty }.count
-        var text = "\(may) of \(wanted.count) repositories may be tagged \(version)"
-        if pinned > 0 { text += "; \(pinned) more are pinned for the check, \(failing) of them failing" }
-        return text + (tags.isEmpty ? "; no tag is made for any" : "; every one may")
+        let wanted = wanted
+        var text = "\(wanted.filter(\.closed).count) of \(wanted.count) rows are closed; \(wanted.filter(\.may).count) may be tagged \(version)"
+        let released = rows.filter { $0.pin.role == .released }.count
+        let outside = rows.filter { $0.pin.role == .outside }.count
+        if released > 0 { text += "; \(released) more have the tag already" }
+        if outside > 0 { text += "; \(outside) more have no tag and are not in the set" }
+        return text
     }
 
-    var lines: [Swift.String] { rows.map(\.line) + [summary] }
+    var lines: [Swift.String] { rows.map { $0.line(version) } + [summary] }
 }

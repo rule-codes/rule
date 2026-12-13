@@ -15,6 +15,7 @@ extension Rule.Application {
         package var into: Swift.String
         package var ready: Swift.String
         package var push: Swift.Bool
+        package var closed: Swift.Bool
         package var timeout: Swift.Int?
 
         package init(
@@ -23,6 +24,7 @@ extension Rule.Application {
             into: Swift.String = "tag",
             ready: Swift.String = "",
             push: Swift.Bool = false,
+            closed: Swift.Bool = false,
             timeout: Swift.Int? = nil
         ) {
             self.repositories = repositories
@@ -30,6 +32,7 @@ extension Rule.Application {
             self.into = into
             self.ready = ready
             self.push = push
+            self.closed = closed
             self.timeout = timeout
         }
     }
@@ -39,26 +42,38 @@ extension Rule.Application.Tag {
     package static var configuration: Command::Command.Configuration {
         .init(
             name: "tag",
-            abstract: "Pin the heads of a set of repositories, check them together once, and say which may be tagged.",
+            abstract: "Pin the heads of a set of repositories, check them together once, and tag the closed rows that are ready.",
             discussion: """
-                Each argument is the name of a repository in rule-codes; together they are the set to tag. The \
-                command reads each one's head of main and writes the snapshot, one commit for each repository, \
-                to <directory>/snapshot.json ([{"name", "sha", "tagged"}]). It fetches exactly those commits into \
-                <directory>/fleet and checks them together once: one composition of them, in \
-                <directory>/composition, is built and each repository's tests run, as rule codes compose --test \
-                does. A repository of rule-codes that one of the set takes from its address and that the set does \
-                not name is pinned at its head too, written to the snapshot with tagged false, and built in the \
-                composition without its tests; it gets no tag. Each commit of the set must also be ready by \
-                census's own count (lint, platform checks, validate, allocations), read from rule.codes or from \
-                --ready: census must have read that commit and found nothing missing, with an excepted item \
-                counting as census counts it. The command prints one line for each repository: its commit, and \
-                whether it may be tagged, with every reason when it may not. Main may move on meanwhile: the \
-                verdicts and the tags are of the snapshot's commits. Without --push the command changes nothing \
-                outside <directory>. With --push, and only when every row may be tagged, it makes the tag \
-                <version> on each commit of the set by pushing the commit as that tag, repositories that depend on \
-                no other first; when one row may not, it makes no tag for any. The exit status is 0 when every \
-                repository may be tagged (and, with --push, every tag was pushed), 1 when one may not, 2 when the \
-                command could not do its work.
+                Each argument is the name of a repository in rule-codes; together they are the set, and each is a \
+                row. A package gets the tag <version> only when everything it takes from rule-codes has that tag, \
+                and its manifest at the tag names those versions. The command reads each row's head of main, and \
+                the tag's commit where the repository has the tag already. A repository of rule-codes that a row \
+                takes from its address, at any depth, and that the set does not name is pinned too: at its tag \
+                when it has one, else at its head. The snapshot, one commit for each repository, goes to \
+                <directory>/snapshot.json ([{"name", "sha", "role"}], the role being row, released or outside). \
+                A row is closed when every repository of rule-codes it takes, at any depth, has the tag already \
+                or is a closed row of this run; the command prints the closed rows, and for each open row every \
+                repository that keeps it open. For each row it writes the manifests its tag gets to \
+                <directory>/manifests/<name>: in each .package(…) that names a repository of rule-codes, \
+                branch: "…" becomes the version (.upToNextMinor(from:) below 1.0.0, from: after), and SwiftPM \
+                must read the result with no branch or revision left for rule-codes. With --closed the command \
+                stops there. Otherwise it fetches the snapshot's commits into <directory>/fleet and checks them \
+                together once: one composition, in <directory>/composition, is built and each row's tests run, \
+                as rule codes compose --test does; a repository that is no row is built without its tests. Each \
+                row's commit must also be ready by census's own count (lint, platform checks, validate, \
+                allocations), read from rule.codes or from --ready: census must have read that commit and found \
+                nothing missing, with an excepted item counting as census counts it. The command prints one line \
+                for each repository: its commit, whether it is closed, and whether it may be tagged, with every \
+                reason when it may not. A row may be tagged when it is closed, nothing is missing, and every row \
+                it takes may be tagged too: a row that may not stops only the rows that take it. Main may move \
+                on meanwhile: the verdicts and the tags are of the snapshot's commits. Without --push the \
+                command changes nothing outside <directory>. With --push it tags each row that may be tagged, \
+                the rows that take no other row first: where the manifests changed it commits them on the row's \
+                commit and pushes that new commit as the tag <version>, so the tag is one commit past main and \
+                main keeps following main; where no manifest changed it pushes the row's commit itself. The exit \
+                status is 0 when every row may be tagged or has the tag already (with --closed: is closed; with \
+                --push: and every tag was pushed), 1 when one row may not, 2 when the command could not do its \
+                work.
                 """
         )
     }
@@ -86,7 +101,12 @@ extension Rule.Application.Tag {
             Command::Command.Flag(
                 \.push,
                 name: .long(.literal("push")),
-                help: .init(abstract: "Make the tags and push them, when every repository may be tagged.")
+                help: .init(abstract: "Make the tag of each row that may be tagged, and push it.")
+            )
+            Command::Command.Flag(
+                \.closed,
+                name: .long(.literal("closed")),
+                help: .init(abstract: "Say which rows are closed, write the manifests, and stop: nothing is built.")
             )
             Command::Command.Option(
                 \.timeout,
@@ -117,23 +137,24 @@ extension Rule.Application.Tag {
 
     private func tag() async throws(Rule::Rule.Error) -> Swift.Int32 {
         let reference = try Self.reference(version)
+        let release = try Release(version)
         let names = try Self.names(repositories)
+        guard !(closed && push) else { throw .configuration("--closed builds nothing, so it cannot go with --push") }
         let root = try Self.root(into)
         let fleet = "\(root)/fleet"
         Rule.Application.Sweep.remove(fleet)
         try Rule.Application.Compose.make(fleet)
 
-        var existing: Swift.Set<Swift.String> = []
-        var snapshot: [Pin] = []
-        for (name, head) in zip(names, try await Self.heads(of: names, tag: reference)) {
-            snapshot.append(.init(name: name, sha: head.sha))
-            if head.tagged { existing.insert(name) }
+        var snapshot = zip(names, try await Self.heads(of: names, tag: reference)).map {
+            Pin(name: $0, sha: $1.sha, role: $1.released ? .released : .row)
         }
         var members = try await Self.members(snapshot, in: fleet)
         while true {
             let absent = Rule::Rule.Composition.absences(among: members, organization: Rule.organization).map(\.name)
             guard !absent.isEmpty else { break }
-            let pins = zip(absent, try await Self.heads(of: absent, tag: nil)).map { Pin(name: $0, sha: $1.sha, tagged: false) }
+            let pins = zip(absent, try await Self.heads(of: absent, tag: reference)).map {
+                Pin(name: $0, sha: $1.sha, role: $1.released ? .released : .outside)
+            }
             snapshot += pins
             members += try await Self.members(pins, in: fleet)
         }
@@ -142,6 +163,18 @@ extension Rule.Application.Tag {
             at: "\(root)/snapshot.json"
         )
         print("snapshot: \(snapshot.count) commits, \(names.count) of the set, in \(root)/snapshot.json")
+
+        let takes = Swift.Dictionary(
+            members.map { ("\($0.name)", $0.remotes(in: Rule.organization)) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let rows = members.filter { member in snapshot.contains { $0.name == "\(member.name)" && $0.role == .row } }
+        let manifests = try await release.check(rows, in: fleet, into: "\(root)/manifests")
+        guard !closed else {
+            let table = Table(version: version, snapshot: snapshot, takes: takes, reasons: manifests)
+            for line in table.lines { print(line) }
+            return table.wanted.allSatisfy(\.closed) ? 0 : 1
+        }
 
         let directory = "\(root)/composition"
         try Rule.Application.Compose.make(directory)
@@ -152,27 +185,32 @@ extension Rule.Application.Tag {
         let readiness = try Readiness(
             try await Rule.Inventory.text(ready, from: Readiness.location, as: "census's readiness", option: "--ready")
         )
-        let table = Table(version: version, snapshot: snapshot, results: results, readiness: readiness, existing: existing)
+        let table = Table(
+            version: version,
+            snapshot: snapshot,
+            takes: takes,
+            reasons: Table.reasons(of: snapshot, results: results, readiness: readiness, manifests: manifests)
+        )
         for line in table.lines { print(line) }
-        guard !table.tags.isEmpty else { return 1 }
+        let code: Swift.Int32 = table.wanted.allSatisfy(\.may) ? 0 : 1
         guard push else {
             print("no tag was made: --push makes the tags")
-            return 0
+            return code
         }
         let order = Rule::Rule.Composition.layers(of: members).flatMap { $0 }.map { "\($0)" }
         let tags = table.tags.sorted { (order.firstIndex(of: $0.name) ?? 0) < (order.firstIndex(of: $1.name) ?? 0) }
         var pushed = 0
         for pin in tags {
             do throws(Rule::Rule.Error) {
-                try await Self.push(pin, as: reference, from: "\(fleet)/\(pin.name)")
+                let object = try await release.push(pin, as: reference, in: fleet, entries: members.first { "\($0.name)" == pin.name }?.manifests ?? [])
+                print("tagged \(pin.name) \(version) at \(object)" + (object == pin.sha ? "" : ", one commit past \(pin.sha)"))
             } catch {
                 throw .repository("\(pushed) of \(tags.count) tags were pushed, then \(pin.name) was refused: \(error)")
             }
             pushed += 1
-            print("tagged \(pin.name) \(version) at \(pin.sha)")
         }
         print("\(pushed) tags \(version) were pushed")
-        return 0
+        return code
     }
 }
 
@@ -208,9 +246,9 @@ extension Rule.Application.Tag {
 
     private static func heads(
         of names: [Swift.String],
-        tag: Git.Ref.Name?
-    ) async throws(Rule::Rule.Error) -> [(sha: Swift.String, tagged: Swift.Bool)] {
-        let read: [Swift.Result<(sha: Swift.String, tagged: Swift.Bool), Rule::Rule.Error>] = await Async.Fanout(jobs: 16).map(names) { name in
+        tag: Git.Ref.Name
+    ) async throws(Rule::Rule.Error) -> [(sha: Swift.String, released: Swift.Bool)] {
+        let read: [Swift.Result<(sha: Swift.String, released: Swift.Bool), Rule::Rule.Error>] = await Async.Fanout(jobs: 16).map(names) { name in
             do throws(Rule::Rule.Error) {
                 return .success(
                     try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in try head(of: name, tag: tag) }
@@ -219,7 +257,7 @@ extension Rule.Application.Tag {
                 return .failure(error)
             }
         }
-        var heads: [(sha: Swift.String, tagged: Swift.Bool)] = []
+        var heads: [(sha: Swift.String, released: Swift.Bool)] = []
         for result in read {
             switch result {
             case .success(let head): heads.append(head)
@@ -231,22 +269,19 @@ extension Rule.Application.Tag {
 
     private static func head(
         of name: Swift.String,
-        tag: Git.Ref.Name?
-    ) throws(Rule::Rule.Error) -> (sha: Swift.String, tagged: Swift.Bool) {
+        tag: Git.Ref.Name
+    ) throws(Rule::Rule.Error) -> (sha: Swift.String, released: Swift.Bool) {
         let address = "https://github.com/\(Rule.organization)/\(name)"
         let client = Git.Client()
         do throws(Git.Client.Error) {
-            let head = try client.probe(address, ref: try Rule.Application.Sweep.reference("refs/heads/main"))
-            guard let tag else { return (head.object.description, false) }
             do throws(Git.Client.Error) {
-                _ = try client.probe(address, ref: tag)
-                return (head.object.description, true)
+                return (try client.probe(address, ref: tag).object.description, true)
             } catch {
                 guard case .missing = error else { throw error }
-                return (head.object.description, false)
             }
+            return (try client.probe(address, ref: try Rule.Application.Sweep.reference("refs/heads/main")).object.description, false)
         } catch {
-            throw .repository("cannot read the head of main of \(address): \(error)")
+            throw .repository("cannot read the tag and the head of main of \(address): \(error)")
         }
     }
 
@@ -264,7 +299,7 @@ extension Rule.Application.Tag {
                         var member = try Rule::Rule.Composition.Member(
                             checkout: File.Directory(try Rule.Application.Compose.path("\(fleet)/\(pin.name)"))
                         )
-                        member.tested = pin.tagged
+                        member.tested = pin.role == .row
                         return member
                     }
                 )
@@ -280,26 +315,5 @@ extension Rule.Application.Tag {
             }
         }
         return members
-    }
-
-    private static func push(
-        _ pin: Pin,
-        as reference: Git.Ref.Name,
-        from checkout: Swift.String
-    ) async throws(Rule::Rule.Error) {
-        try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-            guard let object = Git.Object.ID(rawValue: pin.sha) else { throw .repository("\(pin.sha) is not a commit") }
-            let directory = try Rule.Application.Compose.path(checkout)
-            do throws(Git.Client.Error) {
-                try Git.Client().push(
-                    object,
-                    to: "https://github.com/\(Rule.organization)/\(pin.name)",
-                    as: reference,
-                    at: directory
-                )
-            } catch {
-                throw .repository("\(error)")
-            }
-        }
     }
 }
