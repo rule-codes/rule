@@ -11,7 +11,7 @@ extension Lint.Rule {
         Lint.Rule(
             id: "foreign package",
             default: .error,
-            controls: applies ? manifestForeignPackageControls : [],
+            controls: applies ? manifestForeignPackageControls : manifestForeignPackageOutsideControls,
             observe: { source, severity in
                 guard applies,
                     manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description)
@@ -25,6 +25,17 @@ extension Lint.Rule {
         )
     }
 }
+
+private let manifestForeignPackageOutsideControls: [Lint.Rule.Control] = [
+    .init(
+        id: "foreign package outside the organization",
+        source: "let package = Package(name: \"Fixture\", dependencies: ["
+            + ".package(url: \"https://github.com/apple/swift-nio.git\", from: \"2.0.0\")])",
+        path: "Package.swift",
+        expectation: .clean,
+        applicability: .inapplicable
+    )
+]
 
 private let manifestForeignPackageControls: [Lint.Rule.Control] = [
     .init(

@@ -49,4 +49,13 @@ extension `Lint.Rule Tests`.`foreign package Tests`.`Edge Case` {
         #expect(observation.findings.map { "\($0.location.line)" } == ["7", "8", "9"])
         #expect(observation.findings[0].message.hasPrefix("[foreign package] [PACKAGE-FOREIGN]:"))
     }
+
+    @Test
+    func `the rule outside the organization has a control and finds nothing`() {
+        let rule = Lint.Rule.`foreign package outside the organization`
+        #expect(!rule.controls.isEmpty)
+        let source = "let package = Package(name: \"Fixture\", dependencies: [.package(url: \"https://github.com/apple/swift-nio\", from: \"2.0.0\")])"
+        let observation = rule.observe(Lint.Source.parsed(from: source, file: "Package.swift"), .error)
+        #expect(observation.findings.isEmpty)
+    }
 }
