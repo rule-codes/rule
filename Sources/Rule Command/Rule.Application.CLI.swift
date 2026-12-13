@@ -18,6 +18,7 @@ extension Rule.Application {
         case fork(Rule::Rule.Application.Fork)
         case words(Rule::Rule.Application.Words)
         case readme(Rule::Rule.Application.Readme)
+        case tag(Rule::Rule.Application.Tag)
     }
 }
 
@@ -123,6 +124,12 @@ extension Rule.Application.CLI {
                     initial: { .init() },
                     map: Self.readme
                 )
+                Command::Command.Subcommand.Case(
+                    "tag",
+                    help: .init(abstract: "Pin the heads of a set of repositories, check them together once, and say which may be tagged."),
+                    initial: { .init() },
+                    map: Self.tag
+                )
             }
         }
     }
@@ -188,6 +195,10 @@ extension Rule.Application.CLI {
         case .readme(var command):
             try await command.run()
             self = .readme(command)
+
+        case .tag(var command):
+            try await command.run()
+            self = .tag(command)
         }
     }
 }

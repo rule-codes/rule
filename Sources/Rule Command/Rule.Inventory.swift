@@ -11,6 +11,15 @@ extension Rule.Inventory {
     }
 
     static func text(_ path: Swift.String) async throws(Rule.Error) -> Swift.String {
+        try await text(path, from: location, as: "rule.codes' inventory", option: "--inventory")
+    }
+
+    static func text(
+        _ path: Swift.String,
+        from location: Swift.String,
+        as subject: Swift.String,
+        option: Swift.String
+    ) async throws(Rule.Error) -> Swift.String {
         guard path.isEmpty else {
             return try await Rule.Application.Compose.blocking { () throws(Rule.Error) in
                 try Rule.Composition.text(at: try Rule.Application.Compose.path(path))
@@ -28,14 +37,14 @@ extension Rule.Inventory {
                     )
                 )
             } catch {
-                throw .process("cannot run curl to fetch rule.codes' inventory: \(error); give a copy with --inventory <path>")
+                throw .process("cannot run curl to fetch \(subject): \(error); give a copy with \(option) <path>")
             }
             guard case .exited(0) = output.status else {
                 let said = Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
                     .split(whereSeparator: \.isNewline).joined(separator: " ")
                 throw .process(
-                    "cannot fetch rule.codes' inventory from \(location): curl ended \(output.status)"
-                        + (said.isEmpty ? "" : ": \(said)") + "; give a copy with --inventory <path>"
+                    "cannot fetch \(subject) from \(location): curl ended \(output.status)"
+                        + (said.isEmpty ? "" : ": \(said)") + "; give a copy with \(option) <path>"
                 )
             }
             return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
