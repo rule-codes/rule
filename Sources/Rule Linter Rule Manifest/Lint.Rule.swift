@@ -2020,11 +2020,8 @@ extension Lint.Rule {
                     let position = graph.position
                 else { return nil }
                 let lowercase = name.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
-                let spelled =
-                    ManifestVendor(Package.Name(_unchecked: name))?.claim.joined(separator: " ")
-                    ?? Swift::String(name.map { $0 == "-" ? " " : $0 })
-                let primary = graph.targets.contains { $0.kind == .regular && $0.name.lowercased() == spelled }
-                guard !lowercase || !primary else { return [] }
+                let spelled = standardNameSpelled(name)
+                guard !lowercase || !standardNameHasPrimary(graph, named: name) else { return [] }
                 return [
                     (
                         position,
@@ -2037,6 +2034,16 @@ extension Lint.Rule {
             }
         }
     )
+}
+
+private func standardNameSpelled(_ name: Swift::String) -> Swift::String {
+    ManifestVendor(Package.Name(_unchecked: name))?.claim.joined(separator: " ")
+        ?? Swift::String(name.map { $0 == "-" ? " " : $0 })
+}
+
+private func standardNameHasPrimary(_ graph: Manifest.Graph, named name: Swift::String) -> Swift::Bool {
+    let spelled = standardNameSpelled(name)
+    return graph.targets.contains { $0.kind == .regular && $0.name.lowercased() == spelled }
 }
 
 extension Lint.Rule {
@@ -2277,8 +2284,8 @@ private func repositoryNameRule(standards: Swift::Bool) -> Lint.Rule {
                     + "programming language."
                 let words = name.lowercased().split(separator: "-").map(Swift::String.init)
                 var findings: [(position: AbsolutePosition, message: Swift::String)] = []
-                let body = standards && words.count == 1
-                if let last = words.last, !body, repositoryNameIsPlural(last), !(last == "extensions" && words.count > 1) {
+                let own = standards && (words.count == 1 || standardNameHasPrimary(graph, named: name))
+                if let last = words.last, !own, repositoryNameIsPlural(last), !(last == "extensions" && words.count > 1) {
                     findings.append((position, statement + " `\(name)` ends in the plural `\(last)`; name the one thing."))
                 }
                 if let language = words.first(where: { repositoryNameLanguages.contains($0) }) {
@@ -2302,6 +2309,13 @@ private let repositoryNameStandardsControls: [Lint.Rule.Control] = [
         source: "let package = Package(name: \"incits-tables\")",
         path: "Package.swift",
         expectation: .findings(1)
+    ),
+    .init(
+        id: "repository name a standard's own plural name",
+        source:
+            "let package = Package(name: \"iana-media-types\", targets: [.target(name: \"IANA Media Types\")])",
+        path: "Package.swift",
+        expectation: .clean
     ),
 ]
 

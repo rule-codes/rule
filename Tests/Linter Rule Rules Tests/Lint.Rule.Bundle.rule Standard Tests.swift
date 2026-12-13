@@ -204,6 +204,19 @@ extension Lint.Rule.Bundle.Test.`standard Tests` {
         #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, document) == 1)
     }
 
+    @Test func `a standard whose own name is plural keeps that name`() {
+        let source =
+            "let package = Package(name: \"iana-media-types\", targets: [.target(name: \"IANA Media Types\")])"
+        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source) == 0)
+        #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, source) == 0)
+        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 1)
+        let domain =
+            "let package = Package(name: \"agentskills-io-agent-skills\", targets: [.target(name: \"Agent Skills\")])"
+        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, domain) == 0)
+        let other = "let package = Package(name: \"iana-media-types\", targets: [.target(name: \"Media Types\")])"
+        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, other) == 1)
+    }
+
     @Test func `a standards body named by its domain is spelled without the domain ending`() {
         let primary = "let package = Package(name: \"dwarfstd-org-dwarf\", targets: [.target(name: \"Dwarfstd Dwarf\")])"
         #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, primary) == 0)
