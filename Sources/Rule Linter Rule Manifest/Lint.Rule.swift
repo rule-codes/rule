@@ -2092,6 +2092,21 @@ extension Lint.Rule {
                 expectation: .clean,
                 documents: ["README.md", "Sources/Buffer Shims/include/shim.h", "Sources/Buffer Shims/shim.c"]
             ),
+            .init(
+                id: "file kind release script of a server",
+                source: "let package = Package(name: \"delivery\")",
+                path: "Package.swift",
+                expectation: .findings(1),
+                documents: ["delivery-server/release.sh", "delivery-app/release.sh"],
+                packages: ["delivery-server", "delivery-app"]
+            ),
+            .init(
+                id: "file kind release script of a host",
+                source: "let package = Package(name: \"rule-codes-host\")",
+                path: "Package.swift",
+                expectation: .clean,
+                documents: ["release.sh"]
+            ),
         ],
         observe: { source, severity in
             guard Manifest.isRoot(path: source.path.underlying) else {
@@ -2100,9 +2115,10 @@ extension Lint.Rule {
             let files =
                 Lint.Scope.File.root(of: source).map { fileKindFiles(under: $0, relative: "") }
                 ?? source.index.documents.sorted()
+            let servers = fileKindServers(source)
             return Lint.Rule.Observation(
                 findings: files.compactMap { file -> Diagnostic.Record? in
-                    guard let kind = fileKindForbidden(file) else { return nil }
+                    guard !servers.contains(file), let kind = fileKindForbidden(file) else { return nil }
                     return Manifest.record(
                         source,
                         severity: severity,
@@ -2120,6 +2136,17 @@ extension Lint.Rule {
 
 private let fileKindScripts: Swift::Set<Swift::String> = ["sh", "bash", "zsh", "py", "jq", "rb", "pl", "js", "mjs", "ts"]
 private let fileKindC: Swift::Set<Swift::String> = ["c", "h", "cc", "cpp", "hpp", "m", "mm"]
+
+private func fileKindServers(_ source: borrowing Lint.Source.Parsed) -> Swift::Set<Swift::String> {
+    var scripts: Swift::Set<Swift::String> = []
+    for folder in source.index.packages where folder.split(separator: "/").last?.hasSuffix("-server") == true {
+        scripts.insert(folder + "/release.sh")
+    }
+    if let name = Manifest.Graph(tree: source.tree).name, name.hasSuffix("-server") || name.hasSuffix("-host") {
+        scripts.insert("release.sh")
+    }
+    return scripts
+}
 
 private func fileKindForbidden(_ path: Swift::String) -> Swift::String? {
     let components = path.split(separator: "/").map(Swift::String.init)
