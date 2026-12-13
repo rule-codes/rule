@@ -219,6 +219,42 @@ extension Rule.Application.Tag {
         }
 
         @Test
+        func `a snapshot pins each row at the commit its linux sweep built and holds back a row that fails allocations`() throws {
+            let checks =
+                #"{"checks":["#
+                + #"{"repository":"rule-codes/either","head":"1111111111111111111111111111111111111111","kind":"linux","state":"green","detail":"its tests pass"},"#
+                + #"{"repository":"rule-codes/either","head":"1111111111111111111111111111111111111111","kind":"allocations","state":"excepted","detail":""},"#
+                + #"{"repository":"rule-codes/either","head":"9999999999999999999999999999999999999999","kind":"macos","state":"green","detail":""},"#
+                + #"{"repository":"rule-codes/pair","head":"2222222222222222222222222222222222222222","kind":"linux","state":"green","detail":""},"#
+                + #"{"repository":"rule-codes/pair","head":"2222222222222222222222222222222222222222","kind":"allocations","state":"red","detail":"3 over"},"#
+                + #"{"repository":"rule-codes/json","head":"3333333333333333333333333333333333333333","kind":"linux","state":"green","detail":""},"#
+                + #"{"repository":"rule-codes/json","head":"5555555555555555555555555555555555555555","kind":"allocations","state":"green","detail":""}"#
+                + "]}"
+            let swept = try Rule.Application.Tag.Swept(checks)
+            #expect(swept.head(of: "either") == Self.either)
+            #expect(swept.head(of: "testing") == nil)
+            #expect(swept.reasons("either", at: Self.either).isEmpty)
+            #expect(swept.reasons("pair", at: Self.pair) == ["allocations: red: 3 over"])
+            #expect(swept.reasons("json", at: Self.json) == ["allocations: it read 5555555, not this commit"])
+            #expect(swept.reasons("testing", at: Self.testing) == ["no linux sweep built it", "allocations: no check"])
+
+            let snapshot = Self.snapshot.map { Rule.Application.Tag.Pin(name: $0.name, sha: $0.sha) }
+            let reasons = Swift.Dictionary(uniqueKeysWithValues: snapshot.map { ($0.name, swept.reasons($0.name, at: $0.sha)) })
+            let table = Rule.Application.Tag.Table(version: "0.1.0", snapshot: snapshot, takes: Self.takes, reasons: reasons)
+            #expect(table.tags.map(\.name) == ["either"])
+            #expect(table.rows[2].line("0.1.0") == "pair \(Self.pair) closed, may not be tagged: allocations: red: 3 over")
+
+            let command = try Command.parse(
+                Rule.Application.Tag.self,
+                from: ["--version", "0.1.0", "--sweep", "--checks", "checks.json", "json"],
+                initial: .init()
+            )
+            #expect(command.sweep)
+            #expect(command.checks == "checks.json")
+            #expect(!command.push)
+        }
+
+        @Test
         func `tag takes a version and a set, makes no tag without --push, and refuses a name that is no tag or no repository`() throws {
             let command = try Command.parse(
                 Rule.Application.Tag.self,

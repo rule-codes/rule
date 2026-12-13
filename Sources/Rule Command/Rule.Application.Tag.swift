@@ -17,6 +17,8 @@ extension Rule.Application {
         package var push: Swift.Bool
         package var closed: Swift.Bool
         package var timeout: Swift.Int?
+        package var sweep: Swift.Bool
+        package var checks: Swift.String
 
         package init(
             repositories: [Swift.String] = [],
@@ -25,7 +27,9 @@ extension Rule.Application {
             ready: Swift.String = "",
             push: Swift.Bool = false,
             closed: Swift.Bool = false,
-            timeout: Swift.Int? = nil
+            timeout: Swift.Int? = nil,
+            sweep: Swift.Bool = false,
+            checks: Swift.String = ""
         ) {
             self.repositories = repositories
             self.version = version
@@ -34,6 +38,8 @@ extension Rule.Application {
             self.push = push
             self.closed = closed
             self.timeout = timeout
+            self.sweep = sweep
+            self.checks = checks
         }
     }
 }
@@ -73,7 +79,13 @@ extension Rule.Application.Tag {
                 main keeps following main; where no manifest changed it pushes the row's commit itself. The exit \
                 status is 0 when every row may be tagged or has the tag already (with --closed: is closed; with \
                 --push: and every tag was pushed), 1 when one row may not, 2 when the command could not do its \
-                work.
+                work. With --sweep the command makes a repository's first tag by snapshot: it takes one repository, \
+                and the set is that package and every package of rule-codes it depends on, at any depth, each a \
+                row at the commit of main that its latest linux sweep built, read from census's checks \
+                (\(Swept.location), or --checks). Nothing is built: a row may be tagged when that sweep was green, \
+                its allocation check is green or excepted at that same commit, its manifests take the versions, and \
+                every row it takes may be tagged too. Without --push this is a dry run: it prints the snapshot and \
+                makes no tag.
                 """
         )
     }
@@ -108,6 +120,17 @@ extension Rule.Application.Tag {
                 name: .long(.literal("closed")),
                 help: .init(abstract: "Say which rows are closed, write the manifests, and stop: nothing is built.")
             )
+            Command::Command.Flag(
+                \.sweep,
+                name: .long(.literal("sweep")),
+                help: .init(abstract: "Snapshot one package and all it depends on at the commits the latest sweep built; nothing is built.")
+            )
+            Command::Command.Option(
+                \.checks,
+                name: .long(.literal("checks")),
+                placeholder: "file",
+                help: .init(abstract: "A local copy of census's checks, for --sweep (default: fetched from \(Swept.location)).")
+            )
             Command::Command.Option(
                 \.timeout,
                 name: .long(.literal("test-timeout")),
@@ -127,7 +150,7 @@ extension Rule.Application.Tag {
     package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
-            code = try await tag()
+            code = try await (sweep ? swept() : tag())
         } catch {
             Console.Output.error("rule codes tag: \(error)\n")
             code = 2
@@ -197,6 +220,18 @@ extension Rule.Application.Tag {
             print("no tag was made: --push makes the tags")
             return code
         }
+        try await Self.push(table, of: members, release: release, as: reference, in: fleet)
+        return code
+    }
+
+    static func push(
+        _ table: Table,
+        of members: [Rule::Rule.Composition.Member],
+        release: Release,
+        as reference: Git.Ref.Name,
+        in fleet: Swift.String
+    ) async throws(Rule::Rule.Error) {
+        let version = release.version
         let order = Rule::Rule.Composition.layers(of: members).flatMap { $0 }.map { "\($0)" }
         let tags = table.tags.sorted { (order.firstIndex(of: $0.name) ?? 0) < (order.firstIndex(of: $1.name) ?? 0) }
         var pushed = 0
@@ -210,7 +245,6 @@ extension Rule.Application.Tag {
             pushed += 1
         }
         print("\(pushed) tags \(version) were pushed")
-        return code
     }
 }
 
@@ -234,7 +268,7 @@ extension Rule.Application.Tag {
         return names
     }
 
-    private static func root(_ text: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
+    static func root(_ text: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
         try Rule.Application.Compose.make(text)
         let stated = try Rule.Application.Compose.path(text)
         do throws(File.System.Canonical.Error) {
@@ -244,7 +278,7 @@ extension Rule.Application.Tag {
         }
     }
 
-    private static func heads(
+    static func heads(
         of names: [Swift.String],
         tag: Git.Ref.Name
     ) async throws(Rule::Rule.Error) -> [(sha: Swift.String, released: Swift.Bool)] {
@@ -285,7 +319,7 @@ extension Rule.Application.Tag {
         }
     }
 
-    private static func members(
+    static func members(
         _ pins: [Pin],
         in fleet: Swift.String
     ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Member] {
