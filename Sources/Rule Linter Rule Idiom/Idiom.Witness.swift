@@ -64,6 +64,20 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "existential parameter markup visitor witness",
+                source: "struct Converter: MarkupVisitor {}\n"
+                    + "extension Converter { mutating func defaultVisit(_ markup: any Markup) -> Result { .init() } }",
+                path: "Sources/Idiom Consumer/Converter.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "existential parameter markup outside a markup visitor",
+                source: "struct Converter {}\n"
+                    + "extension Converter { mutating func defaultVisit(_ markup: any Markup) -> Result { .init() } }",
+                path: "Sources/Idiom Consumer/Converter.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "existential parameter isolation",
                 source: "func run(isolation: isolated (any Actor)? = #isolation) async {}\n"
                     + "func next(on actor: isolated any Actor) async {}",
@@ -119,7 +133,8 @@ internal let idiomExistentialParameterMessage: Swift::String =
     + "generic parameter instead. `any Error` is admitted, and so are signatures the "
     + "language or a protocol fixes: an `isolated` actor parameter, `init(from: any Decoder)` and "
     + "`encode(to: any Encoder)` of a Codable type, "
-    + "`createBuildCommands(context:target: any Target)` of a `BuildToolPlugin`, an Objective-C protocol of Apple's "
+    + "`createBuildCommands(context:target: any Target)` of a `BuildToolPlugin`, "
+    + "`defaultVisit(_: any Markup)` of a `MarkupVisitor`, an Objective-C protocol of Apple's "
     + "frameworks (`any MTLTexture`), whose value is a class reference and is not boxed, and a "
     + "key path `any WritableKeyPath<Root, V> & Sendable`: key path types do not conform to `Sendable`, "
     + "so a generic or `some` refuses a key path literal, which is inferred `Sendable` only against the existential."
@@ -213,6 +228,10 @@ extension Idiom.Witness {
                 && Self.conforms(function, to: ["BuildToolPlugin", "PackagePlugin.BuildToolPlugin", "PackagePlugin::BuildToolPlugin"], index: index)
         }
         guard list.count == 1 else { return false }
+        if let function = signature.parent, function.as(FunctionDeclSyntax.self)?.name.text == "defaultVisit" {
+            return label == "_" && ["Markup", "Markdown.Markup", "Markdown::Markup"].contains(constraint)
+                && Self.conforms(function, to: Self.markup, index: index)
+        }
         return switch signature.parent {
         case let function? where function.as(FunctionDeclSyntax.self)?.name.text == "encode":
             label == "to" && ["Encoder", "Swift.Encoder", "Swift::Encoder"].contains(constraint)
@@ -226,6 +245,12 @@ extension Idiom.Witness {
             false
         }
     }
+
+    static let markup: Set<Swift::String> = [
+        "MarkupVisitor", "Markdown.MarkupVisitor", "Markdown::MarkupVisitor",
+        "MarkupWalker", "Markdown.MarkupWalker", "Markdown::MarkupWalker",
+        "MarkupRewriter", "Markdown.MarkupRewriter", "Markdown::MarkupRewriter",
+    ]
 
     static func coding(_ requirement: Swift::String) -> Set<Swift::String> {
         [

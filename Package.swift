@@ -913,6 +913,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .target(name: "Rule"),
             .target(name: "Rule Linter Rule Manifest"),
+            .product(name: "Linter", package: "linter"),
             .product(name: "Linter Rule Scope", package: "linter-rule"),
             .product(name: "Linter Rule Test Support", package: "linter-rule"),
             .product(name: "SwiftParser", package: "swift-syntax"),

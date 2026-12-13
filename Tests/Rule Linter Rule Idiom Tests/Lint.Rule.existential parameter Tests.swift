@@ -189,3 +189,28 @@ extension `Lint.Rule Tests`.`existential parameter Tests`.`Edge Case` {
         #expect(findings.count == 2)
     }
 }
+
+extension `Lint.Rule Tests`.`existential parameter Tests`.`Edge Case` {
+    @Test
+    func `the default visit of a markup visitor is a witness`() {
+        let witness = `Lint.Rule Tests`.`existential parameter Tests`.findings(
+            """
+            struct Converter: MarkupVisitor {}
+            extension Converter {
+                mutating func defaultVisit(_ markup: any Markup) -> Result { .init() }
+            }
+            """
+        )
+        #expect(witness.isEmpty)
+        let other = `Lint.Rule Tests`.`existential parameter Tests`.findings(
+            """
+            struct Converter {}
+            extension Converter {
+                mutating func defaultVisit(_ markup: any Markup) -> Result { .init() }
+                func render(_ markup: any Markup) {}
+            }
+            """
+        )
+        #expect(other.count == 2)
+    }
+}

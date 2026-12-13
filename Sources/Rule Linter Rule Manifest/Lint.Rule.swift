@@ -1383,6 +1383,7 @@ extension Lint.Rule {
     public static let `target kind` = Lint.Rule(
         id: "target kind",
         default: .warning,
+        suppression: .next,
         controls: [
             .init(
                 id: "target kind c target not named shims",
@@ -2016,6 +2017,18 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "standard name hyphen of a document number",
+                source: "let package = Package(name: \"nist-fips-186-5\", targets: [.target(name: \"NIST FIPS 186-5\")])",
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "standard name document number without its body",
+                source: "let package = Package(name: \"nist-fips-186-5\", targets: [.target(name: \"FIPS 186-5\")])",
+                path: "Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "standard name domain body",
                 source: "let package = Package(name: \"dwarfstd-org-dwarf\", targets: [.target(name: \"Dwarfstd Dwarf\")])",
                 path: "Package.swift",
@@ -2036,7 +2049,8 @@ extension Lint.Rule {
                         "[standard name]: a standards package is named for its standard's body and number, "
                             + "`{body}-{identifier}` in lowercase words, and its primary target is the same words in "
                             + "the standard's spelling. `\(name)` has no target `\(spelled.uppercased())` in the "
-                            + "standard's spelling; name the package and its primary target for the document."
+                            + "standard's spelling; name the package and its primary target for the document. A "
+                            + "hyphen the standard writes in its own name stays in the target, as in `ISO 9613-1`."
                     )
                 ]
             }
@@ -2051,7 +2065,9 @@ private func standardNameSpelled(_ name: Swift::String) -> Swift::String {
 
 private func standardNameHasPrimary(_ graph: Manifest.Graph, named name: Swift::String) -> Swift::Bool {
     let spelled = standardNameSpelled(name)
-    return graph.targets.contains { $0.kind == .regular && $0.name.lowercased() == spelled }
+    return graph.targets.contains { target in
+        target.kind == .regular && Swift::String(target.name.lowercased().map { $0 == "-" ? " " : $0 }) == spelled
+    }
 }
 
 extension Lint.Rule {

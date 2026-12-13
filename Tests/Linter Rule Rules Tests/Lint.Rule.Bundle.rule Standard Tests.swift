@@ -217,6 +217,17 @@ extension Lint.Rule.Bundle.Test.`standard Tests` {
         #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, other) == 1)
     }
 
+    @Test func `a standard's primary target keeps the hyphen of its document number`() {
+        let hyphen = "let package = Package(name: \"nist-fips-186-5\", targets: [.target(name: \"NIST FIPS 186-5\")])"
+        #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, hyphen) == 0)
+        let part = "let package = Package(name: \"iso-9613-1\", targets: [.target(name: \"ISO 9613-1\")])"
+        #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, part) == 0)
+        let spaced = "let package = Package(name: \"iso-9613-1\", targets: [.target(name: \"ISO 9613 1\")])"
+        #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, spaced) == 0)
+        let bodiless = "let package = Package(name: \"nist-fips-186-5\", targets: [.target(name: \"FIPS 186-5\")])"
+        #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, bodiless) == 1)
+    }
+
     @Test func `a standard keeps its standard's value names`() {
         let source =
             "extension W3C.CSS { public enum TextTransform { case uppercase, lowercase }\n"
