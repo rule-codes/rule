@@ -1189,3 +1189,60 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.Unit {
         #expect(findings.count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
+    @Test
+    func `wrappedValue and projectedValue of a property wrapper are NOT flagged`() {
+        let source = """
+            @propertyWrapper
+            public struct Bound<Value> {
+                public var wrappedValue: Value
+                public var projectedValue: Bound<Value> { self }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `wrappedValue and projectedValue in an extension of a property wrapper are NOT flagged`() {
+        let source = """
+            @propertyWrapper
+            public struct Tracked<Value> {
+                var storage: Value
+            }
+            extension Tracked {
+                public var wrappedValue: Value { storage }
+                public var projectedValue: Self { self }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `wrappedValue and projectedValue outside a property wrapper are flagged`() {
+        let source = """
+            public struct Bound<Value> {
+                public var wrappedValue: Value
+                public var projectedValue: Bound<Value> { self }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.count == 2)
+    }
+
+    @Test
+    func `other compound names in a property wrapper are flagged`() {
+        let source = """
+            @propertyWrapper
+            public struct Bound<Value> {
+                public var wrappedValue: Value
+                public var readerIndex: Int { 0 }
+                public var writerIndex: Int { 0 }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.count == 2)
+    }
+}

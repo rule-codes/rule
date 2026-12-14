@@ -102,6 +102,19 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "compound identifier property wrapper members",
+                source: "@propertyWrapper public struct Box<Value> { public var wrappedValue: Value; "
+                    + "public var projectedValue: Box { self } }",
+                path: "Sources/Naming Core/Box.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier wrapper member names outside a property wrapper",
+                source: "public struct Box<Value> { public var wrappedValue: Value; public var projectedValue: Box { self } }",
+                path: "Sources/Naming Core/Box.swift",
+                expectation: .findings(2)
+            ),
+            .init(
                 id: "compound identifier boolean prefix",
                 source: "public var isEmpty: Bool { false }",
                 path: "Sources/Naming Core/BooleanPrefix.swift",
@@ -125,7 +138,7 @@ extension Lint.Rule {
 private let namingCompoundNotReported: Swift::String =
     "Not reported: a lone compound property, a witness of a protocol requirement, a function in an extension "
     + "of a `Swift` type that has the name of a standard library member, the names in "
-    + "`namingCompoundSwiftNativeIdiomCitations` in this rule's source, the `@resultBuilder` methods, boolean "
+    + "`namingCompoundSwiftNativeIdiomCitations` in this rule's source, the `@resultBuilder` methods, `wrappedValue` and `projectedValue` of a `@propertyWrapper` type, boolean "
     + "prefixes (`is`/`has`/`should`/`will`/`did`/`can`/`must`), declarations below `package` visibility, test "
     + "scaffolding, and targets the source profile declares as encoding an external standard. "
     + "Where the name must stay for a reason the rule cannot see (one overload shared across packages, a name "
@@ -248,6 +261,33 @@ private let namingCompoundProtocolWitnessMethodCitations: [Swift::String: (citat
             true
         ),
 ]
+
+private let namingCompoundPropertyWrapperMembers: Swift::Set<Swift::String> = ["wrappedValue", "projectedValue"]
+
+private func namingCompoundIsTypeDeclaration(_ node: Syntax) -> Swift::Bool {
+    node.is(StructDeclSyntax.self) || node.is(ClassDeclSyntax.self) || node.is(EnumDeclSyntax.self)
+        || node.is(ActorDeclSyntax.self) || node.is(ProtocolDeclSyntax.self)
+}
+
+private func namingCompoundIsPropertyWrapper(_ node: Syntax, named name: Swift::String?) -> Swift::Bool {
+    let declaration: (name: Swift::String, attributes: AttributeListSyntax)? =
+        if let decl = node.as(StructDeclSyntax.self) {
+            (decl.name.text, decl.attributes)
+        } else if let decl = node.as(ClassDeclSyntax.self) {
+            (decl.name.text, decl.attributes)
+        } else if let decl = node.as(EnumDeclSyntax.self) {
+            (decl.name.text, decl.attributes)
+        } else if let decl = node.as(ActorDeclSyntax.self) {
+            (decl.name.text, decl.attributes)
+        } else {
+            nil
+        }
+    guard let declaration else { return false }
+    if let name, declaration.name != name { return false }
+    return declaration.attributes.contains {
+        $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "propertyWrapper"
+    }
+}
 
 private let namingCompoundUnnamedRequirementProtocols: Swift::Set<Swift::String> = [
     "Sendable", "Equatable", "Hashable", "Comparable", "Codable", "Encodable", "Decodable", "BitwiseCopyable",
@@ -381,12 +421,34 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
             if isWitness(name, Syntax(node)) {
                 continue
             }
+            if namingCompoundPropertyWrapperMembers.contains(name), isInsidePropertyWrapper(Syntax(node)) {
+                continue
+            }
             guard let reason = family(of: name, Syntax(node)) else {
                 continue
             }
             emit(reason, at: pattern.identifier.positionAfterSkippingLeadingTrivia)
         }
         return .visitChildren
+    }
+
+    private func isInsidePropertyWrapper(_ node: Syntax) -> Swift::Bool {
+        var current = node.parent
+        while let candidate = current {
+            if let decl = candidate.as(ExtensionDeclSyntax.self) {
+                let extended = decl.extendedType.trimmedDescription
+                let name = extended.split(separator: ".").last.map(Swift::String.init) ?? extended
+                return candidate.root.tokens(viewMode: .sourceAccurate).contains { token in
+                    guard token.text == name, let parent = token.parent else { return false }
+                    return namingCompoundIsPropertyWrapper(parent, named: name)
+                }
+            }
+            if namingCompoundIsTypeDeclaration(candidate) {
+                return namingCompoundIsPropertyWrapper(candidate, named: nil)
+            }
+            current = candidate.parent
+        }
+        return false
     }
 
     private func extendsSwiftType(_ node: Syntax) -> Swift::Bool {
