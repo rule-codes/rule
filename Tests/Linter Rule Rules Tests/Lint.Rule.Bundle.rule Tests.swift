@@ -482,7 +482,7 @@ extension Lint.Rule.Bundle.Test.Unit {
         let source =
             "let package = Package(name: \"Fixture\", dependencies: ["
             + ".package(url: \"https://github.com/swiftlang/swift-syntax.git\", \"604.0.0\"..<\"605.0.0\"), "
-            + ".package(url: \"https://github.com/apple/swift-nio.git\", from: \"2.0.0\")])"
+            + ".package(url: \"https://github.com/pointfreeco/swift-dependencies.git\", from: \"1.0.0\")])"
         let parsed = Lint.Source.parsed(from: source, file: "Package.swift")
         let codes = Lint.Rule.Bundle.rule.located(in: Rule.Repository.Coordinate(name: "rule"), standing: .init(kind: "composition"))
             .first { $0.rule.id.underlying == "foreign package" }?.rule

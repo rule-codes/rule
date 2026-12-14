@@ -3,11 +3,15 @@ internal import Rule
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `foreign package` = Lint.Rule.`foreign package`(applies: true)
+    public static let `foreign package` = Lint.Rule.`foreign package`(applies: true, exceptions: Manifest.Foreign.exceptions)
 
-    public static let `foreign package outside the organization` = Lint.Rule.`foreign package`(applies: false)
+    public static let `foreign package outside the organization` = Lint.Rule.`foreign package`(applies: false, exceptions: [])
 
-    private static func `foreign package`(applies: Swift::Bool) -> Lint.Rule {
+    package static func `foreign package`(exceptions: [Manifest.Foreign.Exception]) -> Lint.Rule {
+        Lint.Rule.`foreign package`(applies: true, exceptions: exceptions)
+    }
+
+    private static func `foreign package`(applies: Swift::Bool, exceptions: [Manifest.Foreign.Exception]) -> Lint.Rule {
         Lint.Rule(
             id: "foreign package",
             default: .error,
@@ -18,7 +22,12 @@ extension Lint.Rule {
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                let visitor = ManifestForeignPackageVisitor(source: source.file, severity: severity, converter: source.converter)
+                let visitor = ManifestForeignPackageVisitor(
+                    source: source.file,
+                    severity: severity,
+                    converter: source.converter,
+                    excepted: Swift::Set(exceptions.map(\.dependency))
+                )
                 visitor.walk(source.tree)
                 return Lint.Rule.Observation(findings: visitor.matches, coverage: .measured)
             }
@@ -41,9 +50,16 @@ private let manifestForeignPackageControls: [Lint.Rule.Control] = [
     .init(
         id: "foreign package of another organization",
         source: "let package = Package(name: \"Fixture\", dependencies: ["
-            + ".package(url: \"https://github.com/apple/swift-nio.git\", from: \"2.0.0\")])",
+            + ".package(url: \"https://github.com/pointfreeco/swift-dependencies.git\", from: \"1.0.0\")])",
         path: "Package.swift",
         expectation: .findings(1)
+    ),
+    .init(
+        id: "foreign package of a temporary exception",
+        source: "let package = Package(name: \"Fixture\", dependencies: ["
+            + ".package(url: \"https://github.com/apple/swift-crypto.git\", from: \"3.0.0\")])",
+        path: "Package.swift",
+        expectation: .clean
     ),
     .init(
         id: "foreign package of the toolchain",
@@ -51,6 +67,13 @@ private let manifestForeignPackageControls: [Lint.Rule.Control] = [
             + ".package(url: \"https://github.com/swiftlang/swift-syntax.git\", \"604.0.0\"..<\"605.0.0\")])",
         path: "Package.swift",
         expectation: .clean
+    ),
+    .init(
+        id: "foreign package of the toolchain beside swift-syntax",
+        source: "let package = Package(name: \"Fixture\", dependencies: ["
+            + ".package(url: \"https://github.com/swiftlang/swift-testing\", branch: \"main\")])",
+        path: "Package.swift",
+        expectation: .findings(1)
     ),
     .init(
         id: "foreign package of a fork",
@@ -92,37 +115,39 @@ private let manifestForeignPackageControls: [Lint.Rule.Control] = [
 @usableFromInline
 internal let manifestForeignPackageMessage: Swift::String =
     "[foreign package] [PACKAGE-FOREIGN]: a package of rule-codes names only packages of rule-codes, "
-    + "`.package(url: \"https://github.com/rule-codes/<name>\", …)`, and the packages of the Swift toolchain, "
-    + "`https://github.com/swiftlang/<name>`. Every other library from outside is given again "
-    + "as a rule-codes package, and nothing in the fleet depends on a fork of rule-forks."
-
-internal let manifestForeignPackageAdmitted: Swift::Set<Swift::String> = [Rule.organization, "swiftlang"]
+    + "`.package(url: \"https://github.com/rule-codes/<name>\", …)`, and swiftlang/swift-syntax for macros. "
+    + "Every other library from outside is given again as a rule-codes package, and nothing in the fleet "
+    + "depends on a fork of rule-forks. An outside package that waits for its replacement is a temporary "
+    + "exception in `Manifest.Foreign.exceptions`, naming the issue that replaces it."
 
 internal func manifestForeignPackageOwner(_ url: Swift::String) -> Swift::String? {
-    var rest = Swift::Substring(url)
-    for scheme in ["https://", "http://", "ssh://", "git://"] where rest.hasPrefix(scheme) {
-        rest = rest.dropFirst(scheme.count)
-    }
-    if let at = rest.firstIndex(of: "@"), !rest[..<at].contains("/") {
-        rest = rest[rest.index(after: at)...]
-    }
-    guard let separator = rest.firstIndex(where: { $0 == "/" || $0 == ":" }) else { return nil }
-    let host = rest[..<separator].lowercased()
-    let owner = rest[rest.index(after: separator)...].prefix { $0 != "/" }
-    guard host == "github.com", !owner.isEmpty else { return nil }
-    return owner.lowercased()
+    Manifest.Foreign.coordinate(url).flatMap { $0.split(separator: "/").first.map(Swift::String.init) }
+}
+
+internal func manifestForeignPackageAdmits(_ url: Swift::String, excepted: Swift::Set<Swift::String>) -> Swift::Bool {
+    guard let coordinate = Manifest.Foreign.coordinate(url) else { return false }
+    return manifestForeignPackageOwner(url) == Rule.organization
+        || Manifest.Foreign.admitted.contains(coordinate)
+        || excepted.contains(coordinate)
 }
 
 internal final class ManifestForeignPackageVisitor: SyntaxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
+    let excepted: Swift::Set<Swift::String>
     var matches: [Diagnostic.Record] = []
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
+    init(
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter,
+        excepted: Swift::Set<Swift::String>
+    ) {
         self.source = source
         self.severity = severity
         self.converter = converter
+        self.excepted = excepted
         super.init(viewMode: .sourceAccurate)
     }
 
@@ -132,7 +157,7 @@ internal final class ManifestForeignPackageVisitor: SyntaxVisitor {
             let argument = node.arguments.first(where: { $0.label?.text == "url" }),
             let literal = argument.expression.as(StringLiteralExprSyntax.self),
             let url = manifestStringLiteralText(literal),
-            !(manifestForeignPackageOwner(url).map(manifestForeignPackageAdmitted.contains) ?? false)
+            !manifestForeignPackageAdmits(url, excepted: excepted)
         else { return .visitChildren }
         let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
         matches.append(
