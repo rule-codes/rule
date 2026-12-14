@@ -1,5 +1,6 @@
 internal import Lint
 internal import Package
+internal import Package_Graph_Syntax
 internal import SwiftSyntax
 
 internal let manifestUntraitedPartialDependencyStatement: Swift::String =
@@ -9,28 +10,20 @@ internal let manifestUntraitedPartialDependencyStatement: Swift::String =
 
 internal func manifestTargetSourceGate(
     _ target: Swift::String,
-    in sources: ManifestPackageSources?
-) -> Swift::Set<Swift::String>? {
-    guard let sources, let files = sources.files[target] else { return nil }
-    var gates: Swift::Set<Swift::String>?
-    for file in files {
-        switch sources.facts[file]?.gate {
-        case .gated(let identifiers)?: gates = (gates ?? identifiers).intersection(identifiers)
-        case .none?: continue
-        case .open?, nil: return nil
-        }
-    }
-    return gates
+    in sources: ManifestPackageSources?,
+    declared: Swift::Set<Swift::String>
+) -> Swift::Set<Swift::String> {
+    guard let sources, let files = sources.files[target] else { return [] }
+    return Package.Trait.Gate.traits(of: files.map { sources.facts[$0]?.gate ?? .open }, declared: declared)
 }
 
 internal func manifestUntraitedPartialDependencyFindings(
     _ graph: Manifest.Graph,
-    gate: (Swift::String) -> Swift::Set<Swift::String>?
+    gate: (Swift::String) -> Swift::Set<Swift::String>
 ) -> [(position: AbsolutePosition, message: Swift::String)] {
     guard let primary = graph.primaryTarget else { return [] }
     let closure = graph.closure(of: primary.name)
     let reached = graph.packages(reachedBy: closure)
-    let declaredTraits = Swift::Set(graph.traits)
     var findings: [(position: AbsolutePosition, message: Swift::String)] = []
     var traitUsers: [Swift::String: [Swift::String]] = [:]
     var peerUsers: [Swift::String: [Swift::String]] = [:]
@@ -49,7 +42,7 @@ internal func manifestUntraitedPartialDependencyFindings(
             foreign.append((package, product, edge))
         }
         guard !foreign.isEmpty else { continue }
-        let sourceGate = gate(target.name)?.intersection(declaredTraits) ?? []
+        let sourceGate = gate(target.name)
         var reported: Swift::Set<Swift::String> = []
         for use in foreign where !use.edge.gated && sourceGate.isEmpty && reported.insert(use.package).inserted {
             findings.append(

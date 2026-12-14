@@ -2,6 +2,7 @@ internal import File_System
 public import Lint
 internal import Linter_Rule_Scope
 internal import Package
+internal import Package_Graph_Syntax
 internal import Rule
 internal import Rule_Repository_Policy
 internal import SwiftParser
@@ -130,7 +131,7 @@ extension Lint.Rule {
             let findings = manifestUntraitedPartialDependencyFindings(
                 graph,
                 gate: { target in
-                    manifestTargetSourceGate(target, in: sources)
+                    manifestTargetSourceGate(target, in: sources, declared: Swift::Set(graph.traits))
                 }
             ).map { finding in
                 let location = source.converter.location(for: finding.position)
@@ -1664,16 +1665,12 @@ internal func manifestTargetTraitGate(
 ) -> Swift::Set<Swift::String> {
     let directory: File.Directory
     do { directory = try File.Directory(validating: checkout + "/" + target.directory) } catch { return [] }
-    var gates: Swift::Set<Swift::String>?
+    var gates: [Package.Trait.Gate] = []
     for path in Lint.Scope.File.sources(under: directory) {
         guard let text = Lint.Scope.File.text(at: Swift::String(path.map { $0 == "\\" ? "/" : $0 })) else { return [] }
-        switch Manifest.Facts.Gate(statements: Parser.parse(source: text).statements) {
-        case .gated(let identifiers): gates = (gates ?? identifiers).intersection(identifiers)
-        case .none: continue
-        case .open: return []
-        }
+        gates.append(Package.Trait.Gate(source: text))
     }
-    return (gates ?? []).intersection(graph.traits)
+    return Package.Trait.Gate.traits(of: gates, declared: Swift::Set(graph.traits))
 }
 
 internal func manifestUnnamedProductTraitFindings(

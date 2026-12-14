@@ -89,6 +89,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/kernel", branch: "main"),
         .package(url: "https://github.com/rule-codes/package-manager", branch: "main"),
         .package(url: "https://github.com/rule-codes/package", branch: "main"),
+        .package(url: "https://github.com/rule-codes/package-graph", branch: "main", traits: ["SwiftSyntax"]),
         .package(url: "https://github.com/rule-codes/path", branch: "main"),
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
         .package(url: "https://github.com/rule-codes/thread", branch: "main"),
@@ -716,6 +717,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Package Manager Model", package: "package-manager"),
+            .product(name: "Package Graph Syntax", package: "package-graph"),
             .product(name: "Byte", package: "byte"),
         ]
     ),

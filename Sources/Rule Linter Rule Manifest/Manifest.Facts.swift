@@ -1,10 +1,11 @@
+package import Package_Graph_Syntax
 package import SwiftSyntax
 
 extension Manifest {
     package struct Facts: Sendable {
         package let empty: Swift::Bool
         package let declarations: [Declaration]
-        package let gate: Gate
+        package let gate: Package.Trait.Gate
     }
 }
 
@@ -14,6 +15,6 @@ extension Manifest.Facts {
         walker.statements(tree.statements, scope: .init())
         self.empty = walker.empty
         self.declarations = walker.declarations
-        self.gate = Gate(statements: tree.statements)
+        self.gate = Package.Trait.Gate(statements: tree.statements)
     }
 }
