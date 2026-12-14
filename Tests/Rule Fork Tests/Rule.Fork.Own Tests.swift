@@ -85,4 +85,13 @@ import Testing
         #expect(line.contains("\"upstreamDeclarations\":2"))
         #expect(line.contains("\"upstreamLines\":2"))
     }
+
+    @Test func `the lint's measure line counts the fork's own declarations and lines`() {
+        let own = Own(files: [(path: "Sources/Clocks/Clock.swift", text: Self.fork)])
+        #expect(
+            own.measure(of: "rule-forks/x@abc")
+                == "rule codes lint: rule-forks/x@abc: measure: the fork's own code is 1 declaration in 5 lines "
+                + "that are not a typealias, a re-export or a one-call forwarder"
+        )
+    }
 }

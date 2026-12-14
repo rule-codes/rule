@@ -29,6 +29,12 @@ extension Rule.Fork.Own {
     }
 
     package var lines: Swift.Int { declarations.reduce(0) { $0 + $1.lines } }
+
+    package func measure(of subject: Swift.String) -> Swift.String {
+        "rule codes lint: \(subject): measure: the fork's own code is \(declarations.count) "
+            + "\(declarations.count == 1 ? "declaration" : "declarations") in \(lines) \(lines == 1 ? "line" : "lines") "
+            + "that are not a typealias, a re-export or a one-call forwarder"
+    }
 }
 
 extension Rule.Fork.Own {

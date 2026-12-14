@@ -7,6 +7,7 @@ import Git
 import JSON
 import Process
 package import Rule
+import Rule_Fork
 import Rule_Repository_Policy
 import Rule_Source
 import Rule_Source_Policy
@@ -69,7 +70,10 @@ extension Rule.Application.Lint {
                 inventory states it; the inventory is fetched from rule.codes, or read from --inventory. A \
                 repository the inventory does not hold, such as a private product, is linted as not public, \
                 under the class --class gives; without --class, under the rule bundle. Its class comes from the \
-                signed-in tool census_placement.
+                signed-in tool census_placement. \
+                In a fork, a line before the outcome measures the fork's own code: its declarations under \
+                `Sources` that are not a typealias, a re-export or a one-call forwarder, and their lines, as \
+                `rule codes fork own` counts them. It is a measure, not a finding, and changes no exit status.
                 """
         )
     }
@@ -324,7 +328,7 @@ extension Rule.Application.Lint {
             status: Rule::Rule.Source.Report.Status(parsed, expected: parsed.commitment),
             errors: Self.errors(in: parsed, root: "\(root)", only: only) || !overruns.isEmpty
         )
-        lines += Self.lines(
+        var outcome = Self.lines(
             parsed,
             root: "\(root)",
             only: only,
@@ -333,8 +337,21 @@ extension Rule.Application.Lint {
                 + (changed ? ", changed files" : ""),
             exitCode: code
         )
+        if standing.fork {
+            outcome.insert(Self.own(of: "\(root)", subject: "\(repository)@\(revision.prefix(12))"), at: outcome.indices.last ?? outcome.endIndex)
+        }
+        lines += outcome
         for line in lines { print(line) }
         return code
+    }
+
+    static func own(of root: Swift.String, subject: Swift.String) -> Swift.String {
+        do throws(Rule::Rule.Error) {
+            let own = Rule::Rule.Fork.Own(files: try Rule.Application.Fork.Own.sources(of: root))
+            return own.measure(of: subject)
+        } catch {
+            return "rule codes lint: \(subject): measure: the fork's own code was not measured: \(error)"
+        }
     }
 
     static func changed(_ entries: [Swift.String], among paths: [Swift.String]) -> [Swift.String] {
