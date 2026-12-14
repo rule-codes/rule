@@ -299,6 +299,12 @@ extension `Lint.Rule Tests`.`compound type name Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 
+    @Test(arguments: ["public enum CommonMark {}", "extension Apple { public enum DocC {} }"])
+    func `brand tokens CommonMark and DocC are NOT flagged`(source: Swift::String) {
+        let findings = `Lint.Rule Tests`.`compound type name Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
     @Test
     func `brand token OpenAI is NOT flagged`() {
         let source = "public enum OpenAI {}"

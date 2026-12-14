@@ -38,6 +38,12 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.Unit {
         #expect(findings.first?.message.contains("RuleArchitectureCLI") == true)
     }
 
+    @Test(arguments: ["Sources/CommonMark/CommonMark.Parser.swift", "Sources/Apple DocC/Apple.DocC.swift"])
+    func `a directory named with a brand token is not flagged`(file: Swift::String) {
+        let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(in: "enum Probe {}", file: file)
+        #expect(findings.isEmpty)
+    }
+
     @Test
     func `concatenated directory under Tests is flagged`() {
         let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
