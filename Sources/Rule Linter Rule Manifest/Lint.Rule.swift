@@ -1229,89 +1229,96 @@ internal func manifestLicenseNormalized(_ text: Swift::String) -> Swift::String 
 package let manifestLicenseCanonical: Swift::String = manifestLicenseNormalized(agpl)
 
 extension Lint.Rule {
-    public static let `canonical settings tail` = Lint.Rule(
-        id: "canonical settings tail",
-        default: .warning,
-        controls: [
-            .init(
-                id: "canonical settings tail canonical",
-                source: "let package = Package(name: \"Fixture\")\n\n" + manifestCanonicalSettingsTail,
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "canonical settings tail missing",
-                source: "let package = Package(name: \"Fixture\")\n",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "canonical settings tail drifted",
-                source: "let package = Package(name: \"Fixture\")\n\n"
-                    + "for target in package.targets {\n"
-                    + "    target.swiftSettings = [.strictMemorySafety()]\n"
-                    + "}\n",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-        ],
-        observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
-                return Lint.Rule.Observation(
-                    findings: [],
-                    coverage: .measured,
-                    applicability: .inapplicable
-                )
-            }
-            let text = source.tree.description
-            let tail = text.range(of: manifestCanonicalSettingsTailHead).map { Swift::String(text[$0.lowerBound...]) }
-            guard manifestCanonicalSettingsTailNormalized(tail) != manifestCanonicalSettingsTailNormalized(manifestCanonicalSettingsTail)
-            else {
-                return Lint.Rule.Observation(findings: [], coverage: .measured)
-            }
-            let line =
-                text.range(of: manifestCanonicalSettingsTailHead)
-                .map { text[..<$0.lowerBound].count(where: { $0 == "\n" }) + 1 } ?? 1
-            let reason =
-                tail == nil
-                ? "the manifest must end with the canonical settings tail"
-                : "the settings tail differs from the canonical shape"
-            return Lint.Rule.Observation(
-                findings: [
-                    Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.file.name.id,
-                            filePath: source.file.name.path,
-                            line: Text.Line.Number(UInt(line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(1)))
-                        ),
-                        severity: severity,
-                        identifier: "canonical settings tail",
-                        message: "[canonical settings tail] [PACKAGE-SETTINGS-TAIL]: \(reason); "
-                            + "this rule's repair rewrites it to the canonical shape."
-                    )
+    public static let `canonical settings tail` = `canonical settings tail`(fork: false)
+
+    public static let `canonical settings tail in fork` = `canonical settings tail`(fork: true)
+
+    internal static func `canonical settings tail`(fork: Swift::Bool) -> Lint.Rule {
+        Lint.Rule(
+            id: "canonical settings tail",
+            default: .warning,
+            controls: fork
+                ? manifestCanonicalSettingsTailForkControls
+                : [
+                    .init(
+                        id: "canonical settings tail canonical",
+                        source: "let package = Package(name: \"Fixture\")\n\n" + manifestCanonicalSettingsTail,
+                        path: "Package.swift",
+                        expectation: .clean
+                    ),
+                    .init(
+                        id: "canonical settings tail missing",
+                        source: "let package = Package(name: \"Fixture\")\n",
+                        path: "Package.swift",
+                        expectation: .findings(1)
+                    ),
+                    .init(
+                        id: "canonical settings tail drifted",
+                        source: "let package = Package(name: \"Fixture\")\n\n"
+                            + "for target in package.targets {\n"
+                            + "    target.swiftSettings = [.strictMemorySafety()]\n"
+                            + "}\n",
+                        path: "Package.swift",
+                        expectation: .findings(1)
+                    ),
                 ],
-                coverage: .measured
-            )
-        },
-        repair: { source in
-            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
-            let text = source.tree.description
-            let tail = text.range(of: manifestCanonicalSettingsTailHead).map { Swift::String(text[$0.lowerBound...]) }
-            return
-                if manifestCanonicalSettingsTailNormalized(tail)
-                == manifestCanonicalSettingsTailNormalized(manifestCanonicalSettingsTail)
-            {
-                .unchanged
-            } else if let tail, let dropped = manifestCanonicalSettingsTailDropped(tail) {
-                .refused(.ambiguousRepair("the tail holds \(dropped), which the canonical tail drops; it can change what the package's code is"))
-            } else if let contents = manifestCanonicalSettingsTailRewrite(text) {
-                .edits([.rewrite(path: source.path, contents: contents)])
-            } else {
-                .refused(.ambiguousRepair("code follows the settings loop, or the loop is unbalanced"))
+            observe: { source, severity in
+                guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
+                    return Lint.Rule.Observation(
+                        findings: [],
+                        coverage: .measured,
+                        applicability: .inapplicable
+                    )
+                }
+                let text = source.tree.description
+                let tail = text.range(of: manifestCanonicalSettingsTailHead).map { Swift::String(text[$0.lowerBound...]) }
+                guard !manifestCanonicalSettingsTailHolds(tail, fork: fork) else {
+                    return Lint.Rule.Observation(findings: [], coverage: .measured)
+                }
+                let line =
+                    text.range(of: manifestCanonicalSettingsTailHead)
+                    .map { text[..<$0.lowerBound].count(where: { $0 == "\n" }) + 1 } ?? 1
+                let reason =
+                    tail == nil
+                    ? "the manifest must end with the canonical settings tail"
+                    : "the settings tail differs from the canonical shape"
+                return Lint.Rule.Observation(
+                    findings: [
+                        Diagnostic.Record(
+                            location: Source.Location(
+                                fileID: source.file.name.id,
+                                filePath: source.file.name.path,
+                                line: Text.Line.Number(UInt(line)),
+                                column: Text.Line.Column(_unchecked: Cardinal(UInt(1)))
+                            ),
+                            severity: severity,
+                            identifier: "canonical settings tail",
+                            message: "[canonical settings tail] [PACKAGE-SETTINGS-TAIL]: \(reason); "
+                                + "this rule's repair rewrites it to the canonical shape."
+                        )
+                    ],
+                    coverage: .measured
+                )
+            },
+            repair: { source in
+                guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
+                let text = source.tree.description
+                let tail = text.range(of: manifestCanonicalSettingsTailHead).map { Swift::String(text[$0.lowerBound...]) }
+                let own = fork ? tail.flatMap { manifestSettingsLoops($0)?.own } : tail
+                return
+                    if manifestCanonicalSettingsTailHolds(tail, fork: fork)
+                {
+                    .unchanged
+                } else if let own, let dropped = manifestCanonicalSettingsTailDropped(own) {
+                    .refused(.ambiguousRepair("the tail holds \(dropped), which the canonical tail drops; it can change what the package's code is"))
+                } else if let contents = fork ? manifestCanonicalSettingsTailForkRewrite(text) : manifestCanonicalSettingsTailRewrite(text) {
+                    .edits([.rewrite(path: source.path, contents: contents)])
+                } else {
+                    .refused(.ambiguousRepair("code follows the settings loop, or the loop is unbalanced"))
+                }
             }
-        }
-    )
+        )
+    }
 }
 
 @usableFromInline

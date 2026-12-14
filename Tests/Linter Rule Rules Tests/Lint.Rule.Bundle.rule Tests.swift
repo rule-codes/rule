@@ -6,6 +6,7 @@ import SwiftParser
 import Testing
 
 @testable import Linter_Rule_Rules
+@testable import Rule_Linter_Rule_Manifest
 
 private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "append loop without reserve",
@@ -490,5 +491,49 @@ extension Lint.Rule.Bundle.Test.Unit {
         #expect(codes?.observe(parsed, .error).findings.count == 1)
         #expect(fork?.observe(parsed, .error).findings.isEmpty == true)
         #expect(unknown?.observe(parsed, .error).findings.isEmpty == true)
+    }
+}
+
+extension Lint.Rule.Bundle.Test.Unit {
+    @Test
+    func `a fork does not apply the rules its upstream's surface breaks`() {
+        let fork = Lint.Rule.Bundle.rule.located(in: nil, standing: .init(kind: "fork"))
+        let composition = Lint.Rule.Bundle.rule.located(in: nil, standing: .init(kind: "composition"))
+        for id in Lint.Rule.Bundle.surface {
+            let inFork = fork.first { $0.rule.id == id }?.rule
+            let outside = composition.first { $0.rule.id == id }?.rule
+            #expect(inFork?.controls.allSatisfy { $0.applicability == .inapplicable } == true, "\(id.underlying)")
+            #expect(outside?.controls.contains { $0.id.underlying.hasSuffix(" in a fork") } == false, "\(id.underlying)")
+        }
+    }
+
+    @Test
+    func `a fork keeps the upstream's type names and its own code keeps every other rule`() {
+        let parsed = Lint.Source.parsed(
+            from: "public struct TestScheduler {}\n",
+            file: "Sources/CombineSchedulers/TestScheduler.swift"
+        )
+        let fork = Lint.Rule.Bundle.Test.located("compound type name", standing: .init(kind: "fork"))
+        let composition = Lint.Rule.Bundle.Test.located("compound type name", standing: .init(kind: "composition"))
+        #expect(fork?.observe(parsed, .error).findings.isEmpty == true)
+        #expect(composition?.observe(parsed, .error).findings.isEmpty == false)
+        let kept = Lint.Rule.Bundle.rule.located(in: nil, standing: .init(kind: "fork"))
+            .filter { !Lint.Rule.Bundle.surface.contains($0.rule.id) }
+        #expect(kept.contains { $0.rule.id.underlying == "untyped throws" })
+        #expect(kept.contains { $0.rule.id.underlying == "minimal type body" })
+    }
+
+    @Test
+    func `a fork reads its upstream's test settings loop beside the fleet's`() {
+        let source =
+            "let package = Package(name: \"Fixture\")\n\n" + manifestCanonicalSettingsTailFork + "\n"
+            + "for target in package.targets where target.type == .test {\n"
+            + "    target.swiftSettings = (target.swiftSettings ?? []) + [.enableUpcomingFeature(\"ExistentialAny\")]\n"
+            + "}\n"
+        let parsed = Lint.Source.parsed(from: source, file: "Package.swift")
+        let fork = Lint.Rule.Bundle.Test.located("canonical settings tail", standing: .init(kind: "fork"))
+        let composition = Lint.Rule.Bundle.Test.located("canonical settings tail", standing: .init(kind: "composition"))
+        #expect(fork?.observe(parsed, .warning).findings.isEmpty == true)
+        #expect(composition?.observe(parsed, .warning).findings.count == 1)
     }
 }

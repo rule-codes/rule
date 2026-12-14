@@ -24,6 +24,11 @@ extension Lint.Rule.Configuration {
         return Self(rule: replaced, mode: mode, severity: severity)
     }
 
+    internal var inFork: Self {
+        guard Lint.Rule.Bundle.surface.contains(rule.id) else { return self }
+        return Self(rule: rule.inapplicable(where: "in a fork"), mode: mode, severity: severity)
+    }
+
     internal var outsideStandards: Self {
         guard rule.id == Lint.Rule.`standard name`.id else { return self }
         return Self(rule: rule.inapplicable(where: "outside standards packages"), mode: mode, severity: severity)

@@ -38,11 +38,14 @@ extension Array where Element == Lint.Rule.Configuration {
             located[Lint.Rule.`package policy revision 1`.id] = .`package policy revision 1 in fork`
             located[Lint.Rule.`xctest import`.id] = .`xctest import in fork`
             located[Lint.Rule.`default trait`.id] = .`default trait`(upstream: standing.defaults)
+            located[Lint.Rule.`canonical settings tail`.id] = .`canonical settings tail in fork`
         }
         let claimed: Swift.Set<Lint.Rule.ID> = [Lint.Rule.`path name grammar`.id]
         let standard = standing.kind == Rule.Kind.standard.name
         return map { configuration in
             standard ? configuration.ofStandard : configuration.outsideStandards
+        }.map { configuration in
+            standing.fork ? configuration.inFork : configuration
         }.map { configuration in
             if let repository, claimed.contains(configuration.rule.id) {
                 return Lint.Rule.Configuration(

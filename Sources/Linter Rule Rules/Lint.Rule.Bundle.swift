@@ -243,6 +243,31 @@ extension Lint.Rule.Bundle {
         Lint.Rule.`int public parameter`.id,
     ]
 
+    public static let surface: Swift::Set<Lint.Rule.ID> = [
+        Lint.Rule.`associated type shadows namespace`.id,
+        Lint.Rule.`compound identifier`.id,
+        Lint.Rule.`compound type name`.id,
+        Lint.Rule.`exported import`.id,
+        Lint.Rule.`exported target`.id,
+        Lint.Rule.`fleet word`.id,
+        Lint.Rule.`hoisted name underscore`.id,
+        Lint.Rule.`manifest naming grammar`.id,
+        Lint.Rule.`namespace adoption typealias`.id,
+        Lint.Rule.`nested tag`.id,
+        Lint.Rule.`no primary target`.id,
+        Lint.Rule.`path name grammar`.id,
+        Lint.Rule.`product name`.id,
+        Lint.Rule.`property named flags`.id,
+        Lint.Rule.`redundant prefix`.id,
+        Lint.Rule.`repository name`.id,
+        Lint.Rule.`single type namespace`.id,
+        Lint.Rule.`tag suffix`.id,
+        Lint.Rule.`test target naming`.id,
+        Lint.Rule.`type name capital`.id,
+        Lint.Rule.`unification typealias`.id,
+        Lint.Rule.`variable named impl`.id,
+    ]
+
     public static let compound: Swift::Set<Lint.Rule.ID> = [
         Lint.Rule.`compound identifier`.id,
         Lint.Rule.`compound type name`.id,
