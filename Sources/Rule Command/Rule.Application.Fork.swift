@@ -15,7 +15,6 @@ extension Rule.Application {
         case oracle(Oracle)
         case own(Own)
         case surface(Surface)
-        case tags(Tags)
     }
 }
 
@@ -51,12 +50,6 @@ extension Rule.Application.Fork {
                     initial: { .init() },
                     map: Self.surface
                 )
-                Command::Command.Subcommand.Case(
-                    "tags",
-                    help: .init(abstract: "Print each tag of a fork whose commit is in its upstream's history."),
-                    initial: { .init() },
-                    map: Self.tags
-                )
             }
         }
     }
@@ -78,10 +71,6 @@ extension Rule.Application.Fork {
         case .surface(var command):
             try await command.run()
             self = .surface(command)
-
-        case .tags(var command):
-            try await command.run()
-            self = .tags(command)
         }
     }
 }
