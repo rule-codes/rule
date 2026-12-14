@@ -49,6 +49,46 @@ extension `Lint.Rule Tests` {
         }
 
         @Test
+        func `a later function's own path parameter passes`() {
+            let findings = Lint.Rule.`route as text`.findings(
+                """
+                import HTTP
+                func handle(_ request: HTTP.Request) async -> HTTP.Response {
+                    let path = request.target.path
+                    if path == "/" { return home() }
+                    return missing()
+                }
+                func load(_ path: Swift.String) -> [Swift.Substring] {
+                    path.split(separator: "/")
+                }
+                func asset(named name: Swift.String) -> Swift.Bool {
+                    let path = name
+                    return path.hasSuffix(".css")
+                }
+                """,
+                at: "Sources/Delivery Server/Server.swift"
+            )
+            #expect(findings.count == 1)
+        }
+
+        @Test
+        func `a check that a return address is relative passes`() {
+            let findings = Lint.Rule.`route as text`.findings(
+                """
+                import HTTP
+                func back(_ request: HTTP.Request) -> Swift.String {
+                    guard let reference = request.target.reference,
+                        reference.hasPrefix("/"), !reference.hasPrefix("//")
+                    else { return Route.home.address }
+                    return reference
+                }
+                """,
+                at: "Sources/Identity Server/Back.swift"
+            )
+            #expect(findings.isEmpty)
+        }
+
+        @Test
         func `a handler that routes through an http-router router passes`() {
             let findings = Lint.Rule.`route as text`.findings(
                 """

@@ -84,9 +84,38 @@ extension Lint.Rule {
 private final class RouteAsTextVisitor: SyntaxVisitor {
     var found: [(position: AbsolutePosition, text: Swift::String)] = []
     var bound: Swift::Set<Swift::String> = []
+    var scopes: [Swift::Set<Swift::String>] = []
     var constants: Swift::Set<Swift::String> = []
 
     static let comparisons: Swift::Set<Swift::String> = ["hasPrefix", "hasSuffix", "contains"]
+
+    static let relative: Swift::Set<Swift::String> = ["/", "//"]
+
+    private func enter(_ parameters: FunctionParameterListSyntax?) -> SyntaxVisitorContinueKind {
+        scopes.append(bound)
+        for parameter in parameters ?? [] { bound.remove((parameter.secondName ?? parameter.firstName).text) }
+        return .visitChildren
+    }
+
+    private func leave() { bound = scopes.popLast() ?? [] }
+
+    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+        enter(node.signature.parameterClause.parameters)
+    }
+    override func visitPost(_ node: FunctionDeclSyntax) { leave() }
+
+    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
+        enter(node.signature.parameterClause.parameters)
+    }
+    override func visitPost(_ node: InitializerDeclSyntax) { leave() }
+
+    override func visit(_ node: SubscriptDeclSyntax) -> SyntaxVisitorContinueKind {
+        enter(node.parameterClause.parameters)
+    }
+    override func visitPost(_ node: SubscriptDeclSyntax) { leave() }
+
+    override func visit(_ node: AccessorDeclSyntax) -> SyntaxVisitorContinueKind { enter(nil) }
+    override func visitPost(_ node: AccessorDeclSyntax) { leave() }
 
     override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
         guard let name = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
@@ -129,7 +158,9 @@ private final class RouteAsTextVisitor: SyntaxVisitor {
         else { return .visitChildren }
         let name = member.declName.baseName.text
         let literal = node.arguments.first?.expression.as(StringLiteralExprSyntax.self)
-        if Self.comparisons.contains(name), literal != nil, node.arguments.count == 1 {
+        if Self.comparisons.contains(name), let literal, node.arguments.count == 1,
+            !(name == "hasPrefix" && Self.relative.contains(ProductMarkupVisitor.plain(literal)))
+        {
             found.append((node.positionAfterSkippingLeadingTrivia, "`\(name)` with a literal"))
         } else if name == "split", node.arguments.first?.label?.text == "separator",
             literal.map(ProductMarkupVisitor.plain) == "/"
