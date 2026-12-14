@@ -1470,3 +1470,117 @@ private func xcodeProjects(under root: Swift::String, relative: Swift::String) -
     }
     return projects
 }
+
+extension Lint.Rule {
+    public static let `shell store` = Lint.Rule(
+        id: "shell store",
+        default: .warning,
+        controls: [
+            .init(
+                id: "shell store app leaf",
+                source: #"""
+                    let package = Package(name: "census-app", dependencies: [.package(name: "census", path: "..")], targets: [
+                        .target(name: "Census App", dependencies: [
+                            .product(name: "Census Store", package: "census"), .product(name: "Census", package: "census"),
+                        ]),
+                        .target(name: "Census SwiftUI", dependencies: [.product(name: "Census Store", package: "census")]),
+                        .testTarget(name: "Census App Tests", dependencies: [.product(name: "Census Store", package: "census")]),
+                    ])
+                    """#,
+                path: "census-app/Package.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "shell store server leaf and command line leaf",
+                source: #"""
+                    let package = Package(name: "census-server", dependencies: [.package(name: "census", path: "..")], targets: [
+                        .target(name: "Census Server", dependencies: [.product(name: "Census Store", package: "census")]),
+                        .executableTarget(name: "census-server", dependencies: [.product(name: "Board Store", package: "board")]),
+                    ])
+                    """#,
+                path: "census-server/Package.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "shell store command and mcp in the root",
+                source: #"""
+                    let package = Package(name: "census", targets: [
+                        .target(name: "Census Command", dependencies: [.target(name: "Census Store")]),
+                        .target(name: "Census MCP", dependencies: ["Census Store", "Census"]),
+                        .target(name: "Census Store", dependencies: [.target(name: "Census SQL")]),
+                        .target(name: "Census Test Support", dependencies: [.target(name: "Census Store")]),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "shell store shells over the contracts",
+                source: #"""
+                    let package = Package(name: "census-cli", dependencies: [.package(name: "census", path: "..")], targets: [
+                        .target(name: "Census CLI", dependencies: [
+                            .product(name: "Census", package: "census"), .product(name: "Census Remote", package: "census"),
+                            .product(name: "Census Command", package: "census"),
+                        ]),
+                        .testTarget(name: "Census CLI Tests", dependencies: [.product(name: "Census Store", package: "census")]),
+                    ])
+                    """#,
+                path: "census-cli/Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "shell store the film leaf and the root's use case",
+                source: #"""
+                    let package = Package(name: "census", targets: [
+                        .target(name: "Census Survey", dependencies: [.target(name: "Census Store")]),
+                        .target(name: "Census Store", dependencies: [.target(name: "Census SQL")]),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: { source, severity in
+            Lint.Seam.Manifest.observation(of: source, severity: severity, identifier: "shell store") { manifest in
+                Lint.Rule.shellStoreFindings(manifest)
+            }
+        }
+    )
+}
+
+extension Lint.Rule {
+    internal static func shellStoreFindings(_ manifest: Lint.Seam.Manifest) -> [Lint.Seam.Manifest.Finding] {
+        let leaf = shellLeaf(manifest)
+        var findings: [Lint.Seam.Manifest.Finding] = []
+        for target in Lint.Seam.Manifest.targets(of: manifest).sorted() where !shellSpared(target) {
+            guard leaf || shellRoles.contains(where: { shell(target, is: $0) }) else { continue }
+            for dependency in manifest.dependencies[target] ?? [] where shell(dependency.name, is: "Store") {
+                let message: Swift::String =
+                    "[shell store]: an app, a command line, an MCP server and the server are shells over the "
+                    + "product root: each calls the client contracts or the use cases, and never imports a `Store` "
+                    + "target. `\(target)` depends on `\(dependency.name)`; call a client contract or a use case "
+                    + "instead, and let the use case hold the store."
+                findings.append(.init(node: dependency.node, message: message))
+            }
+        }
+        return findings
+    }
+
+    internal static let shellRoles: [Swift::String] = ["App", "Command", "MCP", "Server"]
+
+    internal static let shellLeaves: Swift::Set<Swift::String> = ["app", "server", "cli"]
+
+    internal static func shell(_ target: Swift::String, is role: Swift::String) -> Swift::Bool {
+        target == role || target.hasSuffix(" " + role)
+    }
+
+    internal static func shellSpared(_ target: Swift::String) -> Swift::Bool {
+        shell(target, is: "Test Support") || shell(target, is: "Store")
+    }
+
+    internal static func shellLeaf(_ manifest: Lint.Seam.Manifest) -> Swift::Bool {
+        guard Lint.Seam.Role.isLeaf(manifest), let name = manifest.name else { return false }
+        let last = name.split(whereSeparator: { $0 == "-" || $0 == "." || $0 == "_" }).last.map { $0.lowercased() }
+        return last.map(shellLeaves.contains) ?? false
+    }
+}

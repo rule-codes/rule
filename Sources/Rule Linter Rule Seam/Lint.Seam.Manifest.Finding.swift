@@ -7,6 +7,11 @@ extension Lint.Seam.Manifest {
     package struct Finding: Sendable {
         package let node: Syntax
         package let message: Swift::String
+
+        package init(node: Syntax, message: Swift::String) {
+            self.node = node
+            self.message = message
+        }
     }
 }
 

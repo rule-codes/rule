@@ -35,6 +35,8 @@ extension Lint.Rule.Bundle {
             .enable(.`capital type name`),
             .enable(.`ui test target`),
             .enable(.`contract shadow`),
+            .enable(.`contract route`),
+            .enable(.`shell store`),
             .enable(.`string catalog`),
             .enable(.`preconcurrency import`),
             .enable(.`xcode package reference`),

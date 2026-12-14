@@ -28,6 +28,8 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "concurrent requirement",
     "capital type name",
     "dependencies import",
+    "contract route",
+    "shell store",
     "toolbar condition",
     "toolbar item style",
     "toolbar symbol",
