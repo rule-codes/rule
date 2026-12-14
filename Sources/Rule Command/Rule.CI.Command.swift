@@ -123,6 +123,13 @@ extension Rule.CI.Command {
             refuse("package validate could not evaluate symbolic links: \(error)")
         }
 
+        let row: Rule.Inventory.Row?
+        do throws(Rule.Error) {
+            row = try await Rule.Inventory.obtain(value("--inventory", in: arguments))["\(repository)"]
+        } catch {
+            refuse("package validate could not read rule.codes' inventory: \(error)")
+        }
+
         do throws(Rule.CI.Validation.Defect) {
             let tracked = try Rule.CI.Validation.Index.paths(in: root)
             for path in Rule.Repository.Policy.Tooling.findings(in: tracked) {
@@ -132,15 +139,12 @@ extension Rule.CI.Command {
             for path in Rule.Repository.Policy.Prose.findings(in: tracked, repository: repository) {
                 print("\(repository)\tPROSE-001\t\(Rule.Repository.Policy.Prose.message(path))")
             }
+            let kind = row?.kind ?? value("--class", in: arguments)
+            for path in Rule.Repository.Policy.Tracked.findings(in: tracked, class: kind) {
+                print("\(repository)\tFILE-KIND-001\t\(Rule.Repository.Policy.Tracked.message(path, class: kind))")
+            }
         } catch {
             refuse("package validate could not read the tracked paths: \(error)")
-        }
-
-        let row: Rule.Inventory.Row?
-        do throws(Rule.Error) {
-            row = try await Rule.Inventory.obtain(value("--inventory", in: arguments))["\(repository)"]
-        } catch {
-            refuse("package validate could not read rule.codes' inventory: \(error)")
         }
         if readmeFindings(repository: repository, root: root, family: row?.readme) { refused = true }
 
