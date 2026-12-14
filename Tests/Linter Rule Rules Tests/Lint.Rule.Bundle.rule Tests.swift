@@ -67,6 +67,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "module selector spelling",
     "ascii identifier",
     "exported import",
+    "exported target",
     "comment in source",
     "empty source file",
     "unsafe pointer in public signature",

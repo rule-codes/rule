@@ -99,6 +99,7 @@ extension Lint.Rule.Bundle {
             .enable(.`type name capital`),
             .enable(.`ascii identifier`),
             .enable(.`exported import`),
+            .enable(.`exported target`),
             .enable(.`comment in source`),
             .enable(.`empty source file`),
             .enable(.`unsafe pointer in public signature`),
