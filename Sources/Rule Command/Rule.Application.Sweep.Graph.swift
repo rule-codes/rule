@@ -75,7 +75,7 @@ extension Rule.Application.Sweep.Graph {
 
     static func nodes(
         fleet: Swift.String,
-        heads: [Swift.String: Swift.String],
+        heads: [Swift.String: Rule.Application.Sweep.Head],
         inventory: Rule::Rule.Inventory
     ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Plan.Node] {
         var names: [Swift.String] = []
@@ -87,7 +87,7 @@ extension Rule.Application.Sweep.Graph {
             do throws(Rule::Rule.Error) {
                 return .success(
                     try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-                        try Self.node(name, in: fleet, sha: heads[name] ?? "", row: inventory["\(Rule.organization)/\(name)"])
+                        try Self.node(name, in: fleet, sha: heads[name]?.sha ?? "", row: inventory["\(heads[name]?.owner ?? Rule.organization)/\(name)"])
                     }
                 )
             } catch {

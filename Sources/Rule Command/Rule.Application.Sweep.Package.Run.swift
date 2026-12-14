@@ -16,7 +16,7 @@ extension Rule.Application.Sweep.Package {
         let scratch: Swift.String
         let end: Swift.ContinuousClock.Instant
         let plan: Rule::Rule.Composition.Plan.Part
-        let heads: [Swift.String: Swift.String]
+        let heads: [Swift.String: Rule.Application.Sweep.Head]
         let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
         let tool: Rule.Application.Compose
         var results: [JSON] = []
@@ -242,7 +242,7 @@ extension Rule.Application.Sweep.Package.Run {
         let checkouts = "\(scratch)/checkouts"
         guard File(try Rule.Application.Compose.path(checkouts)).stat.isDirectory else { return nil }
         for name in try Rule.Application.Sweep.Graph.entries(of: checkouts).sorted() {
-            guard let want = heads[name] else { continue }
+            guard let want = heads[name]?.sha else { continue }
             var got = ""
             do { got = try Git.Client().head(at: try Rule.Application.Compose.path("\(checkouts)/\(name)")).description } catch {}
             if got != want { return "\(name) is at \(got.prefix(7)), not \(want.prefix(7))" }
@@ -320,7 +320,7 @@ extension Rule.Application.Sweep.Package.Run {
         results.append(
             .object([
                 ("name", .string(name)),
-                ("sha", .string(heads[name] ?? "")),
+                ("sha", .string(heads[name]?.sha ?? "")),
                 ("state", .string(state)),
                 ("detail", .string(detail)),
                 ("part", .string(plan.id)),
@@ -359,7 +359,7 @@ extension Rule.Application.Sweep.Package.Run {
         let mirrors: JSON = .object([
             (
                 "object",
-                .array(fetched.map { .object([("original", .string("https://github.com/\(Rule.organization)/\($0)")), ("mirror", .string("\(fleet)/\($0)"))]) })
+                .array(fetched.map { .object([("original", .string("https://github.com/\(heads[$0]?.owner ?? Rule.organization)/\($0)")), ("mirror", .string("\(fleet)/\($0)"))]) })
             ),
             ("version", .number(1)),
         ])

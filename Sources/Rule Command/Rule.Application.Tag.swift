@@ -323,7 +323,7 @@ extension Rule.Application.Tag {
         _ pins: [Pin],
         in fleet: Swift.String
     ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Member] {
-        let heads = Swift.Dictionary(pins.map { ($0.name, $0.sha) }, uniquingKeysWith: { first, _ in first })
+        let heads = Swift.Dictionary(pins.map { ($0.name, Rule.Application.Sweep.Head(sha: $0.sha)) }, uniquingKeysWith: { first, _ in first })
         let failed = await Rule.Application.Sweep.fetch(pins.map(\.name), heads: heads, into: fleet)
         if let failure = failed.first { throw .repository("\(failure.name): \(failure.error)") }
         let read: [Swift.Result<Rule::Rule.Composition.Member, Rule::Rule.Error>] = await Async.Fanout().map(pins) { pin in

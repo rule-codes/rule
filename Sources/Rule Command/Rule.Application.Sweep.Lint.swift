@@ -81,9 +81,10 @@ extension Rule.Application.Sweep.Lint {
         var lines = ""
         let started = Swift.ContinuousClock.now
         for name in names {
-            let sha = heads[name] ?? ""
+            let head = heads[name] ?? .init(sha: "")
+            let sha = head.sha
             do throws(Rule::Rule.Error) {
-                try await Rule.Application.Sweep.fetch(name, at: sha, into: fleet)
+                try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
                 lines += Rule::Rule.Sweep.Lint.unfetched(name: name, sha: sha).serialize() + "\n"
@@ -91,7 +92,7 @@ extension Rule.Application.Sweep.Lint {
                 continue
             }
             let root = "\(fleet)/\(name)"
-            let repository = "\(Rule.organization)/\(name)"
+            let repository = "\(head.owner)/\(name)"
             if placed[repository]?.ci == "per-issue" {
                 let package = try await Self.run(
                     [rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root, "--inventory", copy]

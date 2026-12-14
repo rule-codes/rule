@@ -123,7 +123,7 @@ extension Rule.Application.Sweep.Groups {
                 let lines = groups.excepted.map { exception in
                     JSON.object([
                         ("name", .string(exception.name)),
-                        ("sha", .string(heads[exception.name] ?? "")),
+                        ("sha", .string(heads[exception.name]?.sha ?? "")),
                         ("state", .string("excepted")),
                         ("detail", .string(exception.detail)),
                         ("part", .string("excepted")),

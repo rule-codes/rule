@@ -99,13 +99,14 @@ extension Rule.Application.Sweep.Reports {
         let started = Swift.ContinuousClock.now
         let end = started.advanced(by: .seconds(deadline))
         for name in names {
-            let sha = heads[name] ?? ""
+            let head = heads[name] ?? .init(sha: "")
+            let sha = head.sha
             var lines: (interface: JSON, coverage: JSON, conformances: JSON)
             if Swift.ContinuousClock.now >= end {
                 let line = Rule::Rule.Sweep.Reports.notrun(name: name, sha: sha, detail: "the shard's time ran out before this repository")
                 lines = (line, line, line)
             } else {
-                lines = try await measure(name, sha: sha, rule: rule, census: census, fleet: fleet, logs: logs, build: build, records: records)
+                lines = try await measure(name, head: head, rule: rule, census: census, fleet: fleet, logs: logs, build: build, records: records)
             }
             written.interface += lines.interface.serialize() + "\n"
             written.coverage += lines.coverage.serialize() + "\n"
@@ -122,7 +123,7 @@ extension Rule.Application.Sweep.Reports {
 
     private func measure(
         _ name: Swift.String,
-        sha: Swift.String,
+        head: Rule.Application.Sweep.Head,
         rule: Swift.String,
         census: Swift.String,
         fleet: Swift.String,
@@ -130,8 +131,9 @@ extension Rule.Application.Sweep.Reports {
         build: Swift.String,
         records: Swift.String
     ) async throws(Rule::Rule.Error) -> (interface: JSON, coverage: JSON, conformances: JSON) {
+        let sha = head.sha
         do throws(Rule::Rule.Error) {
-            try await Rule.Application.Sweep.fetch(name, at: sha, into: fleet)
+            try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
         } catch {
             try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
             let line = Rule::Rule.Sweep.Reports.notrun(name: name, sha: sha, detail: "not fetched")
@@ -139,7 +141,7 @@ extension Rule.Application.Sweep.Reports {
         }
         let root = "\(fleet)/\(name)"
         defer { Rule.Application.Sweep.remove(root) }
-        let repository = "\(Rule.organization)/\(name)"
+        let repository = "\(head.owner)/\(name)"
         let interface: JSON
         if census.isEmpty {
             interface = Rule::Rule.Sweep.Reports.notrun(name: name, sha: sha, detail: "no census program was given")

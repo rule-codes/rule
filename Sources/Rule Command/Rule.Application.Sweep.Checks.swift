@@ -119,9 +119,10 @@ extension Rule.Application.Sweep.Checks {
         var readme = ""
         let started = Swift.ContinuousClock.now
         for name in names {
-            let sha = heads[name] ?? ""
+            let head = heads[name] ?? .init(sha: "")
+            let sha = head.sha
             do throws(Rule::Rule.Error) {
-                try await Rule.Application.Sweep.fetch(name, at: sha, into: fleet)
+                try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
                 let lines = Rule::Rule.Sweep.Checks.notrun(name: name, sha: sha, detail: "not fetched")
@@ -147,12 +148,12 @@ extension Rule.Application.Sweep.Checks {
                 try Rule.Application.Compose.write(count.err, at: "\(logs)/\(name).allocations.txt")
             }
             let package = try await Self.run(
-                [rule, "codes", "ci", "--", "package", "validate", "--repository", "\(Rule.organization)/\(name)", "--root", root],
+                [rule, "codes", "ci", "--", "package", "validate", "--repository", "\(head.owner)/\(name)", "--root", root],
                 in: root
             )
             try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).validate.txt")
             let checked = try await Self.run(
-                [rule, "codes", "readme", "--repository", "\(Rule.organization)/\(name)", "--check", "--json"],
+                [rule, "codes", "readme", "--repository", "\(head.owner)/\(name)", "--check", "--json"],
                 in: root
             )
             try Rule.Application.Compose.write(checked.out + checked.err, at: "\(logs)/\(name).readme.txt")
@@ -192,7 +193,7 @@ extension Rule.Application.Sweep.Checks {
         sha: Swift.String,
         root: Swift.String,
         users: [Swift.String],
-        heads: [Swift.String: Swift.String],
+        heads: [Swift.String: Rule.Application.Sweep.Head],
         places: (fleet: Swift.String, logs: Swift.String, build: Swift.String, records: Swift.String),
         rule: Swift.String,
         census: Swift.String
@@ -208,7 +209,7 @@ extension Rule.Application.Sweep.Checks {
         if !census.isEmpty, !run.isEmpty, Swift.String(line["state"]) != "notrun" {
             let made = try await Self.run(
                 [
-                    census, "report", "--kind", "unused", "--repository", "\(Rule.organization)/\(name)", "--run", run, "--platform", "linux",
+                    census, "report", "--kind", "unused", "--repository", "\(heads[name]?.owner ?? Rule.organization)/\(name)", "--run", run, "--platform", "linux",
                     "--out", "\(places.records)/\(name).json", root, "\(places.logs)/\(name).unused.jsonl",
                 ],
                 in: root
@@ -220,7 +221,7 @@ extension Rule.Application.Sweep.Checks {
 
     private func count(
         _ names: [Swift.String],
-        heads: [Swift.String: Swift.String],
+        heads: [Swift.String: Rule.Application.Sweep.Head],
         keys: [Swift.String: Swift.String],
         fleet: Swift.String,
         logs: Swift.String,
@@ -230,11 +231,12 @@ extension Rule.Application.Sweep.Checks {
     ) async throws(Rule::Rule.Error) {
         var lines = ""
         for name in names {
-            let sha = heads[name] ?? ""
+            let head = heads[name] ?? .init(sha: "")
+            let sha = head.sha
             let root = "\(fleet)/\(name)"
             let line: JSON
             do throws(Rule::Rule.Error) {
-                try await Rule.Application.Sweep.fetch(name, at: sha, into: fleet)
+                try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
                 let built = try await Self.run(["swift", "build", "-c", "release", "--build-path", build], in: root)
                 try Rule.Application.Compose.write(built.out + built.err, at: "\(logs)/\(name).hopbuild.txt")
                 if built.code != 0 {

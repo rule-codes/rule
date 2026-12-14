@@ -89,7 +89,7 @@ extension Rule.Application.Sweep.Choose {
 
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
-            let heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
+            let heads = try Rule.Application.Sweep.heads("\(work)/heads.json").mapValues(\.sha)
             var state: JSON = .null
             do { state = try Rule.Application.Sweep.read("\(work)/last.json") } catch {}
             let graph = "\(work)/graph.json"

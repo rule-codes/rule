@@ -13,7 +13,7 @@ extension Rule.Application.Sweep.Part {
         let started: Swift.ContinuousClock.Instant
         let end: Swift.ContinuousClock.Instant
         let plan: Rule::Rule.Composition.Plan.Part
-        let heads: [Swift.String: Swift.String]
+        let heads: [Swift.String: Rule.Application.Sweep.Head]
         let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
         let offplatform: Swift.Set<Swift.String>
         let tool: Rule.Application.Compose
@@ -264,7 +264,7 @@ extension Rule.Application.Sweep.Part.Run {
         results.append(
             .object([
                 ("name", .string(name)),
-                ("sha", .string(heads[name] ?? "")),
+                ("sha", .string(heads[name]?.sha ?? "")),
                 ("state", .string(state)),
                 ("detail", .string(detail)),
                 ("part", .string(plan.id)),

@@ -16,7 +16,7 @@ extension Rule.Application.Sweep.Harness {
         let platform: Swift.String
         let rule: Swift.String
         let plan: Rule::Rule.Composition.Plan.Part
-        let heads: [Swift.String: Swift.String]
+        let heads: [Swift.String: Rule.Application.Sweep.Head]
         let graph: [Rule::Rule.Composition.Plan.Node]
         let tool: Rule.Application.Compose
         var before: [Swift.String: Rule::Rule.Sweep.Lint] = [:]
@@ -171,7 +171,7 @@ extension Rule.Application.Sweep.Harness.Run {
         }
         if command.tool != "retire", staged.contains(where: { !$0.hasPrefix("Tests/") }) {
             let compared = try await tool.swift(
-                ["package", "diagnose-api-breaking-changes", heads[name] ?? "HEAD"],
+                ["package", "diagnose-api-breaking-changes", heads[name]?.sha ?? "HEAD"],
                 in: directory,
                 log: "\(logs)/\(name).api.txt"
             )
@@ -289,7 +289,7 @@ extension Rule.Application.Sweep.Harness.Run {
             )
             let line = verdict.line(
                 name: name,
-                sha: heads[name] ?? "",
+                sha: heads[name]?.sha ?? "",
                 tool: command.tool,
                 part: plan.id,
                 before: before,

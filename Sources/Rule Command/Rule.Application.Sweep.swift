@@ -47,9 +47,12 @@ extension Rule.Application.Sweep {
         return lines
     }
 
-    static func heads(_ file: Swift.String) throws(Rule::Rule.Error) -> [Swift.String: Swift.String] {
-        var heads: [Swift.String: Swift.String] = [:]
-        for head in try read(file).array ?? [] { heads[Swift.String(head["name"])] = Swift.String(head["sha"]) }
+    static func heads(_ file: Swift.String) throws(Rule::Rule.Error) -> [Swift.String: Head] {
+        var heads: [Swift.String: Head] = [:]
+        for head in try read(file).array ?? [] {
+            let owner = Swift.String(head["owner"])
+            heads[Swift.String(head["name"])] = Head(sha: Swift.String(head["sha"]), owner: owner.isEmpty ? Rule.organization : owner)
+        }
         return heads
     }
 
@@ -59,10 +62,12 @@ extension Rule.Application.Sweep {
 
     static func fetch(
         _ name: Swift.String,
-        at sha: Swift.String,
+        at head: Head,
         into directory: Swift.String,
         clock: some Swift.Clock<Swift.Duration> = Swift.ContinuousClock()
     ) async throws(Rule::Rule.Error) {
+        let sha = head.sha
+        let address = "https://github.com/\(head.owner)/\(name)"
         let root = "\(directory)/\(name)"
         guard !File(try Rule.Application.Compose.path("\(root)/.git")).stat.isDirectory else { return }
         guard let object = Git.Object.ID(rawValue: sha) else { throw .repository("\(sha) is not the commit of \(name)") }
@@ -77,7 +82,7 @@ extension Rule.Application.Sweep {
                         let client = Git.Client()
                         try client.initialize(at: path, worktree: .created)
                         try client.fetch(
-                            "https://github.com/\(Rule.organization)/\(name)",
+                            address,
                             object: object,
                             into: try Self.reference("refs/remotes/origin/main"),
                             depth: .one,
@@ -85,7 +90,7 @@ extension Rule.Application.Sweep {
                         )
                         try client.checkout(detached: object, at: path)
                         try client.branch("main", at: object, in: path)
-                        try client.remote("origin", url: "https://github.com/\(Rule.organization)/\(name)", at: path)
+                        try client.remote("origin", url: address, at: path)
                     } catch {
                         throw .repository("\(error)")
                     }
@@ -99,7 +104,7 @@ extension Rule.Application.Sweep {
             }
         }
         remove(root)
-        throw .repository("cannot fetch \(Rule.organization)/\(name) at \(sha): \(last)")
+        throw .repository("cannot fetch \(head.owner)/\(name) at \(sha): \(last)")
     }
 
     static func reference(_ name: Swift.String) throws(Git.Client.Error) -> Git.Ref.Name {
@@ -121,13 +126,13 @@ extension Rule.Application.Sweep {
 extension Rule.Application.Sweep {
     static func fetch(
         _ names: [Swift.String],
-        heads: [Swift.String: Swift.String],
+        heads: [Swift.String: Head],
         into directory: Swift.String
     ) async -> [(name: Swift.String, error: Swift.String)] {
         let outcomes: [Swift.String?] = await Async.Fanout(jobs: 16).map(names) { name in
-            guard let sha = heads[name] else { return "the heads do not name it" }
+            guard let head = heads[name] else { return "the heads do not name it" }
             do throws(Rule::Rule.Error) {
-                try await fetch(name, at: sha, into: directory)
+                try await fetch(name, at: head, into: directory)
                 return nil
             } catch {
                 return "\(error)"
