@@ -46,7 +46,9 @@ extension Rule.Application.Sweep.Package {
             abstract: "Build the packages of one group of a daily sweep, each on its own, from nothing.",
             discussion: """
                 The work directory holds plan.json, heads.json and graph.json. <platform> is windows (every trait \
-                on, build and tests, and a package's second package of tests under Tests), embedded (a build in \
+                on, build and tests, and a package's second package of tests under Tests), linux-default (the \
+                same on Linux with no trait flag: each package with its own default traits, so that each \
+                dependency gets only the traits the manifests ask for), embedded (a build in \
                 Embedded Swift of the target embedded-target: names, or else of every library target that can be \
                 freestanding: not an integration, test support, a macro, one that links swift-syntax or one whose \
                 sources import Testing or XCTest), and then each executable target whose name ends in Embedded Tests, \
@@ -81,7 +83,7 @@ extension Rule.Application.Sweep.Package {
             Command::Command.Positional<Self, Swift.String>(
                 \.platform,
                 name: "platform",
-                placeholder: "windows|embedded|ios|tvos|watchos|visionos",
+                placeholder: "windows|linux-default|embedded|ios|tvos|watchos|visionos",
                 help: .init(abstract: "The platform of the sweep.")
             )
             Command::Command.Positional<Self, Swift.String>(\.part, name: "group", placeholder: "group", help: .init(abstract: "The id of the group, as plan.json names it."))
@@ -90,8 +92,8 @@ extension Rule.Application.Sweep.Package {
 
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
-            guard ["windows", "embedded"].contains(platform) || Rule::Rule.Sweep.Device(rawValue: platform) != nil else {
-                throw .configuration("<platform> is windows, embedded, ios, tvos, watchos or visionos, not \(platform)")
+            guard ["windows", Rule::Rule.Sweep.defaults, "embedded"].contains(platform) || Rule::Rule.Sweep.Device(rawValue: platform) != nil else {
+                throw .configuration("<platform> is windows, \(Rule::Rule.Sweep.defaults), embedded, ios, tvos, watchos or visionos, not \(platform)")
             }
             var run = try Run(self)
             try await run.go()

@@ -73,15 +73,16 @@ extension Rule.Application.Sweep.Package.Run {
             return try await build(name, for: device, in: directory, logs: logs, since: t0)
         }
         switch command.platform {
-        case "windows":
-            let build = try await swiftpm(["build", "--enable-all-traits"] + command.flags + scratch, in: directory, log: "\(logs)/\(name).build.log", seconds: 2700)
+        case "windows", Rule::Rule.Sweep.defaults:
+            let traits = command.platform == "windows" ? ["--enable-all-traits"] : []
+            let build = try await swiftpm(["build"] + traits + command.flags + scratch, in: directory, log: "\(logs)/\(name).build.log", seconds: 2700)
             guard build.status == .exited(code: 0) else {
                 judge(name, step: "build", run: build, since: t0)
                 return nil
             }
             let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/Package.swift"))
             guard manifest.contains("testTarget") else { return ("", nil, nil) }
-            let test = try await swiftpm(["test", "--enable-all-traits"] + command.flags + scratch, in: directory, log: "\(logs)/\(name).test.log", seconds: 1500)
+            let test = try await swiftpm(["test"] + traits + command.flags + scratch, in: directory, log: "\(logs)/\(name).test.log", seconds: 1500)
             guard test.status == .exited(code: 0) else {
                 judge(name, step: "test", run: test, since: t0)
                 return nil
@@ -388,7 +389,7 @@ extension Rule.Application.Sweep.Package.Run {
                 continue
             }
             guard let green = try await measure(name, root: "\(fleet)/\(name)", logs: logs, since: t0) else { continue }
-            if command.platform == "windows",
+            if ["windows", Rule::Rule.Sweep.defaults].contains(command.platform),
                 File.System.Stat.exists(at: try Rule.Application.Compose.path("\(fleet)/\(name)/Tests/Package.swift"))
             {
                 guard try await measure(name, root: "\(fleet)/\(name)/Tests", logs: logs, since: t0) != nil else { continue }

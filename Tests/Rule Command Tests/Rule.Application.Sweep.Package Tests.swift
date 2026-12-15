@@ -1,0 +1,84 @@
+import File_System
+import Git
+import JSON
+import Process
+import Rule
+import Testing
+
+@testable import Rule_Command
+
+extension Rule.Application.Sweep.Package {
+    @Suite struct Test {
+        @Test
+        func `linux-default builds each package with its own default traits, so a product taken behind a trait it does not name is red`() async throws {
+            let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-package-tests", key: "", suffix: "")
+            let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-package-"))"
+            defer { Rule.Application.Sweep.remove(work) }
+            let fleet = "\(work)/fleet"
+            let manifests = [
+                "a": """
+                // swift-tools-version: 6.1
+                import PackageDescription
+
+                let package = Package(
+                    name: "a",
+                    products: [.library(name: "A", targets: ["A"])],
+                    traits: [.trait(name: "Extra")],
+                    targets: [.target(name: "A")]
+                )
+                """,
+                "b": """
+                // swift-tools-version: 6.1
+                import PackageDescription
+
+                let package = Package(
+                    name: "b",
+                    products: [.library(name: "B", targets: ["B"])],
+                    dependencies: [.package(url: "https://github.com/rule-codes/a", branch: "main")],
+                    targets: [.target(name: "B", dependencies: [.product(name: "A", package: "a")])]
+                )
+                """,
+            ]
+            let sources = [
+                "a": "public func plain() -> Int { 1 }\n#if Extra\npublic func extra() -> Int { 2 }\n#endif\n",
+                "b": "import A\n\npublic func both() -> Int { plain() + extra() }\n",
+            ]
+            var heads: [Swift.String] = []
+            for name in ["a", "b"] {
+                let root = "\(fleet)/\(name)"
+                try Rule.Application.Compose.make("\(root)/Sources/\(name.uppercased())")
+                try Rule.Application.Compose.write(manifests[name] ?? "", at: "\(root)/Package.swift")
+                try Rule.Application.Compose.write(sources[name] ?? "", at: "\(root)/Sources/\(name.uppercased())/\(name).swift")
+                let path = try File.Path(root)
+                try Self.git(["init", "-q", "-b", "main"], at: path)
+                try Self.git(["add", "."], at: path)
+                try Self.git(["-c", "user.name=fixture", "-c", "user.email=fixture@example.com", "commit", "-q", "-m", "fixture"], at: path)
+                let sha = try Git.Client().head(at: path).description
+                heads.append(#"{"name": "\#(name)", "sha": "\#(sha)"}"#)
+            }
+            try Rule.Application.Compose.write("[\(heads.joined(separator: ", "))]\n", at: "\(work)/heads.json")
+            try Rule.Application.Compose.write("[]\n", at: "\(work)/graph.json")
+            try Rule.Application.Compose.write(
+                #"{"parts": [{"id": "linux-default-01", "tested": ["a", "b"], "members": ["a", "b"], "files": 2}]}"#,
+                at: "\(work)/plan.json"
+            )
+
+            var run = try Run(.init(platform: "linux-default", part: "linux-default-01", work: work, deadline: 1800))
+            try await run.go()
+            let states = Swift.Dictionary(uniqueKeysWithValues: run.results.map { (Swift.String($0["name"]), Swift.String($0["state"])) })
+            #expect(states == ["a": "green", "b": "red"])
+            let detail = run.results.first { Swift.String($0["name"]) == "b" }.map { Swift.String($0["detail"]) } ?? ""
+            #expect(detail.contains("extra"))
+            #expect(run.results.allSatisfy { Swift.String($0["platform"]) == "linux-default" })
+        }
+
+        static func git(_ arguments: [Swift.String], at directory: File.Path) throws {
+            let output = try Process.Spawn.run(
+                .init(executable: Git.Client.installed, arguments: ["-C", "\(directory)"] + arguments, stdout: .pipe, stderr: .pipe)
+            )
+            guard case .exited(0) = output.status else {
+                throw Rule.Error.repository(Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self))
+            }
+        }
+    }
+}

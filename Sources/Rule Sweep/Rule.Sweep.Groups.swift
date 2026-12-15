@@ -87,6 +87,7 @@ extension Rule.Sweep.Groups {
 
 extension Rule.Sweep.Groups {
     static func runs(_ node: Rule.Composition.Plan.Node, on platform: Swift.String) -> Swift.Bool {
+        if platform == Rule.Sweep.defaults { return node.runs(on: "linux") }
         guard let device = Rule.Sweep.Device(rawValue: platform) else { return node.runs(on: platform) }
         return device.admits(node.platforms)
     }

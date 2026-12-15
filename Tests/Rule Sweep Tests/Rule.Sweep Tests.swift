@@ -379,4 +379,16 @@ extension `Rule.Sweep Tests` {
         let added = Rule.Sweep.Choice.Tested(heads: moved, names: names + ["e"], dependencies: dependencies, state: state)
         #expect(added.names == ["b", "a", "e"])
     }
+
+    @Test func `the linux-default sweep builds a package that runs on Linux and excepts one that names other platforms`() {
+        let nodes: [Node] = [
+            .init(name: "a", kind: .atom, files: 3, dependencies: []),
+            .init(name: "b", kind: .standard, files: 3, dependencies: ["a"], platforms: ["linux", "macos"]),
+            .init(name: "c", kind: .standard, files: 3, dependencies: [], platforms: ["macos"]),
+        ]
+        let groups = Rule.Sweep.Groups(nodes: nodes, platform: Rule.Sweep.defaults, budget: 100, most: 1)
+        #expect(groups.parts.first?.id == "linux-default-01")
+        #expect(groups.parts.first?.tested == ["a", "b"])
+        #expect(groups.excepted == [.init(name: "c", detail: "its inventory row names platforms without linux-default: macos")])
+    }
 }
