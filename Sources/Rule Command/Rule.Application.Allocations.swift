@@ -77,14 +77,18 @@ extension Rule.Application.Allocations {
                 counted, by reason; when the scratch package does not build it prints the compiler's messages. \
                 --json prints instead one JSON object per line: one per call (target, call, count, expected, \
                 verdict held or over, written generated or by hand), one per declaration not counted (target, \
-                declaration, reason), and last the package's state (green, red or excepted) with its totals. The \
-                state is excepted when the package has no public call, or none on the platform of the count, \
-                green when every public call that exists on this platform was counted and every count held, and \
-                red otherwise. A declaration under `#if os(...)` or `#if canImport(...)`, or under a trait's \
+                declaration, reason, and cause: count by hand when no call could be built for it or its \
+                hand-written call printed no count, tool failed when the compiler refused the tool's call, its run \
+                stopped or it printed no count), and last the package's state with its totals: calls over, \
+                declarations to count by hand and declarations the tool failed on. The state is red when a call is \
+                over or a declaration is left to count by hand, notrun when the tool failed on declarations or its \
+                scratch package does not build, excepted when the package has no public call, or none on the \
+                platform of the count, green when every public call that exists on this platform was counted and \
+                every count held, and red otherwise. A declaration under `#if os(...)` or `#if canImport(...)`, or under a trait's \
                 condition, which reads every trait as enabled, exists here when the compiler that builds the \
                 scratch package says its condition holds; the package's line counts the \
-                ones that do not as `absent`. The exit status is 0 when green or excepted, 1 when red, \
-                and 2 when it could not run.
+                ones that do not as `absent`. The exit status is 0 when green or excepted, 1 when red or \
+                notbuilt, and 2 when notrun or when it could not run.
                 """
         )
     }
@@ -287,7 +291,12 @@ extension Rule.Application.Allocations {
         }
         guard !Self.excepted(countings) else {
             if json {
-                print(JSON.object([("package", .string(package)), ("state", .string("excepted")), ("counted", .number(0)), ("over", .number(0)), ("not counted", .number(0))]).serialize())
+                print(
+                    JSON.object([
+                        ("package", .string(package)), ("state", .string("excepted")), ("counted", .number(0)), ("over", .number(0)),
+                        ("not counted", .number(0)), ("to count", .number(0)), ("failed", .number(0)),
+                    ]).serialize()
+                )
             } else {
                 print("excepted: \(package) has no public call")
             }
@@ -297,14 +306,20 @@ extension Rule.Application.Allocations {
         let settled = try await settle(&countings, package: package, traits: traits, scratch: scratch)
         var counted = 0
         var over = 0
-        var uncounted = 0
+        var hand: [Swift.String] = []
+        var failed: [Swift.String: Swift.Int] = [:]
         var absent = 0
         for counting in countings {
             absent += counting.absent.count
             let results = counting.results
             let missing = counting.uncounted
             counted += results.count
-            uncounted += missing.count { $0.reason != Rule::Rule.Counted.Refusal.same }
+            for (declaration, reason, _) in missing where reason != Rule::Rule.Counted.Refusal.same {
+                switch Rule::Rule.Counted.Refusal.Cause(reason: reason) {
+                case .hand: hand.append(declaration)
+                case .tool: failed[reason, default: 0] += 1
+                }
+            }
             if !json {
                 print(
                     "\(counting.library.target): \(results.count) calls counted (\(results.count { $0.byHand }) by hand), \(missing.count) public declarations not counted, \(counting.absent.count) not on this platform"
@@ -331,10 +346,15 @@ extension Rule.Application.Allocations {
                 }
             }
         }
+        let toolFailed = failed.values.reduce(0, +)
         let verdict: Swift.String
         switch settled {
         case .failed(let reasons):
             for reason in reasons { Console.Output.error(reason + "\n") }
+            verdict = "notrun"
+
+        case .stopped(let reason):
+            Console.Output.error(reason + "\n")
             verdict = "red"
 
         case .notbuilt(let broken, let reasons):
@@ -343,17 +363,20 @@ extension Rule.Application.Allocations {
             verdict = "notbuilt"
 
         case .ran:
-            verdict = over > 0 || uncounted > 0 ? "red" : counted > 0 ? "green" : absent > 0 ? "excepted" : "red"
+            verdict = "\(Rule::Rule.Counted.State(counted: counted, over: over, hand: hand.count, failed: toolFailed, absent: absent))"
         }
         if json {
             print(
                 JSON.object([
                     ("package", .string(package)), ("state", .string(verdict)), ("counted", .number(counted)), ("over", .number(over)),
-                    ("not counted", .number(uncounted)), ("absent", .number(absent)),
+                    ("not counted", .number(hand.count + toolFailed)), ("to count", .number(hand.count)), ("failed", .number(toolFailed)),
+                    ("absent", .number(absent)),
                 ]).serialize()
             )
         } else if case .failed = settled {
-            print("red: the scratch package does not build or run; the compiler's messages are above")
+            print("notrun: the scratch package does not build or run; the compiler's messages are above")
+        } else if case .stopped(let reason) = settled {
+            print("red: \(reason)")
         } else if case .notbuilt(let broken, _) = settled {
             print("notbuilt: \(package) depends on \(broken.joined(separator: ", ")), which does not compile")
         } else {
@@ -364,11 +387,15 @@ extension Rule.Application.Allocations {
             case "excepted":
                 print("excepted: \(package) has no public call on this platform; \(absent) public declarations are on others")
 
+            case "notrun":
+                let reasons = failed.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+                print("notrun: the tool failed on \(toolFailed) public declarations (\(reasons)); \(counted) calls counted, none over")
+
             default:
-                print("red: \(counted) calls counted, \(over) over, \(uncounted) public declarations not counted")
+                print("red: \(counted) calls counted, \(over) over, \(hand.count) public declarations to count by hand, \(toolFailed) the tool failed on")
             }
         }
-        return verdict == "red" || verdict == "notbuilt" ? 1 : 0
+        return verdict == "notrun" ? 2 : verdict == "red" || verdict == "notbuilt" ? 1 : 0
     }
 
     static func excepted(_ countings: [Counting]) -> Swift.Bool {
@@ -384,7 +411,10 @@ extension Rule.Application.Allocations {
     }
 
     static func line(target: Swift.String, declaration: Swift.String, reason: Swift.String, message: Swift.String? = nil) -> Swift.String {
-        var fields: [(Swift.String, JSON)] = [("target", .string(target)), ("declaration", .string(declaration)), ("reason", .string(reason))]
+        let cause = "\(Rule::Rule.Counted.Refusal.Cause(reason: reason))"
+        var fields: [(Swift.String, JSON)] = [
+            ("target", .string(target)), ("declaration", .string(declaration)), ("reason", .string(reason)), ("cause", .string(cause)),
+        ]
         if let message { fields.append(("message", .string(message))) }
         return JSON.object(fields).serialize()
     }
@@ -457,7 +487,7 @@ extension Rule.Application.Allocations {
                 countings[index].stopped += countings[index].plan.calls.filter { $0.test == crashed }.map(\.declaration)
                 countings[index].plan = countings[index].plan.removing(values: [], calls: [crashed])
             }
-            guard found else { return .failed(["the hand-written counted call \"\(crashed)\" stopped the run"]) }
+            guard found else { return .stopped("the hand-written counted call \"\(crashed)\" stopped the run") }
         }
     }
 

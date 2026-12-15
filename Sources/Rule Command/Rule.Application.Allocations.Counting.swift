@@ -60,11 +60,11 @@ extension Rule.Application.Allocations.Counting {
         let named = Swift.Set(counts.keys)
         var uncounted: [(declaration: Swift.String, reason: Swift.String, message: Swift.String?)] =
             plan.refusals.filter { !named.contains($0.declaration) }.map { ($0.declaration, $0.reason, $0.detail) }
-        uncounted += refused.filter { !named.contains($0.declaration) }.map { ($0.declaration, "the compiler refused its call", $0.message) }
-        uncounted += byHand.filter { !named.contains($0) }.map { ($0, "its hand-written call printed no count", nil) }
-        uncounted += stopped.filter { !named.contains($0) }.map { ($0, "its call stopped the run", nil) }
+        uncounted += refused.filter { !named.contains($0.declaration) }.map { ($0.declaration, Rule::Rule.Counted.Refusal.refused, $0.message) }
+        uncounted += byHand.filter { !named.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.silent, nil) }
+        uncounted += stopped.filter { !named.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.stopped, nil) }
         uncounted += plan.calls.filter { counts[$0.test] == nil && !named.contains($0.declaration) }.map {
-            ($0.declaration, "its call printed no count", nil)
+            ($0.declaration, Rule::Rule.Counted.Refusal.unprinted, nil)
         }
         return uncounted
     }

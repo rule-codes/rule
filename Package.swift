@@ -397,6 +397,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Rule Composition"),
                 .target(name: "Rule"),
+                .target(name: "Rule Counted"),
                 .product(name: "JSON", package: "json"),
             ]
         ),

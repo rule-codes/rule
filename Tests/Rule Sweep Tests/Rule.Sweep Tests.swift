@@ -194,6 +194,61 @@ extension `Rule.Sweep Tests` {
         #expect(Rule.Sweep.Checks.offplatform(name: "kit", sha: "1", platforms: ["linux", "apple"], os: "linux") == nil)
     }
 
+    @Test func `a count whose only uncounted declarations are the tool's failures is notrun`() {
+        let output = """
+            {"target":"Kit","call":"Kit.a()","count":0,"expected":0,"verdict":"held","written":"generated"}
+            {"target":"Kit","call":"Kit.b()","count":0,"expected":0,"verdict":"held","written":"generated"}
+            {"target":"Kit","call":"Kit.c()","count":1,"expected":1,"verdict":"held","written":"generated"}
+            {"target":"Kit","declaration":"Kit.d()","reason":"its call printed no count"}
+            {"target":"Kit","declaration":"Kit.e()","reason":"its call printed no count"}
+            {"package":"kit","state":"red","counted":3,"over":0,"not counted":2}
+            """
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 1, output: output, error: "")
+        #expect(Swift.String(checked["state"]) == "notrun")
+        #expect(Swift.String(checked["detail"]).hasPrefix("the tool failed on 2 declarations (its call printed no count 2)"))
+        #expect(Swift.Int(checked["over"]) == 0)
+        #expect(Swift.Int(checked["to count"]) == 0)
+        #expect(Swift.Int(checked["failed"]) == 2)
+        #expect(checked["lines"].array?.count == 5)
+    }
+
+    @Test func `a count with a call over is red`() {
+        let output = """
+            {"target":"Kit","call":"Kit.a()","count":2,"expected":1,"verdict":"over","written":"generated"}
+            {"target":"Kit","declaration":"Kit.d()","reason":"its call printed no count","cause":"tool failed"}
+            {"package":"kit","state":"red","counted":1,"over":1,"not counted":1,"to count":0,"failed":1}
+            """
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 1, output: output, error: "")
+        #expect(Swift.String(checked["state"]) == "red")
+        #expect(Swift.Int(checked["over"]) == 1)
+        #expect(Swift.Int(checked["failed"]) == 1)
+    }
+
+    @Test func `a count with no call over and a declaration to count by hand is red and names it`() {
+        let output = """
+            {"target":"Kit","call":"Kit.a()","count":0,"expected":0,"verdict":"held","written":"generated"}
+            {"target":"Kit","declaration":"Kit.run(_:)","reason":"no value for a parameter of type Kit.Handle","cause":"count by hand"}
+            {"package":"kit","state":"red","counted":1,"over":0,"not counted":1,"to count":1,"failed":0}
+            """
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 1, output: output, error: "")
+        #expect(Swift.String(checked["state"]) != "green")
+        #expect(Swift.String(checked["state"]) != "notrun")
+        #expect(Swift.String(checked["detail"]).hasSuffix("; to count by hand: Kit.run(_:)"))
+        #expect(Swift.Int(checked["to count"]) == 1)
+    }
+
+    @Test func `a scratch package that does not build is notrun with the compiler's message`() {
+        let checked = Rule.Sweep.Checks.allocations(
+            name: "kit",
+            sha: "1",
+            status: 2,
+            output: #"{"package":"kit","state":"notrun","counted":0,"over":0,"not counted":0,"to count":0,"failed":0}"#,
+            error: "/x/Tests/KitAllocations/KitAllocations.swift:3:1: error: no\n"
+        )
+        #expect(Swift.String(checked["state"]) == "notrun")
+        #expect(Swift.String(checked["detail"]) == "/x/Tests/KitAllocations/KitAllocations.swift:3:1: error: no")
+    }
+
     @Test func `the checks keep the count's lines and state, and a count that could not run is notrun`() throws {
         let output = """
             {"target":"Kit","call":"Kit.name()","count":2,"expected":1,"verdict":"over","written":"generated"}
@@ -202,7 +257,7 @@ extension `Rule.Sweep Tests` {
             """
         let red = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 1, output: output, error: "")
         #expect(Swift.String(red["state"]) == "red")
-        #expect(Swift.String(red["detail"]) == "1 calls counted, 1 over, 1 not counted")
+        #expect(Swift.String(red["detail"]) == "1 calls counted, 1 over, 1 to count by hand, 0 the tool failed on")
         #expect(red["lines"].array?.count == 2)
         let excepted = Rule.Sweep.Checks.allocations(
             name: "kit",

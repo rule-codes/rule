@@ -1,5 +1,6 @@
 package import JSON
 internal import Rule
+internal import Rule_Counted
 
 extension Rule.Sweep {
     package enum Checks {}
@@ -18,25 +19,32 @@ extension Rule.Sweep.Checks {
                 package = line
             }
         }
-        let state = Swift.String(package["state"])
-        guard status <= 1, ["green", "red", "excepted", "notbuilt"].contains(state) else {
+        let said = Swift.String(package["state"])
+        guard status <= 1 || (status == 2 && said == "notrun"), ["green", "red", "excepted", "notbuilt", "notrun"].contains(said) else {
             let why = first(error).isEmpty ? "rule codes allocations --count ended with \(status)" : first(error)
             return line(name: name, sha: sha, state: "notrun", detail: why, lines: lines)
         }
+        let causes = Causes(lines)
         let counted = Swift.Int(package["counted"]) ?? 0
         let over = Swift.Int(package["over"]) ?? 0
-        let uncounted = Swift.Int(package["not counted"]) ?? 0
         let absent = Swift.Int(package["absent"]) ?? 0
+        let state = said == "red" && over == 0 && causes.hand.isEmpty && causes.failed > 0 ? "notrun" : said
+        let summary =
+            "\(counted) calls counted, \(over) over, \(causes.hand.count) to count by hand, \(causes.failed) the tool failed on"
+            + (absent > 0 ? ", \(absent) not on the platform of the count" : "")
         var detail: Swift.String
         switch (state, absent) {
         case ("excepted", 0): detail = "no public call"
         case ("excepted", _): detail = "no public call on the platform of the count, \(absent) on others"
-        case (_, 0): detail = "\(counted) calls counted, \(over) over, \(uncounted) not counted"
-        default: detail = "\(counted) calls counted, \(over) over, \(uncounted) not counted, \(absent) not on the platform of the count"
+        case ("notbuilt", _): detail = first(error)
+        case ("notrun", _) where causes.failed > 0: detail = "the tool failed on \(causes.failed) declarations (\(causes.text)); " + summary
+        case ("notrun", _): detail = first(error).isEmpty ? summary : first(error)
+        case ("red", _) where over == 0 && !causes.hand.isEmpty: detail = summary + "; to count by hand: " + causes.hand.joined(separator: ", ")
+        default: detail = summary
         }
-        if state == "notbuilt" { detail = first(error) }
-        if state == "red", !first(error).isEmpty { detail += "; \(first(error))" }
-        return line(name: name, sha: sha, state: state, detail: detail, lines: lines)
+        if state == "red", over > 0, !first(error).isEmpty { detail += "; \(first(error))" }
+        let counts: [(Swift.String, JSON)] = [("over", .number(over)), ("to count", .number(causes.hand.count)), ("failed", .number(causes.failed))]
+        return line(name: name, sha: sha, state: state, detail: detail, lines: lines, counts: counts)
     }
 
     package static func offplatform(name: Swift.String, sha: Swift.String, platforms: [Swift.String], os: Swift.String) -> JSON? {
@@ -144,11 +152,20 @@ extension Rule.Sweep.Checks {
         return (line(name: name, sha: sha, state: "notrun", detail: detail, lines: []), plain, plain)
     }
 
-    static func line(name: Swift.String, sha: Swift.String, state: Swift.String, detail: Swift.String, lines: [JSON]) -> JSON {
-        .object([
-            ("name", .string(name)), ("sha", .string(sha)), ("state", .string(state)),
-            ("detail", .string(Swift.String(detail.prefix(300)))), ("lines", .array(lines)),
-        ])
+    static func line(
+        name: Swift.String,
+        sha: Swift.String,
+        state: Swift.String,
+        detail: Swift.String,
+        lines: [JSON],
+        counts: [(Swift.String, JSON)] = []
+    ) -> JSON {
+        .object(
+            [
+                ("name", .string(name)), ("sha", .string(sha)), ("state", .string(state)),
+                ("detail", .string(Swift.String(detail.prefix(300)))),
+            ] + counts + [("lines", .array(lines))]
+        )
     }
 
     static func first(_ text: Swift.String) -> Swift.String {

@@ -117,7 +117,7 @@ func `--count --json prints one object per call and per declaration not counted`
     )
     #expect(
         Rule.Application.Allocations.line(target: "Kit", declaration: "Kit.run(_:)", reason: "takes inout")
-            == #"{"target":"Kit","declaration":"Kit.run(_:)","reason":"takes inout"}"#
+            == #"{"target":"Kit","declaration":"Kit.run(_:)","reason":"takes inout","cause":"count by hand"}"#
     )
 }
 

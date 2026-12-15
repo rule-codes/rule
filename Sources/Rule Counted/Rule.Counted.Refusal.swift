@@ -16,4 +16,8 @@ extension Rule.Counted {
 
 extension Rule.Counted.Refusal {
     package static let same = "its call is the same as another declaration's, and no standard type tells them apart"
+    package static let unprinted = "its call printed no count"
+    package static let refused = "the compiler refused its call"
+    package static let stopped = "its call stopped the run"
+    package static let silent = "its hand-written call printed no count"
 }
