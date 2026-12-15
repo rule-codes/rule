@@ -171,6 +171,7 @@ private let namingCompoundTypeBrandTokenCitations: [Swift::String: Swift::String
     "TrueType": "Apple TrueType — the format's own name",
     "GraphQL": "GraphQL specification — the language's own name",
     "OpenAPI": "OpenAPI Specification — the specification's own name",
+    "OpenID": "OpenID Foundation (openid.net) — the specifications' own spelling, `OpenID.Connect` (openid)",
     "SwiftLint": "realm/SwiftLint — the tool's own name",
     "SwiftPM": "Swift Package Manager — the tool's own short name",
     "SwiftSyntax": "swiftlang/swift-syntax — the module's own name",
