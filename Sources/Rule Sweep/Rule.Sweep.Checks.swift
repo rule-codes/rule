@@ -86,6 +86,37 @@ extension Rule.Sweep.Checks {
         )
     }
 
+    package static func hidden(
+        name: Swift.String,
+        sha: Swift.String,
+        key: Swift.String = "",
+        status: Swift.Int,
+        output: Swift.String,
+        error: Swift.String
+    ) -> JSON {
+        let objects = output.split(separator: "\n").filter { $0.hasPrefix("{") }.compactMap { text -> JSON? in
+            do { return try JSON.parse(Swift.String(text)) } catch { return nil }
+        }
+        let sources = ["task local", "global", "clock", "random", "environment", "files", "network", "processes"]
+        let keys = ["functions", "hidden", "unknown", "clean"] + sources
+        guard status == 0,
+            let count = objects.first(where: { Swift.String($0["package"]) == name }),
+            keys.allSatisfy({ Swift.Int(count[$0]) != nil })
+        else {
+            let why = first(error).isEmpty ? "rule codes hidden --json ended with \(status)" : first(error)
+            return .object([("name", .string(name)), ("sha", .string(sha)), ("key", .string(key)), ("state", .string("notrun")), ("detail", .string(why))])
+        }
+        let functions = Swift.Int(count["functions"]) ?? 0
+        let hidden = Swift.Int(count["hidden"]) ?? 0
+        let entries = objects.filter { !Swift.String($0["function"]).isEmpty }
+        return .object(
+            [
+                ("name", .string(name)), ("sha", .string(sha)), ("key", .string(key)), ("state", .string("green")),
+                ("detail", .string("\(hidden) of \(functions) functions read state they are not given")),
+            ] + keys.map { ($0, .number(Swift.Int(count[$0]) ?? 0)) } + [("entries", .array(entries))]
+        )
+    }
+
     package static func readme(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String, error: Swift.String) -> JSON {
         let text = output.split(separator: "\n").last { $0.hasPrefix("{") }.map(Swift.String.init) ?? ""
         let checked: JSON

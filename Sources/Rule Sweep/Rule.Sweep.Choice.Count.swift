@@ -2,7 +2,7 @@ package import JSON
 internal import Rule
 
 extension Rule.Sweep.Choice {
-    package struct Hops: Swift.Sendable, Swift.Equatable {
+    package struct Count: Swift.Sendable, Swift.Equatable {
         package let owed: [Swift.String]
         package let keys: [Swift.String: Swift.String]
 
@@ -12,7 +12,8 @@ extension Rule.Sweep.Choice {
             dependencies: [Swift.String: [Swift.String]],
             state: JSON,
             toolchain: Swift.String,
-            only: [Swift.String] = []
+            only: [Swift.String] = [],
+            under kind: Swift.String = "hops"
         ) {
             var keys: [Swift.String: Swift.String] = [:]
             for name in names {
@@ -27,7 +28,7 @@ extension Rule.Sweep.Choice {
             }
             var counted: [Swift.String: Swift.String] = [:]
             if only.isEmpty {
-                for (name, value) in state["hops"].object ?? [] { counted[name] = Swift.String(value) }
+                for (name, value) in state[kind].object ?? [] { counted[name] = Swift.String(value) }
             }
             self.owed = names.filter { (only.isEmpty || only.contains($0)) && counted[$0] != keys[$0] }
             self.keys = keys
@@ -35,7 +36,7 @@ extension Rule.Sweep.Choice {
     }
 }
 
-extension Rule.Sweep.Choice.Hops {
+extension Rule.Sweep.Choice.Count {
     package var json: JSON {
         .object([
             ("shards", .array(Rule.Sweep.Choice.shards(owed).map { .array($0.map(JSON.string)) })),

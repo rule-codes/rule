@@ -204,8 +204,9 @@ extension Rule.Application.Allocations {
     }
 
     static func isOwnSwift(_ name: Swift.String) -> Swift.Bool {
-        guard name.hasPrefix("_$s"), !name.hasPrefix("_$ss") else { return false }
-        return !name.hasPrefix("_$sS") || name.hasPrefix("_$sSo")
+        let name = name.hasPrefix("_") ? name.dropFirst() : Swift.Substring(name)
+        guard name.hasPrefix("$s"), !name.hasPrefix("$ss") else { return false }
+        return !name.hasPrefix("$sS") || name.hasPrefix("$sSo")
     }
 
     static func package(of object: Swift.String) -> Swift.String {
@@ -222,7 +223,7 @@ extension Rule.Application.Allocations {
         do throws(File.Directory.Walk.Error) {
             try File.Directory(root).walk.files { file in
                 let path = "\(file.path)"
-                if path.hasSuffix(".o"), path.contains("/Release/") { paths.append(file.path) }
+                if path.hasSuffix(".o"), path.contains("/Release/") || path.contains("/Release-linux-") { paths.append(file.path) }
                 return .continue
             }
         } catch {

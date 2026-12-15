@@ -271,22 +271,40 @@ extension `Rule.Sweep Tests` {
         #expect(Swift.String(unread["detail"]) == "no release object files")
         let heads = ["a": "1", "b": "2", "c": "3"]
         let dependencies = ["a": ["b"], "b": ["c"], "c": []]
-        let first = Rule.Sweep.Choice.Hops(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: .null, toolchain: "Xcode 27.2")
+        let first = Rule.Sweep.Choice.Count(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: .null, toolchain: "Xcode 27.2")
         #expect(first.owed == ["a", "b", "c"])
         let state = JSON.object([("hops", .object(first.keys.map { ($0.key, .string($0.value)) }))])
-        let same = Rule.Sweep.Choice.Hops(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2")
+        let same = Rule.Sweep.Choice.Count(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2")
         #expect(same.owed.isEmpty)
         var moved = heads
         moved["c"] = "4"
-        let below = Rule.Sweep.Choice.Hops(heads: moved, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2")
+        let below = Rule.Sweep.Choice.Count(heads: moved, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2")
         #expect(below.owed == ["a", "b", "c"])
-        let newer = Rule.Sweep.Choice.Hops(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.3")
+        let newer = Rule.Sweep.Choice.Count(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.3")
         #expect(newer.owed == ["a", "b", "c"])
         moved = heads
         moved["a"] = "5"
-        #expect(Rule.Sweep.Choice.Hops(heads: moved, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2").owed == ["a"])
+        #expect(Rule.Sweep.Choice.Count(heads: moved, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2").owed == ["a"])
         let other = Rule.Sweep.Checks.hops(name: "kit", sha: "1", status: 0, output: #"{"package":"other","functions":1,"switches":0,"spawns":0,"unknown":0,"neither":1}"#, error: "")
         #expect(Swift.String(other["state"]) == "notrun")
+        let hidden = Rule.Sweep.Choice.Count(heads: heads, names: ["a", "b", "c"], dependencies: dependencies, state: state, toolchain: "Xcode 27.2", under: "hidden")
+        #expect(hidden.owed == ["a", "b", "c"])
+    }
+
+    @Test func `a hidden-dependency count keeps the package's counts and its entries`() {
+        let output = #"""
+            {"package":"kit","functions":9,"hidden":4,"unknown":2,"clean":3,"task local":1,"global":2,"clock":1,"random":0,"environment":0,"files":1,"network":0,"processes":0}
+            {"function":"Kit.now()","sources":["clock"],"lines":["Sources/Kit/Kit.swift:4"]}
+            """#
+        let counted = Rule.Sweep.Checks.hidden(name: "kit", sha: "1", status: 0, output: output, error: "")
+        #expect(Swift.String(counted["state"]) == "green")
+        #expect(Swift.String(counted["detail"]) == "4 of 9 functions read state they are not given")
+        #expect(Swift.Int(counted["global"]) == 2)
+        #expect(counted["entries"].array?.map { Swift.String($0["function"]) } == ["Kit.now()"])
+        let partial = Rule.Sweep.Checks.hidden(name: "kit", sha: "1", status: 0, output: #"{"package":"kit","functions":9,"hidden":4}"#, error: "")
+        #expect(Swift.String(partial["state"]) == "notrun")
+        let unread = Rule.Sweep.Checks.hidden(name: "kit", sha: "1", status: 2, output: "", error: "not built in release\n")
+        #expect(Swift.String(unread["detail"]) == "not built in release")
     }
 
     @Test func `a sweep after a push tests the moved repositories and every repository that depends on them`() {

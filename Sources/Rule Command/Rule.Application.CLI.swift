@@ -14,6 +14,7 @@ extension Rule.Application {
         case conformances(Rule::Rule.Application.Conformances)
         case unused(Rule::Rule.Application.Unused)
         case hops(Rule::Rule.Application.Hops)
+        case hidden(Rule::Rule.Application.Hidden)
         case sweep(Rule::Rule.Application.Sweep)
         case fork(Rule::Rule.Application.Fork)
         case words(Rule::Rule.Application.Words)
@@ -101,6 +102,12 @@ extension Rule.Application.CLI {
                     map: Self.hops
                 )
                 Command::Command.Subcommand.Case(
+                    "hidden",
+                    help: .init(abstract: "Say which Swift functions of a release build read state they are not given."),
+                    initial: { .init() },
+                    map: Self.hidden
+                )
+                Command::Command.Subcommand.Case(
                     "sweep",
                     help: .init(abstract: "The steps of the fleet sweep around compose and the lint."),
                     initial: { .fetch(.init()) },
@@ -179,6 +186,10 @@ extension Rule.Application.CLI {
         case .hops(var command):
             try await command.run()
             self = .hops(command)
+
+        case .hidden(var command):
+            try await command.run()
+            self = .hidden(command)
 
         case .sweep(var command):
             try await command.run()

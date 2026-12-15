@@ -15,6 +15,7 @@ extension Rule.Application.Sweep {
         package var work: Swift.String
         package var rule: Swift.String
         package var hops: Swift.Bool
+        package var hidden: Swift.Bool
         package var census: Swift.String
         package var run: Swift.String
 
@@ -23,6 +24,7 @@ extension Rule.Application.Sweep {
             work: Swift.String = "work",
             rule: Swift.String = "",
             hops: Swift.Bool = false,
+            hidden: Swift.Bool = false,
             census: Swift.String = "",
             run: Swift.String = ""
         ) {
@@ -30,6 +32,7 @@ extension Rule.Application.Sweep {
             self.work = work
             self.rule = rule
             self.hops = hops
+            self.hidden = hidden
             self.census = census
             self.run = run
         }
@@ -53,7 +56,10 @@ extension Rule.Application.Sweep.Checks {
                 also writes with census report what census post --kind unused sends, to <work>/reports/unused/<name>.json. With --hops, on macOS, it runs the \
                 hop count instead: swift build -c release, with one build directory for the whole shard at \
                 <work>/hopbuild, and rule codes hops --json, with one line for each repository to \
-                <work>/hops-<shard>.jsonl. The exit status is 0 when the lines are written, 2 when the work \
+                <work>/hops-<shard>.jsonl. With --hidden, it runs \
+                the hidden-dependency count the same way, on any platform: swift build -c release in \
+                <work>/hiddenbuild and rule codes hidden --json, with one line for each repository to \
+                <work>/hidden-<shard>.jsonl, from hidden.json. The exit status is 0 when the lines are written, 2 when the work \
                 directory could not be read.
                 """
         )
@@ -71,6 +77,11 @@ extension Rule.Application.Sweep.Checks {
             )
             Command::Command.Option(\.run, name: .long(.literal("run")), placeholder: "address", help: .init(abstract: "The address of the workflow run, for the records."))
             Command::Command.Flag(\.hops, name: .long(.literal("hops")), help: .init(abstract: "Run the hop count of each repository instead of the two checks."))
+            Command::Command.Flag(
+                \.hidden,
+                name: .long(.literal("hidden")),
+                help: .init(abstract: "Run the hidden-dependency count of each repository instead of the two checks.")
+            )
             Command::Command.Positional<Self, Swift.Int>(\.shard, name: "shard", placeholder: "shard", help: .init(abstract: "The shard, counted from 1."))
         }
     }
@@ -86,9 +97,10 @@ extension Rule.Application.Sweep.Checks {
 
     private func check() async throws(Rule::Rule.Error) {
         let work = try Rule.Application.Sweep.Part.absolute(self.work)
-        let chosen = try Rule.Application.Sweep.read("\(work)/\(hops ? "hops" : "checks").json")
+        let kind = hops ? "hops" : hidden ? "hidden" : "checks"
+        let chosen = try Rule.Application.Sweep.read("\(work)/\(kind).json")
         let shards = chosen["shards"].array ?? []
-        guard shard >= 1, shard <= shards.count else { throw .configuration("\(hops ? "hops" : "checks").json has no shard \(shard)") }
+        guard shard >= 1, shard <= shards.count else { throw .configuration("\(kind).json has no shard \(shard)") }
         let names = (shards[shard - 1].array ?? []).map { Swift.String($0) }
         let heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
         let fleet = "\(work)/checkfleet"
@@ -97,10 +109,20 @@ extension Rule.Application.Sweep.Checks {
         try Rule.Application.Compose.make(fleet)
         try Rule.Application.Compose.make(logs)
         let rule = rule.isEmpty ? (CommandLine.arguments.first ?? "rule") : rule
-        if hops {
+        if hops || hidden {
             var keys: [Swift.String: Swift.String] = [:]
             for (name, key) in chosen["keys"].object ?? [] { keys[name] = Swift.String(key) }
-            try await count(names, heads: heads, keys: keys, fleet: fleet, logs: logs, build: "\(work)/hopbuild", rule: rule, file: "\(work)/hops-\(shard).jsonl")
+            try await count(
+                kind,
+                names,
+                heads: heads,
+                keys: keys,
+                fleet: fleet,
+                logs: logs,
+                build: "\(work)/\(hops ? "hop" : kind)build",
+                rule: rule,
+                file: "\(work)/\(kind)-\(shard).jsonl"
+            )
             return
         }
         let graph = try Rule.Application.Sweep.graph("\(work)/graph.json")
@@ -220,6 +242,7 @@ extension Rule.Application.Sweep.Checks {
     }
 
     private func count(
+        _ kind: Swift.String,
         _ names: [Swift.String],
         heads: [Swift.String: Rule.Application.Sweep.Head],
         keys: [Swift.String: Swift.String],
@@ -238,23 +261,37 @@ extension Rule.Application.Sweep.Checks {
             do throws(Rule::Rule.Error) {
                 try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
                 let built = try await Self.run(["swift", "build", "-c", "release", "--build-path", build], in: root)
-                try Rule.Application.Compose.write(built.out + built.err, at: "\(logs)/\(name).hopbuild.txt")
+                try Rule.Application.Compose.write(built.out + built.err, at: "\(logs)/\(name).\(kind)build.txt")
                 if built.code != 0 {
-                    line = Rule::Rule.Sweep.Checks.hops(name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: "not built in release")
+                    line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: "not built in release")
                 } else {
-                    let counted = try await Self.run([rule, "codes", "hops", "--json", "--build", build], in: root)
-                    try Rule.Application.Compose.write(counted.out + counted.err, at: "\(logs)/\(name).hops.txt")
-                    line = Rule::Rule.Sweep.Checks.hops(name: name, sha: sha, key: keys[name] ?? "", status: counted.code, output: counted.out, error: counted.err)
+                    let counted = try await Self.run([rule, "codes", kind, "--json", "--build", build], in: root)
+                    try Rule.Application.Compose.write(counted.out + counted.err, at: "\(logs)/\(name).\(kind).txt")
+                    line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: counted.code, output: counted.out, error: counted.err)
                 }
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
-                line = Rule::Rule.Sweep.Checks.hops(name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: "not fetched")
+                line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: "not fetched")
             }
             lines += line.serialize() + "\n"
             try Rule.Application.Compose.write(lines, at: file)
-            print("\(name): hops \(Swift.String(line["state"])) (\(Swift.String(line["detail"]))))")
+            print("\(name): \(kind) \(Swift.String(line["state"])) (\(Swift.String(line["detail"]))))")
             Rule.Application.Sweep.remove(root)
         }
+    }
+
+    private static func line(
+        _ kind: Swift.String,
+        name: Swift.String,
+        sha: Swift.String,
+        key: Swift.String,
+        status: Swift.Int,
+        output: Swift.String,
+        error: Swift.String
+    ) -> JSON {
+        kind == "hidden"
+            ? Rule::Rule.Sweep.Checks.hidden(name: name, sha: sha, key: key, status: status, output: output, error: error)
+            : Rule::Rule.Sweep.Checks.hops(name: name, sha: sha, key: key, status: status, output: output, error: error)
     }
 
     static func run(
