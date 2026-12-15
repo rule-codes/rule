@@ -59,4 +59,11 @@ extension Rule.Inventory {
     public subscript(repository: Swift.String) -> Row? {
         rows[repository.lowercased()]
     }
+
+    public func holders(of name: Swift.String) -> [Rule.Repository.Slug] {
+        let wanted = name.lowercased()
+        return rows.values.map(\.repository)
+            .filter { $0.name.lowercased() == wanted }
+            .sorted { $0.description < $1.description }
+    }
 }

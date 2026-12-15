@@ -70,7 +70,9 @@ extension Rule.Application.Lint {
                 example of code that passes. Read it before you write. --kind keeps the rules that \
                 give findings in that kind of file: manifest, source or test. \
                 The rules follow the class of the repository that origin names, as its row in rule.codes' \
-                inventory states it; the inventory is fetched from rule.codes, or read from --inventory. A \
+                inventory states it; the inventory is fetched from rule.codes, or read from --inventory. When \
+                the inventory does not hold origin's owner/name, such as after a move to another organization, \
+                the repository of that name in the inventory is linted, and a line names it. A \
                 repository the inventory does not hold, such as a private product, is linted as not public, \
                 under the class --class gives; without --class, under the rule bundle. Its class comes from the \
                 signed-in tool census_placement. \
@@ -185,9 +187,7 @@ extension Rule.Application.Lint {
             throw .repository("cannot read the Git checkout at \(root): \(error)")
         }
         let uncommitted = !statusEntries.isEmpty
-        guard let repository = Rule::Rule.Source.Workspace.repository(remote: remote) else {
-            throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
-        }
+        let origin = try Rule::Rule.Repository.origin(remote)
         var only: Swift.Set<Swift.String>?
         if changed {
             let paths: [Swift.String]
@@ -206,12 +206,14 @@ extension Rule.Application.Lint {
                 }
             }
             if selected.isEmpty {
-                print("rule codes lint: \(repository)@\(revision.prefix(12)), changed files: clean; Quality · source would pass (exit 0)")
+                print("rule codes lint: \(origin)@\(revision.prefix(12)), changed files: clean; Quality · source would pass (exit 0)")
                 return 0
             }
             only = Swift.Set(selected)
         }
         let held = try await Rule::Rule.Inventory.obtain(inventory)
+        let (repository, moved) = try Rule::Rule.Repository.present(origin, in: held)
+        if let moved { print(moved) }
         let (inventoried, line) = Self.standing(
             of: "\(repository)",
             in: held,
