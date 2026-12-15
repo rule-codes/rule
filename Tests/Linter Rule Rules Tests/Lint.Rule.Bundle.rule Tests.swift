@@ -152,6 +152,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "uint8 forwarder missing disfavored",
     "unchecked call site",
     "unchecked sendable revalidation anchor",
+    "unchecked test",
     "unification typealias",
     "unknown default",
     "unlabeled lifecycle closure",

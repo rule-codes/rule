@@ -10,6 +10,8 @@ extension Manifest {
         package var executables: [Product] = []
         package var targets: [Target] = []
         package var traits: [Swift::String] = []
+        package var defaults: [Swift::String] = []
+        package var enabled: [Swift::String: [Swift::String]] = [:]
         package var dependencies: [Dependency] = []
         package var pluginPackages: Swift::Set<Swift::String> = []
         var unhandledSourceShape: Swift::String?
@@ -35,6 +37,16 @@ extension Manifest.Graph {
 
     package var concept: Package.Concept? {
         name.map { Manifest.concept(of: Package.Name(_unchecked: $0)) }
+    }
+
+    package var defaultTraits: Swift::Set<Swift::String> {
+        var on: Swift::Set<Swift::String> = []
+        var stack = defaults
+        while let name = stack.popLast() {
+            guard on.insert(name).inserted else { continue }
+            stack += enabled[name] ?? []
+        }
+        return on
     }
 
     package func target(named name: Swift::String) -> Target? {

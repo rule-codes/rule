@@ -153,6 +153,7 @@ extension Lint.Rule.Bundle {
             .enable(.`test function naming`),
             .enable(.`performance suite serialized`, severity: .error),
             .enable(.`test display name string`),
+            .enable(.`unchecked test`),
             .enable(.`closure typed throws annotation`),
             .enable(.`do throws for typed catch`),
             .enable(.`do throws for typed catch with throw`),

@@ -42,6 +42,19 @@ internal final class ManifestGraphVisitor: SyntaxVisitor {
             }
             if let traits = node.arguments.first(where: { $0.label?.text == "traits" })?.expression.as(ArrayExprSyntax.self) {
                 graph.traits = traits.elements.compactMap { trait($0.expression) }
+                for element in traits.elements {
+                    guard let call = element.expression.as(FunctionCallExprSyntax.self),
+                        let callee = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text,
+                        let enabled = call.arguments.first(where: { $0.label?.text == "enabledTraits" })?
+                            .expression.as(ArrayExprSyntax.self)
+                    else { continue }
+                    let names = enabled.elements.compactMap { quietlyResolved($0.expression) }
+                    if callee == "default" {
+                        graph.defaults = names
+                    } else if let name = trait(element.expression) {
+                        graph.enabled[name] = names
+                    }
+                }
             }
         }
         if let member = node.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil {

@@ -1,0 +1,70 @@
+public import Lint
+internal import Rule_Linter_Rule_Manifest
+internal import SwiftSyntax
+
+extension Lint.Rule {
+    public static let `unchecked test` = Lint.Rule(
+        id: "unchecked test",
+        default: .warning,
+        controls: [
+            .init(
+                id: "unchecked test under an Apple device platform",
+                source: "#if os(iOS)\n@Test func `fixture`() {}\n#endif",
+                path: "Tests/Fixture Tests/Fixture Tests.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "unchecked test under a checked platform",
+                source: "#if os(macOS)\n@Test func `fixture`() {}\n#endif",
+                path: "Tests/Fixture Tests/Fixture Tests.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "unchecked test disabled without an issue",
+                source: "@Test(.disabled(\"flaky\")) func `fixture`() {}",
+                path: "Tests/Fixture Tests/Fixture Tests.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "unchecked test disabled with its issue",
+                source: "@Test(.disabled(\"flaky\"), .bug(\"https://github.com/rule-codes/rule/issues/1\")) func `fixture`() {}",
+                path: "Tests/Fixture Tests/Fixture Tests.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "unchecked test outside tests",
+                source: "#if os(iOS)\n@Test func `fixture`() {}\n#endif",
+                path: "Sources/Fixture/Fixture.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            if Manifest.isUpstream(source.index.license) { return [] }
+            let filePath = source.file.name.path
+            let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
+            guard components.contains("Tests"), !components.contains("Fixtures"),
+                !components.contains(where: { $0.hasPrefix(".") })
+            else { return [] }
+            let graph = ManifestPackageSources.of(source)?.graph
+            let visitor = TestingUncheckedTestVisitor(
+                declared: Swift::Set(graph?.traits ?? []),
+                defaults: graph?.defaultTraits ?? []
+            )
+            visitor.walk(source.tree)
+            return visitor.found.map { position, message in
+                let location = source.converter.location(for: position)
+                return Diagnostic.Record(
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: filePath,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
+                    severity: severity,
+                    identifier: "unchecked test",
+                    message: message
+                )
+            }
+        }
+    )
+}
