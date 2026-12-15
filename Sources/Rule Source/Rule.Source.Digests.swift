@@ -6,6 +6,8 @@ import Synchronization
 extension Rule.Source {
     package final class Digests: Sendable {
 
+        // swift-linter:disable:next lock without reason
+        // REASON: guards file digest entries; digest(of:compute:) is a synchronous API around a synchronous compute closure.
         private let state = Mutex(State())
 
         package init() {}

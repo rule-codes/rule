@@ -125,6 +125,8 @@ extension Naming.Witness {
         return collector.protocols
     }
 
+    // swift-linter:disable:next lock without reason
+    // REASON: guards a per-root protocol contract cache shared by synchronous lint rule checks running in parallel.
     private static let cache = Mutex<[Swift::String: [Swift::String: Contract]]>([:])
 
     internal static func package(root: Swift::String) -> [Swift::String: Contract] {

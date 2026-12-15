@@ -29,6 +29,8 @@ package struct ManifestPackageSources: Sendable {
 }
 
 extension ManifestPackageSources {
+    // swift-linter:disable:next lock without reason
+    // REASON: guards a per-root manifest sources cache shared by synchronous lint rule checks running in parallel.
     private static let cache = Mutex<[Swift::String: ManifestPackageSources]>([:])
 
     package static func of(_ source: borrowing Lint.Source.Parsed) -> Self? {
