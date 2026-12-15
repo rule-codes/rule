@@ -133,3 +133,35 @@ func `lint takes --inventory and --class`() throws {
     #expect(lint.inventory == "/tmp/placement.json")
     #expect(lint.class == "product")
 }
+
+@Test
+func `a ratchet whose baseline cannot be read ends with exit code 2, not 0`() async {
+    let ratchet = await Rule.Application.Lint.ratchet { () async throws(Rule.Error) -> (failing: [String], notes: [String]) in
+        throw .unmeasured("git could not reach the remote for the parents of 0123456: Connection refused")
+    }
+    #expect(ratchet.unread)
+    #expect(ratchet.failing.isEmpty)
+    #expect(ratchet.notes.first?.contains("UNMEASURED") == true)
+    #expect(Rule.Application.Lint.code(0, unread: ratchet.unread) == 2)
+}
+
+@Test
+func `a ratchet for a repository with no baseline yet goes on as before`() async {
+    let note = "ratchet: rule-codes/new has no earlier commit to compare with"
+    let ratchet = await Rule.Application.Lint.ratchet { () async throws(Rule.Error) -> (failing: [String], notes: [String]) in
+        ([], [note])
+    }
+    #expect(!ratchet.unread)
+    #expect(ratchet.notes == [note])
+    #expect(Rule.Application.Lint.code(0, unread: ratchet.unread) == 0)
+    #expect(Rule.Application.Lint.code(1, unread: ratchet.unread) == 1)
+}
+
+@Test
+func `a ratchet the remote answered without the commit compares nothing and does not fail`() async {
+    let ratchet = await Rule.Application.Lint.ratchet { () async throws(Rule.Error) -> (failing: [String], notes: [String]) in
+        throw .filesystem("git did not give the parents of 0123456: not our ref")
+    }
+    #expect(!ratchet.unread)
+    #expect(ratchet.notes.first?.hasPrefix("ratchet: nothing was compared") == true)
+}

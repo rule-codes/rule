@@ -311,6 +311,7 @@ extension Rule.Application.Lint {
             }
         }
         var overruns: [Swift.String] = []
+        var unread = false
         if !changed, Rule::Rule.Source.Report.Status(parsed, expected: parsed.commitment) != .unmeasured {
             let measurer = Rule::Rule.Source.Application.measurer(of: preparation, bundle: bundle)
             let counts = Rule::Rule.CI.Command.Source.Ratchet.counts(parsed)
@@ -323,8 +324,8 @@ extension Rule.Application.Lint {
                     in: tools
                 )
             }
-            do throws(Rule::Rule.Error) {
-                let ratchet = try await Rule::Rule.CI.Command.Source.Baseline.overruns(
+            let ratchet = await Self.ratchet { () async throws(Rule::Rule.Error) in
+                try await Rule::Rule.CI.Command.Source.Baseline.overruns(
                     repository: repository,
                     revision: revision,
                     counts: counts,
@@ -335,15 +336,17 @@ extension Rule.Application.Lint {
                     linter: linter,
                     standing: standing
                 )
-                overruns = ratchet.failing
-                lines += ratchet.notes
-            } catch {
-                lines.append("ratchet: nothing was compared: \(error)")
             }
+            overruns = ratchet.failing
+            lines += ratchet.notes
+            unread = ratchet.unread
         }
-        let code = Rule::Rule.CI.Command.Source.Policy.strict.code(
-            status: Rule::Rule.Source.Report.Status(parsed, expected: parsed.commitment),
-            errors: Self.errors(in: parsed, root: "\(root)", only: only) || !overruns.isEmpty
+        let code = Self.code(
+            Rule::Rule.CI.Command.Source.Policy.strict.code(
+                status: Rule::Rule.Source.Report.Status(parsed, expected: parsed.commitment),
+                errors: Self.errors(in: parsed, root: "\(root)", only: only) || !overruns.isEmpty
+            ),
+            unread: unread
         )
         var outcome = Self.lines(
             parsed,
@@ -360,6 +363,22 @@ extension Rule.Application.Lint {
         lines += outcome
         for line in lines { print(line) }
         return code
+    }
+
+    static func ratchet(
+        _ compare: () async throws(Rule::Rule.Error) -> (failing: [Swift.String], notes: [Swift.String])
+    ) async -> (failing: [Swift.String], notes: [Swift.String], unread: Swift.Bool) {
+        do throws(Rule::Rule.Error) {
+            let compared = try await compare()
+            return (compared.failing, compared.notes, false)
+        } catch {
+            guard case .unmeasured = error else { return ([], ["ratchet: nothing was compared: \(error)"], false) }
+            return ([], ["ratchet: the baseline could not be read, so nothing was compared: \(error)"], true)
+        }
+    }
+
+    static func code(_ code: Swift.Int32, unread: Swift.Bool) -> Swift.Int32 {
+        unread ? Rule::Rule.Source.Report.Status.unmeasured.code : code
     }
 
     static func own(of root: Swift.String, subject: Swift.String) -> Swift.String {
@@ -492,7 +511,12 @@ extension Rule.Application.Lint {
         }
         lines += overruns
         let total = counts.errors + counts.warnings + counts.notes
-        let outcome = exitCode == 0 ? "Quality · source would pass" : "Quality · source would fail"
+        let outcome =
+            switch exitCode {
+            case 0: "Quality · source would pass"
+            case Rule::Rule.Source.Report.Status.unmeasured.code: "UNMEASURED: Quality · source could not be measured"
+            default: "Quality · source would fail"
+            }
         if total == 0 && overruns.isEmpty {
             lines.append("rule codes lint: \(subject): clean; \(outcome) (exit \(exitCode))")
         } else {

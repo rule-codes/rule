@@ -38,6 +38,44 @@ extension Rule.CI.Command.Source.Baseline {
             #expect(try Baseline.parents(of: first, from: remote, at: "\(directory.path)/first") == [])
         }
 
+        @Test func `a remote that refuses the connection is tried again and then unmeasured`() async {
+            let error = await #expect(throws: Rule.Error.self) {
+                _ = try await Baseline.revision(
+                    for: "0123456789abcdef0123456789abcdef01234567",
+                    of: .init(owner: "rule-codes", name: "example"),
+                    from: "http://127.0.0.1:9/example.git",
+                    pause: .zero
+                )
+            }
+            guard case .unmeasured = error else {
+                Issue.record("\(error.map { "\($0)" } ?? "no error") is not unmeasured")
+                return
+            }
+            #expect("\(error.map { "\($0)" } ?? "")".contains("(\(Rule.Inventory.attempts) attempts)"))
+        }
+
+        @Test func `a remote that answers is read, and a first commit has no baseline`() async throws {
+            let directory = try Self.temporary()
+            defer { try? directory.delete.recursive() }
+            let remote = "\(directory.path)/remote"
+            _ = try Self.git(["init", "--quiet", remote])
+            _ = try Self.git(["-C", remote, "commit", "--quiet", "--allow-empty", "-m", "first"])
+            let first = try Self.git(["-C", remote, "rev-parse", "HEAD"])
+            let baseline = try await Baseline.revision(
+                for: first,
+                of: .init(owner: "rule-codes", name: "example"),
+                from: remote,
+                pause: .zero
+            )
+            #expect(baseline == nil)
+        }
+
+        @Test func `an unreachable remote is told from one that answered`() {
+            #expect(Baseline.unreachable("fatal: unable to access 'https://github.com/a/b.git/': Could not resolve host"))
+            #expect(Baseline.unreachable("fatal: unable to access 'x': The requested URL returned error: 503"))
+            #expect(!Baseline.unreachable("fatal: remote error: upload-pack: not our ref 0123456"))
+        }
+
         @Test func `a repository's address is its place at GitHub`() {
             #expect(Baseline.address(of: .init(owner: "rule-codes", name: "example")) == "https://github.com/rule-codes/example.git")
         }

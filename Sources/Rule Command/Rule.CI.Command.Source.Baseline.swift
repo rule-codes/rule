@@ -15,10 +15,15 @@ extension Rule.CI.Command.Source {
 extension Rule.CI.Command.Source.Baseline {
     static func revision(
         for revision: Swift.String,
-        of repository: Rule::Rule.Repository.Slug
+        of repository: Rule::Rule.Repository.Slug,
+        from address: Swift.String? = nil,
+        pause: Swift.Duration = .seconds(5)
     ) async throws(Rule.Error) -> Swift.String? {
-        let parents = try await Self.scratch(for: "the parents of \(revision) of \(repository)") { root throws(Rule.Error) in
-            try Self.parents(of: revision, from: Self.address(of: repository), at: root)
+        let address = address ?? Self.address(of: repository)
+        let parents = try await Self.again(pause: pause) { () async throws(Rule.Error) in
+            try await Self.scratch(for: "the parents of \(revision) of \(repository)") { root throws(Rule.Error) in
+                try Self.parents(of: revision, from: address, at: root)
+            }
         }
         guard let baseline = parents.first else { return nil }
         return baseline == revision ? nil : baseline
@@ -50,9 +55,33 @@ extension Rule.CI.Command.Source.Baseline {
         }
         guard case .exited(0) = output.status else {
             let message = Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
+            if Self.unreachable(message) { throw .unmeasured("git could not reach the remote for \(what): \(message)") }
             throw .filesystem("git did not give \(what): \(message)")
         }
         return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
+    }
+
+    static func unreachable(_ said: Swift.String) -> Swift.Bool {
+        ["unable to access", "Could not resolve host", "timed out", "RPC failed", "early EOF", "Connection reset", "Connection refused"]
+            .contains { said.contains($0) }
+    }
+
+    static func again<Value: Swift.Sendable>(
+        pause: Swift.Duration,
+        clock: some Swift.Clock<Swift.Duration> = Swift.ContinuousClock(),
+        _ body: () async throws(Rule.Error) -> Value
+    ) async throws(Rule.Error) -> Value {
+        var tried = 0
+        while true {
+            tried += 1
+            do throws(Rule.Error) {
+                return try await body()
+            } catch {
+                guard case .unmeasured(let message) = error else { throw error }
+                guard tried < Rule.Inventory.attempts else { throw .unmeasured("\(message) (\(tried) attempts)") }
+            }
+            do { try await clock.sleep(for: pause * tried) } catch {}
+        }
     }
 
     private static func scratch<Value: Swift.Sendable>(
@@ -150,17 +179,19 @@ extension Rule.CI.Command.Source.Baseline {
             } catch {}
         }
         let root = "\(directory.path)"
-        do throws(Either<Thread::Thread.Pool.Error, Rule.Error>) {
-            try await Thread::Thread.Pool.shared.run { () throws(Rule.Error) in
-                try Self.checkout(baseline, of: repository, at: root)
-            }
-        } catch {
-            switch error {
-            case .left(let error):
-                throw .filesystem("cannot check out baseline \(baseline) of \(repository): \(error)")
+        try await Self.again(pause: .seconds(5)) { () async throws(Rule.Error) in
+            do throws(Either<Thread::Thread.Pool.Error, Rule.Error>) {
+                try await Thread::Thread.Pool.shared.run { () throws(Rule.Error) in
+                    try Self.checkout(baseline, of: repository, at: root)
+                }
+            } catch {
+                switch error {
+                case .left(let error):
+                    throw .filesystem("cannot check out baseline \(baseline) of \(repository): \(error)")
 
-            case .right(let error):
-                throw error
+                case .right(let error):
+                    throw error
+                }
             }
         }
         let report: Rule::Rule.Source.Report
@@ -196,18 +227,7 @@ extension Rule.CI.Command.Source.Baseline {
             ["-C", root, "fetch", "--quiet", "--depth", "1", Self.address(of: repository), baseline],
             ["-C", root, "checkout", "--quiet", "--detach", baseline],
         ] {
-            let output: Process.Output
-            do throws(Process.Error) {
-                output = try Process.Spawn.run(
-                    .init(executable: "/usr/bin/env", arguments: ["git"] + arguments, stdout: .pipe, stderr: .pipe)
-                )
-            } catch {
-                throw .filesystem("cannot run git for the baseline checkout: \(error)")
-            }
-            guard case .exited(0) = output.status else {
-                let message = Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
-                throw .filesystem("cannot check out baseline \(baseline) of \(repository): \(message)")
-            }
+            _ = try Self.git(arguments, for: "baseline \(baseline) of \(repository)")
         }
     }
 
