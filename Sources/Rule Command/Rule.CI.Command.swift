@@ -132,16 +132,10 @@ extension Rule.CI.Command {
 
         do throws(Rule.CI.Validation.Defect) {
             let tracked = try Rule.CI.Validation.Index.paths(in: root)
-            for path in Rule.Repository.Policy.Tooling.findings(in: tracked) {
-                refused = true
-                print("\(repository)\tTOOL-STATE-001\t\(Rule.Repository.Policy.Tooling.message(path))")
-            }
-            for path in Rule.Repository.Policy.Prose.findings(in: tracked, repository: repository) {
-                print("\(repository)\tPROSE-001\t\(Rule.Repository.Policy.Prose.message(path))")
-            }
             let kind = row?.kind ?? value("--class", in: arguments)
-            for path in Rule.Repository.Policy.Tracked.findings(in: tracked, class: kind) {
-                print("\(repository)\tFILE-KIND-001\t\(Rule.Repository.Policy.Tracked.message(path, class: kind))")
+            for finding in Rule.Repository.Policy.Index.findings(in: tracked, repository: repository, class: kind) {
+                if finding.refuses { refused = true }
+                print("\(repository)\t\(finding.code)\t\(finding.message)")
             }
         } catch {
             refuse("package validate could not read the tracked paths: \(error)")
