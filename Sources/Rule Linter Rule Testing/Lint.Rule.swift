@@ -68,3 +68,70 @@ extension Lint.Rule {
         }
     )
 }
+
+extension Lint.Rule {
+    public static let `untimed test` = Lint.Rule(
+        id: "untimed test",
+        default: .warning,
+        controls: [
+            .init(
+                id: "untimed test socket without a limit",
+                source: "@Test func `echoes`() async throws {\n    let listener = try await Socket.TCP.Listener.bind(port: 0)\n}",
+                path: "Tests/Fixture Tests/Fixture Tests.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "untimed test socket with its own limit",
+                source:
+                    "@Test(.timeLimit(.minutes(1))) func `echoes`() async throws {\n"
+                    + "    let listener = try await Socket.TCP.Listener.bind(port: 0)\n}",
+                path: "Tests/Fixture Tests/Fixture Tests.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "untimed test socket with a limit on its suite",
+                source:
+                    "@Suite(.timeLimit(.minutes(1))) struct Echo {\n    @Test func `echoes`() async throws {\n"
+                    + "        let listener = try await Socket.TCP.Listener.bind(port: 0)\n    }\n}",
+                path: "Tests/Fixture Tests/Fixture Tests.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "untimed test pure value",
+                source: "@Test func `adds`() {\n    #expect(1 + 1 == 2)\n}",
+                path: "Tests/Fixture Tests/Fixture Tests.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "untimed test outside tests",
+                source: "@Test func `echoes`() async throws {\n    let listener = try await Socket.TCP.Listener.bind(port: 0)\n}",
+                path: "Sources/Fixture/Fixture.swift",
+                expectation: .clean
+            ),
+        ],
+        observe: Lint.Rule.measured { source, severity in
+            if Manifest.isUpstream(source.index.license) { return [] }
+            let filePath = source.file.name.path
+            let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
+            guard components.contains("Tests"), !components.contains("Fixtures"),
+                !components.contains(where: { $0.hasPrefix(".") })
+            else { return [] }
+            let visitor = TestingUntimedTestVisitor()
+            visitor.walk(source.tree)
+            return visitor.untimed().map { position, message in
+                let location = source.converter.location(for: position)
+                return Diagnostic.Record(
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: filePath,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
+                    severity: severity,
+                    identifier: "untimed test",
+                    message: message
+                )
+            }
+        }
+    )
+}

@@ -157,6 +157,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "unknown default",
     "unlabeled lifecycle closure",
     "unsafe assignment granularity",
+    "untimed test",
     "untyped throws",
     "variable named impl",
     "wrapper backing exposed",
