@@ -34,6 +34,19 @@ extension Rule.Counted.Manifest {
         return names
     }
 
+    package var support: [Swift.String] {
+        var products: [Swift.String] = []
+        for call in Self.calls(in: Parser.parse(source: text)) where Self.member(call) == "library" {
+            guard let product = Self.argument(call, "name").flatMap(Self.literal),
+                let targets = Self.argument(call, "targets")?.as(ArrayExprSyntax.self),
+                targets.elements.contains(where: { Self.literal($0.expression)?.hasSuffix("Test Support") ?? false }),
+                !products.contains(product)
+            else { continue }
+            products.append(product)
+        }
+        return products
+    }
+
     package var libraries: [Rule.Counted.Manifest.Library] {
         let tree = Parser.parse(source: text)
         let calls = Self.calls(in: tree)

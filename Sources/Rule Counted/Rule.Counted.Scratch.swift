@@ -15,8 +15,12 @@ extension Rule.Counted.Scratch {
     package static func manifest(
         package: Swift.String,
         libraries: [Rule.Counted.Manifest.Library],
-        traits: [Swift.String] = []
+        traits: [Swift.String] = [],
+        support: [Swift.String] = [],
+        checkout: Swift.String? = nil
     ) -> Swift.String {
+        let identity = checkout.map { Self.identity(ofCheckout: $0) } ?? package
+        let supported = support.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
         let targets = libraries.map { library in
             let settings =
                 library.settings.isEmpty
@@ -27,7 +31,7 @@ extension Rule.Counted.Scratch {
                         .testTarget(
                             name: "\(test(library.target))",
                             dependencies: [
-                                .product(name: "\(library.product)", package: "\(package)"),
+                                .product(name: "\(library.product)", package: "\(identity)"),\(supported)
                                 .product(name: "Benchmark", package: "benchmark"),
                                 .product(name: "Apple Darwin", package: "apple-darwin", condition: .when(platforms: [.macOS])),
                                 .product(name: "Apple Darwin Memory", package: "apple-darwin", condition: .when(platforms: [.macOS])),
@@ -39,8 +43,10 @@ extension Rule.Counted.Scratch {
         }
         let counted = ["benchmark", "apple-darwin", "linux-kernel"].filter { $0 != package } + [package]
         let enabled = traits.isEmpty ? "" : ", traits: [" + traits.map { "\"\($0)\"" }.joined(separator: ", ") + "]"
-        let dependencies = counted.sorted().map {
-            "        .package(url: \"https://github.com/rule-codes/\($0)\", branch: \"main\"\($0 == package ? enabled : "")),"
+        let dependencies = counted.sorted().map { name in
+            guard name == package else { return "        .package(url: \"https://github.com/rule-codes/\(name)\", branch: \"main\")," }
+            if let checkout { return "        .package(path: \"\(checkout)\"\(enabled))," }
+            return "        .package(url: \"https://github.com/rule-codes/\(name)\", branch: \"main\"\(enabled)),"
         }
         return """
             // swift-tools-version: 6.4
@@ -60,5 +66,9 @@ extension Rule.Counted.Scratch {
             )
 
             """
+    }
+
+    package static func identity(ofCheckout checkout: Swift.String) -> Swift.String {
+        (checkout.split(separator: "/").last.map(Swift.String.init) ?? checkout).lowercased()
     }
 }

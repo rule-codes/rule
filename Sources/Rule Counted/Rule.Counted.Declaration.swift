@@ -103,4 +103,27 @@ extension Rule.Counted.Declaration {
             return base + fixity + name + "(" + parameters.map { _ in "_:" }.joined() + ")"
         }
     }
+
+    package var signature: Swift.String {
+        switch kind {
+        case .staticProperty, .instanceProperty, .enumCase, .infixOperator, .prefixOperator, .postfixOperator:
+            return spelled
+
+        case .initializer, .staticFunction, .instanceFunction, .freeFunction, .instanceSubscript, .staticSubscript:
+            let base = owner.map { "\($0)." } ?? ""
+            let called = kind == .initializer ? "init" : kind == .instanceSubscript || kind == .staticSubscript ? "subscript" : name
+            let typed = parameters.map { "\($0.label ?? "_"): \($0.isInout ? "inout " : "")\($0.type)" }
+            return base + called + "(" + typed.joined(separator: ", ") + ")"
+        }
+    }
+
+    package func isRecorded(as record: Swift.String, unique: Swift.Bool) -> Swift.Bool {
+        let written = Self.compared(record)
+        if written == Self.compared(signature) { return true }
+        return unique && written == Self.compared(spelled)
+    }
+
+    static func compared(_ text: Swift.String) -> Swift.String {
+        Rule.Counted.unqualified(Swift.String(text.filter { $0 != "`" && !$0.isWhitespace }))
+    }
 }

@@ -15,6 +15,39 @@ extension Rule.Application.Allocations {
         var expected: [Swift.String: Swift.Int] = [:]
         var declarations: [Rule::Rule.Counted.Declaration] = []
         var decided: [Swift.String: Swift.Bool] = [:]
+        var entries: [Swift.String: Swift.String] = [:]
+    }
+}
+
+extension Rule.Application.Allocations.Counting {
+    init(
+        library: Rule::Rule.Counted.Manifest.Library,
+        declarations: [Rule::Rule.Counted.Declaration],
+        types: Rule::Rule.Counted.Types,
+        written: [Swift.String],
+        recorded: Swift.Set<Swift.String>
+    ) {
+        var plan = Rule::Rule.Counted.plan(declarations, types: types)
+        let entries = Rule::Rule.Counted.entries(recorded: recorded, in: declarations)
+        let named = Swift.Set(entries.values)
+        let byHand = plan.calls.filter { named.contains($0.declaration) }
+        plan = plan.removing(values: [], calls: Swift.Set(byHand.map(\.test)))
+        self.init(
+            library: library,
+            plan: plan,
+            declared: declarations.count { $0.kind != .enumCase && !$0.stored },
+            written: written
+        )
+        self.declarations = declarations
+        self.entries = entries
+        self.byHand = Swift.Array(Swift.Set(byHand.map(\.declaration))).sorted()
+    }
+
+    mutating func take(counted: [Swift.String: Swift.Int], expected: [Swift.String: Swift.Int]) {
+        counts = [:]
+        self.expected = [:]
+        for (name, count) in counted { counts[entries[name] ?? name] = count }
+        for (name, value) in expected { self.expected[entries[name] ?? name] = value }
     }
 }
 

@@ -43,6 +43,26 @@ extension Rule.Counted {
         return names
     }
 
+    package static func overloaded(_ declarations: [Declaration]) -> Swift.Set<Swift.String> {
+        var seen: Swift.Set<Swift.String> = []
+        var twice: Swift.Set<Swift.String> = []
+        for declaration in declarations where declaration.kind != .enumCase && !declaration.stored {
+            if !seen.insert(declaration.spelled).inserted { twice.insert(declaration.spelled) }
+        }
+        return twice
+    }
+
+    package static func entries(recorded: Swift.Set<Swift.String>, in declarations: [Declaration]) -> [Swift.String: Swift.String] {
+        let countable = declarations.filter { $0.kind != .enumCase && !$0.stored }
+        let overloaded = overloaded(countable)
+        var entries: [Swift.String: Swift.String] = [:]
+        for record in recorded {
+            let named = countable.first { $0.isRecorded(as: record, unique: !overloaded.contains($0.spelled)) }
+            entries[record] = named.map { overloaded.contains($0.spelled) ? $0.signature : $0.spelled } ?? record
+        }
+        return entries
+    }
+
     static func plain(_ type: Swift.String) -> Swift.String {
         unqualified(type).replacing("`", with: "")
     }

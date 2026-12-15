@@ -15,6 +15,9 @@ extension Rule.Application {
         package var check: Swift.Bool
         package var count: Swift.Bool
         package var json: Swift.Bool
+        // swift-linter:disable:next raw concept
+        // REASON: a folder the person names on the command line, as they typed it.
+        package var path: Swift.String
 
         package init(
             build: Swift.String = ".build",
@@ -22,7 +25,8 @@ extension Rule.Application {
             all: Swift.Bool = false,
             check: Swift.Bool = false,
             count: Swift.Bool = false,
-            json: Swift.Bool = false
+            json: Swift.Bool = false,
+            path: Swift.String = ""
         ) {
             self.build = build
             self.lines = lines
@@ -30,6 +34,7 @@ extension Rule.Application {
             self.check = check
             self.count = count
             self.json = json
+            self.path = path
         }
     }
 }
@@ -63,11 +68,14 @@ extension Rule.Application.Allocations {
                 parameter is given a standard type that meets its requirements, and a parameter that takes a \
                 function gets a closure that captures nothing. Hand-written counted calls under \
                 Tests/Allocations/<target>, which the package's manifest does not name, are compiled into that \
-                target's scratch test target: each is a file guarded by `#if (os(macOS) || os(Linux)) && !DEBUG` \
+                target's scratch test target, which also takes each Test Support product of the package: each is a file guarded by `#if (os(macOS) || os(Linux)) && !DEBUG` \
                 that extends `Allocations` with tests calling `Self.record("Owner.name(label:)", expected: 0) { \
-                Benchmark.consume(...) }`, and a call it names counts for that declaration. The scratch package \
-                names this one by its GitHub URL, so it counts the pushed head, with every trait this package \
-                declares enabled, and each scratch test target takes the Swift settings of its library target \
+                Benchmark.consume(...) }`, and a call it names counts for that declaration. A record names a \
+                declaration by its labels, or by its signature, `Owner.name(label: Int)`, which an overload needs, \
+                with or without backticks; each overload is its own entry, named by its signature. The scratch package \
+                names this one by its GitHub URL, so it counts the pushed head; with --path <checkout> it reads \
+                that checkout and names it by its folder, so it counts the checkout as it is, committed or not. \
+                It enables every trait the package declares, and each scratch test target takes the Swift settings of its library target \
                 (all but MemberImportVisibility and those that turn warnings into errors or pass flags); nothing \
                 is written into this package. A hand-written call may count an async declaration: `Self.record` also takes an async \
                 body, which it runs to its end on the counting thread. A call is expected to make no allocation, or at most one when it returns a string or \
@@ -75,11 +83,13 @@ extension Rule.Application.Allocations {
                 generated call the compiler refuses or whose run stops the process, runs it, and prints each \
                 call's count as `held|over<TAB>call<TAB>count<TAB>expected`, then the public declarations not \
                 counted, by reason; when the scratch package does not build it prints the compiler's messages. \
-                --json prints instead one JSON object per line: one per call (target, call, count, expected, \
-                verdict held or over, written generated or by hand), one per declaration not counted (target, \
+                The summary line ends with the commit it counted, and with --path whether the checkout has \
+                uncommitted changes. --json prints instead one JSON object per line: one per call (target, call, \
+                count, expected, verdict held or over, written generated or by hand), one per declaration not counted (target, \
                 declaration, reason, and cause: count by hand when no call could be built for it or its \
                 hand-written call printed no count, tool failed when the compiler refused the tool's call, its run \
-                stopped or it printed no count), and last the package's state with its totals: calls over, \
+                stopped or it printed no count), and last the package's state with its totals; each line names the \
+                counted commit, and with --path whether the checkout has uncommitted changes. The totals: calls over, \
                 declarations to count by hand and declarations the tool failed on. The state is red when a call is \
                 over or a declaration is left to count by hand, notrun when the tool failed on declarations or its \
                 scratch package does not build, excepted when the package has no public call, or none on the \
@@ -125,6 +135,12 @@ extension Rule.Application.Allocations {
                 \.json,
                 name: .long(.literal("json")),
                 help: .init(abstract: "With --count, print one JSON object per call, per declaration not counted, and for the package.")
+            )
+            Command::Command.Option(
+                \.path,
+                name: .long(.literal("path")),
+                placeholder: "checkout",
+                help: .init(abstract: "With --count, count this local checkout, committed or not, in place of the pushed head.")
             )
         }
     }
@@ -254,8 +270,10 @@ extension Rule.Application.Allocations {
 
 extension Rule.Application.Allocations {
     func counted() async throws(Rule::Rule.Error) -> Swift.Int32 {
+        let checkout = try Self.checkout(path)
+        let inside = { (relative: Swift.String) in checkout.map { "\($0)/\(relative)" } ?? relative }
         let manifest = Rule::Rule.Counted.Manifest(
-            try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
+            try Rule.Application.Rename.text(at: Rule.Application.Compose.path(inside("Package.swift")))
         )
         guard let package = manifest.name else { throw .configuration("Package.swift names no package") }
         let traits = manifest.traits
@@ -264,29 +282,19 @@ extension Rule.Application.Allocations {
             var declarations: [Rule::Rule.Counted.Declaration] = []
             var types = Rule::Rule.Counted.Types()
             var imports: Swift.Set<Swift.String> = []
-            for file in try Self.swiftFiles(under: library.path) {
+            for file in try Self.swiftFiles(under: inside(library.path)) {
                 let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
                 declarations += Rule::Rule.Counted.declarations(in: text, traits: Swift.Set(traits))
                 types.merge(Rule::Rule.Counted.types(in: text))
                 imports.formUnion(Rule::Rule.Counted.imports(in: text))
             }
-            let written = try Self.swiftFiles(under: "Tests/Allocations/\(library.target)")
+            let written = try Self.swiftFiles(under: inside("Tests/Allocations/\(library.target)"))
             var recorded: Swift.Set<Swift.String> = []
             for file in written {
                 recorded.formUnion(Rule::Rule.Counted.recorded(in: try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))))
             }
-            var plan = Rule::Rule.Counted.plan(declarations, types: types)
-            let byHand = plan.calls.filter { recorded.contains($0.declaration) }
-            plan = plan.removing(values: [], calls: Swift.Set(byHand.map(\.test)))
-            var counting = Counting(
-                library: library,
-                plan: plan,
-                declared: declarations.count { $0.kind != .enumCase && !$0.stored },
-                written: written
-            )
+            var counting = Counting(library: library, declarations: declarations, types: types, written: written, recorded: recorded)
             counting.imports = imports.sorted()
-            counting.declarations = declarations
-            counting.byHand = Swift.Array(Swift.Set(byHand.map(\.declaration))).sorted()
             countings.append(counting)
         }
         guard !Self.excepted(countings) else {
@@ -303,21 +311,19 @@ extension Rule.Application.Allocations {
             return 0
         }
         let scratch = "\(build)/allocations"
-        let settled = try await settle(&countings, package: package, traits: traits, scratch: scratch)
-        var counted = 0
-        var over = 0
-        var hand: [Swift.String] = []
-        var failed: [Swift.String: Swift.Int] = [:]
-        var absent = 0
+        let source = Source(package: package, traits: traits, support: manifest.support, checkout: checkout)
+        let settled = try await settle(&countings, source: source, scratch: scratch)
+        let revision = try await Self.revision(of: source, scratch: scratch)
+        var tally = Tally()
         for counting in countings {
-            absent += counting.absent.count
+            tally.absent += counting.absent.count
             let results = counting.results
             let missing = counting.uncounted
-            counted += results.count
-            for (declaration, reason, _) in missing where reason != Rule::Rule.Counted.Refusal.same {
+            tally.counted += results.count
+            for (_, reason, _) in missing where reason != Rule::Rule.Counted.Refusal.same {
                 switch Rule::Rule.Counted.Refusal.Cause(reason: reason) {
-                case .hand: hand.append(declaration)
-                case .tool: failed[reason, default: 0] += 1
+                case .hand: tally.hand += 1
+                case .tool: tally.failed[reason, default: 0] += 1
                 }
             }
             if !json {
@@ -327,16 +333,25 @@ extension Rule.Application.Allocations {
             }
             for result in results {
                 let holds = result.expected == 0 ? result.count == 0 : result.count <= result.expected
-                if !holds { over += 1 }
+                if !holds { tally.over += 1 }
                 if json {
-                    print(Self.line(target: counting.library.target, call: result.call, count: result.count, expected: result.expected, byHand: result.byHand))
+                    print(
+                        Self.line(
+                            target: counting.library.target,
+                            call: result.call,
+                            count: result.count,
+                            expected: result.expected,
+                            byHand: result.byHand,
+                            revision: revision
+                        )
+                    )
                 } else {
                     print("    \(holds ? "held" : "over")\t\(result.call)\t\(result.count)\t\(result.expected)")
                 }
             }
             if json {
                 for (declaration, reason, message) in missing {
-                    print(Self.line(target: counting.library.target, declaration: declaration, reason: reason, message: message))
+                    print(Self.line(target: counting.library.target, declaration: declaration, reason: reason, message: message, revision: revision))
                 }
             } else {
                 var reasons: [Swift.String: Swift.Int] = [:]
@@ -346,90 +361,108 @@ extension Rule.Application.Allocations {
                 }
             }
         }
-        let toolFailed = failed.values.reduce(0, +)
-        let verdict: Swift.String
         switch settled {
         case .failed(let reasons):
             for reason in reasons { Console.Output.error(reason + "\n") }
-            verdict = "notrun"
 
         case .stopped(let reason):
             Console.Output.error(reason + "\n")
-            verdict = "red"
 
         case .notbuilt(let broken, let reasons):
             Console.Output.error("it depends on \(broken.joined(separator: ", ")), which does not compile\n")
             for reason in reasons { Console.Output.error(reason + "\n") }
-            verdict = "notbuilt"
 
         case .ran:
-            verdict = "\(Rule::Rule.Counted.State(counted: counted, over: over, hand: hand.count, failed: toolFailed, absent: absent))"
+            break
         }
+        let verdict = tally.verdict(settled)
         if json {
             print(
-                JSON.object([
-                    ("package", .string(package)), ("state", .string(verdict)), ("counted", .number(counted)), ("over", .number(over)),
-                    ("not counted", .number(hand.count + toolFailed)), ("to count", .number(hand.count)), ("failed", .number(toolFailed)),
-                    ("absent", .number(absent)),
-                ]).serialize()
+                JSON.object(
+                    [
+                        ("package", .string(package)), ("state", .string(verdict)), ("counted", .number(tally.counted)),
+                        ("over", .number(tally.over)), ("not counted", .number(tally.hand + tally.toolFailed)),
+                        ("to count", .number(tally.hand)), ("failed", .number(tally.toolFailed)), ("absent", .number(tally.absent)),
+                    ] + (revision?.fields ?? [])
+                ).serialize()
             )
-        } else if case .failed = settled {
-            print("notrun: the scratch package does not build or run; the compiler's messages are above")
-        } else if case .stopped(let reason) = settled {
-            print("red: \(reason)")
-        } else if case .notbuilt(let broken, _) = settled {
-            print("notbuilt: \(package) depends on \(broken.joined(separator: ", ")), which does not compile")
         } else {
-            switch verdict {
-            case "green":
-                print("green: \(counted) calls counted in a release build, every count held; \(absent) public declarations are not on this platform")
-
-            case "excepted":
-                print("excepted: \(package) has no public call on this platform; \(absent) public declarations are on others")
-
-            case "notrun":
-                let reasons = failed.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
-                print("notrun: the tool failed on \(toolFailed) public declarations (\(reasons)); \(counted) calls counted, none over")
-
-            default:
-                print("red: \(counted) calls counted, \(over) over, \(hand.count) public declarations to count by hand, \(toolFailed) the tool failed on")
-            }
+            print(tally.summary(settled, package: package, revision: revision))
         }
         return verdict == "notrun" ? 2 : verdict == "red" || verdict == "notbuilt" ? 1 : 0
+    }
+
+    static func checkout(_ path: Swift.String) throws(Rule::Rule.Error) -> Swift.String? {
+        guard !path.isEmpty else { return nil }
+        let folder = try Rule.Application.Compose.path(path)
+        guard File(folder).stat.isDirectory else { throw .configuration("--path \(path) is not a folder") }
+        do throws(File.System.Canonical.Error) {
+            return "\(try File.System.Canonical.resolve(folder))"
+        } catch {
+            throw .filesystem("cannot resolve \(path): \(error)")
+        }
+    }
+
+    static func revision(of source: Source, scratch: Swift.String) async throws(Rule::Rule.Error) -> Revision? {
+        if let checkout = source.checkout {
+            let head = try await Rule.Application.Sweep.Lint.run(["git", "-C", checkout, "rev-parse", "HEAD"])
+            guard head.code == 0 else { return nil }
+            let status = try await Rule.Application.Sweep.Lint.run(["git", "-C", checkout, "status", "--porcelain"])
+            let commit = Swift.String(head.out.filter { !$0.isWhitespace })
+            return .init(commit: commit, uncommitted: status.code == 0 ? !status.out.allSatisfy(\.isWhitespace) : nil)
+        }
+        let resolved = try Rule.Application.Compose.path("\(scratch)/Package.resolved")
+        guard File(resolved).stat.isFile else { return nil }
+        return Revision.pinned(try Rule.Application.Rename.text(at: resolved), identity: source.package)
     }
 
     static func excepted(_ countings: [Counting]) -> Swift.Bool {
         !countings.contains { $0.declared > 0 || !$0.written.isEmpty }
     }
 
-    static func line(target: Swift.String, call: Swift.String, count: Swift.Int, expected: Swift.Int, byHand: Swift.Bool) -> Swift.String {
+    static func line(
+        target: Swift.String,
+        call: Swift.String,
+        count: Swift.Int,
+        expected: Swift.Int,
+        byHand: Swift.Bool,
+        revision: Revision? = nil
+    ) -> Swift.String {
         let holds = expected == 0 ? count == 0 : count <= expected
-        return JSON.object([
-            ("target", .string(target)), ("call", .string(call)), ("count", .number(count)), ("expected", .number(expected)),
-            ("verdict", .string(holds ? "held" : "over")), ("written", .string(byHand ? "by hand" : "generated")),
-        ]).serialize()
+        return JSON.object(
+            [
+                ("target", .string(target)), ("call", .string(call)), ("count", .number(count)), ("expected", .number(expected)),
+                ("verdict", .string(holds ? "held" : "over")), ("written", .string(byHand ? "by hand" : "generated")),
+            ] + (revision?.fields ?? [])
+        ).serialize()
     }
 
-    static func line(target: Swift.String, declaration: Swift.String, reason: Swift.String, message: Swift.String? = nil) -> Swift.String {
+    static func line(
+        target: Swift.String,
+        declaration: Swift.String,
+        reason: Swift.String,
+        message: Swift.String? = nil,
+        revision: Revision? = nil
+    ) -> Swift.String {
         let cause = "\(Rule::Rule.Counted.Refusal.Cause(reason: reason))"
         var fields: [(Swift.String, JSON)] = [
             ("target", .string(target)), ("declaration", .string(declaration)), ("reason", .string(reason)), ("cause", .string(cause)),
         ]
         if let message { fields.append(("message", .string(message))) }
-        return JSON.object(fields).serialize()
+        return JSON.object(fields + (revision?.fields ?? [])).serialize()
     }
 
     private func settle(
         _ countings: inout [Counting],
-        package: Swift.String,
-        traits: [Swift.String],
+        source: Source,
         scratch: Swift.String
     ) async throws(Rule::Rule.Error) -> Settled {
+        let package = source.package
         var updated = false
         while true {
             let live = countings.filter(\.live)
             guard !live.isEmpty else { return .ran }
-            try Self.place(live, package: package, traits: traits, scratch: scratch)
+            try Self.place(live, source: source, scratch: scratch)
             if !updated {
                 updated = true
                 _ = try await Rule.Application.Sweep.Lint.run(["swift", "package", "update", "--package-path", scratch])
@@ -471,8 +504,7 @@ extension Rule.Application.Allocations {
                     file: Self.basename(countings[index].file),
                     suite: countings[index].suite
                 )
-                countings[index].counts = outcome.counted
-                countings[index].expected = outcome.expected
+                countings[index].take(counted: outcome.counted, expected: outcome.expected)
                 countings[index].decided = Rule::Rule.Counted.Platform.decided(
                     run.out + run.err,
                     conditions: countings[index].conditions,
@@ -493,12 +525,17 @@ extension Rule.Application.Allocations {
 
     static func place(
         _ countings: [Counting],
-        package: Swift.String,
-        traits: [Swift.String],
+        source: Source,
         scratch: Swift.String
     ) throws(Rule::Rule.Error) {
         let libraries = countings.map(\.library)
-        let manifest = Rule::Rule.Counted.Scratch.manifest(package: package, libraries: libraries, traits: traits)
+        let manifest = Rule::Rule.Counted.Scratch.manifest(
+            package: source.package,
+            libraries: libraries,
+            traits: source.traits,
+            support: source.support,
+            checkout: source.checkout
+        )
         Rule.Application.Sweep.remove("\(scratch)/Tests")
         Rule.Application.Sweep.remove("\(scratch)/Package.resolved")
         try Self.create("\(scratch)/Tests")
@@ -513,7 +550,8 @@ extension Rule.Application.Allocations {
                     to: Rule.Application.Compose.path("\(directory)/Platform.swift")
                 )
             }
-            try Self.copy(counting.written, from: "Tests/Allocations/\(counting.library.target)", into: directory)
+            let written = "Tests/Allocations/\(counting.library.target)"
+            try Self.copy(counting.written, from: source.checkout.map { "\($0)/\(written)" } ?? written, into: directory)
         }
     }
 

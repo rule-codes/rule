@@ -157,12 +157,14 @@ private struct Planner {
     var values: [Rule.Counted.Plan.Value] = []
     var made: [Swift.String: Swift.String] = [:]
     let owners: Swift.Set<Swift.String>
+    let overloaded: Swift.Set<Swift.String>
 
     init(declarations: [Rule.Counted.Declaration], types: Rule.Counted.Types) {
         self.declarations = declarations
         self.shapes = types.shapes
         self.types = types
         self.owners = Swift.Set(declarations.compactMap { $0.owner.map { Planner.key(of: $0) } })
+        self.overloaded = Rule.Counted.overloaded(declarations)
     }
 }
 
@@ -175,14 +177,14 @@ extension Planner {
         var tests: Swift.Set<Swift.String> = []
         for declaration in declarations where declaration.kind != .enumCase && !declaration.stored {
             if let reason = declaration.refusal {
-                refusals.append(.init(declaration: declaration.spelled, reason: reason))
+                refusals.append(.init(declaration: entry(declaration), reason: reason))
                 continue
             }
             var outcome = call(for: declaration)
             if case .success(let written) = outcome, let other = expressions[written.key] {
                 outcome = distinct(declaration, from: other)
                 if case .success(let again) = outcome, expressions[again.key] != nil {
-                    outcome = .failure(Planner.same(declaration, as: other))
+                    outcome = .failure(same(declaration, as: other))
                 }
             }
             switch outcome {
@@ -207,7 +209,7 @@ extension Planner {
                         expression: expression,
                         expected: expected,
                         uses: written.uses,
-                        declaration: declaration.spelled,
+                        declaration: entry(declaration),
                         setup: written.setup
                     )
                 )
@@ -220,7 +222,7 @@ extension Planner {
         _ declaration: Rule.Counted.Declaration,
         from other: Rule.Counted.Declaration
     ) -> Swift.Result<Written, Rule.Counted.Refusal> {
-        let refusal = Planner.same(declaration, as: other)
+        let refusal = same(declaration, as: other)
         guard let mine = declaration.owner.flatMap({ frame(of: $0).protocolName }),
             let theirs = other.owner.flatMap({ frame(of: $0).protocolName }), mine != theirs
         else { return .failure(refusal) }
@@ -231,11 +233,11 @@ extension Planner {
         return .success(written)
     }
 
-    static func same(_ declaration: Rule.Counted.Declaration, as other: Rule.Counted.Declaration) -> Rule.Counted.Refusal {
+    func same(_ declaration: Rule.Counted.Declaration, as other: Rule.Counted.Declaration) -> Rule.Counted.Refusal {
         .init(
-            declaration: declaration.spelled,
+            declaration: entry(declaration),
             reason: Rule.Counted.Refusal.same,
-            detail: other.spelled
+            detail: entry(other)
         )
     }
 
@@ -243,14 +245,14 @@ extension Planner {
         let binding: Binding
         switch bind(declaration) {
         case .success(let bound): binding = bound
-        case .failure(let reason): return .failure(.init(declaration: declaration.spelled, reason: reason.text))
+        case .failure(let reason): return .failure(.init(declaration: entry(declaration), reason: reason.text))
         }
         let rewrite = { (type: Swift.String) in Planner.rewrite(type, declaration: declaration, binding: binding) }
         let isOperator = [.infixOperator, .prefixOperator, .postfixOperator].contains(declaration.kind)
         guard let made = arguments(for: declaration.parameters, rewrite: rewrite, depth: 0, avoiding: nil, labeled: !isOperator, call: true)
         else {
             let missing = declaration.parameters.first { !$0.defaulted && $0.closure == nil && value(probing: rewrite($0.type)) == nil }
-            return .failure(.init(declaration: declaration.spelled, reason: "no value for a parameter of type \(missing.map { rewrite($0.type) } ?? "a closure's result")"))
+            return .failure(.init(declaration: entry(declaration), reason: "no value for a parameter of type \(missing.map { rewrite($0.type) } ?? "a closure's result")"))
         }
         let arguments = made.arguments
         let list = arguments.joined(separator: ", ")
@@ -276,7 +278,7 @@ extension Planner {
 
         case .instanceFunction, .instanceProperty, .instanceSubscript:
             guard let receiver = value(of: owner, depth: 0) else {
-                return .failure(.init(declaration: declaration.spelled, reason: "no value of \(declaration.owner ?? owner) to call it on"))
+                return .failure(.init(declaration: entry(declaration), reason: "no value of \(declaration.owner ?? owner) to call it on"))
             }
             var base = "Self.\(receiver)"
             if declaration.isMutating {
@@ -294,19 +296,19 @@ extension Planner {
             expression = "\(owner)[\(list)]"
 
         case .infixOperator:
-            guard arguments.count == 2 else { return .failure(.init(declaration: declaration.spelled, reason: "an operator with defaulted operands")) }
+            guard arguments.count == 2 else { return .failure(.init(declaration: entry(declaration), reason: "an operator with defaulted operands")) }
             expression = "\(attempt)(\(arguments[0]) \(declaration.name) \(arguments[1]))"
 
         case .prefixOperator:
-            guard arguments.count == 1 else { return .failure(.init(declaration: declaration.spelled, reason: "an operator with defaulted operands")) }
+            guard arguments.count == 1 else { return .failure(.init(declaration: entry(declaration), reason: "an operator with defaulted operands")) }
             expression = "\(attempt)(\(declaration.name)\(arguments[0]))"
 
         case .postfixOperator:
-            guard arguments.count == 1 else { return .failure(.init(declaration: declaration.spelled, reason: "an operator with defaulted operands")) }
+            guard arguments.count == 1 else { return .failure(.init(declaration: entry(declaration), reason: "an operator with defaulted operands")) }
             expression = "\(attempt)(\(arguments[0])\(declaration.name))"
 
         case .enumCase:
-            return .failure(.init(declaration: declaration.spelled, reason: "a case"))
+            return .failure(.init(declaration: entry(declaration), reason: "a case"))
         }
         if !declaration.generics.isEmpty, let result, result != "Void", result != "()" {
             let result = Rule.Counted.qualified(result)
@@ -909,4 +911,11 @@ extension Swift.String {
 extension Written {
 
     var key: Swift.String { (setup + [expression]).joined(separator: "\n") }
+}
+
+extension Planner {
+
+    func entry(_ declaration: Rule.Counted.Declaration) -> Swift.String {
+        overloaded.contains(declaration.spelled) ? declaration.signature : declaration.spelled
+    }
 }

@@ -443,7 +443,9 @@ struct `Rule.Counted Tests` {
             }
             """
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
-        let lazy = plan.calls.filter { $0.declaration == "Lazy.init(_:)" }.map(\.expression)
+        let overloads = plan.calls.filter { $0.declaration.hasPrefix("Lazy.init(_: ") }
+        #expect(Swift.Set(overloads.map(\.declaration)) == ["Lazy.init(_: Value)", "Lazy.init(_: () -> Value)"])
+        let lazy = overloads.map(\.expression)
         #expect(lazy.count == 2)
         #expect(lazy.contains { $0.hasPrefix("Lazy<Int>(Self.") })
         #expect(lazy.contains { $0.hasPrefix("Lazy<Int>({ Self.") })
