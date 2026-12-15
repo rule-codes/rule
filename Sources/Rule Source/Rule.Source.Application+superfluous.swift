@@ -2,6 +2,27 @@ internal import JSON
 import Rule
 
 extension Rule.Source.Application {
+    static func rules(in output: Swift.String, prefix: Swift.String) -> [Swift.String: [Swift.String]] {
+        let document: JSON
+        do throws(JSON.Error) { document = try JSON.parse(output) } catch { return [:] }
+        var found: [Swift.String: Swift.Set<Swift.String>] = [:]
+        for record in document.array ?? [] {
+            guard let object = record.dictionary, let ruleJSON = object["rule_id"], let fileJSON = object["file"]
+            else { continue }
+            let token: Swift.String
+            let file: Swift.String
+            do throws(JSON.Error) {
+                token = try Swift.String(json: ruleJSON)
+                file = try Swift.String(json: fileJSON)
+            } catch {
+                continue
+            }
+            guard file.hasPrefix(prefix) else { continue }
+            found[Swift.String(file.dropFirst(prefix.count)), default: []].insert(token)
+        }
+        return found.mapValues { $0.sorted() }
+    }
+
     static func superfluousDisables(
         in output: Swift.String,
         prefix: Swift.String

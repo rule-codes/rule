@@ -593,3 +593,36 @@ func `SwiftLint's report names the directive's line and the rule its reason quot
     #expect(found["Sources/A.swift"]?.map(\.rule) == ["force_cast"])
     #expect(Rule.Source.Application.superfluousDisables(in: "not json", prefix: "/scratch/").isEmpty)
 }
+
+@Test
+func `mend names the rule, the file and the lines of each repair`() async throws {
+    let package = try Mended(files: ["Sources/First.swift": "let first = 1\nTWO\nlet third = 3\n"])
+    let rule = Rule.Source.Bundle.rule.rules[1].token
+
+    let repaired = try await package.mend()
+
+    #expect(
+        repaired.repairs == [
+            .init(rule: rule, file: "Sources/First.swift", lines: [2]),
+            .init(rule: rule, file: "Sources/Second.swift", lines: []),
+        ]
+    )
+    #expect(package.text("Sources/First.swift") == "let first = 1\nlet third = 3\n")
+    package.remove()
+}
+
+@Test
+func `the lines of a repair are those of the file before it that it changed or removed`() {
+    func lines(_ before: Swift.String?, _ after: Swift.String?) -> [Swift.Int] {
+        Rule.Source.Repaired.Repair.lines(
+            before: before.map { Swift.Array($0.utf8) },
+            after: after.map { Swift.Array($0.utf8) }
+        )
+    }
+    #expect(lines("a\nb\nc\n", "a\nc\n") == [2])
+    #expect(lines("a\nb\nc\nd\n", "a\nB\nc\n") == [2, 4])
+    #expect(lines("a\nb\n", "a\nx\nb\n") == [])
+    #expect(lines("a\nb\n", nil) == [1, 2])
+    #expect(lines(nil, "a\n") == [])
+    #expect(Rule.Source.Repaired.Repair(rule: "r", file: "f", lines: [7, 3, 8, 9]).spans == "3, 7-9")
+}

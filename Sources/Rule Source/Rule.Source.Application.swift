@@ -261,7 +261,14 @@ extension Rule.Source.Application {
         }
         return .init(
             rewritten: Swift.Array(proposed.keys),
-            declined: declined.map { .init(file: $0.key, reason: $0.value) }
+            declined: declined.map { .init(file: $0.key, reason: $0.value) },
+            repairs: proposed.keys.sorted().map { path in
+                .init(
+                    rule: "swift-format",
+                    file: path,
+                    lines: Rule.Source.Repaired.Repair.lines(before: originals[path], after: proposed[path])
+                )
+            }
         )
     }
 }

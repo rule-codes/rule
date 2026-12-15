@@ -462,3 +462,20 @@ func `the changed files are the Swift files Git's status names, and those under 
     )
     #expect(changed == ["Sources/A.swift", "Sources/New/C.swift"])
 }
+
+@Test
+func `the changed files of a package in a subfolder are matched from the repository's root`() {
+    #expect(
+        Rule.Application.Lint.changed(
+            ["app/Tests/A.swift", "other/Tests/B.swift", "README.md"],
+            among: ["Package.swift", "Tests/A.swift", "Tests/B.swift"],
+            package: "app/"
+        ) == ["Tests/A.swift"]
+    )
+    #expect(
+        Rule.Application.Lint.changed(["app/"], among: ["Package.swift", "Tests/A.swift"], package: "app/")
+            == ["Package.swift", "Tests/A.swift"]
+    )
+    #expect(Rule.Application.Lint.folder(of: "/r/app", in: "/r") == "app/")
+    #expect(Rule.Application.Lint.folder(of: "/r", in: "/r").isEmpty)
+}

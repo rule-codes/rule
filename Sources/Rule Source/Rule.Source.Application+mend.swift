@@ -137,6 +137,7 @@ extension Rule.Source.Application {
         var seen: Swift.Set<Swift.String> = []
         var round = 0
         var governed: [Swift.String] = []
+        var repairs: [Rule.Source.Repaired.Repair] = []
         while true {
             let copy = try Rule.Source.Workspace.subject(
                 identity: subject.identity,
@@ -178,7 +179,20 @@ extension Rule.Source.Application {
                     for (rule, count) in rules[path] ?? [:] { others[rule, default: 0] += count }
                 }
                 let traded = others.contains { $0.value > (edit.others[$0.key] ?? 0) }
-                guard after >= edit.before || traded else { continue }
+                guard after >= edit.before || traded else {
+                    for path in edit.changes.keys.sorted() {
+                        let original = edit.snapshot[path].flatMap { $0 }
+                        let replacement = edit.changes[path].flatMap { $0 }
+                        repairs.append(
+                            .init(
+                                rule: edit.rule.token,
+                                file: path,
+                                lines: Rule.Source.Repaired.Repair.lines(before: original, after: replacement)
+                            )
+                        )
+                    }
+                    continue
+                }
                 for (path, contents) in edit.snapshot {
                     try Self.stage(contents, at: path, in: staged)
                     state[path] = contents
@@ -247,14 +261,26 @@ extension Rule.Source.Application {
 
         governed = governed.filter(selected)
         if let engine = profile.engines.first(where: { $0.id == swiftLint }), !governed.isEmpty {
+            let correctable = engine.rules.filter { policy.lint.correctable.contains($0) }
+            let found = await process.run(
+                engine.executable,
+                [
+                    "lint", "--quiet", "--no-cache", "--silence-deprecation-warnings", "--reporter", "json",
+                    "--config", engine.configuration.path,
+                ]
+                    + correctable.flatMap { ["--only-rule", $0.token] }
+                    + governed.map { prefix + $0 },
+                scratch.description,
+                engine.environment
+            )
+            let correcting = Self.rules(in: found.output, prefix: prefix)
             let corrected = await process.run(
                 engine.executable,
                 [
                     "lint", "--fix", "--quiet", "--no-cache", "--silence-deprecation-warnings",
                     "--config", engine.configuration.path,
                 ]
-                    + engine.rules.filter { policy.lint.correctable.contains($0) }
-                    .flatMap { ["--only-rule", $0.token] }
+                    + correctable.flatMap { ["--only-rule", $0.token] }
                     + governed.map { prefix + $0 },
                 scratch.description,
                 engine.environment
@@ -264,6 +290,14 @@ extension Rule.Source.Application {
                     guard case .success(let contents) = staged.read(path), state[path] != contents else {
                         continue
                     }
+                    let tokens = correcting[path] ?? []
+                    repairs.append(
+                        .init(
+                            rule: tokens.isEmpty ? "swiftlint" : tokens.joined(separator: ", "),
+                            file: path,
+                            lines: Rule.Source.Repaired.Repair.lines(before: state[path], after: contents)
+                        )
+                    )
                     state[path] = contents
                 }
             } else {
@@ -286,6 +320,13 @@ extension Rule.Source.Application {
                 let text = Swift.String(decoding: contents, as: Swift.UTF8.self)
                 let mended = Swift.Array(Self.withoutSuperfluousDisables(text, disables).utf8)
                 guard mended != contents else { continue }
+                repairs.append(
+                    .init(
+                        rule: "superfluous_disable_command",
+                        file: path,
+                        lines: Rule.Source.Repaired.Repair.lines(before: contents, after: mended)
+                    )
+                )
                 try Self.stage(mended, at: path, in: staged)
                 state[path] = mended
             }
@@ -324,6 +365,7 @@ extension Rule.Source.Application {
         }
         let refusals = declined.map { Rule.Source.Repaired.Declined(file: $0.key, reason: $0.value) }
         guard !operations.isEmpty else { return .init(rewritten: [], declined: refusals) }
+        let written = Swift.Set(rewritten + created + deleted + moved.flatMap { [$0.from, $0.to] })
 
         let sources = Rule::Rule.Source.Files.digest(
             subject.paths(of: .swift).map { .init(path: $0, contents: originals[$0] ?? []) }
@@ -347,7 +389,14 @@ extension Rule.Source.Application {
         if case .failure(let reason) = applied {
             throw .filesystem("source repair was not applied: \(reason.code): \(reason.detail)")
         }
-        return .init(rewritten: rewritten, added: created, deleted: deleted, moved: moved, declined: refusals)
+        return .init(
+            rewritten: rewritten,
+            added: created,
+            deleted: deleted,
+            moved: moved,
+            declined: refusals,
+            repairs: repairs.filter { written.contains($0.file) }
+        )
     }
 }
 

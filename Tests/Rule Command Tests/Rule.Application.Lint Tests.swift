@@ -76,18 +76,24 @@ func `lint refuses a kind that is none, --kind alone, and --rules with --fix or 
 }
 
 @Test
-func `lint --fix names each file it wrote, made, moved or removed, then each file it left`() {
+func `lint --fix names each repair by file, rule and lines, each file it wrote, made, moved or removed, then each file it left`() {
     let lines = Rule.Application.Lint.lines(
         Rule.Source.Repaired(
             rewritten: ["Sources/A.swift"],
             added: ["Sources/B.swift"],
             deleted: ["Sources/C.swift"],
             moved: [.init(from: "Sources/D.swift", to: "Sources/E.swift")],
-            declined: [.init(file: "Sources/F.swift", reason: "no repair")]
+            declined: [.init(file: "Sources/F.swift", reason: "no repair")],
+            repairs: [
+                .init(rule: "comment in source", file: "Tests/T.swift", lines: [3, 4, 5, 9]),
+                .init(rule: "swift-format", file: "Sources/G.swift", lines: []),
+            ]
         )
     )
     #expect(
         lines == [
+            "fixed: Tests/T.swift: comment in source: lines 3-5, 9 changed or removed",
+            "fixed: Sources/G.swift: swift-format: lines added, none changed",
             "fixed: Sources/A.swift",
             "fixed: Sources/B.swift (new file)",
             "fixed: Sources/D.swift -> Sources/E.swift",

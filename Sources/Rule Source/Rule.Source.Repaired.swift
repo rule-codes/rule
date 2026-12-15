@@ -7,19 +7,22 @@ extension Rule.Source {
         package let deleted: [Swift.String]
         package let moved: [Moved]
         package let declined: [Declined]
+        package let repairs: [Repair]
 
         package init(
             rewritten: [Swift.String],
             added: [Swift.String] = [],
             deleted: [Swift.String] = [],
             moved: [Moved] = [],
-            declined: [Declined]
+            declined: [Declined],
+            repairs: [Repair] = []
         ) {
             self.rewritten = rewritten.sorted()
             self.added = added.sorted()
             self.deleted = deleted.sorted()
             self.moved = moved.sorted { ($0.from, $0.to) < ($1.from, $1.to) }
             self.declined = declined.sorted { ($0.file, $0.reason) < ($1.file, $1.reason) }
+            self.repairs = repairs
         }
     }
 }

@@ -194,9 +194,14 @@ extension Rule.Application.Lint {
             do throws(Git.Client.Error) { paths = try git.paths(at: root) } catch {
                 throw .repository("cannot list the files of the Git checkout at \(root): \(error)")
             }
+            let top: Swift.String
+            do throws(Git.Client.Error) { top = try git.top(at: root) } catch {
+                throw .repository("cannot find the root of the Git checkout at \(root): \(error)")
+            }
             let selected = Self.changed(
                 statusEntries.map { Swift.String(decoding: $0.path, as: Swift.UTF8.self) },
-                among: paths
+                among: paths,
+                package: Self.folder(of: "\(root)", in: top)
             )
             .filter { relative in
                 do throws(File.Path.Error) {
@@ -390,12 +395,30 @@ extension Rule.Application.Lint {
         }
     }
 
-    static func changed(_ entries: [Swift.String], among paths: [Swift.String]) -> [Swift.String] {
-        let files = Swift.Set(entries.filter { !$0.hasSuffix("/") })
-        let directories = entries.filter { $0.hasSuffix("/") }
+    static func changed(
+        _ entries: [Swift.String],
+        among paths: [Swift.String],
+        package: Swift.String = ""
+    ) -> [Swift.String] {
+        if entries.contains(where: { $0.hasSuffix("/") && package.hasPrefix($0) }) {
+            return paths.filter { $0.hasSuffix(".swift") }
+        }
+        let local = entries.compactMap { entry in
+            entry.hasPrefix(package) ? Swift.String(entry.dropFirst(package.count)) : nil
+        }
+        let files = Swift.Set(local.filter { !$0.hasSuffix("/") })
+        let directories = local.filter { $0.hasSuffix("/") }
         return paths.filter { path in
             path.hasSuffix(".swift") && (files.contains(path) || directories.contains { path.hasPrefix($0) })
         }
+    }
+
+    static func folder(of root: Swift.String, in top: Swift.String) -> Swift.String {
+        let base = top.hasSuffix("/") ? top : top + "/"
+        guard root.hasPrefix(base) else { return "" }
+        let folder = root.dropFirst(base.count)
+        guard !folder.isEmpty else { return "" }
+        return folder.hasSuffix("/") ? Swift.String(folder) : folder + "/"
     }
 
     static func errors(
@@ -443,11 +466,18 @@ extension Rule.Application.Lint {
     }
 
     static func lines(_ repaired: Rule.Source.Repaired) -> [Swift.String] {
-        repaired.rewritten.map { "fixed: \($0)" }
-            + repaired.added.map { "fixed: \($0) (new file)" }
-            + repaired.moved.map { "fixed: \($0.from) -> \($0.to)" }
-            + repaired.deleted.map { "fixed: \($0) (removed, its text is in another file)" }
-            + repaired.declined.map { "not fixed: \($0.file): \($0.reason)" }
+        let named = Swift.Set(repaired.repairs.map(\.file))
+        var lines: [Swift.String] = repaired.repairs.map { repair in
+            repair.lines.isEmpty
+                ? "fixed: \(repair.file): \(repair.rule): lines added, none changed"
+                : "fixed: \(repair.file): \(repair.rule): lines \(repair.spans) changed or removed"
+        }
+        lines += repaired.rewritten.filter { !named.contains($0) }.map { "fixed: \($0)" }
+        lines += repaired.added.map { "fixed: \($0) (new file)" }
+        lines += repaired.moved.map { "fixed: \($0.from) -> \($0.to)" }
+        lines += repaired.deleted.map { "fixed: \($0) (removed, its text is in another file)" }
+        lines += repaired.declined.map { "not fixed: \($0.file): \($0.reason)" }
+        return lines
     }
 
     static func lines(
