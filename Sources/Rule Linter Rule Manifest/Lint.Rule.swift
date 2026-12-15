@@ -1,3 +1,4 @@
+internal import Console
 internal import File_System
 public import Lint
 internal import Linter_Rule_Scope
@@ -7,6 +8,7 @@ internal import Rule
 internal import Rule_Repository_Policy
 internal import SwiftParser
 package import SwiftSyntax
+internal import Synchronization
 
 extension Lint.Rule {
     public static let `untraited partial dependency` = Lint.Rule(
@@ -878,6 +880,50 @@ internal func packageTargetImportEdgeNormalize(_ name: Swift::String) -> Swift::
     return out
 }
 
+internal func packageTargetImportEdgeDependencyManifests(
+    root: Swift::String,
+    manifest: PackageTargetImportEdgeManifest
+) -> (paths: [Swift::String], unread: [Swift::String]) {
+    var paths: [Swift::String] = []
+    var unread: [Swift::String] = []
+    for relative in manifest.pathDependencies {
+        let candidate = root + "/" + relative + "/Package.swift"
+        if Lint.Scope.File.isFile(candidate) { paths.append(candidate) } else { unread.append(relative) }
+    }
+    for url in manifest.urlDependencies {
+        var trimmed = url
+        while trimmed.hasSuffix("/") { trimmed.removeLast() }
+        let parts = trimmed.split(separator: "/").map(Swift::String.init)
+        let tail = parts.suffix(2)
+        guard tail.count == 2, let organization = tail.first, var name = tail.last else {
+            unread.append(url)
+            continue
+        }
+        if name.hasSuffix(".git") { name = Swift::String(name.dropLast(4)) }
+        let candidates = [
+            root + "/../../" + organization + "/" + name + "/Package.swift",
+            root + "/.build/checkouts/" + name + "/Package.swift",
+            root + "/.build/checkouts/" + name.lowercased() + "/Package.swift",
+        ]
+        if let found = candidates.first(where: Lint.Scope.File.isFile) { paths.append(found) } else { unread.append(name) }
+    }
+    return (paths, unread)
+}
+
+internal func packageTargetImportEdgeUnreadLine(root: Swift::String, unread: [Swift::String]) -> Swift::String {
+    "target import edge: \(root): could not read the manifest of \(unread.joined(separator: ", ")) "
+        + "(no sibling checkout, no .build/checkouts); imports of this package are not checked\n"
+}
+
+// swift-linter:disable:next lock without reason
+// REASON: guards the roots whose unread dependencies the run said already, shared by lint checks running in parallel.
+private let packageTargetImportEdgeSaid = Mutex<Swift::Set<Swift::String>>([])
+
+internal func packageTargetImportEdgeSayUnread(root: Swift::String, unread: [Swift::String]) {
+    guard packageTargetImportEdgeSaid.withLock({ $0.insert(root).inserted }) else { return }
+    Console.Output.error(packageTargetImportEdgeUnreadLine(root: root, unread: unread))
+}
+
 internal func packageTargetImportEdgeFindings(
     source: borrowing Lint.Source.Parsed,
     severity: Diagnostic.Severity
@@ -896,31 +942,10 @@ internal func packageTargetImportEdgeFindings(
     visitor.walk(source.tree)
     let manifest = visitor.manifest
 
-    var dependencyManifestPaths: [Swift::String] = []
-    var resolvedCount = 0
-    for relative in manifest.pathDependencies {
-        let candidate = root + "/" + relative + "/Package.swift"
-        if Lint.Scope.File.isFile(candidate) {
-            dependencyManifestPaths.append(candidate)
-            resolvedCount += 1
-        }
-    }
-    for url in manifest.urlDependencies {
-        var trimmed = url
-        while trimmed.hasSuffix("/") { trimmed.removeLast() }
-        let parts = trimmed.split(separator: "/").map(Swift::String.init)
-        let tail = parts.suffix(2)
-        guard tail.count == 2, let organization = tail.first, var name = tail.last else { continue }
-        if name.hasSuffix(".git") { name = Swift::String(name.dropLast(4)) }
-        let candidate = root + "/../../" + organization + "/" + name + "/Package.swift"
-        if Lint.Scope.File.isFile(candidate) {
-            dependencyManifestPaths.append(candidate)
-            resolvedCount += 1
-        }
-    }
-    let declaredCount = manifest.pathDependencies.count + manifest.urlDependencies.count
-
-    let unresolvableDependencies = declaredCount > resolvedCount
+    let reading = packageTargetImportEdgeDependencyManifests(root: root, manifest: manifest)
+    let dependencyManifestPaths = reading.paths
+    let unresolvableDependencies = !reading.unread.isEmpty
+    if unresolvableDependencies { packageTargetImportEdgeSayUnread(root: root, unread: reading.unread) }
 
     var dependencyProducts: [Swift::String: Swift::Set<Swift::String>] = [:]
     for manifestPath in dependencyManifestPaths {

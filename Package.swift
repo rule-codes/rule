@@ -714,6 +714,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .target(name: "Rule"),
             .target(name: "Rule Repository Policy"),
+            .product(name: "Console", package: "console"),
             .product(name: "File System", package: "file-system"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Linter Rule Scope", package: "linter-rule"),

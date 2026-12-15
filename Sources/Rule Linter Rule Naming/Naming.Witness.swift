@@ -140,8 +140,44 @@ extension Naming.Witness {
                 for (path, value) in protocols(in: Parser.parse(source: text)) { found[path] = value }
             }
         }
+        for checkout in checkouts(root: root) {
+            let sources: File.Directory
+            do { sources = try File.Directory(validating: checkout + "/Sources") } catch { continue }
+            for file in Lint.Scope.File.sources(under: sources) {
+                guard let text = Lint.Scope.File.text(at: file), text.contains("protocol") else { continue }
+                for (path, value) in protocols(in: Parser.parse(source: text)) where found[path] == nil {
+                    found[path] = value
+                }
+            }
+        }
         cache.withLock { $0[root] = found }
         return found
+    }
+
+    internal static func checkouts(root: Swift::String) -> [Swift::String] {
+        guard let text = Lint.Scope.File.text(at: root + "/Package.swift") else { return [] }
+        let reader = Dependencies(viewMode: .sourceAccurate)
+        reader.walk(Parser.parse(source: text))
+        var out: [Swift::String] = []
+        for relative in reader.paths where Lint.Scope.File.isFile(root + "/" + relative + "/Package.swift") {
+            out.append(root + "/" + relative)
+        }
+        for url in reader.urls {
+            var trimmed = url
+            while trimmed.hasSuffix("/") { trimmed.removeLast() }
+            let tail = trimmed.split(separator: "/").suffix(2).map(Swift::String.init)
+            guard tail.count == 2, var name = tail.last else { continue }
+            if name.hasSuffix(".git") { name = Swift::String(name.dropLast(4)) }
+            let candidates = [
+                root + "/../../" + tail[0] + "/" + name,
+                root + "/.build/checkouts/" + name,
+                root + "/.build/checkouts/" + name.lowercased(),
+            ]
+            if let found = candidates.first(where: { Lint.Scope.File.isFile($0 + "/Package.swift") }) {
+                out.append(found)
+            }
+        }
+        return out
     }
 
     internal static func resolve(

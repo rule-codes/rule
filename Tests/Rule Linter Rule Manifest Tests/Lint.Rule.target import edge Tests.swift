@@ -465,3 +465,54 @@ extension `Lint.Rule Tests`.`target import edge Tests`.`Edge Case` {
         #expect(try fixture.findings().isEmpty)
     }
 }
+
+extension `Lint.Rule Tests`.`target import edge Tests`.Integration {
+    static let single = `Lint.Rule Tests`.`target import edge Tests`.manifest(
+        targets: """
+            .target(name: "A", dependencies: [.product(name: "Lib", package: "dep")]),
+            """,
+        dependencies: #".package(url: "https://github.com/no-such-org-f9/dep.git", branch: "main")"#
+    )
+
+    @Test
+    func `a single clone reads a dependency from build checkouts`() throws {
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: Self.single,
+            files: [
+                "Sources/A/File.swift": "import Member\nimport Rogue\n",
+                ".build/checkouts/dep/Package.swift": """
+                // swift-tools-version: 6.4
+                import PackageDescription
+                let package = Package(
+                    name: "dep",
+                    products: [.library(name: "Lib", targets: ["Member"])],
+                    targets: [.target(name: "Member")]
+                )
+                """,
+            ]
+        )
+        defer { fixture.tearDown() }
+        let findings = try fixture.findings()
+        #expect(findings.count == 1)
+        #expect(findings.first?.message.contains("imports 'Rogue'") == true)
+    }
+
+    @Test
+    func `a dependency with no checkout is named on its own line`() throws {
+        let fixture = try `Lint.Rule Tests`.`target import edge Tests`.Fixture(
+            manifest: Self.single,
+            files: ["Sources/A/File.swift": "import Rogue\n"]
+        )
+        defer { fixture.tearDown() }
+        let visitor = PackageTargetImportEdgeManifestVisitor()
+        visitor.walk(Parser.parse(source: Self.single))
+        let reading = packageTargetImportEdgeDependencyManifests(root: fixture.root, manifest: visitor.manifest)
+        #expect(reading.paths.isEmpty)
+        #expect(reading.unread == ["dep"])
+        let line = packageTargetImportEdgeUnreadLine(root: fixture.root, unread: reading.unread)
+        #expect(line.contains("could not read the manifest of dep "))
+        #expect(line.hasSuffix("\n"))
+        #expect(line.dropLast().contains("\n") == false)
+        #expect(try fixture.findings().isEmpty)
+    }
+}

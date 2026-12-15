@@ -218,6 +218,7 @@ extension Lint.Rule.Bundle {
         Lint.Rule.`redundant prefix`.id,
         Lint.Rule.`single type namespace`.id,
         Lint.Rule.`tag suffix`.id,
+        Lint.Rule.`tagged extension public init`.id,
         Lint.Rule.`type name capital`.id,
         Lint.Rule.`unification typealias`.id,
         Lint.Rule.`untyped throws`.id,

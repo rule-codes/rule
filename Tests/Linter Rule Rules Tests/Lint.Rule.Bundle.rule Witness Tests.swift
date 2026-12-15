@@ -86,3 +86,34 @@ extension Lint.Rule.Bundle.Test.Unit {
         #expect(Self.findings("int public parameter", source) == 1)
     }
 }
+
+extension Lint.Rule.Bundle.Test.Unit {
+    static func checkoutFindings(
+        _ id: Lint.Rule.ID,
+        conforming: Swift::Bool
+    ) throws(Lint.Source.Fixture.Failure) -> Swift::Int? {
+        let source = """
+            extension Tagged\(conforming ? ": Statement" : "") {
+                public init(queryOutput: Int) {}
+            }
+            """
+        let fixture = try Lint.Source.Fixture(files: [
+            "Package.swift": """
+            let package = Package(
+                name: "sql",
+                dependencies: [.package(url: "https://github.com/rule-codes/iso-9075", branch: "main")]
+            )
+            """,
+            ".build/checkouts/iso-9075/Package.swift": "let package = Package(name: \"iso-9075\")",
+            ".build/checkouts/iso-9075/Sources/ISO 9075/Statement.swift": "public protocol Statement { init(queryOutput: Int) }",
+            "Sources/SQL/Tagged.swift": source,
+        ])
+        let parsed = fixture.parsed("Sources/SQL/Tagged.swift")
+        return Lint.Rule.Bundle.rule.first { $0.rule.id == id }?.rule.observe(parsed, .warning).findings.count
+    }
+
+    @Test func `a witness of a protocol of a dependency checkout is spared by tagged extension public init`() throws {
+        #expect(try Self.checkoutFindings("tagged extension public init", conforming: true) == 0)
+        #expect(try Self.checkoutFindings("tagged extension public init", conforming: false) == 1)
+    }
+}
