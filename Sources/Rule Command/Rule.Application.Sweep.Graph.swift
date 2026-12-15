@@ -83,11 +83,18 @@ extension Rule.Application.Sweep.Graph {
         where File.System.Stat.exists(at: try Rule.Application.Compose.path("\(fleet)/\(name)/Package.swift")) {
             names.append(name)
         }
+        let organizations = Rule.organizations + Swift.Set(heads.values.map(\.owner)).subtracting(Rule.organizations).sorted()
         let read: [Swift.Result<Rule::Rule.Composition.Plan.Node, Rule::Rule.Error>] = await Async.Fanout().map(names) { name in
             do throws(Rule::Rule.Error) {
                 return .success(
                     try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-                        try Self.node(name, in: fleet, sha: heads[name]?.sha ?? "", row: inventory["\(heads[name]?.owner ?? Rule.organization)/\(name)"])
+                        try Self.node(
+                            name,
+                            in: fleet,
+                            organizations: organizations,
+                            sha: heads[name]?.sha ?? "",
+                            row: inventory["\(heads[name]?.owner ?? Rule.organization)/\(name)"]
+                        )
                     }
                 )
             } catch {
@@ -112,6 +119,7 @@ extension Rule.Application.Sweep.Graph {
     static func node(
         _ name: Swift.String,
         in fleet: Swift.String,
+        organizations: [Swift.String] = Rule.organizations,
         sha: Swift.String,
         row: Rule::Rule.Inventory.Row?
     ) throws(Rule::Rule.Error) -> Rule::Rule.Composition.Plan.Node {
@@ -119,7 +127,7 @@ extension Rule.Application.Sweep.Graph {
         var named: Swift.Set<Swift.String> = []
         for entry in try entries(of: root) where entry.hasPrefix("Package") && entry.hasSuffix(".swift") {
             let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/\(entry)"))
-            named.formUnion(Rule::Rule.Composition.repositories(of: Rule.organization, namedIn: text))
+            named.formUnion(Rule::Rule.Composition.repositories(of: organizations, namedIn: text))
         }
         named.remove(name)
         return .init(

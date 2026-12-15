@@ -1,5 +1,7 @@
 import File_System
+import Package_Manager
 import Rule
+import Rule_Composition
 import Testing
 
 @testable import Rule_Command
@@ -20,6 +22,61 @@ extension Rule.Application.Sweep {
             let heads = try Rule.Application.Sweep.heads(file)
             #expect(heads["cloudflare"] == .init(sha: "aeddc88", owner: "rule-interfaces"))
             #expect(heads["json"] == .init(sha: "3c905cd", owner: "rule-codes"))
+        }
+
+        @Test
+        func `a part holds the closure across organizations, and compose does not refuse it`() async throws {
+            let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-graph-tests", key: "", suffix: "")
+            let fleet = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-graph-"))"
+            defer { Rule.Application.Sweep.remove(fleet) }
+            let manifests = [
+                "census": #".package(url: "https://github.com/rule-interfaces/github.git", branch: "main"),"#,
+                "github": #".package(url: "https://github.com/rule-codes/email", branch: "main"),"#,
+                "email": #".package(url: "https://github.com/apple/swift-nio.git", from: "2.0.0"),"#,
+            ]
+            for (name, line) in manifests {
+                try Rule.Application.Compose.make("\(fleet)/\(name)")
+                try Rule.Application.Compose.write("// swift-tools-version: 6.4\n\(line)\n", at: "\(fleet)/\(name)/Package.swift")
+            }
+            let nodes = try await Rule.Application.Sweep.Graph.nodes(
+                fleet: fleet,
+                heads: [
+                    "census": .init(sha: "a09faa3", owner: "rule-works"),
+                    "github": .init(sha: "1", owner: "rule-interfaces"),
+                    "email": .init(sha: "2"),
+                ],
+                inventory: .init(rows: [])
+            )
+            let plan = Rule.Composition.Plan(nodes: nodes, budget: 1, tested: ["census"], prefix: "linux")
+            #expect(plan.parts.map { $0.members } == [["census", "email", "github"]])
+
+            var members: [Rule.Composition.Member] = []
+            for name in plan.parts[0].members {
+                members.append(
+                    .init(
+                        name: .init(_unchecked: name),
+                        checkout: File.Directory(File.Path("\(fleet)/\(name)")),
+                        entries: ["Package.swift"],
+                        manifest: .init(name: .init(_unchecked: name), toolsVersion: .init(major: 6, minor: 4, patch: 0), dependencies: [], targets: [])
+                    )
+                )
+            }
+            let part = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-part-"))"
+            defer { Rule.Application.Sweep.remove(part) }
+            try Rule.Application.Compose.make("\(part)/.build/checkouts/swift-nio")
+            try Rule.Application.Compose.write(
+                #".package(url: "https://github.com/apple/swift-system", from: "1.0.0"),"#,
+                at: "\(part)/.build/checkouts/swift-nio/Package.swift"
+            )
+            let directory = File.Directory(try File.Path(part))
+            #expect(throws: Never.self) { try Rule.Application.Compose.refuse(fetched: directory, naming: members) }
+
+            try Rule.Application.Compose.make("\(part)/.build/checkouts/keychain")
+            try Rule.Application.Compose.write(
+                manifests["github"] ?? "",
+                at: "\(part)/.build/checkouts/keychain/Package.swift"
+            )
+            #expect(throws: Rule.Error.self) { try Rule.Application.Compose.refuse(fetched: directory, naming: members) }
         }
     }
 }

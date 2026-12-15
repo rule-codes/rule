@@ -358,14 +358,21 @@ extension Rule.Application.Compose {
     ) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Member] {
         var members = given
         while true {
-            let absences = Rule::Rule.Composition.absences(among: members, organization: Rule.organization)
+            let absences = Rule::Rule.Composition.absences(among: members, organizations: Rule.organizations)
             guard !absences.isEmpty else { return members }
             for absence in absences {
                 let users = absence.users.map { "\($0)" }.joined(separator: ", ")
+                let address = members.lazy.compactMap { $0.address(of: absence.name, in: Rule.organizations) }.first
                 var member: Rule::Rule.Composition.Member
                 do throws(Rule::Rule.Error) {
                     member = try await Self.blocking { () throws(Rule::Rule.Error) in
-                        try Rule::Rule.Composition.Member(checkout: try Self.checkout(of: absence.name, under: directory))
+                        try Rule::Rule.Composition.Member(
+                            checkout: try Self.checkout(
+                                of: absence.name,
+                                at: address,
+                                under: directory
+                            )
+                        )
                     }
                 } catch {
                     throw .repository("cannot add \(absence.name), taken from its address by \(users): \(error)")
@@ -408,6 +415,7 @@ extension Rule.Application.Compose {
 
     private static func checkout(
         of repository: Swift.String,
+        at address: Swift.String? = nil,
         under directory: File.Directory
     ) throws(Rule::Rule.Error)
         -> File.Directory
@@ -425,7 +433,7 @@ extension Rule.Application.Compose {
         }
         let clone = try path("\(directory.path)/checkouts/\(repository)")
         if File(clone).stat.isDirectory { return File.Directory(clone) }
-        let address = "https://github.com/\(Rule.organization)/\(repository)"
+        let address = address ?? "https://github.com/\(Rule.organization)/\(repository)"
         do throws(Git.Client.Error) {
             try Git.Client().clone(address, depth: 1 as Cardinal, to: clone)
         } catch {
@@ -666,7 +674,7 @@ extension Rule.Application.Compose {
             let manifest = try path("\(root)/\(name)/Package.swift")
             guard File.System.Stat.exists(at: manifest) else { continue }
             let named = Rule::Rule.Composition.repositories(
-                of: Rule.organization,
+                of: Rule.organizations,
                 namedIn: try Rule::Rule.Composition.text(at: manifest)
             ).intersection(names)
             if !named.isEmpty { found.append("\(name) (names \(named.sorted().joined(separator: ", ")))") }

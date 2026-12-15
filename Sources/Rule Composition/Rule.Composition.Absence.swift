@@ -15,19 +15,37 @@ extension Rule.Composition {
 
 extension Rule.Composition.Member {
     package func remotes(in organization: Swift.String) -> Swift.Set<Swift.String> {
+        remotes(in: [organization])
+    }
+
+    package func remotes(in organizations: [Swift.String]) -> Swift.Set<Swift.String> {
         var names: Swift.Set<Swift.String> = []
-        for dependency in manifest.dependencies {
-            guard case .sourceControl(_, .remote(let address), _) = dependency.source else { continue }
-            names.formUnion(Rule.Composition.repositories(of: organization, namedIn: "\"\(address)\""))
+        for address in addresses {
+            names.formUnion(Rule.Composition.repositories(of: organizations, namedIn: "\"\(address)\""))
         }
         return names
+    }
+
+    package func address(of name: Swift.String, in organizations: [Swift.String]) -> Swift.String? {
+        addresses.first { Rule.Composition.repositories(of: organizations, namedIn: "\"\($0)\"").contains(name) }
+    }
+
+    private var addresses: [Swift.String] {
+        manifest.dependencies.compactMap { dependency -> Swift.String? in
+            guard case .sourceControl(_, .remote(let address), _) = dependency.source else { return nil }
+            return "\(address)"
+        }
     }
 }
 
 extension Rule.Composition {
     package static func absences(among members: [Rule.Composition.Member], organization: Swift.String) -> [Absence] {
+        absences(among: members, organizations: [organization])
+    }
+
+    package static func absences(among members: [Rule.Composition.Member], organizations: [Swift.String]) -> [Absence] {
         var remotes: [Package.Name: Swift.Set<Swift.String>] = [:]
-        for member in members { remotes[member.name] = member.remotes(in: organization) }
+        for member in members { remotes[member.name] = member.remotes(in: organizations) }
         return absences(of: remotes)
     }
 
@@ -41,6 +59,12 @@ extension Rule.Composition {
         }
         return users.keys.sorted().map { name in
             .init(name: name, users: (users[name] ?? []).sorted { "\($0)" < "\($1)" })
+        }
+    }
+
+    package static func repositories(of organizations: [Swift.String], namedIn text: Swift.String) -> Swift.Set<Swift.String> {
+        organizations.reduce(into: []) { names, organization in
+            names.formUnion(repositories(of: organization, namedIn: text))
         }
     }
 
