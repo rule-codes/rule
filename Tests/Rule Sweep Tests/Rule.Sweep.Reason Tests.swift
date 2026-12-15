@@ -1,0 +1,113 @@
+import JSON
+import Rule
+import Testing
+
+@testable import Rule_Sweep
+
+@Suite struct `Rule.Sweep.Reason Tests` {
+    @Test func `a compile error is named with its file and line`() throws {
+        let log = """
+            + swift build --enable-all-traits --scratch-path C:/b
+            Building for debugging...
+            [12/40] Compiling Kernel Bits.swift
+            C:\\w\\fleet\\kernel\\Sources\\Kernel\\Bits.swift:41:17: error: cannot convert value of type 'Int' to expected argument type 'UInt8'
+                 39 |     func narrow(_ value: Int) -> UInt8 {
+                 40 |         let bits = value
+                 41 |         return bits
+                    |                 `- error: cannot convert value of type 'Int' to expected argument type 'UInt8'
+            C:\\w\\fleet\\kernel\\Sources\\Kernel\\Bits.swift:52:9: error: cannot find 'width' in scope
+            error: fatalError
+            """
+        let reason = Rule.Sweep.Reason(log: log)
+        #expect(reason.error == "fleet/kernel\\Sources\\Kernel\\Bits.swift:41:17: error: cannot convert value of type 'Int' to expected argument type 'UInt8'")
+        #expect(reason.failed.isEmpty)
+        #expect(reason.trap == nil)
+        let text = try #require(reason.text)
+        #expect(text.hasPrefix("error: fleet/kernel\\Sources\\Kernel\\Bits.swift:41:17: error: cannot convert"))
+        #expect(text.contains("41 |         return bits"))
+        #expect(!text.contains("cannot find 'width'"))
+        #expect(text.count <= Rule.Sweep.Reason.limit)
+    }
+
+    @Test func `two failed Swift Testing tests are named`() throws {
+        let log = """
+            + swift test --enable-all-traits --scratch-path C:/b
+            Build complete! (80.12s)
+            ◇ Test run started.
+            ◇ Suite `Parser Tests` started.
+            ◇ Test `an empty input parses`() started.
+            ◇ Test `a number parses`() started.
+            ◇ Test `a string parses`() started.
+            ✔ Test `an empty input parses`() passed after 0.001 seconds.
+            ✘ Test `a number parses`() recorded an issue at Parser Tests.swift:18:9: Expectation failed: (value → 12) == 13
+            ✘ Test `a number parses`() failed after 0.002 seconds with 1 issue.
+            ✘ Test `a string parses`() recorded an issue at Parser Tests.swift:25:9: Expectation failed: (text → "a") == "b"
+            ✘ Test `a string parses`() failed after 0.002 seconds with 1 issue.
+            ✘ Suite `Parser Tests` failed after 0.003 seconds with 2 issues.
+            ✘ Test run with 3 tests in 1 suite failed after 0.003 seconds with 2 issues.
+            """
+        let reason = Rule.Sweep.Reason(log: log)
+        #expect(reason.error == nil)
+        #expect(reason.failed == ["`a number parses`()", "`a string parses`()"])
+        #expect(reason.failures == 2)
+        #expect(reason.trap == nil)
+        let text = try #require(reason.text)
+        #expect(text.hasPrefix("failed (2): `a number parses`(), `a string parses`()"))
+        #expect(text.contains("Parser Tests.swift:18:9: Expectation failed: (value → 12) == 13"))
+        #expect(text.contains("Parser Tests.swift:25:9: Expectation failed"))
+    }
+
+    @Test func `a trap names the test that was running and its message, ahead of a long tail`() throws {
+        let tail = (1...60).map { "[\($0)/60] Linking an unrelated product \($0)" }.joined(separator: "\n")
+        let log = """
+            + swift test --enable-all-traits --scratch-path C:/b
+            ◇ Test run started.
+            ◇ Test `bits round`() started.
+            ✔ Test `bits round`() passed after 0.001 seconds.
+            ◇ Test `a wide value narrows`() started.
+            Swift/Integers.swift:3729: Fatal error: Not enough bits to represent the passed value
+            Current stack trace:
+            0    libswiftCore.dll  _assertionFailure
+            error: Exited with unexpected signal code 3
+            \(tail)
+            """
+        let reason = Rule.Sweep.Reason(log: log)
+        #expect(reason.running == ["`a wide value narrows`()"])
+        #expect(reason.trap == "Swift/Integers.swift:3729: Fatal error: Not enough bits to represent the passed value")
+        #expect(reason.failed.isEmpty)
+        let text = try #require(reason.text)
+        #expect(text.hasPrefix("trapped while `a wide value narrows`() ran: Swift/Integers.swift:3729: Fatal error: Not enough bits to represent the passed value"))
+        #expect(text.contains("◇ Test `a wide value narrows`() started."))
+        #expect(!text.contains("Linking an unrelated product 60"))
+        #expect(text.count <= Rule.Sweep.Reason.limit)
+    }
+
+    @Test func `a log with no error, failure or trap gives no reason`() {
+        #expect(Rule.Sweep.Reason(log: "Build complete!\n✔ Test run with 2 tests passed after 0.1 seconds.").text == nil)
+    }
+
+    @Test func `more than ten failed tests are counted and the reason stays within its limit`() throws {
+        let log = (1...30).map { "✘ Test `case \($0)`() failed after 0.001 seconds with 1 issue." }.joined(separator: "\n")
+        let reason = Rule.Sweep.Reason(log: log)
+        #expect(reason.failed.count == Rule.Sweep.Reason.most)
+        #expect(reason.failures == 30)
+        let text = try #require(reason.text)
+        #expect(text.contains(" and 20 more"))
+        #expect(text.count <= Rule.Sweep.Reason.limit)
+    }
+}
+
+extension `Rule.Sweep.Reason Tests` {
+    @Test func `a red result takes the reason as its detail, and other results stay as they are`() throws {
+        let log = "Sources/A/A.swift:3:5: error: cannot find 'b' in scope"
+        let red = try JSON.parse(#"{"name":"a","state":"red","detail":"build exited with status 1","part":"g1"}"#)
+        #expect(
+            Rule.Sweep.Reason.result(red, log: log).serialize()
+                == #"{"name":"a","state":"red","detail":"error: Sources/A/A.swift:3:5: error: cannot find 'b' in scope\nlog:\nSources/A/A.swift:3:5: error: cannot find 'b' in scope","part":"g1"}"#
+        )
+        let hung = try JSON.parse(#"{"name":"a","state":"red","detail":"test hung: no output for 900 s; its last line: x"}"#)
+        #expect(Rule.Sweep.Reason.result(hung, log: log) == hung)
+        let green = try JSON.parse(#"{"name":"a","state":"green","detail":""}"#)
+        #expect(Rule.Sweep.Reason.result(green, log: log) == green)
+    }
+}

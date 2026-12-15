@@ -19,6 +19,7 @@ extension Rule.Application {
         case reports(Reports)
         case choose(Choose)
         case package(Package)
+        case reason(Reason)
         case harness(Harness)
     }
 }
@@ -145,7 +146,7 @@ extension Rule.Application.Sweep {
 extension Rule.Application.Sweep {
 
     package static var configuration: Command::Command.Configuration {
-        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, reports, choose, package and harness.")
+        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason and harness.")
     }
 
     package static var schema: Command::Command.Schema.Definition<Self> {
@@ -212,6 +213,12 @@ extension Rule.Application.Sweep {
                     map: Self.package
                 )
                 Command::Command.Subcommand.Case(
+                    "reason",
+                    help: .init(abstract: "Give each red result of a sweep the reason its log states."),
+                    initial: { .init() },
+                    map: Self.reason
+                )
+                Command::Command.Subcommand.Case(
                     "harness",
                     help: .init(abstract: "Change the repositories one part of a sweep tests with a tool, and keep each change only when it is proven."),
                     initial: { .init() },
@@ -262,6 +269,10 @@ extension Rule.Application.Sweep {
         case .package(var command):
             try await command.run()
             self = .package(command)
+
+        case .reason(var command):
+            try await command.run()
+            self = .reason(command)
 
         case .harness(var command):
             try await command.run()
