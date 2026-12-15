@@ -48,7 +48,8 @@ extension Rule.Inventory {
                     ci: Swift.String(row["ci"] as JSON?),
                     depth: Swift.Int(row["depth"]).flatMap(Swift.UInt.init(exactly:)).map(Cardinal.init),
                     vendor: Swift.String(row["vendor"] as JSON?),
-                    clash: Swift.String(row["clash"] as JSON?)
+                    clash: Swift.String(row["clash"] as JSON?),
+                    platform: Swift.Bool(row["platform"]) ?? false
                 )
             )
         }

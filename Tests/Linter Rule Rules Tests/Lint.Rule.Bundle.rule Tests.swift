@@ -125,6 +125,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "phantom generic error in typed throws",
     "phantom suppression",
     "platform layer import",
+    "platform namespace",
     "pointer advanced by",
     "property named flags",
     "protocol sentinel under generic front door",

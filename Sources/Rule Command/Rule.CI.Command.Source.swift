@@ -19,6 +19,7 @@ extension Rule.CI.Command {
         package var jobs: Swift.Int?
         package var exitPolicy: Swift.String
         package var inventory: Swift.String
+        package var roles: Swift.String
 
         package init(
             repository: Swift.String = "",
@@ -27,9 +28,11 @@ extension Rule.CI.Command {
             xcodeApplication: Swift.String = "",
             jobs: Swift.Int? = nil,
             exitPolicy: Swift.String = Policy.strict.rawValue,
-            inventory: Swift.String = ""
+            inventory: Swift.String = "",
+            roles: Swift.String = ""
         ) {
             self.inventory = inventory
+            self.roles = roles
             self.repository = repository
             self.revision = revision
             self.root = root
@@ -170,7 +173,7 @@ extension Rule.CI.Command.Source {
             --root <package-root>
             [--xcode-application </Applications/Xcode.app>]
             [--jobs <positive-count>] [--exit-policy <advisory|strict>]
-            [--inventory <file>]
+            [--inventory <file>] [--roles <file>]
 
         --revision is an exact lowercase 40-character commit and --root an
         absolute path. --exit-policy defaults to strict, the policy Rule.CI's
@@ -186,6 +189,9 @@ extension Rule.CI.Command.Source {
         whether it is public, both as its row in rule.codes' inventory states
         them: fetched from rule.codes, or read from --inventory. A repository
         the inventory does not hold is not public and gets the rule bundle.
+        A platform package, as the inventory states, and the holder of the
+        role kernel, as census's roles state (fetched from rule.codes, or read
+        from --roles), may name a platform namespace.
 
         The JSON report goes to standard output. A bounded summary goes to
         standard error: the outcome, every reason a report is unmeasured, and
@@ -239,6 +245,11 @@ extension Rule.CI.Command.Source {
                 name: .long(.literal("inventory")),
                 placeholder: "file"
             )
+            Command::Command.Option(
+                \.roles,
+                name: .long(.literal("roles")),
+                placeholder: "file"
+            )
         }
     }
 
@@ -274,7 +285,10 @@ extension Rule.CI.Command.Source {
             throw .configuration("--repository must be owner/name")
         }
         let row = try await Rule.Inventory.obtain(inventory)["\(slug)"]
-        let (standing, line) = Rule.Application.Fork.standing(Rule.Repository.Standing(row), of: row)
+        let (standing, line) = Rule.Application.Fork.standing(
+            Rule.Repository.Standing(row, roles: try await Rule.Roles.obtain(roles)),
+            of: row
+        )
         if let line { print(line) }
         let bundle = try Rule.Source.Application.bundle(
             Rule.Repository.Coordinate.bundle(kind: standing.kind)

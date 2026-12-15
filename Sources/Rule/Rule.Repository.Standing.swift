@@ -3,11 +3,18 @@ extension Rule.Repository {
         public let kind: Swift.String
         public let published: Swift.Bool
         public let defaults: Swift.Set<Swift.String>?
+        public let platform: Swift.Bool
 
-        public init(kind: Swift.String = "", published: Swift.Bool = true, defaults: Swift.Set<Swift.String>? = nil) {
+        public init(
+            kind: Swift.String = "",
+            published: Swift.Bool = true,
+            defaults: Swift.Set<Swift.String>? = nil,
+            platform: Swift.Bool = false
+        ) {
             self.kind = kind
             self.published = published
             self.defaults = defaults
+            self.platform = platform
         }
     }
 }
@@ -16,15 +23,20 @@ extension Rule.Repository.Standing {
     internal static let kindVariable: Swift.String = "RULE_CLASS"
     internal static let visibilityVariable: Swift.String = "RULE_VISIBILITY"
     internal static let defaultsVariable: Swift.String = "RULE_UPSTREAM_DEFAULT_TRAITS"
+    internal static let platformVariable: Swift.String = "RULE_PLATFORM"
+    public static let kernelRole: Swift.String = "kernel"
 
     public var fork: Swift.Bool { kind == "fork" }
 
-    public init(_ row: Rule.Inventory.Row?, stated: Swift.String = "") {
+    public init(_ row: Rule.Inventory.Row?, stated: Swift.String = "", roles: Rule.Roles = .init()) {
         guard let row else {
             self.init(kind: stated, published: false)
             return
         }
-        self.init(kind: row.kind ?? "", published: row.published)
+        let kernel = roles.holder(of: Self.kernelRole).map {
+            $0.description.lowercased() == row.repository.description.lowercased()
+        }
+        self.init(kind: row.kind ?? "", published: row.published, platform: row.platform || kernel == true)
     }
 
     public init(environment read: (Swift.String) -> Swift.String?) {
@@ -33,17 +45,19 @@ extension Rule.Repository.Standing {
             published: read(Self.visibilityVariable) != "private",
             defaults: read(Self.defaultsVariable).map { listed in
                 Swift.Set(listed.split(separator: ",").map(Swift.String.init))
-            }
+            },
+            platform: read(Self.platformVariable) == "true"
         )
     }
 
     public func with(defaults: Swift.Set<Swift.String>?) -> Self {
-        Self(kind: kind, published: published, defaults: defaults)
+        Self(kind: kind, published: published, defaults: defaults, platform: platform)
     }
 
     public var environment: [Swift.String: Swift.String] {
         var variables = [Self.kindVariable: kind, Self.visibilityVariable: published ? "public" : "private"]
         if let defaults { variables[Self.defaultsVariable] = defaults.sorted().joined(separator: ",") }
+        if platform { variables[Self.platformVariable] = "true" }
         return variables
     }
 }

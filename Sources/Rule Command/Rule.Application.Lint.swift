@@ -24,6 +24,7 @@ extension Rule.Application {
         package var rules: Swift.Bool
         package var kind: Swift.String
         package var inventory: Swift.String
+        package var roles: Swift.String
         package var `class`: Swift.String
 
         package init(
@@ -33,6 +34,7 @@ extension Rule.Application {
             rules: Swift.Bool = false,
             kind: Swift.String = "",
             inventory: Swift.String = "",
+            roles: Swift.String = "",
             class: Swift.String = ""
         ) {
             self.fix = fix
@@ -41,6 +43,7 @@ extension Rule.Application {
             self.rules = rules
             self.kind = kind
             self.inventory = inventory
+            self.roles = roles
             self.class = `class`
         }
     }
@@ -114,6 +117,12 @@ extension Rule.Application.Lint {
                 help: .init(abstract: Rule::Rule.Inventory.help)
             )
             Command::Command.Option(
+                \.roles,
+                name: .long(.literal("roles")),
+                placeholder: "file",
+                help: .init(abstract: Rule::Rule.Roles.help)
+            )
+            Command::Command.Option(
                 \.class,
                 name: .long(.literal("class")),
                 placeholder: "class",
@@ -136,10 +145,11 @@ extension Rule.Application.Lint {
     static func standing(
         of repository: Swift.String,
         in inventory: Rule::Rule.Inventory,
+        roles: Rule::Rule.Roles = .init(),
         stated: Swift.String
     ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
         let row = inventory[repository]
-        let standing = Rule::Rule.Repository.Standing(row, stated: stated)
+        let standing = Rule::Rule.Repository.Standing(row, stated: stated, roles: roles)
         guard row == nil, stated.isEmpty else { return (standing, nil) }
         return (
             standing,
@@ -202,7 +212,12 @@ extension Rule.Application.Lint {
             only = Swift.Set(selected)
         }
         let held = try await Rule::Rule.Inventory.obtain(inventory)
-        let (inventoried, line) = Self.standing(of: "\(repository)", in: held, stated: self.class)
+        let (inventoried, line) = Self.standing(
+            of: "\(repository)",
+            in: held,
+            roles: try await Rule::Rule.Roles.obtain(roles),
+            stated: self.class
+        )
         if let line { print(line) }
         let (standing, upstream) = Rule.Application.Fork.standing(inventoried, of: held["\(repository)"])
         if let upstream { print(upstream) }

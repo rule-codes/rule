@@ -14,12 +14,20 @@ extension Rule.Application.Sweep {
         package var work: Swift.String
         package var rule: Swift.String
         package var inventory: Swift.String
+        package var roles: Swift.String
 
-        package init(shard: Swift.Int = 1, work: Swift.String = "work", rule: Swift.String = "", inventory: Swift.String = "") {
+        package init(
+            shard: Swift.Int = 1,
+            work: Swift.String = "work",
+            rule: Swift.String = "",
+            inventory: Swift.String = "",
+            roles: Swift.String = ""
+        ) {
             self.shard = shard
             self.work = work
             self.rule = rule
             self.inventory = inventory
+            self.roles = roles
         }
     }
 }
@@ -35,7 +43,8 @@ extension Rule.Application.Sweep.Lint {
                 sources (rule codes ci -- source: swift-format, SwiftLint and rule's own linter) and the repository \
                 rules (rule codes ci -- package validate). A repository whose row in rule.codes' inventory states \
                 ci: per-issue gets the repository rules only. The inventory is fetched once from rule.codes, or read \
-                from --inventory, and both checks read it from <work>/inventory.json. A finding opens no issue: the record keeps each \
+                from --inventory, and both checks read it from <work>/inventory.json; census's roles likewise, from --roles, at \
+                <work>/roles.json. A finding opens no issue: the record keeps each \
                 repository's counts. It writes one line for each repository to <work>/lint-<shard>.jsonl, and each \
                 check's output to <work>/lintlogs. The exit status is 0 when the lines are written, 2 when the work \
                 directory could not be read.
@@ -48,6 +57,7 @@ extension Rule.Application.Sweep.Lint {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.rule, name: .long(.literal("rule")), placeholder: "file", help: .init(abstract: "The rule program the checks run as (default: this program)."))
             Command::Command.Option(\.inventory, name: .long(.literal("inventory")), placeholder: "file", help: .init(abstract: Rule::Rule.Inventory.help))
+            Command::Command.Option(\.roles, name: .long(.literal("roles")), placeholder: "file", help: .init(abstract: Rule::Rule.Roles.help))
             Command::Command.Positional<Self, Swift.Int>(\.shard, name: "shard", placeholder: "shard", help: .init(abstract: "The shard, counted from 1."))
         }
     }
@@ -76,6 +86,8 @@ extension Rule.Application.Sweep.Lint {
         let placed = try Rule::Rule.Inventory(Swift.Array(document.utf8))
         let copy = "\(work)/inventory.json"
         try Rule.Application.Compose.write(document, at: copy)
+        let roles = "\(work)/roles.json"
+        try Rule.Application.Compose.write(try await Rule::Rule.Roles.text(self.roles), at: roles)
         let out = "\(work)/lint-\(shard).jsonl"
         try Rule.Application.Compose.write("", at: out)
         var lines = ""
@@ -116,7 +128,7 @@ extension Rule.Application.Sweep.Lint {
             let source = try await Self.run(
                 [
                     rule, "codes", "ci", "--", "source", "--repository", repository, "--revision", sha, "--root", root,
-                    "--exit-policy", "advisory", "--inventory", copy,
+                    "--exit-policy", "advisory", "--inventory", copy, "--roles", roles,
                 ]
             )
             try Rule.Application.Compose.write(source.out, at: "\(logs)/\(name).source.json")

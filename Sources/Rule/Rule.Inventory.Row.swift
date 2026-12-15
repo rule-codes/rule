@@ -17,6 +17,7 @@ extension Rule.Inventory {
         public let depth: Cardinal?
         public let vendor: Swift.String?
         public let clash: Swift.String?
+        public let platform: Swift.Bool
 
         public init(
             repository: Rule.Repository.Slug,
@@ -33,7 +34,8 @@ extension Rule.Inventory {
             ci: Swift.String? = nil,
             depth: Cardinal? = nil,
             vendor: Swift.String? = nil,
-            clash: Swift.String? = nil
+            clash: Swift.String? = nil,
+            platform: Swift.Bool = false
         ) {
             self.repository = repository
             self.owner = owner
@@ -50,6 +52,7 @@ extension Rule.Inventory {
             self.depth = depth
             self.vendor = vendor
             self.clash = clash
+            self.platform = platform
         }
     }
 }

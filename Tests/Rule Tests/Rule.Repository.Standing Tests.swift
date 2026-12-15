@@ -29,5 +29,25 @@ extension Rule.Repository.Standing {
         @Test func `a runner told nothing lints as for a public repository`() {
             #expect(Rule.Repository.Standing(environment: { _ in nil }) == .init(kind: "", published: true))
         }
+
+        @Test func `a platform package, as its row states, may name a platform namespace`() {
+            let row = Rule.Inventory.Row(repository: .init(owner: "rule-codes", name: "posix"), kind: "composition", platform: true)
+            #expect(Rule.Repository.Standing(row).platform)
+        }
+
+        @Test func `the holder of the role kernel may name a platform namespace, a user of it may not`() {
+            let roles = Rule.Roles(holders: ["kernel": .init(owner: "rule-codes", name: "kernel")])
+            let kernel = Rule.Inventory.Row(repository: .init(owner: "rule-codes", name: "Kernel"), kind: "composition")
+            let process = Rule.Inventory.Row(repository: .init(owner: "rule-codes", name: "process"), kind: "composition")
+            #expect(Rule.Repository.Standing(kernel, roles: roles).platform)
+            #expect(!Rule.Repository.Standing(process, roles: roles).platform)
+            #expect(!Rule.Repository.Standing(kernel).platform)
+        }
+
+        @Test func `the runner reads that a repository is platform code`() {
+            let standing = Rule.Repository.Standing(kind: "composition", platform: true)
+            let environment = standing.environment
+            #expect(Rule.Repository.Standing(environment: { environment[$0] }) == standing)
+        }
     }
 }

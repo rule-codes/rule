@@ -136,6 +136,7 @@ extension Lint.Rule.Bundle {
             .enable(.`optimize suppression attribute`),
             .enable(.`optionset shell pattern`),
             .enable(.`platform layer import`, severity: .error),
+            .enable(.`platform namespace`, severity: .error),
             .enable(.`canimport conditional`),
             .enable(.`swift protocol qualification`),
             .enable(.`hoisted protocol alias`, severity: .error),

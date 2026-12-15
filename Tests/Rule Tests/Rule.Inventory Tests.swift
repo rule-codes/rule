@@ -12,7 +12,9 @@ extension Rule.Inventory {
               {"repository": "rule-forks/swift-case-paths", "owner": "rule-forks", "visibility": "public",
                "archived": true, "class": "fork", "upstream": "https://github.com/pointfreeco/swift-case-paths",
                "matches": "1.7.0"},
-              {"repository": "coenttb/notes", "owner": "coenttb", "visibility": "public", "archived": false, "class": null}
+              {"repository": "coenttb/notes", "owner": "coenttb", "visibility": "public", "archived": false, "class": null},
+              {"repository": "rule-codes/posix", "owner": "rule-codes", "visibility": "public", "archived": false,
+               "class": "composition", "platform": true}
             ]}
             """
 
@@ -43,6 +45,12 @@ extension Rule.Inventory {
         @Test func `a repository is matched without regard to case`() throws {
             let inventory = try Rule.Inventory(Swift.Array(Self.document.utf8))
             #expect(inventory["Rule-Codes/Byte"]?.kind == "atom")
+        }
+
+        @Test func `a platform package is stated, and absent is not one`() throws {
+            let inventory = try Rule.Inventory(Swift.Array(Self.document.utf8))
+            #expect(try #require(inventory["rule-codes/posix"]).platform)
+            #expect(try #require(inventory["rule-codes/byte"]).platform == false)
         }
 
         @Test func `a null class is no class`() throws {
