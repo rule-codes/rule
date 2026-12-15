@@ -18,6 +18,7 @@ internal final class StructureCommentInSourceRewriter: SyntaxRewriter {
             ceiling && structureCommentInSourceStartsCountedTest(token)
             ? structureCommentInSourceCeiling(token.leadingTrivia)
             : token.leadingTrivia
+        let first = token.previousToken(viewMode: .sourceAccurate) == nil
         return
             token
             .with(
@@ -26,17 +27,28 @@ internal final class StructureCommentInSourceRewriter: SyntaxRewriter {
                     leading,
                     leading: true,
                     invariant: structureCommentInSourceOpensUnsafe(token),
-                    header: header && token.previousToken(viewMode: .sourceAccurate) == nil
+                    header: header && first,
+                    first: first
                 )
             )
-            .with(\.trailingTrivia, stripped(token.trailingTrivia, leading: false, invariant: false, header: false))
+            .with(
+                \.trailingTrivia,
+                stripped(token.trailingTrivia, leading: false, invariant: false, header: false, first: false)
+            )
     }
 
-    private func stripped(_ trivia: Trivia, leading: Swift::Bool, invariant: Swift::Bool, header: Swift::Bool) -> Trivia {
+    private func stripped(
+        _ trivia: Trivia,
+        leading: Swift::Bool,
+        invariant: Swift::Bool,
+        header: Swift::Bool,
+        first: Swift::Bool
+    ) -> Trivia {
         var pieces: [TriviaPiece] = []
         var skipNewline = false
         let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant, ceiling: ceiling)
             .union(header ? structureCommentInSourceLicenceHeader(trivia) : [])
+            .union(first ? structureCommentInSourceToolsVersion(trivia) : [])
         for (index, piece) in trivia.enumerated() {
             if skipNewline {
                 skipNewline = false

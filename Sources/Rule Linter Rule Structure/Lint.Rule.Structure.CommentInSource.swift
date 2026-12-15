@@ -90,6 +90,18 @@ extension Lint.Rule {
                     expectation: .findings(1)
                 ),
                 .init(
+                    id: "comment in source linter tools version",
+                    source: "// swift-linter-tools-version: 0.1\nimport Lint",
+                    path: "Sources/Structure Core/Lint.swift",
+                    expectation: .clean
+                ),
+                .init(
+                    id: "comment in source linter tools version below the first line",
+                    source: "import Lint\n// swift-linter-tools-version: 0.1\nlet value = 1",
+                    path: "Sources/Structure Core/Lint.swift",
+                    expectation: .findings(1)
+                ),
+                .init(
                     id: "comment in source string",
                     source: "let text = \"// not a comment\"",
                     path: "Sources/Structure Core/Value.swift",
@@ -221,7 +233,7 @@ internal let structureCommentInSourceMessage: Swift::String =
     + "type stays unfrozen that census reads, with their continuation lines), "
     + "`// swift-linter:` directives with their `// REASON:` line, and the "
     + "`// swift-format-ignore` and `// swiftlint:` directives the source gate's "
-    + "other engines read, under Tests/ the `// expected-error`, `// expected-warning`, "
+    + "other engines read, the `// swift-linter-tools-version:` header on the first line of a file, under Tests/ the `// expected-error`, `// expected-warning`, "
     + "`// expected-note` and `// expected-remark` lines the compiler's -verify mode "
     + "reads, and in a counted call under Tests/Allocations the "
     + "`// CEILING:` line that says why its count is what it is (`--fix` writes a "
@@ -257,20 +269,29 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
     }
 
     override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
+        let first = token.previousToken(viewMode: .sourceAccurate) == nil
         scan(
             token.leadingTrivia,
             from: token.position,
             invariant: structureCommentInSourceOpensUnsafe(token),
-            header: header && token.previousToken(viewMode: .sourceAccurate) == nil
+            header: header && first,
+            first: first
         )
-        scan(token.trailingTrivia, from: token.endPositionBeforeTrailingTrivia, invariant: false, header: false)
+        scan(token.trailingTrivia, from: token.endPositionBeforeTrailingTrivia, invariant: false, header: false, first: false)
         return .visitChildren
     }
 
-    private func scan(_ trivia: Trivia, from start: AbsolutePosition, invariant: Swift::Bool, header: Swift::Bool) {
+    private func scan(
+        _ trivia: Trivia,
+        from start: AbsolutePosition,
+        invariant: Swift::Bool,
+        header: Swift::Bool,
+        first: Swift::Bool
+    ) {
         var position = start
         let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant, ceiling: ceiling)
             .union(header ? structureCommentInSourceLicenceHeader(trivia) : [])
+            .union(first ? structureCommentInSourceToolsVersion(trivia) : [])
         for (index, piece) in trivia.enumerated() {
             defer { position = position.advanced(by: piece.sourceLength.utf8Length) }
             guard !admitted.contains(index) else { continue }
@@ -479,6 +500,15 @@ internal func structureCommentInSourceInvariantBlock(_ pieces: [TriviaPiece]) ->
         }
     }
     return marked ? block : []
+}
+
+internal let structureCommentInSourceToolsVersionPrefix: Swift::String = "// swift-linter-tools-version:"
+
+internal func structureCommentInSourceToolsVersion(_ trivia: Trivia) -> Swift::Set<Swift::Int> {
+    guard let piece = trivia.first, case .lineComment(let text) = piece,
+        text.hasPrefix(structureCommentInSourceToolsVersionPrefix)
+    else { return [] }
+    return [0]
 }
 
 internal let structureCommentInSourceLicenceWords: [Swift::String] = ["copyright", "licence", "license", "spdx-license-identifier"]

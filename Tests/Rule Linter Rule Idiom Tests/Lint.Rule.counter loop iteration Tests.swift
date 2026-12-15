@@ -25,7 +25,7 @@ extension `Lint.Rule Tests`.`counter loop iteration Tests` {
 
     static func repaired(_ source: String) -> String? {
         let parsed = Lint.Source.parsed(from: source, file: "test.swift")
-        let rewriter = IdiomIterationIntentRewriter(viewMode: .sourceAccurate)
+        let rewriter = IdiomIterationIntentRewriter(arrays: idiomArrayBindings(parsed.tree))
         let rewritten = rewriter.visit(parsed.tree)
         return rewriter.changed ? rewritten.description : nil
     }
@@ -129,6 +129,57 @@ extension `Lint.Rule Tests`.`counter loop iteration Tests`.`Edge Case` {
         ]
         for source in sources {
             #expect(`Lint.Rule Tests`.`counter loop iteration Tests`.repaired(source) == nil, "\(source)")
+        }
+    }
+}
+
+extension `Lint.Rule Tests`.`counter loop iteration Tests`.`Edge Case` {
+    @Test
+    func `a loop over a type declared in the file without indices is reported and not repaired`() {
+        let source = """
+            struct Bytes {
+                var count: Int
+                subscript(index: Int) -> UInt8 { 0 }
+            }
+            func op(_ original: Bytes) {
+                for i in 0..<original.count {
+                    use(original[i])
+                }
+            }
+            """
+        #expect(`Lint.Rule Tests`.`counter loop iteration Tests`.findings(in: source).count == 1)
+        #expect(`Lint.Rule Tests`.`counter loop iteration Tests`.repaired(source) == nil)
+    }
+
+    @Test
+    func `a loop over a value whose type the file does not show is not repaired`() {
+        let source = "func op() { for i in 0..<items.count { use(items[i]) } }"
+        #expect(`Lint.Rule Tests`.`counter loop iteration Tests`.findings(in: source).count == 1)
+        #expect(`Lint.Rule Tests`.`counter loop iteration Tests`.repaired(source) == nil)
+    }
+
+    @Test
+    func `a loop over an array annotation, literal or span is repaired`() {
+        let pairs: [(source: String, repaired: String)] = [
+            (
+                "func op() { let items: [Int] = load(); for i in 0..<items.count { use(items[i]) } }",
+                "func op() { let items: [Int] = load(); for i in items.indices { use(items[i]) } }"
+            ),
+            (
+                "func op() { let items = [1, 2]; for i in 0..<items.count { use(items[i]) } }",
+                "func op() { let items = [1, 2]; for i in items.indices { use(items[i]) } }"
+            ),
+            (
+                "func op(_ items: inout ContiguousArray<Int>) { for i in 0..<items.count { use(items[i]) } }",
+                "func op(_ items: inout ContiguousArray<Int>) { for i in items.indices { use(items[i]) } }"
+            ),
+            (
+                "func op(_ items: Span<UInt8>) { for i in 0..<items.count { use(items[i]) } }",
+                "func op(_ items: Span<UInt8>) { for i in items.indices { use(items[i]) } }"
+            ),
+        ]
+        for pair in pairs {
+            #expect(`Lint.Rule Tests`.`counter loop iteration Tests`.repaired(pair.source) == pair.repaired, "\(pair.source)")
         }
     }
 }

@@ -54,7 +54,7 @@ extension Lint.Rule {
             return visitor.matches
         },
         repair: { source in
-            let rewriter = IdiomIterationIntentRewriter(viewMode: .sourceAccurate)
+            let rewriter = IdiomIterationIntentRewriter(arrays: idiomArrayBindings(source.tree))
             let rewritten = rewriter.visit(source.tree)
             guard rewriter.changed else { return .unchanged }
             return .edits([.rewrite(path: source.path, contents: rewritten.description)])

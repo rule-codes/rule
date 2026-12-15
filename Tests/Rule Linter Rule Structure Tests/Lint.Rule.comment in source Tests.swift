@@ -391,3 +391,21 @@ extension `Lint.Rule Tests`.`comment in source Tests`.Integration {
         #expect(repaired == "let value = 1")
     }
 }
+
+extension `Lint.Rule Tests`.`comment in source Tests`.`Edge Case` {
+    @Test
+    func `the linter tools version header on the first line gives no finding and is kept by the repair`() {
+        let source = "// swift-linter-tools-version: 0.1\nimport Lint\n"
+        #expect(`Lint.Rule Tests`.`comment in source Tests`.findings(source).isEmpty)
+        #expect(
+            Lint.Rule.`comment in source`.repair(Lint.Source.parsed(from: source, file: "Sources/Fixture/Lint.swift"))
+                == .unchanged
+        )
+    }
+
+    @Test
+    func `the linter tools version header below the first line is a finding`() {
+        let source = "import Lint\n// swift-linter-tools-version: 0.1\nlet value = 1\n"
+        #expect(`Lint.Rule Tests`.`comment in source Tests`.findings(source).count == 1)
+    }
+}
