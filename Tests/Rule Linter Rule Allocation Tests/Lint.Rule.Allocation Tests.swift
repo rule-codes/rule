@@ -118,4 +118,47 @@ extension `Lint.Rule Tests`.`allocation Tests`.`Edge Case` {
         let source = "func f(_ out: inout [Int], _ xs: [Int]) { for x in xs { out.append(x) } }"
         #expect(`Lint.Rule Tests`.`allocation Tests`.observe(rule, source, path: "Sources/Kernel/A.swift").findings.isEmpty)
     }
+
+    @Test
+    func `a plain loop that appends every element to one array is reported`() {
+        let rule = Lint.Rule.`append loop without reserve`(in: `Lint.Rule Tests`.`allocation Tests`.standard)
+        let source = "func f(_ xs: [Int]) -> [Int] { var out: [Int] = []; for x in xs { out.append(x) }; return out }"
+        #expect(`Lint.Rule Tests`.`allocation Tests`.observe(rule, source, path: "Sources/Kernel/A.swift").findings.count == 1)
+    }
+
+    @Test
+    func `a loop that appends to two arrays is not reported`() {
+        let rule = Lint.Rule.`append loop without reserve`(in: `Lint.Rule Tests`.`allocation Tests`.standard)
+        let source = """
+            func f(_ xs: [Int]) -> ([Int], [Int]) {
+                var even: [Int] = []
+                var odd: [Int] = []
+                for x in xs { if x % 2 == 0 { even.append(x) }; odd.append(x) }
+                return (even, odd)
+            }
+            """
+        #expect(`Lint.Rule Tests`.`allocation Tests`.observe(rule, source, path: "Sources/Kernel/A.swift").findings.isEmpty)
+    }
+
+    @Test
+    func `an append under if or after guard in the loop is not reported`() {
+        let rule = Lint.Rule.`append loop without reserve`(in: `Lint.Rule Tests`.`allocation Tests`.standard)
+        let under = "func f(_ xs: [Int]) -> [Int] { var out: [Int] = []; for x in xs { if x > 0 { out.append(x) } }; return out }"
+        let after = "func f(_ xs: [Int]) -> [Int] { var out: [Int] = []; for x in xs { guard x > 0 else { continue }; out.append(x) }; return out }"
+        #expect(`Lint.Rule Tests`.`allocation Tests`.observe(rule, under, path: "Sources/Kernel/A.swift").findings.isEmpty)
+        #expect(`Lint.Rule Tests`.`allocation Tests`.observe(rule, after, path: "Sources/Kernel/B.swift").findings.isEmpty)
+    }
+
+    @Test
+    func `a pack loop is not reported`() {
+        let rule = Lint.Rule.`append loop without reserve`(in: `Lint.Rule Tests`.`allocation Tests`.standard)
+        let source = """
+            func f<each T>(_ values: repeat each T) -> [Any] {
+                var out: [Any] = []
+                for value in repeat each values { out.append(value) }
+                return out
+            }
+            """
+        #expect(`Lint.Rule Tests`.`allocation Tests`.observe(rule, source, path: "Sources/Kernel/A.swift").findings.isEmpty)
+    }
 }

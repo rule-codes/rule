@@ -328,3 +328,18 @@ internal func namingWordIsCompound(_ name: Swift::String, words: Swift::Set<Swif
     }
     return false
 }
+
+package func spaced(_ name: Swift::String) -> Swift::String {
+    guard namingWordIsCompound(name, words: []) else { return name }
+    let chars = Array(name)
+    var spaced = Swift::String(chars[0])
+    for i in chars.indices.dropFirst() {
+        let previous = chars[i - 1]
+        let next: Swift::Character? = i + 1 < chars.endIndex ? chars[i + 1] : nil
+        if chars[i].isUppercase, previous.isLowercase || (previous.isUppercase && next?.isLowercase == true) {
+            spaced.append(" ")
+        }
+        spaced.append(chars[i])
+    }
+    return spaced
+}

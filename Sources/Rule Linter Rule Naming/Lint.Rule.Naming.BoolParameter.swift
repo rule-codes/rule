@@ -139,7 +139,9 @@ internal final class NamingBoolParameterVisitor: SyntaxVisitor {
         }
         for parameter in parameters {
             guard namingBoolParameterIsBoolType(parameter.type) else { continue }
-            let internalName = parameter.secondName?.text ?? parameter.firstName.text
+            let internalName = Lint.Syntax.Identifier.unescaped(
+                parameter.secondName?.text ?? parameter.firstName.text
+            )
             if namingBoolParameterAssignsSelf(node.body, parameter: internalName) {
                 continue
             }
@@ -206,7 +208,7 @@ private func namingBoolParameterAssignsSelf(
 
 private func namingBoolParameterIsSelfMember(_ expr: ExprSyntax, named name: Swift::String) -> Bool {
     guard let member = expr.as(MemberAccessExprSyntax.self),
-        member.declName.baseName.text == name,
+        Lint.Syntax.Identifier.unescaped(member.declName.baseName.text) == name,
         let base = member.base?.as(DeclReferenceExprSyntax.self),
         base.baseName.text == "self"
     else { return false }
@@ -215,7 +217,7 @@ private func namingBoolParameterIsSelfMember(_ expr: ExprSyntax, named name: Swi
 
 private func namingBoolParameterIsReference(_ expr: ExprSyntax, named name: Swift::String) -> Bool {
     guard let reference = expr.as(DeclReferenceExprSyntax.self) else { return false }
-    return reference.baseName.text == name
+    return Lint.Syntax.Identifier.unescaped(reference.baseName.text) == name
 }
 
 private func namingBoolParameterConformsToBooleanLiteral(_ node: Syntax) -> Bool {

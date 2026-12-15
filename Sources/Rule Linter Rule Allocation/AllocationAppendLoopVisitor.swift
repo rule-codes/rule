@@ -64,11 +64,12 @@ private final class AllocationAppendLoopVisitor: AllocationVisitor {
 
     override func visit(_ node: CodeBlockItemListSyntax) -> SyntaxVisitorContinueKind {
         let items = Swift::Array(node)
+        let arrays = Swift::Set(items.compactMap { $0.item.as(VariableDeclSyntax.self).flatMap(allocationEmptyArrayVariable) })
         for (offset, item) in items.enumerated() {
             guard let declaration = item.item.as(VariableDeclSyntax.self),
                 let name = allocationEmptyArrayVariable(declaration)
             else { continue }
-            let uses = AllocationArrayUseFinder(name: name)
+            let uses = AllocationArrayUseFinder(name: name, arrays: arrays)
             for later in items[(offset + 1)...] {
                 uses.walk(later)
             }
@@ -100,38 +101,23 @@ private func allocationEmptyArrayVariable(_ declaration: VariableDeclSyntax) -> 
 
 private final class AllocationArrayUseFinder: SyntaxVisitor {
     let name: Swift::String
-    var loops = 0
+    let arrays: Swift::Set<Swift::String>
     var appendsInLoop = false
     var reserves = false
 
-    init(name: Swift::String) {
+    init(name: Swift::String, arrays: Swift::Set<Swift::String>) {
         self.name = name
+        self.arrays = arrays
         super.init(viewMode: .sourceAccurate)
     }
 
-    override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-        loops += 1
-        return .visitChildren
-    }
-    override func visitPost(_ node: ForStmtSyntax) { loops -= 1 }
-    override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind {
-        loops += 1
-        return .visitChildren
-    }
-    override func visitPost(_ node: WhileStmtSyntax) { loops -= 1 }
-    override func visit(_ node: RepeatStmtSyntax) -> SyntaxVisitorContinueKind {
-        loops += 1
-        return .visitChildren
-    }
-    override func visitPost(_ node: RepeatStmtSyntax) { loops -= 1 }
-
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == name
-        else { return .visitChildren }
-        switch member.declName.baseName.text {
+        guard let base = allocationAppendBase(node), base.name == name else { return .visitChildren }
+        switch base.method {
         case "append":
-            if loops > 0 { appendsInLoop = true }
+            if let loop = allocationInnermostLoop(of: Syntax(node)), counts(Syntax(node), in: loop) {
+                appendsInLoop = true
+            }
 
         case "reserveCapacity":
             reserves = true
@@ -139,6 +125,61 @@ private final class AllocationArrayUseFinder: SyntaxVisitor {
         default:
             break
         }
+        return .visitChildren
+    }
+
+    private func counts(_ append: Syntax, in loop: AllocationLoop) -> Swift::Bool {
+        if loop.isPackLoop { return false }
+        let others = AllocationAppendNames()
+        others.walk(loop.body)
+        if !others.names.subtracting([name]).isDisjoint(with: arrays) { return false }
+        var current = append
+        while let parent = current.parent, parent.id != loop.body.statements.id {
+            if parent.is(IfExprSyntax.self) || parent.is(GuardStmtSyntax.self) { return false }
+            current = parent
+        }
+        guard let statement = current.as(CodeBlockItemListSyntax.Element.self) else { return true }
+        for earlier in loop.body.statements {
+            if earlier.id == statement.id { break }
+            if earlier.item.is(GuardStmtSyntax.self) { return false }
+        }
+        return true
+    }
+}
+
+private struct AllocationLoop {
+    let body: CodeBlockSyntax
+    let isPackLoop: Swift::Bool
+}
+
+private func allocationInnermostLoop(of node: Syntax) -> AllocationLoop? {
+    var current = node.parent
+    while let candidate = current {
+        if candidate.is(ClosureExprSyntax.self) || candidate.is(FunctionDeclSyntax.self) { return nil }
+        if let loop = candidate.as(ForStmtSyntax.self) {
+            return AllocationLoop(body: loop.body, isPackLoop: loop.sequence.is(PackExpansionExprSyntax.self))
+        }
+        if let loop = candidate.as(WhileStmtSyntax.self) { return AllocationLoop(body: loop.body, isPackLoop: false) }
+        if let loop = candidate.as(RepeatStmtSyntax.self) { return AllocationLoop(body: loop.body, isPackLoop: false) }
+        current = candidate.parent
+    }
+    return nil
+}
+
+private func allocationAppendBase(_ node: FunctionCallExprSyntax) -> (name: Swift::String, method: Swift::String)? {
+    guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+        let base = member.base?.as(DeclReferenceExprSyntax.self)
+    else { return nil }
+    return (base.baseName.text, member.declName.baseName.text)
+}
+
+private final class AllocationAppendNames: SyntaxVisitor {
+    var names: Swift::Set<Swift::String> = []
+
+    init() { super.init(viewMode: .sourceAccurate) }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if let base = allocationAppendBase(node), base.method == "append" { names.insert(base.name) }
         return .visitChildren
     }
 }

@@ -280,6 +280,20 @@ extension `Lint.Rule Tests`.`bool public parameter Tests`.`Edge Case` {
         let findings = `Lint.Rule Tests`.`bool public parameter Tests`.findings(in: source)
         #expect(findings.isEmpty)
     }
+
+    @Test
+    func `stored Bool whose name is a keyword in backticks is NOT flagged`() {
+        let source = """
+            public struct Access {
+                public let `private`: Bool
+                public init(private: Bool) {
+                    self.private = `private`
+                }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`bool public parameter Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
 }
 
 extension `Lint.Rule Tests` {

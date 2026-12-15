@@ -1,5 +1,6 @@
 public import Lint
 internal import Linter_Rule_Scope
+internal import Rule_Linter_Rule_Naming
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -71,7 +72,7 @@ extension Lint.Rule {
                             message: "[platform framework import] [I2]: a platform framework is imported only in the "
                                 + "adapter target named for it. `\(target)` imports `\(module)`; move the code that "
                                 + "needs it into a target of its own, such as `\(platformFrameworkOwner(target)) "
-                                + "\(module)`, conditional on the platform."
+                                + "\(spaced(module))`, conditional on the platform."
                         )
                     )
                 }

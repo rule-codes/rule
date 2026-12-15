@@ -66,6 +66,16 @@ extension `Lint.Rule Tests`.`platform framework import Tests`.`Edge Case` {
     }
 
     @Test
+    func `a compound framework name is suggested in words`() {
+        let findings = `Lint.Rule Tests`.`platform framework import Tests`.findings(
+            "import QuartzCore",
+            file: "Sources/Clock Core/Clock.swift"
+        )
+        #expect(findings.count == 1)
+        #expect(findings.first?.message.contains("`Clock Quartz Core`") == true)
+    }
+
+    @Test
     func `a short stem does not name the framework`() {
         let findings = `Lint.Rule Tests`.`platform framework import Tests`.findings(
             "import UIKit",

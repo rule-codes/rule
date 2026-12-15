@@ -400,6 +400,10 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
         "wbr",
     ]
 
+    private static let bridgedModules: Swift::Set<Swift::String> = [
+        "Swift", "Synchronization", "Dispatch", "Foundation",
+    ]
+
     private func isElementOfItsMarkup(_ node: TypeAliasDeclSyntax) -> Swift::Bool {
         let name = Lint.Syntax.Identifier.unescaped(node.name.text)
         guard let owner = enclosingTypeName(of: Syntax(node)).map({ Swift::String($0.split(separator: ".").last ?? "") })
@@ -427,7 +431,7 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
                 != Lint.Syntax.Identifier.unescaped(lhsName).lowercased()
         else { return false }
         if let baseIdentifier = member.baseType.as(IdentifierTypeSyntax.self),
-            baseIdentifier.name.text == "Swift"
+            Self.bridgedModules.contains(baseIdentifier.name.text)
         {
             return false
         }

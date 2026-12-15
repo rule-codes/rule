@@ -126,6 +126,15 @@ extension `Lint.Rule Tests`.`unification typealias Tests`.`Edge Case` {
     }
 
     @Test
+    func `alias to a type of another toolchain module is NOT flagged`() {
+        let source = """
+            public typealias Lock = Synchronization.Mutex
+            """
+        let findings = `Lint.Rule Tests`.`unification typealias Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
     func `Swift Hashable stdlib bridge is NOT flagged`() {
         let source = """
             extension Hash {

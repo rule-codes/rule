@@ -373,3 +373,19 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.Unit {
         #expect(findings.isEmpty, "\(brand)")
     }
 }
+
+extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
+    @Test(arguments: ["Clock QuartzCore", "Clock Quartz Core", "Picture SwiftUI"])
+    func `a platform adapter target name`(name: Swift::String) {
+        let source = """
+            let package = Package(
+              name: "swift-clock",
+              targets: [
+                .target(name: "\(name)")
+              ]
+            )
+            """
+        let findings = `Lint.Rule Tests`.`manifest naming grammar Tests`.findings(in: source)
+        #expect(findings.count == (name == "Clock QuartzCore" ? 1 : 0))
+    }
+}

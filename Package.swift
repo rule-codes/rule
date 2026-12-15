@@ -751,6 +751,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Manifest"),
+            .target(name: "Rule Linter Rule Naming"),
             .product(name: "Linter Rule Scope", package: "linter-rule"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]

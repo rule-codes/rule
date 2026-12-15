@@ -299,3 +299,14 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.Unit {
         #expect(findings.isEmpty, "\(brand)")
     }
 }
+
+extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
+    @Test(arguments: ["Clock QuartzCore", "Clock Quartz Core", "Picture SwiftUI"])
+    func `a platform adapter target directory`(name: Swift::String) {
+        let findings = `Lint.Rule Tests`.`path name grammar Tests`.findings(
+            in: "enum Probe {}",
+            file: "Sources/\(name)/Probe.swift"
+        )
+        #expect(findings.count == (name == "Clock QuartzCore" ? 1 : 0))
+    }
+}
