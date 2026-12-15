@@ -5,6 +5,7 @@ extension Rule.Readme {
         case differs
         case unlawful(protocol: Swift.String)
         case unstated(bullet: Swift.String)
+        case noticeLost
     }
 }
 
@@ -14,6 +15,7 @@ extension Rule.Readme.Finding {
         case .differs: "README-GENERATED"
         case .unlawful: "README-PROTOCOL-LAW"
         case .unstated: "README-LAW-BULLET"
+        case .noticeLost: "README-NOTICE"
         }
     }
 
@@ -27,6 +29,10 @@ extension Rule.Readme.Finding {
 
         case .unstated(let bullet):
             "the law bullet \"\(bullet.count > 100 ? Swift.String(bullet.prefix(100)) + "…" : bullet)\" is stated by no law function."
+
+        case .noticeLost:
+            "README.md has no `## Notice` section, but an earlier version held one; a third-party licence notice stays. "
+                + "`rule codes readme --write` puts it back word for word."
         }
     }
 }

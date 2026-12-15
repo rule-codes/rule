@@ -60,7 +60,10 @@ extension Rule.Application.Readme {
                 section that no law function states stays in the generated Laws section, after the law \
                 functions, until a law function states it. --write writes the generated README to README.md, \
                 which it reads first; a shell redirect to README.md empties the file before it can be read, \
-                so its unstated bullets would be lost. A repository \
+                so its unstated bullets would be lost. A `## Notice` section of README.md, which holds the \
+                licence notices of third-party code, stays word for word at the end of the generated README; \
+                where README.md has none, the section of the newest commit of README.md that held one comes \
+                back. A repository \
                 with no interface record gets no Interface section, and no protocol is judged. --local makes both \
                 from the checkout instead, for a repository rule.codes does not hold, such as a private one: the \
                 inventory statement from .github/metadata.yaml (its description and class lines) and the platforms \
@@ -77,7 +80,8 @@ extension Rule.Application.Readme {
                 cannot be linked into one app. --check prints \
                 README-GENERATED when README.md is not the generated text, README-PROTOCOL-LAW for a public \
                 protocol no law function takes a conformer of, and README-LAW-BULLET for a bullet of README.md's \
-                Laws section that no law function states. --check --json prints instead one JSON object, as \
+                Laws section that no law function states, and README-NOTICE when README.md has no Notice \
+                section but an earlier commit of it had one. --check --json prints instead one JSON object, as \
                 coverage and conformances print theirs: package, state (green, red, or not measured when nothing \
                 was found but the repository has no interface record), the count of each finding under its code, \
                 with README-PROTOCOL-LAW "not measured" when there is no record, and the counts of protocols (or \
@@ -128,7 +132,7 @@ extension Rule.Application.Readme {
             Command::Command.Flag(
                 \.write,
                 name: .long(.literal("write")),
-                help: .init(abstract: "Write the generated README to README.md, keeping its unstated law bullets.")
+                help: .init(abstract: "Write the generated README to README.md, keeping its unstated law bullets and its Notice section.")
             )
             Command::Command.Flag(
                 \.json,
@@ -190,6 +194,7 @@ extension Rule.Application.Readme {
         }
         let path = try Rule.Application.Compose.path("README.md")
         let existing = File(path).stat.isFile ? try Rule.Application.Rename.text(at: path) : nil
+        let earlier = Rule::Rule.Readme.notice(in: existing) == nil ? Self.earlier() : nil
         let generated = Rule::Rule.Readme.render(
             repository: repository,
             row: row,
@@ -198,7 +203,8 @@ extension Rule.Application.Readme {
             contracts: Rule::Rule.Readme.contracts(in: declarations),
             offer: terms,
             laws: laws,
-            existing: existing
+            existing: existing,
+            earlier: earlier
         )
         if write {
             if existing != generated { try Rule.Application.Rename.write(generated, to: path) }
@@ -208,7 +214,13 @@ extension Rule.Application.Readme {
             print(generated, terminator: "")
             return 0
         }
-        let findings = Rule::Rule.Readme.findings(existing: existing, generated: generated, interface: interface, laws: laws)
+        let findings = Rule::Rule.Readme.findings(
+            existing: existing,
+            generated: generated,
+            interface: interface,
+            laws: laws,
+            earlier: earlier
+        )
         if json {
             func count(_ code: Swift.String) -> JSON { .number(findings.count { $0.code == code }) }
             let measured = interface != nil
@@ -219,6 +231,7 @@ extension Rule.Application.Readme {
                     ("README-GENERATED", count("README-GENERATED")),
                     ("README-PROTOCOL-LAW", measured ? count("README-PROTOCOL-LAW") : .string("not measured")),
                     ("README-LAW-BULLET", count("README-LAW-BULLET")),
+                    ("README-NOTICE", count("README-NOTICE")),
                     ("protocols", interface.map { .number($0.protocols.count) } ?? .string("not measured")),
                     ("law functions", .number(laws.functions.count)),
                     ("law bullets", .number(Rule::Rule.Readme.bullets(in: existing ?? "").count)),
@@ -228,6 +241,28 @@ extension Rule.Application.Readme {
             for finding in findings { print("\(repository)\t\(finding.code)\t\(finding.message)") }
         }
         return findings.isEmpty ? 0 : 1
+    }
+
+    private static func earlier() -> Swift.String? {
+        guard let log = git(["log", "--format=%H", "-S", Rule::Rule.Readme.heading, "--", "README.md"]) else { return nil }
+        guard let commit = log.split(separator: "\n").first else { return nil }
+        for revision in ["\(commit)", "\(commit)^"] {
+            let text = git(["show", "\(revision):README.md"])
+            if Rule::Rule.Readme.notice(in: text) != nil { return text }
+        }
+        return nil
+    }
+
+    private static func git(_ arguments: [Swift.String]) -> Swift.String? {
+        do throws(Process.Error) {
+            let output = try Process.Spawn.run(
+                .init(executable: "/usr/bin/env", arguments: ["git"] + arguments, stdout: .pipe, stderr: .pipe)
+            )
+            guard case .exited(0) = output.status else { return nil }
+            return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
+        } catch {
+            return nil
+        }
     }
 
     private static func metadata() throws(Rule::Rule.Error) -> Rule::Rule.Readme.Metadata {

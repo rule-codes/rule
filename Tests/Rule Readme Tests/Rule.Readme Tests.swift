@@ -581,4 +581,70 @@ struct `Rule.Readme Tests` {
         let readme = Rule.Readme.render(repository: "private-owner/ledger", row: row, manifest: .init(), interface: nil, laws: .init(sources: []))
         #expect(readme == "# ledger\n\nAn unofficial interface for the Stripe API. Not affiliated with Stripe.\n")
     }
+
+    static let notice = """
+        ## Notice
+
+        Parts of `Clock` are adapted from swift-clocks, MIT licence:
+
+            Copyright (c) 2022 Point-Free, Inc.
+        Permission is hereby granted, free of charge, …
+
+        ### Apache 2.0
+
+        - Keep this notice.
+        """
+
+    @Test
+    func `rendering over a README with a Notice section keeps that section word for word`() {
+        let laws = Rule.Readme.Laws(sources: [Self.laws])
+        let existing = "# clock\n\nOld prose.\n\n" + Self.notice + "\n\n## Laws\n\n- `Store.Laws.violations(of:)`\n"
+        let readme = Rule.Readme.render(
+            repository: "rule-codes/clock",
+            row: nil,
+            manifest: .init(),
+            interface: nil,
+            laws: laws,
+            existing: existing
+        )
+        #expect(Rule.Readme.notice(in: readme) == Self.notice)
+        #expect(readme.hasSuffix("\n" + Self.notice + "\n"))
+        let again = Rule.Readme.render(
+            repository: "rule-codes/clock",
+            row: nil,
+            manifest: .init(),
+            interface: nil,
+            laws: laws,
+            existing: readme
+        )
+        #expect(again == readme)
+        #expect(Rule.Readme.findings(existing: readme, generated: again, interface: nil, laws: laws).isEmpty)
+    }
+
+    @Test
+    func `the check reports a README that lost the Notice section an earlier version held`() {
+        let laws = Rule.Readme.Laws(sources: [])
+        let earlier = "# clock\n\n" + Self.notice + "\n"
+        let present = Rule.Readme.render(repository: "rule-codes/clock", row: nil, manifest: .init(), interface: nil, laws: laws)
+        #expect(Rule.Readme.notice(in: present) == nil)
+        let findings = Rule.Readme.findings(
+            existing: present,
+            generated: present,
+            interface: nil,
+            laws: laws,
+            earlier: earlier
+        )
+        #expect(findings == [.noticeLost])
+        #expect(findings.map(\.code) == ["README-NOTICE"])
+        let restored = Rule.Readme.render(
+            repository: "rule-codes/clock",
+            row: nil,
+            manifest: .init(),
+            interface: nil,
+            laws: laws,
+            existing: present,
+            earlier: earlier
+        )
+        #expect(Rule.Readme.notice(in: restored) == Self.notice)
+    }
 }

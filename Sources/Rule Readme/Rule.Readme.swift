@@ -15,7 +15,8 @@ extension Rule.Readme {
         contracts: [Contract] = [],
         offer: Offer? = nil,
         laws: Laws,
-        existing: Swift.String? = nil
+        existing: Swift.String? = nil,
+        earlier: Swift.String? = nil
     ) -> Swift.String {
         let name = repository.split(separator: "/").last.map(Swift.String.init) ?? repository
         var lines: [Swift.String] = ["# \(name)", ""]
@@ -56,6 +57,7 @@ extension Rule.Readme {
             }
         }
         section("Laws", laws.functions.map { code($0.name) } + unstated(in: existing, laws: laws))
+        if let kept = notice(in: existing) ?? notice(in: earlier) { lines += [kept, ""] }
         while lines.last?.isEmpty == true { lines.removeLast() }
         return lines.joined(separator: "\n") + "\n"
     }
@@ -80,10 +82,12 @@ extension Rule.Readme {
         existing: Swift.String?,
         generated: Swift.String,
         interface: Interface?,
-        laws: Laws
+        laws: Laws,
+        earlier: Swift.String? = nil
     ) -> [Finding] {
         var findings: [Finding] = []
         if existing != generated { findings.append(.differs) }
+        if notice(in: existing) == nil, notice(in: earlier) != nil { findings.append(.noticeLost) }
         for name in interface?.protocols.sorted() ?? [] where !laws.covers(protocol: name) {
             findings.append(.unlawful(protocol: name))
         }
@@ -118,6 +122,19 @@ extension Rule.Readme {
             }
         }
         return bullets
+    }
+
+    package static let heading: Swift.String = "## Notice"
+
+    package static func notice(in text: Swift.String?) -> Swift.String? {
+        var kept: [Substring] = []
+        var inside = false
+        for line in (text ?? "").split(separator: "\n", omittingEmptySubsequences: false) {
+            if line.hasPrefix("## ") { inside = line.trimmingSuffix(while: { $0 == " " }) == heading }
+            if inside { kept.append(line) }
+        }
+        while kept.last?.allSatisfy({ $0 == " " }) == true { kept.removeLast() }
+        return kept.isEmpty ? nil : kept.joined(separator: "\n")
     }
 
     package static func states(_ statement: Swift.String, _ bullet: Swift.String) -> Match? {

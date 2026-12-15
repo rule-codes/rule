@@ -39,12 +39,11 @@ Thumbs.db
 # class only).
 !/Generation/
 
-# Prose: one README.md per package, LICENSE.md, DocC catalogs and test
-# fixtures, and no other Markdown (the organization page's Prose rule).
+# Prose: one README.md per package, LICENSE.md and test fixtures, and no
+# other Markdown; a library tracks no DocC catalog and no NOTICE.md.
 *.md
 !README.md
 !LICENSE.md
-!**/*.docc/**/*.md
 !**/[Tt]ests/**/[Ff]ixtures/**/*.md
 
 # Research working-artifact prevention: underscore-prefixed and prompt dirs
