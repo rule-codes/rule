@@ -19,6 +19,8 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "product isolation",
     "notification center",
     "markup as text",
+    "address as text",
+    "route as text",
     "markdown file",
     "product root type",
     "package readme",

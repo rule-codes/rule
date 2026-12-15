@@ -25,6 +25,8 @@ extension Lint.Rule.Bundle {
             .enable(.`product isolation`),
             .enable(.`notification center`),
             .enable(.`markup as text`),
+            .enable(.`address as text`),
+            .enable(.`route as text`),
             .enable(.`markdown file`),
             .enable(.`product root type`),
             .enable(.`package readme`),
