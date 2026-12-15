@@ -173,6 +173,21 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests`.`Edge Case` {
     }
 
     @Test
+    func `the OpenID Foundation's spelling is a brand token`() {
+        let source = """
+            let package = Package(
+              name: "openid-connect",
+              products: [.library(name: "OpenID Connect", targets: ["OpenID Connect"])],
+              targets: [
+                .target(name: "OpenID Connect")
+              ]
+            )
+            """
+        let findings = `Lint.Rule Tests`.`manifest naming grammar Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
     func `nested test manifest package name testing is permitted`() {
         let source = """
             let package = Package(name: "testing")
