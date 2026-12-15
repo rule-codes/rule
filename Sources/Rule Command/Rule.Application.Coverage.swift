@@ -26,17 +26,20 @@ extension Rule.Application.Coverage {
             abstract: "Say which functions of the package's library targets its tests executed.",
             discussion: """
                 Run it in a package directory. It runs `swift test --enable-code-coverage` in a debug build and \
-                reads the export of llvm-cov that SwiftPM writes (rule-codes/Issues#134). For each library target \
+                reads the export of llvm-cov that SwiftPM writes (rule-codes/Issues#134), with every trait of the \
+                package enabled, so that code under a trait is measured. For each library target \
                 it prints every function with a coverage record, its file and line, and how often the tests ran \
                 it; a function with no record is not shown (a protocol requirement, a stored property, code the \
                 compiler did not emit). A public declaration under `#if os(...)` or `#if canImport(...)` whose \
                 condition does not hold where it runs does not exist there: it is printed as an exception, absent \
                 on this platform, and asked of the compiler with `swiftc -typecheck`. The state is green when every \
-                function with a record ran, red when one never ran, or when the tests gave no record while the \
-                libraries declare package functions, and excepted when they declare none. --json prints instead one \
+                function with a record ran, red when one never ran, when a library target that declares functions \
+                has none measured (its code is under a condition the build did not enable), or when the tests gave \
+                no record while the libraries declare package functions, notbuilt when the tests gave no record \
+                because a package it depends on does not compile, and excepted when they declare none. --json prints instead one \
                 JSON object per function (target, function, file, line, count, state executed or never executed), \
                 one per declaration absent on this platform (target, declaration, state absent), and last the \
-                package's state with its totals. The exit status is 0 when green or excepted, 1 when red, and 2 \
+                package's state with its totals. The exit status is 0 when green or excepted, 1 when red or notbuilt, and 2 \
                 when it could not run.
                 """
         )
@@ -81,22 +84,27 @@ extension Rule.Application.Coverage {
         )
         guard let package = manifest.name else { throw .configuration("Package.swift names no package") }
         let libraries = manifest.libraries
+        let traits = Swift.Set(manifest.traits)
         var declarations: [Swift.String: [Rule::Rule.Counted.Declaration]] = [:]
         for library in libraries {
             for file in try Rule.Application.Allocations.swiftFiles(under: library.path) {
                 let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
-                declarations[library.target, default: []] += Rule::Rule.Counted.declarations(in: text)
+                declarations[library.target, default: []] += Rule::Rule.Counted.declarations(in: text, traits: traits)
             }
         }
-        let declared = declarations.values.joined().count { $0.kind != .enumCase && !$0.stored }
         let absent = try await Self.absent(declarations, scratch: "\(build)/coverage")
+        var declared: [Swift.String: Swift.Int] = [:]
+        for (target, found) in declarations {
+            let gone = Swift.Set(absent[target] ?? [])
+            declared[target] = found.count { $0.kind != .enumCase && !$0.stored && !gone.contains($0.spelled) }
+        }
         let located = try await Rule.Application.Sweep.Lint.run([
-            "swift", "test", "--show-codecov-path", "--scratch-path", build,
+            "swift", "test", "--show-codecov-path", "--enable-all-traits", "--scratch-path", build,
         ])
         let path = located.out.split(separator: "\n").last.map(Swift.String.init) ?? ""
         if !path.isEmpty { Rule.Application.Sweep.remove(path) }
         let test = try await Rule.Application.Sweep.Lint.run([
-            "swift", "test", "--enable-code-coverage", "--scratch-path", build,
+            "swift", "test", "--enable-code-coverage", "--enable-all-traits", "--scratch-path", build,
         ])
         var functions: [Rule::Rule.Coverage.Function]?
         var lines: [Swift.String: (count: Swift.Int, covered: Swift.Int)] = [:]
@@ -111,7 +119,12 @@ extension Rule.Application.Coverage {
             for index in read.indices { read[index].name = names[read[index].mangled] ?? read[index].mangled }
             functions = read
         }
-        var state = Rule::Rule.Coverage.State(functions: functions, declared: declared)
+        let broken = functions == nil && test.code != 0 ? Rule::Rule.Coverage.State.broken(test.err + "\n" + test.out, root: root) : []
+        var state = Rule::Rule.Coverage.State(
+            functions: functions,
+            declared: declared,
+            broken: broken
+        )
         if test.code != 0, state == .green { state = .red }
         let never = functions?.count { $0.count == 0 } ?? 0
         for library in libraries {
@@ -149,6 +162,7 @@ extension Rule.Application.Coverage {
         let count = lines.values.reduce(0) { $0 + $1.count }
         let excused = absent.values.joined().count
         if test.code != 0 {
+            if !broken.isEmpty { Console.Output.error("it depends on \(broken.joined(separator: ", ")), which does not compile\n") }
             Console.Output.error(
                 functions == nil ? "the tests gave no coverage record (swift test ended with \(test.code))\n" : "the tests failed (swift test ended with \(test.code))\n"
             )
@@ -170,11 +184,20 @@ extension Rule.Application.Coverage {
             case .excepted:
                 print("excepted: \(package) declares no function")
 
+            case .notbuilt:
+                print("notbuilt: \(package) depends on \(broken.joined(separator: ", ")), which does not compile")
+
             case .red:
-                print("red: \(never) of \(total) functions never executed; \(covered) of \(count) lines\(test.code != 0 ? "; the tests failed" : "")")
+                let unmeasured = libraries.filter { library in
+                    (declared[library.target] ?? 0) > 0 && !(functions ?? []).contains { $0.target == library.target }
+                }
+                let none = unmeasured.isEmpty ? "" : "; nothing measured in \(unmeasured.map(\.target).joined(separator: ", "))"
+                print(
+                    "red: \(never) of \(total) functions never executed; \(covered) of \(count) lines\(none)\(test.code != 0 ? "; the tests failed" : "")"
+                )
             }
         }
-        return state == .red ? 1 : 0
+        return state == .red || state == .notbuilt ? 1 : 0
     }
 
     static func absent(
