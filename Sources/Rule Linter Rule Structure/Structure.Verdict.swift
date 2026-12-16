@@ -59,15 +59,27 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
-                id: "extension file naming conversion owner",
+                id: "extension file naming conversion after plus",
                 source: "extension Algebra.Magma { init(_ group: Algebra.Group<Element>) {} }",
                 path: "Sources/Algebra Group/Algebra.Group+Algebra.Magma.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "extension file naming standard-library protocol after plus",
+                source: "extension Array.Dynamic: Sendable {}",
+                path: "Sources/Structure Core/Array.Dynamic+Sendable.swift",
                 expectation: .clean
             ),
             .init(
-                id: "extension file naming stdlib conformance relocation",
-                source: "extension Array.Dynamic: Sendable {}",
-                path: "Sources/Structure Core/Array.Dynamic+Sendable.swift",
+                id: "extension file naming static member in backticks",
+                source: "extension Lint.Rule { static let `concurrency example` = 1 }",
+                path: "Sources/Structure Core/Lint.Rule.`concurrency example`.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "extension file naming dotted name of no type",
+                source: "extension Lint.Rule { static let `concurrency example` = 1 }",
+                path: "Sources/Structure Core/Lint.Rule.Concurrency.Example.swift",
                 expectation: .findings(1)
             ),
             .init(
@@ -130,112 +142,64 @@ private func structureExtensionFileNamingFindings(
         }
     guard filename.hasSuffix(".swift") else { return [] }
     let basename = Swift::String(filename.dropLast(".swift".count))
+    guard structureFileNameNestedPathMismatch(basename: filename, tree: tree) == nil else { return [] }
 
     let collector = StructureExtensionFileNamingCollector()
     collector.walk(tree)
+    let verdict = structureExtensionFileNamingVerdict(basename: basename, collector: collector)
+    guard verdict != .lawful else { return [] }
 
-    guard !collector.hasPrimaryType else { return [] }
-    guard let first = collector.extensions.first else { return [] }
-
-    let location = converter.location(for: first.extendedType.positionAfterSkippingLeadingTrivia)
-
-    func record(_ message: Swift::String) -> [Diagnostic.Record] {
-        [
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "extension file naming",
-                message: message
-            )
-        ]
-    }
-
-    switch structureExtensionFileNamingVerdict(basename: basename, extensions: collector.extensions) {
-    case .lawful:
-        return []
-
-    case .mixed(let bases):
-        return record(structureExtensionFileNamingMixedBaseMessage(basename: basename, bases: bases))
-
-    case .standardConformance(let base):
-        return record(structureExtensionFileNamingStdlibConformanceMessage(basename: basename, base: base))
-
-    case .conformance(let base, let conformance):
-        return record(
-            structureExtensionFileNamingConformanceMessage(basename: basename, base: base, conformance: conformance)
+    let anchor = collector.extensions.first.map { Syntax($0.extendedType) } ?? Syntax(tree.statements)
+    let location = converter.location(for: anchor.positionAfterSkippingLeadingTrivia)
+    return [
+        Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "extension file naming",
+            message: structureExtensionFileNamingMessage(basename: basename, verdict: verdict)
         )
-
-    case .discriminator(let base):
-        return record(structureExtensionFileNamingWhereMessage(basename: basename, base: base))
-
-    case .ownFile(let base):
-        return record(structureExtensionFileNamingOwnFileMessage(basename: basename, base: base))
-    }
+    ]
 }
 
 extension Structure {
     internal enum Verdict: Equatable {
         case lawful
         case mixed(bases: Swift::Set<Swift::String>)
-        case standardConformance(base: Swift::String)
-        case conformance(base: Swift::String, conformance: Swift::String)
+        case conformance(base: Swift::String, conformance: Swift::String?)
         case discriminator(base: Swift::String)
+        case member(base: Swift::String, member: Swift::String?)
         case ownFile(base: Swift::String)
     }
 }
 
 internal func structureExtensionFileNamingVerdict(
     basename: Swift::String,
-    extensions: [ExtensionDeclSyntax]
+    collector: StructureExtensionFileNamingCollector
 ) -> Structure.Verdict {
-    guard let first = extensions.first else { return .lawful }
-    let bases = Swift::Set(extensions.map { structureExtensionFileNamingBaseKey($0.extendedType) })
-    let base = structureExtensionFileNamingBaseKey(first.extendedType)
-    guard bases.count == 1 else { return .mixed(bases: bases) }
-    let hoisted = base.split(separator: ".").contains { $0.hasPrefix("__") }
+    let extensions = collector.extensions
+    var bases: [Swift::String] = []
+    for extensionDecl in extensions {
+        let key = structureExtensionFileNamingBaseKey(extensionDecl.extendedType)
+        if !bases.contains(key) { bases.append(key) }
+    }
+    guard let base = collector.declared.first ?? bases.first else { return .lawful }
+    if collector.declared.isEmpty, bases.count > 1 { return .mixed(bases: Swift::Set(bases)) }
 
-    if extensions.allSatisfy(structureIsStdlibOnlyConformanceExtension) {
-        return .standardConformance(base: base)
+    let types = collector.declared + collector.others + bases.filter { !collector.declared.contains($0) }
+    let hoisted = types.contains { type in type.split(separator: ".").contains { $0.hasPrefix("__") } }
+    func names(_ candidate: Substring) -> Swift::Bool {
+        hoisted || types.contains { $0 == candidate }
     }
-    let conformances = extensions.flatMap { extensionDecl -> [Swift::String] in
-        guard let clause = extensionDecl.inheritanceClause else { return [] }
-        return clause.inheritedTypes.compactMap {
-            structureDottedName(of: $0.type).map(Lint.Syntax.Identifier.unescaped)
-        }
-        .filter { !structureIsStdlibConformance($0) }
-    }
-    let hasWhere = extensions.contains {
-        guard let clause = $0.genericWhereClause else { return false }
-        return !structureExtensionFileNamingIsSuppressionOnly(clause)
-    }
+    let conformances = collector.conformances.filter { $0.type == base }.map(\.name)
 
-    if !conformances.isEmpty {
-        let conformancePrefix = "\(base)+"
-        if hoisted, let plus = basename.firstIndex(of: "+"), plus > basename.startIndex {
-            let candidate = Swift::String(basename[basename.index(after: plus)...])
-            if conformances.contains(where: {
-                structureExtensionFileNamingConformanceMatches(candidate: candidate, conformance: $0)
-            }) {
-                return .lawful
-            }
-        }
-        if basename.hasPrefix(conformancePrefix) {
-            let candidate = Swift::String(basename.dropFirst(conformancePrefix.count))
-            if conformances.contains(where: {
-                structureExtensionFileNamingConformanceMatches(candidate: candidate, conformance: $0)
-            }) {
-                return .lawful
-            }
-        }
-        return .conformance(base: base, conformance: conformances[0])
-    }
-
-    if hasWhere {
+    if collector.declared.isEmpty, structureExtensionFileNamingHasCondition(extensions),
+        !extensions.contains(where: { $0.inheritanceClause != nil })
+    {
         let prefix = "\(base) where "
         if basename.hasPrefix(prefix), basename.count > prefix.count { return .lawful }
         if hoisted, let range = basename.range(of: " where "), range.lowerBound > basename.startIndex,
@@ -246,89 +210,77 @@ internal func structureExtensionFileNamingVerdict(
         return .discriminator(base: base)
     }
 
-    if basename == base || hoisted { return .lawful }
-    if extensions.allSatisfy({ structureModuleSpelling($0.extendedType.trimmedDescription) == basename }) {
+    if let plus = basename.firstIndex(of: "+"), plus > basename.startIndex {
+        let owner = basename[..<plus]
+        let candidate = Swift::String(basename[basename.index(after: plus)...])
+        let adopted = collector.conformances.contains { conformance in
+            (hoisted || conformance.type == owner)
+                && structureExtensionFileNamingConformanceMatches(candidate: candidate, conformance: conformance.name)
+        }
+        if names(owner), adopted { return .lawful }
+        return .conformance(base: base, conformance: conformances.first)
+    }
+
+    let firstStatic = collector.statics.first { $0.type == base }?.name
+    if basename.hasSuffix("`"), let tick = basename.range(of: ".`"), tick.lowerBound > basename.startIndex {
+        let owner = basename[..<tick.lowerBound]
+        let member = basename[tick.upperBound..<basename.index(before: basename.endIndex)]
+        let first = collector.statics.first { $0.type == owner }?.name
+        if names(owner), let first, first == member { return .lawful }
+        return .member(base: base, member: firstStatic)
+    }
+
+    if names(basename[...]) { return .lawful }
+    if collector.declared.contains(where: { basename.hasSuffix(".\($0)") }) { return .lawful }
+    if !extensions.isEmpty,
+        extensions.allSatisfy({ structureModuleSpelling($0.extendedType.trimmedDescription) == basename })
+    {
         return .lawful
     }
-    if structureExtensionFileNamingIsConversionOwned(basename: basename, extendedBase: base, extensions: extensions) {
-        return .lawful
-    }
+    if !conformances.isEmpty { return .conformance(base: base, conformance: conformances.first) }
+    if let firstStatic { return .member(base: base, member: firstStatic) }
     return .ownFile(base: base)
 }
 
-@usableFromInline
-internal func structureExtensionFileNamingMixedBaseMessage(
+internal func structureExtensionFileNamingMessage(
     basename: Swift::String,
-    bases: Swift::Set<Swift::String>
+    verdict: Structure.Verdict
 ) -> Swift::String {
-    let sorted = bases.sorted().joined(separator: "', '")
-    return "[extension file naming] [API-IMPL-007]: extension file '\(basename).swift' mixes "
-        + "extensions on different base types ('\(sorted)'); a mixed-base extension file has "
-        + "no lawful name — split into one file per base type."
-}
+    let lead = "[extension file naming] [API-IMPL-007]: file '\(basename).swift' "
+    switch verdict {
+    case .lawful:
+        return ""
 
-@usableFromInline
-internal func structureExtensionFileNamingStdlibConformanceMessage(
-    basename: Swift::String,
-    base: Swift::String
-) -> Swift::String {
-    "[extension file naming] [API-IMPL-007]: extension file '\(basename).swift' adds only "
-        + "standard-library conformances; those stay in the type's own file '\(base).swift' as "
-        + "extensions directly under the type declaration (e.g. `extension \(base): Sendable {}`), "
-        + "never in a '+<Conformance>' sibling file — move the extension(s) there"
-}
+    case .mixed(let bases):
+        let sorted = bases.sorted().joined(separator: "', '")
+        return lead + "mixes extensions on different base types ('\(sorted)'); a mixed-base extension "
+            + "file has no lawful name — split into one file per base type."
 
-@usableFromInline
-internal func structureExtensionFileNamingConformanceMessage(
-    basename: Swift::String,
-    base: Swift::String,
-    conformance: Swift::String
-) -> Swift::String {
-    "[extension file naming] [API-IMPL-007]: extension file '\(basename).swift' must be named "
-        + "'\(base)+\(conformance).swift' for the conformance it adds"
-}
+    case .discriminator(let base):
+        return lead + "must use the '\(base) where <discriminator>.swift' shape"
 
-@usableFromInline
-internal func structureExtensionFileNamingWhereMessage(
-    basename: Swift::String,
-    base: Swift::String
-) -> Swift::String {
-    "[extension file naming] [API-IMPL-007]: extension file '\(basename).swift' must use the "
-        + "'\(base) where <discriminator>.swift' shape"
-}
+    case .conformance(let base, let conformance):
+        let named = conformance.map { "'\(base)+\($0).swift' for the protocol it adopts, or " } ?? ""
+        return lead + "must be named \(named)'\(base).swift' for the type it holds; a '+' names "
+            + "only a protocol that the file makes the type adopt"
 
-@usableFromInline
-internal func structureExtensionFileNamingOwnFileMessage(
-    basename: Swift::String,
-    base: Swift::String
-) -> Swift::String {
-    "[extension file naming] [API-IMPL-007]: extension file '\(basename).swift' holds "
-        + "member-only extensions of '\(base)'; those live in the type's own file "
-        + "'\(base).swift' (merge into it when the type is declared in this module; a "
-        + "generic specialisation keeps its arguments, e.g. 'Binding<Reminder>.swift'), or, "
-        + "for a conversion initializer, in '<Owner>+\(base).swift' with a parameter of "
-        + "that owner type. A '+' segment names a type, never a topic"
-}
+    case .member(let base, let member):
+        let named = member.map { "'\(base).`\($0)`.swift' for the first static member it declares, or " } ?? ""
+        return lead + "must be named \(named)'\(base).swift' for the type it holds; a name in "
+            + "backticks is the first static member the file declares in that type"
 
-private func structureExtensionFileNamingIsConversionOwned(
-    basename: Swift::String,
-    extendedBase: Swift::String,
-    extensions: [ExtensionDeclSyntax]
-) -> Swift::Bool {
-    let suffix = "+\(extendedBase)"
-    guard basename.hasSuffix(suffix), basename.count > suffix.count else { return false }
-    let owner = Swift::String(basename.dropLast(suffix.count))
-
-    for extensionDecl in extensions {
-        for member in extensionDecl.memberBlock.members {
-            guard let initializer = member.decl.as(InitializerDeclSyntax.self) else { continue }
-            for parameter in initializer.signature.parameterClause.parameters
-            where structureDottedName(of: parameter.type) == owner {
-                return true
-            }
-        }
+    case .ownFile(let base):
+        return lead + "names no type that it declares or extends; name it '\(base).swift' for the type "
+            + "it holds (a generic specialisation keeps its arguments, e.g. 'Binding<Reminder>.swift'), "
+            + "or, to split it further, for the first static member it declares in backticks"
     }
-    return false
+}
+
+private func structureExtensionFileNamingHasCondition(_ extensions: [ExtensionDeclSyntax]) -> Swift::Bool {
+    extensions.contains {
+        guard let clause = $0.genericWhereClause else { return false }
+        return !structureExtensionFileNamingIsSuppressionOnly(clause)
+    }
 }
 
 private func structureExtensionFileNamingIsSuppressionOnly(
@@ -343,10 +295,6 @@ private func structureExtensionFileNamingIsSuppressionOnly(
         guard let composition = right.as(CompositionTypeSyntax.self) else { return false }
         return composition.elements.allSatisfy { $0.type.is(SuppressedTypeSyntax.self) }
     }
-}
-
-private func structureExtensionFileNamingBaseKey(_ type: TypeSyntax) -> Swift::String {
-    structureDottedName(of: type) ?? type.trimmedDescription
 }
 
 private func structureExtensionFileNamingConformanceMatches(

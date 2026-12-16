@@ -4,7 +4,12 @@ internal import SwiftSyntax
 
 internal final class StructureExtensionFileNamingCollector: SyntaxVisitor {
     var extensions: [ExtensionDeclSyntax] = []
-    var hasPrimaryType: Swift::Bool = false
+    var declared: [Swift::String] = []
+    var others: [Swift::String] = []
+    var conformances: [Structure.Named] = []
+    var statics: [Structure.Named] = []
+
+    var hasPrimaryType: Swift::Bool { !declared.isEmpty }
 
     init() { super.init(viewMode: .sourceAccurate) }
 
@@ -13,16 +18,69 @@ internal final class StructureExtensionFileNamingCollector: SyntaxVisitor {
             guard case .decl(let decl) = item.item else { continue }
             if let extensionDecl = decl.as(ExtensionDeclSyntax.self) {
                 extensions.append(extensionDecl)
-                for member in extensionDecl.memberBlock.members
-                where structureExtensionFileNamingIsPrimaryTypeDecl(member.decl) {
-                    hasPrimaryType = true
-                }
+                let owner = structureExtensionFileNamingBaseKey(extensionDecl.extendedType)
+                adopt(extensionDecl.inheritanceClause, by: owner)
+                collect(extensionDecl.memberBlock, of: owner)
                 continue
             }
-            if structureExtensionFileNamingIsPrimaryTypeDecl(decl) {
-                hasPrimaryType = true
-            }
+            if structureExtensionFileNamingIsPrimaryTypeDecl(decl) { declare(decl, in: nil) }
         }
         return .skipChildren
     }
+
+    private func declare(_ decl: DeclSyntax, in owner: Swift::String?) {
+        guard let group = decl.asProtocol((any DeclGroupSyntax).self),
+            let named = decl.asProtocol((any NamedDeclSyntax).self)
+        else { return }
+        let name = Lint.Syntax.Identifier.unescaped(named.name.text)
+        let path = owner.map { "\($0).\(name)" } ?? name
+        guard isPrimary(decl) else {
+            others.append(path)
+            return
+        }
+        declared.append(path)
+        adopt(group.inheritanceClause, by: path)
+        guard !decl.is(ProtocolDeclSyntax.self) else { return }
+        collect(group.memberBlock, of: path)
+    }
+
+    private func collect(_ block: MemberBlockSyntax, of owner: Swift::String) {
+        for member in block.members {
+            let decl = member.decl
+            if structureExtensionFileNamingIsPrimaryTypeDecl(decl) {
+                declare(decl, in: owner)
+            } else if let alias = decl.as(TypeAliasDeclSyntax.self) {
+                others.append("\(owner).\(Lint.Syntax.Identifier.unescaped(alias.name.text))")
+            } else if let name = structureExtensionFileNamingStaticName(decl) {
+                statics.append(Structure.Named(type: owner, name: name))
+            }
+        }
+    }
+
+    private func adopt(_ clause: InheritanceClauseSyntax?, by owner: Swift::String) {
+        guard let clause else { return }
+        for inherited in clause.inheritedTypes {
+            guard let name = structureDottedName(of: inherited.type) else { continue }
+            conformances.append(Structure.Named(type: owner, name: Lint.Syntax.Identifier.unescaped(name)))
+        }
+    }
+}
+
+internal func structureExtensionFileNamingStaticName(_ decl: DeclSyntax) -> Swift::String? {
+    guard let modified = decl.asProtocol((any WithModifiersSyntax).self),
+        modified.modifiers.contains(where: { [.keyword(.static), .keyword(.class)].contains($0.name.tokenKind) })
+    else { return nil }
+    if let variable = decl.as(VariableDeclSyntax.self),
+        let pattern = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)
+    {
+        return Lint.Syntax.Identifier.unescaped(pattern.identifier.text)
+    }
+    if let function = decl.as(FunctionDeclSyntax.self), case .identifier = function.name.tokenKind {
+        return Lint.Syntax.Identifier.unescaped(function.name.text)
+    }
+    return nil
+}
+
+internal func structureExtensionFileNamingBaseKey(_ type: TypeSyntax) -> Swift::String {
+    structureDottedName(of: type) ?? type.trimmedDescription
 }

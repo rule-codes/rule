@@ -11,11 +11,15 @@ internal func structureExtensionFileNamingRepair(
     let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
     guard filename.hasSuffix(".swift") else { return .unchanged }
     let basename = Swift::String(filename.dropLast(".swift".count))
+    guard structureFileNameNestedPathMismatch(basename: filename, tree: source.tree) == nil else { return .unchanged }
     let collector = StructureExtensionFileNamingCollector()
     collector.walk(source.tree)
-    guard !collector.hasPrimaryType else { return .unchanged }
+    let verdict = structureExtensionFileNamingVerdict(basename: basename, collector: collector)
+    if let type = collector.declared.first {
+        return verdict == .lawful ? .unchanged : structureRename(source, to: type)
+    }
 
-    switch structureExtensionFileNamingVerdict(basename: basename, extensions: collector.extensions) {
+    switch verdict {
     case .lawful, .mixed:
         return .unchanged
 
@@ -25,18 +29,20 @@ internal func structureExtensionFileNamingRepair(
         }
         return structureRename(source, to: "\(base) where \(discriminator)")
 
-    case .conformance(let base, let conformance):
+    case .conformance(let base, let conformance?):
         return structureRename(source, to: "\(base)+\(conformance)")
 
-    case .ownFile(let base):
+    case .member(let base, let member?):
+        return structureRename(source, to: "\(base).`\(member)`")
+
+    case .conformance(let base, nil), .member(let base, nil), .ownFile(let base):
+        if let member = collector.statics.first(where: { $0.type == base })?.name {
+            return structureRename(source, to: "\(base).`\(member)`")
+        }
         if let home = structureSiblingFile(named: base, of: source) {
             return structureMerged(source, into: home)
         }
         return structureRename(source, to: base)
-
-    case .standardConformance(let base):
-        guard let home = structureSiblingFile(named: base, of: source) else { return .unchanged }
-        return structureMerged(source, into: home)
     }
 }
 

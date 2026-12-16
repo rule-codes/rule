@@ -24,10 +24,10 @@ extension `Lint.Rule Tests`.`extension file naming Tests` {
 
 extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     @Test
-    func `conformance-adding extension with wrong or missing plus segment fires`() {
+    func `conformance-adding extension in a file named for no type fires`() {
         let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
             in: "extension Iterator: Iterating {}",
-            file: "Sources/X/Iterator.swift"
+            file: "Sources/X/Wrong.swift"
         )
         #expect(findings.count == 1)
         if findings.count == 1 {
@@ -37,61 +37,40 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     }
 
     @Test
-    func `stdlib-only conformance extension file fires relocation regardless of basename`() {
+    func `a standard-library protocol after a plus sign is lawful`() {
         let source = "extension Iterator: Sendable {}"
-        let canonicalLooking = `Lint.Rule Tests`.`extension file naming Tests`.findings(
-            in: source,
-            file: "Sources/X/Iterator+Sendable.swift"
-        )
-        #expect(canonicalLooking.count == 1)
-        if canonicalLooking.count == 1 {
-            #expect(canonicalLooking[0].message.contains("standard-library conformances"))
-            #expect(canonicalLooking[0].message.contains("'Iterator.swift'"))
-        }
-
-        let bare = `Lint.Rule Tests`.`extension file naming Tests`.findings(
-            in: source,
-            file: "Sources/X/Iterator.swift"
-        )
-        #expect(bare.count == 1)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Iterator+Sendable.swift").isEmpty)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Iterator.swift").isEmpty)
     }
 
     @Test
-    func `module-qualified stdlib conformance is still stdlib`() {
+    func `a module-qualified standard-library protocol after a plus sign is lawful`() {
         let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
             in: "extension Iterator: Swift.Hashable { func hash(into hasher: inout Hasher) {} }",
             file: "Sources/X/Iterator+Hashable.swift"
         )
-        #expect(findings.count == 1)
-        if findings.count == 1 {
-            #expect(findings[0].message.contains("standard-library conformances"))
-        }
+        #expect(findings.isEmpty)
     }
 
     @Test
-    func `several stdlib-only conformance extensions in one file fire once`() {
+    func `several standard-library conformances are lawful under the name of one of them`() {
         let source = """
             extension Iterator: Sendable {}
             extension Iterator: Equatable {}
             """
-        let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
-            in: source,
-            file: "Sources/X/Iterator+Sendable.swift"
-        )
-        #expect(findings.count == 1)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Iterator+Sendable.swift").isEmpty)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Iterator+Equatable.swift").isEmpty)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Iterator+Hashable.swift").count == 1)
     }
 
     @Test
-    func `stdlib conformance alongside a non-stdlib one does not name the file`() {
+    func `any protocol of a conformance list may name the file`() {
         let source = "extension Iterator: Sendable, Iterating {}"
         let namedForStdlib = `Lint.Rule Tests`.`extension file naming Tests`.findings(
             in: source,
             file: "Sources/X/Iterator+Sendable.swift"
         )
-        #expect(namedForStdlib.count == 1)
-        if namedForStdlib.count == 1 {
-            #expect(namedForStdlib[0].message.contains("Iterator+Iterating.swift"))
-        }
+        #expect(namedForStdlib.isEmpty)
     }
 
     @Test
@@ -293,7 +272,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     }
 
     @Test
-    func `conversion initializer may be owned by its input domain`() {
+    func `a conversion after a plus sign is a finding`() {
         let source = """
             extension Algebra.Magma {
                 init(_ group: Algebra.Group<Element>) {}
@@ -303,11 +282,14 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
             in: source,
             file: "Sources/Algebra Group/Algebra.Group+Algebra.Magma.swift"
         )
-        #expect(findings.isEmpty)
+        #expect(findings.count == 1)
+        if findings.count == 1 {
+            #expect(findings[0].message.contains("'Algebra.Magma.swift'"))
+        }
     }
 
     @Test
-    func `nested conversion owner path is preserved`() {
+    func `a nested conversion after a plus sign is a finding`() {
         let source = """
             extension Algebra.Monoid.Commutative {
                 init(_ group: Algebra.Group<Element>.Abelian) {}
@@ -317,7 +299,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
             in: source,
             file: "Sources/Algebra Group/Algebra.Group.Abelian+Algebra.Monoid.Commutative.swift"
         )
-        #expect(findings.isEmpty)
+        #expect(findings.count == 1)
     }
 
     @Test
@@ -393,31 +375,38 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
 
 extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
     @Test
-    func `file with a primary nominal type is 006's surface, not fired here`() {
+    func `a file that declares its own type is judged`() {
+        let source = """
+            struct Iterator {}
+            extension Iterator: Iterating {}
+            """
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Iterator.swift").isEmpty)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Iterator+Iterating.swift").isEmpty)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Iterator+Iteration.swift").count == 1)
+    }
+
+    @Test
+    func `a misnamed file that declares one type is left to file name nested path`() {
         let source = """
             struct Iterator {}
             extension Iterator: Sendable {}
             """
-        let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
-            in: source,
-            file: "Sources/X/Wrong.swift"
-        )
-        #expect(findings.isEmpty)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Wrong.swift").isEmpty)
+        let parsed = Lint.Source.parsed(from: source, file: "Sources/X/Wrong.swift")
+        #expect(Lint.Rule.`file name nested path`.observe(parsed, .warning).findings.count == 1)
     }
 
     @Test
-    func `type nested via a top-level extension shell is still 006's surface`() {
+    func `a type nested via a top-level extension shell names the file by its path`() {
         let source = """
             extension Outer {
                 struct Inner {}
             }
             extension Outer.Inner: Sendable {}
             """
-        let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
-            in: source,
-            file: "Sources/X/Wrong.swift"
-        )
-        #expect(findings.isEmpty)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Outer.Inner.swift").isEmpty)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Outer.Inner+Sendable.swift").isEmpty)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Outer.Inner+Topic.swift").count == 1)
     }
 }
 
@@ -503,5 +492,163 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
             file: "Sources/X/Hash.Indexed+Buffer.Protocol.swift"
         )
         #expect(Lint.Rule.`extension file naming`.repair(parsed) == .unchanged)
+    }
+}
+
+extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
+    @Test
+    func `a file is right under the name of a type it extends`() {
+        #expect(
+            `Lint.Rule Tests`.`extension file naming Tests`.findings(
+                in: "extension Iterator: Iterating {}",
+                file: "Sources/X/Iterator.swift"
+            ).isEmpty
+        )
+        #expect(
+            `Lint.Rule Tests`.`extension file naming Tests`.findings(
+                in: "extension Lint.Rule { func probe() {} }",
+                file: "Sources/X/Lint.Rule.swift"
+            ).isEmpty
+        )
+    }
+
+    @Test
+    func `a dotted name that the file does not declare or extend is a finding`() {
+        let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(
+            in: "extension Lint.Rule { static let `concurrency example` = 1 }",
+            file: "Sources/X/Lint.Rule.Concurrency.Example.swift"
+        )
+        #expect(findings.count == 1)
+        if findings.count == 1 {
+            #expect(findings[0].message.contains("'Lint.Rule.`concurrency example`.swift'"))
+        }
+    }
+
+    @Test
+    func `a static member in backticks names the file`() {
+        let source = "extension Lint.Rule { static let `concurrency example` = 1 }"
+        #expect(
+            `Lint.Rule Tests`.`extension file naming Tests`.findings(
+                in: source,
+                file: "Sources/X/Lint.Rule.`concurrency example`.swift"
+            ).isEmpty
+        )
+        #expect(
+            `Lint.Rule Tests`.`extension file naming Tests`.findings(
+                in: source,
+                file: "Sources/X/Lint.Rule.`other example`.swift"
+            ).count == 1
+        )
+    }
+
+    @Test
+    func `of several static members the file is named for the first`() {
+        let source = """
+            extension Lint.Rule {
+                static let `first rule` = 1
+                static func second() -> Int { 2 }
+            }
+            """
+        #expect(
+            `Lint.Rule Tests`.`extension file naming Tests`.findings(
+                in: source,
+                file: "Sources/X/Lint.Rule.`first rule`.swift"
+            ).isEmpty
+        )
+        #expect(
+            `Lint.Rule Tests`.`extension file naming Tests`.findings(
+                in: source,
+                file: "Sources/X/Lint.Rule.`second`.swift"
+            ).count == 1
+        )
+    }
+
+    @Test
+    func `the repair names a file of static members for its first`() {
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`extension file naming`,
+            "extension Lint.Rule {\n    static let `first rule` = 1\n    static let `second rule` = 2\n}\n",
+            file: "Sources/X/Lint.Rule.Concurrency.First.swift"
+        )
+        #expect(
+            proposal
+                == .edits([
+                    .move(
+                        from: "Sources/X/Lint.Rule.Concurrency.First.swift",
+                        to: "Sources/X/Lint.Rule.`first rule`.swift"
+                    )
+                ])
+        )
+    }
+
+    @Test
+    func `the repair never renames two files to one name`() {
+        let first = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`extension file naming`,
+            "extension Lint.Rule {\n    static let `alpha` = 1\n}\n",
+            file: "Sources/X/Lint.Rule.Concurrency.Alpha.swift",
+            files: ["Sources/X/Lint.Rule.swift": "extension Lint {\n    struct Rule {}\n}\n"]
+        )
+        let second = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`extension file naming`,
+            "extension Lint.Rule {\n    static let `beta` = 1\n}\n",
+            file: "Sources/X/Lint.Rule.Concurrency.Beta.swift",
+            files: ["Sources/X/Lint.Rule.swift": "extension Lint {\n    struct Rule {}\n}\n"]
+        )
+        #expect(
+            first == .edits([.move(from: "Sources/X/Lint.Rule.Concurrency.Alpha.swift", to: "Sources/X/Lint.Rule.`alpha`.swift")])
+        )
+        #expect(
+            second == .edits([.move(from: "Sources/X/Lint.Rule.Concurrency.Beta.swift", to: "Sources/X/Lint.Rule.`beta`.swift")])
+        )
+        let taken = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`extension file naming`,
+            "extension Lint.Rule {\n    static let `alpha` = 1\n}\n",
+            file: "Sources/X/Lint.Rule.Concurrency.Alpha.swift",
+            files: ["Sources/X/Lint.Rule.`alpha`.swift": "extension Lint.Rule {\n    static let `alpha` = 1\n}\n"]
+        )
+        #expect(taken == .unchanged)
+    }
+
+    @Test
+    func `the repair names a file that declares its own type for that type`() {
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`extension file naming`,
+            "struct Iterator {}\n\nextension Iterator: Iterating {}\n",
+            file: "Sources/X/Iterator+Iteration.swift"
+        )
+        #expect(proposal == .edits([.move(from: "Sources/X/Iterator+Iteration.swift", to: "Sources/X/Iterator.swift")]))
+    }
+}
+
+extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
+    @Test
+    func `a helper visitor class does not name a file of static members`() {
+        let source = """
+            extension Lint.Rule {
+                static let `lock value escape` = 1
+            }
+            final class LockCollector: SyntaxVisitor {}
+            """
+        #expect(
+            `Lint.Rule Tests`.`extension file naming Tests`.findings(
+                in: source,
+                file: "Sources/X/Lint.Rule.`lock value escape`.swift"
+            ).isEmpty
+        )
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`extension file naming`,
+            source,
+            file: "Sources/X/Lint.Rule.Concurrency.LockValueEscape.swift"
+        )
+        #expect(
+            proposal
+                == .edits([
+                    .move(
+                        from: "Sources/X/Lint.Rule.Concurrency.LockValueEscape.swift",
+                        to: "Sources/X/Lint.Rule.`lock value escape`.swift"
+                    )
+                ])
+        )
     }
 }
