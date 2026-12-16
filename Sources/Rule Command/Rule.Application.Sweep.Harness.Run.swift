@@ -19,6 +19,7 @@ extension Rule.Application.Sweep.Harness {
         let heads: [Swift.String: Rule.Application.Sweep.Head]
         let graph: [Rule::Rule.Composition.Plan.Node]
         let tool: Rule.Application.Compose
+        let map: Swift.String?
         var before: [Swift.String: Rule::Rule.Sweep.Lint] = [:]
         var after: [Swift.String: Rule::Rule.Sweep.Lint] = [:]
         var interfaces: [Swift.String: Swift.String] = [:]
@@ -41,6 +42,7 @@ extension Rule.Application.Sweep.Harness {
             self.heads = try Rule.Application.Sweep.heads("\(work)/heads.json")
             self.graph = try Rule.Application.Sweep.graph("\(work)/graph.json")
             self.tool = .init(platform: platform, configuration: command.configuration)
+            self.map = command.map.isEmpty ? nil : try Rule.Application.Conformances.absolute(command.map)
         }
     }
 }
@@ -52,7 +54,7 @@ extension Rule.Application.Sweep.Harness.Run {
         for failure in failed { print("fetch failed: \(failure.name): \(failure.error)") }
         var uses: [Swift.String] = []
         if command.tool != "fix" {
-            uses = try await self.uses()
+            uses = map == nil ? try await self.uses() : []
             if command.tool == "uses" {
                 let lines = uses.map { $0.hasPrefix("\(fleet)/") ? Swift.String($0.dropFirst(fleet.count + 1)) : $0 }
                 try Rule.Application.Compose.write(lines.map { $0 + "\n" }.joined(), at: "\(work)/uses-\(platform)-\(plan.id).txt")
@@ -136,7 +138,7 @@ extension Rule.Application.Sweep.Harness.Run {
 
         case "rename":
             let renamed = try await tool.run(
-                [rule, "codes", "rename", "--log", "\(logs)/uses.txt", root],
+                [rule, "codes", "rename", "--log", "\(logs)/uses.txt"] + (map.map { ["--map", $0] } ?? []) + [root],
                 shown: "rule codes rename",
                 in: directory,
                 log: "\(logs)/\(name).rename.txt"

@@ -104,3 +104,28 @@ import Testing
         #expect(Rule.Sweep.Harness.interface(exitedCleanly: false, output: "warning: x\nerror: no such revision\n") == "not compared: error: no such revision")
     }
 }
+
+extension `Rule.Sweep.Harness Tests` {
+    @Test func `a kept change is pushed only while main stands at the head it was proven on`() {
+        let proven = "0a1b2c3d4e5f"
+        #expect(Rule.Sweep.Harness.Push(proven: proven, patched: true, main: .success(proven)) == .due)
+        #expect(
+            Rule.Sweep.Harness.Push(proven: proven, patched: true, main: .success("9f8e7d6c5b4a"))
+                == .left("main moved from 0a1b2c3 to 9f8e7d6; the change was proven on 0a1b2c3")
+        )
+        #expect(Rule.Sweep.Harness.Push(proven: proven, patched: false, main: .success(proven)) == .left("its patch is missing"))
+        guard case .left(let reason) = Rule.Sweep.Harness.Push(proven: proven, patched: true, main: .failure(.repository("no such remote")))
+        else {
+            Issue.record("a main that cannot be read is left")
+            return
+        }
+        #expect(reason.hasPrefix("main could not be read: "))
+    }
+
+    @Test func `the record of a push names the commit, and a change left names no commit and why`() {
+        let pushed = Rule.Sweep.Harness.Push.line(name: "a", owner: "rule-codes", proven: "0a", tool: "fix", commit: "1b", reason: "pushed to main")
+        #expect(pushed.serialize() == #"{"name":"a","owner":"rule-codes","sha":"0a","tool":"fix","outcome":"pushed","commit":"1b","reason":"pushed to main"}"#)
+        let left = Rule.Sweep.Harness.Push.line(name: "a", owner: "rule-codes", proven: "0a", tool: "fix", commit: nil, reason: "its patch is missing")
+        #expect(left.serialize() == #"{"name":"a","owner":"rule-codes","sha":"0a","tool":"fix","outcome":"left","commit":null,"reason":"its patch is missing"}"#)
+    }
+}

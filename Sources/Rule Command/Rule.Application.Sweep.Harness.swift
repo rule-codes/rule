@@ -14,6 +14,7 @@ extension Rule.Application.Sweep {
         package var untested: [Swift.String]
         package var untraited: [Swift.String]
         package var defaults: Swift.Bool
+        package var map: Swift.String
 
         package init(
             part: Swift.String = "",
@@ -24,7 +25,8 @@ extension Rule.Application.Sweep {
             configuration: Swift.String = "debug",
             untested: [Swift.String] = [],
             untraited: [Swift.String] = [],
-            defaults: Swift.Bool = false
+            defaults: Swift.Bool = false,
+            map: Swift.String = ""
         ) {
             self.part = part
             self.tool = tool
@@ -35,6 +37,7 @@ extension Rule.Application.Sweep {
             self.untested = untested
             self.untraited = untraited
             self.defaults = defaults
+            self.map = map
         }
     }
 }
@@ -48,7 +51,8 @@ extension Rule.Application.Sweep.Harness {
                 The work directory holds plan.json, heads.json and graph.json. The part's members are fetched at \
                 their heads into <work>/fleet. --tool says what changes them: fix is rule codes lint --fix; uses \
                 changes nothing, builds the part once with deprecations as warnings and writes every use of an old \
-                name to <work>/uses-<platform>-<part>.txt; rename applies those uses with rule codes rename; retire \
+                name to <work>/uses-<platform>-<part>.txt; rename applies those uses with rule codes rename, or, with \
+                --map, the exact renames of the map (as rule codes rename --map reads it) without a build of the uses; retire \
                 deletes with rule codes retire each forwarder no use still names. With the uses of a uses run of the \
                 whole fleet in <work>/uses/*.txt, retire may delete in any repository; without them, only in one that \
                 no other repository uses. Each repository is linted before and after its change; a change outside \
@@ -83,6 +87,12 @@ extension Rule.Application.Sweep.Harness {
                 placeholder: "repository",
                 help: .init(abstract: "Turn on this repository's default traits only. Repeat it.")
             )
+            Command::Command.Option(
+                \.map,
+                name: .long(.literal("map")),
+                placeholder: "file",
+                help: .init(abstract: "For rename: a file of exact renames, one `<kind>: <old> => <new>` a line, as rule codes rename --map reads it.")
+            )
             Command::Command.Flag(\.defaults, name: .long(.literal("default-traits")), help: .init(abstract: "Turn on each repository's default traits only."))
             Command::Command.Positional<Self, Swift.String>(\.part, name: "part", placeholder: "part", help: .init(abstract: "The id of the part, as plan.json names it."))
         }
@@ -92,6 +102,9 @@ extension Rule.Application.Sweep.Harness {
         do throws(Rule::Rule.Error) {
             guard ["fix", "uses", "rename", "retire"].contains(tool) else {
                 throw .configuration("--tool is fix, uses, rename or retire, not \(tool)")
+            }
+            guard map.isEmpty || tool == "rename" else {
+                throw .configuration("--map is for the tool rename, not \(tool)")
             }
             guard ["debug", "release"].contains(configuration) else {
                 throw .configuration("--configuration is debug or release, not \(configuration)")

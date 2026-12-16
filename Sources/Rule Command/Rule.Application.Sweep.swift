@@ -21,6 +21,7 @@ extension Rule.Application {
         case package(Package)
         case reason(Reason)
         case harness(Harness)
+        case push(Push)
         case expectations(Expectations)
     }
 }
@@ -66,10 +67,11 @@ extension Rule.Application.Sweep {
         _ name: Swift.String,
         at head: Head,
         into directory: Swift.String,
+        site: Swift.String = "https://github.com",
         clock: some Swift.Clock<Swift.Duration> = Swift.ContinuousClock()
     ) async throws(Rule::Rule.Error) {
         let sha = head.sha
-        let address = "https://github.com/\(head.owner)/\(name)"
+        let address = "\(site)/\(head.owner)/\(name)"
         let root = "\(directory)/\(name)"
         guard !File(try Rule.Application.Compose.path("\(root)/.git")).stat.isDirectory else { return }
         guard let object = Git.Object.ID(rawValue: sha) else { throw .repository("\(sha) is not the commit of \(name)") }
@@ -147,7 +149,7 @@ extension Rule.Application.Sweep {
 extension Rule.Application.Sweep {
 
     package static var configuration: Command::Command.Configuration {
-        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness and expectations.")
+        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push and expectations.")
     }
 
     package static var schema: Command::Command.Schema.Definition<Self> {
@@ -226,6 +228,12 @@ extension Rule.Application.Sweep {
                     map: Self.harness
                 )
                 Command::Command.Subcommand.Case(
+                    "push",
+                    help: .init(abstract: "Push each change the harness kept to its repository's main, while main stands where the change was proven."),
+                    initial: { .init() },
+                    map: Self.push
+                )
+                Command::Command.Subcommand.Case(
                     "expectations",
                     help: .init(abstract: "Name each test expectation that the commits of a range remove or loosen, and whether each commit's message names it."),
                     initial: { .init() },
@@ -284,6 +292,10 @@ extension Rule.Application.Sweep {
         case .harness(var command):
             try await command.run()
             self = .harness(command)
+
+        case .push(var command):
+            try await command.run()
+            self = .push(command)
 
         case .expectations(var command):
             try await command.run()
