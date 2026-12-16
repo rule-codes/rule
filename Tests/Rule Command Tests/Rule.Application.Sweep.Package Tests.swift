@@ -9,8 +9,8 @@ import Testing
 
 extension Rule.Application.Sweep.Package {
     @Suite struct Test {
-        @Test
-        func `linux-default builds each package with its own default traits, so a product taken behind a trait it does not name is red`() async throws {
+        @Test(.timeLimit(.minutes(5)))
+        func `linux-default builds each package with its own default traits: one that names the trait it uses is green, one that does not is red`() async throws {
             let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-package-tests", key: "", suffix: "")
             let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-package-"))"
             defer { Rule.Application.Sweep.remove(work) }
@@ -38,13 +38,25 @@ extension Rule.Application.Sweep.Package {
                     targets: [.target(name: "B", dependencies: [.product(name: "A", package: "a")])]
                 )
                 """,
+                "c": """
+                // swift-tools-version: 6.1
+                import PackageDescription
+
+                let package = Package(
+                    name: "c",
+                    products: [.library(name: "C", targets: ["C"])],
+                    dependencies: [.package(url: "https://github.com/rule-codes/a", branch: "main", traits: ["Extra"])],
+                    targets: [.target(name: "C", dependencies: [.product(name: "A", package: "a")])]
+                )
+                """,
             ]
             let sources = [
                 "a": "public func plain() -> Int { 1 }\n#if Extra\npublic func extra() -> Int { 2 }\n#endif\n",
                 "b": "import A\n\npublic func both() -> Int { plain() + extra() }\n",
+                "c": "import A\n\npublic func both() -> Int { plain() + extra() }\n",
             ]
             var heads: [Swift.String] = []
-            for name in ["a", "b"] {
+            for name in ["a", "b", "c"] {
                 let root = "\(fleet)/\(name)"
                 try Rule.Application.Compose.make("\(root)/Sources/\(name.uppercased())")
                 try Rule.Application.Compose.write(manifests[name] ?? "", at: "\(root)/Package.swift")
@@ -59,14 +71,14 @@ extension Rule.Application.Sweep.Package {
             try Rule.Application.Compose.write("[\(heads.joined(separator: ", "))]\n", at: "\(work)/heads.json")
             try Rule.Application.Compose.write("[]\n", at: "\(work)/graph.json")
             try Rule.Application.Compose.write(
-                #"{"parts": [{"id": "linux-default-01", "tested": ["a", "b"], "members": ["a", "b"], "files": 2}]}"#,
+                #"{"parts": [{"id": "linux-default-01", "tested": ["a", "b", "c"], "members": ["a", "b", "c"], "files": 3}]}"#,
                 at: "\(work)/plan.json"
             )
 
             var run = try Run(.init(platform: "linux-default", part: "linux-default-01", work: work, deadline: 1800))
             try await run.go()
             let states = Swift.Dictionary(uniqueKeysWithValues: run.results.map { (Swift.String($0["name"]), Swift.String($0["state"])) })
-            #expect(states == ["a": "green", "b": "red"])
+            #expect(states == ["a": "green", "b": "red", "c": "green"])
             let detail = run.results.first { Swift.String($0["name"]) == "b" }.map { Swift.String($0["detail"]) } ?? ""
             #expect(detail.contains("extra"))
             #expect(run.results.allSatisfy { Swift.String($0["platform"]) == "linux-default" })

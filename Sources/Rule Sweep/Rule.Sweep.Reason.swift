@@ -125,10 +125,12 @@ extension Rule.Sweep.Reason {
         return nil
     }
 
-    static func compiler(_ line: Swift.String) -> Swift.Bool {
+    package static func compiler(_ line: some Swift.StringProtocol) -> Swift.Bool {
         guard let range = line.firstRange(of: ": error: ") else { return false }
         let place = line[..<range.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
         guard place.count >= 3 else { return false }
+        let first = line.prefix { $0 != "/" && $0 != "\\" }
+        guard !first.contains(" ") else { return false }
         return place.suffix(2).allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }
     }
 

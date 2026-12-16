@@ -29,6 +29,19 @@ import Testing
         #expect(text.count <= Rule.Sweep.Reason.limit)
     }
 
+    @Test func `a compile error a test prints as text is not taken for the package's own`() throws {
+        let log = """
+            ✘ Test `a refused connection is unmeasured`() recorded an issue at Inventory Tests.swift:62:13: Expectation failed: text.hasPrefix("UNMEASURED")
+            red b fleet/b/Sources/B/b.swift:3:39: error: cannot find 'extra' in scope
+            ✘ Test run with 2 tests in 1 suite failed after 0.003 seconds with 1 issue.
+            """
+        let reason = Rule.Sweep.Reason(log: log)
+        #expect(reason.error == nil)
+        #expect(reason.failed == ["`a refused connection is unmeasured`()"])
+        #expect(Rule.Sweep.Reason.compiler("/w/work/fleet/json/Tests/JSON Macros Tests/JSON Macros Tests.swift:21:66: error: no"))
+        #expect(!Rule.Sweep.Reason.compiler("red b fleet/b/Sources/B/b.swift:3:39: error: cannot find 'extra' in scope"))
+    }
+
     @Test func `two failed Swift Testing tests are named`() throws {
         let log = """
             + swift test --enable-all-traits --scratch-path C:/b

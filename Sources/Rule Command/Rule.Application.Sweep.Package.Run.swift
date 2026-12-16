@@ -254,7 +254,7 @@ extension Rule.Application.Sweep.Package.Run {
     static func firstError(in text: Swift.String) -> Swift.String? {
         let lines = Rule::Rule.Composition.Log.plain(text).replacing("\r", with: "").split(separator: "\n")
         let signs = [": error: ", "recorded an issue", "✘", "Fatal error", "Assertion failed", "Precondition failed", "exited with signal"]
-        guard let line = lines.first(where: compiler) ?? lines.first(where: { line in signs.contains { line.contains($0) } || line.hasPrefix("error: ") })
+        guard let line = lines.first(where: Rule::Rule.Sweep.Reason.compiler) ?? lines.first(where: { line in signs.contains { line.contains($0) } || line.hasPrefix("error: ") })
         else { return nil }
         var shown = Swift.String(line)
         for marker in ["fleet", "checkouts"] {
@@ -270,7 +270,7 @@ extension Rule.Application.Sweep.Package.Run {
 
     static func owner(in text: Swift.String) -> Swift.String? {
         let lines = Rule::Rule.Composition.Log.plain(text).split(separator: "\n")
-        guard let line = lines.first(where: compiler) else { return nil }
+        guard let line = lines.first(where: Rule::Rule.Sweep.Reason.compiler) else { return nil }
         for separator in ["/", "\\"] {
             if let range = line.firstRange(of: "\(separator)checkouts\(separator)") {
                 let name = line[range.upperBound...].prefix { $0 != "/" && $0 != "\\" }
@@ -278,13 +278,6 @@ extension Rule.Application.Sweep.Package.Run {
             }
         }
         return nil
-    }
-
-    static func compiler(_ line: Swift.Substring) -> Swift.Bool {
-        guard let range = line.firstRange(of: ": error: ") else { return false }
-        let place = line[..<range.lowerBound].split(separator: ":", omittingEmptySubsequences: false)
-        guard place.count >= 3 else { return false }
-        return place.suffix(2).allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
     }
 
     static func imports(test directory: Swift.String) throws(Rule::Rule.Error) -> Swift.Bool {
