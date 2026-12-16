@@ -70,6 +70,26 @@ extension Lint.Rule {
                 expectation: .clean,
                 applicability: .inapplicable
             ),
+            .init(
+                id: "query in loop list of statements",
+                source: """
+                    func install(_ db: borrowing SQLite.Connection) throws {
+                      for statement in Schema.statements { _ = try db.execute(statement.query) }
+                    }
+                    """,
+                path: "Sources/Controls Store/Schema.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "query in loop over batches",
+                source: """
+                    func keep(_ db: borrowing SQLite.Connection, _ records: [Item]) throws {
+                      for batch in Store.batches(records) { try Item.keeping(batch).execute(db) }
+                    }
+                    """,
+                path: "Sources/Controls Store/Keep.swift",
+                expectation: .clean
+            ),
         ],
         observe: { source, severity in
             let path = source.path
@@ -98,7 +118,8 @@ package let `query in loop message`: Swift::String =
     "[query in loop]: a statement is sent to the database once for each pass of a loop: in the body of a `for`, "
     + "`while` or `repeat`, or in the closure of a `map`, `compactMap`, `flatMap` or `forEach`. The number of "
     + "statements grows with the rows the loop runs over. Fix: one statement for all of them: a `where … in`, a "
-    + "join, a `group`, or `newest(per:by:)`. `SQL.Batch.forEach` and migrations are not read."
+    + "join, a `group`, or `newest(per:by:)`. Batches, migrations and a loop that executes each statement of a "
+    + "list are not read."
 
 internal final class QueryInLoopVisitor: SyntaxVisitor {
     var queries: [Syntax] = []
@@ -111,8 +132,18 @@ internal final class QueryInLoopVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-        find(in: Syntax(node.body))
+        guard !node.sequence.trimmedDescription.lowercased().contains("batch") else { return .visitChildren }
+        find(in: Syntax(node.body), listed: Self.names(in: Syntax(node.pattern)))
         return .visitChildren
+    }
+
+    static func names(in pattern: Syntax) -> Swift::Set<Swift::String> {
+        Swift::Set(
+            pattern.tokens(viewMode: .sourceAccurate).compactMap { token in
+                if case .identifier(let name) = token.tokenKind { return name }
+                return nil
+            }
+        )
     }
 
     override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind {
@@ -128,7 +159,8 @@ internal final class QueryInLoopVisitor: SyntaxVisitor {
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
             Self.iterating.contains(member.declName.baseName.text),
-            member.base?.trimmedDescription.hasSuffix("Batch") != true
+            member.base?.trimmedDescription.hasSuffix("Batch") != true,
+            !Self.defaulted(node)
         else { return .visitChildren }
         for argument in node.arguments {
             if let closure = argument.expression.as(ClosureExprSyntax.self) { find(in: Syntax(closure)) }
@@ -137,8 +169,21 @@ internal final class QueryInLoopVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    private func find(in body: Syntax) {
-        let finder = QueryFinder()
+    static func defaulted(_ call: FunctionCallExprSyntax) -> Bool {
+        var current = Syntax(call)
+        while let parent = current.parent, parent.is(TryExprSyntax.self) || parent.is(AwaitExprSyntax.self) {
+            current = parent
+        }
+        guard let list = current.parent?.as(ExprListSyntax.self),
+            let index = list.firstIndex(where: { Syntax($0) == current })
+        else { return false }
+        let next = list.index(after: index)
+        guard next != list.endIndex else { return false }
+        return list[next].as(BinaryOperatorExprSyntax.self)?.operator.text == "??"
+    }
+
+    private func find(in body: Syntax, listed: Swift::Set<Swift::String> = []) {
+        let finder = QueryFinder(listed: listed)
         finder.walk(body)
         for query in finder.queries where seen.insert(query.positionAfterSkippingLeadingTrivia).inserted {
             queries.append(query)
@@ -148,16 +193,44 @@ internal final class QueryInLoopVisitor: SyntaxVisitor {
 
 private final class QueryFinder: SyntaxVisitor {
     var queries: [Syntax] = []
+    let listed: Swift::Set<Swift::String>
 
-    init() {
+    init(listed: Swift::Set<Swift::String>) {
+        self.listed = listed
         super.init(viewMode: .sourceAccurate)
     }
 
     override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if Lint.SQL.Read.isQuery(node), let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
+        if Lint.SQL.Read.isQuery(node), let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+            !runsListed(node, member)
+        {
             queries.append(Syntax(member.declName.baseName))
         }
         return .visitChildren
+    }
+
+    private func runsListed(_ node: FunctionCallExprSyntax, _ member: MemberAccessExprSyntax) -> Bool {
+        guard member.declName.baseName.text == "execute", !listed.isEmpty else { return false }
+        let statement = node.arguments.first?.expression ?? member.base
+        guard let statement else { return false }
+        return listed.contains(Self.root(of: ExprSyntax(statement)))
+            || member.base.map { listed.contains(Self.root(of: $0)) } == true
+    }
+
+    private static func root(of expression: ExprSyntax) -> Swift::String {
+        var current = expression
+        while true {
+            if let access = current.as(MemberAccessExprSyntax.self), let base = access.base {
+                current = base
+                continue
+            }
+            if let call = current.as(FunctionCallExprSyntax.self) {
+                current = call.calledExpression
+                continue
+            }
+            if let reference = current.as(DeclReferenceExprSyntax.self) { return reference.baseName.text }
+            return ""
+        }
     }
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }

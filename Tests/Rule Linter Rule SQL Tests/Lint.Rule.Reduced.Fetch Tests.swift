@@ -36,6 +36,8 @@ extension `Lint.Rule.Reduced.Fetch Tests`.Unit {
         "func f() throws -> [Row] { let rows = try Item.fetch.all(db); return rows.map(Row.init) }",
         "let n = try Item.fetch.count(db)",
         "func f() throws { let rows = try Item.fetch.all(db); let other = [1]; _ = other.count; print(rows) }",
+        "func f() throws { let rows = try Item.fetch.all(db); print(rows.count); for row in rows { print(row) } }",
+        "func f() throws { let changed = try Item.update { $0.x = 1 }.returning(\\.id).fetch.all(db); print(changed.count) }",
     ])
     func `CLEANReduced.Fetch`(source: Swift::String) {
         #expect(`Lint.Rule.Reduced.Fetch Tests`.findings(source).isEmpty)

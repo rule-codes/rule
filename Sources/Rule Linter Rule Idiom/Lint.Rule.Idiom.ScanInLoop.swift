@@ -138,8 +138,8 @@ internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
                 return nil
             }
             if let body = parent.as(CodeBlockSyntax.self),
-                body.parent?.is(ForStmtSyntax.self) == true || body.parent?.is(WhileStmtSyntax.self) == true
-                    || body.parent?.is(RepeatStmtSyntax.self) == true
+                body.parent?.as(ForStmtSyntax.self).map({ !fixed($0.sequence) }) == true
+                    || body.parent?.is(WhileStmtSyntax.self) == true || body.parent?.is(RepeatStmtSyntax.self) == true
             {
                 return body.parent
             }
@@ -160,8 +160,29 @@ internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
         } else {
             call = nil
         }
-        guard let member = call?.calledExpression.as(MemberAccessExprSyntax.self) else { return false }
-        return iterating.contains(member.declName.baseName.text)
+        guard let call, let member = call.calledExpression.as(MemberAccessExprSyntax.self) else { return false }
+        return iterating.contains(member.declName.baseName.text) && !(member.base.map(fixed) ?? false)
+            && !defaulted(call)
+    }
+
+    private static func fixed(_ sequence: ExprSyntax) -> Swift::Bool {
+        if sequence.is(ArrayExprSyntax.self) { return true }
+        guard let member = sequence.as(MemberAccessExprSyntax.self) else { return false }
+        if member.declName.baseName.text == "lazy", let base = member.base { return fixed(base) }
+        return member.declName.baseName.text == "allCases"
+    }
+
+    private static func defaulted(_ call: FunctionCallExprSyntax) -> Swift::Bool {
+        var current = Syntax(call)
+        while let parent = current.parent, parent.is(TryExprSyntax.self) || parent.is(AwaitExprSyntax.self) {
+            current = parent
+        }
+        guard let list = current.parent?.as(ExprListSyntax.self),
+            let index = list.firstIndex(where: { Syntax($0) == current })
+        else { return false }
+        let next = list.index(after: index)
+        guard next != list.endIndex else { return false }
+        return list[next].as(BinaryOperatorExprSyntax.self)?.operator.text == "??"
     }
 
     private static func root(of receiver: ExprSyntax) -> Swift::String? {
@@ -173,10 +194,8 @@ internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
                     return member.declName.baseName.text
                 }
                 current = base
-            } else if let call = current.as(FunctionCallExprSyntax.self) {
-                current = call.calledExpression
-            } else if let subscripted = current.as(SubscriptCallExprSyntax.self) {
-                current = subscripted.calledExpression
+            } else if current.is(FunctionCallExprSyntax.self) || current.is(SubscriptCallExprSyntax.self) {
+                return nil
             } else if let optional = current.as(OptionalChainingExprSyntax.self) {
                 current = optional.expression
             } else if let forced = current.as(ForceUnwrapExprSyntax.self) {
@@ -194,9 +213,13 @@ internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
     }
 
     private static func outside(_ name: Swift::String, of context: Syntax, at node: Syntax) -> Swift::Bool {
-        let inside = IdiomDeclaredNames()
-        inside.walk(context)
-        if inside.names.contains(name) { return false }
+        var enclosing: Syntax? = context
+        while let each = enclosing {
+            let inside = IdiomDeclaredNames()
+            inside.walk(each)
+            if inside.names.contains(name) { return false }
+            enclosing = each.parent.flatMap { loop(around: $0) }
+        }
         guard let function = function(around: context) else { return true }
         let literals = IdiomLiteralBindings()
         literals.walk(function)

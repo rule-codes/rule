@@ -17,7 +17,22 @@ extension Lint.SQL.Read {
         guard let all = call.calledExpression.as(MemberAccessExprSyntax.self), all.declName.baseName.text == "all",
             let fetch = all.base?.as(MemberAccessExprSyntax.self), fetch.declName.baseName.text == "fetch"
         else { return false }
-        return true
+        return !writes(fetch.base)
+    }
+
+    static func writes(_ statement: ExprSyntax?) -> Swift::Bool {
+        var current = statement
+        while let expression = current {
+            if let call = expression.as(FunctionCallExprSyntax.self) {
+                current = call.calledExpression
+            } else if let member = expression.as(MemberAccessExprSyntax.self) {
+                if member.declName.baseName.text == "returning" { return true }
+                current = member.base
+            } else {
+                return false
+            }
+        }
+        return false
     }
 
     static func isQuery(_ call: FunctionCallExprSyntax) -> Swift::Bool {

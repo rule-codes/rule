@@ -40,6 +40,13 @@ extension `Lint.Rule Tests`.`scan in loop Tests`.Unit {
         "func f(_ ids: [Int], _ seen: Set<Int>) -> [Int] { ids.filter { seen.contains($0) } }",
         "func f(_ rows: [Row]) { for row in rows.filter({ $0.isOpen }) { print(row) } }",
         "func f(_ groups: [[Row]]) -> [[Row]] { groups.map { $0.filter { $0.isOpen } } }",
+        "func f(_ es: [E], _ q: String?) -> [E] { es.filter { e in q.map { q in e.tags.contains { $0 == q } } ?? true } }",
+        "func f(_ cs: [C], _ ids: [Int]) { for i in ids { _ = cs[i].calls.contains { $0 == i } } }",
+        "func f(_ s: S, _ ids: [Int]) { for id in ids { _ = s.all().first { $0.id == id } } }",
+        "func f(_ rows: [Row]) { for kind in [Kind.a, .b] { _ = rows.filter { $0.kind == kind } } }",
+        "func f(_ rows: [Row]) { for kind in Kind.allCases { _ = rows.filter { $0.kind == kind } } }",
+        "func f(_ rows: [Row]) -> [Row?] { [\"a\", \"b\"].lazy.map { n in rows.first { $0.name == n } } }",
+        "func f(_ rows: [Row], _ ids: Set<Int>?) -> [Row] { ids.map { ids in rows.filter { ids.contains($0.id) } } ?? [] }",
     ])
     func `a search outside a loop, or over the element, a literal or a static list, is clean`(source: String) {
         #expect(`Lint.Rule Tests`.`scan in loop Tests`.findings(in: source).isEmpty)

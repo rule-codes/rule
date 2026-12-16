@@ -111,16 +111,20 @@ internal final class ReducedFetchVisitor: SyntaxVisitor {
     private func uses(of name: Swift::String, in body: Syntax, after position: AbsolutePosition) {
         let finder = ReferenceFinder(name: name, after: position)
         finder.walk(body)
+        var reductions: [Syntax] = []
         for reference in finder.references {
             let (top, reducer) = Lint.SQL.Read.carried(ExprSyntax(reference))
             if let reducer {
-                note(Syntax(reducer))
+                reductions.append(Syntax(reducer))
             } else if let filter = Lint.SQL.Read.loopFilter(over: top) {
-                note(Syntax(filter.whereKeyword))
+                reductions.append(Syntax(filter.whereKeyword))
             } else if Self.grouped(top) {
-                note(top)
+                reductions.append(top)
+            } else {
+                return
             }
         }
+        reductions.forEach(note)
     }
 
     private func note(_ node: Syntax) {
