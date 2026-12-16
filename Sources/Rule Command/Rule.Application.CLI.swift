@@ -20,6 +20,7 @@ extension Rule.Application {
         case words(Rule::Rule.Application.Words)
         case readme(Rule::Rule.Application.Readme)
         case tag(Rule::Rule.Application.Tag)
+        case traits(Rule::Rule.Application.Traits)
     }
 }
 
@@ -137,6 +138,12 @@ extension Rule.Application.CLI {
                     initial: { .init() },
                     map: Self.tag
                 )
+                Command::Command.Subcommand.Case(
+                    "traits",
+                    help: .init(abstract: "Write the derived trait set into the manifest in the current directory."),
+                    initial: { .init() },
+                    map: Self.traits
+                )
             }
         }
     }
@@ -210,6 +217,10 @@ extension Rule.Application.CLI {
         case .tag(var command):
             try await command.run()
             self = .tag(command)
+
+        case .traits(var command):
+            try await command.run()
+            self = .traits(command)
         }
     }
 }

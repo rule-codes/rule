@@ -1721,8 +1721,9 @@ internal func manifestUnnamedProductTraitFindings(
                 for name in declared.targets {
                     guard let owner = upstream.target(named: name) else { continue }
                     let gate = manifestTargetTraitGate(of: owner, in: upstream, checkout: checkout)
-                    guard !gate.isEmpty, gate.isDisjoint(with: dependency.requested) else { continue }
-                    let traits = gate.sorted().map { "`\($0)`" }.joined(separator: " or ")
+                    let requirement = Manifest.Traits.Requirement(product: product, target: name, traits: gate, isNamed: false)
+                    guard !gate.isEmpty, !requirement.isMet(by: dependency.requested) else { continue }
+                    let traits = requirement.traits.sorted().map { "`\($0)`" }.joined(separator: " or ")
                     findings.append(
                         (
                             edge.position,
