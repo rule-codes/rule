@@ -21,7 +21,7 @@ extension Rule.Repository.Policy.Support {
                 let name: Swift.String
                 switch dependency {
                 case .byName(let value): name = value
-                case .product(let value, _): name = value.underlying
+                case .product: return nil
                 case .target(let value): name = value.underlying
                 }
                 guard !isTestSupport(name), !supportedTargets.contains(name) else {

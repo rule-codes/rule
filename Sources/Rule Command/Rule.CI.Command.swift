@@ -111,7 +111,7 @@ extension Rule.CI.Command {
         for finding in Rule.Repository.Policy.Support.findings(in: evaluation) {
             print(
                 "\(repository)\tTEST-SUPPORT-INTEGRITY\t\(finding.target) depends on "
-                    + "non-support product or target \(finding.dependency)"
+                    + "non-support target \(finding.dependency)"
             )
         }
 

@@ -35,7 +35,7 @@ extension Rule.Repository.Policy.Support {
         }
 
         @Test
-        func `reports non-support cross-package dependency`() {
+        func `allows a product of another package`() {
             let evaluation = Package.Manifest.Evaluation(
                 name: "Example",
                 toolsVersion: .init(major: 6, minor: 3, patch: 0),
@@ -53,12 +53,33 @@ extension Rule.Repository.Policy.Support {
                 ]
             )
 
+            #expect(Rule.Repository.Policy.Support.findings(in: evaluation).isEmpty)
+        }
+
+        @Test
+        func `reports an own target that no product holds`() {
+            let evaluation = Package.Manifest.Evaluation(
+                name: "Example",
+                toolsVersion: .init(major: 6, minor: 3, patch: 0),
+                products: [
+                    .init(name: "Example", kind: .library(.automatic), targets: ["Example"])
+                ],
+                targets: [
+                    .init(
+                        name: "Example Test Support",
+                        kind: .regular,
+                        dependencies: [
+                            .target(name: "Example Internal"),
+                            .byName("Example Helpers"),
+                        ]
+                    )
+                ]
+            )
+
             #expect(
                 Rule.Repository.Policy.Support.findings(in: evaluation) == [
-                    .init(
-                        target: "Example Test Support",
-                        dependency: "Foreign Runtime"
-                    )
+                    .init(target: "Example Test Support", dependency: "Example Helpers"),
+                    .init(target: "Example Test Support", dependency: "Example Internal"),
                 ]
             )
         }
