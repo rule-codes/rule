@@ -1,4 +1,5 @@
 public import Lint
+internal import SwiftSyntax
 
 extension Lint {
     public struct Word: Sendable, Equatable {
@@ -89,4 +90,24 @@ extension Lint.Word {
         ),
         .init(meaning: "The rim of a region", word: "`boundary`", members: ["rim"]),
     ]
+}
+
+extension Lint.Word {
+    internal static func source(in trivia: Trivia) -> Swift::String? {
+        for piece in trivia {
+            let comment: Swift::String
+            switch piece {
+            case .lineComment(let text), .docLineComment(let text): comment = text
+            default: continue
+            }
+            let body = comment.drop { $0 == "/" }.drop { $0 == " " }
+            guard body.hasPrefix(marker) else { continue }
+            var text = body.dropFirst(marker.count).drop { $0 == " " }
+            while text.last == " " { text = text.dropLast() }
+            return Swift::String(text)
+        }
+        return nil
+    }
+
+    private static let marker = "SOURCE:"
 }
