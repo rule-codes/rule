@@ -100,17 +100,17 @@ extension Rule.Source {
                 .init(
                     id: .init("swift-format"),
                     platform: .linuxX86_64,
-                    version: "6.4.2",
-                    revision: "swift-6.4.2-RELEASE",
-                    toolchain: "Swift 6.4.2 (swift-6.4.2-RELEASE), swift.org ubuntu24.04 x86_64",
+                    version: "6.4.4",
+                    revision: "swift-6.4.4-RELEASE",
+                    toolchain: "Swift 6.4.4 (swift-6.4.4-RELEASE), swift.org ubuntu24.04 x86_64",
                     schema: "swift-format:main",
                     executable: .init(
                         name: "swift-format",
                         digest: .init(
-                            "50a1cb95ded4d8f4ac934649fe2b61b5ccabddace84848b9ffda0b4d9f915883"
+                            "9eb3b9abafdea4d5b0d5f843b5ba0dd78913443eef62ee31052034c472eb90d1"
                         ),
                         origin: .toolchain(
-                            release: "swift-6.4.2-RELEASE",
+                            release: "swift-6.4.4-RELEASE",
                             distribution: "ubuntu24.04",
                             executable: "swift-format"
                         )

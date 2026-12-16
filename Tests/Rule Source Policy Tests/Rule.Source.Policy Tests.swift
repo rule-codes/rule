@@ -56,18 +56,18 @@ extension Rule.Source.Policy {
             let engine = try #require(
                 Rule.Source.Policy.current.engine(.init("swift-format"), on: .linuxX86_64)
             )
-            #expect(engine.version == "6.4.2")
-            #expect(engine.revision == "swift-6.4.2-RELEASE")
+            #expect(engine.version == "6.4.4")
+            #expect(engine.revision == "swift-6.4.4-RELEASE")
             guard case .toolchain(let release, let distribution, let executable) = engine.executable.origin else {
                 Issue.record("Linux swift-format is not the toolchain's")
                 return
             }
-            #expect(release == "swift-6.4.2-RELEASE")
+            #expect(release == "swift-6.4.4-RELEASE")
             #expect(distribution == "ubuntu24.04")
             #expect(executable == "swift-format")
             #expect(
                 engine.executable.digest
-                    == .init("50a1cb95ded4d8f4ac934649fe2b61b5ccabddace84848b9ffda0b4d9f915883")
+                    == .init("9eb3b9abafdea4d5b0d5f843b5ba0dd78913443eef62ee31052034c472eb90d1")
             )
         }
 
