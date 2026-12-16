@@ -60,6 +60,22 @@ extension `Lint.Rule Tests`.`untimed test Tests`.Unit {
     }
 
     @Test
+    func `an async test that only awaits another task is a finding`() {
+        let source = "@Test func `writes`() async throws {\n    try await Task { try await database.insert(row) }.value\n}"
+        let findings = `Lint.Rule Tests`.`untimed test Tests`.findings(source)
+        #expect(findings.count == 1)
+        #expect(findings.first?.message.contains("is `async`") == true)
+    }
+
+    @Test
+    func `an async test whose suite has a time limit is no finding`() {
+        let source =
+            "@Suite(.timeLimit(.minutes(1))) struct Store {\n    @Test func `writes`() async throws {\n"
+            + "        try await Task { try await database.insert(row) }.value\n    }\n}"
+        #expect(`Lint.Rule Tests`.`untimed test Tests`.findings(source).isEmpty)
+    }
+
+    @Test
     func `a test that waits on a semaphore is a finding`() {
         let source = "@Test func `signals`() {\n    let semaphore = DispatchSemaphore(value: 0)\n    semaphore.wait()\n}"
         #expect(`Lint.Rule Tests`.`untimed test Tests`.findings(source).count == 1)

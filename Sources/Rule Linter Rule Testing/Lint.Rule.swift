@@ -97,6 +97,20 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "untimed test async without a limit",
+                source: "@Test func `writes`() async throws {\n    try await Task { try await database.insert(row) }.value\n}",
+                path: "Tests/Fixture Tests/Fixture Tests.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "untimed test async with a limit on its suite",
+                source:
+                    "@Suite(.timeLimit(.minutes(1))) struct Store {\n    @Test func `writes`() async throws {\n"
+                    + "        try await Task { try await database.insert(row) }.value\n    }\n}",
+                path: "Tests/Fixture Tests/Fixture Tests.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "untimed test pure value",
                 source: "@Test func `adds`() {\n    #expect(1 + 1 == 2)\n}",
                 path: "Tests/Fixture Tests/Fixture Tests.swift",

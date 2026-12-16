@@ -18,13 +18,14 @@ internal final class TestingUntimedTestVisitor: SyntaxVisitor {
             for count in 1...max(context.count, 1) where limited.contains(Swift::Array(context.prefix(count))) {
                 return nil
             }
-            guard let signal = signal(of: node) else { return nil }
+            let awaits = node.signature.effectSpecifiers?.asyncSpecifier != nil
+            guard let signal = signal(of: node) ?? (awaits ? "is `async`" : nil) else { return nil }
             let name = TestingUncheckedTestVisitor.plain(node.name)
             return (
                 node.name.positionAfterSkippingLeadingTrivia,
-                "[untimed test]: the test `\(name)` \(signal) and has no time limit, so a deadlock in it hangs "
-                    + "the run until the runner stops it. Add `.timeLimit(.minutes(1))` to its `@Test`, or to an "
-                    + "enclosing `@Suite` in this file."
+                "[untimed test]: the test `\(name)` \(signal) and has no time limit, so a deadlock in it, or an "
+                    + "awaited task that never finishes, hangs the run until the runner stops it. Add "
+                    + "`.timeLimit(.minutes(1))` to its `@Test`, or to an enclosing `@Suite` in this file."
             )
         }
     }
