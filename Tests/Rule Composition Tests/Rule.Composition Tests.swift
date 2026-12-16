@@ -163,12 +163,12 @@ extension `Rule.Composition Tests`.Test.Unit {
             detail: "a test fails: \"x\"",
             tests: 12
         )
-        let line = result.json.serialize()
+        let line = Rule.Composition.Result.serialize(result).serialize()
         #expect(line == #"{"name":"optics","sha":"0123abcd","platform":"linux","state":"red","detail":"a test fails: \"x\"","tests":12}"#)
-        #expect(try Rule.Composition.Result(jsonString: line) == result)
+        #expect(try Rule.Composition.Result.deserialize(JSON.parse(line)) == result)
         var untested = result
         untested.tests = nil
-        #expect(untested.json.serialize().hasSuffix(#""tests":null}"#))
+        #expect(Rule.Composition.Result.serialize(untested).serialize().hasSuffix(#""tests":null}"#))
     }
 
     @Test func `the number of tests adds Swift Testing's last count and XCTest's`() {

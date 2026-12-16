@@ -36,10 +36,10 @@ extension Rule.Application.Coverage {
                 function with a record ran, red when one never ran, when a library target that declares functions \
                 has none measured (its code is under a condition the build did not enable), or when the tests gave \
                 no record while the libraries declare package functions, notbuilt when the tests gave no record \
-                because a package it depends on does not compile, and excepted when they declare none. --json prints instead one \
+                because a package it depends on does not compile, and empty when they declare none. --json prints instead one \
                 JSON object per function (target, function, file, line, count, state executed or never executed), \
                 one per declaration absent on this platform (target, declaration, state absent), and last the \
-                package's state with its totals. The exit status is 0 when green or excepted, 1 when red or notbuilt, and 2 \
+                package's state with its totals. The exit status is 0 when green or empty, 1 when red or notbuilt, and 2 \
                 when it could not run.
                 """
         )
@@ -181,8 +181,8 @@ extension Rule.Application.Coverage {
             case .green:
                 print("green: \(total) functions, every one executed; \(covered) of \(count) lines; \(excused) public declarations are not on this platform")
 
-            case .excepted:
-                print("excepted: \(package) declares no function")
+            case .empty:
+                print("empty: \(package) declares no function")
 
             case .notbuilt:
                 print("notbuilt: \(package) depends on \(broken.joined(separator: ", ")), which does not compile")

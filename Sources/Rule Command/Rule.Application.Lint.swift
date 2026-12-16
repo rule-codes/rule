@@ -295,10 +295,10 @@ extension Rule.Application.Lint {
             bundle: bundle,
             preparation: preparation
         )
-        let bytes = measured.json.serialize(keys: true ? .sorted : .preserved)
+        let bytes = Swift.type(of: measured).serialize(measured).serialize(keys: true ? .sorted : .preserved)
         let parsed: Rule::Rule.Source.Report
         do throws(JSON.Error) {
-            parsed = try .init(jsonString: bytes)
+            parsed = try .deserialize(JSON.parse(bytes))
         } catch {
             throw .configuration("source report serialization did not parse: \(error)")
         }

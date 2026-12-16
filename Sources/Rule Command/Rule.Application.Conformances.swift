@@ -38,11 +38,11 @@ extension Rule.Application.Conformances {
                 \"declared and inferred\". A type under `#if os(...)` or `#if canImport(...)` whose condition does \
                 not hold here is absent and not asked. Nothing is written into this package. It prints, per \
                 target, each finding and each conformance that could not be asked, and a last line with the \
-                state: green when there is no finding, red when there is one, excepted when the libraries have no \
+                state: green when there is no finding, red when there is one, empty when the libraries have no \
                 package struct or enum with a value. --json prints instead one JSON object per type and \
                 conformance (target, type, conformance, state declared, inferred, missing, absent or unknown, \
                 frozen, generic, finding, message) and last the package's state with its totals. The exit status \
-                is 0 when green or excepted, 1 when red, and 2 when it could not run.
+                is 0 when green or empty, 1 when red, and 2 when it could not run.
                 """
         )
     }
@@ -112,9 +112,9 @@ extension Rule.Application.Conformances {
         }
         guard !questions.isEmpty || !unasked.isEmpty else {
             if json {
-                print(JSON.object([("package", .string(package)), ("state", .string("excepted")), ("types", .number(0))]).serialize())
+                print(JSON.object([("package", .string(package)), ("state", .string("empty")), ("types", .number(0))]).serialize())
             } else {
-                print("excepted: \(package) has no public struct or enum with a value")
+                print("empty: \(package) has no public struct or enum with a value")
             }
             return 0
         }

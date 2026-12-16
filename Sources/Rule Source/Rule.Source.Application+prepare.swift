@@ -157,7 +157,7 @@ extension Rule.Source.Application {
         )
         let receipt = directory[file: File.Path.Component(unchecked: "receipt.json")]
         do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
-            try await receipt.write.atomic(preparation.json.serialize(keys: true ? .sorted : .preserved) + "\n", on: .shared)
+            try await receipt.write.atomic(Swift.type(of: preparation).serialize(preparation).serialize(keys: true ? .sorted : .preserved) + "\n", on: .shared)
         } catch { throw .filesystem("cannot write source preparation receipt \(receipt): \(error)") }
         return preparation
     }

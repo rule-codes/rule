@@ -25,7 +25,7 @@ extension Rule.Sweep.Reports {
         let lines = Swift.Int(package["lines"]) ?? 0
         let executed = Swift.Int(package["lines executed"]) ?? 0
         let detail =
-            state == "excepted"
+            state == "empty"
             ? "no public function"
             : "\(never) of \(functions) functions never ran; \(executed) of \(lines) lines ran"
         return line(name: name, sha: sha, state: state, detail: detail)
@@ -41,7 +41,7 @@ extension Rule.Sweep.Reports {
         let redundant = Swift.Int(package["declared and inferred"]) ?? 0
         let unknown = Swift.Int(package["unknown"]) ?? 0
         let detail =
-            state == "excepted"
+            state == "empty"
             ? "no public value type"
             : "\(types) types: \(missing) possible and missing, \(redundant) declared and inferred, \(unknown) not asked"
         return line(name: name, sha: sha, state: state, detail: detail)
@@ -57,7 +57,7 @@ extension Rule.Sweep.Reports {
             let parsed: JSON
             do { parsed = try JSON.parse(Swift.String(text)) } catch { continue }
             guard !Swift.String(parsed["package"]).isEmpty else { continue }
-            return ["green", "red", "excepted"].contains(Swift.String(parsed["state"])) ? parsed : nil
+            return ["green", "red", "excepted", "empty"].contains(Swift.String(parsed["state"])) ? parsed : nil
         }
         return nil
     }

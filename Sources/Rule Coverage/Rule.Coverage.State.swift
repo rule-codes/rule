@@ -4,7 +4,7 @@ extension Rule.Coverage {
     package enum State: Sendable, Hashable {
         case green
         case red
-        case excepted
+        case empty
         case notbuilt
     }
 }
@@ -12,11 +12,11 @@ extension Rule.Coverage {
 extension Rule.Coverage.State {
     package init(functions: [Rule.Coverage.Function]?, declared: Swift.Int) {
         guard let functions else {
-            self = declared == 0 ? .excepted : .red
+            self = declared == 0 ? .empty : .red
             return
         }
         if functions.isEmpty {
-            self = declared == 0 ? .excepted : .red
+            self = declared == 0 ? .empty : .red
         } else {
             self = functions.contains { $0.count == 0 } ? .red : .green
         }
@@ -25,7 +25,7 @@ extension Rule.Coverage.State {
     package init(functions: [Rule.Coverage.Function]?, declared: [Swift.String: Swift.Int], broken: [Swift.String] = []) {
         let total = declared.values.reduce(0, +)
         guard let functions else {
-            self = !broken.isEmpty ? .notbuilt : total == 0 ? .excepted : .red
+            self = !broken.isEmpty ? .notbuilt : total == 0 ? .empty : .red
             return
         }
         let measured = Swift.Set(functions.map(\.target))
@@ -75,7 +75,7 @@ extension Rule.Coverage.State {
         switch self {
         case .green: "green"
         case .red: "red"
-        case .excepted: "excepted"
+        case .empty: "empty"
         case .notbuilt: "notbuilt"
         }
     }

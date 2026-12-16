@@ -44,8 +44,8 @@ extension Rule.Application.Allocations.Tally {
             case "green":
                 line = "green: \(counted) calls counted in a release build, every count held; \(absent) public declarations are not on this platform"
 
-            case "excepted":
-                line = "excepted: \(package) has no public call on this platform; \(absent) public declarations are on others"
+            case "empty":
+                line = "empty: \(package) has no public call on this platform; \(absent) public declarations are on others"
 
             case "notrun":
                 let reasons = failed.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")

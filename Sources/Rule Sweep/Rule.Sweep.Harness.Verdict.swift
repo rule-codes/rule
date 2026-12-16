@@ -30,14 +30,17 @@ extension Rule.Sweep.Harness {
                     ("discarded", "the public interface \(interface)")
                 } else if interface.hasPrefix("not compared") {
                     ("discarded", "the public interface was \(interface)")
-                } else if state != "green" && state != "excepted" {
+                } else if !["green", "excepted", "offplatform"].contains(state) {
                     ("discarded", "\(state): \(detail.prefix(300))")
                 } else if !rose.isEmpty {
                     ("discarded", "a rule rose: \(rose.joined(separator: ", "))")
                 } else if after.total >= before.total && tool != "rename" {
                     ("discarded", "the count did not fall")
                 } else {
-                    ("kept", state == "excepted" ? "built; its tests are an exception of the platform" : "built and tested")
+                    (
+                        "kept",
+                        state == "offplatform" ? "built; this platform is not one of the package's" : state == "excepted" ? "built; its tests are an exception of the platform" : "built and tested"
+                    )
                 }
             (self.verdict, self.reason) = decided
         }

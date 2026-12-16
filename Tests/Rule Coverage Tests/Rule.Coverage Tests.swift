@@ -33,13 +33,13 @@ struct `Rule.Coverage Tests` {
     }
 
     @Test
-    func `the state is red when a function never ran, green when all did, excepted with nothing declared`() throws {
+    func `the state is red when a function never ran, green when all did, empty with nothing declared`() throws {
         let export = Rule.Coverage.Export(try JSON.parse(Self.export))
         let functions = export.functions(root: "/p", libraries: Self.libraries)
         #expect(Rule.Coverage.State(functions: functions, declared: 2) == .red)
         #expect(Rule.Coverage.State(functions: functions.filter { $0.count > 0 }, declared: 2) == .green)
-        #expect(Rule.Coverage.State(functions: [], declared: 0) == .excepted)
-        #expect(Rule.Coverage.State(functions: nil, declared: 0) == .excepted)
+        #expect(Rule.Coverage.State(functions: [], declared: 0) == .empty)
+        #expect(Rule.Coverage.State(functions: nil, declared: 0) == .empty)
         #expect(Rule.Coverage.State(functions: nil, declared: 3) == .red)
     }
 

@@ -9,5 +9,5 @@ extension Rule.Application.Tag.Swept {
 }
 
 extension Rule.Application.Tag.Swept.Check {
-    var passed: Swift.Bool { state == "green" || state == "excepted" }
+    var passed: Swift.Bool { ["green", "excepted", "empty", "offplatform"].contains(state) }
 }

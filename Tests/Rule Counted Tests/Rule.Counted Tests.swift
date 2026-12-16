@@ -934,6 +934,6 @@ struct `Rule.Counted.State Tests` {
         #expect(Rule.Counted.State(counted: 3, over: 1, hand: 0, failed: 2, absent: 0) == .red)
         #expect(Rule.Counted.State(counted: 3, over: 0, hand: 1, failed: 2, absent: 0) == .red)
         #expect(Rule.Counted.State(counted: 3, over: 0, hand: 0, failed: 0, absent: 0) == .green)
-        #expect(Rule.Counted.State(counted: 0, over: 0, hand: 0, failed: 0, absent: 4) == .excepted)
+        #expect(Rule.Counted.State(counted: 0, over: 0, hand: 0, failed: 0, absent: 4) == .empty)
     }
 }

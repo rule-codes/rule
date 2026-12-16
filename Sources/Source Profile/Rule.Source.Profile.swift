@@ -15,7 +15,7 @@ extension Rule.Source.Profile {
     package static let schema = 2
 
     package var digest: Digest {
-        let bytes = json.serialize(keys: true ? .sorted : .preserved).utf8.map(Byte.init(_:))
+        let bytes = Self.serialize(self).serialize(keys: true ? .sorted : .preserved).utf8.map(Byte.init(_:))
         return Digest(NIST.FIPS.`180`.`4`.SHA256.digest(bytes).hex)
     }
 }

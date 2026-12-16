@@ -20,7 +20,7 @@ extension Rule.Sweep.Checks {
             }
         }
         let said = Swift.String(package["state"])
-        guard status <= 1 || (status == 2 && said == "notrun"), ["green", "red", "excepted", "notbuilt", "notrun"].contains(said) else {
+        guard status <= 1 || (status == 2 && said == "notrun"), ["green", "red", "excepted", "empty", "notbuilt", "notrun"].contains(said) else {
             let why = first(error).isEmpty ? "rule codes allocations --count ended with \(status)" : first(error)
             return line(name: name, sha: sha, state: "notrun", detail: why, lines: lines)
         }
@@ -34,8 +34,8 @@ extension Rule.Sweep.Checks {
             + (absent > 0 ? ", \(absent) not on the platform of the count" : "")
         var detail: Swift.String
         switch (state, absent) {
-        case ("excepted", 0): detail = "no public call"
-        case ("excepted", _): detail = "no public call on the platform of the count, \(absent) on others"
+        case ("empty", 0): detail = "no public call"
+        case ("empty", _): detail = "no public call on the platform of the count, \(absent) on others"
         case ("notbuilt", _): detail = first(error)
         case ("notrun", _) where causes.failed > 0: detail = "the tool failed on \(causes.failed) declarations (\(causes.text)); " + summary
         case ("notrun", _): detail = first(error).isEmpty ? summary : first(error)
@@ -51,7 +51,7 @@ extension Rule.Sweep.Checks {
         let platform = os == "linux" ? "linux" : "apple"
         guard !platforms.isEmpty, !platforms.contains(platform) else { return nil }
         let detail = "its inventory row names platforms \(platforms.joined(separator: ",")), not \(platform)"
-        return line(name: name, sha: sha, state: "excepted", detail: detail, lines: [])
+        return line(name: name, sha: sha, state: "offplatform", detail: detail, lines: [])
     }
 
     package static func validate(name: Swift.String, sha: Swift.String, status: Swift.Int, output: Swift.String) -> JSON {

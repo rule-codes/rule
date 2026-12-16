@@ -92,12 +92,12 @@ extension Rule.Application.Allocations {
                 counted commit, and with --path whether the checkout has uncommitted changes. The totals: calls over, \
                 declarations to count by hand and declarations the tool failed on. The state is red when a call is \
                 over or a declaration is left to count by hand, notrun when the tool failed on declarations or its \
-                scratch package does not build, excepted when the package has no public call, or none on the \
+                scratch package does not build, empty when the package has no public call, or none on the \
                 platform of the count, green when every public call that exists on this platform was counted and \
                 every count held, and red otherwise. A declaration under `#if os(...)` or `#if canImport(...)`, or under a trait's \
                 condition, which reads every trait as enabled, exists here when the compiler that builds the \
                 scratch package says its condition holds; the package's line counts the \
-                ones that do not as `absent`. The exit status is 0 when green or excepted, 1 when red or \
+                ones that do not as `absent`. The exit status is 0 when green or empty, 1 when red or \
                 notbuilt, and 2 when notrun or when it could not run.
                 """
         )
@@ -297,16 +297,16 @@ extension Rule.Application.Allocations {
             counting.imports = imports.sorted()
             countings.append(counting)
         }
-        guard !Self.excepted(countings) else {
+        guard !Self.empty(countings) else {
             if json {
                 print(
                     JSON.object([
-                        ("package", .string(package)), ("state", .string("excepted")), ("counted", .number(0)), ("over", .number(0)),
+                        ("package", .string(package)), ("state", .string("empty")), ("counted", .number(0)), ("over", .number(0)),
                         ("not counted", .number(0)), ("to count", .number(0)), ("failed", .number(0)),
                     ]).serialize()
                 )
             } else {
-                print("excepted: \(package) has no public call")
+                print("empty: \(package) has no public call")
             }
             return 0
         }
@@ -416,7 +416,7 @@ extension Rule.Application.Allocations {
         return Revision.pinned(try Rule.Application.Rename.text(at: resolved), identity: source.package)
     }
 
-    static func excepted(_ countings: [Counting]) -> Swift.Bool {
+    static func empty(_ countings: [Counting]) -> Swift.Bool {
         !countings.contains { $0.declared > 0 || !$0.written.isEmpty }
     }
 

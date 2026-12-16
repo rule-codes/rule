@@ -25,8 +25,10 @@ func `Rule source preparation round trips its parse receipt`() throws {
         verifiedProfiles: ["rule"]
     )
 
-    let decoded = try Rule.Source.Preparation(
-        jsonString: preparation.json.serialize(keys: true ? .sorted : .preserved)
+    let decoded = try Rule.Source.Preparation.deserialize(
+        JSON.parse(
+            Rule.Source.Preparation.serialize(preparation).serialize(keys: true ? .sorted : .preserved)
+        )
     )
 
     #expect(decoded.format.xcode == "27A9275")
@@ -62,8 +64,10 @@ func `Rule source preparation binds one exact package subject`() throws {
         verifiedProfiles: []
     )
 
-    let decoded = try Rule.Source.Preparation(
-        jsonString: preparation.json.serialize(keys: true ? .sorted : .preserved)
+    let decoded = try Rule.Source.Preparation.deserialize(
+        JSON.parse(
+            Rule.Source.Preparation.serialize(preparation).serialize(keys: true ? .sorted : .preserved)
+        )
     )
 
     #expect(decoded.binding == binding)
@@ -81,16 +85,18 @@ func `Rule source preparation rejects receipts without a parse verdict`() throws
         profiles: [:],
         verifiedProfiles: []
     )
-    var object = try #require(preparation.json.dictionary)
+    var object = try #require(Rule.Source.Preparation.serialize(preparation).dictionary)
     object["verifiedProfiles"] = nil
 
     #expect(throws: JSON.Error.self) {
-        _ = try Rule.Source.Preparation(
-            jsonString: JSON.object(
-                object.keys.sorted().compactMap { key in
-                    object[key].map { (key, $0) }
-                }
-            ).json.serialize(keys: true ? .sorted : .preserved)
+        _ = try Rule.Source.Preparation.deserialize(
+            JSON.parse(
+                JSON.object(
+                    object.keys.sorted().compactMap { key in
+                        object[key].map { (key, $0) }
+                    }
+                ).serialize(keys: true ? .sorted : .preserved)
+            )
         )
     }
 }
@@ -276,7 +282,7 @@ func `Xcode source acquisition succeeds across build changes and records the obs
         profiles: [:],
         verifiedProfiles: []
     )
-    let decoded = try Rule.Source.Preparation(jsonString: preparation.json.serialize(keys: true ? .sorted : .preserved))
+    let decoded = try Rule.Source.Preparation.deserialize(JSON.parse(Rule.Source.Preparation.serialize(preparation).serialize(keys: true ? .sorted : .preserved)))
     #expect(decoded.format.xcode == build)
     #expect(decoded.format.tool == digest)
 }
@@ -348,7 +354,7 @@ func `Local source linter snapshot is content addressed and omits its input path
         profiles: [:],
         verifiedProfiles: []
     )
-    let receipt = preparation.json.serialize(keys: true ? .sorted : .preserved)
+    let receipt = Rule.Source.Preparation.serialize(preparation).serialize(keys: true ? .sorted : .preserved)
 
     #expect(snapshot.file.path.components.last?.string == "swift-linter-local-\(snapshot.digest.hex)")
     #expect(try Fixture.readBytes(snapshot.file.description) == Array("local-linter".utf8))
@@ -361,7 +367,7 @@ func `Local source linter snapshot is content addressed and omits its input path
     #endif
     #expect(receipt.contains("\"kind\":\"local\""))
     #expect(!receipt.contains(input))
-    let decoded = try Rule.Source.Preparation(jsonString: receipt)
+    let decoded = try Rule.Source.Preparation.deserialize(JSON.parse(receipt))
     #expect(decoded.linter.tool.origin == .local)
     #expect(decoded.linter.tool.digest == snapshot.digest)
     #expect(decoded.linter.executable == snapshot.file.description)

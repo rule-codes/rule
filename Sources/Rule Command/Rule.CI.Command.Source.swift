@@ -321,10 +321,10 @@ extension Rule.CI.Command.Source {
             jobs: jobs,
             preparation: preparation
         )
-        let bytes = measured.json.serialize(keys: true ? .sorted : .preserved)
+        let bytes = Swift.type(of: measured).serialize(measured).serialize(keys: true ? .sorted : .preserved)
         let report: Rule::Rule.Source.Report
         do throws(JSON.Error) {
-            report = try .init(jsonString: bytes)
+            report = try .deserialize(JSON.parse(bytes))
         } catch {
             throw .configuration("source report serialization did not parse: \(error)")
         }

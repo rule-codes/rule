@@ -647,7 +647,7 @@ extension Rule.Application.Compose {
     ) throws(Rule::Rule.Error) {
         var lines = ""
         for result in results {
-            lines += result.json.serialize() + "\n"
+            lines += Rule::Rule.Composition.Result.serialize(result).serialize() + "\n"
             guard shown(result) else { continue }
             let tests = result.tests.map { ", \($0) tests" } ?? ""
             print("\(result.name): \(result.state.rawValue)\(tests): \(result.detail)")

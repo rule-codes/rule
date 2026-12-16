@@ -44,7 +44,7 @@ extension Rule.Application.Sweep.Groups {
                 --budget, and at most --most. A package whose platforms: names other platforms only is excepted, in \
                 the part "excepted"; on embedded an atom, or a package whose row in rule.codes' inventory (in graph.json) names an Embedded target or embedded among its platforms, is built, and every other package is excepted. --only builds the packages it names only \
                 (repeat it). It prints {"parts": [{"id", "tested", "members", "files"}], "excepted": [{"name", \
-                "detail"}]}; --results writes one result line for each excepted package; --ids prints only the ids of the groups to build. The exit status is 0, or 2 when the graph could not be read.
+                "detail"}]}; --results writes one result line, with the state offplatform, for each excepted package; --ids prints only the ids of the groups to build. The exit status is 0, or 2 when the graph could not be read.
                 """
         )
     }
@@ -124,7 +124,7 @@ extension Rule.Application.Sweep.Groups {
                     JSON.object([
                         ("name", .string(exception.name)),
                         ("sha", .string(heads[exception.name]?.sha ?? "")),
-                        ("state", .string("excepted")),
+                        ("state", .string("offplatform")),
                         ("detail", .string(exception.detail)),
                         ("part", .string("excepted")),
                         ("platform", .string(platform)),

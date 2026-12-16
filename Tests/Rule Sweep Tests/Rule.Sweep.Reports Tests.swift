@@ -16,8 +16,11 @@ import Testing
         let line = Rule.Sweep.Reports.coverage(name: "a", sha: sha, status: 1, output: output, error: "")
         #expect(String(line["state"]) == "red")
         #expect(String(line["detail"]) == "3 of 40 functions never ran; 180 of 200 lines ran")
+        let empty = Rule.Sweep.Reports.coverage(name: "a", sha: sha, status: 0, output: #"{"package":"A","state":"empty","functions":0}"#, error: "")
+        #expect(String(empty["state"]) == "empty")
+        #expect(String(empty["detail"]) == "no public function")
         let excepted = Rule.Sweep.Reports.coverage(name: "a", sha: sha, status: 0, output: #"{"package":"A","state":"excepted","functions":0}"#, error: "")
-        #expect(String(excepted["detail"]) == "no public function")
+        #expect(String(excepted["state"]) == "excepted")
     }
 
     @Test func `a command that could not run gives notrun with its first error`() {

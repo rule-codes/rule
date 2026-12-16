@@ -77,7 +77,7 @@ extension Rule.Application.Sweep.Part {
                 one line for each repository the part tests to <work>/results.jsonl: name, sha, state, detail, \
                 part, platform, tests and test_seconds; <work>/timing.json; and copies of both named for the part, with \
                 <work>/toolchain-<part>.json, the swift --version line and --image. States: green, red, excepted, \
-                notbuilt (a repository it depends on does not compile) and notrun (the part ended first). The part \
+                offplatform (this platform is not one of the repository's), notbuilt (a repository it depends on does not compile) and notrun (the part ended first). The part \
                 ends at --deadline seconds after its start. The exit status is 0 when the results are written, 2 \
                 when the work directory could not be read.
                 """

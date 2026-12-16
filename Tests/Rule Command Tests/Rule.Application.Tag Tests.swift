@@ -223,7 +223,7 @@ extension Rule.Application.Tag {
             let checks =
                 #"{"checks":["#
                 + #"{"repository":"rule-codes/either","head":"1111111111111111111111111111111111111111","kind":"linux","state":"green","detail":"its tests pass"},"#
-                + #"{"repository":"rule-codes/either","head":"1111111111111111111111111111111111111111","kind":"allocations","state":"excepted","detail":""},"#
+                + #"{"repository":"rule-codes/either","head":"1111111111111111111111111111111111111111","kind":"allocations","state":"empty","detail":""},"#
                 + #"{"repository":"rule-codes/either","head":"9999999999999999999999999999999999999999","kind":"macos","state":"green","detail":""},"#
                 + #"{"repository":"rule-codes/pair","head":"2222222222222222222222222222222222222222","kind":"linux","state":"green","detail":""},"#
                 + #"{"repository":"rule-codes/pair","head":"2222222222222222222222222222222222222222","kind":"allocations","state":"red","detail":"3 over"},"#

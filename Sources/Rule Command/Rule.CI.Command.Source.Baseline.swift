@@ -206,7 +206,7 @@ extension Rule.CI.Command.Source.Baseline {
             )
             let measured = try await application.measure(subject: subject, bundle: bundle, preparation: preparation)
             do throws(JSON.Error) {
-                report = try .init(jsonString: measured.json.serialize(keys: true ? .sorted : .preserved))
+                report = try .deserialize(JSON.parse(Swift.type(of: measured).serialize(measured).serialize(keys: true ? .sorted : .preserved)))
             } catch {
                 throw .configuration("baseline report serialization did not parse: \(error)")
             }

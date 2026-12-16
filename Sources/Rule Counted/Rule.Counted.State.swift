@@ -4,7 +4,7 @@ extension Rule.Counted {
     package enum State: Swift.String, Sendable, Hashable {
         case green
         case red
-        case excepted
+        case empty
         case notrun
     }
 }
@@ -19,7 +19,7 @@ extension Rule.Counted.State {
             } else if counted > 0 {
                 .green
             } else if absent > 0 {
-                .excepted
+                .empty
             } else {
                 .red
             }

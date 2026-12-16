@@ -42,6 +42,7 @@ import Testing
                 == #"{"name":"a","sha":"0a","tool":"fix","part":"harness-1","verdict":"kept","reason":"built and tested","before":3,"after":1,"tried":1,"state":"green","rose":[],"api":"same","rules_before":{"swift-linter forwarder":3},"rules_after":{"swift-linter forwarder":1}}"#
         )
         #expect(Self.verdict(before: before, after: after, state: "excepted").reason == "built; its tests are an exception of the platform")
+        #expect(Self.verdict(before: before, after: after, state: "offplatform").reason == "built; this platform is not one of the package's")
     }
 
     @Test func `the verdict's checks come in order, and a discarded change keeps the counts before it`() throws {

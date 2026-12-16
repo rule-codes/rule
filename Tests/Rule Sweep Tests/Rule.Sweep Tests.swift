@@ -178,7 +178,7 @@ extension `Rule.Sweep Tests` {
 }
 
 extension `Rule.Sweep Tests` {
-    @Test func `a count whose dependency does not compile is notbuilt, and a repository of other platforms is excepted`() {
+    @Test func `a count whose dependency does not compile is notbuilt, and a repository of other platforms is offplatform`() {
         let notbuilt = Rule.Sweep.Checks.allocations(
             name: "particles",
             sha: "1",
@@ -189,7 +189,7 @@ extension `Rule.Sweep Tests` {
         #expect(Swift.String(notbuilt["state"]) == "notbuilt")
         #expect(Swift.String(notbuilt["detail"]) == "it depends on picture, which does not compile")
         let apple = Rule.Sweep.Checks.offplatform(name: "mockup", sha: "1", platforms: ["apple"], os: "linux")
-        #expect(apple.map { Swift.String($0["state"]) } == "excepted")
+        #expect(apple.map { Swift.String($0["state"]) } == "offplatform")
         #expect(Rule.Sweep.Checks.offplatform(name: "mockup", sha: "1", platforms: ["apple"], os: "macos") == nil)
         #expect(Rule.Sweep.Checks.offplatform(name: "kit", sha: "1", platforms: [], os: "linux") == nil)
         #expect(Rule.Sweep.Checks.offplatform(name: "kit", sha: "1", platforms: ["linux", "apple"], os: "linux") == nil)
@@ -260,6 +260,15 @@ extension `Rule.Sweep Tests` {
         #expect(Swift.String(red["state"]) == "red")
         #expect(Swift.String(red["detail"]) == "1 calls counted, 1 over, 1 to count by hand, 0 the tool failed on")
         #expect(red["lines"].array?.count == 2)
+        let empty = Rule.Sweep.Checks.allocations(
+            name: "kit",
+            sha: "1",
+            status: 0,
+            output: #"{"package":"kit","state":"empty","counted":0,"over":0,"not counted":0}"#,
+            error: ""
+        )
+        #expect(Swift.String(empty["state"]) == "empty")
+        #expect(Swift.String(empty["detail"]) == "no public call")
         let excepted = Rule.Sweep.Checks.allocations(
             name: "kit",
             sha: "1",
@@ -268,12 +277,11 @@ extension `Rule.Sweep Tests` {
             error: ""
         )
         #expect(Swift.String(excepted["state"]) == "excepted")
-        #expect(Swift.String(excepted["detail"]) == "no public call")
         let elsewhere = Rule.Sweep.Checks.allocations(
             name: "kit",
             sha: "1",
             status: 0,
-            output: #"{"package":"kit","state":"excepted","counted":0,"over":0,"not counted":0,"absent":12}"#,
+            output: #"{"package":"kit","state":"empty","counted":0,"over":0,"not counted":0,"absent":12}"#,
             error: ""
         )
         #expect(Swift.String(elsewhere["detail"]) == "no public call on the platform of the count, 12 on others")

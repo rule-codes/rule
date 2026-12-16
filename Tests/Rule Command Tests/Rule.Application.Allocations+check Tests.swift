@@ -60,7 +60,7 @@ func `--count excepts a package with no public call or only macros, and a hand-w
         return
     }
     let empty = Rule.Application.Allocations.Counting(library: library, plan: .init(values: [], calls: [], refusals: []), declared: 0, written: [])
-    #expect(Rule.Application.Allocations.excepted([empty]))
+    #expect(Rule.Application.Allocations.empty([empty]))
     #expect(!empty.live)
 
     let macro = """
@@ -74,7 +74,7 @@ func `--count excepts a package with no public call or only macros, and a hand-w
         declared: expanded.count { $0.kind != .enumCase && !$0.stored },
         written: []
     )
-    #expect(Rule.Application.Allocations.excepted([macroOnly]))
+    #expect(Rule.Application.Allocations.empty([macroOnly]))
 
     let source = """
         public enum Kit {
@@ -89,7 +89,7 @@ func `--count excepts a package with no public call or only macros, and a hand-w
         declared: declarations.count,
         written: ["/kit/Tests/Allocations/Kit/Kit.run.swift"]
     )
-    #expect(!Rule.Application.Allocations.excepted([counting]))
+    #expect(!Rule.Application.Allocations.empty([counting]))
     #expect(counting.live)
     counting.counts = ["Kit.run(_:)": 0]
     counting.expected = ["Kit.run(_:)": 0]
