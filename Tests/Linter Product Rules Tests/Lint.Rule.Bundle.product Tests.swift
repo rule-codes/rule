@@ -69,6 +69,7 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "sql edge",
     "grdb import",
     "fetch call",
+    "unbounded fetch",
     "database closure type",
     "user defaults",
     "feature with animation",
