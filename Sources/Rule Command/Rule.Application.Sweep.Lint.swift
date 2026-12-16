@@ -99,7 +99,7 @@ extension Rule.Application.Sweep.Lint {
                 try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
-                lines += Rule::Rule.Sweep.Lint.unfetched(name: name, sha: sha).serialize() + "\n"
+                lines += Rule::Rule.Sweep.Lint.unfetched(name: name, owner: head.owner, sha: sha).serialize() + "\n"
                 try Rule.Application.Compose.write(lines, at: out)
                 continue
             }
@@ -113,6 +113,7 @@ extension Rule.Application.Sweep.Lint {
                 let detail = "excepted: its inventory row states ci: per-issue, reproducers its own workflow runs one by one"
                 let line = Rule::Rule.Sweep.Lint.excepted(
                     name: name,
+                    owner: head.owner,
                     sha: sha,
                     detail: detail,
                     package: package.code,
@@ -143,6 +144,7 @@ extension Rule.Application.Sweep.Lint {
             let lint = Rule::Rule.Sweep.Lint(report: report)
             let line = lint.line(
                 name: name,
+                owner: head.owner,
                 sha: sha,
                 source: source.code,
                 package: package.code,

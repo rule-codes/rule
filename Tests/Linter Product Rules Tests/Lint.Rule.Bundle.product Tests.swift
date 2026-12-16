@@ -70,6 +70,8 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "grdb import",
     "fetch call",
     "unbounded fetch",
+    "reduced fetch",
+    "query in loop",
     "database closure type",
     "user defaults",
     "feature with animation",

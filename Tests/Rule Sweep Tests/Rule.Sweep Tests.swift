@@ -131,7 +131,8 @@ import Testing
         #expect(lint.reason == "swift-format: tool not found")
         #expect(!lint.complete)
         #expect(lint.counted == ["swift-linter bare": 1, "swift-linter forwarder": 2])
-        let line = lint.line(name: "a", sha: "0a", source: 0, package: 1, first: "", packageFirst: "README", seconds: 4)
+        let line = lint.line(name: "a", owner: "rule-works", sha: "0a", source: 0, package: 1, first: "", packageFirst: "README", seconds: 4)
+        #expect(line["owner"] == .string("rule-works"))
         #expect(line["measured"] == .bool(false))
         #expect(line["findings"].serialize() == #"{"swift-linter":3,"swiftlint":0}"#)
         #expect(Int(line["unmeasured"]) == 1)
@@ -139,7 +140,7 @@ import Testing
     }
 
     @Test func `an excepted repository is unmeasured with why, and keeps the status of its repository rules`() {
-        let line = Rule.Sweep.Lint.excepted(name: "issues", sha: "0a", detail: "excepted: per-issue", package: 1, packageFirst: "x")
+        let line = Rule.Sweep.Lint.excepted(name: "issues", owner: "rule-codes", sha: "0a", detail: "excepted: per-issue", package: 1, packageFirst: "x")
         #expect(line["measured"] == .bool(false))
         #expect(line["findings"].isNull)
         #expect(line["first_unmeasured"] == .string("excepted: per-issue"))

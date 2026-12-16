@@ -61,6 +61,7 @@ extension Rule.Sweep.Lint {
 
     package func line(
         name: Swift.String,
+        owner: Swift.String,
         sha: Swift.String,
         source: Swift.Int,
         package: Swift.Int,
@@ -73,6 +74,7 @@ extension Rule.Sweep.Lint {
         }
         return .object([
             ("name", .string(name)),
+            ("owner", .string(owner)),
             ("sha", .string(sha)),
             ("measured", .bool(complete && source != 2)),
             ("source_status", .number(source)),
@@ -100,20 +102,25 @@ extension Rule.Sweep.Lint {
 
     package static func excepted(
         name: Swift.String,
+        owner: Swift.String,
         sha: Swift.String,
         detail: Swift.String,
         package: Swift.Int,
         packageFirst: Swift.String
     ) -> JSON {
         .object([
-            ("name", .string(name)), ("sha", .string(sha)), ("measured", .bool(false)), ("detail", .string(detail)),
+            ("name", .string(name)), ("owner", .string(owner)), ("sha", .string(sha)), ("measured", .bool(false)),
+            ("detail", .string(detail)),
             ("first_unmeasured", .string(detail)), ("package_status", .number(package)),
             ("package_first", .string(Swift.String(packageFirst.prefix(300)))),
         ])
     }
 
-    package static func unfetched(name: Swift.String, sha: Swift.String) -> JSON {
-        .object([("name", .string(name)), ("sha", .string(sha)), ("measured", .bool(false)), ("detail", .string("not fetched"))])
+    package static func unfetched(name: Swift.String, owner: Swift.String, sha: Swift.String) -> JSON {
+        .object([
+            ("name", .string(name)), ("owner", .string(owner)), ("sha", .string(sha)), ("measured", .bool(false)),
+            ("detail", .string("not fetched")),
+        ])
     }
 }
 

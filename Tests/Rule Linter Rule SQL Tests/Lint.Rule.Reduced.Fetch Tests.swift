@@ -1,0 +1,52 @@
+import Lint
+import Linter_Rule_Test_Support
+import Testing
+
+@testable import Rule_Linter_Rule_SQL
+
+@Suite
+struct `Lint.Rule.Reduced.Fetch Tests` {
+    @Suite struct Unit {}
+    @Suite struct Integration {}
+}
+
+extension `Lint.Rule.Reduced.Fetch Tests` {
+    static func findings(_ source: Swift::String, file: Swift::String = "Sources/Controls Store/Store.swift") -> [Diagnostic.Record] {
+        Lint.Rule.`reduced fetch`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+    }
+}
+
+extension `Lint.Rule.Reduced.Fetch Tests`.Unit {
+    @Test(arguments: [
+        "let open = try Item.fetch.all(db).filter { $0.isOpen }",
+        "let n = try Item.limit(5).fetch.all(db).count",
+        "let ids = try Item.fetch.all(db).map(\\.id).sorted()",
+        "let first = try (Item.fetch.all(db)).first",
+        "func f() throws { let rows = try Item.fetch.all(db); return rows.max { $0.at < $1.at } }",
+        "func f() throws { let rows = try Item.fetch.all(db); for row in rows where row.isOpen { print(row) } }",
+        "func f() throws { let rows = try Item.fetch.all(db); _ = Dictionary(grouping: rows, by: \\.kind) }",
+    ])
+    func `FOUNDReduced.Fetch`(source: Swift::String) {
+        #expect(`Lint.Rule.Reduced.Fetch Tests`.findings(source).count == 1)
+    }
+
+    @Test(arguments: [
+        "let rows = try Item.where { $0.isOpen }.limit(5).fetch.all(db)",
+        "let rows = try Item.fetch.all(db).map(Row.init)",
+        "func f() throws -> [Row] { let rows = try Item.fetch.all(db); return rows.map(Row.init) }",
+        "let n = try Item.fetch.count(db)",
+        "func f() throws { let rows = try Item.fetch.all(db); let other = [1]; _ = other.count; print(rows) }",
+    ])
+    func `CLEANReduced.Fetch`(source: Swift::String) {
+        #expect(`Lint.Rule.Reduced.Fetch Tests`.findings(source).isEmpty)
+    }
+}
+
+extension `Lint.Rule.Reduced.Fetch Tests`.Integration {
+    @Test
+    func `controls hold`() {
+        let outcomes = Lint.Rule.`reduced fetch`.outcomes()
+        #expect(outcomes.contains { $0.expected.count > 0 })
+        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
+    }
+}

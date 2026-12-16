@@ -97,6 +97,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "configuration before content",
     "count minus one",
     "counter loop iteration",
+    "scan in loop",
     "standard sequence forEach",
     "dead case per platform",
     "diagnostic message format",

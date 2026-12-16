@@ -29,6 +29,16 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "unbounded fetch with a stated maximum",
+                source: """
+                    func kinds(_ db: borrowing SQLite.Connection) throws -> [Kind] {
+                      try Kind.order(by: \\.id).fetch.all(db, maximum: 16)
+                    }
+                    """,
+                path: "Sources/Controls Store/Kinds.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "unbounded fetch in a test file",
                 source: """
                     let items = try Item.fetch.all(db)
@@ -59,10 +69,12 @@ extension Lint.Rule {
 }
 
 package let `unbounded fetch message`: Swift::String =
-    "[unbounded fetch]: checks every `fetch.all` outside `Tests/` whose receiver holds no `.limit(` in its chain; "
+    "[unbounded fetch]: checks every `fetch.all` outside `Tests/` whose receiver holds no `.limit(` in its chain and that states "
+    + "no `maximum:`; "
     + "it has no exemption list. Such a read loads every matching row into memory, and the number of rows can "
-    + "grow without end. Fix: bound the statement in the same chain, `statement.limit(n).fetch.all(connection)`, "
-    + "or page through it."
+    + "grow without end. Fix: bound the statement in the same chain, `statement.limit(n).fetch.all(connection)`; "
+    + "state the bound of a read that is small by nature, `fetch.all(connection, maximum: n)`, which throws when "
+    + "the database returns more; or page through it."
 
 internal final class UnboundedFetchVisitor: SyntaxVisitor {
     var names: [TokenSyntax] = []
@@ -76,7 +88,8 @@ internal final class UnboundedFetchVisitor: SyntaxVisitor {
             all.declName.baseName.text == "all",
             let fetch = all.base?.as(MemberAccessExprSyntax.self),
             fetch.declName.baseName.text == "fetch",
-            !Self.limited(fetch.base)
+            !Self.limited(fetch.base),
+            !node.arguments.contains(where: { $0.label?.text == "maximum" })
         {
             names.append(all.declName.baseName)
         }

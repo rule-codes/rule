@@ -1,0 +1,164 @@
+public import Lint
+internal import Linter_Rule_Scope
+internal import SwiftSyntax
+
+extension Lint.Rule {
+
+    public static let `query in loop` = Lint.Rule(
+        id: "query in loop",
+        default: .warning,
+        controls: [
+            .init(
+                id: "query in loop for body",
+                source: """
+                    func runs(_ db: borrowing SQLite.Connection, _ sweeps: [Sweep]) throws -> [[Result]] {
+                      var all: [[Result]] = []
+                      for sweep in sweeps { all.append(try Result.where { $0.sweep.eq(sweep.id) }.fetch.all(db)) }
+                      return all
+                    }
+                    """,
+                path: "Sources/Controls Store/Runs.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "query in loop map closure",
+                source: """
+                    func heads(_ db: borrowing SQLite.Connection, _ names: [String]) throws -> [Head?] {
+                      try names.map { name in try Head.where { $0.name.eq(name) }.fetch.one(db) }
+                    }
+                    """,
+                path: "Sources/Controls Store/Heads.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "query in loop sequence of a for",
+                source: """
+                    func print(_ db: borrowing SQLite.Connection) throws {
+                      for item in try Item.limit(10).fetch.all(db) { print(item) }
+                    }
+                    """,
+                path: "Sources/Controls Store/Print.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "query in loop batch",
+                source: """
+                    func save(_ db: borrowing SQLite.Connection, _ items: [Item]) throws {
+                      try SQL.Batch.forEach(items) { chunk in try Item.insert { chunk }.execute(db) }
+                    }
+                    """,
+                path: "Sources/Controls Store/Save.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "query in loop migration",
+                source: """
+                    func migrate(_ db: borrowing SQLite.Connection) throws {
+                      for statement in statements { try db.execute(statement) }
+                    }
+                    """,
+                path: "Sources/Controls Store/Controls.Migration.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+            .init(
+                id: "query in loop in a test file",
+                source: """
+                    for id in ids { _ = try Item.where { $0.id.eq(id) }.fetch.one(db) }
+                    """,
+                path: "Tests/Controls Store Tests/Items Tests.swift",
+                expectation: .clean,
+                applicability: .inapplicable
+            ),
+        ],
+        observe: { source, severity in
+            let path = source.path
+            guard !Lint.Scope.Target.isTest(path), !path.underlying.contains("Migration"),
+                !(Lint.Scope.Target.name(of: path)?.hasSuffix("Test Support") ?? false)
+            else {
+                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
+            }
+            let visitor = QueryInLoopVisitor()
+            visitor.walk(source.tree)
+            let findings = visitor.queries.map { query in
+                Lint.Scope.record(
+                    at: query,
+                    in: source,
+                    severity: severity,
+                    identifier: "query in loop",
+                    message: `query in loop message`
+                )
+            }
+            return Lint.Rule.Observation(findings: findings, coverage: .measured)
+        }
+    )
+}
+
+package let `query in loop message`: Swift::String =
+    "[query in loop]: a statement is sent to the database once for each pass of a loop: in the body of a `for`, "
+    + "`while` or `repeat`, or in the closure of a `map`, `compactMap`, `flatMap` or `forEach`. The number of "
+    + "statements grows with the rows the loop runs over. Fix: one statement for all of them: a `where … in`, a "
+    + "join, a `group`, or `newest(per:by:)`. `SQL.Batch.forEach` and migrations are not read."
+
+internal final class QueryInLoopVisitor: SyntaxVisitor {
+    var queries: [Syntax] = []
+    private var seen: Swift::Set<AbsolutePosition> = []
+
+    static let iterating: Swift::Set<Swift::String> = ["map", "compactMap", "flatMap", "forEach"]
+
+    init() {
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
+        find(in: Syntax(node.body))
+        return .visitChildren
+    }
+
+    override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind {
+        find(in: Syntax(node.body))
+        return .visitChildren
+    }
+
+    override func visit(_ node: RepeatStmtSyntax) -> SyntaxVisitorContinueKind {
+        find(in: Syntax(node.body))
+        return .visitChildren
+    }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+            Self.iterating.contains(member.declName.baseName.text),
+            member.base?.trimmedDescription.hasSuffix("Batch") != true
+        else { return .visitChildren }
+        for argument in node.arguments {
+            if let closure = argument.expression.as(ClosureExprSyntax.self) { find(in: Syntax(closure)) }
+        }
+        if let closure = node.trailingClosure { find(in: Syntax(closure)) }
+        return .visitChildren
+    }
+
+    private func find(in body: Syntax) {
+        let finder = QueryFinder()
+        finder.walk(body)
+        for query in finder.queries where seen.insert(query.positionAfterSkippingLeadingTrivia).inserted {
+            queries.append(query)
+        }
+    }
+}
+
+private final class QueryFinder: SyntaxVisitor {
+    var queries: [Syntax] = []
+
+    init() {
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        if Lint.SQL.Read.isQuery(node), let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
+            queries.append(Syntax(member.declName.baseName))
+        }
+        return .visitChildren
+    }
+
+    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+}
