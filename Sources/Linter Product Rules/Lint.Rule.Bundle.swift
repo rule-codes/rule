@@ -77,6 +77,7 @@ extension Lint.Rule.Bundle {
         .enable(.`unbounded fetch`),
         .enable(.`reduced fetch`),
         .enable(.`query in loop`),
+        .enable(.`fetched keys`),
         .enable(.`database closure type`),
         .enable(.`schema migration`),
         .enable(.`statement import`),
