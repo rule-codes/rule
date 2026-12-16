@@ -121,7 +121,6 @@ extension Lint.Rule.Bundle {
         "no primary target",
         "product name",
         "target kind",
-        "untraited partial dependency",
         "nested library package",
         "clone-less box",
         "carrier column bound",
