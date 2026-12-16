@@ -49,16 +49,16 @@ extension Rule.Inventory {
         }
 
         @Test func `a refused connection is tried again and then unmeasured`() async {
+            var answers = 0
             let error = await #expect(throws: Rule.Error.self) {
-                _ = try await Rule.Inventory.text(
-                    "",
-                    from: "http://127.0.0.1:9/inventory",
-                    as: "rule.codes' inventory",
-                    option: "--inventory",
-                    pause: .zero
-                )
+                _ = try await Self.retrying { () async throws(Rule.Error) -> Answer in
+                    answers += 1
+                    let said = "curl ended exited(7): curl: (7) Failed to connect to 127.0.0.1 port 9"
+                    return (nil, said, Rule.Inventory.transient(status: 7, said: said))
+                }
             }
             let text = error.map { "\($0)" } ?? ""
+            #expect(answers == Rule.Inventory.attempts)
             #expect(text.hasPrefix("UNMEASURED: cannot read rule.codes' inventory"))
             #expect(text.contains("\(Rule.Inventory.attempts) of \(Rule.Inventory.attempts) attempts"))
         }
