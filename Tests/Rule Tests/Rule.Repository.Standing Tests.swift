@@ -44,6 +44,19 @@ extension Rule.Repository.Standing {
             #expect(!Rule.Repository.Standing(kernel).platform)
         }
 
+        @Test func `the inventory gives the repositories whose words begin the name, and the runner reads them`() {
+            let rows: [Rule.Inventory.Row] = ["nist", "nist-sp", "nist-sp-800", "nist-sp-800-38d", "google"].map {
+                .init(repository: .init(owner: "rule-codes", name: $0), kind: "standard")
+            }
+            let inventory = Rule.Inventory(rows: rows)
+            let standing = Rule.Repository.Standing(rows[3], in: inventory)
+            #expect(standing.namespaces == ["nist", "nist-sp", "nist-sp-800"])
+            #expect(inventory.namespaces(of: "google-robots-meta-tag") == ["google"])
+            let environment = standing.environment
+            #expect(Rule.Repository.Standing(environment: { environment[$0] }) == standing)
+            #expect(Rule.Repository.Standing(rows[3]).namespaces == nil)
+        }
+
         @Test func `the runner reads that a repository is platform code`() {
             let standing = Rule.Repository.Standing(kind: "composition", platform: true)
             let environment = standing.environment

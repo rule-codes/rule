@@ -30,6 +30,7 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`split then pick`.id: .`split then pick`(in: repository),
             Lint.Rule.`actor call in loop`.id: .`actor call in loop`(in: repository),
             Lint.Rule.`platform namespace`.id: .`platform namespace`(in: standing),
+            Lint.Rule.`standard type path`.id: .`standard type path`(in: repository, standing: standing),
         ]
         if repository == nil || standing.fork {
             located[Lint.Rule.`foreign package`.id] = .`foreign package outside the organization`

@@ -60,6 +60,17 @@ extension Rule.Inventory {
         rows[repository.lowercased()]
     }
 
+    public func namespaces(of name: Swift.String) -> Swift.Set<Swift.String> {
+        let words = name.lowercased().split(separator: "-")
+        guard words.count > 1 else { return [] }
+        var held: Swift.Set<Swift.String> = []
+        for count in 1..<words.count {
+            let prefix = words.prefix(count).joined(separator: "-")
+            if !holders(of: prefix).isEmpty { held.insert(prefix) }
+        }
+        return held
+    }
+
     public func holders(of name: Swift.String) -> [Rule.Repository.Slug] {
         let wanted = name.lowercased()
         return rows.values.map(\.repository)

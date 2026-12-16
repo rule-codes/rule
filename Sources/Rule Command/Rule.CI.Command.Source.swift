@@ -284,9 +284,10 @@ extension Rule.CI.Command.Source {
         guard let slug = Rule::Rule.Repository.Slug(self.repository) else {
             throw .configuration("--repository must be owner/name")
         }
-        let row = try await Rule.Inventory.obtain(inventory)["\(slug)"]
+        let held = try await Rule.Inventory.obtain(inventory)
+        let row = held["\(slug)"]
         let (standing, line) = Rule.Application.Fork.standing(
-            Rule.Repository.Standing(row, roles: try await Rule.Roles.obtain(roles)),
+            Rule.Repository.Standing(row, roles: try await Rule.Roles.obtain(roles), in: held),
             of: row
         )
         if let line { print(line) }

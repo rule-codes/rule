@@ -151,7 +151,7 @@ extension Rule.Application.Lint {
         stated: Swift.String
     ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
         let row = inventory[repository]
-        let standing = Rule::Rule.Repository.Standing(row, stated: stated, roles: roles)
+        let standing = Rule::Rule.Repository.Standing(row, stated: stated, roles: roles, in: inventory)
         guard row == nil, stated.isEmpty else { return (standing, nil) }
         return (
             standing,

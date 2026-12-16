@@ -137,6 +137,7 @@ extension Lint.Rule.Bundle {
             .enable(.`optionset shell pattern`),
             .enable(.`platform layer import`, severity: .error),
             .enable(.`platform namespace`, severity: .error),
+            .enable(.`standard type path`),
             .enable(.`canimport conditional`),
             .enable(.`swift protocol qualification`),
             .enable(.`hoisted protocol alias`, severity: .error),

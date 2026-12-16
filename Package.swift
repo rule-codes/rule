@@ -1035,6 +1035,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .target(name: "Linter Rule Rules"),
             .target(name: "Rule"),
+            .target(name: "Rule Linter Rule Architecture"),
             .target(name: "Rule Linter Rule Manifest"),
             .target(name: "Rule Linter Rule Naming"),
             .target(name: "Rule Linter Rule Raw Value"),

@@ -107,7 +107,7 @@ func `lint --fix names each repair by file, rule and lines, each file it wrote, 
 func `lint takes its class from the inventory row of its repository`() {
     let inventory = Rule.Inventory(rows: [.init(repository: .init(owner: "rule-codes", name: "Byte"), kind: "atom")])
     let (standing, line) = Rule.Application.Lint.standing(of: "rule-codes/byte", in: inventory, stated: "product")
-    #expect(standing == .init(kind: "atom", published: true))
+    #expect(standing == .init(kind: "atom", published: true, namespaces: []))
     #expect(line == nil)
 }
 

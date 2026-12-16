@@ -13,6 +13,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "carrier column bound",
     "clone-less box",
     "standard name",
+    "standard type path",
     "array of literal count",
     "array of utf8 view",
     "sort then extreme",
