@@ -21,6 +21,7 @@ extension Rule.Application {
         case package(Package)
         case reason(Reason)
         case harness(Harness)
+        case expectations(Expectations)
     }
 }
 
@@ -146,7 +147,7 @@ extension Rule.Application.Sweep {
 extension Rule.Application.Sweep {
 
     package static var configuration: Command::Command.Configuration {
-        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason and harness.")
+        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness and expectations.")
     }
 
     package static var schema: Command::Command.Schema.Definition<Self> {
@@ -224,6 +225,12 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.harness
                 )
+                Command::Command.Subcommand.Case(
+                    "expectations",
+                    help: .init(abstract: "Name each test expectation that the commits of a range remove or loosen, and whether each commit's message names it."),
+                    initial: { .init() },
+                    map: Self.expectations
+                )
             }
         }
     }
@@ -277,6 +284,10 @@ extension Rule.Application.Sweep {
         case .harness(var command):
             try await command.run()
             self = .harness(command)
+
+        case .expectations(var command):
+            try await command.run()
+            self = .expectations(command)
         }
     }
 }

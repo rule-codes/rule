@@ -398,7 +398,9 @@ let package = Package(
                 .target(name: "Rule Composition"),
                 .target(name: "Rule"),
                 .target(name: "Rule Counted"),
+                .product(name: "Git", package: "git"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "Path", package: "path"),
             ]
         ),
         .testTarget(
@@ -407,7 +409,9 @@ let package = Package(
                 .target(name: "Rule Composition"),
                 .target(name: "Rule"),
                 .target(name: "Rule Sweep"),
+                .product(name: "Git", package: "git"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "Path", package: "path"),
             ]
         ),
         .target(
