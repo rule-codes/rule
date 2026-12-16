@@ -127,6 +127,8 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "phantom suppression",
     "platform layer import",
     "platform namespace",
+    "platform one system",
+    "platform standard name",
     "pointer advanced by",
     "property named flags",
     "protocol sentinel under generic front door",

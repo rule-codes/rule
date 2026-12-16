@@ -57,6 +57,18 @@ extension Rule.Repository.Standing {
             #expect(Rule.Repository.Standing(rows[3]).namespaces == nil)
         }
 
+        @Test func `a row's layer is the standing's, and the holder of the role kernel is of the layer kernel`() {
+            let row = Rule.Inventory.Row(repository: .init(owner: "rule-codes", name: "iso-9945"), kind: "standard", layer: .standard)
+            #expect(Rule.Repository.Standing(row).layer == .standard)
+            #expect(Rule.Repository.Standing(row).platform)
+            let roles = Rule.Roles(holders: ["kernel": .init(owner: "rule-codes", name: "kernel")])
+            let kernel = Rule.Inventory.Row(repository: .init(owner: "rule-codes", name: "kernel"), kind: "composition")
+            #expect(Rule.Repository.Standing(kernel, roles: roles).layer == .kernel)
+            let standing = Rule.Repository.Standing(row)
+            let environment = standing.environment
+            #expect(Rule.Repository.Standing(environment: { environment[$0] }) == standing)
+        }
+
         @Test func `the runner reads that a repository is platform code`() {
             let standing = Rule.Repository.Standing(kind: "composition", platform: true)
             let environment = standing.environment

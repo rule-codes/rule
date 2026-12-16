@@ -49,7 +49,8 @@ extension Rule.Inventory {
                     depth: Swift.Int(row["depth"]).flatMap(Swift.UInt.init(exactly:)).map(Cardinal.init),
                     vendor: Swift.String(row["vendor"] as JSON?),
                     clash: Swift.String(row["clash"] as JSON?),
-                    platform: Swift.Bool(row["platform"]) ?? false
+                    platform: Swift.Bool(row["platform"]) ?? false,
+                    layer: Swift.String(row["layer"] as JSON?).flatMap(Rule.Repository.Layer.init(rawValue:))
                 )
             )
         }
