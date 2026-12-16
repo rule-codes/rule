@@ -6,16 +6,28 @@ internal final class ConcurrencyStoredLockVisitor: SyntaxVisitor {
         let kind: ConcurrencyLockKind
     }
 
+    let local: Swift::Bool
     var stored: [Stored] = []
     var boxes: [AbsolutePosition] = []
 
+    init(viewMode: SyntaxTreeViewMode, local: Swift::Bool = false) {
+        self.local = local
+        super.init(viewMode: viewMode)
+    }
+
     override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard concurrencyIsKept(node) else { return .visitChildren }
+        guard local || concurrencyIsKept(node) else { return .visitChildren }
         for binding in node.bindings where concurrencyIsStored(binding) {
-            guard let kind = ConcurrencyLockKind(binding: binding) else { continue }
+            guard let kind = ConcurrencyLockKind(binding: binding) ?? unsafeKind(binding) else { continue }
             stored.append(Stored(position: node.positionAfterSkippingLeadingTrivia, kind: kind))
         }
         return .visitChildren
+    }
+
+    private func unsafeKind(_ binding: PatternBindingSyntax) -> ConcurrencyLockKind? {
+        guard local, let call = binding.initializer?.value.as(UnsafeExprSyntax.self)?.expression.as(FunctionCallExprSyntax.self)
+        else { return nil }
+        return ConcurrencyLockKind(call: call)
     }
 
     override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {

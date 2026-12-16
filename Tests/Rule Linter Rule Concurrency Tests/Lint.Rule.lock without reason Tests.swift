@@ -53,15 +53,62 @@ extension `Lint.Rule Tests` {
             #expect(Self.findings("final class C { let gate = DispatchSemaphore(value: 0) }").isEmpty)
         }
 
-        @Test func `a local, a computed property, a parameter, a file lock and a test are not`() {
-            #expect(Self.findings("func f() { let count = Mutex(0) }").isEmpty)
-            #expect(Self.findings("struct S { func f() { let turn = Async.Semaphore(capacity: 1) } }").isEmpty)
+        @Test func `a local lock is a finding`() {
+            #expect(Self.findings("func f() { let count = Mutex(0) }").count == 1)
+            #expect(Self.findings("struct S { func f() { let turn = Async.Semaphore(capacity: 1) } }").count == 1)
+            #expect(Self.findings("struct S { func f() { let lock = NSLock() } }").count == 1)
+            #expect(Self.findings("func f() { let waiting = unsafe Mutex<UnsafeContinuation<Void, Never>?>(nil) }").count == 1)
+        }
+
+        @Test func `a lock in a Test Support target is a finding`() {
+            #expect(Self.findings("final class C { let count = Mutex(0) }", file: "Sources/Consumer Test Support/File.swift").count == 1)
+            #expect(Self.findings("func f() { let count = Mutex(0) }", file: "Sources/Consumer Test Support/File.swift").count == 1)
+        }
+
+        @Test func `a computed property, a parameter, a file lock and a test are not`() {
             #expect(Self.findings("struct S { var lock: Mutex<Int> { fatalError() } }").isEmpty)
             #expect(Self.findings("func f(_ lock: borrowing Mutex<Int>) {}").isEmpty)
             #expect(Self.findings("struct S { let lock: File.Lock }").isEmpty)
             #expect(Self.findings("actor A { var n = 0 }").isEmpty)
             #expect(Self.findings("final class C { let count = Mutex(0) }", file: "Tests/Consumer Tests/File.swift").isEmpty)
-            #expect(Self.findings("final class C { let count = Mutex(0) }", file: "Sources/Consumer Test Support/File.swift").isEmpty)
+            #expect(Self.findings("func f() { let count = Mutex(0) }", file: "Tests/Consumer Tests/File.swift").isEmpty)
+        }
+
+        static func sanctioned(_ source: Swift::String, file: Swift::String = "Sources/Consumer/File.swift") -> Swift::Bool {
+            let tree = Parser.parse(source: source)
+            let suppression = Lint.Suppression.scan(tree: tree, converter: SourceLocationConverter(fileName: "test.swift", tree: tree))
+            let lines = Self.findings(source, file: file).map(\.location.line)
+            return !lines.isEmpty
+                && lines.allSatisfy { suppression.suppresses(line: $0, rule: Self.rule.id, sanctioned: Self.rule.suppression) }
+        }
+
+        @Test func `a local lock with disable next and a reason is sanctioned`() {
+            #expect(
+                Self.sanctioned(
+                    """
+                    func never() {
+                        // swift-linter:disable:next lock without reason
+                        // REASON: the continuation is resumed once, from any thread.
+                        let waiting = unsafe Mutex<UnsafeContinuation<Void, Never>?>(nil)
+                    }
+                    """
+                )
+            )
+        }
+
+        @Test func `a Test Support lock with disable next and a reason is sanctioned`() {
+            #expect(
+                Self.sanctioned(
+                    """
+                    final class Once {
+                        // swift-linter:disable:next lock without reason
+                        // REASON: the fault fires once, from any thread.
+                        let continuation = Mutex(0)
+                    }
+                    """,
+                    file: "Sources/Consumer Test Support/Once.swift"
+                )
+            )
         }
 
         @Test func `disable next with a reason is sanctioned`() {

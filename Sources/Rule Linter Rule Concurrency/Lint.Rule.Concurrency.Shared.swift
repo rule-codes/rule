@@ -6,6 +6,10 @@ internal func concurrencyIsSourceFile(_ path: Swift::String) -> Swift::Bool {
     return !path.split(separator: "/").contains { $0.hasSuffix("Test Support") }
 }
 
+internal func concurrencyIsSourceOrTestSupportFile(_ path: Swift::String) -> Swift::Bool {
+    path.hasPrefix("Sources/") || path.contains("/Sources/")
+}
+
 internal func concurrencyIsTestFile(_ path: Swift::String) -> Swift::Bool {
     path.hasPrefix("Tests/") || path.contains("/Tests/")
         || path.split(separator: "/").contains { $0.hasSuffix("Test Support") }

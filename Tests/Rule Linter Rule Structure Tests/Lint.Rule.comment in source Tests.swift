@@ -409,3 +409,20 @@ extension `Lint.Rule Tests`.`comment in source Tests`.`Edge Case` {
         #expect(`Lint.Rule Tests`.`comment in source Tests`.findings(source).count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`comment in source Tests`.Unit {
+    @Test
+    func `a reason under disable next is admitted on a local lock and in Test Support`() {
+        let local = """
+            func never() {
+                // swift-linter:disable:next lock without reason
+                // REASON: the continuation is resumed once, from any thread.
+                let waiting = Mutex(0)
+            }
+            """
+        #expect(`Lint.Rule Tests`.`comment in source Tests`.findings(local).isEmpty)
+        #expect(
+            `Lint.Rule Tests`.`comment in source Tests`.findings(local, file: "Sources/Fixture Test Support/Once.swift").isEmpty
+        )
+    }
+}

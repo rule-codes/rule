@@ -26,10 +26,22 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
-                id: "lock without reason local and computed",
-                source: "func f() { let count = Mutex(0) }\nstruct S { var lock: Mutex<Int> { fatalError() } }\nactor A { var n = 0 }",
+                id: "lock without reason local",
+                source: "func f() { let count = Mutex(0) }",
                 path: "Sources/Concurrency Consumer/Local.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "lock without reason computed",
+                source: "struct S { var lock: Mutex<Int> { fatalError() } }\nactor A { var n = 0 }",
+                path: "Sources/Concurrency Consumer/Computed.swift",
                 expectation: .clean
+            ),
+            .init(
+                id: "lock without reason in test support",
+                source: "final class Probe { let count = Mutex(0) }",
+                path: "Sources/Concurrency Consumer Test Support/Probe.swift",
+                expectation: .findings(1)
             ),
             .init(
                 id: "lock without reason in tests",
@@ -39,8 +51,8 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard concurrencyIsSourceFile(source.file.name.path) else { return [] }
-            let visitor = ConcurrencyStoredLockVisitor(viewMode: .sourceAccurate)
+            guard concurrencyIsSourceOrTestSupportFile(source.file.name.path) else { return [] }
+            let visitor = ConcurrencyStoredLockVisitor(viewMode: .sourceAccurate, local: true)
             visitor.walk(source.tree)
             return visitor.stored.map { stored in
                 concurrencyRecord(
