@@ -23,6 +23,8 @@ extension `Lint.Rule.Query.In.Loop Tests`.Unit {
         "func f() throws -> [Int] { try sweeps.map { try Result.where { $0.sweep.eq($0.id) }.fetch.count(db) } }",
         "func f() throws { while let id = next() { _ = try connection.fetchAll(statement(id)) { $0 } } }",
         "func f() throws { for row in ended { try Dispatch.revised(row).execute(db) } }",
+        "func f() throws { for record in batch.records { try Version.capture(record).execute(db) } }",
+        "func f() throws { for item in items { try item.insertion.execute(db) } }",
     ])
     func `FOUNDQuery.In.Loop`(source: Swift::String) {
         #expect(`Lint.Rule.Query.In.Loop Tests`.findings(source).count == 1)
@@ -35,6 +37,7 @@ extension `Lint.Rule.Query.In.Loop Tests`.Unit {
         "func f() { for task in tasks { task.execute() } }",
         "func f() throws { for statement in Schema.statements { _ = try connection.execute(statement.query) } }",
         "func f() throws { for batch in Store.batches(records) { try Item.keeping(batch).execute(db) } }",
+        "func f() throws { for kind in Kind.allCases { _ = try Item.of(kind).fetch.count(db) } }",
         "func f(_ ids: [Int]?) throws { _ = try ids.map { try Item.of($0).fetch.all(db) } ?? Item.all.fetch.all(db) }",
     ])
     func `CLEANQuery.In.Loop`(source: Swift::String) {

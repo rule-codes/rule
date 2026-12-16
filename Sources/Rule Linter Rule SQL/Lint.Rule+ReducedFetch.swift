@@ -112,6 +112,7 @@ internal final class ReducedFetchVisitor: SyntaxVisitor {
         let finder = ReferenceFinder(name: name, after: position)
         finder.walk(body)
         var reductions: [Syntax] = []
+        var whole = false
         for reference in finder.references {
             let (top, reducer) = Lint.SQL.Read.carried(ExprSyntax(reference))
             if let reducer {
@@ -121,10 +122,17 @@ internal final class ReducedFetchVisitor: SyntaxVisitor {
             } else if Self.grouped(top) {
                 reductions.append(top)
             } else {
-                return
+                whole = true
             }
         }
-        reductions.forEach(note)
+        for reduction in reductions where !(whole && Self.looks(reduction)) { note(reduction) }
+    }
+
+    private static func looks(_ reduction: Syntax) -> Swift::Bool {
+        guard let token = reduction.as(TokenSyntax.self), ["count", "first", "last", "isEmpty"].contains(token.text),
+            let member = token.parent?.parent?.as(MemberAccessExprSyntax.self)
+        else { return false }
+        return member.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.as(MemberAccessExprSyntax.self) != member
     }
 
     private func note(_ node: Syntax) {

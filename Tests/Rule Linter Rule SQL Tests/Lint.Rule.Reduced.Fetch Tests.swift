@@ -25,6 +25,7 @@ extension `Lint.Rule.Reduced.Fetch Tests`.Unit {
         "func f() throws { let rows = try Item.fetch.all(db); return rows.max { $0.at < $1.at } }",
         "func f() throws { let rows = try Item.fetch.all(db); for row in rows where row.isOpen { print(row) } }",
         "func f() throws { let rows = try Item.fetch.all(db); _ = Dictionary(grouping: rows, by: \\.kind) }",
+        "func f() throws { let rows = try Item.fetch.all(db); let ids = rows.map(\\.id); _ = rows.filter { $0.isOpen } }",
     ])
     func `FOUNDReduced.Fetch`(source: Swift::String) {
         #expect(`Lint.Rule.Reduced.Fetch Tests`.findings(source).count == 1)

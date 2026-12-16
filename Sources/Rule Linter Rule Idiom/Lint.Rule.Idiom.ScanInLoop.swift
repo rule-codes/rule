@@ -194,6 +194,10 @@ internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
                     return member.declName.baseName.text
                 }
                 current = base
+            } else if let call = current.as(FunctionCallExprSyntax.self), call.arguments.isEmpty,
+                call.trailingClosure == nil
+            {
+                current = call.calledExpression
             } else if current.is(FunctionCallExprSyntax.self) || current.is(SubscriptCallExprSyntax.self) {
                 return nil
             } else if let optional = current.as(OptionalChainingExprSyntax.self) {
@@ -213,17 +217,30 @@ internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
     }
 
     private static func outside(_ name: Swift::String, of context: Syntax, at node: Syntax) -> Swift::Bool {
-        var enclosing: Syntax? = context
+        let inside = IdiomDeclaredNames()
+        inside.walk(context)
+        if inside.names.contains(name) { return false }
+        var enclosing = context.parent.flatMap { loop(around: $0) }
         while let each = enclosing {
-            let inside = IdiomDeclaredNames()
-            inside.walk(each)
-            if inside.names.contains(name) { return false }
+            if elements(of: each).contains(name) { return false }
             enclosing = each.parent.flatMap { loop(around: $0) }
         }
         guard let function = function(around: context) else { return true }
         let literals = IdiomLiteralBindings()
         literals.walk(function)
         return !literals.names.contains(name)
+    }
+
+    private static func elements(of loop: Syntax) -> Swift::Set<Swift::String> {
+        let names = IdiomDeclaredNames()
+        if let statement = loop.as(ForStmtSyntax.self) {
+            names.walk(statement.pattern)
+        } else if let closure = loop.as(ClosureExprSyntax.self), let signature = closure.signature {
+            names.walk(signature)
+        }
+        var found = names.names
+        if loop.is(ClosureExprSyntax.self) { found.insert("$0") }
+        return found
     }
 
     private static func function(around node: Syntax) -> Syntax? {

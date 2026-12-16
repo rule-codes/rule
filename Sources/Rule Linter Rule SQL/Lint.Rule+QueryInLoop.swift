@@ -132,7 +132,9 @@ internal final class QueryInLoopVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-        guard !node.sequence.trimmedDescription.lowercased().contains("batch") else { return .visitChildren }
+        guard !Self.batched(node.sequence), !Self.fixed(node.sequence) else {
+            return .visitChildren
+        }
         find(in: Syntax(node.body), listed: Self.names(in: Syntax(node.pattern)))
         return .visitChildren
     }
@@ -160,13 +162,29 @@ internal final class QueryInLoopVisitor: SyntaxVisitor {
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
             Self.iterating.contains(member.declName.baseName.text),
             member.base?.trimmedDescription.hasSuffix("Batch") != true,
-            !Self.defaulted(node)
+            !Self.defaulted(node),
+            !(member.base.map(Self.fixed) ?? false)
         else { return .visitChildren }
         for argument in node.arguments {
             if let closure = argument.expression.as(ClosureExprSyntax.self) { find(in: Syntax(closure)) }
         }
         if let closure = node.trailingClosure { find(in: Syntax(closure)) }
         return .visitChildren
+    }
+
+    static func batched(_ sequence: ExprSyntax) -> Bool {
+        guard let call = sequence.as(FunctionCallExprSyntax.self) else { return false }
+        let name =
+            call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+            ?? call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text ?? ""
+        return name.lowercased().contains("batch")
+    }
+
+    static func fixed(_ sequence: ExprSyntax) -> Bool {
+        if sequence.is(ArrayExprSyntax.self) { return true }
+        guard let member = sequence.as(MemberAccessExprSyntax.self) else { return false }
+        if member.declName.baseName.text == "lazy", let base = member.base { return fixed(base) }
+        return member.declName.baseName.text == "allCases"
     }
 
     static func defaulted(_ call: FunctionCallExprSyntax) -> Bool {
@@ -211,10 +229,11 @@ private final class QueryFinder: SyntaxVisitor {
 
     private func runsListed(_ node: FunctionCallExprSyntax, _ member: MemberAccessExprSyntax) -> Bool {
         guard member.declName.baseName.text == "execute", !listed.isEmpty else { return false }
-        let statement = node.arguments.first?.expression ?? member.base
-        guard let statement else { return false }
+        if let reference = member.base?.as(DeclReferenceExprSyntax.self), listed.contains(reference.baseName.text) {
+            return true
+        }
+        guard let statement = node.arguments.first?.expression else { return false }
         return listed.contains(Self.root(of: ExprSyntax(statement)))
-            || member.base.map { listed.contains(Self.root(of: $0)) } == true
     }
 
     private static func root(of expression: ExprSyntax) -> Swift::String {

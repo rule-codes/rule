@@ -32,6 +32,7 @@ extension `Lint.Rule.Unbounded.Fetch Tests`.Unit {
         "let rows = try Item.where(\\.isOpen).limit(10, offset: 20).order(by: \\.id).fetch.all(db)",
         "let rows = try Item.order(by: \\.id).limit(page.size).fetch.all(db)",
         "let kinds = try Kind.order(by: \\.id).fetch.all(db, maximum: 16)",
+        "let changed = try Item.update { $0.x = 1 }.returning(\\.id).fetch.all(db)",
         "let one = try Item.fetch.one(db)",
         "let count = try Item.fetch.count(db)",
         "let all = items.all",

@@ -27,6 +27,9 @@ extension `Lint.Rule Tests`.`scan in loop Tests`.Unit {
         "func f(_ rows: [Row], _ ids: [Int]) { var i = 0; while i < ids.count { _ = rows.filter { $0.id == ids[i] }; i += 1 } }",
         "struct S { let rows: [Row]; func f(_ ids: [Int]) -> [Int] { ids.filter { id in self.rows.contains { $0.id == id } } } }",
         "func f(_ rows: [Row], _ ids: [Int]) -> [Int?] { ids.map { id in rows.firstIndex(where: { $0.id == id }) } }",
+        "func f(_ rows: [Row], _ ids: [Int]) { for id in ids { _ = rows.sorted().first { $0.id == id } } }",
+        "func f(_ s: S, _ ids: [Int]) { for id in ids { _ = s.all().first { $0.id == id } } }",
+        "func f(_ gs: [G]) { for g in gs { let rows = g.rows; for id in g.ids { _ = rows.first { $0.id == id } } } }",
     ])
     func `a search over a collection declared outside the loop is found`(source: String) {
         #expect(`Lint.Rule Tests`.`scan in loop Tests`.findings(in: source).count == 1)
@@ -42,7 +45,6 @@ extension `Lint.Rule Tests`.`scan in loop Tests`.Unit {
         "func f(_ groups: [[Row]]) -> [[Row]] { groups.map { $0.filter { $0.isOpen } } }",
         "func f(_ es: [E], _ q: String?) -> [E] { es.filter { e in q.map { q in e.tags.contains { $0 == q } } ?? true } }",
         "func f(_ cs: [C], _ ids: [Int]) { for i in ids { _ = cs[i].calls.contains { $0 == i } } }",
-        "func f(_ s: S, _ ids: [Int]) { for id in ids { _ = s.all().first { $0.id == id } } }",
         "func f(_ rows: [Row]) { for kind in [Kind.a, .b] { _ = rows.filter { $0.kind == kind } } }",
         "func f(_ rows: [Row]) { for kind in Kind.allCases { _ = rows.filter { $0.kind == kind } } }",
         "func f(_ rows: [Row]) -> [Row?] { [\"a\", \"b\"].lazy.map { n in rows.first { $0.name == n } } }",

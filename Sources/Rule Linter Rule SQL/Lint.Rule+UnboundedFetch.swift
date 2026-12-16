@@ -89,6 +89,7 @@ internal final class UnboundedFetchVisitor: SyntaxVisitor {
             let fetch = all.base?.as(MemberAccessExprSyntax.self),
             fetch.declName.baseName.text == "fetch",
             !Self.limited(fetch.base),
+            !Lint.SQL.Read.writes(fetch.base),
             !node.arguments.contains(where: { $0.label?.text == "maximum" })
         {
             names.append(all.declName.baseName)
