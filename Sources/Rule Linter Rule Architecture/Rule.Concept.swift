@@ -48,12 +48,12 @@ extension Rule.Concept {
         "ref": "Git.Ref.Name",
         "branch": "Git.Ref.Name",
         "product": "Package.Product.Name",
-        "exitstatus": "Process.Status",
-        "exitcode": "Process.Status",
     ]
 
     package static let numbers: [Swift::String: Swift::String] = [
-        "port": "RFC_3986.URI.Port"
+        "port": "RFC_3986.URI.Port",
+        "exitstatus": "Process.Status",
+        "exitcode": "Process.Status",
     ]
 
     package static func owner(of name: Swift::String, in concepts: [Swift::String: Swift::String] = values) -> Swift::String? {

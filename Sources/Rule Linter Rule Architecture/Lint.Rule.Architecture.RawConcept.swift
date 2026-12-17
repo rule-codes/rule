@@ -42,9 +42,9 @@ extension Lint.Rule {
             ),
             .init(
                 id: "raw concept a port as a number",
-                source: "public func connect(port: Int) {}\npublic func listen(localPort: UInt16?) {}",
+                source: "public func connect(port: Int) {}\npublic func listen(localPort: UInt16?) {}\nfunc ended(exitStatus: Int32) {}",
                 path: "Sources/Ledger/Connect.swift",
-                expectation: .findings(2)
+                expectation: .findings(3)
             ),
             .init(
                 id: "raw concept a number that isn't a port",
@@ -172,7 +172,7 @@ private final class RawConceptVisitor: SyntaxVisitor {
 
     private static func isNumber(_ type: TypeSyntax) -> Swift::Bool {
         if let optional = type.as(OptionalTypeSyntax.self) { return isNumber(optional.wrappedType) }
-        return ["Int", "Swift.Int", "Swift::Int", "UInt16", "Swift.UInt16", "Swift::UInt16"].contains(type.trimmedDescription)
+        return ["Int", "Swift.Int", "Swift::Int", "Int32", "Swift.Int32", "Swift::Int32", "UInt16", "Swift.UInt16", "Swift::UInt16"].contains(type.trimmedDescription)
     }
 
     private static func isRaw(_ type: TypeSyntax) -> Swift::Bool {
