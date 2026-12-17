@@ -74,10 +74,11 @@ extension Rule.Application.Sweep.Part.Run {
             ["test", "--skip-build"] + tool.configurationArguments + ["--list-tests"],
             in: composed,
             log: "\(logs)/list.txt",
-            timeout: .seconds(command.listing)
+            timeout: .seconds(command.listing),
+            silence: .seconds(command.silence)
         )
         if case .signaled = listing.status {
-            notrun("listing the tests did not end within \(command.listing) s")
+            notrun(Self.silent(listing.text) ? "listing the tests wrote no output for \(command.silence) s" : "listing the tests did not end within \(command.listing) s")
             return
         }
         let listed = listing.text.split(separator: "\n").map(Swift.String.init)
@@ -125,7 +126,8 @@ extension Rule.Application.Sweep.Part.Run {
                 ["test", "--skip-build"] + tool.configurationArguments + ["--filter", "^(\(filter))\\.", "--xunit-output", xunit],
                 in: composed,
                 log: "\(logs)/test-chunk-\(number).log",
-                timeout: .seconds(limit)
+                timeout: .seconds(limit),
+                silence: .seconds(command.silence)
             )
             let names = chunk.map(\.name)
             ran.formUnion(names)
@@ -149,7 +151,14 @@ extension Rule.Application.Sweep.Part.Run {
                 signs.contains { line.contains($0) }
             }
             var timedOut = false
-            if case .signaled = run.status {
+            if case .signaled = run.status, Self.silent(run.text) {
+                timedOut = true
+                let test = Self.started(in: run.text)
+                failures.append("the chunk's run wrote no output for \(command.silence) s")
+                if let test, let name = Self.owner(of: test, among: chunk, listed: listed) {
+                    say(name, "red", "a test hangs: no output for \(command.silence) s after \(test) started")
+                }
+            } else if case .signaled = run.status {
                 timedOut = true
                 failures.append("the chunk's run did not end within \(limit) s")
             }
@@ -191,7 +200,8 @@ extension Rule.Application.Sweep.Part.Run {
             ["test", "--skip-build"] + tool.configurationArguments + ["--filter", "^(\(modules.joined(separator: "|")))\\."],
             in: composed,
             log: "\(logs)/test-\(name).log",
-            timeout: .seconds(command.alone)
+            timeout: .seconds(command.alone),
+            silence: .seconds(command.silence)
         )
         let count = Rule::Rule.Composition.Log.tests(in: run.text) ?? 0
         let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
@@ -199,6 +209,10 @@ extension Rule.Application.Sweep.Part.Run {
         switch run.status {
         case .exited(code: 0) where !Rule::Rule.Composition.Log.failed(in: run.text):
             say(name, "green", "its tests pass", tests: count, seconds: seconds)
+
+        case .signaled where Self.silent(run.text):
+            let test = Self.started(in: run.text).map { "after \($0) started" } ?? "and no test had started"
+            say(name, "red", "a test hangs: no output for \(command.silence) s \(test)", tests: count, seconds: seconds)
 
         case .signaled:
             say(name, "red", "a test fails: its tests did not end within \(command.alone) s", tests: count, seconds: seconds)
@@ -210,6 +224,39 @@ extension Rule.Application.Sweep.Part.Run {
                 ?? "swift test ended with \(run.status): \(last)"
             say(name, "red", "a test fails: \(first)", tests: count, seconds: seconds)
         }
+    }
+
+    static func silent(_ text: Swift.String) -> Swift.Bool {
+        text.contains(Rule.Application.Compose.silent)
+    }
+
+    static func started(in text: Swift.String) -> Swift.String? {
+        for line in Rule::Rule.Composition.Log.plain(text).split(separator: "\n").reversed() {
+            if let open = line.firstRange(of: "Test Case '"), let close = line.firstRange(of: "' started") {
+                guard open.upperBound <= close.lowerBound else { continue }
+                return Swift.String(line[open.upperBound..<close.lowerBound])
+            }
+            if let open = line.firstRange(of: "Test "), let close = line.firstRange(of: " started."), !line.contains("Suite ") {
+                guard open.upperBound <= close.lowerBound else { continue }
+                return Swift.String(line[open.upperBound..<close.lowerBound])
+            }
+        }
+        return nil
+    }
+
+    static func owner(of test: Swift.String, among chunk: [(name: Swift.String, modules: [Swift.String])], listed: [Swift.String]) -> Swift.String? {
+        var name = test
+        if name.hasPrefix("-[") && name.hasSuffix("]") {
+            name = Swift.String(name.dropFirst(2).dropLast()).replacing(" ", with: ".")
+        }
+        let parts = name.split(separator: ".").suffix(2)
+        let key = parts.count == 2 && !name.hasSuffix(")") ? parts.joined(separator: "/") : "/\(name)"
+        var owners: Swift.Set<Swift.String> = []
+        for line in listed where line.hasSuffix(key) || line.hasSuffix(".\(key)") {
+            let module = line.prefix { $0 != "." }
+            for entry in chunk where entry.modules.contains(Swift.String(module)) { owners.insert(entry.name) }
+        }
+        return owners.count == 1 ? owners.first : nil
     }
 
     static func c99(_ name: Swift.String) -> Swift.String {

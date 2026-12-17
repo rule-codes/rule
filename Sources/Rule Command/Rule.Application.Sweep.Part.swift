@@ -23,6 +23,7 @@ extension Rule.Application.Sweep {
         package var alone: Swift.Int
         package var chunk: Swift.Int
         internal var chunkTimeout: Swift.Int
+        package var silence: Swift.Int
         package var image: Swift.String
 
         package init(
@@ -40,6 +41,7 @@ extension Rule.Application.Sweep {
             alone: Swift.Int = 1800,
             chunk: Swift.Int = 25,
             chunkTimeout: Swift.Int = 2400,
+            silence: Swift.Int = 900,
             image: Swift.String = ""
         ) {
             self.part = part
@@ -56,6 +58,7 @@ extension Rule.Application.Sweep {
             self.alone = alone
             self.chunk = chunk
             self.chunkTimeout = chunkTimeout
+            self.silence = silence
             self.image = image
         }
     }
@@ -78,7 +81,9 @@ extension Rule.Application.Sweep.Part {
                 part, platform, tests and test_seconds; <work>/timing.json; and copies of both named for the part, with \
                 <work>/toolchain-<part>.json, the swift --version line and --image. States: green, red, excepted, \
                 offplatform (this platform is not one of the repository's), notbuilt (a repository it depends on does not compile) and notrun (the part ended first). The part \
-                ends at --deadline seconds after its start. The exit status is 0 when the results are written, 2 \
+                ends at --deadline seconds after its start. A build, listing or test run that writes no output for \
+                --silence seconds is stopped; a repository whose tests hang this way is red, and its detail names \
+                the last test that started. The exit status is 0 when the results are written, 2 \
                 when the work directory could not be read.
                 """
         )
@@ -109,6 +114,12 @@ extension Rule.Application.Sweep.Part {
             Command::Command.Option(\.alone, name: .long(.literal("test-timeout")), placeholder: "seconds", help: .init(abstract: "The seconds one repository's tests may take alone (default: 1800)."))
             Command::Command.Option(\.chunk, name: .long(.literal("chunk")), placeholder: "count", help: .init(abstract: "The repositories of one test run (default: 25)."))
             Command::Command.Option(\.chunkTimeout, name: .long(.literal("chunk-timeout")), placeholder: "seconds", help: .init(abstract: "The seconds one test run may take (default: 2400)."))
+            Command::Command.Option(
+                \.silence,
+                name: .long(.literal("silence")),
+                placeholder: "seconds",
+                help: .init(abstract: "Stop a build or test that writes no output for this many seconds (default: 900).")
+            )
             Command::Command.Option(\.image, name: .long(.literal("image")), placeholder: "name", help: .init(abstract: "The image or machine the part runs on, for its toolchain line."))
             Command::Command.Positional<Self, Swift.String>(\.part, name: "part", placeholder: "part", help: .init(abstract: "The id of the part, as plan.json names it."))
         }

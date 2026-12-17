@@ -691,14 +691,22 @@ extension Rule.Application.Compose {
         _ arguments: [Swift.String],
         in directory: File.Directory,
         log: Swift.String,
-        timeout: Swift.Duration? = nil
+        timeout: Swift.Duration? = nil,
+        silence: Swift.Duration? = nil
     ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
         #if os(Windows)
             let prefix = [Package.Manager.launcher, "/c", "swift"]
         #else
             let prefix = [Package.Manager.launcher, "swift"]
         #endif
-        return try await run(prefix + arguments, shown: "swift \(arguments.joined(separator: " "))", in: directory, log: log, timeout: timeout)
+        return try await run(
+            prefix + arguments,
+            shown: "swift \(arguments.joined(separator: " "))",
+            in: directory,
+            log: log,
+            timeout: timeout,
+            silence: silence
+        )
     }
 
     func run(
@@ -706,7 +714,9 @@ extension Rule.Application.Compose {
         shown: Swift.String,
         in directory: File.Directory,
         log: Swift.String,
-        timeout: Swift.Duration? = nil
+        timeout: Swift.Duration? = nil,
+        silence: Swift.Duration? = nil,
+        watching: Swift.String = ""
     ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
         let path = directory.path
         let command = "$ \(shown)\n"
@@ -734,14 +744,19 @@ extension Rule.Application.Compose {
             return (output.status, text)
         #else
             try Self.write(command, at: log)
+            let total = timeout.map { "\($0.components.seconds)" } ?? "0"
+            let arguments =
+                silence.map { ["-c", Self.watchdog, log, "\($0.components.seconds)", total, watching] + program }
+                ?? ["-c", "exec \"$@\" >> \"$0\" 2>&1", log] + program
+            let limit = silence == nil ? timeout : timeout.map { $0 + .seconds(60) }
             let status = try await Self.blocking { () throws(Rule::Rule.Error) -> Process.Status in
                 do throws(Process.Error) {
                     return try Process.Spawn.run(
                         .init(
                             executable: "/bin/sh",
-                            arguments: ["-c", "exec \"$@\" >> \"$0\" 2>&1", log] + program,
+                            arguments: arguments,
                             directory: path,
-                            timeout: timeout
+                            timeout: limit
                         )
                     ).status
                 } catch {
@@ -754,6 +769,30 @@ extension Rule.Application.Compose {
             return (status, text)
         #endif
     }
+
+    static let silent = "rule: no output for "
+
+    static let watchdog = """
+        s=$1; t=$2; w=$3; shift 3
+        if command -v setsid > /dev/null; then setsid "$@" >> "$0" 2>&1 & else set -m; "$@" >> "$0" 2>&1 & fi
+        p=$!
+        trap 'kill -KILL -"$p" 2>/dev/null; exit 143' TERM INT HUP
+        seen=$(ls -lR "$0" ${w:+"$w"} 2>/dev/null | cksum); quiet=0; all=0; tick=0
+        while kill -0 "$p" 2>/dev/null; do
+          sleep 1; all=$((all + 1)); tick=$((tick + 1))
+          if [ "$t" -gt 0 ] && [ "$all" -ge "$t" ]; then kill -KILL -"$p" 2>/dev/null; kill -KILL $$; fi
+          [ "$tick" -lt 2 ] && continue
+          tick=0
+          now=$(ls -lR "$0" ${w:+"$w"} 2>/dev/null | cksum)
+          if [ "$now" = "$seen" ]; then quiet=$((quiet + 2)); else seen=$now; quiet=0; fi
+          if [ "$quiet" -ge "$s" ]; then
+            printf '\\n%s%s s\\n' "rule: no output for " "$quiet" >> "$0"
+            kill -TERM -"$p" 2>/dev/null; sleep 5; kill -KILL -"$p" 2>/dev/null
+            kill -KILL $$
+          fi
+        done
+        wait "$p"
+        """
 
     static func sha(of member: Rule::Rule.Composition.Member) -> Swift.String {
         do throws(Git.Client.Error) {

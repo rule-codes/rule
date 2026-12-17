@@ -31,7 +31,9 @@ extension Rule.Application.Sweep.Part.Run {
             shown: "rule codes compose --build (\(plan.members.count - removed.count) repositories)",
             in: File.Directory(try Rule.Application.Compose.path(work)),
             log: log,
-            timeout: .seconds(remaining)
+            timeout: .seconds(remaining),
+            silence: .seconds(command.silence),
+            watching: "\(composed)/logs"
         )
         for line in run.text.split(separator: "\n")
         where ["round", "layer", "built in", "added", "left out"].contains(where: { line.hasPrefix($0) }) || line.contains("repositories build") {
@@ -44,6 +46,10 @@ extension Rule.Application.Sweep.Part.Run {
         } catch {}
         let seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
         let last = run.text.split(separator: "\n").last.map { Swift.String($0.prefix(400)) } ?? ""
+        if case .signaled = run.status, Self.silent(run.text) {
+            notrun("the build wrote no output for \(command.silence) s: \(Self.lastBuildLine(in: "\(composed)/logs") ?? last)")
+            return .init(complete: false, seconds: seconds, rounds: rounds)
+        }
         if case .signaled = run.status {
             notrun("the build did not end before the part's deadline: \(last)")
             return .init(complete: false, seconds: seconds, rounds: rounds)
@@ -79,5 +85,17 @@ extension Rule.Application.Sweep.Part.Run {
         print("build: \(complete ? "yes" : "no") after \(rounds) builds, \(seconds) s")
         if !complete { notrun("the build did not end") }
         return .init(complete: complete, seconds: seconds, rounds: rounds)
+    }
+
+    static func lastBuildLine(in logs: Swift.String) -> Swift.String? {
+        var entries: [Swift.String] = []
+        do { entries = try Rule.Application.Sweep.Graph.entries(of: logs) } catch { return nil }
+        let builds = entries.filter { $0.hasPrefix("build-") && $0.hasSuffix(".log") }
+        let newest = builds.max { (Swift.Int($0.dropFirst(6).dropLast(4)) ?? 0) < (Swift.Int($1.dropFirst(6).dropLast(4)) ?? 0) }
+        guard let newest else { return nil }
+        var text = ""
+        do { text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(logs)/\(newest)")) } catch { return nil }
+        let line = Rule::Rule.Composition.Log.plain(text).split(separator: "\n").last { !$0.allSatisfy(\.isWhitespace) }
+        return line.map { "\(newest): \(Rule.Application.Sweep.Part.shortened(Swift.String($0.prefix(400))))" }
     }
 }
