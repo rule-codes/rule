@@ -19,8 +19,8 @@ extension Rule.Application.Sweep {
             work: Swift.String = "work",
             site: Swift.String = "https://github.com",
             message: Swift.String = "",
-            name: Swift.String = "github-actions[bot]",
-            email: Swift.String = "41898282+github-actions[bot]@users.noreply.github.com"
+            name: Swift.String = "Coen ten Thije Boonkkamp",
+            email: Swift.String = "coen@coenttb.com"
         ) {
             self.work = work
             self.site = site
@@ -57,8 +57,8 @@ extension Rule.Application.Sweep.Push {
                 placeholder: "address",
                 help: .init(abstract: "Where the repositories are, as <site>/<owner>/<name> (default: https://github.com).")
             )
-            Command::Command.Option(\.name, name: .long(.literal("name")), placeholder: "name", help: .init(abstract: "The commit's author (default: github-actions[bot])."))
-            Command::Command.Option(\.email, name: .long(.literal("email")), placeholder: "address", help: .init(abstract: "The commit author's email address (default: that of github-actions[bot])."))
+            Command::Command.Option(\.name, name: .long(.literal("name")), placeholder: "name", help: .init(abstract: "The commit's author (default: Coen ten Thije Boonkkamp)."))
+            Command::Command.Option(\.email, name: .long(.literal("email")), placeholder: "address", help: .init(abstract: "The commit author's email address (default: coen@coenttb.com)."))
             Command::Command.Option(\.message, name: .long(.literal("message")), placeholder: "text", help: .init(abstract: "The commit's message (default: names the tool that made the change)."))
         }
     }
