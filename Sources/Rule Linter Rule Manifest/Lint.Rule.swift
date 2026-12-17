@@ -479,7 +479,7 @@ extension Lint.Rule {
                     + ".target(name: \"Owner Glob\", dependencies: [.product(name: \"Glob\", package: \"swift-glob\", "
                     + "condition: .when(traits: [\"Glob\"]))])])",
                 path: "Package.swift",
-                expectation: .findings(1)
+                expectation: .clean
             ),
             .init(
                 id: "trait conditional product dependency unconditional and platform conditions",
@@ -499,12 +499,37 @@ extension Lint.Rule {
                     + ".target(name: \"Owner Glob\", dependencies: [.target(name: \"Owner\"), "
                     + ".product(name: \"Glob\", package: \"swift-glob\")])])",
                 path: "Package.swift",
+                expectation: .findings(1),
+                files: [
+                    "Sources/Owner/Owner.swift": "public enum Owner {}",
+                    "Sources/Owner Glob/Owner.Glob.swift":
+                        "public import Owner\n#if Pattern\nextension Owner {\n    public struct Glob {}\n}\n#endif",
+                ]
+            ),
+            .init(
+                id: "trait conditional product dependency implied trait source gated",
+                source: "let package = Package(name: \"swift-owner\", products: ["
+                    + ".library(name: \"Owner\", targets: [\"Owner\"]), "
+                    + ".library(name: \"Owner Glob\", targets: [\"Owner Glob\"])], traits: ["
+                    + ".trait(name: \"Full\", enabledTraits: [\"Pattern\"]), .trait(name: \"Pattern\")], targets: ["
+                    + ".target(name: \"Owner\"), "
+                    + ".target(name: \"Owner Glob\", dependencies: [.target(name: \"Owner\"), "
+                    + ".product(name: \"Glob\", package: \"swift-glob\")])])",
+                path: "Package.swift",
                 expectation: .clean,
                 files: [
                     "Sources/Owner/Owner.swift": "public enum Owner {}",
                     "Sources/Owner Glob/Owner.Glob.swift":
                         "public import Owner\n#if Pattern\nextension Owner {\n    public struct Glob {}\n}\n#endif",
                 ]
+            ),
+            .init(
+                id: "trait conditional product dependency implied trait conditioned",
+                source: "let package = Package(name: \"swift-owner\", traits: [.trait(name: \"Full\", "
+                    + "enabledTraits: [\"Glob\"]), .trait(name: \"Glob\")], targets: [.target(name: \"Owner Glob\", "
+                    + "dependencies: [.product(name: \"Glob\", package: \"swift-glob\", condition: .when(traits: [\"Glob\"]))])])",
+                path: "Package.swift",
+                expectation: .findings(1)
             ),
             .init(
                 id: "trait conditional product dependency outside manifest",
@@ -516,26 +541,14 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            Lint.Rule.observation(
-                manifest:
-                    source,
+            let sources = ManifestPackageSources.of(source)
+            return Lint.Rule.observation(
+                manifest: source,
                 severity: severity,
                 identifier: "trait conditional product dependency"
             ) { graph in
-                graph.targets.flatMap { target in
-                    target.edges.filter { edge in
-                        guard case .product = edge.reference else { return false }
-                        return edge.gated
-                    }.map { edge in
-                        (
-                            edge.position,
-                            "[trait conditional product dependency]: while rule-codes/toolchain-issues#1 is open, no "
-                                + "product dependency carries a trait condition. `\(target.name)` takes it under "
-                                + edge.traits.map { "`\($0)`" }.joined(separator: ", ") + "; drop the condition and "
-                                + "gate the target's source with `#if` that trait instead. SwiftPM cannot resolve a "
-                                + "package that the graph reaches with two trait sets when a trait gates a dependency."
-                        )
-                    }
+                manifestTraitConditionalProductDependencyFindings(graph) { target in
+                    manifestTargetSourceGate(target, in: sources, declared: Swift::Set(graph.traits))
                 }
             }
         }
