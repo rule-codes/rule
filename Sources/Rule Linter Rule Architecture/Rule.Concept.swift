@@ -42,6 +42,14 @@ extension Rule.Concept {
         "expires": "RFC_3339.DateTime",
         "currency": "ISO_4217.Code",
         "repository": "GitHub.Repository.Slug",
+        "commit": "Git.Object.ID",
+        "revision": "Git.Object.ID",
+        "sha": "Git.Object.ID",
+        "ref": "Git.Ref.Name",
+        "branch": "Git.Ref.Name",
+        "product": "Package.Product.Name",
+        "exitstatus": "Process.Status",
+        "exitcode": "Process.Status",
     ]
 
     package static let numbers: [Swift::String: Swift::String] = [

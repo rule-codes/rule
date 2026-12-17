@@ -23,10 +23,10 @@ extension Rule.Sweep {
                 for finding in measurement["verdict"]["findings"].array ?? [] {
                     let severity = finding["severity"].isNull ? "warning" : Swift.String(finding["severity"])
                     if severity == "note" { notes[tool, default: 0] += 1 } else { findings[tool, default: 0] += 1 }
-                    let token = Swift.String(finding["rule"]["token"])
-                    let identifier = Swift.String(finding["identifier"])
-                    let name = !token.isEmpty ? token : !identifier.isEmpty ? identifier : "unknown"
-                    rules[.init(tool: tool, rule: name, severity: severity, findings: 0), default: 0] += 1
+                    rules[.init(tool: tool, rule: Self.name(of: finding), severity: severity, findings: 0), default: 0] += 1
+                }
+                for suppression in measurement["suppressions"].array ?? [] {
+                    rules[.init(tool: tool, rule: Self.name(of: suppression), severity: "suppressed", findings: 0), default: 0] += 1
                 }
             }
             let unmeasured = measurements.filter { Swift.String($0["verdict"]["state"]) == "unmeasured" }
@@ -49,11 +49,17 @@ extension Rule.Sweep {
 }
 
 extension Rule.Sweep.Lint {
+    static func name(of finding: JSON) -> Swift.String {
+        let token = Swift.String(finding["rule"]["token"])
+        let identifier = Swift.String(finding["identifier"])
+        return !token.isEmpty ? token : !identifier.isEmpty ? identifier : "unknown"
+    }
+
     package var complete: Swift.Bool { measurements > 0 && unmeasured.isEmpty }
 
     package var counted: [Swift.String: Swift.Int] {
         var counted: [Swift.String: Swift.Int] = [:]
-        for rule in rules where rule.severity != "note" { counted["\(rule.tool) \(rule.rule)", default: 0] += rule.findings }
+        for rule in rules where rule.severity != "note" && rule.severity != "suppressed" { counted["\(rule.tool) \(rule.rule)", default: 0] += rule.findings }
         return counted
     }
 

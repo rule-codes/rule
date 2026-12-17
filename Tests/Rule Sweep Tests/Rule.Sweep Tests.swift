@@ -107,7 +107,7 @@ import Testing
         #expect(Rule.Sweep.Embedded.linking(info: .null) { _ in true }.isEmpty)
     }
 
-    @Test func `the lint counts errors and warnings by tool, notes apart, and rules with their severity`() throws {
+    @Test func `the lint counts errors and warnings by tool, notes apart, rules with their severity, and silenced findings apart`() throws {
         let report = try JSON.parse(
             #"""
             {"measurements": [
@@ -116,7 +116,10 @@ import Testing
                 {"severity": "warning", "rule": {"token": "forwarder"}},
                 {"severity": "note", "rule": {"token": "prose"}},
                 {"identifier": "bare"}
-              ]}},
+              ]}, "suppressions": [
+                {"severity": "warning", "rule": {"token": "raw concept"}},
+                {"severity": "warning", "rule": {"token": "raw concept"}}
+              ]},
               {"engine": "swiftlint", "verdict": {"state": "clean"}},
               {"engine": "swift-format", "verdict": {"state": "unmeasured", "reasons": [{"code": "tool", "detail": "not found"}]}}
             ]}
@@ -126,7 +129,7 @@ import Testing
         #expect(lint.findings.map(\.tool) == ["swift-linter", "swiftlint"])
         #expect(lint.findings.map(\.count) == [3, 0])
         #expect(lint.notes.map(\.count) == [1, 0])
-        #expect(lint.rules.map { "\($0.rule) \($0.severity) \($0.findings)" } == ["bare warning 1", "forwarder warning 2", "prose note 1"])
+        #expect(lint.rules.map { "\($0.rule) \($0.severity) \($0.findings)" } == ["bare warning 1", "forwarder warning 2", "prose note 1", "raw concept suppressed 2"])
         #expect(lint.unmeasured == ["swift-format"])
         #expect(lint.reason == "swift-format: tool not found")
         #expect(!lint.complete)

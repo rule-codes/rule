@@ -60,8 +60,14 @@ extension Lint.Rule {
             ),
             .init(
                 id: "raw concept not public",
-                source: "func read(path: String) {}\npublic struct Entry {\n    let path: String\n}",
+                source: "func read(path: String) {}\npublic struct Entry {\n    let path: String\n    private var commit: String\n}",
                 path: "Sources/Ledger/Read.swift",
+                expectation: .findings(3)
+            ),
+            .init(
+                id: "raw concept local",
+                source: "func read() {\n    let path: String = \"a\"\n    print(path)\n}",
+                path: "Sources/Ledger/Local.swift",
                 expectation: .clean
             ),
             .init(
@@ -106,17 +112,17 @@ private final class RawConceptVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.signature.parameterClause, modifiers: node.modifiers)
+        check(node.signature.parameterClause)
         return .visitChildren
     }
 
     override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.signature.parameterClause, modifiers: node.modifiers)
+        check(node.signature.parameterClause)
         return .visitChildren
     }
 
     override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard Self.isPublic(node.modifiers) else { return .visitChildren }
+        guard Self.isMember(node) else { return .visitChildren }
         for binding in node.bindings {
             guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
                 let type = binding.typeAnnotation?.type
@@ -126,8 +132,7 @@ private final class RawConceptVisitor: SyntaxVisitor {
         return .visitChildren
     }
 
-    private func check(_ clause: FunctionParameterClauseSyntax, modifiers: DeclModifierListSyntax) {
-        guard Self.isPublic(modifiers) else { return }
+    private func check(_ clause: FunctionParameterClauseSyntax) {
         for parameter in clause.parameters where !Self.isCallSite(parameter) {
             report(Syntax(parameter), name: (parameter.secondName ?? parameter.firstName).text, type: parameter.type)
         }
@@ -150,15 +155,15 @@ private final class RawConceptVisitor: SyntaxVisitor {
                 ),
                 severity: severity,
                 identifier: "raw concept",
-                message: "[raw concept]: `\(name)` is a raw value in a public signature, and \(owner) owns what it holds. "
+                message: "[raw concept]: `\(name)` is a raw value in a signature or a stored property, and \(owner) owns what it holds. "
                     + "Fix: take \(owner), converting at the leaf. If it is something else, as a URL's path is, or a path "
                     + "inside a repository, which is written with / on every platform, suppress this with a reason."
             )
         )
     }
 
-    private static func isPublic(_ modifiers: DeclModifierListSyntax) -> Swift::Bool {
-        modifiers.contains { $0.name.text == "public" || $0.name.text == "open" }
+    private static func isMember(_ node: VariableDeclSyntax) -> Swift::Bool {
+        node.parent?.is(MemberBlockItemSyntax.self) == true
     }
 
     private static func isCallSite(_ parameter: FunctionParameterSyntax) -> Swift::Bool {
