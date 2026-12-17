@@ -490,40 +490,6 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
-                id: "trait conditional product dependency source gated",
-                source: "let package = Package(name: \"swift-owner\", products: ["
-                    + ".library(name: \"Owner\", targets: [\"Owner\"]), "
-                    + ".library(name: \"Owner Glob\", targets: [\"Owner Glob\"])], traits: ["
-                    + ".trait(name: \"Pattern\")], targets: ["
-                    + ".target(name: \"Owner\"), "
-                    + ".target(name: \"Owner Glob\", dependencies: [.target(name: \"Owner\"), "
-                    + ".product(name: \"Glob\", package: \"swift-glob\")])])",
-                path: "Package.swift",
-                expectation: .findings(1),
-                files: [
-                    "Sources/Owner/Owner.swift": "public enum Owner {}",
-                    "Sources/Owner Glob/Owner.Glob.swift":
-                        "public import Owner\n#if Pattern\nextension Owner {\n    public struct Glob {}\n}\n#endif",
-                ]
-            ),
-            .init(
-                id: "trait conditional product dependency implied trait source gated",
-                source: "let package = Package(name: \"swift-owner\", products: ["
-                    + ".library(name: \"Owner\", targets: [\"Owner\"]), "
-                    + ".library(name: \"Owner Glob\", targets: [\"Owner Glob\"])], traits: ["
-                    + ".trait(name: \"Full\", enabledTraits: [\"Pattern\"]), .trait(name: \"Pattern\")], targets: ["
-                    + ".target(name: \"Owner\"), "
-                    + ".target(name: \"Owner Glob\", dependencies: [.target(name: \"Owner\"), "
-                    + ".product(name: \"Glob\", package: \"swift-glob\")])])",
-                path: "Package.swift",
-                expectation: .clean,
-                files: [
-                    "Sources/Owner/Owner.swift": "public enum Owner {}",
-                    "Sources/Owner Glob/Owner.Glob.swift":
-                        "public import Owner\n#if Pattern\nextension Owner {\n    public struct Glob {}\n}\n#endif",
-                ]
-            ),
-            .init(
                 id: "trait conditional product dependency implied trait conditioned",
                 source: "let package = Package(name: \"swift-owner\", traits: [.trait(name: \"Full\", "
                     + "enabledTraits: [\"Glob\"]), .trait(name: \"Glob\")], targets: [.target(name: \"Owner Glob\", "

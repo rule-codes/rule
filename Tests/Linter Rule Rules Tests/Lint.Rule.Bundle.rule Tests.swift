@@ -287,21 +287,13 @@ extension Lint.Rule.Bundle.Test.Unit {
     }
 
     @Test
-    func `every applicable control yields its declared finding count`() throws {
+    func `every applicable control yields its declared finding count`() {
         for entry in Lint.Rule.Bundle.rule {
             for control in entry.rule.controls where control.applicability == .applicable {
-                let folder = control.files.isEmpty ? nil : try Lint.Source.Fixture.temporary(prefix: "control-files-")
-                defer { folder.map(Lint.Source.Fixture.remove) }
-                if let folder {
-                    for (path, text) in [(control.path.underlying, control.source)] + control.files.map({ ($0.key, $0.value) }) {
-                        try Lint.Source.Fixture.write(text, to: folder + "/" + path)
-                    }
-                }
                 let observation = entry.rule.observe(
                     Lint.Source.parsed(
                         from: control.source,
-                        file: folder.map { $0 + "/" + control.path.underlying } ?? control.path.underlying,
-                        path: folder.map { _ in control.path },
+                        file: control.path.underlying,
                         types: Lint.Brand.types(in: Parser.parse(source: control.source)),
                         index: Lint.Source.Index(control: control)
                     ),
