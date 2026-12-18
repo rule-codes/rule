@@ -642,8 +642,6 @@ internal let structureEmptySourceFileMessage: Swift::String =
     "[empty source file]: a Swift file holds code. A file with nothing but white space is deleted "
     + "(`rule codes lint --fix` does, unless it is the only source of its target or the manifest names it)."
 
-// swift-linter:disable:next raw concept
-// REASON: package-relative paths as the index keys them, compared by component; the manifest is read where the linter read the file.
 internal func structureEmptySourceFileDeletable(_ source: borrowing Lint.Source.Parsed) -> Swift::Bool {
     let own = source.path.underlying
     let parts = own.split(separator: "/")

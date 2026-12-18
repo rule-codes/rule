@@ -15,8 +15,6 @@ extension Rule.Application {
         package var check: Swift.Bool
         package var count: Swift.Bool
         package var json: Swift.Bool
-        // swift-linter:disable:next raw concept
-        // REASON: a folder the person names on the command line, as they typed it.
         package var path: Swift.String
 
         package init(

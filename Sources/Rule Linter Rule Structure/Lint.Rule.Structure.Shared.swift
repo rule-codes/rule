@@ -161,8 +161,6 @@ internal func structurePathNamesFile(_ dotted: Swift::String) -> Swift::Bool {
     return !name.isEmpty && !name.contains(where: \.isWhitespace)
 }
 
-// swift-linter:disable:next raw concept
-// REASON: package-relative paths as the index keys them, compared whole and by component; Path adds a parse that can fail and its own separator.
 internal func structurePathIsFree(
     _ target: Swift::String,
     besides own: Swift::String,

@@ -46,8 +46,6 @@ internal func structureExtensionFileNamingRepair(
     }
 }
 
-// swift-linter:disable:next raw concept
-// REASON: package-relative paths as the index keys them, compared whole and by component; Path adds a parse that can fail and its own separator.
 internal func structureSiblingFile(
     named basename: Swift::String,
     of source: borrowing Lint.Source.Parsed
@@ -64,8 +62,6 @@ internal func structureSiblingFile(
     return homes.count == 1 ? homes[0] : nil
 }
 
-// swift-linter:disable:next raw concept
-// REASON: a package-relative path as the index keys it, joined to the root the linter read the file under; Path adds a parse that can fail and its own separator.
 internal func structureMerged(
     _ source: borrowing Lint.Source.Parsed,
     into home: Swift::String

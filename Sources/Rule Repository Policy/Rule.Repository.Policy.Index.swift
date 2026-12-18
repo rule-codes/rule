@@ -5,8 +5,6 @@ extension Rule.Repository.Policy {
 }
 
 extension Rule.Repository.Policy.Index {
-    // swift-linter:disable:next raw concept
-    // REASON: tracked entries as the git index lists them; git admits names with control characters, which File.Path refuses, and such a file must still be reported.
     public static func findings(
         in tracked: [Swift.String],
         repository: Rule::Rule.Repository.Slug,
