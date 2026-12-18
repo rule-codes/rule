@@ -221,9 +221,10 @@ extension Rule.Source.Policy {
             let application = try #require(applications.first?.dictionary)
             #expect(try Swift.String(json: #require(application["rule"])) == "compound identifier")
             let targets = try [JSON](json: #require(application["excludedTargets"]))
+            let identities = try targets.map { try Swift.String(json: #require($0.dictionary?["identity"])) }
+            #expect(identities == ["ASCII", "CSS", "CSS HTML Rendering", "HTML Attributes Rendering"])
             let target = try #require(targets.first?.dictionary)
-            #expect(try Swift.String(json: #require(target["identity"])) == "CSS")
-            #expect(try Swift.String(json: #require(target["sourceRoot"])) == "Sources/CSS/")
+            #expect(try Swift.String(json: #require(target["sourceRoot"])) == "Sources/ASCII/")
         }
 
         @Test

@@ -48,8 +48,7 @@ extension Lint.Feature.Computed {
         return false
     }
 
-    // swift-linter:disable:next lock without reason
-    // REASON: guards a per-root computed-names cache shared by synchronous lint rule checks running in parallel.
+    // SAFETY: guards a per-root computed-names cache shared by synchronous lint rule checks running in parallel.
     static let cache = Mutex<[Swift::String: Swift::Set<Swift::String>]>([:])
 
     static func cached(root: Swift::String) -> Swift::Set<Swift::String> {

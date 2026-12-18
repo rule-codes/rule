@@ -750,8 +750,7 @@ internal func packageTargetImportEdgeUnreadLine(root: Swift::String, unread: [Sw
         + "(no sibling checkout, no .build/checkouts); imports of this package are not checked\n"
 }
 
-// swift-linter:disable:next lock without reason
-// REASON: guards the roots whose unread dependencies the run said already, shared by lint checks running in parallel.
+// SAFETY: guards the roots whose unread dependencies the run said already, shared by lint checks running in parallel.
 private let packageTargetImportEdgeSaid = Mutex<Swift::Set<Swift::String>>([])
 
 internal func packageTargetImportEdgeSayUnread(root: Swift::String, unread: [Swift::String]) {

@@ -38,6 +38,18 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "untyped throws test target helper",
+                source: "func withDatabase(_ body: (Database) throws -> Void) throws {}",
+                path: "Tests/Throws Consumer Tests/Support.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "untyped throws test support target",
+                source: "public func withDatabase(_ body: (Database) throws -> Void) throws {}",
+                path: "Sources/Throws Consumer Test Support/Support.swift",
+                expectation: .findings(2)
+            ),
+            .init(
                 id: "untyped throws encodable witness",
                 source: "extension Value: Encodable { "
                     + "func encode(to encoder: any Encoder) throws {} }",
@@ -46,6 +58,8 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
+            let path = source.file.name.path
+            guard !(path.hasPrefix("Tests/") || path.contains("/Tests/")) else { return [] }
             let visitor = ThrowsUntypedVisitor(
                 source: source.file,
                 severity: severity,
@@ -63,8 +77,8 @@ internal let throwsUntypedMessage: Swift::String =
     + "`throws(SpecificError)` so callers know which errors are possible at compile "
     + "time and the error path stays exhaustive. Untyped throws boxes the error as "
     + "`any Error`, which the rule.codes convention forbids. `@Test` and "
-    + "`@Suite`-member declarations are exempt (#16 Option C ledger, Entry III.c "
-    + "— a test rethrows to the runner and has no API surface). `throws(any Error)` "
+    + "`@Suite`-member declarations and every file of a test target (under `Tests/`) are exempt "
+    + "(#16 Option C ledger, Entry III.c — a test rethrows to the runner and has no API surface). `throws(any Error)` "
     + "is the same thing spelled out, and is reported the same way."
 
 @usableFromInline

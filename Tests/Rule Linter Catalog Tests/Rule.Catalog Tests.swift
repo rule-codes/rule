@@ -105,7 +105,7 @@ extension Rule.Catalog.Test.Integration {
         #expect(!manifest.contains("variable named impl"))
         let test = catalog.entries(for: .test).map(\.id.underlying)
         #expect(test.contains("test file suffix"))
-        #expect(test.contains("untyped throws"))
+        #expect(!test.contains("untyped throws"))
         #expect(!test.contains("fatal error outside tests"))
         #expect(!test.contains("path dependency"))
     }

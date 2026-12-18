@@ -26,6 +26,12 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "unchecked sendable without reason stated",
+                source: "// SAFETY: the lock owns every mutable field.\n@frozen\nfinal class Box: @unchecked Sendable { var x = 0 }",
+                path: "Sources/Concurrency Consumer/Box.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "unchecked sendable without reason in tests",
                 source: "final class Box: @unchecked Sendable { var x = 0 }",
                 path: "Tests/Concurrency Consumer Tests/Box.swift",
@@ -36,8 +42,11 @@ extension Lint.Rule {
             guard concurrencyIsSourceFile(source.file.name.path) else { return [] }
             let visitor = ConcurrencyUncheckedSendableVisitor(viewMode: .sourceAccurate)
             visitor.walk(source.tree)
-            return visitor.conformances.map { conformance in
-                concurrencyRecord(
+            let lines = concurrencyLines(source.tree)
+            return visitor.conformances.compactMap { conformance in
+                let line = source.converter.location(for: conformance.position).line
+                guard !concurrencyStatesSafety(above: line, in: lines) else { return nil }
+                return concurrencyRecord(
                     conformance.position,
                     in: source,
                     severity: severity,
@@ -52,14 +61,14 @@ extension Lint.Rule {
 
 internal let concurrencyUncheckedSendableWithoutReasonMessage: Swift::String =
     "[unchecked sendable without reason]: first remove `@unchecked` and see whether it compiles. If it does not, "
-    + "state why the conformance is sound: `// swift-linter:disable:next unchecked sendable without reason` with a "
-    + "`// REASON:` naming the invariant (a lock that owns every mutable field, immutability after init, a "
-    + "single-thread platform, an atomic hand-off)."
+    + "state why the conformance is sound in a `// SAFETY:` comment directly above the declaration, naming the "
+    + "invariant (a lock that owns every mutable field, immutability after init, a single-thread platform, an "
+    + "atomic hand-off)."
 
 internal let concurrencyUncheckedSendableImmutableMessage: Swift::String =
     "[unchecked sendable without reason]: every stored property of this type is a `let`, so it likely compiles as "
-    + "plain `Sendable`: remove `@unchecked`. If it does not compile, state why the conformance is sound: "
-    + "`// swift-linter:disable:next unchecked sendable without reason` with a `// REASON:` naming the invariant."
+    + "plain `Sendable`: remove `@unchecked`. If it does not compile, state why the conformance is sound in a "
+    + "`// SAFETY:` comment directly above the declaration, naming the invariant."
 
 internal final class ConcurrencyUncheckedSendableVisitor: SyntaxVisitor {
     struct Conformance {

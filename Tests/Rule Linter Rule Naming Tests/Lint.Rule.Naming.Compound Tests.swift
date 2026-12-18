@@ -1246,3 +1246,25 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
         #expect(findings.count == 2)
     }
 }
+
+extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
+    @Test
+    func `a name that spells a string literal of its own body is not flagged`() {
+        let source = """
+            extension View { public func preserveAspectRatio(_ value: Fit?) -> Self { attribute("preserveAspectRatio", value) } }
+            extension Expression { public func extractVersion() -> Expression { Expression("uuid_extract_version(\\(self))") } }
+            extension Selector { public static let nthLastChild = Selector(":nth-last-child(") }
+            extension View { public func xlinkHref(_ value: String?) -> Self { attribute("xlink:href", value) } }
+            """
+        #expect(`Lint.Rule Tests`.`compound identifier Tests`.findings(in: source).isEmpty)
+    }
+
+    @Test
+    func `a literal with other words or in prose does not exempt the name`() {
+        let source = """
+            public func openWrite() { log("open write failed") }
+            public func walkFiles() { log("walk") }
+            """
+        #expect(`Lint.Rule Tests`.`compound identifier Tests`.findings(in: source).count == 2)
+    }
+}

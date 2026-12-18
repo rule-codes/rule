@@ -132,3 +132,21 @@ extension `Lint.Rule Tests` {
         }
     }
 }
+
+extension `Lint.Rule Tests`.`lock without reason Tests` {
+    @Test func `a lock with a SAFETY comment directly above is not a finding`() {
+        #expect(Self.findings("final class C {\n    // SAFETY: guards the count only.\n    let count = Mutex(0)\n}").isEmpty)
+        #expect(
+            Self.findings(
+                "final class C {\n    // SAFETY: one call at a time across an await.\n    // It is held for the write.\n    @usableFromInline\n    let turn = Async.Semaphore(capacity: 1)\n}"
+            )
+            .isEmpty
+        )
+    }
+
+    @Test func `a lock whose comment is not a SAFETY comment or is detached is a finding`() {
+        #expect(Self.findings("final class C {\n    // guards the count only.\n    let count = Mutex(0)\n}").count == 1)
+        #expect(Self.findings("final class C {\n    // SAFETY: guards the count only.\n\n    let count = Mutex(0)\n}").count == 1)
+        #expect(Self.findings("// SAFETY: guards a.\nlet a = Mutex(0)\nlet b = Mutex(1)").count == 1)
+    }
+}

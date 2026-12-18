@@ -108,3 +108,19 @@ internal func concurrencyAssignment(
 internal func concurrencyIsCompoundAssignment(_ text: Swift::String) -> Swift::Bool {
     text.hasSuffix("=") && !["==", "!=", "<=", ">=", "===", "!=="].contains(text)
 }
+
+internal func concurrencyLines(_ tree: SourceFileSyntax) -> [Swift::Substring] {
+    let text = tree.description
+    return text.split(separator: "\n", omittingEmptySubsequences: false)
+}
+
+internal func concurrencyStatesSafety(above line: Swift::Int, in lines: [Swift::Substring]) -> Swift::Bool {
+    var cursor = line - 2
+    while cursor >= 0, cursor < lines.count {
+        let trimmed = lines[cursor].drop { $0 == " " || $0 == "\t" }
+        if trimmed.hasPrefix("// SAFETY:") { return true }
+        guard trimmed.hasPrefix("//") || trimmed.hasPrefix("@") else { return false }
+        cursor -= 1
+    }
+    return false
+}

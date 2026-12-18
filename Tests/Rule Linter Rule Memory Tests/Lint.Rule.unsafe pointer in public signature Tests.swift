@@ -72,3 +72,28 @@ extension `Lint.Rule Tests`.`unsafe pointer in public signature Tests`.`Edge Cas
         )
     }
 }
+
+extension `Lint.Rule Tests`.`unsafe pointer in public signature Tests`.`Edge Case` {
+    @Test
+    func `a declaration that states its pointer contract is not flagged`() {
+        let source = """
+            public enum Kernel {
+                @unsafe public static func read(_ buffer: UnsafeMutableRawPointer) {}
+                @_spi(Syscall) public static func open(_ path: UnsafePointer<CChar>) {}
+            }
+            @unsafe public struct Segment { public var base: UnsafeMutableRawPointer? }
+            extension Swift.UnsafeRawPointer { public func advanced(by size: Size) -> UnsafeRawPointer { self } }
+            extension UnsafeMutableBufferPointer<UInt8> { public init(_ other: UnsafeMutableRawBufferPointer) { fatalError() } }
+            """
+        #expect(`Lint.Rule Tests`.`unsafe pointer in public signature Tests`.findings(source).isEmpty)
+    }
+
+    @Test
+    func `a declaration without a stated contract is still flagged`() {
+        let source = """
+            @available(macOS 26, *) public func read(_ buffer: UnsafeMutableRawPointer) {}
+            extension Buffer { @inlinable public func base() -> UnsafeRawPointer { fatalError() } }
+            """
+        #expect(`Lint.Rule Tests`.`unsafe pointer in public signature Tests`.findings(source).count == 2)
+    }
+}

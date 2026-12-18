@@ -36,6 +36,14 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "unsafe pointer in public signature declared contract",
+                source: "public enum Kernel {\n    @unsafe public static func read(_ buffer: UnsafeMutableRawPointer) {}\n"
+                    + "    @_spi(Syscall) public static func open(_ path: UnsafePointer<CChar>) {}\n}\n"
+                    + "extension UnsafeRawPointer {\n    public func advanced(by size: Size) -> UnsafeRawPointer { self }\n}",
+                path: "Sources/Kernel Core/Kernel.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "unsafe pointer in public signature test",
                 source: "public func fixture(_ pointer: UnsafeRawPointer) {}",
                 path: "Tests/Memory Core Tests/Fixture.swift",
@@ -69,8 +77,9 @@ extension Lint.Rule {
 internal let memoryUnsafePointerInPublicSignatureMessage: Swift::String =
     "[unsafe pointer in public signature]: a public declaration names no `Unsafe…Pointer` in its "
     + "signature, closures it takes included. Give a `Span`, `MutableSpan`, `RawSpan` or `MutableRawSpan` "
-    + "instead. Where a pointer is the point of the declaration, write `// swift-linter:disable:next unsafe "
-    + "pointer in public signature` with a `// REASON:` line."
+    + "instead. Where a pointer is the point of the declaration, mark it `@unsafe`: the caller then states "
+    + "`unsafe` at each use. Not reported: `@unsafe` and `@_spi` declarations and the members of an "
+    + "extension of an `Unsafe…Pointer` type."
 
 internal func memoryNamesUnsafePointer(_ node: some SyntaxProtocol) -> Swift::Bool {
     for token in node.tokens(viewMode: .sourceAccurate) {
@@ -116,6 +125,32 @@ internal func memoryIsEffectivelyPublic(_ node: Syntax, modifiers: DeclModifierL
     return own == "public"
 }
 
+internal func memoryAttributes(of node: Syntax) -> AttributeListSyntax? {
+    if let decl = node.asProtocol((any WithAttributesSyntax).self) { return decl.attributes }
+    return nil
+}
+
+internal func memoryDeclaresPointerContract(_ node: Syntax) -> Swift::Bool {
+    var current: Syntax? = node
+    while let candidate = current {
+        if let attributes = memoryAttributes(of: candidate) {
+            for element in attributes {
+                guard let attribute = element.as(AttributeSyntax.self) else { continue }
+                let name = attribute.attributeName.trimmedDescription
+                if name == "unsafe" || name == "_spi" { return true }
+            }
+        }
+        if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
+            let extended = extensionDecl.extendedType.trimmedDescription
+            let leaf = extended.split(separator: ".").last.map(Swift::String.init) ?? extended
+            let base = leaf.split(separator: "<").first.map(Swift::String.init) ?? leaf
+            if base.hasPrefix("Unsafe"), base.hasSuffix("Pointer") { return true }
+        }
+        current = candidate.parent
+    }
+    return false
+}
+
 internal final class MemoryUnsafePointerInPublicSignatureVisitor: SyntaxVisitor {
     var found: [AbsolutePosition] = []
 
@@ -153,6 +188,7 @@ internal final class MemoryUnsafePointerInPublicSignatureVisitor: SyntaxVisitor 
     override func visit(_ node: EnumCaseDeclSyntax) -> SyntaxVisitorContinueKind {
         guard let enumDecl = node.parent?.parent?.parent?.parent?.as(EnumDeclSyntax.self),
             memoryIsEffectivelyPublic(Syntax(enumDecl), modifiers: enumDecl.modifiers),
+            !memoryDeclaresPointerContract(Syntax(node)),
             memoryNamesUnsafePointer(node)
         else { return .skipChildren }
         found.append(node.caseKeyword.positionAfterSkippingLeadingTrivia)
@@ -161,6 +197,7 @@ internal final class MemoryUnsafePointerInPublicSignatureVisitor: SyntaxVisitor 
 
     private func check(_ node: Syntax, modifiers: DeclModifierListSyntax, signature: [Syntax], at token: TokenSyntax) {
         guard memoryIsEffectivelyPublic(node, modifiers: modifiers),
+            !memoryDeclaresPointerContract(node),
             signature.contains(where: { memoryNamesUnsafePointer($0) })
         else { return }
         found.append(token.positionAfterSkippingLeadingTrivia)

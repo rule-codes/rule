@@ -44,6 +44,12 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "lock without reason stated",
+                source: "final class Counter {\n    // SAFETY: guards only the count, which every thread increments.\n    let count = Mutex(0)\n}",
+                path: "Sources/Concurrency Consumer/Counter.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "lock without reason in tests",
                 source: "final class Probe { let count = Mutex(0) }",
                 path: "Tests/Concurrency Consumer Tests/Probe.swift",
@@ -54,8 +60,11 @@ extension Lint.Rule {
             guard concurrencyIsSourceOrTestSupportFile(source.file.name.path) else { return [] }
             let visitor = ConcurrencyStoredLockVisitor(viewMode: .sourceAccurate, local: true)
             visitor.walk(source.tree)
-            return visitor.stored.map { stored in
-                concurrencyRecord(
+            let lines = concurrencyLines(source.tree)
+            return visitor.stored.compactMap { stored in
+                let line = source.converter.location(for: stored.position).line
+                guard !concurrencyStatesSafety(above: line, in: lines) else { return nil }
+                return concurrencyRecord(
                     stored.position,
                     in: source,
                     severity: severity,
@@ -69,5 +78,5 @@ extension Lint.Rule {
 
 internal let concurrencyLockWithoutReasonMessage: Swift::String =
     "[lock without reason]: a lock that stays carries its reason at its declaration. First see whether an actor, an "
-    + "atomic or single ownership removes it. If the lock stays, write `// swift-linter:disable:next lock without "
-    + "reason` with a `// REASON:` that says why a lock and why this one."
+    + "atomic or single ownership removes it. If the lock stays, write a `// SAFETY:` comment directly above it "
+    + "that says why a lock and why this one."

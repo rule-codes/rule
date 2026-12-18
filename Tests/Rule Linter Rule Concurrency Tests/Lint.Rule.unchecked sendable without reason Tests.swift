@@ -58,3 +58,15 @@ extension `Lint.Rule Tests` {
         }
     }
 }
+
+extension `Lint.Rule Tests`.`unchecked sendable without reason Tests` {
+    @Test func `a conformance with a SAFETY comment directly above is not a finding`() {
+        #expect(Self.findings("// SAFETY: the lock owns every mutable field.\nfinal class Box: @unchecked Sendable { var x = 0 }").isEmpty)
+        #expect(Self.findings("// SAFETY: the pointer is immutable after init.\nextension Box: @unchecked Sendable {}").isEmpty)
+    }
+
+    @Test func `a conformance without a SAFETY comment is a finding`() {
+        #expect(Self.findings("// the lock owns every mutable field.\nfinal class Box: @unchecked Sendable { var x = 0 }").count == 1)
+        #expect(Self.findings("// SAFETY: unrelated.\n\nextension Box: @unchecked Sendable {}").count == 1)
+    }
+}

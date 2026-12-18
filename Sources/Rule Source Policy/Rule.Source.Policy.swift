@@ -149,6 +149,7 @@ extension Rule.Source {
             ]
             self.bundles = Bundle.allCases
             self.externallyStandardizedTargets = [
+                .init("ASCII"),
                 .init("CSS"),
                 .init("CSS HTML Rendering"),
                 .init("HTML Attributes Rendering"),

@@ -385,3 +385,12 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
         #expect(findings.count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`untyped throws Tests`.`Edge Case` {
+    @Test
+    func `a helper in a test target is not flagged and one in a test support library is`() {
+        let source = "func withDatabase(_ body: (Database) throws -> Void) throws {}"
+        #expect(`Lint.Rule Tests`.`untyped throws Tests`.findings(in: source, file: "Tests/X Tests/Support.swift").isEmpty)
+        #expect(`Lint.Rule Tests`.`untyped throws Tests`.findings(in: source, file: "Sources/X Test Support/Support.swift").count == 2)
+    }
+}

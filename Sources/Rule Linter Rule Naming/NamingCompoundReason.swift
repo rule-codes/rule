@@ -115,6 +115,20 @@ extension Lint.Rule {
                 expectation: .findings(2)
             ),
             .init(
+                id: "compound identifier spells a literal of its body",
+                source: "extension View { public func viewBox(_ value: Box?) -> Self { attribute(\"viewBox\", value) } }\n"
+                    + "extension Window { public static func rowNumber() -> Function { Function(\"row_number\") } }\n"
+                    + "extension Selector { public static var nthLastChild: Selector { Selector(\":nth-last-child(\") } }",
+                path: "Sources/Naming Core/View.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier literal in prose",
+                source: "public func openWrite() { log(\"open write failed\") }",
+                path: "Sources/Naming Core/Open.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "compound identifier boolean prefix",
                 source: "public var isEmpty: Bool { false }",
                 path: "Sources/Naming Core/BooleanPrefix.swift",
@@ -137,13 +151,52 @@ extension Lint.Rule {
 
 private let namingCompoundNotReported: Swift::String =
     "Not reported: a lone compound property, a witness of a protocol requirement, a function in an extension "
-    + "of a `Swift` type that has the name of a standard library member, the names in "
+    + "of a `Swift` type that has the name of a standard library member, a name that spells a string literal of its "
+    + "own body (a standard's term, such as `viewBox` for \"viewBox\" or `rowNumber` for \"row_number\"), the names in "
     + "`namingCompoundSwiftNativeIdiomCitations` in this rule's source, the `@resultBuilder` methods, `wrappedValue` and `projectedValue` of a `@propertyWrapper` type, boolean "
     + "prefixes (`is`/`has`/`should`/`will`/`did`/`can`/`must`), declarations below `package` visibility, test "
     + "scaffolding, and targets the source profile declares as encoding an external standard. "
     + "Where the name must stay for a reason the rule cannot see (one overload shared across packages, a name "
     + "fixed by a cited outside source), suppress that one site with "
     + "`// swift-linter:disable:next compound identifier` and a `// REASON:`."
+
+internal func namingCompoundWords(_ text: Swift::Substring) -> [Swift::String] {
+    var words: [Swift::String] = []
+    var current = ""
+    var previousLower = false
+    for character in text {
+        if !(character.isLetter || character.isNumber) {
+            if !current.isEmpty { words.append(current) }
+            current = ""
+            previousLower = false
+            continue
+        }
+        if character.isUppercase, previousLower, !current.isEmpty {
+            words.append(current)
+            current = ""
+        }
+        current.append(contentsOf: character.lowercased())
+        previousLower = character.isLowercase || character.isNumber
+    }
+    if !current.isEmpty { words.append(current) }
+    return words
+}
+
+internal func namingCompoundSpellsLiteral(_ name: Swift::String, in node: Syntax) -> Swift::Bool {
+    let wanted = namingCompoundWords(Swift::Substring(name))
+    guard wanted.count > 1 else { return false }
+    for token in node.tokens(viewMode: .sourceAccurate) {
+        guard case .stringSegment(let text) = token.tokenKind else { continue }
+        for piece in text.split(whereSeparator: { $0.isWhitespace }) {
+            let words = namingCompoundWords(piece)
+            guard words.count >= wanted.count else { continue }
+            for start in 0...(words.count - wanted.count) where Swift::Array(words[start..<start + wanted.count]) == wanted {
+                return true
+            }
+        }
+    }
+    return false
+}
 
 private enum NamingCompoundReason {
     case function(Swift::String)
@@ -384,6 +437,9 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         if Naming.Standard.functions.contains(name), extendsSwiftType(Syntax(node)) {
             return .visitChildren
         }
+        if let body = node.body, namingCompoundSpellsLiteral(name, in: Syntax(body)) {
+            return .visitChildren
+        }
         emit(.function(name), at: node.name.positionAfterSkippingLeadingTrivia)
         return .visitChildren
     }
@@ -422,6 +478,12 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
                 continue
             }
             if namingCompoundPropertyWrapperMembers.contains(name), isInsidePropertyWrapper(Syntax(node)) {
+                continue
+            }
+            if let accessors = binding.accessorBlock, namingCompoundSpellsLiteral(name, in: Syntax(accessors)) {
+                continue
+            }
+            if let initializer = binding.initializer, namingCompoundSpellsLiteral(name, in: Syntax(initializer)) {
                 continue
             }
             guard let reason = family(of: name, Syntax(node)) else {
