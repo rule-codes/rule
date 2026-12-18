@@ -67,6 +67,15 @@ extension Rule.Counted.Outcome {
         return lines.isEmpty ? all.filter { !$0.allSatisfy(\.isWhitespace) }.suffix(20).map { $0 } : lines
     }
 
+    package static func written(_ output: Swift.String, test: Swift.String) -> Swift.String? {
+        let folder = "/Tests/\(test)/Written/"
+        for line in plain(output).split(separator: "\n") where line.contains(folder) {
+            guard let range = line.firstRange(of: ": error: ") else { continue }
+            return Swift.String(line[range.upperBound...])
+        }
+        return nil
+    }
+
     package static func dependencies(_ output: Swift.String, package: Swift.String) -> [Swift.String] {
         var found: Swift.Set<Swift.String> = []
         for line in plain(output).split(separator: "\n") where line.contains(": error:") {

@@ -17,11 +17,14 @@ extension Rule.Counted.Scratch {
         libraries: [Rule.Counted.Manifest.Library],
         traits: [Swift.String] = [],
         support: [Swift.String] = [],
-        checkout: Swift.String? = nil
+        checkout: Swift.String? = nil,
+        products: [Swift.String: [Swift.String]] = [:]
     ) -> Swift.String {
         let identity = checkout.map { Self.identity(ofCheckout: $0) } ?? package
         let supported = support.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
         let targets = libraries.map { library in
+            let taken = (products[library.target] ?? []).filter { $0 != library.product && !support.contains($0) }
+            let others = taken.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
             let settings =
                 library.settings.isEmpty
                 ? ""
@@ -31,7 +34,7 @@ extension Rule.Counted.Scratch {
                         .testTarget(
                             name: "\(test(library.target))",
                             dependencies: [
-                                .product(name: "\(library.product)", package: "\(identity)"),\(supported)
+                                .product(name: "\(library.product)", package: "\(identity)"),\(others)\(supported)
                                 .product(name: "Benchmark", package: "benchmark"),
                                 .product(name: "Apple Darwin", package: "apple-darwin", condition: .when(platforms: [.macOS])),
                                 .product(name: "Apple Darwin Memory", package: "apple-darwin", condition: .when(platforms: [.macOS])),
@@ -66,6 +69,23 @@ extension Rule.Counted.Scratch {
             )
 
             """
+    }
+
+    package static func products(
+        _ libraries: [Rule.Counted.Manifest.Library],
+        imported: [Swift.String: Swift.Set<Swift.String>]
+    ) -> [Swift.String: [Swift.String]] {
+        var products: [Swift.String: [Swift.String]] = [:]
+        for library in libraries {
+            guard let modules = imported[library.target] else { continue }
+            let taken = libraries.filter { $0.target != library.target && modules.contains(Self.module($0.target)) }.map(\.product)
+            if !taken.isEmpty { products[library.target] = Swift.Array(Swift.Set(taken)).sorted() }
+        }
+        return products
+    }
+
+    package static func module(_ target: Swift.String) -> Swift.String {
+        Swift.String(target.map { $0.isLetter || $0.isNumber ? $0 : "_" })
     }
 
     package static func identity(ofCheckout checkout: Swift.String) -> Swift.String {

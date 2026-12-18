@@ -6,9 +6,12 @@ extension Rule.Application.Allocations {
         let library: Rule::Rule.Counted.Manifest.Library
         var plan: Rule::Rule.Counted.Plan
         let declared: Swift.Int
-        let written: [Swift.String]
+        var written: [Swift.String]
         var byHand: [Swift.String] = []
         var imports: [Swift.String] = []
+        var guarded: [Swift.String] = []
+        var modules: Swift.Set<Swift.String> = []
+        var broken: Swift.String?
         var refused: [(declaration: Swift.String, message: Swift.String)] = []
         var stopped: [Swift.String] = []
         var counts: [Swift.String: Swift.Int] = [:]
@@ -52,7 +55,7 @@ extension Rule.Application.Allocations.Counting {
 }
 
 extension Rule.Application.Allocations.Counting {
-    var module: Swift.String { Swift.String(library.target.map { $0.isLetter || $0.isNumber ? $0 : "_" }) }
+    var module: Swift.String { Rule::Rule.Counted.Scratch.module(library.target) }
 
     var file: Swift.String {
         let test = Rule::Rule.Counted.Scratch.test(library.target)
@@ -60,7 +63,7 @@ extension Rule.Application.Allocations.Counting {
     }
 
     var suite: Rule::Rule.Counted.Suite {
-        .init(module: module, imports: imports, plan: plan)
+        .init(module: module, imports: imports, guarded: guarded, plan: plan)
     }
 
     var conditions: [Swift.String] { Swift.Set(declarations.compactMap(\.condition)).sorted() }
@@ -93,8 +96,10 @@ extension Rule.Application.Allocations.Counting {
         let named = Swift.Set(counts.keys)
         var uncounted: [(declaration: Swift.String, reason: Swift.String, message: Swift.String?)] =
             plan.refusals.filter { !named.contains($0.declaration) }.map { ($0.declaration, $0.reason, $0.detail) }
-        uncounted += refused.filter { !named.contains($0.declaration) }.map { ($0.declaration, Rule::Rule.Counted.Refusal.refused, $0.message) }
-        uncounted += byHand.filter { !named.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.silent, nil) }
+        uncounted += refused.filter { !named.contains($0.declaration) }.map {
+            ($0.declaration, Rule::Rule.Counted.Refusal.reason(refused: $0.message), $0.message)
+        }
+        uncounted += byHand.filter { !named.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.silent, broken) }
         uncounted += stopped.filter { !named.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.stopped, nil) }
         uncounted += plan.calls.filter { counts[$0.test] == nil && !named.contains($0.declaration) }.map {
             ($0.declaration, Rule::Rule.Counted.Refusal.unprinted, nil)

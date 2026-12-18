@@ -562,6 +562,96 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a suite imports under canImport what its target imports inside an #if block`() {
+        let source = """
+            #if Kit_Dates
+                public import Dates
+                internal import Hidden
+                #if os(Linux)
+                    @_exported import Kit_Linux
+                #endif
+            #endif
+            public import Foundation
+            """
+        #expect(Rule.Counted.imports(in: source) == ["Foundation"])
+        #expect(Rule.Counted.guarded(in: source) == ["Dates", "Kit_Linux"])
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: "public func top(_ flag: Bool) -> Int { 0 }"))
+        let suite = Rule.Counted.Suite(module: "Kit", imports: ["Foundation"], guarded: ["Dates", "Foundation"], plan: plan)
+        #expect(suite.text.contains("    #if canImport(Dates)\n        import Dates\n    #endif\n"))
+        #expect(!suite.text.contains("canImport(Foundation)"))
+    }
+
+    @Test
+    func `a scratch test target takes the products of the package that its hand-written files import`() {
+        let manifest = """
+            let package = Package(
+                name: "kit",
+                products: [
+                    .library(name: "Kit", targets: ["Kit"]),
+                    .library(name: "Kit Standard Library Integration", targets: ["Kit Standard Library Integration"]),
+                ],
+                targets: [
+                    .target(name: "Kit"),
+                    .target(name: "Kit Standard Library Integration"),
+                ]
+            )
+            """
+        let written = """
+            #if (os(macOS) || os(Linux)) && !DEBUG
+                import Kit_Standard_Library_Integration
+                internal import Testing
+            #endif
+            """
+        #expect(Rule.Counted.written(in: written) == ["Kit_Standard_Library_Integration", "Testing"])
+        let libraries = Rule.Counted.Manifest(manifest).libraries
+        let products = Rule.Counted.Scratch.products(libraries, imported: ["Kit": Swift.Set(Rule.Counted.written(in: written))])
+        #expect(products == ["Kit": ["Kit Standard Library Integration"]])
+        let scratch = Rule.Counted.Scratch.manifest(package: "kit", libraries: libraries, products: products)
+        let line = ".product(name: \"Kit Standard Library Integration\", package: \"kit\"),"
+        #expect(scratch.ranges(of: line).count == 2)
+    }
+
+    @Test
+    func `a hand-written file the compiler refuses is named, so its target's generated calls still count`() {
+        let output = """
+            /x/allocations/Tests/Kit Allocations/Written/Written Allocations+Codable Tests.swift:5:12: error: no such module 'Kit_Other'
+            /x/allocations/Tests/Kit Allocations/Kit Allocations.swift:40:12: warning: unused
+            """
+        #expect(Rule.Counted.Outcome.written(output, test: "Kit Allocations") == "no such module 'Kit_Other'")
+        #expect(Rule.Counted.Outcome.written(output, test: "Kit Core Allocations") == nil)
+    }
+
+    @Test
+    func `a static property of an extension that gives the generic arguments is a value of that type only`() {
+        let source = """
+            public struct Box<A> {
+                public let value: A
+                public init(value: A) { self.value = value }
+            }
+            extension Box<String> {
+                public static let word: Self = .init(value: "word")
+            }
+            public func size(of box: Box<Int>) -> Int { box.value }
+            public func length(of box: Box<String>) -> Int { box.value.count }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        let ints = plan.values.filter { $0.type.hasPrefix("Box<") && $0.type.contains("Int") }
+        #expect(!ints.isEmpty)
+        #expect(!ints.contains { $0.expression.hasSuffix(".word") })
+        #expect(plan.values.contains { $0.type.contains("String") && $0.expression.hasSuffix(".word") })
+        #expect(plan.calls.contains { $0.declaration == "size(of:)" })
+    }
+
+    @Test
+    func `a call refused for a generic parameter the compiler could not infer is counted by hand`() {
+        let unbound = Rule.Counted.Refusal.reason(refused: "generic parameter 'Tag' could not be inferred")
+        #expect(unbound == Rule.Counted.Refusal.unbound)
+        #expect(Rule.Counted.Refusal.Cause(reason: unbound) == .hand)
+        #expect(Rule.Counted.Refusal.reason(refused: "cannot find 'Kit' in scope") == Rule.Counted.Refusal.refused)
+        #expect(Rule.Counted.Refusal.reason(refused: nil) == Rule.Counted.Refusal.refused)
+    }
+
+    @Test
     func `the calls hand-written counted calls name are read from their record lines`() {
         let text = """
             extension Allocations {

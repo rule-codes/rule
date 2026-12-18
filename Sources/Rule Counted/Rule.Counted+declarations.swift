@@ -22,11 +22,52 @@ extension Rule.Counted {
 
     package static func imports(in text: Swift.String) -> [Swift.String] {
         Parser.parse(source: text).statements.compactMap { statement in
-            guard let decl = statement.item.as(ImportDeclSyntax.self), decl.importKindSpecifier == nil else { return nil }
-            let hidden = decl.modifiers.contains { ["internal", "private", "fileprivate", "package"].contains($0.name.text) }
-            guard !hidden, decl.path.count == 1, let name = decl.path.first?.name.text else { return nil }
-            return name
+            statement.item.as(ImportDeclSyntax.self).flatMap(Self.module(of:))
         }
+    }
+
+    package static func guarded(in text: Swift.String) -> [Swift.String] {
+        var names: [Swift.String] = []
+        func visit(_ items: CodeBlockItemListSyntax, inside: Swift.Bool) {
+            for statement in items {
+                if let decl = statement.item.as(ImportDeclSyntax.self) {
+                    guard inside, let name = Self.module(of: decl) else { continue }
+                    names.append(name)
+                } else if let block = statement.item.as(IfConfigDeclSyntax.self) {
+                    for clause in block.clauses {
+                        if case .statements(let inner) = clause.elements { visit(inner, inside: true) }
+                    }
+                }
+            }
+        }
+        visit(Parser.parse(source: text).statements, inside: false)
+        return names
+    }
+
+    package static func written(in text: Swift.String) -> [Swift.String] {
+        var names: [Swift.String] = []
+        func visit(_ items: CodeBlockItemListSyntax) {
+            for statement in items {
+                if let decl = statement.item.as(ImportDeclSyntax.self), decl.importKindSpecifier == nil, decl.path.count == 1,
+                    let name = decl.path.first?.name.text
+                {
+                    names.append(name)
+                } else if let block = statement.item.as(IfConfigDeclSyntax.self) {
+                    for clause in block.clauses {
+                        if case .statements(let inner) = clause.elements { visit(inner) }
+                    }
+                }
+            }
+        }
+        visit(Parser.parse(source: text).statements)
+        return names
+    }
+
+    static func module(of decl: ImportDeclSyntax) -> Swift.String? {
+        guard decl.importKindSpecifier == nil else { return nil }
+        let hidden = decl.modifiers.contains { ["internal", "private", "fileprivate", "package"].contains($0.name.text) }
+        guard !hidden, decl.path.count == 1 else { return nil }
+        return decl.path.first?.name.text
     }
 
     package static func recorded(in text: Swift.String) -> Swift.Set<Swift.String> {

@@ -748,7 +748,7 @@ extension Planner {
             guard let owner = declaration.owner, Planner.key(of: owner) == full, declaration.refusal == nil, !declaration.throwing,
                 !declaration.failable, declaration.generics.isEmpty
             else { return false }
-            return Planner.holds(declaration.requirements, binding: binding)
+            return Planner.fits(owner, parameters: parameters, binding: binding) && Planner.holds(declaration.requirements, binding: binding)
         }
         let ordered =
             usable.filter { ($0.kind == .enumCase && $0.parameters.isEmpty) || ($0.kind == .staticProperty && $0.result.map { own(Planner.key(of: $0)) == full } == true) }
@@ -767,6 +767,14 @@ extension Planner {
             return made(normalized, type: written, expression: expression, uses: uses)
         }
         return nil
+    }
+
+    static func fits(_ owner: Swift.String, parameters: [Swift.String], binding: Binding) -> Swift.Bool {
+        let (_, given) = Planner.stripped(Rule.Counted.unqualified(owner))
+        guard !given.isEmpty, given.count == parameters.count else { return true }
+        return zip(parameters, given).allSatisfy { parameter, argument in
+            binding.types[parameter].map { Rule.Counted.normalized($0) == Rule.Counted.normalized(argument) } ?? false
+        }
     }
 
     static func holds(_ requirements: [Rule.Counted.Requirement], binding: Binding) -> Swift.Bool {

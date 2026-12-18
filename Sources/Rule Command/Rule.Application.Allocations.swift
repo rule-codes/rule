@@ -281,19 +281,26 @@ extension Rule.Application.Allocations {
             var declarations: [Rule::Rule.Counted.Declaration] = []
             var types = Rule::Rule.Counted.Types()
             var imports: Swift.Set<Swift.String> = []
+            var guarded: Swift.Set<Swift.String> = []
             for file in try Self.swiftFiles(under: inside(library.path.description)) {
                 let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
                 declarations += Rule::Rule.Counted.declarations(in: text, traits: Swift.Set(traits))
                 types.merge(Rule::Rule.Counted.types(in: text))
                 imports.formUnion(Rule::Rule.Counted.imports(in: text))
+                guarded.formUnion(Rule::Rule.Counted.guarded(in: text))
             }
             let written = try Self.swiftFiles(under: inside("Tests/Allocations/\(library.target)"))
             var recorded: Swift.Set<Swift.String> = []
+            var modules: Swift.Set<Swift.String> = []
             for file in written {
-                recorded.formUnion(Rule::Rule.Counted.recorded(in: try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))))
+                let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
+                recorded.formUnion(Rule::Rule.Counted.recorded(in: text))
+                modules.formUnion(Rule::Rule.Counted.written(in: text))
             }
             var counting = Counting(library: library, declarations: declarations, types: types, written: written, recorded: recorded)
             counting.imports = imports.sorted()
+            counting.guarded = guarded.subtracting(imports).sorted()
+            counting.modules = modules
             countings.append(counting)
         }
         guard !Self.empty(countings) else {
@@ -485,6 +492,15 @@ extension Rule.Application.Allocations {
                         countings[index].refused.append((call.declaration, message ?? "a value it is built from was refused"))
                     }
                 }
+                if !removed {
+                    for index in countings.indices where countings[index].live && !countings[index].written.isEmpty {
+                        let test = Rule::Rule.Counted.Scratch.test(countings[index].library.target)
+                        guard let message = Rule::Rule.Counted.Outcome.written(build.err + "\n" + build.out, test: test) else { continue }
+                        removed = true
+                        countings[index].written = []
+                        countings[index].broken = "its hand-written file does not compile: " + message
+                    }
+                }
                 guard removed else {
                     let errors = Rule::Rule.Counted.Outcome.errors(build.err + "\n" + build.out)
                     let broken = Rule::Rule.Counted.Outcome.dependencies(build.err + "\n" + build.out, package: package)
@@ -533,7 +549,11 @@ extension Rule.Application.Allocations {
             libraries: libraries,
             traits: source.traits,
             support: source.support,
-            checkout: source.checkout
+            checkout: source.checkout,
+            products: Rule::Rule.Counted.Scratch.products(
+                countings.map(\.library),
+                imported: Swift.Dictionary(countings.map { ($0.library.target, $0.modules) }, uniquingKeysWith: { $0.union($1) })
+            )
         )
         Rule.Application.Sweep.remove("\(scratch)/Tests")
         Rule.Application.Sweep.remove("\(scratch)/Package.resolved")

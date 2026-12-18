@@ -7,7 +7,7 @@ extension Rule.Counted {
         package let module: Swift.String
         package let owners: [Swift.Int: Swift.String]
 
-        package init(module: Swift.String, imports: [Swift.String], plan: Rule.Counted.Plan) {
+        package init(module: Swift.String, imports: [Swift.String], guarded: [Swift.String] = [], plan: Rule.Counted.Plan) {
             var lines: [Swift.String] = []
             var owners: [Swift.Int: Swift.String] = [:]
             func line(_ text: Swift.String, owner: Swift.String? = nil) {
@@ -18,6 +18,11 @@ extension Rule.Counted {
             line("    @_spi(ExperimentalCustomExecutors) import _Concurrency")
             let modules = Swift.Set(imports + ["Benchmark", module, "Synchronization", "Testing"]).sorted()
             for name in modules { line("    import \(name)") }
+            for name in Swift.Set(guarded).subtracting(modules).sorted() {
+                line("    #if canImport(\(name))")
+                line("        import \(name)")
+                line("    #endif")
+            }
             line("")
             line("    #if os(macOS)")
             line("        import Apple_Darwin")
