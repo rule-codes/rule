@@ -1,0 +1,37 @@
+import File_System
+import JSON
+import Rule
+import Rule_Composition
+import Testing
+
+@testable import Rule_Command
+
+extension Rule.Application.Sweep.Checks {
+    @Suite struct Test {
+        @Test(.timeLimit(.minutes(1)))
+        func `a repository reached after the deadline gets a notrun line for each check, and none is fetched`() async throws {
+            let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-checks-tests", key: "", suffix: "")
+            let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-checks-"))"
+            defer { Rule.Application.Sweep.remove(work) }
+            try Rule.Application.Compose.make(work)
+            try Rule.Application.Compose.write(#"{"shards": [["a", "b"]]}"#, at: "\(work)/checks.json")
+            try Rule.Application.Compose.write(
+                #"[{"name": "a", "sha": "aeddc88"}, {"name": "b", "owner": "rule-interfaces", "sha": "3c905cd"}]"#,
+                at: "\(work)/heads.json"
+            )
+            try Rule.Application.Compose.write("[]\n", at: "\(work)/graph.json")
+
+            try await Rule.Application.Sweep.Checks(shard: 1, work: work, deadline: 0).check()
+
+            for kind in ["allocations", "validate", "readme", "unused"] {
+                let text = try Rule::Rule.Composition.text(at: File.Path("\(work)/\(kind)-1.jsonl"))
+                let lines = try text.split(separator: "\n").map { try JSON.parse(Swift.String($0)) }
+                #expect(lines.map { Swift.String($0["name"]) } == ["a", "b"], "\(kind)")
+                #expect(lines.allSatisfy { Swift.String($0["state"]) == "notrun" }, "\(kind)")
+                #expect(lines.allSatisfy { Swift.String($0["detail"]) == Rule.Application.Sweep.Checks.late }, "\(kind)")
+                #expect(lines.map { Swift.String($0["owner"]) } == ["rule-codes", "rule-interfaces"], "\(kind)")
+            }
+            #expect(!File.System.Stat.exists(at: File.Path("\(work)/checkfleet/a")))
+        }
+    }
+}

@@ -94,7 +94,7 @@ extension Rule.Application.Sweep.Package.Run {
             let options: JSON = .array((["-enable-experimental-feature", "Embedded"] + linking).map(JSON.string))
             let settings: JSON = .object([("schemaVersion", .string("1.0")), ("swiftCompiler", .object([("extraCLIOptions", options)]))])
             try Rule.Application.Compose.write(settings.serialize() + "\n", at: toolset)
-            let dump = try await tool.swift(["package", "dump-package"] + scratch, in: directory, log: "\(logs)/\(name).dump.log", timeout: .seconds(600))
+            let dump = try await tool.swift(["package", "dump-package"] + scratch, in: directory, log: "\(logs)/\(name).dump.log", timeout: limit(600))
             guard dump.status == .exited(code: 0) else {
                 judge(name, step: "dump-package", run: dump, since: t0)
                 return nil
@@ -153,7 +153,7 @@ extension Rule.Application.Sweep.Package.Run {
                     ["run"] + embedded + ["--skip-build"] + command.flags + scratch + [program],
                     in: directory,
                     log: "\(logs)/\(name).test.log",
-                    timeout: .seconds(600)
+                    timeout: limit(600)
                 )
                 seconds += Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
                 guard run.status == .exited(code: 0) else {
@@ -179,7 +179,7 @@ extension Rule.Application.Sweep.Package.Run {
             shown: "xcodebuild -list -json",
             in: directory,
             log: "\(logs)/\(name).list.log",
-            timeout: .seconds(1200)
+            timeout: limit(1200)
         )
         guard listed.status == .exited(code: 0) else {
             judge(name, step: "xcodebuild -list", run: listed, since: t0)
@@ -197,7 +197,7 @@ extension Rule.Application.Sweep.Package.Run {
             shown: "xcodebuild \(arguments.joined(separator: " "))",
             in: directory,
             log: "\(logs)/\(name).build.log",
-            timeout: .seconds(2700)
+            timeout: limit(2700)
         )
         guard build.status == .exited(code: 0) else {
             judge(name, step: "the \(device.destination) build", run: build, since: t0)
@@ -212,10 +212,14 @@ extension Rule.Application.Sweep.Package.Run {
         log: Swift.String,
         seconds: Swift.Int
     ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
-        let first = try await tool.swift(arguments, in: directory, log: log, timeout: .seconds(seconds))
+        let first = try await tool.swift(arguments, in: directory, log: log, timeout: limit(seconds))
         guard Self.crashed(first.status) else { return first }
         print("SwiftPM crashed with \(first.status); once more")
-        return try await tool.swift(arguments, in: directory, log: log, timeout: .seconds(seconds))
+        return try await tool.swift(arguments, in: directory, log: log, timeout: limit(seconds))
+    }
+
+    func limit(_ seconds: Swift.Int) -> Swift.Duration {
+        Swift.max(.seconds(1), Swift.min(.seconds(seconds), end - Swift.ContinuousClock.now))
     }
 
     static func crashed(_ status: Process.Status) -> Swift.Bool {
@@ -223,6 +227,10 @@ extension Rule.Application.Sweep.Package.Run {
     }
 
     mutating func judge(_ name: Swift.String, step: Swift.String, run: (status: Process.Status, text: Swift.String), since t0: Swift.ContinuousClock.Instant) {
+        if Swift.ContinuousClock.now.advanced(by: .seconds(1)) >= end {
+            say(name, "notrun", "the group's deadline came during \(step)", since: t0)
+            return
+        }
         if run.status == .signaled(signal: 9) || run.status == .exited(code: 124) || run.status == .exited(code: 137) {
             say(name, "notrun", "\(step) reached its time limit", since: t0)
             return

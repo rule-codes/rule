@@ -15,19 +15,22 @@ extension Rule.Application.Sweep {
         package var rule: Swift.String
         package var inventory: Swift.String
         package var roles: Swift.String
+        package var deadline: Swift.Int
 
         package init(
             shard: Swift.Int = 1,
             work: Swift.String = "work",
             rule: Swift.String = "",
             inventory: Swift.String = "",
-            roles: Swift.String = ""
+            roles: Swift.String = "",
+            deadline: Swift.Int = 18000
         ) {
             self.shard = shard
             self.work = work
             self.rule = rule
             self.inventory = inventory
             self.roles = roles
+            self.deadline = deadline
         }
     }
 }
@@ -46,7 +49,9 @@ extension Rule.Application.Sweep.Lint {
                 from --inventory, and both checks read it from <work>/inventory.json; census's roles likewise, from --roles, at \
                 <work>/roles.json. A finding opens no issue: the record keeps each \
                 repository's counts. It writes one line for each repository to <work>/lint-<shard>.jsonl, and each \
-                check's output to <work>/lintlogs. The exit status is 0 when the lines are written, 2 when the work \
+                check's output to <work>/lintlogs. A repository it reaches after --deadline seconds from its start is not \
+                linted and has no line, as one the shard does not hold: a lint line has no state for a lint not run, \
+                and an unmeasured line would clear the counts the record holds. The exit status is 0 when the lines are written, 2 when the work \
                 directory could not be read.
                 """
         )
@@ -58,6 +63,7 @@ extension Rule.Application.Sweep.Lint {
             Command::Command.Option(\.rule, name: .long(.literal("rule")), placeholder: "file", help: .init(abstract: "The rule program the checks run as (default: this program)."))
             Command::Command.Option(\.inventory, name: .long(.literal("inventory")), placeholder: "file", help: .init(abstract: Rule::Rule.Inventory.help))
             Command::Command.Option(\.roles, name: .long(.literal("roles")), placeholder: "file", help: .init(abstract: Rule::Rule.Roles.help))
+            Command::Command.Option(\.deadline, name: .long(.literal("deadline")), placeholder: "seconds", help: .init(abstract: "The seconds the shard may take (default: 18000)."))
             Command::Command.Positional<Self, Swift.Int>(\.shard, name: "shard", placeholder: "shard", help: .init(abstract: "The shard, counted from 1."))
         }
     }
@@ -71,7 +77,9 @@ extension Rule.Application.Sweep.Lint {
         }
     }
 
-    private func lint() async throws(Rule::Rule.Error) {
+    func lint() async throws(Rule::Rule.Error) {
+        let started = Swift.ContinuousClock.now
+        let end = started.advanced(by: .seconds(deadline))
         let work = try Rule.Application.Sweep.Part.absolute(self.work)
         let shards = try Rule.Application.Sweep.read("\(work)/lint.json")["shards"].array ?? []
         guard shard >= 1, shard <= shards.count else { throw .configuration("lint.json has no shard \(shard)") }
@@ -91,10 +99,15 @@ extension Rule.Application.Sweep.Lint {
         let out = "\(work)/lint-\(shard).jsonl"
         try Rule.Application.Compose.write("", at: out)
         var lines = ""
-        let started = Swift.ContinuousClock.now
+        var left = 0
         for name in names {
             let head = heads[name] ?? .init(sha: "")
             let sha = head.sha
+            if Swift.ContinuousClock.now >= end {
+                left += 1
+                print("\(name): the shard's time ran out before this repository; it has no line")
+                continue
+            }
             do throws(Rule::Rule.Error) {
                 try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
             } catch {
@@ -157,7 +170,7 @@ extension Rule.Application.Sweep.Lint {
             print("\(name): source \(source.code), package \(package.code), \(line["findings"].serialize()), unmeasured \(lint.unmeasured.count), \(seconds) s")
             Rule.Application.Sweep.remove(root)
         }
-        print("shard \(shard): \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
+        print("shard \(shard): \(names.count - left) of \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
     }
 
     static func first(_ text: Swift.String) -> Swift.String {

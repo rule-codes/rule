@@ -84,6 +84,43 @@ extension Rule.Application.Sweep.Package {
             #expect(run.results.allSatisfy { Swift.String($0["platform"]) == "linux-default" })
         }
 
+        @Test(.timeLimit(.minutes(5)))
+        func `a step the group's deadline stops is notrun, not red`() async throws {
+            let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-package-tests", key: "", suffix: "")
+            let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-package-late-"))"
+            defer { Rule.Application.Sweep.remove(work) }
+            let root = "\(work)/fleet/slow"
+            try Rule.Application.Compose.make("\(root)/Sources/Slow")
+            try Rule.Application.Compose.write(
+                """
+                // swift-tools-version: 6.1
+                import Foundation
+                import PackageDescription
+
+                Thread.sleep(forTimeInterval: 90)
+                let package = Package(name: "slow", targets: [.target(name: "Slow")])
+                """,
+                at: "\(root)/Package.swift"
+            )
+            try Rule.Application.Compose.write("public func slow() -> Int { 1 }\n", at: "\(root)/Sources/Slow/slow.swift")
+            let path = try File.Path(root)
+            try Self.git(["init", "-q", "-b", "main"], at: path)
+            try Self.git(["add", "."], at: path)
+            try Self.git(["-c", "user.name=fixture", "-c", "user.email=fixture@example.com", "commit", "-q", "-m", "fixture"], at: path)
+            let sha = try Git.Client().head(at: path).description
+            try Rule.Application.Compose.write(#"[{"name": "slow", "sha": "\#(sha)"}]"#, at: "\(work)/heads.json")
+            try Rule.Application.Compose.write("[]\n", at: "\(work)/graph.json")
+            try Rule.Application.Compose.write(
+                #"{"parts": [{"id": "linux-default-01", "tested": ["slow"], "members": ["slow"], "files": 1}]}"#,
+                at: "\(work)/plan.json"
+            )
+
+            var run = try Run(.init(platform: "linux-default", part: "linux-default-01", work: work, deadline: 30))
+            try await run.go()
+            #expect(run.results.map { Swift.String($0["state"]) } == ["notrun"])
+            #expect(run.results.map { Swift.String($0["detail"]) } == ["the group's deadline came during resolve"])
+        }
+
         static func git(_ arguments: [Swift.String], at directory: File.Path) throws {
             let output = try Process.Spawn.run(
                 .init(executable: Git.Client.installed, arguments: ["-C", "\(directory)"] + arguments, stdout: .pipe, stderr: .pipe)

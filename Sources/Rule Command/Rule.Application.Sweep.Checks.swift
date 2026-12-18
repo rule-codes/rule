@@ -18,6 +18,7 @@ extension Rule.Application.Sweep {
         package var hidden: Swift.Bool
         package var census: Swift.String
         package var run: Swift.String
+        package var deadline: Swift.Int
 
         package init(
             shard: Swift.Int = 1,
@@ -26,7 +27,8 @@ extension Rule.Application.Sweep {
             hops: Swift.Bool = false,
             hidden: Swift.Bool = false,
             census: Swift.String = "",
-            run: Swift.String = ""
+            run: Swift.String = "",
+            deadline: Swift.Int = 18000
         ) {
             self.shard = shard
             self.work = work
@@ -35,6 +37,7 @@ extension Rule.Application.Sweep {
             self.hidden = hidden
             self.census = census
             self.run = run
+            self.deadline = deadline
         }
     }
 }
@@ -59,7 +62,8 @@ extension Rule.Application.Sweep.Checks {
                 <work>/hops-<shard>.jsonl. With --hidden, it runs \
                 the hidden-dependency count the same way, on any platform: swift build -c release in \
                 <work>/hiddenbuild and rule codes hidden --json, with one line for each repository to \
-                <work>/hidden-<shard>.jsonl, from hidden.json. The exit status is 0 when the lines are written, 2 when the work \
+                <work>/hidden-<shard>.jsonl, from hidden.json. A repository it reaches after --deadline seconds from its start is \
+                not run: each of its lines is notrun. The exit status is 0 when the lines are written, 2 when the work \
                 directory could not be read.
                 """
         )
@@ -76,6 +80,7 @@ extension Rule.Application.Sweep.Checks {
                 help: .init(abstract: "The census program that writes the unused records; without it no record is written.")
             )
             Command::Command.Option(\.run, name: .long(.literal("run")), placeholder: "address", help: .init(abstract: "The address of the workflow run, for the records."))
+            Command::Command.Option(\.deadline, name: .long(.literal("deadline")), placeholder: "seconds", help: .init(abstract: "The seconds the shard may take (default: 18000)."))
             Command::Command.Flag(\.hops, name: .long(.literal("hops")), help: .init(abstract: "Run the hop count of each repository instead of the two checks."))
             Command::Command.Flag(
                 \.hidden,
@@ -95,7 +100,9 @@ extension Rule.Application.Sweep.Checks {
         }
     }
 
-    private func check() async throws(Rule::Rule.Error) {
+    func check() async throws(Rule::Rule.Error) {
+        let started = Swift.ContinuousClock.now
+        let end = started.advanced(by: .seconds(deadline))
         let work = try Rule.Application.Sweep.Part.absolute(self.work)
         let kind = hops ? "hops" : hidden ? "hidden" : "checks"
         let chosen = try Rule.Application.Sweep.read("\(work)/\(kind).json")
@@ -121,7 +128,8 @@ extension Rule.Application.Sweep.Checks {
                 logs: logs,
                 build: "\(work)/\(hops ? "hop" : kind)build",
                 rule: rule,
-                file: "\(work)/\(kind)-\(shard).jsonl"
+                file: "\(work)/\(kind)-\(shard).jsonl",
+                end: end
             )
             return
         }
@@ -139,23 +147,30 @@ extension Rule.Application.Sweep.Checks {
         var allocations = ""
         var validate = ""
         var readme = ""
-        let started = Swift.ContinuousClock.now
+        func notrun(_ name: Swift.String, _ head: Rule.Application.Sweep.Head, _ detail: Swift.String) throws(Rule::Rule.Error) {
+            let lines = Rule::Rule.Sweep.Checks.notrun(name: name, sha: head.sha, detail: detail)
+            allocations += lines.allocations.owned(by: head.owner).serialize() + "\n"
+            validate += lines.validate.owned(by: head.owner).serialize() + "\n"
+            readme += lines.readme.owned(by: head.owner).serialize() + "\n"
+            unused += Rule::Rule.Sweep.Unused.notrun(name: name, sha: head.sha, detail: detail).owned(by: head.owner).serialize() + "\n"
+            try Rule.Application.Compose.write(allocations, at: allocationsFile)
+            try Rule.Application.Compose.write(validate, at: validateFile)
+            try Rule.Application.Compose.write(readme, at: readmeFile)
+            try Rule.Application.Compose.write(unused, at: unusedFile)
+        }
         for name in names {
             let head = heads[name] ?? .init(sha: "")
             let sha = head.sha
+            if Swift.ContinuousClock.now >= end {
+                try notrun(name, head, Self.late)
+                print("\(name): \(Self.late)")
+                continue
+            }
             do throws(Rule::Rule.Error) {
                 try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
-                let lines = Rule::Rule.Sweep.Checks.notrun(name: name, sha: sha, detail: "not fetched")
-                allocations += lines.allocations.owned(by: head.owner).serialize() + "\n"
-                validate += lines.validate.owned(by: head.owner).serialize() + "\n"
-                readme += lines.readme.owned(by: head.owner).serialize() + "\n"
-                unused += Rule::Rule.Sweep.Unused.notrun(name: name, sha: sha, detail: "not fetched").owned(by: head.owner).serialize() + "\n"
-                try Rule.Application.Compose.write(allocations, at: allocationsFile)
-                try Rule.Application.Compose.write(validate, at: validateFile)
-                try Rule.Application.Compose.write(readme, at: readmeFile)
-                try Rule.Application.Compose.write(unused, at: unusedFile)
+                try notrun(name, head, "not fetched")
                 continue
             }
             let root = "\(fleet)/\(name)"
@@ -250,14 +265,23 @@ extension Rule.Application.Sweep.Checks {
         logs: Swift.String,
         build: Swift.String,
         rule: Swift.String,
-        file: Swift.String
+        file: Swift.String,
+        end: Swift.ContinuousClock.Instant
     ) async throws(Rule::Rule.Error) {
         var lines = ""
+        try Rule.Application.Compose.write(lines, at: file)
         for name in names {
             let head = heads[name] ?? .init(sha: "")
             let sha = head.sha
             let root = "\(fleet)/\(name)"
             let line: JSON
+            if Swift.ContinuousClock.now >= end {
+                line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: Self.late)
+                lines += line.owned(by: heads[name]?.owner ?? Rule.organization).serialize() + "\n"
+                try Rule.Application.Compose.write(lines, at: file)
+                print("\(name): \(Self.late)")
+                continue
+            }
             do throws(Rule::Rule.Error) {
                 try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
                 let built = try await Self.run(["swift", "build", "-c", "release", "--build-path", build], in: root)
@@ -279,6 +303,8 @@ extension Rule.Application.Sweep.Checks {
             Rule.Application.Sweep.remove(root)
         }
     }
+
+    static let late = "the shard's time ran out before this repository"
 
     private static func line(
         _ kind: Swift.String,

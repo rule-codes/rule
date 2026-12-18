@@ -62,7 +62,8 @@ extension Rule.Application.Sweep.Package {
                 notrun. It writes one line for each package to <work>/results.jsonl and a copy named for the \
                 group, <work>/timing.json and its copy, and <work>/toolchain-<group>.json. States: green, red, \
                 notbuilt (the first error is in a package it depends on) and notrun (a fetch, a resolve that needs \
-                the network, a tool that crashed twice, a time limit, or the group's own deadline). The exit status \
+                the network, a tool that crashed twice, a time limit, or the group's own deadline). No build or test \
+                step runs past the deadline: a step it stops is notrun. The exit status \
                 is 0 when the results are written, 2 when the work directory could not be read.
                 """
         )
