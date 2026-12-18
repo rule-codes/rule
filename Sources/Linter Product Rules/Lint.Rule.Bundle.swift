@@ -75,7 +75,7 @@ extension Lint.Rule.Bundle {
         .enable(.`grdb import`),
         .enable(.`fetch call`),
         .enable(.`unbounded fetch`),
-        .enable(.`reduced fetch`),
+        .enable(.`reduced fetch`, severity: .error),
         .enable(.`query in loop`),
         .enable(.`fetched keys`),
         .enable(.`database closure type`),
