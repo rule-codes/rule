@@ -472,7 +472,7 @@ extension Rule.Application.Allocations {
             if build.code != 0 {
                 var removed = false
                 for index in countings.indices where countings[index].live {
-                    let name = Self.basename(countings[index].file)
+                    let name = try Self.component(Self.basename(countings[index].file))
                     let outcome = Rule::Rule.Counted.Outcome.build(build.out + build.err, file: name, suite: countings[index].suite)
                     guard !outcome.failed.isEmpty else { continue }
                     removed = true
@@ -500,7 +500,7 @@ extension Rule.Application.Allocations {
             for index in countings.indices where countings[index].live {
                 let outcome = Rule::Rule.Counted.Outcome.run(
                     run.out + run.err,
-                    file: Self.basename(countings[index].file),
+                    file: try Self.component(Self.basename(countings[index].file)),
                     suite: countings[index].suite
                 )
                 countings[index].take(counted: outcome.counted, expected: outcome.expected)
@@ -572,6 +572,12 @@ extension Rule.Application.Allocations {
             try File.System.Create.Directory.create(at: path, intermediates: .created)
         } catch {
             throw .filesystem("cannot create \(directory): \(error)")
+        }
+    }
+
+    static func component(_ name: Swift.String) throws(Rule::Rule.Error) -> File.Path.Component {
+        do throws(File.Path.Component.Error) { return try File.Path.Component(name) } catch {
+            throw .configuration("not a file name: \(name): \(error)")
         }
     }
 

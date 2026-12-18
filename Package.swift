@@ -226,6 +226,7 @@ let package = Package(
         .target(
             name: "Rule CI Canon",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Rule"),
                 .product(name: "ASCII", package: "ascii"),
             ]
@@ -334,7 +335,7 @@ let package = Package(
         ),
         .testTarget(
             name: "Rule CI Canon Tests",
-            dependencies: [.target(name: "Rule"), .target(name: "Rule CI Canon")]
+            dependencies: [.target(name: "Rule"), .target(name: "Rule CI Canon"), .product(name: "Git", package: "git")]
         ),
         .testTarget(
             name: "Rule CI Workflow Tests",
@@ -432,6 +433,7 @@ let package = Package(
         .target(
             name: "Rule Counted",
             dependencies: [
+                .product(name: "File System", package: "file-system"),
                 .product(name: "Git", package: "git"),
                 .target(name: "Rule"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
@@ -441,6 +443,7 @@ let package = Package(
         .testTarget(
             name: "Rule Counted Tests",
             dependencies: [
+                .product(name: "File System", package: "file-system"),
                 .product(name: "Git", package: "git"),
                 .target(name: "Rule Counted"),
                 .target(name: "Rule"),

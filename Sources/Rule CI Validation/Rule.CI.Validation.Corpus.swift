@@ -1,3 +1,4 @@
+package import File_System
 package import Rule
 import Tagged
 
@@ -14,20 +15,20 @@ extension Rule.CI.Validation {
 }
 
 extension Rule.CI.Validation.Corpus {
-    internal func ruleDirectories(matching prefix: String = "") throws(Rule.CI.Validation.Defect) -> [String] {
+    internal func ruleDirectories(matching prefix: String = "") throws(Rule.CI.Validation.Defect) -> [File.Path.Component] {
         guard let names = Rule::Rule.CI.Validation.names(at: root) else {
             throw Rule.CI.Validation.Defect.unreadableSubject(root: root)
         }
-        return
-            names
-            .filter { $0.hasPrefix(prefix) }
-            .filter { isDirectory("\(root)/\($0)") }
-            .sorted()
+        var directories: [File.Path.Component] = []
+        for name in names.sorted() where name.hasPrefix(prefix) && isDirectory("\(root)/\(name)") {
+            do throws(File.Path.Component.Error) { directories.append(try File.Path.Component(name)) } catch {
+                throw Rule.CI.Validation.Defect.unreadableSubject(root: "\(root)/\(name)")
+            }
+        }
+        return directories
     }
 
-    // swift-linter:disable:next raw concept
-    // REASON: a fixture directory's name, the rule identifier lower-cased: a name, not a location, so File.Directory and File.Path misdescribe it, and Rule holds the registered spelling, not this one.
-    package func scenarios(in directory: String) throws(Rule.CI.Validation.Defect) -> [Scenario] {
+    package func scenarios(in directory: File.Path.Component) throws(Rule.CI.Validation.Defect) -> [Scenario] {
         var scenarios: [Scenario] = []
         for expectation in Expectation.allCases.sorted(by: { $0.directory < $1.directory }) {
             let path = "\(root)/\(directory)/\(expectation.directory)"

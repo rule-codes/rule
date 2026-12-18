@@ -1,6 +1,9 @@
+import File_System
 import Rule
 import Tagged
 import Testing
+
+import struct Swift.String
 
 @testable import Rule_CI_Validation
 
@@ -103,7 +106,7 @@ extension Rule.CI.Validation.Readme {
         }
 
         @Test func `every corpus directory resolves to a registered rule`() {
-            for directory in ["readme-017", "readme-026"] {
+            for directory in ["readme-017", "readme-026"].map(File.Path.Component.init(unchecked:)) {
                 #expect(
                     Rule.CI.Validation.Registry.rule(
                         forCorpusDirectory: directory

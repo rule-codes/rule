@@ -1,3 +1,4 @@
+import File_System
 import Git
 import Rule
 import Rule_Counted
@@ -127,7 +128,7 @@ struct `Rule.Counted Tests` {
         }
         let line = suite.owners.first { $0.value == box.name }?.key ?? 0
         let output = "/x/Tests/Kit Tests/Kit Allocations Tests.swift:\(line):20: error: cannot find 'Kit' in scope\n"
-        let outcome = Rule.Counted.Outcome.build(output, file: "Kit Allocations Tests.swift", suite: suite)
+        let outcome = Rule.Counted.Outcome.build(output, file: File.Path.Component(unchecked: "Kit Allocations Tests.swift"), suite: suite)
         #expect(outcome.failed == [box.name])
         #expect(!outcome.elsewhere)
         let kept = plan.removing(values: outcome.failed, calls: [])
@@ -151,7 +152,7 @@ struct `Rule.Counted Tests` {
             ✘ Test "\(name)" failed after 0.001 seconds with 1 issue.
             ◇ Test "\(top)" started.
             """
-        let outcome = Rule.Counted.Outcome.run(output, file: "Kit Allocations.swift", suite: suite)
+        let outcome = Rule.Counted.Outcome.run(output, file: File.Path.Component(unchecked: "Kit Allocations.swift"), suite: suite)
         #expect(outcome.counted[name] == 3)
         #expect(outcome.counted["Kit.Box.map(_:)"] == 0)
         #expect(outcome.counted["Other.call()"] == nil)
@@ -317,7 +318,7 @@ struct `Rule.Counted Tests` {
         let place = "\u{1B}[1m/x/Tests/Kit Allocations/Kit Allocations.swift:\(line):62: \u{1B}[0m"
         let message = "\u{1B}[0;1;31merror: \u{1B}[0m\u{1B}[1mgeneric parameter 'Element' could not be inferred\n"
         let output = place + message + "error: Build failed\n"
-        let outcome = Rule.Counted.Outcome.build(output, file: "Kit Allocations.swift", suite: suite)
+        let outcome = Rule.Counted.Outcome.build(output, file: File.Path.Component(unchecked: "Kit Allocations.swift"), suite: suite)
         #expect(outcome.failed == [plan.calls.first?.test ?? ""])
         #expect(outcome.messages[plan.calls.first?.test ?? ""] == "generic parameter 'Element' could not be inferred")
         #expect(

@@ -1,3 +1,4 @@
+package import File_System
 package import Rule
 
 extension Rule.Counted {
@@ -14,9 +15,7 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.Outcome {
-    // swift-linter:disable:next raw concept
-    // REASON: the last component of a path the compiler printed, matched as text; it is never opened.
-    package static func build(_ output: Swift.String, file: Swift.String, suite: Rule.Counted.Suite) -> Self {
+    package static func build(_ output: Swift.String, file: File.Path.Component, suite: Rule.Counted.Suite) -> Self {
         var outcome = Self()
         for line in plain(output).split(separator: "\n") where line.contains(": error:") {
             guard let place = Self.place(line, file: file) else {
@@ -35,9 +34,7 @@ extension Rule.Counted.Outcome {
         return outcome
     }
 
-    // swift-linter:disable:next raw concept
-    // REASON: the last component of a path the compiler printed, matched as text; it is never opened.
-    package static func run(_ output: Swift.String, file: Swift.String, suite: Rule.Counted.Suite) -> Self {
+    package static func run(_ output: Swift.String, file: File.Path.Component, suite: Rule.Counted.Suite) -> Self {
         var outcome = Self()
         var open: [Swift.String] = []
         for line in plain(output).split(separator: "\n") {
@@ -98,7 +95,7 @@ extension Rule.Counted.Outcome {
         return result
     }
 
-    static func place(_ line: Swift.Substring, file: Swift.String) -> Swift.Int? {
+    static func place(_ line: Swift.Substring, file: File.Path.Component) -> Swift.Int? {
         guard let range = line.firstRange(of: "\(file):") else { return nil }
         let digits = line[range.upperBound...].prefix { $0.isNumber }
         return Swift.Int(digits)

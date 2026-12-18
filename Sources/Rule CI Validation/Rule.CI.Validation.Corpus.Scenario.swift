@@ -1,12 +1,11 @@
+package import File_System
 package import Rule
 import Tagged
 import struct Swift.String
 
 extension Rule.CI.Validation.Corpus {
     package struct Scenario: Sendable, Equatable {
-        // swift-linter:disable:next raw concept
-        // REASON: a fixture directory's name, the rule identifier lower-cased: a name, not a location, so File.Directory and File.Path misdescribe it, and Rule holds the registered spelling, not this one.
-        package let directory: String
+        package let directory: File.Path.Component
         package let expectation: Expectation
         package let name: String
         package let root: String

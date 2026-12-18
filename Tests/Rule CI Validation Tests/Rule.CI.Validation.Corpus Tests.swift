@@ -1,5 +1,8 @@
+import File_System
 import Rule
 import Testing
+
+import struct Swift.String
 
 @testable import Rule_CI_Validation
 
@@ -57,11 +60,11 @@ extension Rule.CI.Validation.Corpus {
                     let registered = Rule.CI.Validation.Registry
                         .validator(for: rule)
                 else {
-                    unowned.append(directory)
+                    unowned.append(directory.description)
                     continue
                 }
                 let validator: any Rule.CI.Validation.Validator =
-                    registered is Validation.Readme ? Validation.Readme(family: families[directory]) : registered
+                    registered is Validation.Readme ? Validation.Readme(family: families[directory.description]) : registered
                 for scenario in try corpus.scenarios(in: directory) {
                     let findings = try validator.findings(in: scenario.subject)
                         .filter { $0.rule == rule }
@@ -115,6 +118,7 @@ extension Rule.CI.Validation.Corpus {
                         Rule.CI.Validation.Registry
                             .rule(forCorpusDirectory: $0) != nil
                     }
+                    .map(\.description)
                 )
                 #expect(owned.isDisjoint(with: Set(unowned)))
                 #expect(owned.count + unowned.count == directories.count)
