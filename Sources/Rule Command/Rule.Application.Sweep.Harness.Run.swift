@@ -299,7 +299,7 @@ extension Rule.Application.Sweep.Harness.Run {
                 state: state,
                 interface: interface
             )
-            lines += line.serialize() + "\n"
+            lines += line.owned(by: heads[name]?.owner ?? Rule.organization).serialize() + "\n"
             table.append("\(verdict.verdict)\t\(name)\t\(before.total) -> \(verdict.kept ? after.total : before.total)\t\(verdict.reason)")
             if !verdict.kept { Rule.Application.Sweep.remove("\(work)/patches/\(name).patch") }
         }

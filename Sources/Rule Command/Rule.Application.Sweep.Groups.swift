@@ -114,7 +114,11 @@ extension Rule.Application.Sweep.Groups {
                 print(JSON.array(groups.parts.filter { $0.id != "excepted" }.map { .string($0.id) }).serialize())
                 return
             }
-            print(groups.json.serialize())
+            var plan = groups.json
+            if let known = try? Rule.Application.Sweep.heads(self.heads) {
+                plan = plan.withOwners(known.mapValues(\.owner))
+            }
+            print(plan.serialize())
             for part in groups.parts {
                 Console.Output.error("\(part.id): builds \(part.tested.count), fetches \(part.members.count), \(part.files) files\n")
             }
@@ -128,6 +132,7 @@ extension Rule.Application.Sweep.Groups {
                         ("detail", .string(exception.detail)),
                         ("part", .string("excepted")),
                         ("platform", .string(platform)),
+                        ("owner", .string(heads[exception.name]?.owner ?? Rule.organization)),
                         ("tests", .null),
                     ]).serialize() + "\n"
                 }

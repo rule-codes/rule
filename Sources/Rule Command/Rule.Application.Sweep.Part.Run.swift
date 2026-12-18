@@ -312,6 +312,7 @@ extension Rule.Application.Sweep.Part.Run {
             .object([
                 ("name", .string(name)),
                 ("sha", .string(heads[name]?.sha ?? "")),
+                ("owner", .string(heads[name]?.owner ?? Rule.organization)),
                 ("state", .string(state)),
                 ("detail", .string(detail)),
                 ("part", .string(plan.id)),

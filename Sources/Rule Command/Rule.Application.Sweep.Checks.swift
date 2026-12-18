@@ -148,10 +148,10 @@ extension Rule.Application.Sweep.Checks {
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
                 let lines = Rule::Rule.Sweep.Checks.notrun(name: name, sha: sha, detail: "not fetched")
-                allocations += lines.allocations.serialize() + "\n"
-                validate += lines.validate.serialize() + "\n"
-                readme += lines.readme.serialize() + "\n"
-                unused += Rule::Rule.Sweep.Unused.notrun(name: name, sha: sha, detail: "not fetched").serialize() + "\n"
+                allocations += lines.allocations.owned(by: head.owner).serialize() + "\n"
+                validate += lines.validate.owned(by: head.owner).serialize() + "\n"
+                readme += lines.readme.owned(by: head.owner).serialize() + "\n"
+                unused += Rule::Rule.Sweep.Unused.notrun(name: name, sha: sha, detail: "not fetched").owned(by: head.owner).serialize() + "\n"
                 try Rule.Application.Compose.write(allocations, at: allocationsFile)
                 try Rule.Application.Compose.write(validate, at: validateFile)
                 try Rule.Application.Compose.write(readme, at: readmeFile)
@@ -193,10 +193,10 @@ extension Rule.Application.Sweep.Checks {
                 offplatform ?? Rule::Rule.Sweep.Checks.allocations(name: name, sha: sha, status: count.code, output: count.out, error: count.err)
             let validated = Rule::Rule.Sweep.Checks.validate(name: name, sha: sha, status: package.code, output: package.out + package.err)
             let read = Rule::Rule.Sweep.Checks.readme(name: name, sha: sha, status: checked.code, output: checked.out, error: checked.err)
-            allocations += counted.serialize() + "\n"
-            validate += validated.serialize() + "\n"
-            readme += read.serialize() + "\n"
-            unused += named.serialize() + "\n"
+            allocations += counted.owned(by: head.owner).serialize() + "\n"
+            validate += validated.owned(by: head.owner).serialize() + "\n"
+            readme += read.owned(by: head.owner).serialize() + "\n"
+            unused += named.owned(by: head.owner).serialize() + "\n"
             try Rule.Application.Compose.write(allocations, at: allocationsFile)
             try Rule.Application.Compose.write(validate, at: validateFile)
             try Rule.Application.Compose.write(readme, at: readmeFile)
@@ -273,7 +273,7 @@ extension Rule.Application.Sweep.Checks {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
                 line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: "not fetched")
             }
-            lines += line.serialize() + "\n"
+            lines += line.owned(by: heads[name]?.owner ?? Rule.organization).serialize() + "\n"
             try Rule.Application.Compose.write(lines, at: file)
             print("\(name): \(kind) \(Swift.String(line["state"])) (\(Swift.String(line["detail"]))))")
             Rule.Application.Sweep.remove(root)

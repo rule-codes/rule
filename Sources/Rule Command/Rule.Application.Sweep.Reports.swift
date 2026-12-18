@@ -108,9 +108,9 @@ extension Rule.Application.Sweep.Reports {
             } else {
                 lines = try await measure(name, head: head, rule: rule, census: census, fleet: fleet, logs: logs, build: build, records: records)
             }
-            written.interface += lines.interface.serialize() + "\n"
-            written.coverage += lines.coverage.serialize() + "\n"
-            written.conformances += lines.conformances.serialize() + "\n"
+            written.interface += lines.interface.owned(by: head.owner).serialize() + "\n"
+            written.coverage += lines.coverage.owned(by: head.owner).serialize() + "\n"
+            written.conformances += lines.conformances.owned(by: head.owner).serialize() + "\n"
             try Rule.Application.Compose.write(written.interface, at: files.interface)
             try Rule.Application.Compose.write(written.coverage, at: files.coverage)
             try Rule.Application.Compose.write(written.conformances, at: files.conformances)
