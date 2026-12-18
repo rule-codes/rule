@@ -1,4 +1,6 @@
 import Git
+import Path
+
 extension Rule.Source.Engine.Driver {
     package static func lint(process: Rule::Rule.Source.Engine.Process) -> Self {
         let id = Rule::Rule.Source.Engine.ID("swiftlint")
@@ -13,7 +15,7 @@ extension Rule.Source.Engine.Driver {
                         "--quiet",
                         "--no-cache",
                         "--silence-deprecation-warnings",
-                        "--config", profile.configuration.path,
+                        "--config", profile.configuration.path.description,
                     ]
                     + profile.rules.flatMap { ["--only-rule", $0.token] }
                     + files

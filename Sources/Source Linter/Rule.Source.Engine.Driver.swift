@@ -24,10 +24,7 @@ extension Rule.Source.Engine.Driver {
                         ])
                     )
                 }
-                let profilePath: Path::Path
-                do throws(Path::Path.Error) { profilePath = try Path::Path(profile.configuration.path) } catch {
-                    return unmeasured("\(error)")
-                }
+                let profilePath = profile.configuration.path
                 let lintProfile: Lint.Profile
                 do throws(Lint.Profile.Error) { lintProfile = try Lint.Profile.read(at: profilePath) } catch {
                     return unmeasured("\(error)")

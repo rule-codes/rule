@@ -112,6 +112,7 @@ let package = Package(
         .target(
             name: "Source Profile",
             dependencies: [
+                .product(name: "Path", package: "path"),
                 .target(name: "Source Measurement"),
                 .product(name: "FIPS 180-4", package: "nist-fips-180-4"),
                 .product(name: "JSON", package: "json"),
@@ -122,6 +123,7 @@ let package = Package(
         .target(
             name: "Source Swift Format",
             dependencies: [
+                .product(name: "Path", package: "path"),
                 .product(name: "Git", package: "git"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
@@ -133,6 +135,7 @@ let package = Package(
         .target(
             name: "Source SwiftLint",
             dependencies: [
+                .product(name: "Path", package: "path"),
                 .product(name: "Git", package: "git"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
@@ -216,6 +219,7 @@ let package = Package(
         .target(
             name: "Rule Source Policy",
             dependencies: [
+                .product(name: "Path", package: "path"),
                 .product(name: "Git", package: "git"),
                 .target(name: "Rule"),
                 .product(name: "Byte", package: "byte"),
@@ -285,6 +289,7 @@ let package = Package(
         .target(
             name: "Rule Source",
             dependencies: [
+                .product(name: "Path", package: "path"),
                 .product(name: "Git", package: "git"),
                 .product(name: "Environment", package: "environment"),
                 .product(name: "Byte", package: "byte"),
@@ -313,6 +318,7 @@ let package = Package(
         .testTarget(
             name: "Rule Tests",
             dependencies: [
+                .product(name: "Path", package: "path"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Rule"),
                 .target(name: "Rule Source"),
@@ -357,6 +363,7 @@ let package = Package(
         .testTarget(
             name: "Rule Source Policy Tests",
             dependencies: [
+                .product(name: "Path", package: "path"),
                 .product(name: "JSON", package: "json"),
                 .target(name: "Rule Source Policy"),
                 .target(name: "Rule"),

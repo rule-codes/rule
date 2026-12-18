@@ -835,7 +835,7 @@ extension Rule.Source.Application {
                     )
                 }
             }
-            guard Self.matches(file: linterConfiguration, digest: linterArtifact.digest) else {
+            guard Self.matches(file: linterConfiguration.description, digest: linterArtifact.digest) else {
                 return policy.requiredEngines.map {
                     .init(
                         engine: $0,
@@ -843,7 +843,7 @@ extension Rule.Source.Application {
                         rules: .init(active: [], applicable: []),
                         files: subject.governed.paths(of: .swift).map(\.description),
                         verdict: .unmeasured([
-                            .init(code: "stale-configuration", detail: linterConfiguration)
+                            .init(code: "stale-configuration", detail: linterConfiguration.description)
                         ])
                     )
                 }
@@ -1007,11 +1007,11 @@ extension Rule.Source.Application {
         }
         guard
             Self.matches(
-                file: preparation.location(of: ".swift-format"),
+                file: preparation.location(of: ".swift-format").description,
                 digest: policy.format.document.digest
             ),
             Self.matches(
-                file: preparation.location(of: ".swiftlint.yml"),
+                file: preparation.location(of: ".swiftlint.yml").description,
                 digest: policy.lint.document.digest
             )
         else {

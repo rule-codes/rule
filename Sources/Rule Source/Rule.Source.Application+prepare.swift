@@ -137,9 +137,9 @@ extension Rule.Source.Application {
             verifiedProfiles.append(bundle.token)
             profiles[bundle.token] =
                 policy.profile(
-                    format: (executable: swiftFormatExecutable, tool: swiftFormatTool, configuration: format.description),
-                    lint: (executable: swiftLintExecutable, tool: swiftLintTool, configuration: swiftLintConfiguration.description),
-                    linter: (executable: linterExecutable, tool: linterTool, configuration: linter.description),
+                    format: (executable: swiftFormatExecutable, tool: swiftFormatTool, configuration: format.path),
+                    lint: (executable: swiftLintExecutable, tool: swiftLintTool, configuration: swiftLintConfiguration.path),
+                    linter: (executable: linterExecutable, tool: linterTool, configuration: linter.path),
                     bundle: bundle,
                     linterRules: rules,
                     repository: repository,

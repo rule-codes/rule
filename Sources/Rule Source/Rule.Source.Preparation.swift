@@ -37,12 +37,11 @@ extension Rule.Source {
 }
 
 extension Rule.Source.Preparation {
-    func location(of name: Swift.String) -> Swift.String {
+    func location(of name: Swift.String) -> File.Path {
         do throws(File.Path.Component.Error) {
-            let component = try File.Path.Component(name)
-            return directory[file: component].description
+            return directory[file: try File.Path.Component(name)].path
         } catch {
-            return "\(directory)/\(name)"
+            return directory[file: File.Path.Component(unchecked: name)].path
         }
     }
 }

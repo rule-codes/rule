@@ -1,4 +1,6 @@
 import Git
+import Path
+
 extension Rule.Source.Engine.Driver {
     package static func format(process: Rule::Rule.Source.Engine.Process) -> Self {
         let id = Rule::Rule.Source.Engine.ID("swift-format")
@@ -8,7 +10,7 @@ extension Rule.Source.Engine.Driver {
                 let files = sourceSwiftFormatFiles(subject)
                 let result = await process.run(
                     profile.executable,
-                    ["lint", "--strict", "--configuration", profile.configuration.path] + files,
+                    ["lint", "--strict", "--configuration", profile.configuration.path.description] + files,
                     subject.root,
                     profile.environment
                 )
@@ -25,7 +27,7 @@ extension Rule.Source.Engine.Driver {
                 let files = sourceSwiftFormatFiles(subject)
                 let lint = await process.run(
                     profile.executable,
-                    ["lint", "--strict", "--configuration", profile.configuration.path] + files,
+                    ["lint", "--strict", "--configuration", profile.configuration.path.description] + files,
                     subject.root,
                     profile.environment
                 )
@@ -45,7 +47,7 @@ extension Rule.Source.Engine.Driver {
                 for file in Set(findings.compactMap(\.diagnostic.location.file.path)).sorted() {
                     let repair = await process.run(
                         profile.executable,
-                        ["format", "--configuration", profile.configuration.path, file],
+                        ["format", "--configuration", profile.configuration.path.description, file],
                         subject.root,
                         profile.environment
                     )

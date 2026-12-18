@@ -1,4 +1,5 @@
 package import JSON
+import Path
 
 extension Rule.Source.Profile.Engine {
     package struct Coder: JSON.Coding {
@@ -22,6 +23,10 @@ extension Rule.Source.Profile.Engine.Coder {
 
     package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Profile.Engine {
         let output = try object.parse(&input)
+        let path: Path::Path
+        do throws(Path::Path.Error) { path = try Path::Path(validating: output.4) } catch {
+            throw .typeMismatch(expected: "a configuration path", got: "\"\(output.4)\" (\(error))")
+        }
         return Rule::Rule.Source.Profile.Engine(
             id: output.0,
             executable: output.1,
@@ -29,7 +34,7 @@ extension Rule.Source.Profile.Engine.Coder {
             environment: output.5,
             artifactKinds: output.6,
             rules: output.7,
-            configuration: .init(digest: output.3, path: output.4)
+            configuration: .init(digest: output.3, path: path)
         )
     }
 
@@ -44,7 +49,7 @@ extension Rule.Source.Profile.Engine.Coder {
                 engine.executable,
                 engine.tool,
                 engine.configuration.digest,
-                engine.configuration.path,
+                engine.configuration.path.description,
                 engine.environment,
                 engine.artifactKinds,
                 engine.rules

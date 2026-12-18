@@ -1,4 +1,5 @@
 import Git
+package import Path
 package import Rule
 package import Source_Profile
 
@@ -297,9 +298,9 @@ extension Rule.Source.Policy {
     }
 
     package func profile(
-        format formatInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configuration: Swift.String),
-        lint lintInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configuration: Swift.String),
-        linter linterInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configuration: Swift.String),
+        format formatInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configuration: Path::Path),
+        lint lintInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configuration: Path::Path),
+        linter linterInstallation: (executable: Swift.String, tool: Rule::Rule.Source.Profile.Digest, configuration: Path::Path),
         bundle: Rule.Source.Bundle,
         linterRules: [Rule::Rule.Source.Check.ID],
         repository: Rule::Rule.Repository.Coordinate? = nil,

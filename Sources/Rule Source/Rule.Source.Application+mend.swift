@@ -263,7 +263,7 @@ extension Rule.Source.Application {
                 engine.executable,
                 [
                     "lint", "--quiet", "--no-cache", "--silence-deprecation-warnings", "--reporter", "json",
-                    "--config", engine.configuration.path,
+                    "--config", engine.configuration.path.description,
                 ]
                     + correctable.flatMap { ["--only-rule", $0.token] }
                     + governed.map { prefix + $0 },
@@ -275,7 +275,7 @@ extension Rule.Source.Application {
                 engine.executable,
                 [
                     "lint", "--fix", "--quiet", "--no-cache", "--silence-deprecation-warnings",
-                    "--config", engine.configuration.path,
+                    "--config", engine.configuration.path.description,
                 ]
                     + correctable.flatMap { ["--only-rule", $0.token] }
                     + governed.map { prefix + $0 },
@@ -305,7 +305,7 @@ extension Rule.Source.Application {
                 engine.executable,
                 [
                     "lint", "--quiet", "--no-cache", "--silence-deprecation-warnings", "--reporter", "json",
-                    "--config", engine.configuration.path,
+                    "--config", engine.configuration.path.description,
                 ]
                     + engine.rules.flatMap { ["--only-rule", $0.token] }
                     + governed.map { prefix + $0 },
