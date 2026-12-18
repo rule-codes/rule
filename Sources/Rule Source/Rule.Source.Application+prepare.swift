@@ -1,5 +1,6 @@
 import FIPS_180_4
 package import File_System
+import Git
 package import Rule
 import Rule_Source_Policy
 internal import Rule_Source_Profile
@@ -101,15 +102,15 @@ extension Rule.Source.Application {
         let swiftFormatTool = swiftFormatAsset.digest
         let swiftLintTool = swiftLint.digest
         let linterTool = linter.digest
-        let format = directory[file: try Self.component(policy.format.document.path)]
+        let format = directory[file: try Self.component(policy.format.document.path.description)]
         do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
             try await format.write.atomic(policy.format.document.contents, on: .shared)
         } catch { throw .filesystem("cannot render \(format): \(error)") }
-        let formatRepair = directory[file: try Self.component(policy.format.repair.path)]
+        let formatRepair = directory[file: try Self.component(policy.format.repair.path.description)]
         do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
             try await formatRepair.write.atomic(policy.format.repair.contents, on: .shared)
         } catch { throw .filesystem("cannot render \(formatRepair): \(error)") }
-        let swiftLintConfiguration = directory[file: try Self.component(policy.lint.document.path)]
+        let swiftLintConfiguration = directory[file: try Self.component(policy.lint.document.path.description)]
         do throws(Either<Thread::Thread.Pool.Error, File.System.Write.Atomic.Error>) {
             try await swiftLintConfiguration.write.atomic(policy.lint.document.contents, on: .shared)
         } catch { throw .filesystem("cannot render \(swiftLintConfiguration): \(error)") }

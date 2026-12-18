@@ -1,3 +1,4 @@
+import Git
 import Rule
 import Rule_Repository_Policy
 import Tagged
@@ -12,7 +13,7 @@ extension `Rule.Repository.Policy.Prose Tests` {
         func
             `prose outside README and LICENSE is a finding, and DocC catalogs and non-markdown files are not`()
         {
-            let tracked = [
+            let tracked: [Git.Path] = [
                 "README.md",
                 "LICENSE.md",
                 "LICENSE-COMMERCIAL.md",
@@ -53,7 +54,7 @@ extension `Rule.Repository.Policy.Prose Tests` {
         func
             `an organization's .github repository admits its community-health files and templates, and nothing else`()
         {
-            let tracked = [
+            let tracked: [Git.Path] = [
                 "profile/README.md",
                 "SECURITY.md",
                 "CONTRIBUTING.md",
@@ -71,7 +72,7 @@ extension `Rule.Repository.Policy.Prose Tests` {
 
         @Test
         func `each nested package has its own README, and a folder without a manifest has none`() {
-            let tracked = [
+            let tracked: [Git.Path] = [
                 "README.md", "Package.swift", "example-app/Package.swift", "example-app/README.md",
                 "example-app/NOTES.md", "example-film/README.md",
             ]
@@ -81,14 +82,14 @@ extension `Rule.Repository.Policy.Prose Tests` {
 
         @Test
         func `toolchain-issues is exempt: its reproducer folders are the issue record`() {
-            let tracked = ["README.md", "swift-issue-borrowing-actor-closure/README.md", "Tooling/NOTES.md"]
+            let tracked: [Git.Path] = ["README.md", "swift-issue-borrowing-actor-closure/README.md", "Tooling/NOTES.md"]
             let findings = Rule.Repository.Policy.Prose.findings(in: tracked, repository: .init(owner: "rule-codes", name: "toolchain-issues"))
             #expect(findings.isEmpty)
         }
 
         @Test
         func `a fork kept for upstream pull requests is exempt, and a fork used as a package is not`() {
-            let tracked = ["README.md", "Documentation/Usage.md", "CHANGELOG.md"]
+            let tracked: [Git.Path] = ["README.md", "Documentation/Usage.md", "CHANGELOG.md"]
             let prose = Rule.Repository.Policy.Prose.self
             let pullRequests = prose.findings(in: tracked, repository: .init(owner: "coenttb", name: "swift-package-manager"))
             let package = prose.findings(in: tracked, repository: .init(owner: "rule-codes", name: "sqlite"))

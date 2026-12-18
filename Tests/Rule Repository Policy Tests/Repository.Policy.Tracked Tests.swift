@@ -1,3 +1,4 @@
+import Git
 import Rule
 import Rule_Repository_Policy
 import Testing
@@ -5,7 +6,7 @@ import Testing
 enum `Rule.Repository.Policy.Tracked Tests` {}
 
 extension `Rule.Repository.Policy.Tracked Tests` {
-    static let tracked = [
+    static let tracked: [Git.Path] = [
         ".github/FUNDING.yml",
         ".github/metadata.yaml",
         ".github/workflows/ci.yml",
@@ -32,7 +33,7 @@ extension `Rule.Repository.Policy.Tracked Tests` {
         "script.sh",
     ]
 
-    static let found = [
+    static let found: [Git.Path] = [
         "Migrations.lock",
         "NOTICE.md",
         "Package.resolved",
@@ -75,7 +76,7 @@ extension `Rule.Repository.Policy.Tracked Tests` {
 
         @Test
         func `C at the root of a Shims folder outside Sources is not admitted`() {
-            let tracked = ["Core Shims/core.c", "Sources/Shims Core/core.h"]
+            let tracked: [Git.Path] = ["Core Shims/core.c", "Sources/Shims Core/core.h"]
             #expect(Rule.Repository.Policy.Tracked.findings(in: tracked, class: "atom") == ["Core Shims/core.c", "Sources/Shims Core/core.h"])
         }
     }

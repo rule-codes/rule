@@ -1,3 +1,4 @@
+import Git
 internal import JSON_Macros
 
 extension Rule.Source.Report {
@@ -30,8 +31,8 @@ extension Rule.Source.Report {
                 ($0.id.engine.token, $0.id.token) < ($1.id.engine.token, $1.id.token)
             }
             self.predicateRequirements = predicateRequirements.sorted {
-                ($0.subject, $0.artifacts.joined(separator: "\u{0}"))
-                    < ($1.subject, $1.artifacts.joined(separator: "\u{0}"))
+                ($0.subject, $0.artifacts.map(\.description).joined(separator: "\u{0}"))
+                    < ($1.subject, $1.artifacts.map(\.description).joined(separator: "\u{0}"))
             }
         }
     }

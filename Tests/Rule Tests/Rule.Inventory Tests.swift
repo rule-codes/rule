@@ -1,4 +1,5 @@
 import Cardinal
+import Git
 import Rule
 import Testing
 

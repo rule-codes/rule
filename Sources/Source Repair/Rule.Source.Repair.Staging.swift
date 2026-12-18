@@ -1,3 +1,4 @@
+import Git
 extension Rule.Source.Repair {
     package struct Staging: Sendable {
         package let subject: Rule::Rule.Source.Subject
@@ -18,13 +19,12 @@ extension Rule.Source.Repair {
             selection: Rule::Rule.Source.Repair.Selection,
             fileSystem: Disk
         ) throws(Rule::Rule.Source.Reason) {
-            var staged: [Swift.String: Staged.File] = [:]
-            for path in subject.paths(of: .swift) {
-                let relative = try Self.relative(path, root: subject.root)
+            var staged: [Git.Path: Staged.File] = [:]
+            for relative in subject.paths(of: .swift) {
                 guard staged[relative] == nil else {
-                    throw .init(code: "path-collision", detail: relative)
+                    throw .init(code: "path-collision", detail: relative.description)
                 }
-                switch fileSystem.read(relative) {
+                switch fileSystem.read(relative.description) {
                 case .success(let contents):
                     staged[relative] = .init(path: relative, contents: contents)
 
@@ -52,7 +52,7 @@ extension Rule.Source.Repair {
 
             var operations: [Operation] = []
             var refusals: [Refusal] = []
-            var affected: Swift.Set<Swift.String> = []
+            var affected: Swift.Set<Git.Path> = []
             var observedEvidence: Swift.Set<Rule::Rule.Source.Repair.Evidence.ID> = []
             let sorted = measurements.sorted {
                 (Self.rank($0.engine), $0.engine.token) < (Self.rank($1.engine), $1.engine.token)
@@ -210,9 +210,9 @@ extension Rule.Source.Repair.Staging {
         }
         let postconditions = files.map { file -> Rule.Source.Repair.Postcondition in
             if let contents = file.contents {
-                return .file(path: file.path, digest: Self.digest(contents))
+                return .file(path: file.path.description, digest: Self.digest(contents))
             }
-            return .absent(path: file.path)
+            return .absent(path: file.path.description)
         }
         return Rule.Source.Repair.Plan(
             subject: binding,
@@ -227,27 +227,27 @@ extension Rule.Source.Repair.Staging {
     private static func stage(
         _ edit: Rule::Rule.Source.Repair.Evidence.Edit,
         root: Swift.String,
-        files: inout [Swift.String: Rule.Source.Repair.Staged.File],
-        affected: inout Swift.Set<Swift.String>
+        files: inout [Git.Path: Rule.Source.Repair.Staged.File],
+        affected: inout Swift.Set<Git.Path>
     ) throws(Rule::Rule.Source.Reason) -> Rule.Source.Repair.Operation {
         switch edit {
         case .rewrite(let path, let contents):
             let path = try relative(path, root: root)
             try reserve(path, affected: &affected)
             guard let original = files[path]?.contents else {
-                throw .init(code: "malformed-rewrite", detail: path)
+                throw .init(code: "malformed-rewrite", detail: path.description)
             }
             let replacement = [UInt8](contents.utf8)
             files[path] = .init(path: path, contents: replacement)
-            return .rewrite(path: path, expected: digest(original), replacement: replacement)
+            return .rewrite(path: path.description, expected: digest(original), replacement: replacement)
 
         case .create(let path, let contents):
             let path = try relative(path, root: root)
             try reserve(path, affected: &affected)
-            guard files[path] == nil else { throw .init(code: "create-collision", detail: path) }
+            guard files[path] == nil else { throw .init(code: "create-collision", detail: path.description) }
             let bytes = [UInt8](contents.utf8)
             files[path] = .init(path: path, contents: bytes)
-            return .create(path: path, contents: bytes)
+            return .create(path: path.description, contents: bytes)
 
         case .move(let from, let to):
             let from = try relative(from, root: root)
@@ -255,37 +255,37 @@ extension Rule.Source.Repair.Staging {
             try reserve(from, affected: &affected)
             try reserve(to, affected: &affected)
             guard let contents = files[from]?.contents else {
-                throw .init(code: "move-source", detail: from)
+                throw .init(code: "move-source", detail: from.description)
             }
-            guard files[to] == nil else { throw .init(code: "move-collision", detail: to) }
+            guard files[to] == nil else { throw .init(code: "move-collision", detail: to.description) }
             files[from] = .init(path: from, contents: nil)
             files[to] = .init(path: to, contents: contents)
-            return .move(from: from, to: to, expected: digest(contents))
+            return .move(from: from.description, to: to.description, expected: digest(contents))
 
         case .delete(let path):
             let path = try relative(path, root: root)
             try reserve(path, affected: &affected)
             guard let contents = files[path]?.contents else {
-                throw .init(code: "delete-source", detail: path)
+                throw .init(code: "delete-source", detail: path.description)
             }
             files[path] = .init(path: path, contents: nil)
-            return .delete(path: path, expected: digest(contents))
+            return .delete(path: path.description, expected: digest(contents))
         }
     }
 
     private static func reserve(
-        _ path: Swift.String,
-        affected: inout Swift.Set<Swift.String>
+        _ path: Git.Path,
+        affected: inout Swift.Set<Git.Path>
     ) throws(Rule::Rule.Source.Reason) {
         guard affected.insert(path).inserted else {
-            throw .init(code: "overlapping-engine-conflict", detail: path)
+            throw .init(code: "overlapping-engine-conflict", detail: path.description)
         }
     }
 
     private static func relative(
         _ path: Swift.String,
         root: Swift.String
-    ) throws(Rule::Rule.Source.Reason) -> Swift.String {
+    ) throws(Rule::Rule.Source.Reason) -> Git.Path {
         let relative: Swift.String
         let prefix = root.hasSuffix("/") ? root : root + "/"
         if path.hasPrefix(prefix) {
@@ -295,11 +295,8 @@ extension Rule.Source.Repair.Staging {
         } else {
             relative = path
         }
-        guard !relative.isEmpty,
-            !relative.hasPrefix("/"),
-            !relative.split(separator: "/").contains("..")
-        else { throw .init(code: "path-escape", detail: path) }
-        return relative
+        guard let tracked = Git.Path(rawValue: relative) else { throw .init(code: "path-escape", detail: path) }
+        return tracked
     }
 
     private static func digest(_ contents: [UInt8]) -> Swift.String {

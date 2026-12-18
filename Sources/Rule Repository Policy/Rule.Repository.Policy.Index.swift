@@ -1,3 +1,4 @@
+public import Git
 public import Rule
 
 extension Rule.Repository.Policy {
@@ -6,7 +7,7 @@ extension Rule.Repository.Policy {
 
 extension Rule.Repository.Policy.Index {
     public static func findings(
-        in tracked: [Swift.String],
+        in tracked: [Git.Path],
         repository: Rule::Rule.Repository.Slug,
         class: Swift.String
     ) -> [Finding] {

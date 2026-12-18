@@ -1,4 +1,5 @@
 import File_System
+import Git
 import Rule
 import Rule_Source_Policy
 import Source_Profile

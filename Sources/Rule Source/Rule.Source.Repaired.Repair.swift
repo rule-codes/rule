@@ -1,16 +1,13 @@
+package import Git
 internal import Rule
 
 extension Rule.Source.Repaired {
     package struct Repair: Sendable, Equatable {
         package let rule: Swift.String
-        // swift-linter:disable:next raw concept
-        // REASON: a path inside the repository as Git lists it, with / on every platform, printed in the report; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
-        package let file: Swift.String
+        package let file: Git.Path
         package let lines: [Swift.Int]
 
-        // swift-linter:disable:next raw concept
-        // REASON: a path inside the repository as Git lists it, with / on every platform, printed in the report; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
-        package init(rule: Swift.String, file: Swift.String, lines: [Swift.Int]) {
+        package init(rule: Swift.String, file: Git.Path, lines: [Swift.Int]) {
             self.rule = rule
             self.file = file
             self.lines = lines.sorted()

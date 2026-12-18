@@ -1,3 +1,4 @@
+package import Git
 internal import JSON_Macros
 
 extension Rule.Source {
@@ -28,7 +29,7 @@ extension Rule.Source.Subject {
         )
     }
 
-    package func paths(of kind: Rule.Source.Artifact.Kind) -> [Swift.String] {
-        artifacts.lazy.filter { $0.kind == kind }.map { $0.path }
+    package func paths(of kind: Rule.Source.Artifact.Kind) -> [Git.Path] {
+        artifacts.filter { $0.kind == kind }.map { $0.path }
     }
 }

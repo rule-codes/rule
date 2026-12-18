@@ -1,3 +1,4 @@
+import Git
 package import Rule
 import SwiftParser
 import SwiftSyntax
@@ -68,7 +69,7 @@ extension Rule.Counted.Manifest {
                 products[name] = product
             }
         }
-        return named.map { name in
+        return named.compactMap { name in
             let declaration = calls.first { call in
                 Self.member(call) == "target" && Self.argument(call, "name").flatMap(Self.literal) == name
             }
@@ -76,8 +77,17 @@ extension Rule.Counted.Manifest {
             let own = declaration.flatMap { Self.argument($0, "swiftSettings") }.map { Self.settings(in: Syntax($0)) } ?? []
             var settings: [Swift.String] = []
             for setting in shared + own where !settings.contains(setting) { settings.append(setting) }
-            return .init(product: products[name] ?? name, target: name, path: path ?? "Sources/\(name)", settings: settings)
+            let location = Git.Path(rawValue: Self.trimmed(path ?? "Sources/\(name)"))
+            guard let location else { return nil }
+            return .init(product: products[name] ?? name, target: name, path: location, settings: settings)
         }
+    }
+
+    static func trimmed(_ text: Swift.String) -> Swift.String {
+        var text = Swift.Substring(text)
+        while text.hasPrefix("./") { text = text.dropFirst(2) }
+        while text.hasSuffix("/") { text = text.dropLast() }
+        return Swift.String(text)
     }
 
     static func settings(in node: Syntax) -> [Swift.String] {

@@ -1,4 +1,5 @@
 internal import File_System
+package import Git
 package import Lint
 internal import Linter
 import Path
@@ -6,7 +7,7 @@ import Path
 extension Rule.Source.Engine.Driver {
     package static func linter(
         bundles: @escaping @Sendable ([Swift.String: Swift.String]) -> [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]],
-        generated: @escaping @Sendable (Rule::Rule.Source.Subject) -> Swift.Set<Swift.String>
+        generated: @escaping @Sendable (Rule::Rule.Source.Subject) -> Swift.Set<Git.Path>
     ) -> Self {
         let id = Rule::Rule.Source.Engine.ID("swift-linter")
         return Self(
@@ -17,7 +18,7 @@ extension Rule.Source.Engine.Driver {
                         engine: id,
                         subject: subject,
                         rules: .init(active: profile.rules, applicable: []),
-                        files: subject.linted(generated: generated(subject)),
+                        files: subject.linted(generated: generated(subject)).map(\.description),
                         verdict: .unmeasured([
                             .init(code: "in-process-linter-error", detail: detail)
                         ])
@@ -37,7 +38,7 @@ extension Rule.Source.Engine.Driver {
                         engine: id,
                         subject: subject,
                         rules: .init(active: profile.rules, applicable: []),
-                        files: subject.linted(generated: generated(subject)),
+                        files: subject.linted(generated: generated(subject)).map(\.description),
                         verdict: .unmeasured([
                             .init(
                                 code: "unknown-bundle",
@@ -54,7 +55,7 @@ extension Rule.Source.Engine.Driver {
                 do throws(File.Path.Error) { rootPath = try File.Path(subject.root) } catch {
                     return unmeasured("\(error)")
                 }
-                let listed = Swift.Set(subject.paths(of: .swift))
+                let listed = Swift.Set(subject.paths(of: .swift).map(\.description))
                 let outcome: Lint.Run.Outcome
                 do throws(Lint.Run.Error) {
                     outcome = try Lint.Run.run(

@@ -1,4 +1,5 @@
 import Foundation
+import Git
 import Package_Manager
 import Rule
 import Rule_Repository_Policy

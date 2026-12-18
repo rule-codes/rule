@@ -1,14 +1,11 @@
+public import Git
 public import Rule
 
 extension Rule.Repository.Policy.Symlink {
     public struct Finding: Sendable, Hashable {
-        // swift-linter:disable:next raw concept
-        // REASON: a path inside a repository as GitHub and Git name it, with / on every platform, compared as text and put into API routes; looked at File.Path, which Win32 spells with \ and which adds a parse that can fail.
-        public let path: Swift.String
+        public let path: Git.Path
 
-        // swift-linter:disable:next raw concept
-        // REASON: a path inside a repository as GitHub and Git name it, with / on every platform, compared as text and put into API routes; looked at File.Path, which Win32 spells with \ and which adds a parse that can fail.
-        public init(path: Swift.String) {
+        public init(path: Git.Path) {
             self.path = path
         }
     }

@@ -1,3 +1,4 @@
+import Git
 import Rule
 import Testing
 

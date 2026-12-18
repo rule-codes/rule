@@ -1,4 +1,5 @@
 import File_System
+import Git
 import Lint
 import Linter
 import Path
@@ -28,7 +29,7 @@ func `a file without the directive before its first token is not generated`() {
     #expect(!Rule.Source.Subject.isGenerated(bytes("")))
 }
 
-private func subject(_ paths: [Swift.String], root: Swift.String = "/repo") -> Rule.Source.Subject {
+private func subject(_ paths: [Git.Path], root: Swift.String = "/repo") -> Rule.Source.Subject {
     .init(
         identity: "rule-codes/example@0123456789abcdef0123456789abcdef01234567",
         root: root,
@@ -131,6 +132,6 @@ func `the generated files of a subject are read from its checkout`() throws {
         try Fixture.createDirectory(Swift.String(file[..<file.lastIndex(of: "/")!]))
         try Fixture.write(bytes: Swift.Array(contents.utf8), to: file)
     }
-    let generated = Rule.Source.Application.generated(in: subject(files.keys.sorted(), root: root))
+    let generated = Rule.Source.Application.generated(in: subject(files.keys.sorted().compactMap(Git.Path.init(rawValue:)), root: root))
     #expect(generated == ["Sources/A/Policy.swift"])
 }

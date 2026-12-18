@@ -1,4 +1,5 @@
 import File_System
+import Git
 import Rule
 import Rule_Source_Policy
 import Rule_Source_Profile
@@ -81,13 +82,13 @@ private struct Mended {
     func remove() { Fixture.discard(root) }
 
     func mend(
-        only: Swift.Set<Swift.String>? = nil,
+        only: Swift.Set<Git.Path>? = nil,
         rounds: Swift.Int = 24
     ) async throws(Rule.Error) -> Rule.Source.Repaired {
         try await Rule.Source.Application(process: process, linter: linter).mend(
             subject: subject,
             bundle: .rule,
-            paths: paths,
+            paths: paths.compactMap(Git.Path.init(rawValue:)),
             only: only,
             preparation: preparation,
             rounds: rounds
@@ -135,7 +136,7 @@ private struct Mended {
                         engine: id,
                         subject: subject,
                         rules: .init(active: engine.rules, applicable: []),
-                        files: subject.linted(generated: generated),
+                        files: subject.linted(generated: generated).map(\.description),
                         verdict: .unmeasured([.init(code: "stand-in", detail: "\(error)")])
                     )
                 }
@@ -420,7 +421,7 @@ func `mend refuses a preparation made for another subject`() async throws {
         _ = try await Rule.Source.Application(process: package.process).mend(
             subject: package.subject,
             bundle: .rule,
-            paths: package.paths,
+            paths: package.paths.compactMap(Git.Path.init(rawValue:)),
             preparation: other.preparation
         )
     }

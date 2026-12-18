@@ -1,5 +1,6 @@
 import Command
 import File_System
+import Git
 import Rule
 import Rule_Source_Policy
 import Source_Report
@@ -133,8 +134,8 @@ private enum PolicyReport {
     static let rule = Rule.Source.Check.ID(engine: engine, token: "AlwaysUseLowerCamelCase")
     static let predicate = Rule.Source.Check.ID(engine: engine, token: "PolicyIdentity")
     static let root = "/work/iso-639"
-    static let path = "Sources/ISO639.swift"
-    static let file = root + "/" + path
+    static let path: Git.Path = "Sources/ISO639.swift"
+    static let file = root + "/" + path.description
     static let control = "fixture-control"
     static let reason = Rule.Source.Reason(code: "fixture", detail: "fixture finding")
     static let artifact = Rule.Source.Artifact(
@@ -436,14 +437,14 @@ func `--changed shows the findings of the changed files and no other, and every 
         artifactFinding: true
     )
 
-    let other: Set<String> = ["Sources/Other.swift"]
+    let other: Set<Git.Path> = ["Sources/Other.swift"]
     #expect(!Lint.errors(in: report, root: root, only: other))
     #expect(
         Lint.lines(report, root: root, only: other, overruns: [], subject: "s", exitCode: 0)
             == ["rule codes lint: s: clean; Quality · source would pass (exit 0)"]
     )
 
-    let same: Set<String> = [PolicyReport.path]
+    let same: Set<Git.Path> = [PolicyReport.path]
     #expect(Lint.errors(in: report, root: root, only: same))
     let lines = Lint.lines(report, root: root, only: same, overruns: [], subject: "s", exitCode: 1)
     #expect(lines.count == 4)

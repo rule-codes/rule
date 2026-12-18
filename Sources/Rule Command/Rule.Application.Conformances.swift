@@ -1,6 +1,7 @@
 package import Command
 import Console
 import File_System
+import Git
 import JSON
 import Process
 package import Rule
@@ -85,7 +86,7 @@ extension Rule.Application.Conformances {
             var reading = Rule::Rule.Conformance.Reading()
             let prefix = "\(root)/"
             var files: [Swift.String] = []
-            for file in try Rule.Application.Allocations.swiftFiles(under: library.path) {
+            for file in try Rule.Application.Allocations.swiftFiles(under: library.path.description) {
                 let relative = file.hasPrefix(prefix) ? Swift.String(file.dropFirst(prefix.count)) : file
                 files.append(relative)
                 let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))

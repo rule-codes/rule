@@ -1,5 +1,6 @@
+package import Git
 extension Rule.Source.Subject {
-    package func linted(generated: Swift.Set<Swift.String>) -> [Swift.String] {
+    package func linted(generated: Swift.Set<Git.Path>) -> [Git.Path] {
         paths(of: .swift).filter { path in
             !generated.contains(path) && !Self.isWalkerExcluded(path)
         }
@@ -9,8 +10,8 @@ extension Rule.Source.Subject {
         ".build", ".swiftpm", ".benchmarks", "DerivedData", "Carthage", "Pods",
     ]
 
-    private static func isWalkerExcluded(_ path: Swift.String) -> Swift.Bool {
-        path.split(separator: "/").dropLast().contains { component in
+    private static func isWalkerExcluded(_ path: Git.Path) -> Swift.Bool {
+        path.components.dropLast().contains { component in
             walkerExcludedDirectories.contains(component) || component.hasSuffix(".docc")
         }
     }

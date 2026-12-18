@@ -1,3 +1,4 @@
+import Git
 extension Rule.Source.Report {
     package struct Complete: Sendable {
         package let report: Rule::Rule.Source.Report
@@ -97,7 +98,7 @@ extension Rule.Source.Report {
                 else { throw .commitment }
                 predicateArtifactKeys.append(
                     contentsOf: requirement.artifacts.map {
-                        requirement.subject + "\u{0}" + $0
+                        requirement.subject + "\u{0}" + $0.description
                     }
                 )
             }
@@ -117,7 +118,7 @@ extension Rule.Source.Report {
                     artifact
                         -> (
                             identity: Swift.String, rule: Rule::Rule.Source.Check.ID, subject: Swift.String,
-                            path: Swift.String
+                            path: Git.Path
                         )? in
                     guard case .control(let control) = artifact.purpose else { return nil }
                     return (control.identity, control.predicate, subject.identity, artifact.path)
@@ -484,12 +485,11 @@ extension Rule.Source.Report.Complete {
     }
 
     private static func absolute(
-        _ paths: [Swift.String],
+        _ paths: [Git.Path],
         under root: Swift.String
     ) -> [Swift.String] {
         paths.map { path in
-            if path.hasPrefix("/") { return path }
-            return root.hasSuffix("/") ? root + path : root + "/" + path
+            root.hasSuffix("/") ? root + path.description : root + "/" + path.description
         }.sorted()
     }
 }

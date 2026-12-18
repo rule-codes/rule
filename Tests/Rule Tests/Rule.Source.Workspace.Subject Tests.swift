@@ -71,7 +71,7 @@ func `A fork's subject leaves out its upstream's Tests directory`() throws {
     let library = try Rule.Source.Workspace.subject(identity: "rule-codes/example@HEAD", root: fixture.root, paths: paths)
 
     #expect(fork.artifacts.map(\.path) == ["Package.swift", "Sources/Example.swift"])
-    #expect(library.artifacts.map(\.path) == paths)
+    #expect(library.artifacts.map(\.path.description) == paths)
 }
 
 private func sourcePackageFixture() throws(Fixture.Fault) -> (root: Swift.String, revision: Swift.String) {

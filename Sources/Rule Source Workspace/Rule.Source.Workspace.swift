@@ -100,22 +100,24 @@ extension Rule.Source.Workspace {
             rootCanonical = try File.System.Canonical.resolve(root.path)
         } catch { throw .filesystem("cannot canonicalize source root \(rootPath): \(error)") }
 
-        var sources: [Swift.String] = []
+        var sources: [Git.Path] = []
         var packages: [[Swift.Substring]] = []
         for path in paths where path.hasSuffix(".swift") {
-            guard valid(path) else { throw .configuration("invalid source artifact path \(path)") }
-            sources.append(path)
+            guard valid(path), let tracked = Git.Path(rawValue: path) else {
+                throw .configuration("invalid source artifact path \(path)")
+            }
+            sources.append(tracked)
             if path != "Package.swift", path.hasSuffix("/Package.swift"),
                 try Package.Manifest.recognizes(bytes(of: path, under: root))
             {
                 packages.append(Array(path.split(separator: "/").dropLast()))
             }
         }
-        var candidates: Swift.Set<Swift.String> = ["Package.swift"]
+        var candidates: Swift.Set<Git.Path> = ["Package.swift"]
         let upstream = repository(of: identity).map { "\($0.owner)" == Rule::Rule.forks } ?? false
         for path in sources
-        where !packages.contains(where: { path.split(separator: "/").starts(with: $0) })
-            && !(upstream && path.hasPrefix("Tests/"))
+        where !packages.contains(where: { path.components.starts(with: $0) })
+            && !(upstream && path.isWithin("Tests"))
         {
             candidates.insert(path)
         }
@@ -127,9 +129,9 @@ extension Rule.Source.Workspace {
         var canonicalFiles: Swift.Set<Swift.String> = []
         var artifacts: [Rule::Rule.Source.Artifact] = []
         for path in candidates.sorted() {
-            guard valid(path) else { throw .configuration("invalid source artifact path \(path)") }
+            guard valid(path.description) else { throw .configuration("invalid source artifact path \(path)") }
             let parsed: File.Path
-            do throws(File.Path.Error) { parsed = try .init(path) } catch {
+            do throws(File.Path.Error) { parsed = try .init(path.description) } catch {
                 throw .configuration("invalid source artifact path \(path)")
             }
             let file = File(root.path / parsed)

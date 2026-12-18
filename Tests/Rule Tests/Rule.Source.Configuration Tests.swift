@@ -1,4 +1,5 @@
 import File_System
+import Git
 import Rule
 import Rule_Source_Policy
 import Rule_Source_Profile
@@ -18,11 +19,11 @@ private func renderedConfigurationPreparation(
         try Fixture.createDirectory(root)
         try Fixture.write(
             bytes: Array(policy.format.document.contents.utf8),
-            to: Fixture.join(root, policy.format.document.path)
+            to: Fixture.join(root, policy.format.document.path.description)
         )
         try Fixture.write(
             bytes: Array(policy.lint.document.contents.utf8),
-            to: Fixture.join(root, policy.lint.document.path)
+            to: Fixture.join(root, policy.lint.document.path.description)
         )
         for bundle in policy.bundles {
             let artifact = policy.linter(
@@ -31,7 +32,7 @@ private func renderedConfigurationPreparation(
             )
             try Fixture.write(
                 bytes: Array(artifact.contents.utf8),
-                to: Fixture.join(root, "\(bundle.token)-\(artifact.path)")
+                to: Fixture.join(root, "\(bundle.token)-\(artifact.path.description)")
             )
         }
         return Rule.Source.Preparation(
@@ -82,7 +83,7 @@ private func configurationReport(
         )
     }
     let measurements: [Rule.Source.Measurement] = measured.map { subject in
-        let files = subject.paths(of: .swift).map { subject.root + "/" + $0 }.sorted()
+        let files = subject.paths(of: .swift).map { subject.root + "/" + $0.description }.sorted()
         return .init(
             engine: format.engine,
             subject: subject,

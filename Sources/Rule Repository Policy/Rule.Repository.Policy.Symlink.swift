@@ -1,4 +1,5 @@
 import File_System
+import Git
 public import Rule
 
 extension Rule.Repository.Policy {
@@ -28,7 +29,11 @@ extension Rule.Repository.Policy.Symlink {
                 continue
             }
             if !stat.exists {
-                findings.append(.init(path: path))
+                do throws(Git.Path.Error) {
+                    findings.append(.init(path: try Git.Path(path)))
+                } catch {
+                    throw .unreadablePath(path)
+                }
             }
         }
         return findings.sorted { $0.path < $1.path }

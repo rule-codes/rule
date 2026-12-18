@@ -84,7 +84,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/console", branch: "main"),
         .package(url: "https://github.com/rule-codes/environment", branch: "main"),
         .package(url: "https://github.com/rule-codes/file-system", branch: "main", traits: ["Threads"]),
-        .package(url: "https://github.com/rule-codes/git", branch: "main"),
+        .package(url: "https://github.com/rule-codes/git", branch: "main", traits: ["JSON"]),
         .package(url: "https://github.com/rule-codes/json", branch: "main", traits: ["Macros"]),
         .package(url: "https://github.com/rule-codes/kernel", branch: "main"),
         .package(url: "https://github.com/rule-codes/package-manager", branch: "main"),
@@ -98,6 +98,8 @@ let package = Package(
         .target(
             name: "Source Measurement",
             dependencies: [
+                .product(name: "Git", package: "git"),
+                .product(name: "Git JSON", package: "git"),
                 .target(name: "Rule"),
                 .product(name: "Source", package: "source"),
                 .product(name: "Diagnostic", package: "diagnostic"),
@@ -120,6 +122,7 @@ let package = Package(
         .target(
             name: "Source Swift Format",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
@@ -130,6 +133,7 @@ let package = Package(
         .target(
             name: "Source SwiftLint",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
                 .product(name: "JSON", package: "json"),
@@ -139,6 +143,7 @@ let package = Package(
         .target(
             name: "Source Linter",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
                 .product(name: "File System", package: "file-system"),
@@ -152,6 +157,7 @@ let package = Package(
         .target(
             name: "Source Execution",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
                 .target(name: "Source Swift Format"),
@@ -163,6 +169,8 @@ let package = Package(
         .target(
             name: "Source Report",
             dependencies: [
+                .product(name: "Git", package: "git"),
+                .product(name: "Git JSON", package: "git"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
                 .product(name: "JSON", package: "json"),
@@ -173,6 +181,7 @@ let package = Package(
         .target(
             name: "Source Repair",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .product(name: "Source", package: "source"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
@@ -207,6 +216,7 @@ let package = Package(
         .target(
             name: "Rule Source Policy",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Rule"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "FIPS 180-4", package: "nist-fips-180-4"),
@@ -232,6 +242,7 @@ let package = Package(
         .target(
             name: "Rule CI Validation",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Rule CI Workflow"),
                 .target(name: "Rule"),
                 .product(name: "Byte", package: "byte"),
@@ -247,6 +258,7 @@ let package = Package(
         .target(
             name: "Rule Repository Policy",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .product(name: "ISO 8601", package: "iso-8601"),
                 .target(name: "Rule"),
                 .product(name: "Byte", package: "byte"),
@@ -272,6 +284,7 @@ let package = Package(
         .target(
             name: "Rule Source",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .product(name: "Environment", package: "environment"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "JSON", package: "json"),
@@ -333,6 +346,7 @@ let package = Package(
         .testTarget(
             name: "Rule Repository Policy Tests",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Rule Repository Policy"),
                 .target(name: "Rule"),
                 .product(name: "JSON", package: "json"),
@@ -351,6 +365,7 @@ let package = Package(
         .testTarget(
             name: "Rule CI Validation Tests",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .product(name: "Path", package: "path"),
                 .target(name: "Rule CI Validation"),
                 .target(name: "Rule"),
@@ -417,6 +432,7 @@ let package = Package(
         .target(
             name: "Rule Counted",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Rule"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -425,6 +441,7 @@ let package = Package(
         .testTarget(
             name: "Rule Counted Tests",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Rule Counted"),
                 .target(name: "Rule"),
             ]
@@ -463,6 +480,7 @@ let package = Package(
         .target(
             name: "Rule Readme",
             dependencies: [
+                .product(name: "Git", package: "git"),
                 .target(name: "Rule"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "SwiftParser", package: "swift-syntax"),

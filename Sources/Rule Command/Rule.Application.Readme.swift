@@ -3,6 +3,7 @@ import Compiler
 import Compiler_Symbol_Graph
 import Console
 import File_System
+import Git
 import JSON
 import Process
 package import Rule
@@ -266,7 +267,7 @@ extension Rule.Application.Readme {
     }
 
     private static func metadata() throws(Rule::Rule.Error) -> Rule::Rule.Readme.Metadata {
-        let path = try Rule.Application.Compose.path(Rule::Rule.Readme.Metadata.path)
+        let path = try Rule.Application.Compose.path(Rule::Rule.Readme.Metadata.path.description)
         guard File(path).stat.isFile else {
             throw .configuration("--local reads \(Rule::Rule.Readme.Metadata.path), and the checkout has none")
         }

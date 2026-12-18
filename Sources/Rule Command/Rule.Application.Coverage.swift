@@ -1,6 +1,7 @@
 package import Command
 import Console
 import File_System
+import Git
 import JSON
 import Process
 package import Rule
@@ -87,7 +88,7 @@ extension Rule.Application.Coverage {
         let traits = Swift.Set(manifest.traits)
         var declarations: [Swift.String: [Rule::Rule.Counted.Declaration]] = [:]
         for library in libraries {
-            for file in try Rule.Application.Allocations.swiftFiles(under: library.path) {
+            for file in try Rule.Application.Allocations.swiftFiles(under: library.path.description) {
                 let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
                 declarations[library.target, default: []] += Rule::Rule.Counted.declarations(in: text, traits: traits)
             }

@@ -39,13 +39,14 @@ extension Rule.Shader.Package {
                 module = try self.module(of: file.target)
                 modules[file.target] = module
             }
-            generated.append(.init(path: path, current: current, wanted: try contents(of: file, from: module)))
+            guard let tracked = Git.Path(rawValue: path) else { throw .repository("Git lists a path it cannot hold: \(path)") }
+            generated.append(.init(path: tracked, current: current, wanted: try contents(of: file, from: module)))
         }
         return generated
     }
 
     package func write(_ generated: Rule.Shader.Generated) throws(Rule.Error) {
-        let path = try path(generated.path)
+        let path = try path(generated.path.description)
         let bytes = Swift.Array(generated.wanted.utf8).map(Byte.init(bitPattern:))
         do throws(File.System.Write.Atomic.Error) {
             try File(path).write.atomic(contentsOf: bytes)

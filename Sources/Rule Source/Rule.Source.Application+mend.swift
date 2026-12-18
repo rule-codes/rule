@@ -1,6 +1,7 @@
 import Byte
 import FIPS_180_4
 import File_System
+package import Git
 package import Rule
 package import Rule_Source_Policy
 internal import Rule_Source_Profile
@@ -14,16 +15,14 @@ import Thread
 
 extension Rule.Source.Application {
     package func unlist(
-        // swift-linter:disable:next raw concept
-        // REASON: paths inside the repository as Git lists them, handed to Git as they are; looked at Path and File.Path, which add a parse that can fail.
-        _ paths: [Swift.String],
+        _ paths: [Git.Path],
         root: Swift.String,
         git: Swift.String
     ) async throws(Rule.Error) {
         guard !paths.isEmpty else { return }
         let result = await process.run(
             git,
-            ["rm", "--cached", "--quiet", "--ignore-unmatch", "--"] + paths,
+            ["rm", "--cached", "--quiet", "--ignore-unmatch", "--"] + paths.map(\.description),
             root,
             [:]
         )
@@ -35,12 +34,8 @@ extension Rule.Source.Application {
     package func mend(
         subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
-        // swift-linter:disable:next raw concept
-        // REASON: paths inside the repository as Git lists them, with / on every platform, compared whole with a subject's artifact paths; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
-        paths: [Swift.String],
-        // swift-linter:disable:next raw concept
-        // REASON: paths inside the repository as Git lists them, compared whole with the paths above; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
-        only: Swift.Set<Swift.String>? = nil,
+        paths: [Git.Path],
+        only: Swift.Set<Git.Path>? = nil,
         preparation: Rule.Source.Preparation,
         rounds: Swift.Int = 24
     ) async throws(Rule.Error) -> Rule.Source.Repaired {
@@ -50,17 +45,19 @@ extension Rule.Source.Application {
         if let reason = Self.staleness(of: preparation) {
             throw .configuration("source preparation is stale: \(reason.code): \(reason.detail)")
         }
+        let paths = paths.map(\.description)
+        let only = only.map { Swift.Set($0.map(\.description)) }
         let policy = Rule.Source.Policy.current
         let linter = Rule::Rule.Source.Engine.ID("swift-linter")
         let swiftLint = Rule::Rule.Source.Engine.ID("swiftlint")
         let profile = policy.profile(
             format: (
                 executable: preparation.format.executable, tool: preparation.format.tool,
-                configuration: preparation.location(of: policy.format.document.path)
+                configuration: preparation.location(of: policy.format.document.path.description)
             ),
             lint: (
                 executable: preparation.lint.executable, tool: preparation.lint.tool.digest,
-                configuration: preparation.location(of: policy.lint.document.path)
+                configuration: preparation.location(of: policy.lint.document.path.description)
             ),
             linter: (
                 executable: preparation.linter.executable, tool: preparation.linter.tool.digest,
@@ -121,7 +118,7 @@ extension Rule.Source.Application {
                 throw .filesystem("cannot stage \(path): \(reason.detail)")
             }
         }
-        for path in subject.paths(of: .swift) where originals[path] == nil {
+        for path in subject.paths(of: .swift) where originals[path.description] == nil {
             throw .filesystem("cannot read \(path)")
         }
 
@@ -144,7 +141,7 @@ extension Rule.Source.Application {
                 root: scratch.description,
                 paths: state.keys.sorted()
             )
-            governed = copy.governed.paths(of: .swift)
+            governed = copy.governed.paths(of: .swift).map(\.description)
             let measurements = await execution.measure(copy, profile: profile, engines: [linter])
             guard let measurement = measurements.first(where: { $0.engine == linter }) else {
                 throw .process("swift-linter returned no measurement of the staged repair")
@@ -186,7 +183,7 @@ extension Rule.Source.Application {
                         repairs.append(
                             .init(
                                 rule: edit.rule.token,
-                                file: path,
+                                file: try Self.tracked(path),
                                 lines: Rule.Source.Repaired.Repair.lines(before: original, after: replacement)
                             )
                         )
@@ -294,7 +291,7 @@ extension Rule.Source.Application {
                     repairs.append(
                         .init(
                             rule: tokens.isEmpty ? "swiftlint" : tokens.joined(separator: ", "),
-                            file: path,
+                            file: try Self.tracked(path),
                             lines: Rule.Source.Repaired.Repair.lines(before: state[path], after: contents)
                         )
                     )
@@ -323,7 +320,7 @@ extension Rule.Source.Application {
                 repairs.append(
                     .init(
                         rule: "superfluous_disable_command",
-                        file: path,
+                        file: try Self.tracked(path),
                         lines: Rule.Source.Repaired.Repair.lines(before: contents, after: mended)
                     )
                 )
@@ -368,7 +365,7 @@ extension Rule.Source.Application {
         let written = Swift.Set(rewritten + created + deleted + moved.flatMap { [$0.from, $0.to] })
 
         let sources = Rule::Rule.Source.Files.digest(
-            subject.paths(of: .swift).map { .init(path: $0, contents: originals[$0] ?? []) }
+            subject.paths(of: .swift).map { .init(path: $0, contents: originals[$0.description] ?? []) }
         )
         let applied = Rule::Rule.Source.Repair.Transaction().apply([
             .init(
@@ -395,7 +392,7 @@ extension Rule.Source.Application {
             deleted: deleted,
             moved: moved,
             declined: refusals,
-            repairs: repairs.filter { written.contains($0.file) }
+            repairs: repairs.filter { written.contains($0.file.description) }
         )
     }
 }
@@ -508,5 +505,14 @@ extension Rule.Source.Application {
             }
         }
         return .success(changes)
+    }
+}
+
+extension Rule.Source.Application {
+    fileprivate static func tracked(_ path: Swift.String) throws(Rule.Error) -> Git.Path {
+        guard let tracked = Git.Path(rawValue: path) else {
+            throw .filesystem("a repaired file is not a path Git can track: \(path)")
+        }
+        return tracked
     }
 }

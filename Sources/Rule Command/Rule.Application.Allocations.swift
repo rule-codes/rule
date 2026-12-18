@@ -1,6 +1,7 @@
 package import Command
 import Console
 import File_System
+import Git
 import JSON
 import Object_Code
 import Process
@@ -280,7 +281,7 @@ extension Rule.Application.Allocations {
             var declarations: [Rule::Rule.Counted.Declaration] = []
             var types = Rule::Rule.Counted.Types()
             var imports: Swift.Set<Swift.String> = []
-            for file in try Self.swiftFiles(under: inside(library.path)) {
+            for file in try Self.swiftFiles(under: inside(library.path.description)) {
                 let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
                 declarations += Rule::Rule.Counted.declarations(in: text, traits: Swift.Set(traits))
                 types.merge(Rule::Rule.Counted.types(in: text))

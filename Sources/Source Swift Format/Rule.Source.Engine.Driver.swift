@@ -1,3 +1,4 @@
+import Git
 extension Rule.Source.Engine.Driver {
     package static func format(process: Rule::Rule.Source.Engine.Process) -> Self {
         let id = Rule::Rule.Source.Engine.ID("swift-format")
@@ -60,7 +61,7 @@ extension Rule.Source.Engine.Driver {
                     let prefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
                     guard file.hasPrefix(prefix),
                         let artifact = subject.artifacts.first(where: {
-                            $0.path == Swift.String(file.dropFirst(prefix.count))
+                            $0.path == Git.Path(rawValue: Swift.String(file.dropFirst(prefix.count)))
                         })
                     else {
                         refusals.append(.init(code: "repair-file-mismatch", detail: file))
@@ -82,8 +83,7 @@ extension Rule.Source.Engine.Driver {
 
 internal func sourceSwiftFormatFiles(_ subject: Rule::Rule.Source.Subject) -> [Swift.String] {
     subject.paths(of: .swift).map { file in
-        if file.hasPrefix("/") { return file }
-        if subject.root.hasSuffix("/") { return subject.root + file }
-        return subject.root + "/" + file
+        if subject.root.hasSuffix("/") { return subject.root + file.description }
+        return subject.root + "/" + file.description
     }.sorted()
 }

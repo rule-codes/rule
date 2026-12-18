@@ -1,4 +1,5 @@
 internal import File_System
+package import Git
 package import Lint
 internal import Linter
 import Path
@@ -8,10 +9,10 @@ extension Rule.Source.Measurement {
         engine: Rule::Rule.Source.Engine.ID,
         subject: Rule::Rule.Source.Subject,
         rules: [Rule::Rule.Source.Check.ID],
-        generated: Swift.Set<Swift.String> = [],
+        generated: Swift.Set<Git.Path> = [],
         outcome: Lint.Run.Outcome
     ) -> Self {
-        let linted = subject.linted(generated: generated)
+        let linted = subject.linted(generated: generated).map(\.description)
         guard !linted.isEmpty else {
             return .init(
                 engine: engine,

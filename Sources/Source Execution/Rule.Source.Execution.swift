@@ -1,3 +1,4 @@
+import Git
 extension Rule.Source {
     package struct Execution: Sendable {
         private let drivers: [Engine.ID: Engine.Driver]
@@ -39,7 +40,7 @@ extension Rule.Source.Execution {
                         engine: engine.id,
                         subject: subject,
                         rules: .init(active: engine.rules, applicable: []),
-                        files: artifacts.map { $0.path },
+                        files: artifacts.map(\.path.description),
                         verdict: .unmeasured([
                             .init(
                                 code: "missing-driver",
@@ -64,7 +65,7 @@ extension Rule.Source.Execution {
         let declared = subject.artifacts.compactMap {
             artifact -> (path: Swift.String, control: Rule.Source.Artifact.Purpose.Control)? in
             guard case .control(let control) = artifact.purpose else { return nil }
-            return (prefix + artifact.path, control)
+            return (prefix + artifact.path.description, control)
         }
         guard !declared.isEmpty else { return measurement }
         let controlFiles = Swift.Set(declared.map(\.path))
@@ -169,7 +170,7 @@ extension Rule.Source.Execution {
                 continue
             }
             let proposal = await driver.repair(subject, engine)
-            let governedPaths = Swift.Set(subject.governed.artifacts.map { $0.path })
+            let governedPaths = Swift.Set(subject.governed.artifacts.map(\.path.description))
             var repairs: [Rule.Source.Repair.Evidence] = proposal.edits.filter { edit in
                 let prefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
                 return !edit.path.hasPrefix(prefix)
@@ -179,7 +180,7 @@ extension Rule.Source.Execution {
                     if subject.artifacts.contains(where: {
                         let prefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
                         return edit.path.hasPrefix(prefix)
-                            && $0.path == Swift.String(edit.path.dropFirst(prefix.count))
+                            && $0.path == Git.Path(rawValue: Swift.String(edit.path.dropFirst(prefix.count)))
                             && $0.digest.hex == edit.expected
                     }) {
                         .edits([

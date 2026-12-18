@@ -1,3 +1,4 @@
+package import Git
 package import Rule
 
 extension Rule.Readme {
@@ -11,9 +12,7 @@ extension Rule.Readme {
 }
 
 extension Rule.Readme.Metadata {
-    // swift-linter:disable:next raw concept
-    // REASON: a path inside a repository, written with / on every platform; looked at File.Path.
-    package static let path: Swift.String = ".github/metadata.yaml"
+    package static let path: Git.Path = ".github/metadata.yaml"
 
     package init(yaml text: Swift.String) {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { $0.filter { $0 != "\r" } }

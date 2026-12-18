@@ -1,20 +1,17 @@
+package import Git
 package import Rule
 package import Source_Profile
 
 extension Rule.Source.Policy {
     package struct Control: Hashable, Sendable {
         package let repository: Rule::Rule.Repository.Slug
-        // swift-linter:disable:next raw concept
-        // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
-        package let path: Swift.String
+        package let path: Git.Path
         package let rule: Rule.Source.Check.ID
         package let findings: Swift.Int
 
         package init(
             repository: Rule::Rule.Repository.Slug,
-            // swift-linter:disable:next raw concept
-            // REASON: a path inside the repository as Git lists it, with / on every platform, compared whole and written to the report's JSON; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
-            path: Swift.String,
+            path: Git.Path,
             rule: Rule.Source.Check.ID,
             findings: Swift.Int = 1
         ) {
@@ -28,8 +25,8 @@ extension Rule.Source.Policy {
 
     package func controls(
         negativeFor repository: Rule::Rule.Repository.Slug
-    ) -> [Swift.String: Control] {
-        var controls: [Swift.String: Control] = [:]
+    ) -> [Git.Path: Control] {
+        var controls: [Git.Path: Control] = [:]
         for control in negativeControls where control.repository == repository {
             controls[control.path] = control
         }

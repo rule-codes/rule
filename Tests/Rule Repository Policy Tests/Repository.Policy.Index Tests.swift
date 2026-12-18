@@ -1,3 +1,4 @@
+import Git
 import Rule
 import Rule_Repository_Policy
 import Testing

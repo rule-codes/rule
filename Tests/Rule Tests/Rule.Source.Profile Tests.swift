@@ -1,3 +1,4 @@
+import Git
 import Rule
 import Rule_Source_Policy
 import Rule_Source_Profile

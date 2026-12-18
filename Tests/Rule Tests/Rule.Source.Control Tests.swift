@@ -1,4 +1,5 @@
 import File_System
+import Git
 import Rule
 import Rule_Source_Policy
 import Rule_Source_Workspace
@@ -6,7 +7,7 @@ import Source_Execution
 import Source_Measurement
 import Testing
 
-private let compound =
+private let compound: Git.Path =
     "Tests/Rule CI Validation Tests/Fixtures/test-009/fail/swift-compound-names/Tests/Foo Primitives Tests/FooBufferTests.swift"
 private let linter = Rule.Source.Engine.ID("swift-linter")
 private let suffix = Rule.Source.Check.ID(engine: linter, token: "test file suffix")
@@ -85,12 +86,12 @@ func `every declared negative control names a repository of the present organiza
 
 @Test
 func `a repository without declared negative controls keeps them as governed source`() throws {
-    let root = try fixtureRoot([compound])
+    let root = try fixtureRoot([compound.description])
     defer { try? Fixture.remove(root) }
     let subject = try Rule.Source.Workspace.subject(
         identity: "rule-codes/example",
         root: root,
-        paths: ["Package.swift", "Sources/Owned.swift", compound]
+        paths: ["Package.swift", "Sources/Owned.swift", compound.description]
     )
     #expect(subject.governed == subject)
 }
@@ -102,7 +103,7 @@ private func driver(
     .init(
         id: linter,
         measure: { subject, engine in
-            let files = subject.paths(of: .swift).map { subject.root + "/" + $0 }
+            let files = subject.paths(of: .swift).map { subject.root + "/" + $0.description }
             await measured.append(files)
             let findings = files.filter { $0.contains("/Fixtures/") }.flatMap { file in
                 Array(
@@ -138,7 +139,7 @@ private actor Measured {
 
 private func measure(findingsPerFile: Swift.Int) async throws(Fixture.Fault) -> (Rule.Source.Measurement, [[Swift.String]]) {
     do {
-        let artifact = { (path: Swift.String, purpose: Rule.Source.Artifact.Purpose) in
+        let artifact = { (path: Git.Path, purpose: Rule.Source.Artifact.Purpose) in
             Rule.Source.Artifact(path: path, kind: .swift, purpose: purpose, provenance: .authored, digest: .init("00"))
         }
         let control = Rule.Source.Artifact.Purpose.Control(identity: "fixture", predicate: suffix, expectation: .findings(1))

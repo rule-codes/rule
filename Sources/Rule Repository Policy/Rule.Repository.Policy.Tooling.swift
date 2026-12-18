@@ -1,4 +1,5 @@
 public import File_System
+public import Git
 public import Rule
 
 extension Rule.Repository.Policy {
@@ -8,16 +9,14 @@ extension Rule.Repository.Policy {
 extension Rule.Repository.Policy.Tooling {
     public static let directory: File.Directory = .init(".swiftpm")
 
-    public static func findings(in tracked: [Swift.String]) -> [Swift.String] {
+    public static func findings(in tracked: [Git.Path]) -> [Git.Path] {
         tracked.filter { path in
-            path.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains { $0 == Self.directory.path.string }
+            path.components.dropLast().contains { $0 == Self.directory.path.string }
         }
         .sorted()
     }
 
-    // swift-linter:disable:next raw concept
-    // REASON: a tracked entry as the git index lists it, only quoted back; git admits names with control characters, which File.Path refuses, and such a file must still be reported.
-    public static func message(_ path: Swift.String) -> Swift.String {
+    public static func message(_ path: Git.Path) -> Swift.String {
         "`\(path)` is SwiftPM and Xcode tool state: a shared scheme here appears in every workspace that depends on "
             + "this package and can become its active scheme. Untrack it; a test "
             + "timeout is a Swift Testing `.timeLimit` trait, not a test plan."

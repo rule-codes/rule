@@ -1,3 +1,4 @@
+import Git
 extension Rule.Source.Measurement {
     package static func format(
         engine: Rule::Rule.Source.Engine.ID,
@@ -213,7 +214,7 @@ private func sourceSwiftFormatUnmeasured(
         engine: engine,
         subject: subject,
         rules: .init(active: rules, applicable: []),
-        files: subject.paths(of: .swift),
+        files: subject.paths(of: .swift).map(\.description),
         verdict: .unmeasured([.init(code: code, detail: detail)])
     )
 }

@@ -1,3 +1,4 @@
+import Git
 extension Rule.Source.Engine.Driver {
     package static func lint(process: Rule::Rule.Source.Engine.Process) -> Self {
         let id = Rule::Rule.Source.Engine.ID("swiftlint")
@@ -45,8 +46,7 @@ extension Rule.Source.Engine.Driver {
 
 internal func sourceSwiftLintFiles(_ subject: Rule::Rule.Source.Subject) -> [Swift.String] {
     subject.paths(of: .swift).map { file in
-        if file.hasPrefix("/") { return file }
-        if subject.root.hasSuffix("/") { return subject.root + file }
-        return subject.root + "/" + file
+        if subject.root.hasSuffix("/") { return subject.root + file.description }
+        return subject.root + "/" + file.description
     }.sorted()
 }

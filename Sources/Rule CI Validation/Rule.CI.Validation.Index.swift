@@ -1,4 +1,5 @@
 import Environment
+package import Git
 import Process
 package import Rule
 
@@ -16,7 +17,7 @@ extension Rule.CI.Validation.Index {
     package static func paths(
         in root: String,
         environment: [String: String] = Environment.Snapshot.current().values
-    ) throws(Rule::Rule.CI.Validation.Defect) -> [String] {
+    ) throws(Rule::Rule.CI.Validation.Defect) -> [Git.Path] {
         let result = try git(
             ["ls-files", "--stage", "-z"],
             in: root,
@@ -24,7 +25,7 @@ extension Rule.CI.Validation.Index {
         )
         guard result.status == 0 else { throw .unreadableSubject(root: root) }
         if result.output.isEmpty { return [] }
-        var paths: [String] = []
+        var paths: [Git.Path] = []
         for record in result.output.split(separator: 0, omittingEmptySubsequences: false).dropLast() {
             guard let tab = record.firstIndex(of: 9) else { throw .unreadableSubject(root: root) }
             let header = record[..<tab].split(separator: 32)
@@ -32,7 +33,7 @@ extension Rule.CI.Validation.Index {
                 decoding: record[record.index(after: tab)...],
                 as: Swift.UTF8.self
             )
-            guard header.count == 3, header[2].elementsEqual([48]), !path.isEmpty
+            guard header.count == 3, header[2].elementsEqual([48]), let path = Git.Path(rawValue: path)
             else { throw .unreadableSubject(root: root) }
             paths.append(path)
         }

@@ -188,7 +188,7 @@ extension Rule.Application.Lint {
         }
         let uncommitted = !statusEntries.isEmpty
         let origin = try Rule::Rule.Repository.origin(remote)
-        var only: Swift.Set<Swift.String>?
+        var only: Swift.Set<Git.Path>?
         if changed {
             let paths: [Swift.String]
             do throws(Git.Client.Error) { paths = try git.paths(at: root) } catch {
@@ -214,7 +214,7 @@ extension Rule.Application.Lint {
                 print("rule codes lint: \(origin)@\(revision.prefix(12)), changed files: clean; Quality · source would pass (exit 0)")
                 return 0
             }
-            only = Swift.Set(selected)
+            only = Swift.Set(selected.compactMap(Git.Path.init(rawValue:)))
         }
         let held = try await Rule::Rule.Inventory.obtain(inventory)
         let (repository, moved) = try Rule::Rule.Repository.present(origin, in: held)
@@ -260,15 +260,15 @@ extension Rule.Application.Lint {
             let mended = try await application.mend(
                 subject: subject,
                 bundle: bundle,
-                paths: paths,
+                paths: paths.compactMap(Git.Path.init(rawValue:)),
                 only: only,
                 preparation: preparation
             )
             lines += Self.lines(mended)
-            only?.formUnion(mended.added + mended.moved.map(\.to))
+            only?.formUnion((mended.added + mended.moved.map(\.to)).compactMap(Git.Path.init(rawValue:)))
             let gone = mended.deleted + mended.moved.map(\.from)
             if !gone.isEmpty {
-                try await application.unlist(gone, root: "\(root)", git: git.executable)
+                try await application.unlist(gone.compactMap(Git.Path.init(rawValue:)), root: "\(root)", git: git.executable)
                 lines.append(
                     "rule codes lint: the repair moved or removed \(gone.count) files and took their old paths out "
                         + "of Git's index; `git status` shows them"
@@ -424,7 +424,7 @@ extension Rule.Application.Lint {
     static func errors(
         in report: Rule::Rule.Source.Report,
         root: Swift.String,
-        only: Swift.Set<Swift.String>?
+        only: Swift.Set<Git.Path>?
     ) -> Swift.Bool {
         guard let only else { return report.errors }
         let prefix = root.hasSuffix("/") ? root : root + "/"
@@ -433,7 +433,8 @@ extension Rule.Application.Lint {
             return findings.contains { finding in
                 let file = finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id
                 return finding.diagnostic.severity == .error
-                    && only.contains(file.hasPrefix(prefix) ? Swift.String(file.dropFirst(prefix.count)) : file)
+                    && Git.Path(rawValue: file.hasPrefix(prefix) ? Swift.String(file.dropFirst(prefix.count)) : file)
+                        .map(only.contains) ?? false
             }
         }
             || report.artifacts.contains { evidence in
@@ -466,7 +467,7 @@ extension Rule.Application.Lint {
     }
 
     static func lines(_ repaired: Rule.Source.Repaired) -> [Swift.String] {
-        let named = Swift.Set(repaired.repairs.map(\.file))
+        let named = Swift.Set(repaired.repairs.map(\.file.description))
         var lines: [Swift.String] = repaired.repairs.map { repair in
             repair.lines.isEmpty
                 ? "fixed: \(repair.file): \(repair.rule): lines added, none changed"
@@ -483,7 +484,7 @@ extension Rule.Application.Lint {
     static func lines(
         _ report: Rule::Rule.Source.Report,
         root: Swift.String,
-        only: Swift.Set<Swift.String>? = nil,
+        only: Swift.Set<Git.Path>? = nil,
         overruns: [Swift.String],
         subject: Swift.String,
         exitCode: Swift.Int32
@@ -504,7 +505,7 @@ extension Rule.Application.Lint {
             for finding in found {
                 let diagnostic = finding.diagnostic
                 let file = relative(diagnostic.location.file.path ?? diagnostic.location.file.id)
-                guard only?.contains(file) ?? true else { continue }
+                guard only.map({ only in Git.Path(rawValue: file).map(only.contains) ?? false }) ?? true else { continue }
                 switch diagnostic.severity {
                 case .error: counts.errors += 1
                 case .warning: counts.warnings += 1

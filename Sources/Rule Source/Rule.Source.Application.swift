@@ -2,6 +2,7 @@ import Async_Fanout
 import Byte
 import FIPS_180_4
 package import File_System
+package import Git
 import JSON
 import Process
 package import Rule
@@ -90,9 +91,7 @@ extension Rule.Source.Application {
     package func repair(
         subject: Rule::Rule.Source.Subject,
         bundle: Rule.Source.Bundle,
-        // swift-linter:disable:next raw concept
-        // REASON: paths inside the repository as Git lists them, compared whole with a subject's artifact paths; looked at Path and File.Path, which Win32 spells with \ and which add a parse that can fail.
-        only: Swift.Set<Swift.String>? = nil,
+        only: Swift.Set<Git.Path>? = nil,
         preparation: Rule.Source.Preparation
     ) async throws(Rule.Error) -> Rule.Source.Repaired {
         guard preparation.binding == .package(subject.binding) else {
@@ -106,11 +105,11 @@ extension Rule.Source.Application {
         let profile = policy.profile(
             format: (
                 executable: preparation.format.executable, tool: preparation.format.tool,
-                configuration: preparation.location(of: policy.format.repair.path)
+                configuration: preparation.location(of: policy.format.repair.path.description)
             ),
             lint: (
                 executable: preparation.lint.executable, tool: preparation.lint.tool.digest,
-                configuration: preparation.location(of: policy.lint.document.path)
+                configuration: preparation.location(of: policy.lint.document.path.description)
             ),
             linter: (
                 executable: preparation.linter.executable, tool: preparation.linter.tool.digest,
@@ -143,23 +142,24 @@ extension Rule.Source.Application {
 
         let prefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
         let proposal = await driver.repair(subject.governed, engine)
-        var proposed: [Swift.String: [Swift.UInt8]] = [:]
+        var proposed: [Git.Path: [Swift.UInt8]] = [:]
         for edit in proposal.edits where edit.path.hasPrefix(prefix) {
-            let path = Swift.String(edit.path.dropFirst(prefix.count))
-            guard only?.contains(path) ?? true else { continue }
+            guard let path = Git.Path(rawValue: Swift.String(edit.path.dropFirst(prefix.count))),
+                only?.contains(path) ?? true
+            else { continue }
             proposed[path] = edit.replacement
         }
         var declined: [Swift.String: Swift.String] = [:]
         for refusal in proposal.refusals {
             let file = refusal.detail.hasPrefix(prefix) ? Swift.String(refusal.detail.dropFirst(prefix.count)) : refusal.detail
-            guard only?.contains(file) ?? true else { continue }
+            guard only.map({ only in Git.Path(rawValue: file).map(only.contains) ?? false }) ?? true else { continue }
             declined[file] = "swift-format could not rewrite it: \(refusal.code)"
         }
 
         let files = Self.files(root: subject.root)
-        var originals: [Swift.String: [Swift.UInt8]] = [:]
+        var originals: [Git.Path: [Swift.UInt8]] = [:]
         for path in subject.paths(of: .swift) {
-            switch files.read(path) {
+            switch files.read(path.description) {
             case .success(let contents): originals[path] = contents
             case .failure(let reason): throw .filesystem("cannot read \(path): \(reason.detail)")
             }
@@ -190,7 +190,7 @@ extension Rule.Source.Application {
             for path in leftover {
                 proposed[path] = nil
                 staged[path] = originals[path]
-                declined[path] = "its rewrite still has findings under the repair configuration"
+                declined[path.description] = "its rewrite still has findings under the repair configuration"
             }
             guard !proposed.isEmpty else {
                 return .init(rewritten: [], declined: declined.map { .init(file: $0.key, reason: $0.value) })
@@ -214,11 +214,11 @@ extension Rule.Source.Application {
             suppressions: measured.suppressions,
             repairs: proposed.keys.map { path in
                 .init(
-                    file: prefix + path,
+                    file: prefix + path.description,
                     rule: rule,
                     disposition: .edits([
                         .rewrite(
-                            path: prefix + path,
+                            path: prefix + path.description,
                             contents: Swift.String(decoding: proposed[path] ?? [], as: Swift.UTF8.self)
                         )
                     ])
@@ -228,7 +228,7 @@ extension Rule.Source.Application {
             verdict: .findings(
                 findings.map { finding in
                     guard let file = finding.diagnostic.location.file.path, file.hasPrefix(prefix),
-                        proposed[Swift.String(file.dropFirst(prefix.count))] != nil
+                        Git.Path(rawValue: Swift.String(file.dropFirst(prefix.count))).flatMap({ proposed[$0] }) != nil
                     else { return finding }
                     return .init(rule: finding.rule, diagnostic: finding.diagnostic, repair: .automatic)
                 }
@@ -260,7 +260,7 @@ extension Rule.Source.Application {
             throw .filesystem("source repair was not applied: \(reason.code): \(reason.detail)")
         }
         return .init(
-            rewritten: Swift.Array(proposed.keys),
+            rewritten: proposed.keys.map(\.description),
             declined: declined.map { .init(file: $0.key, reason: $0.value) },
             repairs: proposed.keys.sorted().map { path in
                 .init(
@@ -275,7 +275,7 @@ extension Rule.Source.Application {
 
 extension Rule.Source.Application {
     private static func measure(
-        _ contents: [Swift.String: [Swift.UInt8]],
+        _ contents: [Git.Path: [Swift.UInt8]],
         in scratch: File.Directory,
         as subject: Rule::Rule.Source.Subject,
         profile: Rule::Rule.Source.Profile,
@@ -286,7 +286,7 @@ extension Rule.Source.Application {
         } catch { throw .filesystem("cannot clear \(scratch): \(error)") }
         let files = files(root: scratch.description)
         for (path, bytes) in contents {
-            if case .failure(let reason) = files.write(path, bytes) {
+            if case .failure(let reason) = files.write(path.description, bytes) {
                 throw .filesystem("cannot stage \(path): \(reason.detail)")
             }
         }
@@ -381,12 +381,12 @@ extension Rule.Source.Application {
     private static func unrepaired(
         in measurement: Rule::Rule.Source.Measurement,
         prefix: Swift.String
-    ) -> Swift.Set<Swift.String> {
+    ) -> Swift.Set<Git.Path> {
         guard case .findings(let findings) = measurement.verdict else { return [] }
         return Swift.Set(
             findings.compactMap { finding in
                 guard let file = finding.diagnostic.location.file.path, file.hasPrefix(prefix) else { return nil }
-                return Swift.String(file.dropFirst(prefix.count))
+                return Git.Path(rawValue: Swift.String(file.dropFirst(prefix.count)))
             }
         )
     }
@@ -563,7 +563,7 @@ extension Rule.Source.Application {
         evidence: [Rule.Source.Artifact.Evidence]
     ) {
         let directory = preparation.directory
-        let declared: [(artifact: Rule.Source.Policy.Document, path: Swift.String)] =
+        let declared: [(artifact: Rule.Source.Policy.Document, path: Git.Path)] =
             [
                 (policy.format.document, policy.format.document.path),
                 (policy.lint.document, policy.lint.document.path),
@@ -584,7 +584,7 @@ extension Rule.Source.Application {
             let declaration = entry.artifact
             let path = entry.path
             let component: File.Path.Component
-            do throws(File.Path.Component.Error) { component = try .init(path) } catch {
+            do throws(File.Path.Component.Error) { component = try .init(path.description) } catch {
                 throw .configuration("invalid source configuration artifact path \(path): \(error)")
             }
             let file = directory[file: component]
@@ -627,7 +627,7 @@ extension Rule.Source.Application {
                     .clean
                 } else {
                     .findings([
-                        .init(code: "configuration-identity", detail: path)
+                        .init(code: "configuration-identity", detail: path.description)
                     ])
                 }
             artifacts.append(artifact)
@@ -704,13 +704,10 @@ extension Rule.Source.Application {
 }
 
 extension Rule.Source.Application {
-    package static func generated(in subject: Rule::Rule.Source.Subject) -> Swift.Set<Swift.String> {
-        var generated: Swift.Set<Swift.String> = []
+    package static func generated(in subject: Rule::Rule.Source.Subject) -> Swift.Set<Git.Path> {
+        var generated: Swift.Set<Git.Path> = []
         for path in subject.paths(of: .swift) {
-            let absolute =
-                path.hasPrefix("/")
-                ? path
-                : (subject.root.hasSuffix("/") ? subject.root + path : subject.root + "/" + path)
+            let absolute = subject.root.hasSuffix("/") ? subject.root + path.description : subject.root + "/" + path.description
             let parsed: File.Path
             do { parsed = try File.Path(absolute) } catch { continue }
             let bytes: [Swift.UInt8]
@@ -831,7 +828,7 @@ extension Rule.Source.Application {
                         engine: $0,
                         subject: subject,
                         rules: .init(active: [], applicable: []),
-                        files: subject.governed.paths(of: .swift),
+                        files: subject.governed.paths(of: .swift).map(\.description),
                         verdict: .unmeasured([
                             .init(code: "unverified-profile", detail: bundle.rawValue)
                         ])
@@ -844,7 +841,7 @@ extension Rule.Source.Application {
                         engine: $0,
                         subject: subject,
                         rules: .init(active: [], applicable: []),
-                        files: subject.governed.paths(of: .swift),
+                        files: subject.governed.paths(of: .swift).map(\.description),
                         verdict: .unmeasured([
                             .init(code: "stale-configuration", detail: linterConfiguration)
                         ])
@@ -866,7 +863,7 @@ extension Rule.Source.Application {
                         engine: $0.id,
                         subject: subject,
                         rules: .init(active: $0.rules, applicable: []),
-                        files: subject.governed.paths(of: .swift),
+                        files: subject.governed.paths(of: .swift).map(\.description),
                         verdict: .unmeasured([.init(code: "stale-profile", detail: bundle.rawValue)]
                         )
                     )
@@ -904,7 +901,7 @@ extension Rule.Source.Application {
                         engine: $0.id,
                         subject: subject,
                         rules: .init(active: $0.rules, applicable: []),
-                        files: subject.governed.paths(of: .swift),
+                        files: subject.governed.paths(of: .swift).map(\.description),
                         verdict: .unmeasured([
                             .init(code: "source-changed", detail: "\(error)")
                         ])
@@ -917,7 +914,7 @@ extension Rule.Source.Application {
                         engine: $0.id,
                         subject: subject,
                         rules: .init(active: $0.rules, applicable: []),
-                        files: subject.governed.paths(of: .swift),
+                        files: subject.governed.paths(of: .swift).map(\.description),
                         verdict: .unmeasured([
                             .init(code: "source-changed", detail: subject.identity)
                         ])

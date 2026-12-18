@@ -1,3 +1,4 @@
+import Git
 package import Rule
 package import Source_Profile
 

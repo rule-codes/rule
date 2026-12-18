@@ -1,3 +1,4 @@
+public import Git
 public import Rule
 
 extension Rule.Repository.Policy.Prose {
@@ -5,7 +6,7 @@ extension Rule.Repository.Policy.Prose {
 }
 
 extension Rule.Repository.Policy.Prose.Admitted {
-    public static let root: Swift.Set<Swift.String> = ["README.md", "LICENSE.md", "LICENSE-COMMERCIAL.md", "NOTICE.md"]
+    public static let root: Swift.Set<Git.Path> = ["README.md", "LICENSE.md", "LICENSE-COMMERCIAL.md", "NOTICE.md"]
 
     public static let repositories: Swift.Set<Swift.String> = [
         "rule-codes/toolchain-issues",
