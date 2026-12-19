@@ -544,7 +544,7 @@ extension `Rule.Composition Tests`.Test.Integration {
         return root
     }
 
-    @Test func `a member's package links to the checkout and ends its manifest with the addition`() throws {
+    @Test(.timeLimit(.minutes(1))) func `a member's package links to the checkout and ends its manifest with the addition`() throws {
         let root = try Self.root()
         defer { try? root.delete.recursive() }
         var prisms = `Rule.Composition Tests`.prisms()

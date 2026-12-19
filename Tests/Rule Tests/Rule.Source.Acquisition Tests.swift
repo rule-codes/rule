@@ -43,7 +43,7 @@ private func asset(
     )
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `the pinned toolchain tool is taken where it is, through its links, when its digest matches`() async throws {
     let toolchain = Toolchain(tool: "swift-format", contents: "pinned")
     let tool = Fixture.join(toolchain.bin, "swift-format")
@@ -61,7 +61,7 @@ func `the pinned toolchain tool is taken where it is, through its links, when it
     toolchain.remove()
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `a toolchain tool with another digest is refused, naming what is pinned`() async throws {
     let toolchain = Toolchain(tool: "swift-format", contents: "another build")
     let actual = try Rule.Source.Application.digest(
@@ -83,7 +83,7 @@ func `a toolchain tool with another digest is refused, naming what is pinned`() 
     toolchain.remove()
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `the first tool on the search path decides, as it would for the shell`() async throws {
     let first = Toolchain(tool: "swift-format", contents: "first on the path")
     let second = Toolchain(tool: "swift-format", contents: "pinned")
@@ -106,7 +106,7 @@ func `the first tool on the search path decides, as it would for the shell`() as
     second.remove()
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `a search path without the tool is refused`() async throws {
     let toolchain = Toolchain(tool: "swift-build", contents: "not the tool")
     let tools = try File.Directory(validating: Fixture.join(toolchain.root, "tools"))
@@ -124,7 +124,7 @@ func `a search path without the tool is refused`() async throws {
     toolchain.remove()
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `an Xcode application is refused for a toolchain tool`() async throws {
     let toolchain = Toolchain(tool: "swift-format", contents: "pinned")
     let digest = try Rule.Source.Application.digest(
@@ -177,7 +177,7 @@ func `an archive member is extracted by the platform's own tool`() {
     #endif
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `without a named Xcode, a missing pinned path falls to the installed Xcode whose tool has the pinned digest`() async throws {
     let root = Fixture.resolvedTemporaryPath("applications-\(Fixture.uniqueName())")
     for (name, contents) in [("Xcode-a.app", "another build"), ("Xcode-b.app", "pinned"), ("Other.app", "pinned")] {

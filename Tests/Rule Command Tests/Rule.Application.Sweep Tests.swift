@@ -81,7 +81,7 @@ extension Rule.Application.Sweep {
             #expect(heads["json"] == .init(sha: "3c905cd", owner: "rule-codes"))
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a part holds the closure across organizations, and compose does not refuse it`() async throws {
             let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-graph-tests", key: "", suffix: "")
             let fleet = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-graph-"))"

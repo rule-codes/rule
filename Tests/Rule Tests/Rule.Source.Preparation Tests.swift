@@ -102,7 +102,7 @@ func `Rule source preparation rejects receipts without a parse verdict`() throws
     }
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `Rule profile verification passes exactly on the engine's silent zero`() async throws {
     let recorded = Mutex<[[Swift.String]]>([])
     let process = Rule.Source.Engine.Process { _, arguments, _, environment in
@@ -130,7 +130,7 @@ func `Rule profile verification passes exactly on the engine's silent zero`() as
     )
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `Rule profile verification fails loudly on an engine refusal`() async {
     let process = Rule.Source.Engine.Process { _, _, _, _ in
         .init(
@@ -151,7 +151,7 @@ func `Rule profile verification fails loudly on an engine refusal`() async {
     }
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `Xcode source acquisition fails closed on a different Xcode version`() async throws {
     let root = Fixture.temporaryPath(Fixture.uniqueName())
     try Fixture.createDirectory(root)
@@ -193,7 +193,7 @@ func `Xcode source acquisition fails closed on a different Xcode version`() asyn
     }
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `Cached Xcode source acquisition still fails closed on a different version`() async throws {
     let root = Fixture.temporaryPath(Fixture.uniqueName())
     try Fixture.createDirectory(root)
@@ -237,6 +237,7 @@ func `Cached Xcode source acquisition still fails closed on a different version`
 }
 
 @Test(
+    .timeLimit(.minutes(1)),
     .enabled(if: Fixture.exists("/Applications/Xcode.app/Contents/version.plist")),
     arguments: ["27A9269", "27A9275"]
 )
@@ -288,7 +289,7 @@ func `Xcode source acquisition succeeds across build changes and records the obs
     #expect(decoded.format.tool == digest)
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `Xcode source acquisition reports exact identity read failure`() async throws {
     let root = Fixture.temporaryPath(Fixture.uniqueName())
     try Fixture.createDirectory(root)
@@ -474,7 +475,7 @@ func `Different local source linter bytes change tool and profile identity`() th
     #expect(firstProfile.digest != secondProfile.digest)
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `Source measurement refuses a tampered local linter snapshot`() async throws {
     let root = Fixture.temporaryPath(Fixture.uniqueName())
     let format = Fixture.join(root, "swift-format")
@@ -517,7 +518,7 @@ func `Source measurement refuses a tampered local linter snapshot`() async throw
     #expect(report.references.contains { $0.code == "stale-tool" })
 }
 
-@Test
+@Test(.timeLimit(.minutes(1)))
 func `Xcode source acquisition reports the observed build for the receipt`() async throws {
     let root = Fixture.temporaryPath(Fixture.uniqueName())
     try Fixture.createDirectory(root)
@@ -549,7 +550,7 @@ func `Xcode source acquisition reports the observed build for the receipt`() asy
     #expect(build == "27A9275")
 }
 
-@Test(.enabled(if: Fixture.exists("/Applications/Xcode.app/Contents/version.plist")))
+@Test(.timeLimit(.minutes(1)), .enabled(if: Fixture.exists("/Applications/Xcode.app/Contents/version.plist")))
 func `Xcode source acquisition fails closed on a different tool digest`() async throws {
     let root = Fixture.temporaryPath(Fixture.uniqueName())
     try Fixture.createDirectory(root)

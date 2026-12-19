@@ -31,7 +31,7 @@ extension Rule.Repository.Policy.Manifest {
             return root
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `reading collects root manifests in name order and Package.resolved`() throws {
             let root = try Self.checkout([
                 "Package@swift-6.0.swift": Self.manifest(depending: "https://github.com/a/swift-y.git"),
@@ -48,7 +48,7 @@ extension Rule.Repository.Policy.Manifest {
             #expect(manifest.dependencies.count == 2)
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `one identity at two addresses anywhere in the graph is fatal`() throws {
             let root = try Self.checkout(["Package.swift": Self.manifest(depending: "https://github.com/rule-codes/geometry")])
             defer { try? FileManager.default.removeItem(at: root) }
@@ -71,7 +71,7 @@ extension Rule.Repository.Policy.Manifest {
             #expect(findings.first?.entries.map(\.document).sorted() == [".build/checkouts/performer/Package.swift", "Package.swift"])
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a path dependency's manifest is followed`() throws {
             let root = try Self.checkout([
                 "Package.swift": """
@@ -98,7 +98,7 @@ extension Rule.Repository.Policy.Manifest {
             #expect(try manifest.findings(identityOf: .init(owner: "rule-codes", name: "fixture")).isEmpty)
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `an unreadable root is refused`() {
             let missing = FileManager.default.temporaryDirectory
                 .appending(path: "manifest-missing-\(UUID().uuidString)").path

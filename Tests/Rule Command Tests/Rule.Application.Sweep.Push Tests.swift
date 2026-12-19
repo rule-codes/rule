@@ -28,7 +28,7 @@ extension Rule.Application.Sweep.Push {
             return try await git(["rev-parse", "HEAD"], at: source)
         }
 
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a kept change is pushed where main stands at its head, and left where main moved`() async throws {
             let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-push-tests", key: "", suffix: "")
             let root = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-push-"))"

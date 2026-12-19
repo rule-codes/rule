@@ -177,7 +177,7 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
         #expect(proposal == .edits([.move(from: "Sources/X/FooHelpers.swift", to: "Sources/X/Foo.swift")]))
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `a file of member extensions goes into the file of its base, with the imports that file lacks`() throws {
         let home = "import A\n\npublic struct Foo {}\n"
         let source = "import A\nimport B\n\nextension Foo {\n    func helper() {}\n}\n"
@@ -206,7 +206,7 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
         )
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `extensions under a compiler condition go into the file of the base with their condition`() throws {
         let home = "public struct Foo {}\n"
         let source = "#if !hasFeature(Embedded)\n    extension Foo {\n        func helper() {}\n    }\n#endif\n"
@@ -231,7 +231,7 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
         )
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `a merge is not proposed when both files declare one private name`() throws {
         let home = "public struct Foo {}\n\nprivate func helper() {}\n"
         let source = "extension Foo {\n    fileprivate func helper() {}\n}\n"
@@ -250,7 +250,7 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
         #expect(proposal == .unchanged)
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `a merge is not proposed when a condition holds anything but extensions`() throws {
         let home = "public struct Foo {}\n"
         let source = "#if os(Linux)\n    extension Foo {}\n    func free() {}\n#endif\n\nextension Foo {\n    func helper() {}\n}\n"
@@ -281,7 +281,7 @@ extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
         #expect(proposal == .unchanged)
     }
 
-    @Test
+    @Test(.timeLimit(.minutes(1)))
     func `a merge is not proposed when the two files import one module in two ways`() throws {
         let home = "public import A\n\npublic struct Foo {}\n"
         let source = "internal import A\n\nextension Foo {\n    func helper() {}\n}\n"
