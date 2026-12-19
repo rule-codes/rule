@@ -178,6 +178,12 @@ extension `Rule.Sweep Tests` {
         #expect(many.shards.count == 3)
         #expect(many.shards[1].first == "n1")
     }
+
+    @Test func `a lint by a commit of rule with the same lint rules is not owed again`() throws {
+        let state = try JSON.parse(#"{"heads": {"a": "1", "b": "2", "c": "3"}, "lint": {"a": "1 r1", "b": "2 r0", "c": "9 r1"}}"#)
+        let choice = Rule.Sweep.Choice(heads: ["a": "1", "b": "2", "c": "3"], names: ["a", "b", "c"], state: state, linter: "r2", same: ["r1"])
+        #expect(choice.owed == ["b", "c"])
+    }
 }
 
 extension `Rule.Sweep Tests` {

@@ -11,6 +11,7 @@ extension Rule.Application.Sweep {
     package struct Choose: Sendable, Command::Command.`Protocol` {
         package var work: Swift.String
         package var linter: Swift.String
+        package var same: [Swift.String]
         package var only: [Swift.String]
         package var relint: Swift.Bool
         package var unlinted: Swift.Bool
@@ -23,6 +24,7 @@ extension Rule.Application.Sweep {
         package init(
             work: Swift.String = "work",
             linter: Swift.String = "",
+            same: [Swift.String] = [],
             only: [Swift.String] = [],
             relint: Swift.Bool = false,
             unlinted: Swift.Bool = false,
@@ -34,6 +36,7 @@ extension Rule.Application.Sweep {
         ) {
             self.work = work
             self.linter = linter
+            self.same = same
             self.only = only
             self.relint = relint
             self.unlinted = unlinted
@@ -55,8 +58,9 @@ extension Rule.Application.Sweep.Choose {
                 The work directory holds heads.json and last.json, the platform's state after the last sweep (an \
                 empty or missing file is no state); graph.json, when it is there, orders and bounds the repositories \
                 to lint. A lint is owed for a repository whose head, or --linter (rule's commit), is not what its \
-                last lint read; --relint owes every repository, --only those it names (repeat it), --without-lint \
-                none. It writes <work>/lint.json ({"shards": [[names]]}) and prints five lines for a workflow's \
+                last lint read, nor one of the commits --same names (repeat it): commits of rule whose lint finds \
+                what --linter's does, as those after the last change to rule's lint code. --relint owes every \
+                repository, --only those it names (repeat it), --without-lint none. It writes <work>/lint.json ({"shards": [[names]]}) and prints five lines for a workflow's \
                 outputs: moved=true|false, owed=<count>, started=<when the last sweep started>, record=<its record> and \
                 shards=[1, …]. With --checks it also writes <work>/checks.json, the shards of the two checks \
                 (allocations and validate) of every repository or of those --only names, and prints checks=[1, …]. \
@@ -82,6 +86,12 @@ extension Rule.Application.Sweep.Choose {
                 name: .long(.literal("only")),
                 placeholder: "repository",
                 help: .init(abstract: "Lint this repository only, and others named so. Repeat it.")
+            )
+            Command::Command.Option<Self, Swift.String>.Many(
+                \.same,
+                name: .long(.literal("same")),
+                placeholder: "commit",
+                help: .init(abstract: "A commit of rule whose lint finds what --linter's does: a lint by it is not owed again. Repeat it.")
             )
             Command::Command.Flag(\.relint, name: .long(.literal("relint")), help: .init(abstract: "Lint every repository, also one whose head was linted."))
             Command::Command.Flag(\.unlinted, name: .long(.literal("without-lint")), help: .init(abstract: "Owe no lint."))
@@ -109,6 +119,7 @@ extension Rule.Application.Sweep.Choose {
                 names: unlinted ? [] : names,
                 state: state,
                 linter: linter,
+                same: same,
                 only: only,
                 relint: relint
             )
