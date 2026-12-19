@@ -373,6 +373,19 @@ extension Rule.Application.Allocations {
                     print("    \(holds ? "held" : "over")\t\(result.call)\t\(result.count)\t\(result.expected)")
                 }
             }
+            let grown = counting.growth
+            if json {
+                for call in grown {
+                    print(Self.line(target: counting.library.target, grown: call, revision: revision))
+                }
+                for (declaration, reason) in counting.unmeasured + counting.plan.unsized.map({ ($0.declaration, $0.reason) }) {
+                    print(Self.line(target: counting.library.target, unmeasured: declaration, reason: reason, revision: revision))
+                }
+            } else if !grown.isEmpty || !counting.unmeasured.isEmpty || !counting.plan.unsized.isEmpty {
+                print(
+                    "    growth: \(grown.count) calls counted at \(Rule::Rule.Counted.Growth.size) and \(2 * Rule::Rule.Counted.Growth.size) elements, \(counting.unmeasured.count + counting.plan.unsized.count) not measured"
+                )
+            }
             if json {
                 for (declaration, reason, message) in missing {
                     print(Self.line(target: counting.library.target, declaration: declaration, reason: reason, message: message, revision: revision))
@@ -463,6 +476,25 @@ extension Rule.Application.Allocations {
 
     static func line(
         target: Swift.String,
+        grown: (call: Swift.String, size: Swift.Int, small: Swift.Int, large: Swift.Int),
+        revision: Revision? = nil
+    ) -> Swift.String {
+        JSON.object(
+            [
+                ("target", .string(target)), ("growth", .string(grown.call)), ("size", .number(grown.size)),
+                ("small", .number(grown.small)), ("large", .number(grown.large)),
+            ] + (revision?.fields ?? [])
+        ).serialize()
+    }
+
+    static func line(target: Swift.String, unmeasured: Swift.String, reason: Swift.String, revision: Revision? = nil) -> Swift.String {
+        JSON.object(
+            [("target", .string(target)), ("unmeasured", .string(unmeasured)), ("reason", .string(reason))] + (revision?.fields ?? [])
+        ).serialize()
+    }
+
+    static func line(
+        target: Swift.String,
         declaration: Swift.String,
         reason: Swift.String,
         message: Swift.String? = nil,
@@ -498,7 +530,13 @@ extension Rule.Application.Allocations {
                     removed = true
                     let values = Swift.Set(countings[index].plan.values.map(\.name)).intersection(outcome.failed)
                     let before = countings[index].plan.calls
+                    let growing = countings[index].plan.growth
                     countings[index].plan = countings[index].plan.removing(values: values, calls: outcome.failed)
+                    let grown = Swift.Set(countings[index].plan.growth.map(\.test))
+                    for call in growing where !grown.contains(call.test) {
+                        let message = outcome.messages[call.test] ?? call.uses.lazy.compactMap { outcome.messages[$0] }.first
+                        countings[index].unmeasured.append((call.declaration, Rule::Rule.Counted.Refusal.refused(growth: message)))
+                    }
                     let kept = Swift.Set(countings[index].plan.calls.map(\.test))
                     for call in before where !kept.contains(call.test) {
                         let message = outcome.messages[call.test] ?? call.uses.lazy.compactMap { outcome.messages[$0] }.first
@@ -533,6 +571,7 @@ extension Rule.Application.Allocations {
                     suite: countings[index].suite
                 )
                 countings[index].take(counted: outcome.counted, expected: outcome.expected)
+                countings[index].grown = outcome.grown
                 countings[index].decided = Rule::Rule.Counted.Platform.decided(
                     run.out + run.err,
                     conditions: countings[index].conditions,

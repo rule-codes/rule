@@ -24,6 +24,12 @@ extension Rule.Counted.Refusal {
 }
 
 extension Rule.Counted.Refusal {
+    package static func refused(growth message: Swift.String?) -> Swift.String {
+        "the compiler refused its call with a collection or string of \(Rule.Counted.Growth.size) elements" + (message.map { ": \($0)" } ?? "")
+    }
+}
+
+extension Rule.Counted.Refusal {
     package static func reason(refused message: Swift.String?) -> Swift.String {
         guard let message, message.hasPrefix("generic parameter '"), message.hasSuffix("' could not be inferred") else { return refused }
         return unbound

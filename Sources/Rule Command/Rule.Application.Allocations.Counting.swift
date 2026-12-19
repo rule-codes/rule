@@ -16,6 +16,8 @@ extension Rule.Application.Allocations {
         var stopped: [Swift.String] = []
         var counts: [Swift.String: Swift.Int] = [:]
         var expected: [Swift.String: Swift.Int] = [:]
+        var grown: [Swift.String: Rule::Rule.Counted.Outcome.Grown] = [:]
+        var unmeasured: [(declaration: Swift.String, reason: Swift.String)] = []
         var declarations: [Rule::Rule.Counted.Declaration] = []
         var decided: [Swift.String: Swift.Bool] = [:]
         var entries: [Swift.String: Swift.String] = [:]
@@ -99,6 +101,12 @@ extension Rule.Application.Allocations.Counting {
             results.append((name, count, expected[name] ?? 0, true))
         }
         return results
+    }
+
+    var growth: [(call: Swift.String, size: Swift.Int, small: Swift.Int, large: Swift.Int)] {
+        plan.growth.compactMap { call in
+            grown[call.test].map { (call.declaration, $0.size, $0.small, $0.large) }
+        }.sorted { $0.call < $1.call }
     }
 
     var uncounted: [(declaration: Swift.String, reason: Swift.String, message: Swift.String?)] {

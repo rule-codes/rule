@@ -62,6 +62,11 @@ extension Rule.Counted {
             line("            Self.report(call, expected: expected, count: count > scheduled ? count - scheduled : 0)")
             line("        }")
             line("")
+            line("        /// Prints the counts of `call` at `size` elements and at twice that, for census to read against each other.")
+            line("        static func grown(_ call: Swift.String, size: Swift.Int, small: Swift.UInt, large: Swift.UInt) {")
+            line("            Swift.print(\"\(Self.grownMarker)\\t\\(call)\\t\\(size)\\t\\(small)\\t\\(large)\\t\(module)\")")
+            line("        }")
+            line("")
             line("        static func report(_ call: Swift.String, expected: Swift.UInt, count: Swift.UInt) {")
             line("            Swift.print(\"\(Self.marker)\\t\\(call)\\t\\(count)\\t\\(expected)\\t\(module)\")")
             line("            #expect(expected == 0 ? count == 0 : count <= expected, \"\\(call)\")")
@@ -120,6 +125,20 @@ extension Rule.Counted {
                 line("            Self.record(\"\(call.test)\", expected: \(call.expected)) { Benchmark.consume(\(call.expression)) }", owner: call.test)
                 line("        }", owner: call.test)
             }
+            for call in plan.growth {
+                line("")
+                line("        @Test", owner: call.test)
+                line("        func `\(call.test)`() {", owner: call.test)
+                for (name, written) in [("small", call.small), ("large", call.large)] {
+                    line("            var \(name): Swift.UInt = 0", owner: call.test)
+                    line("            do {", owner: call.test)
+                    for setup in written.setup { line("                \(setup)", owner: call.test) }
+                    line("                \(name) = Self.calls { Benchmark.consume(\(written.expression)) }", owner: call.test)
+                    line("            }", owner: call.test)
+                }
+                line("            Self.grown(\"\(call.test)\", size: \(Rule.Counted.Growth.size), small: small, large: large)", owner: call.test)
+                line("        }", owner: call.test)
+            }
             line("    }")
             line("#endif")
             self.text = lines.joined(separator: "\n") + "\n"
@@ -133,4 +152,6 @@ extension Rule.Counted.Suite {
     package static let name = "Allocations"
 
     package static let marker = "counted"
+
+    package static let grownMarker = "grown"
 }

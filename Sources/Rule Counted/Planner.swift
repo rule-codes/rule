@@ -14,6 +14,9 @@ private struct Planner {
     var conforming: [Rule.Counted.Standard.Candidate]?
     let given: [Swift.String: (type: Swift.String, expression: Swift.String)]
     let overloaded: Swift.Set<Swift.String>
+    var size: Swift.Int?
+    var sizedParameters = 0
+    var unsizable: Swift.String?
 
     init(declarations: [Rule.Counted.Declaration], types: Rule.Counted.Types) {
         self.declarations = declarations
@@ -225,7 +228,57 @@ extension Planner {
                 )
             }
         }
-        return .init(values: values, calls: calls, refusals: refusals, imports: imports.sorted())
+        let (growth, unsized) = growth(of: calls, tests: &tests)
+        return .init(values: values, calls: calls, refusals: refusals, imports: imports.sorted(), growth: growth, unsized: unsized)
+    }
+
+    mutating func growth(
+        of calls: [Rule.Counted.Plan.Call],
+        tests: inout Swift.Set<Swift.String>
+    ) -> (growth: [Rule.Counted.Plan.Growth], unsized: [Rule.Counted.Refusal]) {
+        var grown: [Rule.Counted.Plan.Growth] = []
+        var unsized: [Rule.Counted.Refusal] = []
+        let planned = Swift.Set(calls.map(\.declaration))
+        for declaration in declarations where declaration.kind != .enumCase && !declaration.stored && declaration.refusal == nil {
+            guard planned.contains(entry(declaration)) else { continue }
+            var written: [Written] = []
+            var measured = true
+            for count in [Rule.Counted.Growth.size, 2 * Rule.Counted.Growth.size] {
+                (size, sizedParameters, unsizable) = (count, 0, nil)
+                defer { size = nil }
+                guard case .success(let result) = call(for: declaration) else {
+                    measured = false
+                    break
+                }
+                if let reason = unsizable, sizedParameters == 0 {
+                    unsized.append(.init(declaration: entry(declaration), reason: reason))
+                    measured = false
+                    break
+                }
+                if sizedParameters == 0 {
+                    measured = false
+                    break
+                }
+                written.append(result)
+            }
+            guard measured, written.count == 2 else { continue }
+            let base = declaration.spelled.replacing("`", with: "") + " grows with its input"
+            var test = base
+            var index = 2
+            while !tests.insert(test).inserted {
+                test = "\(base) \(index)"
+                index += 1
+            }
+            grown.append(
+                .init(
+                    test: test,
+                    declaration: entry(declaration),
+                    small: .init(expression: written[0].expression, uses: written[0].uses, setup: written[0].setup),
+                    large: .init(expression: written[1].expression, uses: written[1].uses, setup: written[1].setup)
+                )
+            )
+        }
+        return (grown, unsized)
     }
 
     mutating func distinct(
@@ -354,7 +407,19 @@ extension Planner {
             }
             let type = rewrite(parameter.type)
             if let avoiding, own(Planner.key(of: type)) == avoiding { return nil }
-            guard let name = value(of: type, depth: depth) else { return nil }
+            var chosen: Swift.String?
+            if call, let count = size, depth == 0 {
+                switch sized(type, count: count) {
+                case .not: break
+
+                case .name(let name):
+                    chosen = name
+                    sizedParameters += 1
+
+                case .cannot(let reason): unsizable = unsizable ?? reason
+                }
+            }
+            guard let name = chosen ?? value(of: type, depth: depth) else { return nil }
             uses.append(name)
             if parameter.isInout {
                 guard call else { return nil }
@@ -971,5 +1036,78 @@ extension Planner {
 
     func entry(_ declaration: Rule.Counted.Declaration) -> Swift.String {
         overloaded.contains(declaration.spelled) ? declaration.signature : declaration.spelled
+    }
+}
+
+private enum Sized {
+    case not
+    case name(Swift.String)
+    case cannot(Swift.String)
+}
+
+extension Planner {
+    static let counting: [Swift.String: Swift.String] = [
+        "Int": "Int", "UInt": "UInt", "Int16": "Int16", "UInt16": "UInt16", "Int32": "Int32", "UInt32": "UInt32",
+        "Int64": "Int64", "UInt64": "UInt64", "String": "String",
+    ]
+
+    fileprivate mutating func sized(_ type: Swift.String, count: Swift.Int) -> Sized {
+        let written = type.trimmed
+        let normalized = Rule.Counted.normalized(written)
+        let key = "\(normalized)#\(count)"
+        if let name = made[key] { return .name(name) }
+        if normalized == "String" {
+            return .name(made(key, type: written, expression: "Swift.String(repeating: \"a\", count: \(count))", uses: []))
+        }
+        if normalized == "Substring" {
+            return .name(made(key, type: written, expression: "Swift.Substring(Swift.String(repeating: \"a\", count: \(count)))", uses: []))
+        }
+        var base = ""
+        var arguments: [Swift.String] = []
+        if normalized.hasPrefix("["), normalized.hasSuffix("]") {
+            let parts = Planner.split(Swift.String(normalized.dropFirst().dropLast()), on: ":")
+            base = parts.count == 2 ? "Dictionary" : "Array"
+            arguments = parts
+        } else if let (name, inner) = Planner.generic(normalized), ["Array", "ContiguousArray", "ArraySlice", "Set", "Dictionary"].contains(name) {
+            base = name
+            arguments = inner
+        } else {
+            return .not
+        }
+        switch base {
+        case "Array", "ContiguousArray", "ArraySlice":
+            guard arguments.count == 1, let element = value(of: arguments[0], depth: 1) else {
+                return .cannot("its \(normalized) parameter has no sample value of its element type")
+            }
+            return .name(made(key, type: written, expression: "Swift.\(base)(repeating: Self.\(element), count: \(count))", uses: [element]))
+
+        case "Set":
+            guard arguments.count == 1, let make = Planner.distinct(arguments[0]) else {
+                return .cannot("its \(normalized) parameter has no way to make \(count) distinct elements")
+            }
+            return .name(made(key, type: written, expression: "Swift.Set((0..<\(count)).map { \(make) })", uses: []))
+
+        default:
+            guard arguments.count == 2, let make = Planner.distinct(arguments[0]) else {
+                return .cannot("its \(normalized) parameter has no way to make \(count) distinct keys")
+            }
+            guard let item = value(of: arguments[1], depth: 1) else {
+                return .cannot("its \(normalized) parameter has no sample value of its value type")
+            }
+            return .name(
+                made(
+                    key,
+                    type: written,
+                    expression: "Swift.Dictionary(uniqueKeysWithValues: (0..<\(count)).map { (\(make), Self.\(item)) })",
+                    uses: [item]
+                )
+            )
+        }
+    }
+
+    static func distinct(_ element: Swift.String) -> Swift.String? {
+        let type = Rule.Counted.normalized(element.trimmed)
+        guard let name = counting[type] else { return nil }
+        return name == "String" ? "Swift.String($0)" : "Swift.\(name)(truncatingIfNeeded: $0)"
     }
 }
