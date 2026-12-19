@@ -9,6 +9,14 @@ import Testing
 
 extension Rule.Application.Sweep.Package {
     @Suite struct Test {
+        @Test
+        func `a resolve that reached its time limit is retried, and its report names the log's last line`() {
+            #expect(Run.limited(.exited(code: 124)))
+            #expect(Run.limited(.signaled(signal: 9)))
+            #expect(!Run.limited(.exited(code: 1)))
+            #expect(Run.last(in: "Fetching a\r\nComputed swift-syntax 604.0.0\n") == "Computed swift-syntax 604.0.0")
+        }
+
         @Test(.timeLimit(.minutes(5)))
         func `linux-default builds each package with its own default traits: one that names the trait it uses is green, one that does not is red`() async throws {
             let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-package-tests", key: "", suffix: "")

@@ -55,7 +55,12 @@ extension Rule.Application.Sweep.Package.Run {
         Rule.Application.Sweep.remove(scratch)
         let directory = File.Directory(try Rule.Application.Compose.path(root))
         let scratch = ["--scratch-path", self.scratch]
-        let resolve = try await swiftpm(["package", "resolve"] + scratch, in: directory, log: "\(logs)/\(name).resolve.log", seconds: 1200)
+        var resolve = try await swiftpm(["package", "resolve"] + scratch, in: directory, log: "\(logs)/\(name).resolve.log", seconds: 1200)
+        if Self.limited(resolve.status), Swift.ContinuousClock.now.advanced(by: .seconds(60)) < end {
+            print("the resolve of \(name) reached its time limit; once more on a clean scratch folder")
+            Rule.Application.Sweep.remove(self.scratch)
+            resolve = try await swiftpm(["package", "resolve"] + scratch, in: directory, log: "\(logs)/\(name).resolve.log", seconds: 1200)
+        }
         guard resolve.status == .exited(code: 0) else {
             let network = ["Failed to clone", "Could not resolve host", "no connectivity", "Failed to connect", "unable to access"]
             if network.contains(where: { resolve.text.contains($0) }) {
@@ -222,6 +227,14 @@ extension Rule.Application.Sweep.Package.Run {
         Swift.max(.seconds(1), Swift.min(.seconds(seconds), end - Swift.ContinuousClock.now))
     }
 
+    static func limited(_ status: Process.Status) -> Swift.Bool {
+        status == .signaled(signal: 9) || status == .exited(code: 124) || status == .exited(code: 137)
+    }
+
+    static func last(in text: Swift.String) -> Swift.String {
+        Rule::Rule.Composition.Log.plain(text).split(whereSeparator: \.isNewline).last.map { Swift.String($0.prefix(300)) } ?? ""
+    }
+
     static func crashed(_ status: Process.Status) -> Swift.Bool {
         status == .signaled(signal: 11) || status == .signaled(signal: 4) || status == .exited(code: 139) || status == .exited(code: 132)
     }
@@ -231,8 +244,9 @@ extension Rule.Application.Sweep.Package.Run {
             say(name, "notrun", "the group's deadline came during \(step)", since: t0)
             return
         }
-        if run.status == .signaled(signal: 9) || run.status == .exited(code: 124) || run.status == .exited(code: 137) {
-            say(name, "notrun", "\(step) reached its time limit", since: t0)
+        let last = Self.last(in: run.text)
+        if Self.limited(run.status) {
+            say(name, "notrun", "\(step) reached its time limit after: \(last)", since: t0)
             return
         }
         if Self.crashed(run.status) {
@@ -243,7 +257,6 @@ extension Rule.Application.Sweep.Package.Run {
             say(name, "notbuilt", "it depends on \(owner): \(Self.firstError(in: run.text) ?? "")", since: t0)
             return
         }
-        let last = Rule::Rule.Composition.Log.plain(run.text).split(separator: "\n").last.map { Swift.String($0.prefix(300)) } ?? ""
         say(name, "red", Self.firstError(in: run.text) ?? "\(step) ended with \(run.status): \(last)", since: t0)
     }
 
