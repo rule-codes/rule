@@ -57,7 +57,8 @@ extension Rule.Sweep.Reports {
             let parsed: JSON
             do { parsed = try JSON.parse(Swift.String(text)) } catch { continue }
             guard !Swift.String(parsed["package"]).isEmpty else { continue }
-            return ["green", "red", "excepted", "empty"].contains(Swift.String(parsed["state"])) ? parsed : nil
+            guard ["green", "red", "excepted", "empty"].contains(Swift.String(parsed["state"])) else { return .none }
+            return parsed
         }
         return nil
     }

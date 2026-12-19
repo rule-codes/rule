@@ -23,6 +23,15 @@ import Testing
         #expect(String(excepted["state"]) == "excepted")
     }
 
+    @Test func `a package that does not build gives notrun, never a blank state`() {
+        let output = """
+            {"package":"A","state":"notbuilt","functions":0,"executed":0,"never executed":0,"absent":0,"lines":0,"lines executed":0}
+            """
+        let line = Rule.Sweep.Reports.coverage(name: "a", sha: sha, status: 1, output: output, error: "notbuilt: A depends on b, which does not compile\n")
+        #expect(String(line["state"]) == "notrun")
+        #expect(String(line["detail"]) == "notbuilt: A depends on b, which does not compile")
+    }
+
     @Test func `a command that could not run gives notrun with its first error`() {
         let line = Rule.Sweep.Reports.conformances(name: "a", sha: sha, status: 2, output: "", error: "\nrule codes conformances: Package.swift names no package\n")
         #expect(String(line["state"]) == "notrun")
