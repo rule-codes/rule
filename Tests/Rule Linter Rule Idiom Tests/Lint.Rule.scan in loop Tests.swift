@@ -35,6 +35,17 @@ extension `Lint.Rule Tests`.`scan in loop Tests`.Unit {
         #expect(`Lint.Rule Tests`.`scan in loop Tests`.findings(in: source).count == 1)
     }
 
+    @Test
+    func `a search over the rows of a fetch is left to reduced fetch`() {
+        let source = """
+            func f(_ db: borrowing SQLite.Connection, _ ids: [Int]) throws -> [Row?] {
+              let rows = try Row.fetch.all(db, maximum: 500)
+              return ids.map { id in rows.first { $0.id == id } }
+            }
+            """
+        #expect(`Lint.Rule Tests`.`scan in loop Tests`.findings(in: source).isEmpty)
+    }
+
     @Test(arguments: [
         "func f(_ rows: [Row]) -> Row? { rows.first { $0.isOpen } }",
         "func f(_ groups: [Group]) { for group in groups { _ = group.rows.filter { $0.isOpen } } }",

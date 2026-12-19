@@ -76,6 +76,9 @@ extension Rule.Application.Lint {
                 repository the inventory does not hold, such as a private product, is linted as not public, \
                 under the class --class gives; without --class, under the rule bundle. Its class comes from the \
                 signed-in tool census_placement. \
+                --class is needed for a private repository such as a product: the rule bundle has no SQL rules, \
+                so without --class product its SQL findings do not show. \
+                A manifest that the linter cannot read is not a stop: each unmeasured line names its file, rule and cause. \
                 In a fork, a line before the outcome measures the fork's own code: its declarations under \
                 `Sources` that are not a typealias, a re-export or a one-call forwarder, and their lines, as \
                 `rule codes fork own` counts them. It is a measure, not a finding, and changes no exit status.

@@ -54,6 +54,17 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "scan in loop over rows of a fetch is left to reduced fetch",
+                source: """
+                    func names(_ db: borrowing SQLite.Connection, _ places: [Placement]) throws -> [String] {
+                      let rows = try Entry.fetch.all(db, maximum: 500)
+                      return places.map { place in rows.first { $0.name == place.name }?.title ?? "" }
+                    }
+                    """,
+                path: "Sources/Idiom Consumer/Names.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "scan in loop outside a loop",
                 source: """
                     func open(_ entries: [Entry]) -> Entry? { entries.first { $0.isOpen } }
@@ -95,7 +106,7 @@ internal let idiomScanInLoopMessage: Swift::String =
     "[scan in loop]: a linear search (`filter`, `first`, `last`, `contains`, `firstIndex` or `lastIndex` with a "
     + "closure) runs over a collection declared outside the loop or the closure around it, once per pass. The work "
     + "grows with both sizes. Fix: build a `Set` or a `Dictionary` of that collection once, before the loop, and look "
-    + "each one up. A literal, a static list and the element's own collections are not read."
+    + "each one up. A literal, a static list, the element's own collections and the rows of a `fetch.all` are not read: `reduced fetch` reports those, and its fix, one query, removes the scan."
 
 internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
     var scans: [Syntax] = []
@@ -290,6 +301,7 @@ private final class IdiomLiteralBindings: SyntaxVisitor {
     override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
         if let pattern = node.pattern.as(IdentifierPatternSyntax.self), let value = node.initializer?.value,
             value.is(ArrayExprSyntax.self) || value.is(DictionaryExprSyntax.self)
+                || value.trimmedDescription.contains(".fetch.all(")
         {
             names.insert(pattern.identifier.text)
         }

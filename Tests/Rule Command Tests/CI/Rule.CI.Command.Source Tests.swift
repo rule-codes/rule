@@ -181,7 +181,8 @@ private enum PolicyReport {
         artifactFinding: Bool = false,
         controlFinding: Bool = false,
         transportsControl: Bool = true,
-        unmeasured: [Rule.Source.Reason]? = nil
+        unmeasured: [Rule.Source.Reason]? = nil,
+        unmeasuredObservation: Rule.Source.Reason? = nil
     ) -> Rule.Source.Report {
         let controlEvidence = Rule.Source.Check.Control.Evidence(
             identity: control,
@@ -203,7 +204,14 @@ private enum PolicyReport {
                     subject: subject,
                     rules: .init(active: [rule], applicable: [rule]),
                     files: [file],
-                    observations: [.init(file: file, rule: rule, applicable: true, coverage: .measured)],
+                    observations: [
+                        .init(
+                            file: file,
+                            rule: rule,
+                            applicable: true,
+                            coverage: unmeasuredObservation.map { .unmeasured($0) } ?? .measured
+                        )
+                    ],
                     repairs: findings.isEmpty ? [] : [.init(file: file, rule: rule, disposition: .unchanged)],
                     controls: controls,
                     verdict: unmeasured.map { .unmeasured($0) }
@@ -302,6 +310,20 @@ func `CI source summary names an unmeasured engine and its reason`() {
     #expect(lines.first?.contains("UNMEASURED") == true)
     #expect(lines.contains("unmeasured: swift-format: malformed-output: Package.swift:83:23: expected value"))
     #expect(!lines.contains { $0.contains("clean") })
+}
+
+@Test
+func `CI source summary names the file and rule of an unmeasured observation`() {
+    let reason = Rule.Source.Reason(code: "unsupported-source-shape", detail: "unhandled target dependency '.money'")
+    let report = PolicyReport.report(unmeasured: [reason], unmeasuredObservation: reason)
+    let lines = Rule.CI.Command.Source.summary(report, exitCode: 2)
+
+    #expect(
+        lines.contains(
+            "unmeasured: \(PolicyReport.file): \(PolicyReport.rule.token): unsupported-source-shape: unhandled target dependency '.money'"
+        )
+    )
+    #expect(!lines.contains { $0.hasPrefix("unmeasured: swift-format: unsupported-source-shape") })
 }
 
 @Test

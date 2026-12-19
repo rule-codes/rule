@@ -104,7 +104,15 @@ extension Rule.CI.Command.Source {
             }
             for measurement in report.measurements {
                 guard case .unmeasured(let reasons) = measurement.verdict else { continue }
-                for reason in reasons {
+                var named: Swift::Set<Rule::Rule.Source.Reason> = []
+                for observation in measurement.observations {
+                    guard case .unmeasured(let reason) = observation.coverage else { continue }
+                    named.insert(reason)
+                    let line =
+                        "unmeasured: \(observation.file): \(observation.rule.token): \(reason.code): \(reason.detail)"
+                    if !lines.contains(line) { lines.append(line) }
+                }
+                for reason in reasons where !named.contains(reason) {
                     lines.append("unmeasured: \(measurement.engine.token): \(reason.code): \(reason.detail)")
                 }
             }
