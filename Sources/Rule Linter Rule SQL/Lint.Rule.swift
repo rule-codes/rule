@@ -35,6 +35,28 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "sql edge page of a named statement inside a read closure",
+                source: """
+                    import SQL
+                    func newest(_ database: some ISO.`9075`.Database, limit: Cardinal) async throws -> SQL.Page<Letter> {
+                      try await database.read { connection in try Letter.newest.fetch.page(connection, limit: limit) }
+                    }
+                    """,
+                path: "Sources/Controls Store/Letters.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "sql edge page built at the edge",
+                source: """
+                    import SQL
+                    func newest(_ database: some ISO.`9075`.Database, limit: Cardinal) async throws -> SQL.Page<Letter> {
+                      try await database.read { connection in try Letter.all.order { $0.id.desc() }.fetch.page(connection, limit: limit) }
+                    }
+                    """,
+                path: "Sources/Controls Store/LettersBuilt.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "sql edge bare filename",
                 source: """
                     import SQLite

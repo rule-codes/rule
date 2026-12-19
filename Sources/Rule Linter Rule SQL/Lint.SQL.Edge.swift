@@ -15,7 +15,7 @@ extension Lint.SQL.Edge {
         "fetchAll", "fetchOne", "fetchCount", "fetchSet", "fetchCursor", "execute",
     ]
 
-    package static let fetches: Swift::Set<Swift::String> = ["all", "one", "count"]
+    package static let fetches: Swift::Set<Swift::String> = ["all", "one", "count", "page"]
 
     package static let edges: Swift::Set<Swift::String> = [
         "read", "write", "writeWithoutTransaction", "withRollback", "observe",
@@ -31,7 +31,7 @@ extension Lint.SQL.Edge {
     ]
 
     package static let scope: Swift::String =
-        "This rule checks every call of swift-sql's fetch.all, fetch.one or fetch.count, and of fetchAll, "
+        "This rule checks every call of swift-sql's fetch.all, fetch.one, fetch.count or fetch.page, and of fetchAll, "
         + "fetchOne, fetchCount, fetchSet, fetchCursor or execute, whose first argument is an unlabelled name and whose receiver is rooted in a type "
         + "(`Letter.all.execute(db)`) or whose argument is `db`, `database` or `connection` "
         + "(`statement.execute(db)`): it must sit lexically inside a closure passed to a database's "
