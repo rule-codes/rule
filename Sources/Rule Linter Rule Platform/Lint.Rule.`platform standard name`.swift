@@ -20,7 +20,7 @@ extension Lint.Rule {
             default: .warning,
             controls: standard ? platformStandardNameControls : platformStandardNameOutsideControls,
             observe: { [shims] source, severity in
-                guard standard, platformIsLibrarySource(source.file.name.path) else {
+                guard standard, platformIsLibrarySource(source.path.underlying) else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
                 let visitor = PlatformStandardNameVisitor(shims: shims)

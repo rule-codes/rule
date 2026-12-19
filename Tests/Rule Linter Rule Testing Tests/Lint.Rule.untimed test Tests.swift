@@ -90,6 +90,16 @@ extension `Lint.Rule Tests`.`untimed test Tests`.Unit {
 
 extension `Lint.Rule Tests`.`untimed test Tests`.`Edge Case` {
     @Test
+    func `a checkout under a hidden folder is judged by its path in the package`() {
+        let parsed = Lint.Source.parsed(
+            from: "@Test func `echoes`() async throws {\n    let listener = try await Socket.TCP.Listener.bind(port: 0)\n}",
+            file: "/__w/.github/.github/work/lintfleet/fixture/Tests/Fixture Tests/Fixture Tests.swift",
+            path: Lint.Source.Path("Tests/Fixture Tests/Fixture Tests.swift")
+        )
+        #expect(Lint.Rule.`untimed test`.observe(parsed, .warning).findings.count == 1)
+    }
+
+    @Test
     func `a limit on a suite declared in the same file reaches the tests of its extension`() {
         let source =
             "extension Socket.Test {\n    @Suite(.timeLimit(.minutes(1))) struct Echo {}\n}\n"

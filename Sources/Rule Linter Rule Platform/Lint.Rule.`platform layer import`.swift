@@ -77,13 +77,13 @@ extension Lint.Rule {
             guard !platformLayerImportIsInsidePlatformStackPackage(source.file.name.path) else {
                 return []
             }
-            guard !platformLayerImportIsOutsideMainTarget(source.file.name.path) else {
+            guard !platformLayerImportIsOutsideMainTarget(source.path.underlying) else {
                 return []
             }
             guard !platformLayerImportIsPackageManifest(source.file.name.path) else {
                 return []
             }
-            guard !platformLayerImportIsInsideHiddenDirectory(source.file.name.path) else {
+            guard !platformLayerImportIsInsideHiddenDirectory(source.path.underlying) else {
                 return []
             }
             let imports = PlatformLayerImportCollector(viewMode: .sourceAccurate)

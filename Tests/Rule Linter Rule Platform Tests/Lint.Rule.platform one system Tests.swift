@@ -91,6 +91,18 @@ extension `Lint.Rule Tests`.`platform one system Tests`.Unit {
 
 extension `Lint.Rule Tests`.`platform one system Tests`.`Edge Case` {
     @Test
+    func `a checkout under a hidden folder is judged by its path in the package`() {
+        let source = "#if canImport(Darwin)\n    public func fullFsync(fd: Int32) {}\n#endif"
+        let parsed = Lint.Source.parsed(
+            from: source,
+            file: "/__w/.github/.github/work/lintfleet/iso-9945/Sources/ISO 9945 Kernel File/Flush.swift",
+            path: Lint.Source.Path("Sources/ISO 9945 Kernel File/Flush.swift")
+        )
+        let rule = Lint.Rule.`platform one system`(in: Rule.Repository.Standing(layer: .standard))
+        #expect(rule.observe(parsed, .warning).findings.count == 1)
+    }
+
+    @Test
     func `a declaration in both clauses under other labels is found`() {
         let source = "#if os(macOS)\npublic func read(into: Int) {}\n#else\npublic func read(to: Int) {}\n#endif"
         #expect(`Lint.Rule Tests`.`platform one system Tests`.findings(in: source).count == 1)

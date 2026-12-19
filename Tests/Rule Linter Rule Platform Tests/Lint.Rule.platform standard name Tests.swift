@@ -65,6 +65,16 @@ extension `Lint.Rule Tests`.`platform standard name Tests`.Unit {
 
 extension `Lint.Rule Tests`.`platform standard name Tests`.`Edge Case` {
     @Test
+    func `a checkout under a hidden folder is judged by its path in the package`() {
+        let parsed = Lint.Source.parsed(
+            from: "func now() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }",
+            file: "/__w/.github/.github/work/lintfleet/iso-9945/Sources/ISO 9945 Kernel Clock/Clock.swift",
+            path: Lint.Source.Path("Sources/ISO 9945 Kernel Clock/Clock.swift")
+        )
+        #expect(`Lint.Rule Tests`.`platform standard name Tests`.rule().observe(parsed, .warning).findings.count == 2)
+    }
+
+    @Test
     func `a Swift name in camel case or a name without an underscore is not read`() {
         let source = "let fullFsync = kqueue()\nlet Mixed_Name = 1"
         #expect(`Lint.Rule Tests`.`platform standard name Tests`.findings(in: source).isEmpty)

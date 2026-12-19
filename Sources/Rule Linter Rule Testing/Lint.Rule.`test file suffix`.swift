@@ -36,7 +36,7 @@ extension Lint.Rule {
         observe: Lint.Rule.measured { source, severity in
             if Manifest.isUpstream(source.index.license) { return [] }
             let filePath = source.file.name.path
-            let components = filePath.split(separator: "/", omittingEmptySubsequences: true)
+            let components = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true)
             guard components.contains("Tests") else { return [] }
             guard !components.contains(where: { $0.hasPrefix(".") }) else { return [] }
             guard
