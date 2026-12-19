@@ -84,7 +84,7 @@ internal func concurrencyIsExecutable(_ path: Swift::String, tree: SourceFileSyn
     }
     guard let sources = components.lastIndex(of: "Sources"), sources + 2 < components.count else { return false }
     let target = components[...(sources + 1)].joined(separator: "/")
-    return index.imports.keys.contains { $0.hasSuffix(target + "/main.swift") }
+    return index.imports.keys.contains { $0.underlying.hasSuffix(target + "/main.swift") }
 }
 
 internal final class ConcurrencyDiscardedTaskVisitor: SyntaxVisitor {
