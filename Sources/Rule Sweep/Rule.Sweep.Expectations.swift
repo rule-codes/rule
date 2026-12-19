@@ -26,7 +26,7 @@ extension Rule.Sweep.Expectations {
                     if let known = before[file] { return known }
                     var text: Swift.String?
                     if let parent {
-                        do { text = try client.contents(of: file, at: parent, in: directory).map { Swift.String(decoding: $0, as: UTF8.self) } } catch {}
+                        do { text = try client.contents(of: try Git.Path(file), at: parent, in: directory).map { Swift.String(decoding: $0, as: UTF8.self) } } catch {}
                     }
                     before[file] = text
                     return text
@@ -34,7 +34,7 @@ extension Rule.Sweep.Expectations {
                 after: { file in
                     if let known = after[file] { return known }
                     var text: Swift.String?
-                    do { text = try client.contents(of: file, at: commit.id, in: directory).map { Swift.String(decoding: $0, as: UTF8.self) } } catch {}
+                    do { text = try client.contents(of: try Git.Path(file), at: commit.id, in: directory).map { Swift.String(decoding: $0, as: UTF8.self) } } catch {}
                     after[file] = text
                     return text
                 }

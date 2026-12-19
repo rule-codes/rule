@@ -178,21 +178,27 @@ extension Rule.Application.Sweep.Checks {
             let platforms = graph.first { $0.name == name }?.platforms ?? []
             let offplatform = Rule::Rule.Sweep.Checks.offplatform(name: name, sha: sha, platforms: platforms, os: Rule.Application.Compose.platformName)
             var count = (code: 0, out: "", err: "")
+            var late = false
             if offplatform == nil {
-                let ran = try await Self.run([rule, "codes", "allocations", "--count", "--json", "--build", build], in: root)
+                let ran = try await Rule.Application.Sweep.step([rule, "codes", "allocations", "--count", "--json", "--build", build], in: root, until: end)
                 count = (ran.code, ran.out, ran.err)
+                late = late || ran.late
                 try Rule.Application.Compose.write(count.out, at: "\(logs)/\(name).allocations.jsonl")
                 try Rule.Application.Compose.write(count.err, at: "\(logs)/\(name).allocations.txt")
             }
-            let package = try await Self.run(
+            let package = try await Rule.Application.Sweep.step(
                 [rule, "codes", "ci", "--", "package", "validate", "--repository", "\(head.owner)/\(name)", "--root", root],
-                in: root
+                in: root,
+                until: end
             )
+            late = late || package.late
             try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).validate.txt")
-            let checked = try await Self.run(
+            let checked = try await Rule.Application.Sweep.step(
                 [rule, "codes", "readme", "--repository", "\(head.owner)/\(name)", "--check", "--json"],
-                in: root
+                in: root,
+                until: end
             )
+            late = late || checked.late
             try Rule.Application.Compose.write(checked.out + checked.err, at: "\(logs)/\(name).readme.txt")
             let named = try await self.unused(
                 name,
@@ -202,8 +208,15 @@ extension Rule.Application.Sweep.Checks {
                 heads: heads,
                 places: (fleet: users, logs: logs, build: build, records: records),
                 rule: rule,
-                census: census
+                census: census,
+                end: end
             )
+            if late || named.late {
+                try notrun(name, head, Self.cut)
+                print("\(name): \(Self.cut)")
+                Rule.Application.Sweep.remove(root)
+                continue
+            }
             let counted =
                 offplatform ?? Rule::Rule.Sweep.Checks.allocations(name: name, sha: sha, status: count.code, output: count.out, error: count.err)
             let validated = Rule::Rule.Sweep.Checks.validate(name: name, sha: sha, status: package.code, output: package.out + package.err)
@@ -211,14 +224,14 @@ extension Rule.Application.Sweep.Checks {
             allocations += counted.owned(by: head.owner).serialize() + "\n"
             validate += validated.owned(by: head.owner).serialize() + "\n"
             readme += read.owned(by: head.owner).serialize() + "\n"
-            unused += named.owned(by: head.owner).serialize() + "\n"
+            unused += named.line.owned(by: head.owner).serialize() + "\n"
             try Rule.Application.Compose.write(allocations, at: allocationsFile)
             try Rule.Application.Compose.write(validate, at: validateFile)
             try Rule.Application.Compose.write(readme, at: readmeFile)
             try Rule.Application.Compose.write(unused, at: unusedFile)
             let seconds = (Swift.ContinuousClock.now - t0).components.seconds
             print(
-                "\(name): allocations \(Swift.String(counted["state"])) (\(Swift.String(counted["detail"]))), validate \(Swift.String(validated["state"])), readme \(Swift.String(read["state"])), unused \(Swift.String(named["state"])) (\(Swift.String(named["detail"]))), \(seconds) s"
+                "\(name): allocations \(Swift.String(counted["state"])) (\(Swift.String(counted["detail"]))), validate \(Swift.String(validated["state"])), readme \(Swift.String(read["state"])), unused \(Swift.String(named.line["state"])) (\(Swift.String(named.line["detail"]))), \(seconds) s"
             )
             Rule.Application.Sweep.remove(root)
         }
@@ -233,10 +246,16 @@ extension Rule.Application.Sweep.Checks {
         heads: [Swift.String: Rule.Application.Sweep.Head],
         places: (fleet: Swift.String, logs: Swift.String, build: Swift.String, records: Swift.String),
         rule: Swift.String,
-        census: Swift.String
-    ) async throws(Rule::Rule.Error) -> JSON {
+        census: Swift.String,
+        end: Swift.ContinuousClock.Instant
+    ) async throws(Rule::Rule.Error) -> (line: JSON, late: Swift.Bool) {
         let missing = await Rule.Application.Sweep.fetch(users, heads: heads, into: places.fleet)
-        let found = try await Self.run([rule, "codes", "unused", "--json", "--fleet", places.fleet, "--build", places.build], in: root)
+        let found = try await Rule.Application.Sweep.step(
+            [rule, "codes", "unused", "--json", "--fleet", places.fleet, "--build", places.build],
+            in: root,
+            until: end
+        )
+        if found.late { return (.null, true) }
         try Rule.Application.Compose.write(found.out, at: "\(places.logs)/\(name).unused.jsonl")
         try Rule.Application.Compose.write(
             found.err + missing.map { "not fetched: \($0.name): \($0.error)\n" }.joined(),
@@ -244,16 +263,18 @@ extension Rule.Application.Sweep.Checks {
         )
         let line = Rule::Rule.Sweep.Unused.line(name: name, sha: sha, status: found.code, output: found.out, error: found.err, missing: missing.count)
         if !census.isEmpty, !run.isEmpty, Swift.String(line["state"]) != "notrun" {
-            let made = try await Self.run(
+            let made = try await Rule.Application.Sweep.step(
                 [
                     census, "report", "--kind", "unused", "--repository", "\(heads[name]?.owner ?? Rule.organization)/\(name)", "--run", run, "--platform", "linux",
                     "--out", "\(places.records)/\(name).json", root, "\(places.logs)/\(name).unused.jsonl",
                 ],
-                in: root
+                in: root,
+                until: end
             )
+            if made.late { return (line, true) }
             if made.code != 0 { try Rule.Application.Compose.write(made.err, at: "\(places.logs)/\(name).unused.report.txt") }
         }
-        return line
+        return (line, false)
     }
 
     private func count(
@@ -284,14 +305,19 @@ extension Rule.Application.Sweep.Checks {
             }
             do throws(Rule::Rule.Error) {
                 try await Rule.Application.Sweep.fetch(name, at: head, into: fleet)
-                let built = try await Self.run(["swift", "build", "-c", "release", "--build-path", build], in: root)
+                let built = try await Rule.Application.Sweep.step(["swift", "build", "-c", "release", "--build-path", build], in: root, until: end)
                 try Rule.Application.Compose.write(built.out + built.err, at: "\(logs)/\(name).\(kind)build.txt")
-                if built.code != 0 {
+                if built.late {
+                    line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: Self.cut)
+                } else if built.code != 0 {
                     line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: "not built in release")
                 } else {
-                    let counted = try await Self.run([rule, "codes", kind, "--json", "--build", build], in: root)
+                    let counted = try await Rule.Application.Sweep.step([rule, "codes", kind, "--json", "--build", build], in: root, until: end)
                     try Rule.Application.Compose.write(counted.out + counted.err, at: "\(logs)/\(name).\(kind).txt")
-                    line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: counted.code, output: counted.out, error: counted.err)
+                    line =
+                        counted.late
+                        ? Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: Self.cut)
+                        : Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: counted.code, output: counted.out, error: counted.err)
                 }
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
@@ -305,6 +331,7 @@ extension Rule.Application.Sweep.Checks {
     }
 
     static let late = "the shard's time ran out before this repository"
+    static let cut = "the shard's time ran out while this repository was checked"
 
     private static func line(
         _ kind: Swift.String,
@@ -318,32 +345,5 @@ extension Rule.Application.Sweep.Checks {
         kind == "hidden"
             ? Rule::Rule.Sweep.Checks.hidden(name: name, sha: sha, key: key, status: status, output: output, error: error)
             : Rule::Rule.Sweep.Checks.hops(name: name, sha: sha, key: key, status: status, output: output, error: error)
-    }
-
-    static func run(
-        _ program: [Swift.String],
-        in directory: Swift.String
-    ) async throws(Rule::Rule.Error) -> (code: Swift.Int, out: Swift.String, err: Swift.String) {
-        let path = try Rule.Application.Compose.path(directory)
-        return try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-            let output: Process.Output
-            do throws(Process.Error) {
-                output = try Process.Spawn.run(
-                    .init(executable: Package.Manager.launcher, arguments: program, stdout: .pipe, stderr: .pipe, directory: path)
-                )
-            } catch {
-                throw .process("cannot run \(program.prefix(5).joined(separator: " ")): \(error)")
-            }
-            let code: Swift.Int
-            switch output.status {
-            case .exited(let value): code = Swift.Int(value)
-            case .signaled(let signal), .stopped(let signal): code = 128 + Swift.Int(signal)
-            }
-            return (
-                code,
-                Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self),
-                Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
-            )
-        }
     }
 }

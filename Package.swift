@@ -271,6 +271,7 @@ let package = Package(
                 .product(name: "File System", package: "file-system"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
+                .product(name: "Path", package: "path"),
             ]
         ),
         .target(

@@ -33,5 +33,31 @@ extension Rule.Application.Sweep.Checks {
             }
             #expect(!File.System.Stat.exists(at: File.Path("\(work)/checkfleet/a")))
         }
+
+        #if !os(Windows)
+            @Test(.timeLimit(.minutes(1)))
+            func `a step the deadline passes is stopped with every process it started, and is late`() async throws {
+                let started = Swift.ContinuousClock.now
+                let ran = try await Rule.Application.Sweep.step(
+                    ["sh", "-c", "sleep 40 & sleep 40; echo ended"],
+                    until: started.advanced(by: .seconds(2))
+                )
+                #expect(ran.late)
+                #expect(!ran.out.contains("ended"))
+                #expect(Swift.ContinuousClock.now - started < .seconds(20))
+            }
+
+            @Test(.timeLimit(.minutes(1)))
+            func `a step that ends before the deadline gives its output and is not late`() async throws {
+                let ran = try await Rule.Application.Sweep.step(
+                    ["sh", "-c", "echo out; echo err >&2; exit 3"],
+                    until: Swift.ContinuousClock.now.advanced(by: .seconds(30))
+                )
+                #expect(ran.code == 3)
+                #expect(ran.out == "out\n")
+                #expect(ran.err == "err\n")
+                #expect(!ran.late)
+            }
+        #endif
     }
 }

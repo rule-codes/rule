@@ -119,10 +119,17 @@ extension Rule.Application.Sweep.Lint {
             let root = "\(fleet)/\(name)"
             let repository = "\(head.owner)/\(name)"
             if placed[repository]?.ci == "per-issue" {
-                let package = try await Self.run(
-                    [rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root, "--inventory", copy]
+                let package = try await Rule.Application.Sweep.step(
+                    [rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root, "--inventory", copy],
+                    until: end
                 )
                 try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).package.txt")
+                if package.late {
+                    left += 1
+                    print("\(name): \(Self.cut)")
+                    Rule.Application.Sweep.remove(root)
+                    continue
+                }
                 let detail = "excepted: its inventory row states ci: per-issue, reproducers its own workflow runs one by one"
                 let line = Rule::Rule.Sweep.Lint.excepted(
                     name: name,
@@ -139,18 +146,26 @@ extension Rule.Application.Sweep.Lint {
                 continue
             }
             let t0 = Swift.ContinuousClock.now
-            let source = try await Self.run(
+            let source = try await Rule.Application.Sweep.step(
                 [
                     rule, "codes", "ci", "--", "source", "--repository", repository, "--revision", sha, "--root", root,
                     "--exit-policy", "advisory", "--inventory", copy, "--roles", roles,
-                ]
+                ],
+                until: end
             )
             try Rule.Application.Compose.write(source.out, at: "\(logs)/\(name).source.json")
             try Rule.Application.Compose.write(source.err, at: "\(logs)/\(name).source.txt")
-            let package = try await Self.run(
-                [rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root, "--inventory", copy]
+            let package = try await Rule.Application.Sweep.step(
+                [rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root, "--inventory", copy],
+                until: end
             )
             try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).package.txt")
+            if source.late || package.late {
+                left += 1
+                print("\(name): \(Self.cut)")
+                Rule.Application.Sweep.remove(root)
+                continue
+            }
             let seconds = Swift.Int((Swift.ContinuousClock.now - t0).components.seconds)
             var report: JSON = .null
             do { report = try JSON.parse(source.out) } catch {}
@@ -172,6 +187,8 @@ extension Rule.Application.Sweep.Lint {
         }
         print("shard \(shard): \(names.count - left) of \(names.count) repositories in \((Swift.ContinuousClock.now - started).components.seconds) s")
     }
+
+    static let cut = "the shard's time ran out while this repository was linted; it has no line"
 
     static func first(_ text: Swift.String) -> Swift.String {
         text.split(separator: "\n").first { !$0.allSatisfy(\.isWhitespace) }.map(Swift.String.init) ?? ""

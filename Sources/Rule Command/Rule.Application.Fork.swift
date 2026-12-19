@@ -123,8 +123,12 @@ extension Rule.Application.Fork {
         var last = ""
         for tag in [version, "v\(version)"] {
             Rule.Application.Sweep.remove(directory)
+            guard let branch = Git.Branch(rawValue: tag) else {
+                last = "\(tag) is not a name Git takes for a tag"
+                continue
+            }
             do throws(Git.Client.Error) {
-                try Git.Client().clone(upstream, branch: tag, depth: .one, to: path)
+                try Git.Client().clone(upstream, branch: branch, depth: .one, to: path)
                 return
             } catch {
                 last = "\(error)"
