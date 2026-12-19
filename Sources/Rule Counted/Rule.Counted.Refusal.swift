@@ -19,6 +19,7 @@ extension Rule.Counted.Refusal {
     package static let unprinted = "its call printed no count"
     package static let refused = "the compiler refused its call"
     package static let stopped = "its call stopped the run"
+    package static let timedOut = "its call timed out"
     package static let silent = "its hand-written call printed no count"
     package static let unbound = "its owner is generic in a way the tool cannot read, so no type fills a generic parameter of its call"
 }

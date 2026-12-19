@@ -14,6 +14,8 @@ extension Rule.Application.Allocations {
         var broken: Swift.String?
         var refused: [(declaration: Swift.String, message: Swift.String)] = []
         var stopped: [Swift.String] = []
+        var timedOut: [Swift.String] = []
+        var limit = Rule::Rule.Counted.Suite.limit
         var counts: [Swift.String: Swift.Int] = [:]
         var expected: [Swift.String: Swift.Int] = [:]
         var grown: [Swift.String: Rule::Rule.Counted.Outcome.Grown] = [:]
@@ -59,6 +61,7 @@ extension Rule.Application.Allocations.Counting {
         again.imports = imports
         again.guarded = guarded
         again.modules = modules
+        again.limit = limit
         self = again
     }
 
@@ -79,7 +82,7 @@ extension Rule.Application.Allocations.Counting {
     }
 
     var suite: Rule::Rule.Counted.Suite {
-        .init(module: module, imports: imports, guarded: guarded + plan.imports, plan: plan)
+        .init(module: module, imports: imports, guarded: guarded + plan.imports, plan: plan, limit: limit)
     }
 
     var conditions: [Swift.String] { Swift.Set(declarations.compactMap(\.condition)).sorted() }
@@ -122,10 +125,24 @@ extension Rule.Application.Allocations.Counting {
             ($0.declaration, Rule::Rule.Counted.Refusal.reason(refused: $0.message), $0.message)
         }
         uncounted += byHand.filter { !named.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.silent, broken) }
+        uncounted += timedOut.filter { !named.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.timedOut, nil) }
         uncounted += stopped.filter { !named.contains($0) }.map { ($0, Rule::Rule.Counted.Refusal.stopped, nil) }
         uncounted += plan.calls.filter { counts[$0.test] == nil && !named.contains($0.declaration) }.map {
             ($0.declaration, Rule::Rule.Counted.Refusal.unprinted, nil)
         }
         return uncounted
+    }
+}
+
+extension Rule.Application.Allocations.Counting {
+    mutating func take(timedOut tests: Swift.Set<Swift.String>) -> [Swift.String] {
+        guard !tests.isEmpty else { return [] }
+        let calls = plan.calls.filter { tests.contains($0.test) }
+        let growth = plan.growth.filter { tests.contains($0.test) }
+        timedOut += calls.map(\.declaration)
+        unmeasured += growth.map { ($0.declaration, Rule::Rule.Counted.Refusal.timedOut) }
+        plan = plan.removing(values: [], calls: tests)
+        let known = Swift.Set(calls.map(\.test) + growth.map(\.test))
+        return tests.subtracting(known).sorted()
     }
 }

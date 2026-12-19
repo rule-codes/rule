@@ -17,6 +17,7 @@ extension Rule.Application {
         package var count: Swift.Bool
         package var json: Swift.Bool
         package var path: Swift.String
+        package var limit: Swift.Int
 
         package init(
             build: Swift.String = ".build",
@@ -25,7 +26,8 @@ extension Rule.Application {
             check: Swift.Bool = false,
             count: Swift.Bool = false,
             json: Swift.Bool = false,
-            path: Swift.String = ""
+            path: Swift.String = "",
+            limit: Swift.Int = Rule::Rule.Counted.Suite.limit
         ) {
             self.build = build
             self.lines = lines
@@ -34,6 +36,7 @@ extension Rule.Application {
             self.count = count
             self.json = json
             self.path = path
+            self.limit = limit
         }
     }
 }
@@ -79,7 +82,8 @@ extension Rule.Application.Allocations {
                 is written into this package. A hand-written call may count an async declaration: `Self.record` also takes an async \
                 body, which it runs to its end on the counting thread. A call is expected to make no allocation, or at most one when it returns a string or \
                 collection, or a class instance. It builds the scratch package in release, takes out each \
-                generated call the compiler refuses or whose run stops the process, runs it, and prints each \
+                generated call the compiler refuses or whose run stops the process, runs it, \
+                ends a run when a call takes longer than --limit seconds (default: 30), takes that call out as timed out and runs again, and prints each \
                 call's count as `held|over<TAB>call<TAB>count<TAB>expected`, then the public declarations not \
                 counted, by reason; when the scratch package does not build it prints the compiler's messages. \
                 The summary line ends with the commit it counted, and with --path whether the checkout has \
@@ -87,7 +91,7 @@ extension Rule.Application.Allocations {
                 count, expected, verdict held or over, written generated or by hand), one per declaration not counted (target, \
                 declaration, reason, and cause: count by hand when no call could be built for it or its \
                 hand-written call printed no count, tool failed when the compiler refused the tool's call, its run \
-                stopped or it printed no count), and last the package's state with its totals; each line names the \
+                stopped or it printed no count; count by hand when its call timed out, as one that blocks until another thread stops it does), and last the package's state with its totals; each line names the \
                 counted commit, and with --path whether the checkout has uncommitted changes. The totals: calls over, \
                 declarations to count by hand and declarations the tool failed on. The state is red when a call is \
                 over or a declaration is left to count by hand, notrun when the tool failed on declarations or its \
@@ -140,6 +144,12 @@ extension Rule.Application.Allocations {
                 name: .long(.literal("path")),
                 placeholder: "checkout",
                 help: .init(abstract: "With --count, count this local checkout, committed or not, in place of the pushed head.")
+            )
+            Command::Command.Option(
+                \.limit,
+                name: .long(.literal("limit")),
+                placeholder: "seconds",
+                help: .init(abstract: "With --count, the seconds one call may take before it is not counted as timed out (default: 30).")
             )
         }
     }
@@ -269,55 +279,8 @@ extension Rule.Application.Allocations {
 
 extension Rule.Application.Allocations {
     func counted() async throws(Rule::Rule.Error) -> Swift.Int32 {
-        let checkout = try Self.checkout(path)
-        let inside = { (relative: Swift.String) in checkout.map { "\($0)/\(relative)" } ?? relative }
-        let manifest = Rule::Rule.Counted.Manifest(
-            try Rule.Application.Rename.text(at: Rule.Application.Compose.path(inside("Package.swift")))
-        )
-        guard let package = manifest.name else { throw .configuration("Package.swift names no package") }
-        let traits = manifest.traits
-        var texts: [Swift.String: [Swift.String]] = [:]
-        for library in manifest.libraries where texts[library.target] == nil {
-            texts[library.target] = try Self.swiftFiles(under: inside(library.path.description)).map { file throws(Rule::Rule.Error) in
-                try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
-            }
-        }
-        var stated = Rule::Rule.Counted.Types()
-        let values = try Rule.Application.Compose.path(inside(Rule::Rule.Counted.values))
-        if File(values).stat.isFile {
-            stated.values = Rule::Rule.Counted.values(in: try Rule.Application.Rename.text(at: values))
-        }
-        var countings: [Counting] = []
-        for library in manifest.libraries {
-            var declarations: [Rule::Rule.Counted.Declaration] = []
-            var types = Rule::Rule.Counted.Types()
-            var imports: Swift.Set<Swift.String> = []
-            var guarded: Swift.Set<Swift.String> = []
-            for text in texts[library.target] ?? [] {
-                declarations += Rule::Rule.Counted.declarations(in: text, traits: Swift.Set(traits))
-                types.merge(Rule::Rule.Counted.types(in: text))
-                imports.formUnion(Rule::Rule.Counted.imports(in: text))
-                guarded.formUnion(Rule::Rule.Counted.guarded(in: text))
-            }
-            types.merge(stated)
-            for (target, others) in texts.sorted(by: { $0.key < $1.key }) where target != library.target {
-                let module = Rule::Rule.Counted.Scratch.module(target)
-                for text in others { types.merge(.known(in: text, module: module, traits: Swift.Set(traits))) }
-            }
-            let written = try Self.swiftFiles(under: inside("Tests/Allocations/\(library.target)"))
-            var recorded: Swift.Set<Swift.String> = []
-            var modules: Swift.Set<Swift.String> = []
-            for file in written {
-                let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
-                recorded.formUnion(Rule::Rule.Counted.recorded(in: text))
-                modules.formUnion(Rule::Rule.Counted.written(in: text))
-            }
-            var counting = Counting(library: library, declarations: declarations, types: types, written: written, recorded: recorded)
-            counting.imports = imports.sorted()
-            counting.guarded = guarded.subtracting(imports).sorted()
-            counting.modules = modules
-            countings.append(counting)
-        }
+        var (source, countings) = try gathered()
+        let package = source.package
         guard !Self.empty(countings) else {
             if json {
                 print(
@@ -332,11 +295,7 @@ extension Rule.Application.Allocations {
             return 0
         }
         let scratch = "\(build)/allocations"
-        let source = Source(package: package, traits: traits, support: manifest.support, checkout: checkout)
-        try Self.place(countings.filter(\.live), source: source, scratch: scratch)
-        _ = try await Rule.Application.Sweep.Lint.run(["swift", "package", "update", "--package-path", scratch])
-        try Self.learn(&countings, from: "\(scratch)/.build/checkouts", package: package)
-        let settled = try await settle(&countings, source: source, scratch: scratch)
+        let settled = try await settled(&countings, source: source, scratch: scratch)
         let revision = try await Self.revision(of: source, scratch: scratch)
         var tally = Tally()
         for counting in countings {
@@ -564,6 +523,8 @@ extension Rule.Application.Allocations {
                 "--package-path", scratch,
             ])
             var crashed: Swift.String?
+            var timedOut: [Swift.String] = []
+            var byHand: [Swift.String] = []
             for index in countings.indices where countings[index].live {
                 let outcome = Rule::Rule.Counted.Outcome.run(
                     run.out + run.err,
@@ -578,7 +539,11 @@ extension Rule.Application.Allocations {
                     module: countings[index].module
                 )
                 if run.code != 0, let stopped = outcome.crashed { crashed = stopped }
+                timedOut += outcome.timedOut
+                byHand += countings[index].take(timedOut: outcome.timedOut)
             }
+            if let call = byHand.first { return .stopped("the hand-written counted call \"\(call)\" timed out") }
+            if !timedOut.isEmpty { continue }
             guard let crashed else { return .ran }
             var found = false
             for index in countings.indices where countings[index].plan.calls.contains(where: { $0.test == crashed }) {
@@ -712,5 +677,66 @@ extension Rule.Application.Allocations {
             throw .filesystem("cannot list \(root): \(error)")
         }
         return paths.sorted()
+    }
+
+    func gathered() throws(Rule::Rule.Error) -> (source: Source, countings: [Counting]) {
+        let checkout = try Self.checkout(path)
+        let inside = { (relative: Swift.String) in checkout.map { "\($0)/\(relative)" } ?? relative }
+        let manifest = Rule::Rule.Counted.Manifest(
+            try Rule.Application.Rename.text(at: Rule.Application.Compose.path(inside("Package.swift")))
+        )
+        guard let package = manifest.name else { throw .configuration("Package.swift names no package") }
+        let traits = manifest.traits
+        var texts: [Swift.String: [Swift.String]] = [:]
+        for library in manifest.libraries where texts[library.target] == nil {
+            texts[library.target] = try Self.swiftFiles(under: inside(library.path.description)).map { file throws(Rule::Rule.Error) in
+                try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
+            }
+        }
+        var stated = Rule::Rule.Counted.Types()
+        let values = try Rule.Application.Compose.path(inside(Rule::Rule.Counted.values))
+        if File(values).stat.isFile {
+            stated.values = Rule::Rule.Counted.values(in: try Rule.Application.Rename.text(at: values))
+        }
+        var countings: [Counting] = []
+        for library in manifest.libraries {
+            var declarations: [Rule::Rule.Counted.Declaration] = []
+            var types = Rule::Rule.Counted.Types()
+            var imports: Swift.Set<Swift.String> = []
+            var guarded: Swift.Set<Swift.String> = []
+            for text in texts[library.target] ?? [] {
+                declarations += Rule::Rule.Counted.declarations(in: text, traits: Swift.Set(traits))
+                types.merge(Rule::Rule.Counted.types(in: text))
+                imports.formUnion(Rule::Rule.Counted.imports(in: text))
+                guarded.formUnion(Rule::Rule.Counted.guarded(in: text))
+            }
+            types.merge(stated)
+            for (target, others) in texts.sorted(by: { $0.key < $1.key }) where target != library.target {
+                let module = Rule::Rule.Counted.Scratch.module(target)
+                for text in others { types.merge(.known(in: text, module: module, traits: Swift.Set(traits))) }
+            }
+            let written = try Self.swiftFiles(under: inside("Tests/Allocations/\(library.target)"))
+            var recorded: Swift.Set<Swift.String> = []
+            var modules: Swift.Set<Swift.String> = []
+            for file in written {
+                let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
+                recorded.formUnion(Rule::Rule.Counted.recorded(in: text))
+                modules.formUnion(Rule::Rule.Counted.written(in: text))
+            }
+            var counting = Counting(library: library, declarations: declarations, types: types, written: written, recorded: recorded)
+            counting.imports = imports.sorted()
+            counting.guarded = guarded.subtracting(imports).sorted()
+            counting.modules = modules
+            counting.limit = limit
+            countings.append(counting)
+        }
+        return (Source(package: package, traits: traits, support: manifest.support, checkout: checkout), countings)
+    }
+
+    func settled(_ countings: inout [Counting], source: Source, scratch: Swift.String) async throws(Rule::Rule.Error) -> Settled {
+        try Self.place(countings.filter(\.live), source: source, scratch: scratch)
+        _ = try await Rule.Application.Sweep.Lint.run(["swift", "package", "update", "--package-path", scratch])
+        try Self.learn(&countings, from: "\(scratch)/.build/checkouts", package: source.package)
+        return try await settle(&countings, source: source, scratch: scratch)
     }
 }

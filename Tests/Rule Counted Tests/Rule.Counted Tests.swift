@@ -160,6 +160,26 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a call that does not return within the limit ends the run, and its timed-out line names it`() {
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
+        let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan, limit: 5)
+        #expect(suite.text.contains("static let limit = 5"))
+        #expect(suite.text.contains("let watch = DispatchWorkItem { Self.timedOut(call) }"))
+        #expect(suite.text.contains("Swift.print(\"timedout\\t\\(call)\\t\\(Self.limit)\\tKit\")"))
+        #expect(suite.text.contains("_exit(1)"))
+        let name = plan.calls.first { $0.declaration == "Kit.Box.name(prefix:)" }?.test ?? ""
+        let output = """
+            ◇ Test "\(name)" started.
+            timedout\t\(name)\t5\tKit
+            timedout\tOther.call()\t5\tOther
+            """
+        let outcome = Rule.Counted.Outcome.run(output, file: File.Path.Component(unchecked: "Kit Allocations.swift"), suite: suite)
+        #expect(outcome.timedOut == [name])
+        #expect(outcome.counted[name] == nil)
+        #expect(Rule.Counted.Refusal.Cause(reason: Rule.Counted.Refusal.timedOut) == .hand)
+    }
+
+    @Test
     func `the scratch package names the counted package by URL, with a test target for each library`() {
         let manifest = """
             let package = Package(
@@ -1001,7 +1021,7 @@ struct `Rule.Counted Tests` {
     func `a hand-written call can count an async body, which runs on the counting thread`() {
         let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: Rule.Counted.plan([]))
         #expect(suite.text.contains("static func record(_ call: Swift.String, expected: Swift.UInt, _ body: () async -> Swift.Void) {"))
-        #expect(suite.text.contains("let count = Self.calls({ scheduled = Driver.run(body) }, idle: { _ = Driver.run {} })"))
+        #expect(suite.text.contains("let count = Self.calls(call, { scheduled = Driver.run(body) }, idle: { _ = Driver.run {} })"))
         #expect(suite.text.contains("count: count > scheduled ? count - scheduled : 0)"))
         #expect(suite.text.contains("@inline(never)\n            static func run(_ body: () async -> Swift.Void) -> Swift.UInt {"))
         #expect(suite.text.contains("if job.kind != .task { scheduled.add(1, ordering: .relaxed) }"))

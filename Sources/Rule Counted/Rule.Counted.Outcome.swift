@@ -9,6 +9,7 @@ extension Rule.Counted {
         package var expected: [Swift.String: Swift.Int] = [:]
         package var grown: [Swift.String: Grown] = [:]
         package var crashed: Swift.String?
+        package var timedOut: Swift.Set<Swift.String> = []
         package var elsewhere = false
 
         package init() {}
@@ -48,13 +49,17 @@ extension Rule.Counted.Outcome {
                 }
             }
             let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
-            if fields.count == 6, fields[0].hasSuffix(Rule.Counted.Suite.grownMarker), fields[5] == suite.module,
+            if fields.count == 4, fields[0].hasSuffix(Rule.Counted.Suite.Marker.timedOut), fields[3] == suite.module {
+                outcome.timedOut.insert(Swift.String(fields[1]))
+                continue
+            }
+            if fields.count == 6, fields[0].hasSuffix(Rule.Counted.Suite.Marker.grown), fields[5] == suite.module,
                 let size = Swift.Int(fields[2]), let small = Swift.Int(fields[3]), let large = Swift.Int(fields[4])
             {
                 outcome.grown[Swift.String(fields[1])] = .init(size: size, small: small, large: large)
                 continue
             }
-            guard fields.count == 5, fields[0].hasSuffix(Rule.Counted.Suite.marker), fields[4] == suite.module,
+            guard fields.count == 5, fields[0].hasSuffix(Rule.Counted.Suite.Marker.counted), fields[4] == suite.module,
                 let count = Swift.Int(fields[2]), let expected = Swift.Int(fields[3])
             else { continue }
             outcome.counted[Swift.String(fields[1])] = count

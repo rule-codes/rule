@@ -7,7 +7,13 @@ extension Rule.Counted {
         package let module: Swift.String
         package let owners: [Swift.Int: Swift.String]
 
-        package init(module: Swift.String, imports: [Swift.String], guarded: [Swift.String] = [], plan: Rule.Counted.Plan) {
+        package init(
+            module: Swift.String,
+            imports: [Swift.String],
+            guarded: [Swift.String] = [],
+            plan: Rule.Counted.Plan,
+            limit: Swift.Int = Self.limit
+        ) {
             var lines: [Swift.String] = []
             var owners: [Swift.Int: Swift.String] = [:]
             func line(_ text: Swift.String, owner: Swift.String? = nil) {
@@ -16,7 +22,7 @@ extension Rule.Counted {
             }
             line("#if (os(macOS) || os(Linux)) && !DEBUG")
             line("    @_spi(ExperimentalCustomExecutors) import _Concurrency")
-            let modules = Swift.Set(imports + ["Benchmark", module, "Synchronization", "Testing"]).sorted()
+            let modules = Swift.Set(imports + ["Benchmark", "Dispatch", module, "Synchronization", "Testing"]).sorted()
             for name in modules { line("    import \(name)") }
             for name in Swift.Set(guarded).subtracting(modules).sorted() {
                 line("    #if canImport(\(name))")
@@ -27,7 +33,9 @@ extension Rule.Counted {
             line("    #if os(macOS)")
             line("        import Apple_Darwin")
             line("        import Apple_Darwin_Memory")
+            line("        import Darwin")
             line("    #else")
+            line("        import Glibc")
             line("        import Linux_Kernel")
             line("        import Linux_Kernel_Memory_Standard")
             line("    #endif")
@@ -40,7 +48,15 @@ extension Rule.Counted {
             line("    /// `Self.record(_:expected:_:)`, with a synchronous or an async body, in an extension of this struct.")
             line("    @Suite(.serialized)")
             line("    struct \(Self.name) {")
-            line("        static func calls(_ body: () -> Swift.Void, idle: () -> Swift.Void = {}) -> Swift.UInt {")
+            line("        /// The seconds a counted call may take before the process prints it as timed out and ends.")
+            line("        static let limit = \(limit)")
+            line("")
+            line("        /// Counts `body` past `idle`. A watch armed outside the counted region ends the process when `call`")
+            line("        /// takes longer than `limit`, as a call that blocks until another thread stops it would.")
+            line("        static func calls(_ call: Swift.String, _ body: () -> Swift.Void, idle: () -> Swift.Void = {}) -> Swift.UInt {")
+            line("            let watch = DispatchWorkItem { Self.timedOut(call) }")
+            line("            DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(Self.limit), execute: watch)")
+            line("            defer { watch.cancel() }")
             line("            body()")
             line("            let idle = Self.count(idle)")
             line("            let counted = Self.count(body)")
@@ -50,7 +66,7 @@ extension Rule.Counted {
             line("        /// Counts `body`, prints the count of `call` for census, and expects it to hold: no allocation when")
             line("        /// `expected` is 0, at most `expected` otherwise. `call` names the declaration as `Owner.name(label:)`.")
             line("        static func record(_ call: Swift.String, expected: Swift.UInt, _ body: () -> Swift.Void) {")
-            line("            Self.report(call, expected: expected, count: Self.calls(body))")
+            line("            Self.report(call, expected: expected, count: Self.calls(call, body))")
             line("        }")
             line("")
             line("        /// Counts an async `body` as `record(_:expected:_:)` counts a synchronous one: it runs to its end on")
@@ -58,17 +74,24 @@ extension Rule.Counted {
             line("        /// jobs the runtime made to schedule work on the driver, which it makes only because the body runs there.")
             line("        static func record(_ call: Swift.String, expected: Swift.UInt, _ body: () async -> Swift.Void) {")
             line("            var scheduled: Swift.UInt = 0")
-            line("            let count = Self.calls({ scheduled = Driver.run(body) }, idle: { _ = Driver.run {} })")
+            line("            let count = Self.calls(call, { scheduled = Driver.run(body) }, idle: { _ = Driver.run {} })")
             line("            Self.report(call, expected: expected, count: count > scheduled ? count - scheduled : 0)")
             line("        }")
             line("")
             line("        /// Prints the counts of `call` at `size` elements and at twice that, for census to read against each other.")
             line("        static func grown(_ call: Swift.String, size: Swift.Int, small: Swift.UInt, large: Swift.UInt) {")
-            line("            Swift.print(\"\(Self.grownMarker)\\t\\(call)\\t\\(size)\\t\\(small)\\t\\(large)\\t\(module)\")")
+            line("            Swift.print(\"\(Self.Marker.grown)\\t\\(call)\\t\\(size)\\t\\(small)\\t\\(large)\\t\(module)\")")
+            line("        }")
+            line("")
+            line("        /// Prints `call` as timed out for census and ends the process at once, past a thread that never returns.")
+            line("        static func timedOut(_ call: Swift.String) -> Swift.Never {")
+            line("            Swift.print(\"\(Self.Marker.timedOut)\\t\\(call)\\t\\(Self.limit)\\t\(module)\")")
+            line("            _ = fflush(nil)")
+            line("            _exit(1)")
             line("        }")
             line("")
             line("        static func report(_ call: Swift.String, expected: Swift.UInt, count: Swift.UInt) {")
-            line("            Swift.print(\"\(Self.marker)\\t\\(call)\\t\\(count)\\t\\(expected)\\t\(module)\")")
+            line("            Swift.print(\"\(Self.Marker.counted)\\t\\(call)\\t\\(count)\\t\\(expected)\\t\(module)\")")
             line("            #expect(expected == 0 ? count == 0 : count <= expected, \"\\(call)\")")
             line("        }")
             line("")
@@ -133,7 +156,7 @@ extension Rule.Counted {
                     line("            var \(name): Swift.UInt = 0", owner: call.test)
                     line("            do {", owner: call.test)
                     for setup in written.setup { line("                \(setup)", owner: call.test) }
-                    line("                \(name) = Self.calls { Benchmark.consume(\(written.expression)) }", owner: call.test)
+                    line("                \(name) = Self.calls(\"\(call.test)\") { Benchmark.consume(\(written.expression)) }", owner: call.test)
                     line("            }", owner: call.test)
                 }
                 line("            Self.grown(\"\(call.test)\", size: \(Rule.Counted.Growth.size), small: small, large: large)", owner: call.test)
@@ -151,7 +174,12 @@ extension Rule.Counted {
 extension Rule.Counted.Suite {
     package static let name = "Allocations"
 
-    package static let marker = "counted"
+    /// The first field of each line a counted run prints for census to read.
+    package enum Marker {
+        package static let counted = "counted"
+        package static let grown = "grown"
+        package static let timedOut = "timedout"
+    }
 
-    package static let grownMarker = "grown"
+    package static let limit = 30
 }
