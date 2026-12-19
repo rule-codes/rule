@@ -480,3 +480,13 @@ func `the changed files of a package in a subfolder are matched from the reposit
     #expect(Rule.Application.Lint.folder(of: "/r/app", in: "/r") == "app/")
     #expect(Rule.Application.Lint.folder(of: "/r", in: "/r").isEmpty)
 }
+
+@Test
+func `CI source summary says in words what an incomplete report lacks`() {
+    let report = PolicyReport.report(
+        unmeasured: [Rule.Source.Reason(code: "malformed-output", detail: "fixture detail")]
+    )
+    let lines = Rule.CI.Command.Source.summary(report, exitCode: 2)
+
+    #expect(lines.contains { $0.hasPrefix("unmeasured: incomplete report: ") && $0.contains("an unmeasured verdict") })
+}

@@ -1,4 +1,5 @@
 import Git
+
 extension Rule.Source.Report {
     package struct Complete: Sendable {
         package let report: Rule::Rule.Source.Report
@@ -343,7 +344,7 @@ extension Rule.Source.Report.Complete {
             rules.allSatisfy({ $0.engine == measurement.engine }),
             measurement.observations.count == files.count * rules.count,
             Set(observationKeys).count == observationKeys.count
-        else { throw .coverage(measurement.subject.identity) }
+        else { throw .coverage("\(measurement.subject.identity): file or rule lists repeat, an engine differs, or the observation count is not files times rules") }
         var observed: [Swift.String: Rule::Rule.Source.Check.Observation] = [:]
         observed.reserveCapacity(observationKeys.count)
         for (key, observation) in zip(observationKeys, measurement.observations) {
@@ -352,10 +353,10 @@ extension Rule.Source.Report.Complete {
         for file in files {
             for rule in rules {
                 guard let observation = observed[Self.key(file: file, rule: rule)] else {
-                    throw .coverage(measurement.subject.identity)
+                    throw .coverage("\(measurement.subject.identity): a file and rule pair has no observation")
                 }
                 guard case .measured = observation.coverage else {
-                    throw .coverage(measurement.subject.identity)
+                    throw .coverage("\(measurement.subject.identity): a file and rule pair was not measured")
                 }
             }
         }
@@ -367,7 +368,7 @@ extension Rule.Source.Report.Complete {
         guard applicable == Set(measurement.rules.applicable),
             measurement.rules.applicable.count == applicable.count,
             measurement.rules.applicable.allSatisfy(rules.contains)
-        else { throw .coverage(measurement.subject.identity) }
+        else { throw .coverage("\(measurement.subject.identity): the applicable rules differ from the observations") }
         let applicableKeys = Set(
             measurement.observations.compactMap {
                 $0.applicable ? Self.key(file: $0.file, rule: $0.rule) : nil
@@ -378,21 +379,21 @@ extension Rule.Source.Report.Complete {
             guard let path = finding.diagnostic.location.file.path,
                 applicableKeys.contains(Self.key(file: path, rule: finding.rule)),
                 !finding.diagnostic.message.isEmpty
-            else { throw .coverage(measurement.subject.identity) }
+            else { throw .coverage("\(measurement.subject.identity): a suppression has no applicable file and rule, or no message") }
         }
         guard Set(suppressionIdentities).count == suppressionIdentities.count else {
-            throw .coverage(measurement.subject.identity)
+            throw .coverage("\(measurement.subject.identity): two suppressions have the same identity")
         }
         let repairKeys = measurement.repairs.map {
             Self.key(file: $0.file, rule: $0.rule)
         }
         for repair in measurement.repairs {
             guard applicableKeys.contains(Self.key(file: repair.file, rule: repair.rule)) else {
-                throw .coverage(measurement.subject.identity)
+                throw .coverage("\(measurement.subject.identity): a repair has no applicable file and rule")
             }
         }
         guard Set(repairKeys).count == repairKeys.count else {
-            throw .coverage(measurement.subject.identity)
+            throw .coverage("\(measurement.subject.identity): two repairs have the same file and rule")
         }
         switch measurement.verdict {
         case .clean:
@@ -405,7 +406,7 @@ extension Rule.Source.Report.Complete {
                             }
                         }
                     )
-            else { throw .coverage(measurement.subject.identity) }
+            else { throw .coverage("\(measurement.subject.identity): a clean verdict whose repairs differ from its suppressions") }
 
         case .findings(let findings):
             let findingIdentities = findings.map(Self.identity)
@@ -424,16 +425,18 @@ extension Rule.Source.Report.Complete {
                             }
                         }
                     )
-            else { throw .coverage(measurement.subject.identity) }
+            else {
+                throw .coverage("\(measurement.subject.identity): a findings verdict that is empty, repeats a finding, names a file and rule not applicable, or whose repairs differ from its findings")
+            }
 
         case .unmeasured(let reasons):
             guard !reasons.isEmpty,
                 reasons.allSatisfy({ !$0.code.isEmpty && !$0.detail.isEmpty })
-            else { throw .coverage(measurement.subject.identity) }
-            throw .coverage(measurement.subject.identity)
+            else { throw .coverage("\(measurement.subject.identity): an unmeasured verdict with no reason or an empty reason") }
+            throw .coverage("\(measurement.subject.identity): an unmeasured verdict")
 
         case .notRequested:
-            throw .coverage(measurement.subject.identity)
+            throw .coverage("\(measurement.subject.identity): a verdict that was not requested")
         }
     }
 
