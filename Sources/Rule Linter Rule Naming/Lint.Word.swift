@@ -58,7 +58,7 @@ extension Lint.Word {
         .init(meaning: "A yes-or-no parameter", word: "an enum with past-participle cases, never `Bool`", types: ["Bool"]),
         .init(
             meaning: "Change the thrown type of a parser, serializer or coder",
-            word: "`mapFailure(_:)`",
+            word: "`failure(map:)`",
             members: ["mapError"]
         ),
         .init(
