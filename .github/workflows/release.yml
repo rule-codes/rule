@@ -3,6 +3,7 @@ name: Release
 # rule for Linux and for Windows, built from each push to main and kept as assets of the release `build`, so that a session
 # without a built rule downloads it:
 #   https://github.com/rule-codes/rule/releases/download/build/rule-linux-x86_64
+# and the same file compressed with xz, as rule-linux-x86_64.xz.
 # The release's notes name the commit it was built from. The build is the sweep's own (rule-codes/.github,
 # sweep.yml): a release build with the standard library inside it, on the oldest image a Linux job runs it in.
 # Before it is published the built rule lints one package, so the asset is never a linter that cannot lint.
@@ -66,7 +67,9 @@ jobs:
           else
             gh release create build --title "rule, built from main" --notes "$notes"
           fi
-          gh release upload build "$RUNNER_TEMP/out/rule-linux-x86_64" --clobber
+          # The compressed copy (about a sixth of the size) is what a cloud session fetches.
+          xz -T0 -9 -k -c "$RUNNER_TEMP/out/rule-linux-x86_64" > "$RUNNER_TEMP/out/rule-linux-x86_64.xz"
+          gh release upload build "$RUNNER_TEMP/out/rule-linux-x86_64" "$RUNNER_TEMP/out/rule-linux-x86_64.xz" --clobber
 
   # rule for Windows, for the Windows sweep (rule-codes/.github, sweep-daily.yml), which runs it on the same
   # toolchain: the standard library comes from the toolchain installed there. rule#48.
