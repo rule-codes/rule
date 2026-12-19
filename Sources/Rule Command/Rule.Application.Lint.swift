@@ -333,6 +333,7 @@ extension Rule.Application.Lint {
                 try await Rule::Rule.CI.Command.Source.Baseline.overruns(
                     repository: repository,
                     revision: revision,
+                    head: "\(root)",
                     counts: counts,
                     bundle: bundle,
                     measurer: measurer,

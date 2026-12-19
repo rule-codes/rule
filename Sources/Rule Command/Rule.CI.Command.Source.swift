@@ -337,6 +337,7 @@ extension Rule.CI.Command.Source {
             ratchet = try await Baseline.overruns(
                 repository: slug,
                 revision: revision,
+                head: root,
                 counts: counts,
                 bundle: bundle,
                 measurer: measurer,

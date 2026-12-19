@@ -122,6 +122,7 @@ extension Rule.CI.Command.Source.Baseline {
     static func counts(
         of repository: Rule::Rule.Repository.Slug,
         at baseline: Swift.String,
+        head: Swift.String,
         bundle: Rule.Source.Bundle,
         measurer: Swift.String,
         xcodeApplication: Swift.String?,
@@ -141,6 +142,7 @@ extension Rule.CI.Command.Source.Baseline {
             let measured = try await Self.measure(
                 repository,
                 at: baseline,
+                head: head,
                 bundle: bundle,
                 xcodeApplication: xcodeApplication,
                 tools: tools,
@@ -155,6 +157,7 @@ extension Rule.CI.Command.Source.Baseline {
     private static func measure(
         _ repository: Rule::Rule.Repository.Slug,
         at baseline: Swift.String,
+        head: Swift.String,
         bundle: Rule.Source.Bundle,
         xcodeApplication: Swift.String?,
         tools: File.Directory?,
@@ -194,6 +197,7 @@ extension Rule.CI.Command.Source.Baseline {
                 }
             }
         }
+        try Self.link(dependenciesOf: head, into: root)
         let report: Rule::Rule.Source.Report
         do throws(Rule.Error) {
             let subject = try Rule.Source.Workspace.subject(repository: repository, revision: baseline, root: root)
@@ -217,6 +221,43 @@ extension Rule.CI.Command.Source.Baseline {
         return Rule.CI.Command.Source.Ratchet.counts(report)
     }
 
+    static func link(dependenciesOf head: Swift.String, into root: Swift.String) throws(Rule.Error) {
+        guard !head.isEmpty else { return }
+        var sources: [Swift.String] = []
+        var linked: Swift.Set<Swift.String> = []
+        for directory in ["\(head)/.build/checkouts", "\(head)/.."] {
+            let names: [Swift.String]
+            do throws(Rule.Error) { names = try Rule.Application.Sweep.Graph.entries(of: directory) } catch { continue }
+            for name in names.sorted() where !name.hasPrefix(".") {
+                let path = "\(directory)/\(name)"
+                let manifest: File.Path
+                do throws(Rule.Error) { manifest = try Rule.Application.Compose.path("\(path)/Package.swift") } catch { continue }
+                guard File.System.Stat.exists(at: manifest), linked.insert(name).inserted else { continue }
+                sources.append(path)
+            }
+        }
+        guard !sources.isEmpty else { return }
+        let checkouts = "\(root)/.build/checkouts"
+        _ = try Self.run(["mkdir", "-p", checkouts], for: "the dependencies of \(head)")
+        for source in sources {
+            let name = source.split(separator: "/").last.map(Swift.String.init) ?? source
+            _ = try Self.run(["ln", "-s", source, "\(checkouts)/\(name)"], for: "the dependencies of \(head)")
+        }
+    }
+
+    private static func run(_ arguments: [Swift.String], for what: Swift.String) throws(Rule.Error) -> Swift.String {
+        let output: Process.Output
+        do throws(Process.Error) {
+            output = try Process.Spawn.run(.init(executable: "/usr/bin/env", arguments: arguments, stdout: .pipe, stderr: .pipe))
+        } catch {
+            throw .filesystem("cannot link \(what): \(error)")
+        }
+        guard case .exited(0) = output.status else {
+            throw .filesystem("cannot link \(what): \(Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self))")
+        }
+        return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
+    }
+
     private static func checkout(
         _ baseline: Swift.String,
         of repository: Rule::Rule.Repository.Slug,
@@ -234,6 +275,7 @@ extension Rule.CI.Command.Source.Baseline {
     static func overruns(
         repository: Rule::Rule.Repository.Slug,
         revision: Swift.String,
+        head: Swift.String,
         counts: [Swift.String: Swift.Int],
         bundle: Rule.Source.Bundle,
         measurer: Swift.String,
@@ -249,6 +291,7 @@ extension Rule.CI.Command.Source.Baseline {
             let before = try await Self.counts(
                 of: repository,
                 at: baseline,
+                head: head,
                 bundle: bundle,
                 measurer: measurer,
                 xcodeApplication: xcodeApplication,

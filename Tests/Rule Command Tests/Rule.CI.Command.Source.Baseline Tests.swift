@@ -79,5 +79,27 @@ extension Rule.CI.Command.Source.Baseline {
         @Test func `a repository's address is its place at GitHub`() {
             #expect(Baseline.address(of: .init(owner: "rule-codes", name: "example")) == "https://github.com/rule-codes/example.git")
         }
+
+        @Test(.timeLimit(.minutes(1))) func `a baseline reads the dependency checkouts of the head, so that a finding counts the same at both`() throws {
+            let directory = try Self.temporary()
+            defer { try? directory.delete.recursive() }
+            let base = "\(directory.path)"
+            let head = "\(base)/head"
+            _ = try Self.git(["init", "--quiet", head])
+            for place in ["\(head)/.build/checkouts/resolved", "\(base)/sibling", "\(base)/plain"] {
+                _ = try Self.git(["init", "--quiet", place])
+            }
+            for place in ["\(head)/.build/checkouts/resolved", "\(base)/sibling"] {
+                _ = try Self.git(["-C", place, "commit", "--quiet", "--allow-empty", "-m", "manifest"])
+                _ = try Process.Spawn.run(.init(executable: "/usr/bin/env", arguments: ["touch", "\(place)/Package.swift"], stdout: .pipe, stderr: .pipe))
+            }
+            let baseline = "\(base)/baseline"
+            _ = try Self.git(["init", "--quiet", baseline])
+            try Baseline.link(dependenciesOf: head, into: baseline)
+            let checkouts = "\(baseline)/.build/checkouts"
+            #expect(Swift.Set(try Rule.Application.Sweep.Graph.entries(of: checkouts)) == ["resolved", "sibling"])
+            try Baseline.link(dependenciesOf: "", into: "\(base)/none")
+            #expect(throws: Rule.Error.self) { _ = try Rule.Application.Sweep.Graph.entries(of: "\(base)/none/.build/checkouts") }
+        }
     }
 }
