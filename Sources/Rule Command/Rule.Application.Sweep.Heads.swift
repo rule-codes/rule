@@ -1,0 +1,178 @@
+package import Command
+import Console
+import JSON
+import Process
+package import Rule
+
+extension Rule.Application.Sweep {
+    package struct Heads: Sendable, Command::Command.`Protocol` {
+        package var into: Swift.String
+
+        package init(into: Swift.String = "work/heads.json") {
+            self.into = into
+        }
+    }
+}
+
+extension Rule.Application.Sweep.Heads {
+    package static var configuration: Command::Command.Configuration {
+        .init(
+            name: "heads",
+            abstract: "Write the head of main of every public repository of rule-codes, rule-interfaces and rule-works.",
+            discussion: """
+                The file is [{"name", "owner", "sha"}], sorted by name, with no archived repository, no repository \
+                without a head, and no .github repository of an organization other than rule-codes. The exit status \
+                is 0 when the file is written, 1 when a page of GitHub's answer was lost (fewer repositories were read \
+                than the organizations count), and 2 when GitHub could not be read. It reads GitHub through gh, with \
+                GH_TOKEN.
+                """
+        )
+    }
+
+    package static var schema: Command::Command.Schema.Definition<Self> {
+        .init {
+            Command::Command.Option(
+                \.into,
+                name: .long(.literal("into")),
+                placeholder: "file",
+                help: .init(abstract: "The file to write (default: work/heads.json).")
+            )
+        }
+    }
+
+    package static let organizations: [Swift.String] = ["rule-codes", "rule-interfaces", "rule-works"]
+
+    package static let slack = 5
+
+    package static let query = """
+        query($org: String!, $endCursor: String) { organization(login: $org) { \
+        repositories(first: 100, after: $endCursor, privacy: PUBLIC, isArchived: false) { \
+        pageInfo { hasNextPage endCursor } nodes { name description defaultBranchRef { target { oid } } } } } }
+        """
+
+    package static let count = "query($org: String!) { organization(login: $org) { repositories(privacy: PUBLIC, isArchived: false) { totalCount } } }"
+
+    package struct Entry: Sendable, Equatable {
+        package let name: Swift.String
+        package let owner: Swift.String
+        package let sha: Swift.String
+        package let description: Swift.String
+
+        package init(name: Swift.String, owner: Swift.String, sha: Swift.String, description: Swift.String = "") {
+            self.name = name
+            self.owner = owner
+            self.sha = sha
+            self.description = description
+        }
+    }
+
+    static func entries(lines: [JSON], organization: Swift.String) -> [Entry] {
+        lines.compactMap { node in
+            let name = Swift.String(node["name"])
+            let sha = Swift.String(node["sha"])
+            guard !name.isEmpty, !sha.isEmpty else { return nil }
+            guard organization == Rule.organization || name != ".github" else { return nil }
+            return Entry(name: name, owner: organization, sha: sha, description: Swift.String(node["description"]))
+        }
+    }
+
+    package static func text(_ entries: [Entry]) -> Swift.String {
+        let rows = entries.sorted { ($0.name, $0.owner) < ($1.name, $1.owner) }.map {
+            let line = "{\"name\":\"\($0.name)\",\"owner\":\"\($0.owner)\",\"sha\":\"\($0.sha)\""
+            return $0.description.isEmpty ? line + "}" : line + ",\"description\":\(Self.quoted($0.description))}"
+        }
+        return "[" + rows.joined(separator: ",") + "]\n"
+    }
+
+    static func quoted(_ text: Swift.String) -> Swift.String {
+        var quoted = "\""
+        for character in text.unicodeScalars {
+            switch character {
+            case "\"": quoted += "\\\""
+            case "\\": quoted += "\\\\"
+            case "\n": quoted += "\\n"
+            case "\r": quoted += "\\r"
+            case "\t": quoted += "\\t"
+
+            default:
+                if character.value < 0x20 {
+                    let digits = Swift.String(character.value, radix: 16)
+                    quoted += "\\u" + Swift.String(repeating: "0", count: 4 - digits.count) + digits
+                } else {
+                    quoted.unicodeScalars.append(character)
+                }
+            }
+        }
+        return quoted + "\""
+    }
+
+    package static func complete(read: Swift.Int, total: Swift.Int) -> Swift.Bool {
+        read >= total - slack
+    }
+
+    package mutating func run() async throws(Rule::Rule.Error) {
+        let code: Swift.Int32
+        do throws(Rule::Rule.Error) {
+            var entries: [Rule.Application.Sweep.Heads.Entry] = []
+            var total = 0
+            var read = 0
+            for organization in Self.organizations {
+                let nodes = try await Self.gh([
+                    "api", "graphql", "--paginate", "-f", "org=\(organization)", "-f", "query=\(Self.query)",
+                    "--jq", ".data.organization.repositories.nodes[] | {name, description, sha: (.defaultBranchRef.target.oid // \"\")}",
+                ])
+                let lines = try Self.parse(nodes)
+                read += lines.count
+                entries += Self.entries(lines: lines, organization: organization)
+                let counted = try await Self.gh([
+                    "api", "graphql", "-f", "org=\(organization)", "-f", "query=\(Self.count)",
+                    "--jq", ".data.organization.repositories.totalCount",
+                ])
+                total += Swift.Int(counted.split(separator: "\n").first.map(Swift.String.init) ?? "") ?? 0
+            }
+            try Rule.Application.Compose.make(Self.directory(of: into))
+            try Rule.Application.Compose.write(Self.text(entries), at: into)
+            print("\(entries.count) public repositories")
+            code = Self.complete(read: read, total: total) ? 0 : 1
+            if code == 1 { Console.Output.error("read \(read) of \(total) repositories\n") }
+        } catch {
+            Console.Output.error("rule codes sweep heads: \(error)\n")
+            code = 2
+        }
+        Process.Exit.normal(code)
+    }
+
+    static func directory(of file: Swift.String) -> Swift.String {
+        guard let slash = file.lastIndex(of: "/") else { return "." }
+        return Swift.String(file[file.startIndex..<slash])
+    }
+
+    static func parse(_ text: Swift.String) throws(Rule::Rule.Error) -> [JSON] {
+        var lines: [JSON] = []
+        for line in text.split(separator: "\n") where !line.isEmpty {
+            do throws(JSON.Error) {
+                lines.append(try JSON.parse(Swift.String(line)))
+            } catch {
+                throw .configuration("a line of gh's answer is not JSON: \(error)")
+            }
+        }
+        return lines
+    }
+
+    static func gh(_ arguments: [Swift.String]) async throws(Rule::Rule.Error) -> Swift.String {
+        try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+            let output: Process.Output
+            do throws(Process.Error) {
+                output = try Process.Spawn.run(
+                    .init(executable: "/usr/bin/env", arguments: ["gh"] + arguments, stdout: .pipe, stderr: .pipe)
+                )
+            } catch {
+                throw .process("cannot run gh: \(error)")
+            }
+            guard case .exited(0) = output.status else {
+                throw .process("gh failed: \(Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self))")
+            }
+            return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
+        }
+    }
+}

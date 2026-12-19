@@ -21,6 +21,7 @@ extension Rule.Application {
         case readme(Rule::Rule.Application.Readme)
         case tag(Rule::Rule.Application.Tag)
         case traits(Rule::Rule.Application.Traits)
+        case libraries(Rule::Rule.Application.Libraries)
     }
 }
 
@@ -144,6 +145,12 @@ extension Rule.Application.CLI {
                     initial: { .init() },
                     map: Self.traits
                 )
+                Command::Command.Subcommand.Case(
+                    "libraries",
+                    help: .init(abstract: "Install the apt packages that the manifests' system libraries need on a Linux runner."),
+                    initial: { .init() },
+                    map: Self.libraries
+                )
             }
         }
     }
@@ -221,6 +228,10 @@ extension Rule.Application.CLI {
         case .traits(var command):
             try await command.run()
             self = .traits(command)
+
+        case .libraries(var command):
+            try await command.run()
+            self = .libraries(command)
         }
     }
 }

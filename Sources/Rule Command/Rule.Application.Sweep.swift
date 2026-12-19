@@ -9,6 +9,7 @@ import Rule_Sweep
 
 extension Rule.Application {
     package enum Sweep: Sendable, Command::Command.`Protocol` {
+        case heads(Heads)
         case fetch(Fetch)
         case graph(Graph)
         case plan(Plan)
@@ -149,12 +150,18 @@ extension Rule.Application.Sweep {
 extension Rule.Application.Sweep {
 
     package static var configuration: Command::Command.Configuration {
-        .init(name: "sweep", abstract: "The steps of the fleet sweep: fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push and expectations.")
+        .init(name: "sweep", abstract: "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push and expectations.")
     }
 
     package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Subcommand.Group {
+                Command::Command.Subcommand.Case(
+                    "heads",
+                    help: .init(abstract: "Write the head of main of every public repository the sweeps read."),
+                    initial: { .init() },
+                    map: Self.heads
+                )
                 Command::Command.Subcommand.Case(
                     "fetch",
                     help: .init(abstract: "Fetch repositories of the organization at the sweep's heads, one commit deep."),
@@ -245,6 +252,10 @@ extension Rule.Application.Sweep {
 
     package mutating func run() async throws(Rule::Rule.Error) {
         switch self {
+        case .heads(var command):
+            try await command.run()
+            self = .heads(command)
+
         case .fetch(var command):
             try await command.run()
             self = .fetch(command)
