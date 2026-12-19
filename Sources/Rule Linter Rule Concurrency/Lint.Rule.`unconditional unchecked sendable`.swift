@@ -136,9 +136,7 @@ internal final class ConcurrencyUnconditionalUncheckedSendableVisitor: SyntaxVis
         }
         var holes = declaration.parameters.filter { !constrained.contains($0) && names.contains($0) }.map { "`\($0)`" }
         for type in declaration.stored {
-            let erasers = ConcurrencyExistentialCollector(viewMode: .sourceAccurate)
-            erasers.walk(type)
-            for name in erasers.protocols
+            for name in concurrencyExistentialProtocols(in: type)
             where concurrencyDeclaresProtocol(name, index: index) && !concurrencyRefinesSendable(name, index: index) {
                 holes.append("`any \(name)`")
             }

@@ -108,11 +108,10 @@ internal final class ConcurrencyLegacyLockVisitor: SyntaxVisitor {
                 findings.append(Finding(position: binding.positionAfterSkippingLeadingTrivia, voidLock: true))
             }
         }
-        let synced = ConcurrencySyncCallCollector(viewMode: .sourceAccurate)
-        synced.walk(node)
+        let synced = concurrencySyncBases(in: node)
         for (_, binding) in stored {
             guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                synced.bases.contains(name),
+                synced.contains(name),
                 let call = binding.initializer?.value.as(FunctionCallExprSyntax.self),
                 Self.calleeName(call) == "DispatchQueue",
                 !call.arguments.contains(where: { $0.expression.trimmedDescription.contains("concurrent") })

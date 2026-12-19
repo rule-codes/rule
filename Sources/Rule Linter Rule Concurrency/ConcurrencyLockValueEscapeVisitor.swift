@@ -87,9 +87,7 @@ internal final class ConcurrencyLockValueEscapeVisitor: SyntaxVisitor {
                 }
                 continue
             }
-            let returns = ConcurrencyReturnCollector(viewMode: .sourceAccurate)
-            returns.walk(item)
-            for returned in returns.expressions where Self.refers(returned, to: aliases) {
+            for returned in concurrencyReturnExpressions(in: item) where Self.refers(returned, to: aliases) {
                 found.append(returned.positionAfterSkippingLeadingTrivia)
             }
         }

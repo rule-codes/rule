@@ -58,9 +58,7 @@ internal final class ConcurrencyStateSplitVisitor: SyntaxVisitor {
     }
 
     override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
-        let collector = ConcurrencyActorCollector(viewMode: .sourceAccurate)
-        collector.walk(node)
-        actors = collector.actors
+        actors = concurrencyActors(in: node)
         return .visitChildren
     }
 

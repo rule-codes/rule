@@ -1,15 +1,16 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ConcurrencyOnePermitCollector: SyntaxVisitor {
+internal func concurrencyOnePermitNames(in root: some SyntaxProtocol) -> Swift::Set<Swift::String> {
     var names: Swift::Set<Swift::String> = []
-
-    override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+    for node in Lint.Syntax.collect(SequenceExprSyntax.self, in: root) {
         guard let assignment = concurrencyAssignment(node), !assignment.compound, assignment.value.count == 1,
             let call = assignment.value[0].as(FunctionCallExprSyntax.self), concurrencyIsOnePermit(call),
             let target = concurrencyExpressionPath(assignment.target), let name = target.last,
             target.count == 1 || target == ["self", name]
-        else { return .visitChildren }
+        else { continue }
         names.insert(name)
-        return .visitChildren
     }
+    return names
 }

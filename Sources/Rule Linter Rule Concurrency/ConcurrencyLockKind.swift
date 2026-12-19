@@ -77,9 +77,7 @@ extension ConcurrencyLockKind {
             let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
             let block = concurrencyEnclosingMemberBlock(Syntax(binding))
         else { return nil }
-        let collector = ConcurrencyOnePermitCollector(viewMode: .sourceAccurate)
-        collector.walk(block)
-        guard collector.names.contains(name) else { return nil }
+        guard concurrencyOnePermitNames(in: block).contains(name) else { return nil }
         self = leaf == "DispatchSemaphore" ? .dispatch : .other
     }
 }

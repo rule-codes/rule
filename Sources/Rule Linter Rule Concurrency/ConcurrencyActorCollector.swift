@@ -1,10 +1,10 @@
 import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ConcurrencyActorCollector: SyntaxVisitor {
+internal func concurrencyActors(in root: some SyntaxProtocol) -> [Swift::String: Swift::Set<Swift::String>] {
     var actors: [Swift::String: Swift::Set<Swift::String>] = [:]
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
+    for node in Lint.Syntax.collect(ActorDeclSyntax.self, in: root) {
         var names: Swift::Set<Swift::String> = []
         for member in node.memberBlock.members {
             guard let declaration = member.decl.as(VariableDeclSyntax.self),
@@ -22,6 +22,6 @@ internal final class ConcurrencyActorCollector: SyntaxVisitor {
             }
         }
         actors[node.name.text] = names
-        return .visitChildren
     }
+    return actors
 }

@@ -1,13 +1,11 @@
 import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ConcurrencyExistentialCollector: SyntaxVisitor {
-    var protocols: [Swift::String] = []
-
-    override func visit(_ node: SomeOrAnyTypeSyntax) -> SyntaxVisitorContinueKind {
-        if node.someOrAnySpecifier.text == "any", let name = concurrencyLeafName(node.constraint) {
-            protocols.append(name)
-        }
-        return .skipChildren
-    }
+internal func concurrencyExistentialProtocols(in root: some SyntaxProtocol) -> [Swift::String] {
+    Lint.Syntax.collect(
+        SomeOrAnyTypeSyntax.self,
+        in: root,
+        where: { $0.someOrAnySpecifier.text == "any" }
+    ).compactMap { concurrencyLeafName($0.constraint) }
 }
