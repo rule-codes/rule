@@ -25,6 +25,8 @@ extension `Lint.Rule.Query.In.Loop Tests`.Unit {
         "func f() throws { for row in ended { try Dispatch.revised(row).execute(db) } }",
         "func f() throws { for record in batch.records { try Version.capture(record).execute(db) } }",
         "func f() throws { for item in items { try item.insertion.execute(db) } }",
+        "func load(_ id: Int) throws -> Item? { try Item.where { $0.id.eq(id) }.fetch.one(db) }\nfunc f() throws { for id in ids { _ = try load(id) } }",
+        "func load(_ id: Int, kind: Kind = .a) throws -> Item? { try Item.where { $0.id.eq(id) }.fetch.one(db) }\nfunc f() throws { _ = try ids.map { try store.load($0) } }",
     ])
     func `FOUNDQuery.In.Loop`(source: Swift::String) {
         #expect(`Lint.Rule.Query.In.Loop Tests`.findings(source).count == 1)
@@ -36,6 +38,8 @@ extension `Lint.Rule.Query.In.Loop Tests`.Unit {
         "func f() throws { let rows = try Item.limit(5).fetch.all(db); for row in rows { print(row) } }",
         "func f() { for task in tasks { task.execute() } }",
         "func f() throws { for statement in Schema.statements { _ = try connection.execute(statement.query) } }",
+        "func load(_ id: Int) throws -> Item? { try Item.where { $0.id.eq(id) }.fetch.one(db) }\nfunc f() throws { _ = try load(1) }",
+        "func load(_ id: Int) throws -> Item? { try Item.where { $0.id.eq(id) }.fetch.one(db) }\nfunc f() throws { for id in ids { _ = try load(by: id) } }",
         "func f() throws { for batch in Store.batches(records) { try Item.keeping(batch).execute(db) } }",
         "func f() throws { for kind in Kind.allCases { _ = try Item.of(kind).fetch.count(db) } }",
         "func f(_ ids: [Int]?) throws { _ = try ids.map { try Item.of($0).fetch.all(db) } ?? Item.all.fetch.all(db) }",

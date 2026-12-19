@@ -33,7 +33,7 @@ extension Lint.Rule {
             .init(
                 id: "query in loop sequence of a for",
                 source: """
-                    func print(_ db: borrowing SQLite.Connection) throws {
+                    func show(_ db: borrowing SQLite.Connection) throws {
                       for item in try Item.limit(10).fetch.all(db) { print(item) }
                     }
                     """,
@@ -71,6 +71,47 @@ extension Lint.Rule {
                 applicability: .inapplicable
             ),
             .init(
+                id: "query in loop through a helper",
+                source: """
+                    func run(_ db: borrowing SQLite.Connection, _ sweep: Sweep) throws -> [Result] {
+                      try Result.where { $0.sweep.eq(sweep.id) }.fetch.all(db, maximum: 100)
+                    }
+                    func runs(_ db: borrowing SQLite.Connection, _ sweeps: [Sweep]) throws -> [[Result]] {
+                      var all: [[Result]] = []
+                      for sweep in sweeps { all.append(try run(db, sweep)) }
+                      return all
+                    }
+                    """,
+                path: "Sources/Controls Store/Runs.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "query in loop helper outside a loop",
+                source: """
+                    func run(_ db: borrowing SQLite.Connection, _ sweep: Sweep) throws -> [Result] {
+                      try Result.where { $0.sweep.eq(sweep.id) }.fetch.all(db, maximum: 100)
+                    }
+                    func latest(_ db: borrowing SQLite.Connection, _ sweep: Sweep) throws -> [Result] {
+                      try run(db, sweep)
+                    }
+                    """,
+                path: "Sources/Controls Store/Latest.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "query in loop helper without a statement",
+                source: """
+                    func label(_ sweep: Sweep) -> String { sweep.name }
+                    func labels(_ sweeps: [Sweep]) -> [String] {
+                      var all: [String] = []
+                      for sweep in sweeps { all.append(label(sweep)) }
+                      return all
+                    }
+                    """,
+                path: "Sources/Controls Store/Labels.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "query in loop list of statements",
                 source: """
                     func install(_ db: borrowing SQLite.Connection) throws {
@@ -98,7 +139,7 @@ extension Lint.Rule {
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = QueryInLoopVisitor()
+            let visitor = QueryInLoopVisitor(module: Lint.SQL.Module.of(source))
             visitor.walk(source.tree)
             let findings = visitor.queries.map { query in
                 Lint.Scope.record(
@@ -117,17 +158,20 @@ extension Lint.Rule {
 package let `query in loop message`: Swift::String =
     "[query in loop]: a statement is sent to the database once for each pass of a loop: in the body of a `for`, "
     + "`while` or `repeat`, or in the closure of a `map`, `compactMap`, `flatMap` or `forEach`. The number of "
-    + "statements grows with the rows the loop runs over. Fix: one statement for all of them: a `where … in`, a "
+    + "statements grows with the rows the loop runs over. A call to a function of the same module that sends a "
+    + "statement itself is read too. Fix: one statement for all of them: a `where … in`, a "
     + "join, a `group`, or `newest(per:by:)`. Batches, migrations and a loop that executes each statement of a "
     + "list are not read."
 
 internal final class QueryInLoopVisitor: SyntaxVisitor {
     var queries: [Syntax] = []
     private var seen: Swift::Set<AbsolutePosition> = []
+    let module: Lint.SQL.Module
 
     static let iterating: Swift::Set<Swift::String> = ["map", "compactMap", "flatMap", "forEach"]
 
-    init() {
+    init(module: Lint.SQL.Module = Lint.SQL.Module()) {
+        self.module = module
         super.init(viewMode: .sourceAccurate)
     }
 
@@ -201,7 +245,7 @@ internal final class QueryInLoopVisitor: SyntaxVisitor {
     }
 
     private func find(in body: Syntax, listed: Swift::Set<Swift::String> = []) {
-        let finder = QueryFinder(listed: listed)
+        let finder = QueryFinder(listed: listed, module: module)
         finder.walk(body)
         for query in finder.queries where seen.insert(query.positionAfterSkippingLeadingTrivia).inserted {
             queries.append(query)
@@ -212,9 +256,11 @@ internal final class QueryInLoopVisitor: SyntaxVisitor {
 private final class QueryFinder: SyntaxVisitor {
     var queries: [Syntax] = []
     let listed: Swift::Set<Swift::String>
+    let module: Lint.SQL.Module
 
-    init(listed: Swift::Set<Swift::String>) {
+    init(listed: Swift::Set<Swift::String>, module: Lint.SQL.Module) {
         self.listed = listed
+        self.module = module
         super.init(viewMode: .sourceAccurate)
     }
 
@@ -223,8 +269,19 @@ private final class QueryFinder: SyntaxVisitor {
             !runsListed(node, member)
         {
             queries.append(Syntax(member.declName.baseName))
+        } else if let helper = module.helper(node), helper.queries, !(helper.executesOnly && passesListed(node)) {
+            if let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
+                queries.append(Syntax(member.declName.baseName))
+            } else if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self) {
+                queries.append(Syntax(reference.baseName))
+            }
         }
         return .visitChildren
+    }
+
+    private func passesListed(_ node: FunctionCallExprSyntax) -> Bool {
+        guard !listed.isEmpty else { return false }
+        return node.arguments.contains { listed.contains(Self.root(of: $0.expression)) }
     }
 
     private func runsListed(_ node: FunctionCallExprSyntax, _ member: MemberAccessExprSyntax) -> Bool {

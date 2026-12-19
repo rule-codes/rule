@@ -26,12 +26,15 @@ extension `Lint.Rule.Reduced.Fetch Tests`.Unit {
         "func f() throws { let rows = try Item.fetch.all(db); for row in rows where row.isOpen { print(row) } }",
         "func f() throws { let rows = try Item.fetch.all(db); _ = Dictionary(grouping: rows, by: \\.kind) }",
         "func f() throws { let rows = try Item.fetch.all(db); let ids = rows.map(\\.id); _ = rows.filter { $0.isOpen } }",
+        "func all() throws -> [Item] { try Item.fetch.all(db, maximum: 9) }\nfunc f() throws { _ = try all().filter { $0.isOpen } }",
+        "func all() throws -> [Item] { return try Item.fetch.all(db, maximum: 9).map { $0 } }\nfunc f() throws { let rows = try all(); _ = rows.max { $0.at < $1.at } }",
     ])
     func `FOUNDReduced.Fetch`(source: Swift::String) {
         #expect(`Lint.Rule.Reduced.Fetch Tests`.findings(source).count == 1)
     }
 
     @Test(arguments: [
+        "func all() throws -> [Item] { try Item.fetch.all(db, maximum: 9) }\nfunc f() throws { _ = try all().map(Row.init) }",
         "let rows = try Item.where { $0.isOpen }.limit(5).fetch.all(db)",
         "let rows = try Item.fetch.all(db).map(Row.init)",
         "func f() throws -> [Row] { let rows = try Item.fetch.all(db); return rows.map(Row.init) }",
