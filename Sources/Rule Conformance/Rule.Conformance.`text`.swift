@@ -3,14 +3,38 @@ import SwiftParser
 import SwiftSyntax
 
 extension Rule.Conformance {
-    package static func text(removingSendableFrom text: Swift.String, keys: Swift.Set<Swift.String>) -> Swift.String {
-        let finder = Remover(keys: keys, viewMode: .sourceAccurate)
-        finder.walk(Parser.parse(source: text))
+    package static func text(
+        removingSendableFrom text: Swift.String,
+        keys: Swift.Set<Swift.String>,
+        emptied: Swift.Bool = false
+    ) -> Swift.String {
         var bytes = Swift.Array(text.utf8)
+        let finder = Remover(keys: keys, emptied: emptied, bytes: bytes, viewMode: .sourceAccurate)
+        finder.walk(Parser.parse(source: text))
         for range in finder.ranges.sorted(by: { $0.lowerBound > $1.lowerBound }) {
             bytes.removeSubrange(range)
         }
         return Swift.String(decoding: bytes, as: Swift.UTF8.self)
+    }
+
+    static func lines(holding range: Swift.Range<Swift.Int>, in bytes: [Swift.UInt8]) -> Swift.Range<Swift.Int>? {
+        let newline = Swift.UInt8(ascii: "\n")
+        func blank(_ byte: Swift.UInt8) -> Swift.Bool { byte == Swift.UInt8(ascii: " ") || byte == Swift.UInt8(ascii: "\t") }
+        var start = range.lowerBound
+        while start > 0, bytes[start - 1] != newline {
+            guard blank(bytes[start - 1]) else { return nil }
+            start -= 1
+        }
+        var end = range.upperBound
+        while end < bytes.count, bytes[end] != newline {
+            guard blank(bytes[end]) || bytes[end] == Swift.UInt8(ascii: "\r") else { return nil }
+            end += 1
+        }
+        if end < bytes.count { end += 1 }
+        if start >= 2, bytes[start - 1] == newline, bytes[start - 2] == newline, end == bytes.count || bytes[end] == newline {
+            start -= 1
+        }
+        return start..<end
     }
 
     static func ranges(removingSendableFrom clause: InheritanceClauseSyntax) -> [Swift.Range<Swift.Int>] {
@@ -37,35 +61,51 @@ extension Rule.Conformance {
 
 private final class Remover: SyntaxVisitor {
     let keys: Swift.Set<Swift.String>
+    let emptied: Swift.Bool
+    let bytes: [Swift.UInt8]
     var names: [Swift.String] = []
     var ranges: [Swift.Range<Swift.Int>] = []
 
-    init(keys: Swift.Set<Swift.String>, viewMode: SyntaxTreeViewMode) {
+    init(keys: Swift.Set<Swift.String>, emptied: Swift.Bool, bytes: [Swift.UInt8], viewMode: SyntaxTreeViewMode) {
         self.keys = keys
+        self.emptied = emptied
+        self.bytes = bytes
         super.init(viewMode: viewMode)
     }
 
-    func enter(_ name: Swift.String, clause: InheritanceClauseSyntax?) {
+    @discardableResult
+    func enter(_ name: Swift.String, clause: InheritanceClauseSyntax?) -> [Swift.Range<Swift.Int>] {
         names.append(name)
-        if let clause, keys.contains(Rule.Conformance.key(names.joined(separator: "."))) {
-            ranges += Rule.Conformance.ranges(removingSendableFrom: clause)
-        }
+        guard let clause, keys.contains(Rule.Conformance.key(names.joined(separator: "."))) else { return [] }
+        return Rule.Conformance.ranges(removingSendableFrom: clause)
     }
 
     override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        enter(node.name.text, clause: node.inheritanceClause)
+        ranges += enter(node.name.text, clause: node.inheritanceClause)
         return .visitChildren
     }
     override func visitPost(_ node: StructDeclSyntax) { names.removeLast() }
 
     override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        enter(node.name.text, clause: node.inheritanceClause)
+        ranges += enter(node.name.text, clause: node.inheritanceClause)
         return .visitChildren
     }
     override func visitPost(_ node: EnumDeclSyntax) { names.removeLast() }
 
     override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        enter(node.extendedType.trimmedDescription, clause: node.genericWhereClause == nil ? node.inheritanceClause : nil)
+        let clause = node.genericWhereClause == nil ? node.inheritanceClause : nil
+        let found = enter(node.extendedType.trimmedDescription, clause: clause)
+        let whole = clause.map { [$0.position.utf8Offset..<$0.endPositionBeforeTrailingTrivia.utf8Offset] }
+        if emptied, !found.isEmpty, found == whole, node.memberBlock.members.isEmpty, node.attributes.isEmpty, node.modifiers.isEmpty,
+            let lines = Rule.Conformance.lines(
+                holding: node.positionAfterSkippingLeadingTrivia.utf8Offset..<node.endPositionBeforeTrailingTrivia.utf8Offset,
+                in: bytes
+            )
+        {
+            ranges.append(lines)
+            return .skipChildren
+        }
+        ranges += found
         return .visitChildren
     }
     override func visitPost(_ node: ExtensionDeclSyntax) { names.removeLast() }

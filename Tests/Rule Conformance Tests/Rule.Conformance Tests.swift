@@ -213,3 +213,74 @@ struct `Rule.Conformance Tests` {
         )
     }
 }
+
+extension `Rule.Conformance Tests` {
+    static let written = """
+        public struct Plain {
+            public var x: Int
+        }
+
+        public struct Boxed: Equatable, Sendable {}
+
+        extension Plain: Sendable {}
+
+        public enum Mode: Hashable {
+            case on
+        }
+
+        """
+
+    static func change(_ name: String, _ conformance: Rule.Conformance.Name, removal: Bool) throws -> Rule.Conformance.Change {
+        let reading = Rule.Conformance.reading(Self.written, file: "Sources/Kit/Kit.swift")
+        let subject = try #require(reading.resolved.first { $0.name == name })
+        return removal
+            ? .removal(.init(subject: subject, conformance: conformance, type: "Kit::\(name)"))
+            : .addition(.init(subject: subject, conformance: conformance, parameters: []))
+    }
+
+    @Test
+    func `a removed Sendable leaves the declaration and takes an extension that names only it`() throws {
+        let changes = [try Self.change("Plain", .sendable, removal: true), try Self.change("Boxed", .sendable, removal: true)]
+        let text = Rule.Conformance.Change.text(Self.written, file: "Sources/Kit/Kit.swift", applying: changes)
+        #expect(
+            text == """
+                public struct Plain {
+                    public var x: Int
+                }
+
+                public struct Boxed: Equatable {}
+
+                public enum Mode: Hashable {
+                    case on
+                }
+
+                """
+        )
+    }
+
+    @Test
+    func `an added conformance is appended to the file of its type's declaration only`() throws {
+        let change = try Self.change("Mode", .sendable, removal: false)
+        let text = Rule.Conformance.Change.text(Self.written, file: "Sources/Kit/Kit.swift", applying: [change])
+        #expect(text == Self.written + "\nextension Mode: Swift.Sendable {}\n")
+        #expect(Rule.Conformance.Change.text(Self.written, file: "Sources/Kit/Other.swift", applying: [change]) == Self.written)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a change that does not build is left out with its reason and the others are written`() async throws {
+        let failing = try Self.change("Plain", .hashable, removal: false)
+        let changes = [
+            try Self.change("Mode", .sendable, removal: false), failing,
+            try Self.change("Plain", .sendable, removal: true), try Self.change("Boxed", .hashable, removal: false),
+        ]
+        var tried: [[Rule.Conformance.Change]] = []
+        let settled = await Rule.Conformance.Change.settled(changes) { attempt async -> String? in
+            tried.append(attempt)
+            return attempt.contains(failing) ? "it does not build: Kit.swift:1: type 'Plain' does not conform to protocol 'Hashable'" : nil
+        }
+        #expect(settled.kept == [changes[0], changes[2], changes[3]])
+        #expect(settled.refused == [failing: "it does not build: Kit.swift:1: type 'Plain' does not conform to protocol 'Hashable'"])
+        #expect(tried.count == 5)
+        #expect(await Rule.Conformance.Change.settled(changes) { _ async -> String? in nil }.kept == changes)
+    }
+}

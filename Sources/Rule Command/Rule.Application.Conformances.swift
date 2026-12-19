@@ -12,10 +12,12 @@ extension Rule.Application {
     package struct Conformances: Sendable, Command::Command.`Protocol` {
         package var build: Swift.String
         package var json: Swift.Bool
+        package var write: Swift.Bool
 
-        package init(build: Swift.String = ".build", json: Swift.Bool = false) {
+        package init(build: Swift.String = ".build", json: Swift.Bool = false, write: Swift.Bool = false) {
             self.build = build
             self.json = json
+            self.write = write
         }
     }
 }
@@ -42,8 +44,16 @@ extension Rule.Application.Conformances {
                 state: green when there is no finding, red when there is one, empty when the libraries have no \
                 package struct or enum with a value. --json prints instead one JSON object per type and \
                 conformance (target, type, conformance, state declared, inferred, missing, absent or unknown, \
-                frozen, generic, finding, message) and last the package's state with its totals. The exit status \
-                is 0 when green or empty, 1 when red, and 2 when it could not run.
+                frozen, generic, finding, message) and last the package's state with its totals. --write writes each finding into this \
+                package: it takes each declared Sendable the compiler infers out of the declaration and its \
+                extensions, and appends each missing conformance that built in the copy to the file of the type's \
+                declaration, as the copy did. A change is kept only when the package then builds and its tests pass \
+                (it builds, when it has no tests): all changes are tried at once, and when that fails, by halves down \
+                to each conformance, which is left out with the reason. When the package does not pass before the \
+                change, nothing is written. A conformance that could not be asked is left alone. It prints each \
+                change, written or not written with its reason; --json gives each finding's line a field written, \
+                and unwritten with the reason. The exit status is 0 when green or empty, 1 when red, and 2 when it \
+                could not run; with --write, red means a finding was not written.
                 """
         )
     }
@@ -60,6 +70,11 @@ extension Rule.Application.Conformances {
                 \.json,
                 name: .long(.literal("json")),
                 help: .init(abstract: "Print one JSON object per type and conformance, and for the package.")
+            )
+            Command::Command.Flag(
+                \.write,
+                name: .long(.literal("write")),
+                help: .init(abstract: "Write each finding into the package where it then builds and its tests pass.")
             )
         }
     }
@@ -128,6 +143,7 @@ extension Rule.Application.Conformances {
         let missing = questions.filter { answers[$0] == .missing }
         var possible: Swift.Set<Rule::Rule.Conformance.Question> = []
         var impossible: [Rule::Rule.Conformance.Question: Swift.String] = [:]
+        var added: [Rule::Rule.Conformance.Question: Rule::Rule.Conformance.Addition] = [:]
         if !missing.isEmpty {
             let copy = "\(scratch)/added/\(package)"
             try await Self.copy(root, to: copy, build: build)
@@ -139,6 +155,7 @@ extension Rule.Application.Conformances {
             let failed = try await Self.add(additions.map(\.1), copy: copy)
             for (question, addition) in additions {
                 if let message = failed[addition] { impossible[question] = message } else { possible.insert(question) }
+                added[question] = addition
             }
         }
 
@@ -155,6 +172,27 @@ extension Rule.Application.Conformances {
                 modules: modules,
                 probe: "\(scratch)/probe-removed"
             )
+        }
+
+        var unwritten: [Rule::Rule.Conformance.Question: Swift.String] = [:]
+        if write {
+            let changes =
+                questions.filter(inferred.contains).map(Rule::Rule.Conformance.Change.removal)
+                + questions.filter(possible.contains).compactMap { added[$0].map(Rule::Rule.Conformance.Change.addition) }
+            if !changes.isEmpty {
+                let refused = try await Self.written(changes, root: root, files: targets.flatMap(\.files))
+                var asked: [Rule::Rule.Conformance.Subject: [Rule::Rule.Conformance.Name: Rule::Rule.Conformance.Question]] = [:]
+                for question in questions { asked[question.subject, default: [:]][question.conformance] = question }
+                for change in changes {
+                    guard let question = asked[change.subject]?[change.conformance] else { continue }
+                    if let why = refused[change] { unwritten[question] = why }
+                    if !json {
+                        let state = refused[change] == nil ? "written" : "not written"
+                        let why = refused[change].map { "\t\($0)" } ?? ""
+                        print("\(state)\t\(change.spelled)\t\(change.subject.name)\t\(change.conformance.spelled)\(why)")
+                    }
+                }
+            }
         }
 
         var findings = 0
@@ -192,6 +230,10 @@ extension Rule.Application.Conformances {
                         ("frozen", .bool(question.subject.frozen)), ("generic", .bool(question.subject.parameters != [])),
                     ]
                     if let finding { fields.append(("finding", .string(finding))) }
+                    if write, finding != nil {
+                        fields.append(("written", .bool(unwritten[question] == nil)))
+                        if let why = unwritten[question] { fields.append(("unwritten", .string(why))) }
+                    }
                     if let message { fields.append(("message", .string(message))) }
                     print(JSON.object(fields).serialize())
                 } else if let finding {
@@ -221,19 +263,21 @@ extension Rule.Application.Conformances {
             }
         }
         let types = Swift.Set(questions.map(\.subject.name)).count + unasked.count
-        let state = findings > 0 ? "red" : "green"
+        let left = write ? unwritten.count : findings
+        let state = left > 0 ? "red" : "green"
         let missed = possible.count
         let redundant = inferred.count
         if json {
-            print(
-                JSON.object([
-                    ("package", .string(package)), ("state", .string(state)), ("types", .number(types)),
-                    ("possible and missing", .number(missed)), ("declared and inferred", .number(redundant)),
-                    ("unknown", .number(unknown)), ("absent", .number(absent)),
-                ]).serialize()
-            )
+            var fields: [(Swift.String, JSON)] = [
+                ("package", .string(package)), ("state", .string(state)), ("types", .number(types)),
+                ("possible and missing", .number(missed)), ("declared and inferred", .number(redundant)),
+                ("unknown", .number(unknown)), ("absent", .number(absent)),
+            ]
+            if write { fields += [("written", .number(findings - unwritten.count)), ("unwritten", .number(unwritten.count))] }
+            print(JSON.object(fields).serialize())
         } else {
-            print("\(state): \(types) types; \(missed) possible and missing, \(redundant) declared and inferred, \(unknown) not asked, \(absent) absent on this platform")
+            let written = write ? "; \(findings - unwritten.count) written, \(unwritten.count) not written" : ""
+            print("\(state): \(types) types; \(missed) possible and missing, \(redundant) declared and inferred, \(unknown) not asked, \(absent) absent on this platform\(written)")
         }
         return state == "red" ? 1 : 0
     }

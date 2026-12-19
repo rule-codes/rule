@@ -53,7 +53,7 @@ extension Rule.Application.Sweep.Harness.Run {
         let failed = await Rule.Application.Sweep.fetch(plan.members, heads: heads, into: fleet)
         for failure in failed { print("fetch failed: \(failure.name): \(failure.error)") }
         var uses: [Swift.String] = []
-        if command.tool != "fix" {
+        if !["fix", "conformances"].contains(command.tool) {
             uses = map == nil ? try await self.uses() : []
             if command.tool == "uses" {
                 let lines = uses.map { $0.hasPrefix("\(fleet)/") ? Swift.String($0.dropFirst(fleet.count + 1)) : $0 }
@@ -135,6 +135,18 @@ extension Rule.Application.Sweep.Harness.Run {
         switch command.tool {
         case "fix":
             _ = try await tool.run([rule, "codes", "lint", "--fix"], shown: "rule codes lint --fix", in: directory, log: "\(logs)/\(name).fix.txt")
+
+        case "conformances":
+            let scratch = "\(logs)/\(name).scratch"
+            let written = try await tool.run(
+                [rule, "codes", "conformances", "--write", "--build", scratch],
+                shown: "rule codes conformances --write",
+                in: directory,
+                log: "\(logs)/\(name).conformances.txt"
+            )
+            Rule.Application.Sweep.remove(scratch)
+            Rule.Application.Sweep.remove("\(root)/.build")
+            print("\(name): \(Self.last(written.text))")
 
         case "rename":
             let renamed = try await tool.run(

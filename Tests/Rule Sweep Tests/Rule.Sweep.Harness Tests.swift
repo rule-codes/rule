@@ -60,6 +60,7 @@ import Testing
         let same = Self.verdict(before: before, after: try Self.lint(forwarders: 3))
         #expect(same.reason == "the count did not fall")
         #expect(Self.verdict(tool: "rename", before: before, after: try Self.lint(forwarders: 3)).verdict == "kept")
+        #expect(Self.verdict(tool: "conformances", before: before, after: try Self.lint(forwarders: 3)).verdict == "kept")
         let line = same.line(name: "a", sha: "0a", tool: "fix", part: "p", before: before, after: before, state: "green", interface: "")
         #expect(Int(line["after"]) == 3)
     }

@@ -55,12 +55,14 @@ extension Rule.Application.Sweep.Harness {
                 --map, the exact renames of the map (as rule codes rename --map reads it) without a build of the uses; retire \
                 deletes with rule codes retire each forwarder no use still names. With the uses of a uses run of the \
                 whole fleet in <work>/uses/*.txt, retire may delete in any repository; without them, only in one that \
-                no other repository uses. Each repository is linted before and after its change; a change outside \
+                no other repository uses; conformances writes the findings of rule codes conformances with its \
+                --write. Each repository is linted before and after its change; a change outside \
                 Tests is compared with the head's public interface by SwiftPM's API digester (not for retire). The \
                 part is then built and tested as rule codes sweep part does; a changed repository whose only errors \
                 are unused public imports gets them lowered to plain imports, and the part is built once more. A \
                 change is kept when every lint was measured, the interface is the same, the part built and tested it, \
-                no rule's count rose and the count of errors and warnings fell (rename need not lower it). It writes \
+                no rule's count rose and the count of errors and warnings fell (rename and conformances need not \
+                lower it). It writes \
                 one line for each repository to <work>/harness-<part>.jsonl and each kept change as \
                 <work>/patches/<repository>.patch, with the logs in <work>/harnesslogs. The exit status is 0 when the \
                 lines are written, 2 when the work directory could not be read.
@@ -70,7 +72,12 @@ extension Rule.Application.Sweep.Harness {
 
     package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
-            Command::Command.Option(\.tool, name: .long(.literal("tool")), placeholder: "fix|uses|rename|retire", help: .init(abstract: "The tool that changes each repository (default: fix)."))
+            Command::Command.Option(
+                \.tool,
+                name: .long(.literal("tool")),
+                placeholder: "fix|uses|rename|retire|conformances",
+                help: .init(abstract: "The tool that changes each repository (default: fix).")
+            )
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.rule, name: .long(.literal("rule")), placeholder: "file", help: .init(abstract: "The rule program the tools run as (default: this program)."))
             Command::Command.Option(\.platform, name: .long(.literal("platform")), placeholder: "name", help: .init(abstract: "The platform the part builds for (default: linux, macos or windows)."))
@@ -100,8 +107,8 @@ extension Rule.Application.Sweep.Harness {
 
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
-            guard ["fix", "uses", "rename", "retire"].contains(tool) else {
-                throw .configuration("--tool is fix, uses, rename or retire, not \(tool)")
+            guard ["fix", "uses", "rename", "retire", "conformances"].contains(tool) else {
+                throw .configuration("--tool is fix, uses, rename, retire or conformances, not \(tool)")
             }
             guard map.isEmpty || tool == "rename" else {
                 throw .configuration("--map is for the tool rename, not \(tool)")

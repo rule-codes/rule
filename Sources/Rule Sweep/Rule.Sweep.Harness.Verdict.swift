@@ -34,7 +34,7 @@ extension Rule.Sweep.Harness {
                     ("discarded", "\(state): \(detail.prefix(300))")
                 } else if !rose.isEmpty {
                     ("discarded", "a rule rose: \(rose.joined(separator: ", "))")
-                } else if after.total >= before.total && tool != "rename" {
+                } else if after.total >= before.total && !["rename", "conformances"].contains(tool) {
                     ("discarded", "the count did not fall")
                 } else {
                     (
