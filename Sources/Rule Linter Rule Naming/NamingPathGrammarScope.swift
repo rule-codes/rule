@@ -132,7 +132,7 @@ private func namingPathGrammarRepair(
     let target = directory + declared + suffix + ".swift"
     let folded = target.lowercased()
     let module = folded.split(separator: "/")
-    for other in source.index.imports.keys where other != path {
+    for other in source.index.imports.keys.map(\.underlying) where other != path {
         let candidate = other.lowercased()
         if candidate == folded { return .unchanged }
         let components = candidate.split(separator: "/")

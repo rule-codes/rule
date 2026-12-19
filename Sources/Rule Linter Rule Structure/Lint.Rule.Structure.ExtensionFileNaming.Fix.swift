@@ -54,7 +54,7 @@ internal func structureSiblingFile(
     let module = own.split(separator: "/").prefix(2)
     guard module.count == 2 else { return nil }
     let filename = basename + ".swift"
-    let homes = source.index.imports.keys.filter { other in
+    let homes = source.index.imports.keys.map(\.underlying).filter { other in
         guard other != own else { return false }
         let parts = other.split(separator: "/")
         return parts.prefix(2).elementsEqual(module) && parts.last.map(Swift::String.init) == filename

@@ -115,7 +115,7 @@ internal struct `Manifest Trait Consistency` {
             let relative = (target.path ?? "\(target.defaultRoot)/\(target.name)")
                 .split(separator: "/").filter { $0 != "." }.joined(separator: "/")
             let root = directory.isEmpty ? relative : directory + "/" + relative
-            let imports = index.imports(under: root)
+            let imports = index.imports(under: .init(_unchecked: root))
             for dependency in target.dependencies where !localTargets.contains(dependency.name) {
                 let module = Swift::String(dependency.name.map { $0 == " " || $0 == "-" ? "_" : $0 })
                 let uses = imports.filter { $0.import.module == module }
@@ -131,7 +131,7 @@ internal struct `Manifest Trait Consistency` {
                             position: dependency.position,
                             message: "[trait consistency] [PACKAGE-TRAIT-GATED-IMPORT]: `\(dependency.name)` is "
                                 + "conditioned on traits \(Self.list(conditioned)) in target `\(target.name)`, but "
-                                + "`\(use.path):\(use.import.line)` imports `\(module)` outside a guard that implies "
+                                + "`\(use.path.underlying):\(use.import.line)` imports `\(module)` outside a guard that implies "
                                 + "one of them; with those traits off the import has no module to find."
                         )
                     )

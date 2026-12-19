@@ -648,7 +648,7 @@ internal func structureEmptySourceFileDeletable(_ source: borrowing Lint.Source.
     guard parts.count > 2, let filename = parts.last else { return false }
     let target = parts.prefix(2)
     let siblings = source.index.imports.keys.contains { other in
-        other != own && other.split(separator: "/").prefix(2).elementsEqual(target)
+        other.underlying != own && other.underlying.split(separator: "/").prefix(2).elementsEqual(target)
     }
     guard siblings else { return false }
     let absolute = source.file.name.path

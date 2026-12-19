@@ -28,8 +28,8 @@ extension Lint.Seam {
         }
         let root = Swift::String(source.file.name.path.dropLast(Manifest.name.count))
         var findings: [Diagnostic.Record] = []
-        for key in source.index.imports.keys.sorted() where key.hasPrefix(prefix) {
-            let path = Swift::String(key.dropFirst(prefix.count))
+        for key in source.index.imports.keys.sorted() where key.underlying.hasPrefix(prefix) {
+            let path = Swift::String(key.underlying.dropFirst(prefix.count))
             let isHost = path.hasPrefix("Hosts/")
             let target = Manifest.target(of: path, in: manifest)
             guard isHost || target != nil else { continue }

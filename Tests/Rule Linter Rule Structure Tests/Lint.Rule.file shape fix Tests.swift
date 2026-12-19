@@ -27,7 +27,7 @@ extension `Lint.Rule Tests`.`file shape fix Tests` {
             source: source,
             path: Lint.Source.Path(file),
             expectation: .clean,
-            files: files
+            files: Dictionary(uniqueKeysWithValues: files.map { (Lint.Source.Path($0.key), $0.value) })
         )
         let index = control.index(tree: Parser.parse(source: source)) { Parser.parse(source: $0) }
         let parsed = Lint.Source.parsed(

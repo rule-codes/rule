@@ -20,7 +20,7 @@ extension `Lint.Rule.Seam Tests` {
     ) -> Lint.Rule.Observation {
         var index = Lint.Source.Index.collect(from: Parser.parse(source: manifest), path: "Package.swift")
         for (path, source) in files {
-            index.merge(.collect(from: Parser.parse(source: source), path: path))
+            index.merge(.collect(from: Parser.parse(source: source), path: Lint.Source.Path(path)))
         }
         return rule.observe(Lint.Source.parsed(from: manifest, file: "Package.swift", index: index), .warning)
     }
@@ -214,7 +214,7 @@ extension `Lint.Rule.Seam Tests`.Unit {
         file: Swift::String = "Sources/Dossier Store/File.swift",
         contract: Swift::Bool = true
     ) -> [Diagnostic.Record] {
-        var index = Lint.Source.Index.collect(from: Parser.parse(source: source), path: file)
+        var index = Lint.Source.Index.collect(from: Parser.parse(source: source), path: Lint.Source.Path(file))
         if contract { index.merge(.collect(from: Parser.parse(source: Self.contract), path: "Sources/Dossier/Desk.swift")) }
         return Lint.Rule.`store connection seam`.observe(Lint.Source.parsed(from: source, file: file, index: index), .warning).findings
     }

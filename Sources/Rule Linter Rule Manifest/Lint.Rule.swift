@@ -1780,7 +1780,7 @@ internal func packageTargetImportEdgeIndexFindings(
                 allowed.insert(packageTargetImportEdgeNormalize(name))
             }
         }
-        for path in source.index.imports.keys.sorted() where path.hasPrefix(base) {
+        for path in source.index.imports.keys.sorted() where path.underlying.hasPrefix(base) {
             for site in source.index.imports[path] ?? [] {
                 let module = site.module
                 guard !allowed.contains(module), !packageTargetImportEdgeToolchainModules.contains(module),
@@ -1798,7 +1798,7 @@ internal func packageTargetImportEdgeIndexFindings(
                         severity: severity,
                         identifier: "target import edge",
                         message: packageTargetImportEdgeMessage(
-                            relative: path,
+                            relative: path.underlying,
                             line: Swift::Int(site.line.underlying),
                             target: target.name,
                             module: module

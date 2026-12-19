@@ -35,7 +35,7 @@ extension Rule.Catalog.Example {
         }
         facts += control.documents.sorted().map { "the document \($0)" }
         facts += control.packages.sorted().map { "the nested package \($0)" }
-        self.init(path: control.path, source: control.source, files: control.files, facts: facts)
+        self.init(path: control.path, source: control.source, files: Dictionary(uniqueKeysWithValues: control.files.map { ($0.key.underlying, $0.value) }), facts: facts)
     }
 
     package var kind: Rule.Source.Kind { Rule.Catalog.kind(of: path) }

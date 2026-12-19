@@ -24,7 +24,7 @@ private func allocationIsMacroTarget(_ target: Swift::String, source: borrowing 
     finder.walk(source.tree)
     if finder.found { return true }
     let folder = "Sources/\(target)/"
-    for (path, imports) in source.index.imports where path.hasPrefix(folder) || path.contains("/\(folder)") {
+    for (path, imports) in source.index.imports where path.underlying.hasPrefix(folder) || path.underlying.contains("/\(folder)") {
         if imports.contains(where: { allocationMacroModules.contains($0.module) }) { return true }
     }
     return false

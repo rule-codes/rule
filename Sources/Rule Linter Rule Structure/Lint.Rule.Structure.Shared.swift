@@ -168,7 +168,7 @@ internal func structurePathIsFree(
 ) -> Swift::Bool {
     let folded = target.lowercased()
     let parts = folded.split(separator: "/")
-    for other in index.imports.keys where other != own {
+    for other in index.imports.keys.map(\.underlying) where other != own {
         let candidate = other.lowercased()
         if candidate == folded { return false }
         let components = candidate.split(separator: "/")
