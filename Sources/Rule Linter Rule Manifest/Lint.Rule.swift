@@ -517,6 +517,19 @@ extension Lint.Rule {
                     manifestTargetSourceGate(target, in: sources, declared: Swift::Set(graph.traits))
                 }
             }
+        },
+        repair: { source in
+            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description)
+            else { return .unchanged }
+            let sources = ManifestPackageSources.of(source)
+            let graph = Manifest.Graph(tree: source.tree)
+            guard graph.unhandledSourceShape == nil else { return .unchanged }
+            let repairs = manifestTraitConditionalProductDependencyRepairs(graph) { target in
+                manifestTargetSourceGate(target, in: sources, declared: Swift::Set(graph.traits))
+            }
+            guard let contents = manifestTraitConditionalProductDependencyFixed(source.tree, repairs: repairs)
+            else { return .unchanged }
+            return .edits([.rewrite(path: source.path, contents: contents)])
         }
     )
 }
