@@ -1,0 +1,50 @@
+import Foundation
+import Git
+import Rule
+import Rule_Repository_Policy
+import Testing
+
+@testable import Rule_CI_Canon
+
+extension Rule.CI.Canon.Gitignore {
+    @Suite
+    struct `Admission Tests` {
+        static let paths = [
+            "Sources/A/A.swift", "Sources/A/Resources/data.json", "Sources/A/Doc.docc/A.md",
+            "Sources/A Shims/shim.c", "Sources/A Shims/include/shim.h", "Sources/A/shim.c",
+            "Tests/A Tests/A.swift", "Tests/A Tests/script.py",
+            "Scripts/run.sh", ".swiftlint.yml", ".swift-format",
+            ".editorconfig", ".env.example", "canon/a.txt", "Makefile",
+            "README.md", "LICENSE.md", "Package.swift", ".spi.yml", ".github/FUNDING.yml",
+            ".github/workflows/ci.yml", ".github/dependabot.yml",
+        ]
+
+        @Test(.timeLimit(.minutes(1)), arguments: [Class.package, .generator])
+        func `a canon tracks what FILE-KIND-001 admits and no other kind`(_ kind: Class) throws {
+            let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            let text = try String(contentsOf: root.appendingPathComponent(kind.canonPath.description), encoding: .utf8)
+            let rendered = try Rule.CI.Canon.Gitignore.Render(canon: .init(text))(over: nil)
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            try rendered.write(to: directory.appendingPathComponent(".gitignore"), atomically: true, encoding: .utf8)
+            try Self.git(["init", "-q"], in: directory)
+            for path in Self.paths {
+                let ignored = try Self.git(["check-ignore", "-q", "--no-index", path], in: directory) == 0
+                let admitted = Rule.Repository.Policy.Tracked.findings(in: [Git.Path(stringLiteral: path)], class: "atom").isEmpty
+                #expect(ignored != admitted, "\(path): ignored \(ignored), admitted \(admitted)")
+            }
+        }
+
+        @discardableResult
+        static func git(_ arguments: [String], in directory: URL) throws -> Int32 {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = ["git"] + arguments
+            process.currentDirectoryURL = directory
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus
+        }
+    }
+}

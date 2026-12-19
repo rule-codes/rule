@@ -120,18 +120,16 @@ extension Rule.CI.Canon.Gitignore {
             }
         }
 
-        @Test func `the policy vocabulary is closed at six capabilities`() {
+        @Test func `the policy vocabulary is closed at three capabilities`() {
             typealias Capability = Rule.CI.Canon.Gitignore.Capability
             #expect(
                 Capability.allCases.map(\.rawValue) == [
-                    "benchmark baseline", "snapshot baseline", "environment example",
-                    "repository policy corpus", "fixture provenance manifest", "editor configuration",
+                    "benchmark baseline", "snapshot baseline", "fixture provenance manifest",
                 ]
             )
             #expect(
                 Capability.allCases.map(\.admission) == [
-                    "!**/.benchmarks/", "!**/.snapshots/", "!/.env.example", "!/canon/",
-                    "!**/Fixtures/MANIFEST.md", "!/.editorconfig",
+                    "!**/.benchmarks/", "!**/.snapshots/", "!**/Fixtures/MANIFEST.md",
                 ]
             )
         }

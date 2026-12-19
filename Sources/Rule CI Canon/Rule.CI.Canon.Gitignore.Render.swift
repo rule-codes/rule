@@ -34,7 +34,7 @@ extension Rule.CI.Canon.Gitignore.Render.Error {
             "canon has no \(Rule.CI.Canon.Gitignore.terminator) marker"
 
         case .capabilityBlockAbsent:
-            "canon has no closed six-capability admission block"
+            "canon has no closed capability admission block"
         }
     }
 }

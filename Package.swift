@@ -342,7 +342,7 @@ let package = Package(
         ),
         .testTarget(
             name: "Rule CI Canon Tests",
-            dependencies: [.target(name: "Rule"), .target(name: "Rule CI Canon"), .product(name: "Git", package: "git")]
+            dependencies: [.target(name: "Rule"), .target(name: "Rule CI Canon"), .target(name: "Rule Repository Policy"), .product(name: "Git", package: "git")]
         ),
         .testTarget(
             name: "Rule CI Workflow Tests",

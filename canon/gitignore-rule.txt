@@ -97,10 +97,7 @@ Thumbs.db
 # Closed semantic capability admissions
 !**/.benchmarks/
 !**/.snapshots/
-!/.env.example
-!/canon/
 !**/Fixtures/MANIFEST.md
-!/.editorconfig
 
 # Repository-policy fixtures preserve hidden subject trees as corpus data.
 !/Tests/**/Fixtures/**/.*/

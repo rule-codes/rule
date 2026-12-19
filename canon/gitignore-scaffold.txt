@@ -39,9 +39,6 @@ Thumbs.db
 # Closed semantic capability admissions
 !**/.benchmarks/
 !**/.snapshots/
-!/.env.example
-!/canon/
 !**/Fixtures/MANIFEST.md
-!/.editorconfig
 
 # ========== END CANONICAL ==========

@@ -14,29 +14,17 @@ Thumbs.db
 /*
 !/Sources/
 !/Tests/
-!/Benchmarks/
-!/Experiments/
-!/Research/
-!/Skills/
-!/Scripts/
 !/.github/
 !/Package.swift
 !/Package.resolved
 !/Hosts/
 !/*.xcodeproj/
 !/Package@swift-*.swift
-!/Lint.swift
-!/Lint/
 !/LICENSE
 !/LICENSE.md
 !/README.md
 !/.gitignore
 !/.spi.yml
-!/.swift-format
-!/.swift-format-ignore
-!/.swiftformat
-!/.swiftlint.yml
-!/.swiftlint/
 
 # A product ships something built (product class only): its release
 # script, its deployment surface, and its leaves. A leaf is a nested
@@ -54,6 +42,23 @@ Thumbs.db
 !/*-film/
 !/*-cli/
 
+# Sources and Tests hold Swift, and the data that Swift reads: fixtures,
+# snapshots and the Migrations.lock. C, headers and module maps only in a
+# target named ... Shims. A directory is always kept, so a file is the unit.
+/Sources/**/*
+!/Sources/**/
+!/Sources/**/*.swift
+!/Sources/* Shims/**/*.c
+!/Sources/* Shims/**/*.h
+!/Sources/* Shims/**/*.modulemap
+!/Sources/**/*.docc/**
+/Tests/**/*
+!/Tests/**/
+!/Tests/**/*.swift
+!/Tests/**/[Ff]ixtures/**
+!/Tests/**/__Snapshots__/**
+!/Tests/**/Migrations.lock
+
 # Prose: one README.md per package, LICENSE.md, DocC catalogs and test
 # fixtures, and no other Markdown (the organization page's Prose rule).
 *.md
@@ -61,13 +66,6 @@ Thumbs.db
 !LICENSE.md
 !**/*.docc/**/*.md
 !**/[Tt]ests/**/[Ff]ixtures/**/*.md
-
-# Research working-artifact prevention: underscore-prefixed and prompt dirs
-# are non-canonical and must not ship. _archived/ is the one allowed
-# exception (holds SUPERSEDED research per [META-005]).
-/Research/_*/
-!/Research/_archived/
-/Research/prompts/
 
 *.pdf
 
@@ -96,9 +94,6 @@ Thumbs.db
 # Closed semantic capability admissions
 !**/.benchmarks/
 !**/.snapshots/
-!/.env.example
-!/canon/
 !**/Fixtures/MANIFEST.md
-!/.editorconfig
 
 # ========== END CANONICAL ==========
