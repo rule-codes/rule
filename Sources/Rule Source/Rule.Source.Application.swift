@@ -167,6 +167,11 @@ extension Rule.Source.Application {
         for (path, replacement) in proposed where originals[path] == replacement {
             proposed[path] = nil
         }
+        for (path, replacement) in proposed
+        where !Self.parses(replacement) && (originals[path].map(Self.parses) ?? true) {
+            proposed[path] = nil
+            declined[path.description] = Self.unparsed(rule: "swift-format", file: path.description)
+        }
         guard !proposed.isEmpty else {
             return .init(rewritten: [], declined: declined.map { .init(file: $0.key, reason: $0.value) })
         }

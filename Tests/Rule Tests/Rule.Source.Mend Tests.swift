@@ -216,6 +216,18 @@ private struct Mended {
                     .init(file: located, rule: first, proposal: .edits([.rewrite(path: .init(path), contents: fixed)]))
                 )
             }
+            if lines.contains("BREAK") {
+                findings.append(finding(first, file))
+                repairs.append(
+                    .init(
+                        file: located,
+                        rule: first,
+                        proposal: .edits([
+                            .rewrite(path: .init(path), contents: "func f(_ y: Int?) {\n    guard let x = y { return }\n}\n")
+                        ])
+                    )
+                )
+            }
             let folder = path.split(separator: "/").dropLast().joined(separator: "/")
             if lines.contains("TWO") {
                 findings.append(finding(second, file))
@@ -372,6 +384,23 @@ func `mend takes back a repair that puts another rule's finding in the place of 
     #expect(repaired.declined.map(\.file) == ["Sources/T.swift"])
     #expect(repaired.declined.first?.reason.contains("a finding of another rule") == true)
     #expect(package.text("Sources/T.swift") == "TRADE\n")
+    package.remove()
+}
+
+@Test(.timeLimit(.minutes(1)))
+func `mend takes back a repair that leaves a guard without its else, and names the rule and the file`() async throws {
+    let package = try Mended(files: [
+        "Sources/G.swift": "BREAK\n",
+        "Sources/A.swift": "let a = \"BAD\"\n",
+    ])
+
+    let repaired = try await package.mend()
+
+    #expect(repaired.rewritten == ["Sources/A.swift"])
+    #expect(repaired.declined.map(\.file) == ["Sources/G.swift"])
+    #expect(repaired.declined.first?.reason.contains("'\(Rule.Source.Bundle.rule.rules[0].token)'") == true)
+    #expect(repaired.declined.first?.reason.contains("Sources/G.swift") == true)
+    #expect(package.text("Sources/G.swift") == "BREAK\n")
     package.remove()
 }
 

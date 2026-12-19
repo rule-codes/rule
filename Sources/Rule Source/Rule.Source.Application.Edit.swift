@@ -11,6 +11,8 @@ import Source_Linter
 package import Source_Measurement
 internal import Source_Profile
 import Source_Repair
+import SwiftParser
+import SwiftSyntax
 import Thread
 
 extension Rule.Source.Application {
@@ -231,6 +233,14 @@ extension Rule.Source.Application {
 
                 case .success(let staged): changes = staged
                 }
+                if let broken = changes.keys.sorted().first(where: { path in
+                    guard let replacement = changes[path].flatMap({ $0 }) else { return false }
+                    return !Self.parses(replacement) && (state[path].map(Self.parses) ?? true)
+                }) {
+                    refused.insert(identity)
+                    declined[file] = Self.unparsed(rule: evidence.rule.token, file: broken)
+                    continue
+                }
                 guard touched.isDisjoint(with: changes.keys) else { continue }
                 touched.formUnion(changes.keys)
                 var snapshot: [Swift.String: [Swift.UInt8]?] = [:]
@@ -288,6 +298,14 @@ extension Rule.Source.Application {
                         continue
                     }
                     let tokens = correcting[path] ?? []
+                    if !Self.parses(contents), state[path].map(Self.parses) ?? true {
+                        try Self.stage(state[path], at: path, in: staged)
+                        declined[path] = Self.unparsed(
+                            rule: tokens.isEmpty ? "swiftlint" : tokens.joined(separator: ", "),
+                            file: path
+                        )
+                        continue
+                    }
                     repairs.append(
                         .init(
                             rule: tokens.isEmpty ? "swiftlint" : tokens.joined(separator: ", "),
@@ -317,6 +335,10 @@ extension Rule.Source.Application {
                 let text = Swift.String(decoding: contents, as: Swift.UTF8.self)
                 let mended = Swift.Array(Self.withoutSuperfluousDisables(text, disables).utf8)
                 guard mended != contents else { continue }
+                guard Self.parses(mended) || !Self.parses(contents) else {
+                    declined[path] = Self.unparsed(rule: "superfluous_disable_command", file: path)
+                    continue
+                }
                 repairs.append(
                     .init(
                         rule: "superfluous_disable_command",
@@ -426,6 +448,14 @@ extension Rule.Source.Application {
             text += path + "\u{0}" + digest(state[path] ?? []) + "\n"
         }
         return digest(Swift.Array(text.utf8))
+    }
+
+    static func parses(_ contents: [Swift.UInt8]) -> Swift.Bool {
+        !SwiftParser.Parser.parse(source: Swift.String(decoding: contents, as: Swift.UTF8.self)).hasError
+    }
+
+    static func unparsed(rule: Swift.String, file: Swift.String) -> Swift.String {
+        "the repair of '\(rule)' left \(file) with Swift that does not parse and was taken back"
     }
 
     private static func stage(
