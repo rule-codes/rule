@@ -19,6 +19,8 @@ extension Rule.Application.Allocations {
         var declarations: [Rule::Rule.Counted.Declaration] = []
         var decided: [Swift.String: Swift.Bool] = [:]
         var entries: [Swift.String: Swift.String] = [:]
+        var types = Rule::Rule.Counted.Types()
+        var recorded: Swift.Set<Swift.String> = []
     }
 }
 
@@ -44,6 +46,18 @@ extension Rule.Application.Allocations.Counting {
         self.declarations = declarations
         self.entries = entries
         self.byHand = Swift.Array(Swift.Set(byHand.map(\.declaration))).sorted()
+        self.types = types
+        self.recorded = recorded
+    }
+
+    mutating func replan(knowing more: Rule::Rule.Counted.Types) {
+        var types = self.types
+        types.merge(more)
+        var again = Self(library: library, declarations: declarations, types: types, written: written, recorded: recorded)
+        again.imports = imports
+        again.guarded = guarded
+        again.modules = modules
+        self = again
     }
 
     mutating func take(counted: [Swift.String: Swift.Int], expected: [Swift.String: Swift.Int]) {
@@ -63,7 +77,7 @@ extension Rule.Application.Allocations.Counting {
     }
 
     var suite: Rule::Rule.Counted.Suite {
-        .init(module: module, imports: imports, guarded: guarded, plan: plan)
+        .init(module: module, imports: imports, guarded: guarded + plan.imports, plan: plan)
     }
 
     var conditions: [Swift.String] { Swift.Set(declarations.compactMap(\.condition)).sorted() }

@@ -6,17 +6,26 @@ extension Rule.Counted {
         package var protocols: [Swift.String: [Swift.String]]
         package var conformances: [Conformance]
         package var aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)]
+        package var declarations: [Declaration]
+        package var modules: [Swift.String: Swift.String]
+        package var values: [Swift.String: Swift.String]
 
         package init(
             shapes: [Swift.String: Shape] = [:],
             protocols: [Swift.String: [Swift.String]] = [:],
             conformances: [Conformance] = [],
-            aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)] = [:]
+            aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)] = [:],
+            declarations: [Declaration] = [],
+            modules: [Swift.String: Swift.String] = [:],
+            values: [Swift.String: Swift.String] = [:]
         ) {
             self.shapes = shapes
             self.protocols = protocols
             self.conformances = conformances
             self.aliases = aliases
+            self.declarations = declarations
+            self.modules = modules
+            self.values = values
         }
     }
 }
@@ -28,5 +37,15 @@ extension Rule.Counted.Types {
         protocols.merge(other.protocols) { first, _ in first }
         conformances += other.conformances
         aliases.merge(other.aliases) { first, _ in first }
+        declarations += other.declarations
+        modules.merge(other.modules) { first, _ in first }
+        values.merge(other.values) { first, _ in first }
+    }
+
+    package static func known(in text: Swift.String, module: Swift.String, traits: Swift.Set<Swift.String> = []) -> Self {
+        var types = Rule.Counted.types(in: text)
+        types.declarations = Rule.Counted.declarations(in: text, traits: traits)
+        for owner in Swift.Set(types.declarations.compactMap(\.owner)) { types.modules[Rule.Counted.plain(owner)] = module }
+        return types
     }
 }

@@ -335,7 +335,6 @@ private final class Reader: SyntaxVisitor {
         let (generics, own) = Self.generics(node.genericParameterClause)
         let isMutating = Self.has(node.modifiers, "mutating") || Self.has(node.modifiers, "consuming")
         var refusal = Self.genericRefusal(node.genericParameterClause)
-        if refusal == nil, node.signature.effectSpecifiers?.asyncSpecifier != nil { refusal = "async" }
         if refusal == nil { refusal = isolation(node.modifiers, isStatic: isStatic) }
         if refusal == nil, Self.has(node.modifiers, "consuming"), scopes.last?.isNoncopyable == true {
             refusal = "consumes a noncopyable value, which a count cannot call twice"
@@ -355,7 +354,8 @@ private final class Reader: SyntaxVisitor {
                 generics: generics,
                 requirements: requirements + own + Self.requirements(node.genericWhereClause),
                 refusal: refusal ?? Self.resultRefusal(result),
-                isMutating: isMutating
+                isMutating: isMutating,
+                isAsync: node.signature.effectSpecifiers?.asyncSpecifier != nil
             )
         )
         return .skipChildren
@@ -372,7 +372,6 @@ private final class Reader: SyntaxVisitor {
         guard functionDepth == 0, let owner, memberIsPublic(node.modifiers), !Self.hidden(node.attributes) else { return .skipChildren }
         let (generics, own) = Self.generics(node.genericParameterClause)
         var refusal = Self.genericRefusal(node.genericParameterClause)
-        if refusal == nil, node.signature.effectSpecifiers?.asyncSpecifier != nil { refusal = "async" }
         if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
         found.append(
             .init(
@@ -386,7 +385,8 @@ private final class Reader: SyntaxVisitor {
                 failable: node.optionalMark != nil,
                 generics: generics,
                 requirements: requirements + own + Self.requirements(node.genericWhereClause),
-                refusal: refusal
+                refusal: refusal,
+                isAsync: node.signature.effectSpecifiers?.asyncSpecifier != nil
             )
         )
         return .skipChildren
@@ -407,8 +407,8 @@ private final class Reader: SyntaxVisitor {
             let result = declared ?? inferred
             guard !Self.never(result) else { continue }
             var refusal = isolation(node.modifiers, isStatic: isStatic)
-            if refusal == nil, let accessors = binding.accessorBlock, Self.effectful(accessors) { refusal = "throws or is async" }
             if refusal == nil, result == nil { refusal = "its type is not written" }
+            let effects = binding.accessorBlock.map(Self.effects) ?? (throwing: false, async: false)
             found.append(
                 .init(
                     kind: isStatic ? .staticProperty : .instanceProperty,
@@ -417,8 +417,10 @@ private final class Reader: SyntaxVisitor {
                     parameters: [],
                     result: result,
                     stored: !computed,
+                    throwing: effects.throwing,
                     requirements: requirements,
-                    refusal: refusal ?? Self.resultRefusal(result)
+                    refusal: refusal ?? Self.resultRefusal(result),
+                    isAsync: effects.async
                 )
             )
         }
@@ -447,8 +449,8 @@ private final class Reader: SyntaxVisitor {
         let result = resolved(Self.cleaned(node.returnClause.type).trimmedDescription)
         guard !Self.never(result) else { return .skipChildren }
         var refusal = Self.genericRefusal(node.genericParameterClause) ?? isolation(node.modifiers, isStatic: isStatic)
-        if refusal == nil, let accessors = node.accessorBlock, Self.effectful(accessors) { refusal = "throws or is async" }
         if refusal == nil { refusal = Self.parameterRefusal(node.parameterClause) }
+        let effects = node.accessorBlock.map(Self.effects) ?? (throwing: false, async: false)
         let parameters = node.parameterClause.parameters.map { parameter in
             let label = parameter.secondName == nil || parameter.firstName.text == "_" ? nil : parameter.firstName.text
             return self.parameter(label: label, type: parameter.type, defaulted: parameter.defaultValue != nil)
@@ -460,9 +462,11 @@ private final class Reader: SyntaxVisitor {
                 name: "subscript",
                 parameters: parameters,
                 result: result,
+                throwing: effects.throwing,
                 generics: generics,
                 requirements: requirements + own + Self.requirements(node.genericWhereClause),
-                refusal: refusal ?? Self.resultRefusal(result)
+                refusal: refusal ?? Self.resultRefusal(result),
+                isAsync: effects.async
             )
         )
         return .skipChildren
@@ -593,9 +597,11 @@ private final class Reader: SyntaxVisitor {
         return nil
     }
 
-    static func effectful(_ block: AccessorBlockSyntax) -> Swift.Bool {
-        guard case .accessors(let accessors) = block.accessors else { return false }
-        return accessors.contains { $0.effectSpecifiers?.throwsClause != nil || $0.effectSpecifiers?.asyncSpecifier != nil }
+    static func effects(_ block: AccessorBlockSyntax) -> (throwing: Swift.Bool, async: Swift.Bool) {
+        guard case .accessors(let accessors) = block.accessors,
+            let getter = accessors.first(where: { $0.accessorSpecifier.text == "get" })
+        else { return (false, false) }
+        return (getter.effectSpecifiers?.throwsClause != nil, getter.effectSpecifiers?.asyncSpecifier != nil)
     }
 
     static func has(_ modifiers: DeclModifierListSyntax, _ name: Swift.String) -> Swift.Bool {

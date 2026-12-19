@@ -276,18 +276,33 @@ extension Rule.Application.Allocations {
         )
         guard let package = manifest.name else { throw .configuration("Package.swift names no package") }
         let traits = manifest.traits
+        var texts: [Swift.String: [Swift.String]] = [:]
+        for library in manifest.libraries where texts[library.target] == nil {
+            texts[library.target] = try Self.swiftFiles(under: inside(library.path.description)).map { file throws(Rule::Rule.Error) in
+                try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
+            }
+        }
+        var stated = Rule::Rule.Counted.Types()
+        let values = try Rule.Application.Compose.path(inside(Rule::Rule.Counted.values))
+        if File(values).stat.isFile {
+            stated.values = Rule::Rule.Counted.values(in: try Rule.Application.Rename.text(at: values))
+        }
         var countings: [Counting] = []
         for library in manifest.libraries {
             var declarations: [Rule::Rule.Counted.Declaration] = []
             var types = Rule::Rule.Counted.Types()
             var imports: Swift.Set<Swift.String> = []
             var guarded: Swift.Set<Swift.String> = []
-            for file in try Self.swiftFiles(under: inside(library.path.description)) {
-                let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
+            for text in texts[library.target] ?? [] {
                 declarations += Rule::Rule.Counted.declarations(in: text, traits: Swift.Set(traits))
                 types.merge(Rule::Rule.Counted.types(in: text))
                 imports.formUnion(Rule::Rule.Counted.imports(in: text))
                 guarded.formUnion(Rule::Rule.Counted.guarded(in: text))
+            }
+            types.merge(stated)
+            for (target, others) in texts.sorted(by: { $0.key < $1.key }) where target != library.target {
+                let module = Rule::Rule.Counted.Scratch.module(target)
+                for text in others { types.merge(.known(in: text, module: module, traits: Swift.Set(traits))) }
             }
             let written = try Self.swiftFiles(under: inside("Tests/Allocations/\(library.target)"))
             var recorded: Swift.Set<Swift.String> = []
@@ -318,6 +333,9 @@ extension Rule.Application.Allocations {
         }
         let scratch = "\(build)/allocations"
         let source = Source(package: package, traits: traits, support: manifest.support, checkout: checkout)
+        try Self.place(countings.filter(\.live), source: source, scratch: scratch)
+        _ = try await Rule.Application.Sweep.Lint.run(["swift", "package", "update", "--package-path", scratch])
+        try Self.learn(&countings, from: "\(scratch)/.build/checkouts", package: package)
         let settled = try await settle(&countings, source: source, scratch: scratch)
         let revision = try await Self.revision(of: source, scratch: scratch)
         var tally = Tally()
@@ -464,15 +482,10 @@ extension Rule.Application.Allocations {
         scratch: Swift.String
     ) async throws(Rule::Rule.Error) -> Settled {
         let package = source.package
-        var updated = false
         while true {
             let live = countings.filter(\.live)
             guard !live.isEmpty else { return .ran }
             try Self.place(live, source: source, scratch: scratch)
-            if !updated {
-                updated = true
-                _ = try await Rule.Application.Sweep.Lint.run(["swift", "package", "update", "--package-path", scratch])
-            }
             let build = try await Rule.Application.Sweep.Lint.run([
                 "swift", "build", "-c", "release", "--build-tests", "--package-path", scratch,
             ])
@@ -552,7 +565,10 @@ extension Rule.Application.Allocations {
             checkout: source.checkout,
             products: Rule::Rule.Counted.Scratch.products(
                 countings.map(\.library),
-                imported: Swift.Dictionary(countings.map { ($0.library.target, $0.modules) }, uniquingKeysWith: { $0.union($1) })
+                imported: Swift.Dictionary(
+                    countings.map { ($0.library.target, $0.modules.union($0.plan.imports)) },
+                    uniquingKeysWith: { $0.union($1) }
+                )
             )
         )
         Rule.Application.Sweep.remove("\(scratch)/Tests")
@@ -571,6 +587,44 @@ extension Rule.Application.Allocations {
             }
             let written = "Tests/Allocations/\(counting.library.target)"
             try Self.copy(counting.written, from: source.checkout.map { "\($0)/\(written)" } ?? written, into: directory)
+        }
+    }
+
+    static func learn(_ countings: inout [Counting], from checkouts: Swift.String, package: Swift.String) throws(Rule::Rule.Error) {
+        let root = try Rule.Application.Compose.path(checkouts)
+        guard File(root).stat.isDirectory else { return }
+        let folders: [Swift.String]
+        do throws(File.Directory.Contents.Error) {
+            folders = try File.Directory(root).directories().map { "\($0.path)" }
+        } catch {
+            throw .filesystem("cannot list \(checkouts): \(error)")
+        }
+        var modules: [Swift.String: (folder: Swift.String, library: Rule::Rule.Counted.Manifest.Library, traits: [Swift.String])] = [:]
+        for folder in folders.sorted() where Self.basename(folder).lowercased() != package.lowercased() {
+            let path = try Rule.Application.Compose.path("\(folder)/Package.swift")
+            guard File(path).stat.isFile else { continue }
+            let manifest = Rule::Rule.Counted.Manifest(try Rule.Application.Rename.text(at: path))
+            for library in manifest.libraries {
+                let module = Rule::Rule.Counted.Scratch.module(library.target)
+                if modules[module] == nil { modules[module] = (folder, library, manifest.traits) }
+            }
+        }
+        var known: [Swift.String: Rule::Rule.Counted.Types] = [:]
+        for index in countings.indices {
+            var more = Rule::Rule.Counted.Types()
+            for module in Swift.Set(countings[index].imports + countings[index].guarded).sorted() {
+                guard let found = modules[module] else { continue }
+                if known[module] == nil {
+                    var types = Rule::Rule.Counted.Types()
+                    for file in try Self.swiftFiles(under: "\(found.folder)/\(found.library.path.description)") {
+                        let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
+                        types.merge(.known(in: text, module: module, traits: Swift.Set(found.traits)))
+                    }
+                    known[module] = types
+                }
+                more.merge(known[module] ?? .init())
+            }
+            if !more.declarations.isEmpty || !more.conformances.isEmpty { countings[index].replan(knowing: more) }
         }
     }
 

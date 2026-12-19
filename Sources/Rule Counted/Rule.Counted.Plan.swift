@@ -5,11 +5,13 @@ extension Rule.Counted {
         package var values: [Value]
         package var calls: [Call]
         package var refusals: [Refusal]
+        package var imports: [Swift.String]
 
-        package init(values: [Value], calls: [Call], refusals: [Refusal]) {
+        package init(values: [Value], calls: [Call], refusals: [Refusal], imports: [Swift.String] = []) {
             self.values = values
             self.calls = calls
             self.refusals = refusals
+            self.imports = imports
         }
     }
 }
@@ -32,7 +34,8 @@ extension Rule.Counted.Plan {
         return .init(
             values: values.filter { !gone.contains($0.name) && needed.contains($0.name) },
             calls: kept,
-            refusals: refusals
+            refusals: refusals,
+            imports: imports
         )
     }
 }

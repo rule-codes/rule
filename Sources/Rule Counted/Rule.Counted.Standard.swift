@@ -118,6 +118,18 @@ extension Rule.Counted.Standard {
 }
 
 extension Rule.Counted.Standard {
+    static let literalProtocols: [(name: Swift.String, literal: Swift.String)] = [
+        ("ExpressibleByIntegerLiteral", "1"), ("ExpressibleByFloatLiteral", "1.5"), ("ExpressibleByBooleanLiteral", "true"),
+        ("ExpressibleByStringLiteral", "\"a\""), ("ExpressibleByExtendedGraphemeClusterLiteral", "\"a\""),
+        ("ExpressibleByUnicodeScalarLiteral", "\"a\""), ("ExpressibleByArrayLiteral", "[]"), ("ExpressibleByDictionaryLiteral", "[:]"),
+    ]
+
+    static func literal(conforming protocols: Swift.Set<Swift.String>) -> Swift.String? {
+        literalProtocols.first { protocols.contains($0.name) }?.literal
+    }
+}
+
+extension Rule.Counted.Standard {
     static let atoms: [Swift.String: Swift.String] = [
         "Cardinal": "1", "Ordinal": "1", "Rational": "1", "ASCII.Code": "65", "Byte": "T(bitPattern: 1)",
     ]

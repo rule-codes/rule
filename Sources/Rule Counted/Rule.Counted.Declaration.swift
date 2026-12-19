@@ -15,6 +15,7 @@ extension Rule.Counted {
         package let requirements: [Requirement]
         package let refusal: Swift.String?
         package let isMutating: Swift.Bool
+        package let isAsync: Swift.Bool
         package var condition: Swift.String?
 
         package init(
@@ -30,7 +31,8 @@ extension Rule.Counted {
             generics: [Swift.String] = [],
             requirements: [Requirement] = [],
             refusal: Swift.String? = nil,
-            isMutating: Swift.Bool = false
+            isMutating: Swift.Bool = false,
+            isAsync: Swift.Bool = false
         ) {
             self.kind = kind
             self.owner = owner
@@ -45,6 +47,7 @@ extension Rule.Counted {
             self.requirements = requirements
             self.refusal = refusal
             self.isMutating = isMutating
+            self.isAsync = isAsync
         }
     }
 }
