@@ -241,15 +241,23 @@ extension Rule.Source.Report {
                     guard matching.count == 1, let measurement = matching.first else {
                         throw .engines(subject.identity)
                     }
-                    guard measurement.subject == subject,
+                    guard measurement.subject == subject else {
+                        throw .coverage("\(subject.identity): the measurement names another subject than the commitment")
+                    }
+                    guard
                         measurement.files
                             == Self.absolute(
                                 artifacts.map { $0.path },
                                 under: subject.root
-                            ),
-                        Set(measurement.rules.active) == Set(requirement.rules),
+                            )
+                    else {
+                        throw .coverage("\(subject.identity): the files measured for \(requirement.engine.token) differ from the files committed")
+                    }
+                    guard Set(measurement.rules.active) == Set(requirement.rules),
                         measurement.rules.active.count == requirement.rules.count
-                    else { throw .coverage(subject.identity) }
+                    else {
+                        throw .coverage("\(subject.identity): the rules active for \(requirement.engine.token) differ from the rules committed")
+                    }
                     try Self.validate(measurement)
                 }
                 let requiredEngines = Set(requirements.map(\.engine))

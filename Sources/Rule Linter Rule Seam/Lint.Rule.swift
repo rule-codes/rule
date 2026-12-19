@@ -438,15 +438,41 @@ extension Lint.Rule {
                 files: ["Sources/Acme Books HTML/Page.swift": "import HTML_CSS\nimport SVG"]
             ),
             .init(
-                id: "host boundary outside the manifest",
+                id: "host boundary outside a target of a host",
                 source: "import SQL_Macros",
-                path: "Sources/Acme Host/Assembly.swift",
+                path: "Sources/Acme Books/Page.swift",
                 expectation: .clean,
                 applicability: .inapplicable
             ),
+            .init(
+                id: "host boundary SQL, a response body, a parser and a type that is no composition",
+                source: """
+                    public struct Shop { public init() {} }
+                    let query = "SELECT id FROM plans"
+                    func page() -> Response { Response(status: .ok, body: "x") }
+                    func read(_ data: Data) throws { _ = try JSONDecoder().decode(Payload.self, from: data) }
+                    """,
+                path: "Sources/Acme Host/Shop.swift",
+                expectation: .findings(4)
+            ),
+            .init(
+                id: "host boundary a composition, a command and a failure are assembly",
+                source: """
+                    public struct Host { public init() {} }
+                    public enum MountFailure: Error { case missing }
+                    public struct Serve: AsyncParsableCommand { public init() {} }
+                    struct Helper {}
+                    let note = "Update the readme"
+                    """,
+                path: "Sources/Acme Host/Assembly.swift",
+                expectation: .clean
+            ),
         ],
         observe: { source, severity in
-            Lint.Seam.observation(of: source, severity: severity, identifier: "host boundary") { site in
+            if Lint.Seam.Manifest.prefix(of: source.path.underlying) == nil {
+                return Lint.Seam.Host.observation(of: source, severity: severity, identifier: "host boundary")
+            }
+            return Lint.Seam.observation(of: source, severity: severity, identifier: "host boundary") { site in
                 guard Lint.Seam.Role.isHost(site.manifest), let target = site.target,
                     Lint.Seam.hostForbidden.contains(site.module)
                 else { return nil }

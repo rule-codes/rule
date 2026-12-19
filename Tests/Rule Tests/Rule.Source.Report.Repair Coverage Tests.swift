@@ -590,3 +590,27 @@ func `An admitted retroactive conformance leaves no repair behind`() {
     }
     #expect(admitted.repairs.isEmpty)
 }
+
+@Test
+func `An incomplete report says in words that the measured files differ from the committed files`() {
+    let measurement = swiftFormatFindings()
+    let narrowed = Rule.Source.Measurement(
+        engine: measurement.engine,
+        subject: measurement.subject,
+        rules: .init(active: measurement.rules.active, applicable: measurement.rules.applicable),
+        files: [],
+        observations: measurement.observations,
+        suppressions: measurement.suppressions,
+        repairs: measurement.repairs,
+        controls: measurement.controls,
+        verdict: measurement.verdict
+    )
+    let report = repairCoverageReport(narrowed, rules: swiftFormatRules)
+
+    do throws(Rule::Rule.Source.Report.Complete.Error) {
+        _ = try Rule::Rule.Source.Report.Complete(report, expected: report.commitment)
+        Issue.record("expected an incomplete report")
+    } catch {
+        #expect("\(error)".contains("the files measured for swift-format differ from the files committed"))
+    }
+}
