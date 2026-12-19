@@ -131,6 +131,16 @@ extension `Lint.Rule Tests`.`platform floor Tests`.Integration {
     }
 
     @Test
+    func `repair keeps a platform the floor does not name`() {
+        let repaired = Self.repaired(
+            "let package = Package(\n    name: \"Fixture\",\n    platforms: [.macOS(.v26), .macCatalyst(.v27)],\n    products: []\n)"
+        )
+        #expect(repaired?.contains(".macCatalyst(.v27),\n") == true)
+        #expect(repaired?.contains(".macOS(.v27),") == true)
+        #expect(repaired.map { `Lint.Rule Tests`.`platform floor Tests`.observation($0).findings.isEmpty } == true)
+    }
+
+    @Test
     func `repair inserts platforms after the name`() {
         let repaired = Self.repaired("let package = Package(\n    name: \"Fixture\",\n    products: []\n)")
         #expect(

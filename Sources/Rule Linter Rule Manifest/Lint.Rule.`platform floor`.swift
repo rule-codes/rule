@@ -98,8 +98,10 @@ extension Lint.Rule {
     )
 }
 
-private let manifestPlatformFloorCanonical: Swift::String =
-    "[\n" + manifestPlatformFloorPlatforms.map { "        .\($0)(.v27),\n" }.joined() + "    ]"
+private func manifestPlatformFloorCanonical(keeping extras: [Swift::String]) -> Swift::String {
+    "[\n" + manifestPlatformFloorPlatforms.map { "        .\($0)(.v27),\n" }.joined()
+        + extras.map { "        \($0),\n" }.joined() + "    ]"
+}
 
 private let manifestPlatformFloorPlatforms: [Swift::String] = [
     "macOS", "iOS", "tvOS", "watchOS", "visionOS",
@@ -125,20 +127,19 @@ internal final class ManifestPlatformFloorVisitor: SyntaxVisitor {
             edit = anchor.map { name in
                 (
                     name.endPositionBeforeTrailingTrivia.utf8Offset..<name.endPositionBeforeTrailingTrivia.utf8Offset,
-                    ",\n    platforms: " + manifestPlatformFloorCanonical
+                    ",\n    platforms: " + manifestPlatformFloorCanonical(keeping: [])
                 )
             }
             return .skipChildren
         }
-        edit = (
-            argument.expression.positionAfterSkippingLeadingTrivia.utf8Offset..<argument.expression.endPositionBeforeTrailingTrivia.utf8Offset,
-            manifestPlatformFloorCanonical
-        )
+        let range = argument.expression.positionAfterSkippingLeadingTrivia.utf8Offset..<argument.expression.endPositionBeforeTrailingTrivia.utf8Offset
+        edit = (range, manifestPlatformFloorCanonical(keeping: []))
         guard let array = argument.expression.as(ArrayExprSyntax.self) else {
             unmeasured = "`platforms:` is not an array literal"
             return .skipChildren
         }
         var platforms: [Swift::String: Swift::String] = [:]
+        var extras: [Swift::String] = []
         for element in array.elements {
             guard let call = element.expression.as(FunctionCallExprSyntax.self),
                 let name = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text,
@@ -149,7 +150,9 @@ internal final class ManifestPlatformFloorVisitor: SyntaxVisitor {
                 return .skipChildren
             }
             platforms[name] = version
+            if !manifestPlatformFloorPlatforms.contains(name) { extras.append(element.expression.trimmedDescription) }
         }
+        edit = (range, manifestPlatformFloorCanonical(keeping: extras))
         declared = platforms
         return .skipChildren
     }

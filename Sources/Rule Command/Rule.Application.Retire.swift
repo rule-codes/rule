@@ -75,8 +75,11 @@ extension Rule.Application.Retire {
         Process.Exit.normal(code)
     }
 
-    private func outcome() throws(Rule::Rule.Error) -> Swift.Int32 {
+    package func outcome() throws(Rule::Rule.Error) -> Swift.Int32 {
         typealias Rename = Rule::Rule.Application.Rename
+        guard !logs.isEmpty else {
+            throw .configuration("give at least one --log: with no build output no use is known, and every forwarder would go")
+        }
         var done: Swift.Set<Swift.String> = []
         for file in renamed {
             for line in try Rename.text(at: try Rename.resolved(file)).split(separator: "\n") where line.hasPrefix("renamed ") {
