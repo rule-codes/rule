@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`compound platform namespace root Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`compound platform namespace root`.observe(parsed, .warning).findings
     }
 }

@@ -19,7 +19,7 @@ extension `Lint.Rule Tests`.`platform namespace Tests` {
         file: Swift::String = "Sources/Process/Process.Spawn.swift",
         platform: Swift::Bool = false
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`platform namespace`(in: Rule.Repository.Standing(platform: platform)).observe(parsed, .error).findings
     }
 }

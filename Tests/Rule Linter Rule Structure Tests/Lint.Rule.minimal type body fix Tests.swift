@@ -18,12 +18,12 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`minimal type body fix Tests` {
     static func fixed(_ source: String, file: String = "test.swift") -> String? {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`minimal type body`.rewritten(parsed)
     }
 
     static func findings(in source: String, file: String = "test.swift") -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`minimal type body`.observe(parsed, .warning).findings
     }
 

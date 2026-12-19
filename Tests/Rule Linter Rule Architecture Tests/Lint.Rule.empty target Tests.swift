@@ -193,15 +193,15 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
         let file = "/workspace/repo/Sources/Owner/Owner.swift"
         #expect(
             Lint.Rule.`top level type owner`(in: authority)
-                .observe(Lint.Source.parsed(from: "public enum IETF {}", file: file), .warning).findings.isEmpty
+                .observe(Lint.Source.parsed(from: "public enum IETF {}", file: Lint.Source.Name(file)), .warning).findings.isEmpty
         )
         #expect(
             Lint.Rule.`top level type owner`(in: standard)
-                .observe(Lint.Source.parsed(from: "public enum GitHub {}", file: file), .warning).findings.count == 1
+                .observe(Lint.Source.parsed(from: "public enum GitHub {}", file: Lint.Source.Name(file)), .warning).findings.count == 1
         )
         #expect(
             Lint.Rule.`top level type owner`(in: composition)
-                .observe(Lint.Source.parsed(from: "public enum Zebra {}", file: file), .warning).findings.count == 1
+                .observe(Lint.Source.parsed(from: "public enum Zebra {}", file: Lint.Source.Name(file)), .warning).findings.count == 1
         )
         for repository in [authority, standard] {
             for outcome in Lint.Rule.`top level type owner`(in: repository).outcomes() {
@@ -216,7 +216,7 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
         let file = "/workspace/eu/Sources/EU/EU.swift"
         let rule = Lint.Rule.`top level type owner`(in: eu)
         let source = "public enum EU { public protocol `Protocol` {} }\npublic typealias EUable = EU.`Protocol`"
-        #expect(rule.observe(Lint.Source.parsed(from: source, file: file), .warning).findings.isEmpty)
+        #expect(rule.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings.isEmpty)
         for outcome in rule.outcomes() {
             #expect(outcome.holds, "\(eu.name): \(outcome)")
         }
@@ -231,14 +231,14 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
         let file = "/workspace/space/Sources/Space/Space.swift"
         let rule = Lint.Rule.`top level type owner`(in: space)
         let found = rule.observe(
-            Lint.Source.parsed(from: "public typealias Magnitude = Magnitude_Primitives.Magnitude", file: file),
+            Lint.Source.parsed(from: "public typealias Magnitude = Magnitude_Primitives.Magnitude", file: Lint.Source.Name(file)),
             .warning
         ).findings
         #expect(found.count == 1)
         #expect(found.first?.message.contains("`Magnitude`") == true)
-        #expect(rule.observe(Lint.Source.parsed(from: "public typealias Space = Space_Core.Space", file: file), .warning).findings.isEmpty)
-        #expect(rule.observe(Lint.Source.parsed(from: "public typealias S = Space", file: file), .warning).findings.isEmpty)
-        #expect(rule.observe(Lint.Source.parsed(from: "typealias Magnitude = Int", file: file), .warning).findings.isEmpty)
+        #expect(rule.observe(Lint.Source.parsed(from: "public typealias Space = Space_Core.Space", file: Lint.Source.Name(file)), .warning).findings.isEmpty)
+        #expect(rule.observe(Lint.Source.parsed(from: "public typealias S = Space", file: Lint.Source.Name(file)), .warning).findings.isEmpty)
+        #expect(rule.observe(Lint.Source.parsed(from: "typealias Magnitude = Int", file: Lint.Source.Name(file)), .warning).findings.isEmpty)
         for outcome in rule.outcomes() {
             #expect(outcome.holds, "\(space.name): \(outcome)")
         }
@@ -250,11 +250,11 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
         let file = "/workspace/initialization/Sources/Initialization/Initiable.swift"
         let rule = Lint.Rule.`top level type owner`(in: initialization)
         let allowed = "public typealias Initiable = Initialization.`Protocol`"
-        #expect(rule.observe(Lint.Source.parsed(from: allowed, file: file), .warning).findings.isEmpty)
+        #expect(rule.observe(Lint.Source.parsed(from: allowed, file: Lint.Source.Name(file)), .warning).findings.isEmpty)
         let elsewhere = "public typealias Zebraable = Initialization.`Protocol`"
-        #expect(rule.observe(Lint.Source.parsed(from: elsewhere, file: file), .warning).findings.count == 1)
+        #expect(rule.observe(Lint.Source.parsed(from: elsewhere, file: Lint.Source.Name(file)), .warning).findings.count == 1)
         let foreign = "public typealias Initiable = Zebra.`Protocol`"
-        #expect(rule.observe(Lint.Source.parsed(from: foreign, file: file), .warning).findings.count == 1)
+        #expect(rule.observe(Lint.Source.parsed(from: foreign, file: Lint.Source.Name(file)), .warning).findings.count == 1)
         for outcome in rule.outcomes() {
             #expect(outcome.holds, "\(initialization.name): \(outcome)")
         }
@@ -265,8 +265,8 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
         let vendor = Rule.Repository.Coordinate(name: "openai-com-chat-completions", kind: .standard)
         let file = "/workspace/openai-com-chat-completions/Sources/OpenAI Chat Completions/OpenAI.swift"
         let rule = Lint.Rule.`top level type owner`(in: vendor)
-        #expect(rule.observe(Lint.Source.parsed(from: "public enum OpenAI {}", file: file), .warning).findings.isEmpty)
-        #expect(rule.observe(Lint.Source.parsed(from: "public enum Com {}", file: file), .warning).findings.count == 1)
+        #expect(rule.observe(Lint.Source.parsed(from: "public enum OpenAI {}", file: Lint.Source.Name(file)), .warning).findings.isEmpty)
+        #expect(rule.observe(Lint.Source.parsed(from: "public enum Com {}", file: Lint.Source.Name(file)), .warning).findings.count == 1)
         for outcome in rule.outcomes() {
             #expect(outcome.holds, "\(vendor.name): \(outcome)")
         }
@@ -304,7 +304,7 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
         ]
         for (repository, source, claims) in cases {
             let observation = Lint.Rule.`claimed path owner`(in: repository).observe(
-                Lint.Source.parsed(from: source, file: "/workspace/\(repository.name)/Sources/Owner/Owner.swift"),
+                Lint.Source.parsed(from: source, file: Lint.Source.Name("/workspace/\(repository.name)/Sources/Owner/Owner.swift")),
                 .warning
             )
             #expect(observation.findings.isEmpty == claims, "\(repository.name): \(source)")
@@ -330,8 +330,8 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
     func `a package named for a root's agent noun owns that root and claims the rest of its name under it`() {
         let linterRule = Rule.Repository.Coordinate(name: "linter-rule", kind: .composition)
         let file = "/workspace/linter-rule/Sources/Linter Rule/Lint.Scope.swift"
-        let nested = Lint.Source.parsed(from: "extension Lint.Rule {\n    public enum Package {}\n}", file: file)
-        let beside = Lint.Source.parsed(from: "extension Lint {\n    public enum Scope {}\n}", file: file)
+        let nested = Lint.Source.parsed(from: "extension Lint.Rule {\n    public enum Package {}\n}", file: Lint.Source.Name(file))
+        let beside = Lint.Source.parsed(from: "extension Lint {\n    public enum Scope {}\n}", file: Lint.Source.Name(file))
 
         let claimed = Lint.Rule.`claimed path owner`(in: linterRule)
         #expect(claimed.observe(nested, .warning).findings.isEmpty)
@@ -345,7 +345,7 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
         let html = Rule.Repository.Coordinate(name: "html", kind: .composition)
         let lettermint = Rule.Repository.Coordinate(name: "lettermint", kind: .composition)
         let file = "/workspace/html/Sources/HTML/WHATWG.HTML.Anchor.swift"
-        let layer = Lint.Source.parsed(from: "extension WHATWG.HTML {\n    public struct Anchor {}\n}", file: file)
+        let layer = Lint.Source.parsed(from: "extension WHATWG.HTML {\n    public struct Anchor {}\n}", file: Lint.Source.Name(file))
         let sender = Lint.Source.parsed(
             from: "public import Lettermint_Co_API\n\nextension Lettermint {\n    public struct Sender {}\n}",
             file: "/workspace/lettermint/Sources/Lettermint/Lettermint.Sender.swift"

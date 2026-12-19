@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`pointer advanced by Tests` {
     )
         -> [Diagnostic.Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`pointer advanced by`.observe(parsed, .warning).findings
     }
 }

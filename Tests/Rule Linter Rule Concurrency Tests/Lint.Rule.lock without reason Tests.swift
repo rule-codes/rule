@@ -13,7 +13,7 @@ extension `Lint.Rule Tests` {
         static let rule = Lint.Rule.`lock without reason`
 
         static func findings(_ source: Swift::String, file: Swift::String = "Sources/Consumer/File.swift") -> [Diagnostic.Record] {
-            rule.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+            rule.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
         }
 
         @Test func `a stored lock of any kind is a finding`() {

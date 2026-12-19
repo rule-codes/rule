@@ -24,7 +24,7 @@ extension `Lint.Rule Tests`.`zero or one literal Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`zero or one literal`.observe(parsed, .warning).findings
     }
 

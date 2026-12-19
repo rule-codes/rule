@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`parameter position Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`parameter position`.observe(parsed, .warning).findings
     }
 }

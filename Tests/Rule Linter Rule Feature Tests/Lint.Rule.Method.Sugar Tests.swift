@@ -40,7 +40,7 @@ struct `Lint.Rule.Method.Sugar Tests` {
             }
             """
         for path in ["orchard-app/Sources/Orchard App/Bootstrap.swift", "acme-books-server/Sources/Acme Books Server/Bootstrap.swift"] {
-            let findings = Lint.Rule.`method sugar`.observe(Lint.Source.parsed(from: source, file: path, path: Lint.Source.Path(path)), .warning).findings
+            let findings = Lint.Rule.`method sugar`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(path), path: Lint.Source.Path(path)), .warning).findings
             #expect(findings.isEmpty, "\(path)")
         }
         let core = Lint.Rule.`method sugar`.observe(Lint.Source.parsed(from: source, file: "Sources/Orchard/Bootstrap.swift", path: Lint.Source.Path("Sources/Orchard/Bootstrap.swift")), .warning)

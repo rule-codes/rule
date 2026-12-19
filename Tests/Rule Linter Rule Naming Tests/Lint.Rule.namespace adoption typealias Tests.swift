@@ -17,7 +17,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`namespace adoption typealias Tests` {
     static func findings(in source: String, file: String = "test.swift") -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         let rule = Lint.Rule.`namespace adoption typealias`
         return rule.observe(parsed, rule.severity.default).findings
     }

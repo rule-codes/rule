@@ -20,7 +20,7 @@ extension `Lint.Rule Tests`.`diagnostic message format Tests` {
         in source: String,
         file: String = "Sources/Rules/Lint.Rule.Demo.Example.swift"
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`diagnostic message format`.observe(parsed, .warning).findings
     }
 

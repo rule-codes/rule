@@ -7,7 +7,7 @@ import Testing
 extension `Lint.Rule Tests` {
     @Suite struct `task sleep Tests` {
         static func findings(_ source: Swift.String, file: Swift.String = "Sources/Poller/Poll.swift") -> Int {
-            Lint.Rule.`task sleep`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings.count
+            Lint.Rule.`task sleep`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings.count
         }
 
         @Test func `Task.sleep and Thread.sleep in sources are findings`() {

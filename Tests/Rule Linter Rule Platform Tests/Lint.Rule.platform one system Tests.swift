@@ -21,7 +21,7 @@ extension `Lint.Rule Tests`.`platform one system Tests` {
         file: Swift::String = "Sources/ISO 9945 Kernel File/Flush.swift",
         layer: Rule.Repository.Layer? = .standard
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`platform one system`(in: Rule.Repository.Standing(layer: layer)).observe(parsed, .warning).findings
     }
 }

@@ -18,7 +18,7 @@ extension `Lint.Rule Tests`.`default trait Tests` {
         _ source: Swift::String,
         file: Swift::String = "Package.swift"
     ) -> Lint.Rule.Observation {
-        Lint.Rule.`default trait`.observe(Lint.Source.parsed(from: source, file: file), .warning)
+        Lint.Rule.`default trait`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning)
     }
 }
 
@@ -150,7 +150,7 @@ extension `Lint.Rule Tests`.`default trait Tests`.`Edge Case` {
     func `the fork variant's controls hold`() {
         let rule = Lint.Rule.`default trait`(upstream: ["Clocks", "Foundation"])
         for control in rule.controls {
-            let observation = rule.observe(Lint.Source.parsed(from: control.source, file: control.path.underlying), .warning)
+            let observation = rule.observe(Lint.Source.parsed(from: control.source, file: Lint.Source.Name(control.path.underlying)), .warning)
             switch control.expectation {
             case .clean: #expect(observation.findings.isEmpty)
             case .findings(let count): #expect(observation.findings.count == count)

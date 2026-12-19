@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`uint8 forwarder missing disfavored Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`uint8 forwarder missing disfavored`.observe(parsed, .warning).findings
     }
 }

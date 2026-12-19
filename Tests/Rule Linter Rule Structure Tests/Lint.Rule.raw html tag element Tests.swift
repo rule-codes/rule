@@ -7,7 +7,7 @@ extension `Lint.Rule Tests` {
     @Suite
     struct `raw html tag element Tests` {
         static func findings(_ source: Swift::String, file: Swift::String = "Sources/Product HTML/Page.swift") -> [Diagnostic.Record] {
-            Lint.Rule.`raw html tag element`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+            Lint.Rule.`raw html tag element`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
         }
 
         @Test

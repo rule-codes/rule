@@ -30,7 +30,7 @@ extension `Lint.Rule Tests`.`agpl license Tests` {
         var index = Lint.Source.Index.collect(from: Parser.parse(source: source))
         index.license = license
         return Lint.Rule.`agpl license`
-            .observe(Lint.Source.parsed(from: source, file: file, index: index), .warning)
+            .observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file), index: index), .warning)
     }
 }
 
@@ -137,7 +137,7 @@ extension `Lint.Rule Tests`.`commercial license Tests` {
         index.license = license
         index.documents = documents
         return Lint.Rule.`commercial license`
-            .observe(Lint.Source.parsed(from: source, file: file, index: index), .warning)
+            .observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file), index: index), .warning)
     }
 }
 

@@ -19,7 +19,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`configuration before content Tests` {
     static func findings(in source: String, file: String = "test.swift") -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`configuration before content`.observe(parsed, .warning).findings
     }
 }

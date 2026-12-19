@@ -19,7 +19,7 @@ extension `Lint.Rule Tests`.`module selector spelling Tests` {
         file: Swift::String = "Sources/Fixture/Fixture.swift"
     ) -> [Diagnostic.Record] {
         Lint.Rule.`module selector spelling`
-            .observe(Lint.Source.parsed(from: source, file: file), .warning)
+            .observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning)
             .findings
     }
 }

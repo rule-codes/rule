@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`swift protocol qualification Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`swift protocol qualification`.observe(parsed, .warning).findings
     }
 }

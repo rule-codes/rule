@@ -16,7 +16,7 @@ extension `Lint.Rule.SQL.Edge Tests` {
         _ source: Swift::String,
         file: Swift::String = "Sources/Almanac SQLite/Letter+SQLite.swift"
     ) -> [Diagnostic.Record] {
-        Lint.Rule.`sql edge`.observe(Lint.Source.parsed(from: "import SQL; " + source, file: file), .warning).findings
+        Lint.Rule.`sql edge`.observe(Lint.Source.parsed(from: "import SQL; " + source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 
@@ -225,7 +225,7 @@ extension `Lint.Rule.SQL.Edge Tests`.Unit {
     ])
     func `schema targets, tests and hosts are inapplicable`(file: Swift::String) {
         let observation = Lint.Rule.`sql edge`.observe(
-            Lint.Source.parsed(from: "import SQL; func f(_ db: C) throws { try T.all.execute(db) }", file: file),
+            Lint.Source.parsed(from: "import SQL; func f(_ db: C) throws { try T.all.execute(db) }", file: Lint.Source.Name(file)),
             .warning
         )
         #expect(observation.findings.isEmpty)

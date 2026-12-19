@@ -15,7 +15,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`xcuitest reference Tests` {
     static func findings(in source: String, file: String) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`xcuitest reference`.observe(parsed, .warning).findings
     }
 }

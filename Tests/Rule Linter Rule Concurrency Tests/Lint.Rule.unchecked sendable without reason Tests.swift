@@ -13,7 +13,7 @@ extension `Lint.Rule Tests` {
         static let rule = Lint.Rule.`unchecked sendable without reason`
 
         static func findings(_ source: Swift::String, file: Swift::String = "Sources/Consumer/File.swift") -> [Diagnostic.Record] {
-            let parsed = Lint.Source.parsed(from: source, file: file)
+            let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
             return rule.observe(parsed, .warning).findings
         }
 

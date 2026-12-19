@@ -18,7 +18,7 @@ extension `Toolbar Tests` {
         _ source: Swift::String,
         file: Swift::String = "Sources/Almanac SwiftUI/Screen.swift"
     ) -> [Diagnostic.Record] {
-        rule.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        rule.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 
     static func view(_ body: Swift::String) -> Swift::String {

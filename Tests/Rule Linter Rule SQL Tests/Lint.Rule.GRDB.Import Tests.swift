@@ -12,7 +12,7 @@ struct `Lint.Rule.GRDB.Import Tests` {
 
 extension `Lint.Rule.GRDB.Import Tests` {
     static func findings(_ source: Swift::String, file: Swift::String = "Sources/Almanac SQLite/Store.swift") -> [Diagnostic.Record] {
-        Lint.Rule.`grdb import`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        Lint.Rule.`grdb import`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

@@ -15,7 +15,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`platform framework import Tests` {
     static func findings(_ source: Swift::String, file: Swift::String) -> [Diagnostic.Record] {
-        Lint.Rule.`platform framework import`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        Lint.Rule.`platform framework import`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

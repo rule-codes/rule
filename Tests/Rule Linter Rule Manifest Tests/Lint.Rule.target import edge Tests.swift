@@ -64,7 +64,7 @@ extension `Lint.Rule Tests`.`target import edge Tests`.Fixture {
         }
         let parsed = Lint.Source.parsed(
             from: text,
-            file: manifestPath,
+            file: Lint.Source.Name(manifestPath),
             path: Lint.Source.Path("Package.swift")
         )
         return Lint.Rule.`target import edge`.observe(parsed, .warning).findings

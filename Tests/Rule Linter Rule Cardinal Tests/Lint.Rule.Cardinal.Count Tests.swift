@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`count minus one Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`count minus one`.observe(parsed, .warning).findings
     }
 }

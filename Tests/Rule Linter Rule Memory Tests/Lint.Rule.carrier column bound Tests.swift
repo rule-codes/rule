@@ -20,7 +20,7 @@ extension `Lint.Rule Tests`.`carrier column bound Tests` {
         in source: Swift::String,
         file: Swift::String = "test.swift"
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`carrier column bound`.observe(parsed, .warning).findings
     }
 }

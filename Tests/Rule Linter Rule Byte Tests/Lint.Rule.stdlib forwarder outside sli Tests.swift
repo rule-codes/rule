@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`stdlib forwarder outside sli Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`stdlib forwarder outside sli`.observe(parsed, .warning).findings
     }
 }

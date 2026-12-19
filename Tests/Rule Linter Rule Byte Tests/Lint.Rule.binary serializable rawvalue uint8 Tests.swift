@@ -24,7 +24,7 @@ extension `Lint.Rule Tests`.`binary serializable rawvalue uint8 Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`binary serializable rawvalue uint8`.observe(parsed, .warning).findings
     }
 }

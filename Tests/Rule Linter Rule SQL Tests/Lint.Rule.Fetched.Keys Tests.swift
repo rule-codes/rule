@@ -12,7 +12,7 @@ struct `Lint.Rule.Fetched.Keys Tests` {
 
 extension `Lint.Rule.Fetched.Keys Tests` {
     static func findings(_ source: Swift::String, file: Swift::String = "Sources/Controls Store/Store.swift") -> [Diagnostic.Record] {
-        Lint.Rule.`fetched keys`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        Lint.Rule.`fetched keys`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

@@ -20,7 +20,7 @@ extension `Lint.Rule Tests`.`manifest naming grammar Tests` {
         in source: Swift::String,
         file: Swift::String = "Package.swift"
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`manifest naming grammar`.observe(parsed, .warning).findings
     }
 }

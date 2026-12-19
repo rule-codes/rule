@@ -14,7 +14,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`no primary target Tests` {
     static func findings(_ source: Swift::String, file: Swift::String = "Package.swift") -> [Swift::String] {
-        Lint.Rule.`no primary target`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings.map(\.message)
+        Lint.Rule.`no primary target`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings.map(\.message)
     }
 }
 

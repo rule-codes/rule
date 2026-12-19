@@ -13,7 +13,7 @@ struct `Lint.Rule.Framework.Import Tests` {
 
 extension `Lint.Rule.Framework.Import Tests` {
     static func findings(_ source: Swift::String, file: Swift::String) -> [Diagnostic.Record] {
-        Lint.Rule.`framework import`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        Lint.Rule.`framework import`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

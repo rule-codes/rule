@@ -12,7 +12,7 @@ struct `Lint.Rule.Query.In.Loop Tests` {
 
 extension `Lint.Rule.Query.In.Loop Tests` {
     static func findings(_ source: Swift::String, file: Swift::String = "Sources/Controls Store/Store.swift") -> [Diagnostic.Record] {
-        Lint.Rule.`query in loop`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        Lint.Rule.`query in loop`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

@@ -17,7 +17,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`string utf8 scanning Tests` {
     static func findings(in source: String, file: String = "test.swift") -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`string utf8 scanning`.observe(parsed, .warning).findings
     }
 }

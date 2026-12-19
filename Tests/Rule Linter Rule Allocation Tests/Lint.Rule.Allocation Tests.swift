@@ -31,14 +31,14 @@ extension `Lint.Rule Tests`.`allocation Tests` {
     }
 
     static func observe(_ rule: Lint.Rule, _ source: Swift::String, path: Swift::String) -> Lint.Rule.Observation {
-        rule.observe(Lint.Source.parsed(from: source, file: path), .note)
+        rule.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(path)), .note)
     }
 
     static func observe(_ rule: Lint.Rule, _ control: Lint.Rule.Control) -> Lint.Rule.Observation {
         rule.observe(
             Lint.Source.parsed(
                 from: control.source,
-                file: control.path.underlying,
+                file: Lint.Source.Name(control.path.underlying),
                 types: Lint.Brand.types(in: Parser.parse(source: control.source)),
                 index: control.index(tree: Parser.parse(source: control.source), parse: { Parser.parse(source: $0) })
             ),

@@ -20,7 +20,7 @@ extension `Lint.Rule Tests`.`clone-less box Tests` {
         in source: Swift::String,
         file: Swift::String = "test.swift"
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`clone-less box`.observe(parsed, .warning).findings
     }
 }

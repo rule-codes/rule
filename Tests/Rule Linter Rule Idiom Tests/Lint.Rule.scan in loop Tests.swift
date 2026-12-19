@@ -16,7 +16,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`scan in loop Tests` {
     static func findings(in source: String, file: String = "Sources/Store/Store.swift") -> [Diagnostic.Record] {
-        Lint.Rule.`scan in loop`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        Lint.Rule.`scan in loop`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`binary serializable uint8 witness Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`binary serializable uint8 witness`.observe(parsed, .warning).findings
     }
 }

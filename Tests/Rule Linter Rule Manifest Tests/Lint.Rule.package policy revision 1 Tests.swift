@@ -43,7 +43,7 @@ extension `Lint.Rule Tests`.`package policy revision 1 Tests` {
         _ source: Swift::String,
         file: Swift::String = "Package.swift"
     ) -> Lint.Rule.Observation {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`package policy revision 1`.observe(parsed, .error)
     }
 }

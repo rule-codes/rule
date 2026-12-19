@@ -20,7 +20,7 @@ extension `Lint.Rule Tests`.`bare string dependency Tests` {
         source: Swift::String,
         file: Swift::String = "Package.swift"
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`bare string dependency`.observe(parsed, .warning).findings
     }
 
@@ -28,7 +28,7 @@ extension `Lint.Rule Tests`.`bare string dependency Tests` {
         source: Swift::String,
         file: Swift::String = "Package.swift"
     ) -> Lint.Rule.Observation {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`bare string dependency`.observe(parsed, .warning)
     }
 }

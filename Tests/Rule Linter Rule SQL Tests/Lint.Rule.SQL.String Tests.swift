@@ -13,7 +13,7 @@ struct `Lint.Rule.SQL.String Tests` {
 
 extension `Lint.Rule.SQL.String Tests` {
     static func findings(_ source: Swift::String, file: Swift::String = "Sources/X/Test.swift") -> [Diagnostic.Record] {
-        Lint.Rule.`sql string`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        Lint.Rule.`sql string`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

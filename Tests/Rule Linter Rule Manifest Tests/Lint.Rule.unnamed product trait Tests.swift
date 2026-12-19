@@ -56,7 +56,7 @@ extension `Lint.Rule Tests`.`unnamed product trait Tests` {
             let path = root + "/Package.swift"
             let parsed = Lint.Source.parsed(
                 from: Lint.Scope.File.text(at: path) ?? "",
-                file: path,
+                file: Lint.Source.Name(path),
                 path: Lint.Source.Path("Package.swift")
             )
             return Lint.Rule.`unnamed product trait`.observe(parsed, .warning)

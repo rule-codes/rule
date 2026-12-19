@@ -15,7 +15,7 @@ extension `Lint.Rule.SQL.Fragment Tests` {
         _ source: Swift::String,
         file: Swift::String = "Sources/Almanac SQLite/Library+SQLite.swift"
     ) -> [Diagnostic.Record] {
-        Lint.Rule.`sql fragment`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        Lint.Rule.`sql fragment`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

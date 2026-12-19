@@ -21,7 +21,7 @@ extension `Lint.Rule Tests`.`ascii identifier Tests` {
         file: Swift::String = "Sources/Fixture/Fixture.swift"
     ) -> [Diagnostic.Record] {
         Lint.Rule.`ascii identifier`
-            .observe(Lint.Source.parsed(from: source, file: file), .warning)
+            .observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning)
             .findings
     }
 }

@@ -18,12 +18,12 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`suite categories fix Tests` {
     static func fixed(_ source: String, file: String = "test.swift") -> String? {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`suite categories`.rewritten(parsed)
     }
 
     static func findings(in source: String, file: String = "test.swift") -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`suite categories`.observe(parsed, .warning).findings
     }
 

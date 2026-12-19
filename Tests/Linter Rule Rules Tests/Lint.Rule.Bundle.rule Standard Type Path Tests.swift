@@ -32,7 +32,7 @@ extension Lint.Rule.Bundle.Test.`standard type path Tests` {
             )
         )
         let rule = bundle.first { $0.rule.id == Lint.Rule.`standard type path`.id }?.rule
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return rule?.observe(parsed, .warning).findings ?? []
     }
 
@@ -101,7 +101,7 @@ extension Lint.Rule.Bundle.Test.`standard type path Tests` {
             standing: Rule.Repository.Standing(kind: "standard")
         )
         let rule = unknown.first { $0.rule.id == Lint.Rule.`standard type path`.id }?.rule
-        #expect(rule?.observe(Lint.Source.parsed(from: source, file: file), .warning).findings.isEmpty == true)
+        #expect(rule?.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings.isEmpty == true)
     }
 
     @Test func `a file outside the primary target is not judged`() {

@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`lifecycle typealias review Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`lifecycle typealias review`.observe(parsed, .warning).findings
     }
 }

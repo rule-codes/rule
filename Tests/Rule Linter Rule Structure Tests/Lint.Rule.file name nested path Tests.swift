@@ -17,7 +17,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`file name nested path Tests` {
     static func findings(in source: String, file: String) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`file name nested path`.observe(parsed, .warning).findings
     }
 }

@@ -32,7 +32,7 @@ extension `Lint.Rule Tests`.`file shape fix Tests` {
         let index = control.index(tree: Parser.parse(source: source)) { Parser.parse(source: $0) }
         let parsed = Lint.Source.parsed(
             from: source,
-            file: root.isEmpty ? file : root + "/" + file,
+            file: Lint.Source.Name(root.isEmpty ? file : root + "/" + file),
             path: Lint.Source.Path(file),
             index: index
         )
@@ -40,7 +40,7 @@ extension `Lint.Rule Tests`.`file shape fix Tests` {
     }
 
     static func findings(_ rule: Lint.Rule, _ source: String, file: String) -> Int {
-        rule.observe(Lint.Source.parsed(from: source, file: file, path: Lint.Source.Path(file)), .warning)
+        rule.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file), path: Lint.Source.Path(file)), .warning)
             .findings.count
     }
 

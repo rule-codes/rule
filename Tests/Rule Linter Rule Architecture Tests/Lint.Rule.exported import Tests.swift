@@ -19,7 +19,7 @@ extension `Lint.Rule Tests`.`exported import Tests` {
         file: Swift::String = "Sources/Fixture/exports.swift"
     ) -> [Diagnostic.Record] {
         Lint.Rule.`exported import`
-            .observe(Lint.Source.parsed(from: source, file: file), .warning)
+            .observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning)
             .findings
     }
 }

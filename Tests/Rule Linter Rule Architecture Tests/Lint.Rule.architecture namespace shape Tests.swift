@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`architecture namespace shape Tests` {
         in source: String,
         file: String = "Sources/Model Core/Model.swift"
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`architecture namespace shape`.observe(parsed, .warning).findings
     }
 

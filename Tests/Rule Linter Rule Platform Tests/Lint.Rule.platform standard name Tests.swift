@@ -23,7 +23,7 @@ extension `Lint.Rule Tests`.`platform standard name Tests` {
         file: Swift::String = "Sources/ISO 9945 Kernel Clock/Clock.swift",
         layer: Rule.Repository.Layer? = .standard
     ) -> [Diagnostic.Record] {
-        rule(layer).observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        rule(layer).observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

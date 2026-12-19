@@ -24,7 +24,7 @@ extension `Lint.Rule Tests`.`nonisolated unsafe without invariant Tests` {
     )
         -> [Diagnostic.Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`nonisolated unsafe without invariant`.observe(parsed, .warning).findings
     }
 }

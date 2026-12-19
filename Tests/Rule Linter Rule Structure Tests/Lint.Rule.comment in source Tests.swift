@@ -21,7 +21,7 @@ extension `Lint.Rule Tests`.`comment in source Tests` {
         file: Swift::String = "Sources/Fixture/Fixture.swift"
     ) -> [Diagnostic.Record] {
         Lint.Rule.`comment in source`
-            .observe(Lint.Source.parsed(from: source, file: file), .warning)
+            .observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning)
             .findings
     }
 }
@@ -313,7 +313,7 @@ extension `Lint.Rule Tests`.`comment in source Tests`.Integration {
                         struct Kept {}
                     }
                     """,
-                file: Self.counted
+                file: Lint.Source.Name(Self.counted)
             )
         )
         guard case .edits(let edits) = proposal, case .rewrite(_, let repaired) = edits.first else {
@@ -367,7 +367,7 @@ extension `Lint.Rule Tests`.`comment in source Tests`.Integration {
                     let invalid = Time.Coordinate.reference * 2 // note
                     let other = invalid + 1 // expected-warning {{never used}}
                     """,
-                file: Self.fixture
+                file: Lint.Source.Name(Self.fixture)
             )
         )
         guard case .edits(let edits) = proposal, case .rewrite(_, let repaired) = edits.first else {

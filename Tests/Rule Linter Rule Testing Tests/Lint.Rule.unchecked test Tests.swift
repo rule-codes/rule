@@ -29,7 +29,7 @@ extension `Lint.Rule Tests`.`unchecked test Tests` {
         try Lint.Source.Fixture.write("public enum Owner {}", to: folder + "/owner/Sources/Owner/Owner.swift")
         let relative = "Tests/Owner Tests/Owner Tests.swift"
         try Lint.Source.Fixture.write(source, to: folder + "/owner/" + relative)
-        let parsed = Lint.Source.parsed(from: source, file: folder + "/owner/" + relative, path: Lint.Source.Path(relative))
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(folder + "/owner/" + relative), path: Lint.Source.Path(relative))
         return Lint.Rule.`unchecked test`.observe(parsed, .warning).findings
     }
 }

@@ -24,7 +24,7 @@ extension `Lint.Rule Tests`.`bitpattern rawvalue chain Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`bitpattern rawvalue chain`.observe(parsed, .warning).findings
     }
 

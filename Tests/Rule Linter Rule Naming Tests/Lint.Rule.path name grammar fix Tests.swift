@@ -23,13 +23,13 @@ extension `Lint.Rule Tests` {
             )
             let index = control.index(tree: Parser.parse(source: source)) { Parser.parse(source: $0) }
             return Lint.Rule.`path name grammar`.repair(
-                Lint.Source.parsed(from: source, file: file, path: Lint.Source.Path(file), index: index)
+                Lint.Source.parsed(from: source, file: Lint.Source.Name(file), path: Lint.Source.Path(file), index: index)
             )
         }
 
         static func findings(_ source: Swift::String, file: Swift::String) -> Swift::Int {
             Lint.Rule.`path name grammar`.observe(
-                Lint.Source.parsed(from: source, file: file, path: Lint.Source.Path(file)),
+                Lint.Source.parsed(from: source, file: Lint.Source.Name(file), path: Lint.Source.Path(file)),
                 .warning
             ).findings.count
         }

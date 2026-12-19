@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`unsafe assignment granularity Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`unsafe assignment granularity`.observe(parsed, .warning).findings
     }
 }

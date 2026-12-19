@@ -24,7 +24,7 @@ extension `Lint.Rule Tests`.`unchecked call site Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`unchecked call site`.observe(parsed, .warning).findings
     }
 

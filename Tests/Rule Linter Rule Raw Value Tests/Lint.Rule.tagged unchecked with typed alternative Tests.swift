@@ -20,7 +20,7 @@ extension `Lint.Rule Tests`.`tagged unchecked with typed alternative Tests` {
         in source: Swift::String,
         file: Swift::String = "test.swift"
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`tagged unchecked with typed alternative`.observe(parsed, .warning).findings
     }
 }

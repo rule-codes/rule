@@ -20,7 +20,7 @@ extension `Lint.Rule Tests`.`unsafe storage visibility Tests` {
         in source: Swift::String,
         file: Swift::String = "Sources/X/Test.swift"
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`unsafe storage visibility`.observe(parsed, .warning).findings
     }
 }

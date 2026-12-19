@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests` {
     )
         -> [Diagnostic.Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`unchecked sendable revalidation anchor`.observe(parsed, .warning).findings
     }
 }

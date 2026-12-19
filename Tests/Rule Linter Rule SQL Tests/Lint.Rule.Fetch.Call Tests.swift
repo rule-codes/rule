@@ -12,7 +12,7 @@ struct `Lint.Rule.Fetch.Call Tests` {
 
 extension `Lint.Rule.Fetch.Call Tests` {
     static func findings(_ source: Swift::String, file: Swift::String = "Sources/Controls Store/Store.swift") -> [Diagnostic.Record] {
-        Lint.Rule.`fetch call`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        Lint.Rule.`fetch call`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

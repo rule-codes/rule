@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`do throws for typed catch Tests` {
     )
         -> [Diagnostic.Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`do throws for typed catch`.observe(parsed, .warning).findings
     }
 }

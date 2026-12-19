@@ -18,7 +18,7 @@ extension `Lint.Rule Tests`.`platform floor Tests` {
         _ source: Swift::String,
         file: Swift::String = "Package.swift"
     ) -> Lint.Rule.Observation {
-        Lint.Rule.`platform floor`.observe(Lint.Source.parsed(from: source, file: file), .warning)
+        Lint.Rule.`platform floor`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning)
     }
 }
 

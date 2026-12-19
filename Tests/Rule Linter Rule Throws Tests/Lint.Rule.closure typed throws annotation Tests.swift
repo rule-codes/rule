@@ -24,7 +24,7 @@ extension `Lint.Rule Tests`.`closure typed throws annotation Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`closure typed throws annotation`.observe(parsed, .warning).findings
     }
 }

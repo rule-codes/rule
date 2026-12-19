@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`optionset shell pattern Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`optionset shell pattern`.observe(parsed, .warning).findings
     }
 }

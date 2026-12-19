@@ -20,7 +20,7 @@ extension `Lint.Rule Tests`.`architecture foundation type Tests` {
         in source: String,
         file: String = "Sources/Model Core/Model.swift"
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`architecture foundation type`.observe(parsed, .warning).findings
     }
 

@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`protocol sentinel under generic front door Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`protocol sentinel under generic front door`.observe(parsed, .warning).findings
     }
 }

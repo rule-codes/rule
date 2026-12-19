@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`dead case per platform Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`dead case per platform`.observe(parsed, .warning).findings
     }
 }

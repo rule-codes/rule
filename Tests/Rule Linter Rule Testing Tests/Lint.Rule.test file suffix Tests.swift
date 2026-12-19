@@ -27,7 +27,7 @@ extension `Lint.Rule Tests`.`test file suffix Tests` {
         source: Swift::String,
         file: Swift::String
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`test file suffix`.observe(parsed, .warning).findings
     }
 }

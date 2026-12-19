@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`optimize suppression attribute Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`optimize suppression attribute`.observe(parsed, .warning).findings
     }
 }

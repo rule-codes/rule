@@ -58,7 +58,7 @@ extension `Lint.Rule Tests` {
             let fixture = try Lint.Source.Fixture(files: files)
             let parsed = Lint.Source.parsed(
                 from: leaf,
-                file: fixture.root + "/census/census-server/Package.swift",
+                file: Lint.Source.Name(fixture.root + "/census/census-server/Package.swift"),
                 path: Lint.Source.Path("census-server/Package.swift")
             )
             return Lint.Rule.`nested package`.observe(parsed, .warning).findings

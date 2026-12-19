@@ -16,7 +16,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`empty source file Tests` {
     static func parsed(_ source: Swift::String, file: Swift::String = "Sources/X/exports.swift") -> Lint.Source.Parsed {
-        Lint.Source.parsed(from: source, file: file)
+        Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
     }
 }
 
@@ -59,7 +59,7 @@ extension `Lint.Rule Tests`.`empty source file Tests` {
         let index = control.index(tree: Parser.parse(source: "\n")) { Parser.parse(source: $0) }
         let parsed = Lint.Source.parsed(
             from: "\n",
-            file: root + "/" + file,
+            file: Lint.Source.Name(root + "/" + file),
             path: Lint.Source.Path(file),
             index: index
         )

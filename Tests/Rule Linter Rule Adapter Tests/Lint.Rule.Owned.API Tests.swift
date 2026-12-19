@@ -13,7 +13,7 @@ struct `Lint.Rule.Owned.API Tests` {
 
 extension `Lint.Rule.Owned.API Tests` {
     static func findings(_ source: Swift::String, file: Swift::String = "Sources/Almanac SQLite/Originals.swift") -> [Diagnostic.Record] {
-        Lint.Rule.`owned api`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        Lint.Rule.`owned api`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

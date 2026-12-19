@@ -216,7 +216,7 @@ extension `Lint.Rule.Seam Tests`.Unit {
     ) -> [Diagnostic.Record] {
         var index = Lint.Source.Index.collect(from: Parser.parse(source: source), path: Lint.Source.Path(file))
         if contract { index.merge(.collect(from: Parser.parse(source: Self.contract), path: "Sources/Dossier/Desk.swift")) }
-        return Lint.Rule.`store connection seam`.observe(Lint.Source.parsed(from: source, file: file, index: index), .warning).findings
+        return Lint.Rule.`store connection seam`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file), index: index), .warning).findings
     }
 
     @Test(arguments: [

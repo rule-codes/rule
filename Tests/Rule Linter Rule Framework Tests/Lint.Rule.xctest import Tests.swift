@@ -17,12 +17,12 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`xctest import Tests` {
     static func findings(in source: String, file: String = "test.swift") -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`xctest import`.observe(parsed, .warning).findings
     }
 
     static func findingsInFork(in source: String, file: String = "test.swift") -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`xctest import in fork`.observe(parsed, .warning).findings
     }
 }

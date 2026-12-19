@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`compound suite name Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`compound suite name`.observe(parsed, .warning).findings
     }
 }

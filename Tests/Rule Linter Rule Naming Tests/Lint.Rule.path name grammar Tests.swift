@@ -21,7 +21,7 @@ extension `Lint.Rule Tests`.`path name grammar Tests` {
         in source: Swift::String,
         file: Swift::String
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`path name grammar`.observe(parsed, .warning).findings
     }
 }

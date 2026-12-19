@@ -14,7 +14,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`unsafe pointer in public signature Tests` {
     static func findings(_ source: Swift::String, file: Swift::String = "Sources/X/X.swift") -> [Diagnostic.Record] {
-        Lint.Rule.`unsafe pointer in public signature`.observe(Lint.Source.parsed(from: source, file: file), .warning)
+        Lint.Rule.`unsafe pointer in public signature`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning)
             .findings
     }
 }

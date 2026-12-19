@@ -18,7 +18,7 @@ extension `Lint.Rule Tests`.`canonical settings tail Tests` {
         _ source: Swift::String,
         file: Swift::String = "Package.swift"
     ) -> Lint.Rule.Observation {
-        Lint.Rule.`canonical settings tail`.observe(Lint.Source.parsed(from: source, file: file), .warning)
+        Lint.Rule.`canonical settings tail`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning)
     }
 }
 

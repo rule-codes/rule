@@ -18,7 +18,7 @@ extension `Lint.Rule Tests`.`test target naming Tests` {
         _ source: Swift::String,
         file: Swift::String = "Package.swift"
     ) -> Lint.Rule.Observation {
-        Lint.Rule.`test target naming`.observe(Lint.Source.parsed(from: source, file: file), .warning)
+        Lint.Rule.`test target naming`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning)
     }
 }
 

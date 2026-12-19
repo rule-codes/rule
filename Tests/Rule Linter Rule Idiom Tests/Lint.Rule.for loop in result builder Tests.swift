@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`for loop in result builder Tests` {
         severity: Diagnostic.Severity = .warning,
         file: Swift::String = "test.swift"
     ) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return rule.observe(parsed, severity).findings
     }
 }

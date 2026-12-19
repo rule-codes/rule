@@ -12,7 +12,7 @@ struct `Lint.Rule.Unbounded.Fetch Tests` {
 
 extension `Lint.Rule.Unbounded.Fetch Tests` {
     static func findings(_ source: Swift::String, file: Swift::String = "Sources/Controls Store/Store.swift") -> [Diagnostic.Record] {
-        Lint.Rule.`unbounded fetch`.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        Lint.Rule.`unbounded fetch`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

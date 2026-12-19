@@ -17,7 +17,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`hoisted protocol alias Tests` {
     static func findings(in source: String, file: String = "test.swift") -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`hoisted protocol alias`.observe(parsed, .warning).findings
     }
 }

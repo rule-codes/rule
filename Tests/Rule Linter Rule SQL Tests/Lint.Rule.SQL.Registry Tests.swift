@@ -27,7 +27,7 @@ extension `Lint.Rule.SQL.Registry Tests` {
         exceptions: Lint.SQL.Exceptions = .none
     ) -> [Diagnostic.Record] {
         Lint.Rule.`sql registry`(exceptions: exceptions)
-            .observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+            .observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 }
 

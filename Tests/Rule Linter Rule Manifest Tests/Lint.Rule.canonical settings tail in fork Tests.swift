@@ -41,7 +41,7 @@ extension `Lint.Rule Tests`.`canonical settings tail in fork Tests`.Unit {
     @Test
     func `each control yields its finding count`() {
         for control in Lint.Rule.`canonical settings tail in fork`.controls {
-            let parsed = Lint.Source.parsed(from: control.source, file: control.path.underlying)
+            let parsed = Lint.Source.parsed(from: control.source, file: Lint.Source.Name(control.path.underlying))
             #expect(
                 Lint.Rule.`canonical settings tail in fork`.observe(parsed, .warning).findings.count
                     == control.expectation.count,

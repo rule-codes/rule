@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`test display name string Tests` {
     ) -> [Diagnostic
         .Record]
     {
-        let parsed = Lint.Source.parsed(from: source, file: file)
+        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
         return Lint.Rule.`test display name string`.observe(parsed, .warning).findings
     }
 }

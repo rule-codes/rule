@@ -16,7 +16,7 @@ extension `Feature Tests` {
         _ source: Swift::String,
         file: Swift::String = "Sources/Almanac/Sweep.swift"
     ) -> [Diagnostic.Record] {
-        rule.observe(Lint.Source.parsed(from: source, file: file), .warning).findings
+        rule.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings
     }
 
     static let outside = """

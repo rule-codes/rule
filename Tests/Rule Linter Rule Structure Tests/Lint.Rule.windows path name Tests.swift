@@ -13,7 +13,7 @@ extension `Lint.Rule Tests` {
 
 extension `Lint.Rule Tests`.`windows path name Tests` {
     static func findings(file: String) -> [Diagnostic.Record] {
-        let parsed = Lint.Source.parsed(from: "struct Value {}", file: file)
+        let parsed = Lint.Source.parsed(from: "struct Value {}", file: Lint.Source.Name(file))
         return Lint.Rule.`windows path name`.observe(parsed, .error).findings
     }
 }
