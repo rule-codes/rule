@@ -25,6 +25,7 @@ extension Rule.Application {
         case push(Push)
         case expectations(Expectations)
         case lintID(LintID)
+        case claim(Claim)
     }
 }
 
@@ -151,7 +152,10 @@ extension Rule.Application.Sweep {
 extension Rule.Application.Sweep {
 
     package static var configuration: Command::Command.Configuration {
-        .init(name: "sweep", abstract: "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push and expectations.")
+        .init(
+            name: "sweep",
+            abstract: "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id and claim."
+        )
     }
 
     package static var schema: Command::Command.Schema.Definition<Self> {
@@ -253,6 +257,12 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.lintID
                 )
+                Command::Command.Subcommand.Case(
+                    "claim",
+                    help: .init(abstract: "Claim the start of a platform's whole sweep on one kind of runner, at least an hour after the last."),
+                    initial: { .init() },
+                    map: Self.claim
+                )
             }
         }
     }
@@ -322,6 +332,10 @@ extension Rule.Application.Sweep {
         case .lintID(var command):
             try await command.run()
             self = .lintID(command)
+
+        case .claim(var command):
+            try await command.run()
+            self = .claim(command)
         }
     }
 }

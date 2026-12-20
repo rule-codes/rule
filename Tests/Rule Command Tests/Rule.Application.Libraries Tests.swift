@@ -1,3 +1,4 @@
+import File_System
 import JSON
 import Rule
 import Testing
@@ -5,6 +6,18 @@ import Testing
 @testable import Rule_Command
 
 @Suite struct `Rule.Application.Libraries Tests` {
+    @Test func `the manifests of a directory are Package.swift and its version-specific ones`() throws {
+        let anchor = try File.Path.Temporary.deterministic(prefix: "rule-libraries-tests", key: "", suffix: "")
+        let root = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-libraries-"))"
+        defer { Rule.Application.Sweep.remove(root) }
+        try Rule.Application.Compose.make(root)
+        for name in ["Package.swift", "Package@swift-6.0.swift", "Package.resolved", "Other.swift"] {
+            try Rule.Application.Compose.write("", at: "\(root)/\(name)")
+        }
+        #expect(try Rule.Application.Libraries.manifests(in: root) == ["\(root)/Package.swift", "\(root)/Package@swift-6.0.swift"])
+        #expect(try Rule.Application.Libraries.manifests(in: "\(root)/absent").isEmpty)
+    }
+
     @Test func `a linked library maps to its apt package, one that libc holds to none, and an unknown one is named`() {
         let manifest = """
             .systemLibrary(name: "A")

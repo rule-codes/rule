@@ -1,5 +1,7 @@
 package import Command
 import Console
+import Environment
+import File_System
 import Process
 package import Rule
 import Rule_Composition
@@ -23,7 +25,11 @@ extension Rule.Application.Libraries {
                 Each .linkedLibrary("name") of a manifest is mapped to its apt development package, and each \
                 .apt(["package"]) provider that the map knows is kept. A package that is missing is installed; the \
                 packages the graph needs are printed on standard output, space separated. A library with no mapping \
-                and a provider the map does not know give a warning. It does nothing where there is no apt-get.
+                and a provider the map does not know give a warning. It does nothing where there is no apt-get. \
+                With no manifests named, it reads the graph of the package in the current directory: it resolves \
+                that package and Tests/Package.swift with every trait enabled, and reads their manifests and those \
+                of every checkout, the version-specific Package@swift-*.swift included. It then adds the packages \
+                to GITHUB_STEP_SUMMARY when that is set.
                 """
         )
     }
@@ -35,7 +41,7 @@ extension Rule.Application.Libraries {
                 name: "manifests",
                 placeholder: "Package.swift",
                 arity: .atLeast(0),
-                help: .init(abstract: "The manifests of the package graph, the dependencies' included.")
+                help: .init(abstract: "The manifests of the package graph, the dependencies' included (default: the graph of the package here).")
             )
         }
     }
@@ -104,8 +110,9 @@ extension Rule.Application.Libraries {
                 Console.Output.error("no apt-get (non-Debian runner): skipping system-dependency derivation\n")
                 Process.Exit.normal(0)
             }
+            let graph = manifests.isEmpty
             var texts: [Swift.String] = []
-            for manifest in manifests {
+            for manifest in graph ? try await Self.graph() : manifests {
                 texts.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(manifest)))
             }
             let need = Self.need(manifests: texts)
@@ -130,12 +137,45 @@ extension Rule.Application.Libraries {
                 }
             }
             print(need.packages.joined(separator: " "))
+            if graph, !need.packages.isEmpty, let summary = Environment.read("GITHUB_STEP_SUMMARY"), !summary.isEmpty {
+                let path = try Rule.Application.Compose.path(summary)
+                let before = File.System.Stat.exists(at: path) ? try Rule::Rule.Composition.text(at: path) : ""
+                try Rule.Application.Compose.write(
+                    before + "System dev-packages provisioned for this graph: `\(need.packages.joined(separator: " "))`\n",
+                    at: summary
+                )
+            }
             code = 0
         } catch {
             Console.Output.error("rule codes libraries: \(error)\n")
             code = 1
         }
         Process.Exit.normal(code)
+    }
+
+    static func graph() async throws(Rule::Rule.Error) -> [Swift.String] {
+        var roots = ["."]
+        if File.System.Stat.exists(at: try Rule.Application.Compose.path("Tests/Package.swift")) { roots.append("Tests") }
+        var manifests: [Swift.String] = []
+        for root in roots {
+            if try await run(["swift", "package", "--package-path", root, "resolve", "--enable-all-traits"]) != 0 {
+                Console.Output.error("::warning::swift package resolve failed for \(root); the system libraries are read from what resolved\n")
+            }
+            manifests += try Self.manifests(in: root)
+            let checkouts = "\(root)/.build/checkouts"
+            guard File.System.Stat.exists(at: try Rule.Application.Compose.path(checkouts)) else { continue }
+            for checkout in try Rule.Application.Sweep.Graph.entries(of: checkouts).sorted() {
+                manifests += try Self.manifests(in: "\(checkouts)/\(checkout)")
+            }
+        }
+        return manifests
+    }
+
+    static func manifests(in directory: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {
+        guard File.System.Stat.exists(at: try Rule.Application.Compose.path(directory)) else { return [] }
+        return try Rule.Application.Sweep.Graph.entries(of: directory).sorted()
+            .filter { $0 == "Package.swift" || ($0.hasPrefix("Package@swift-") && $0.hasSuffix(".swift")) }
+            .map { "\(directory)/\($0)" }
     }
 
     static func hasApt() async -> Swift.Bool {
