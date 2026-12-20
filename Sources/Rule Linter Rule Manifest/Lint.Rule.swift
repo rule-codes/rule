@@ -683,6 +683,27 @@ extension Lint.Rule {
                 ]
             ),
             .init(
+                id: "target import edge a plugin's tool is not a target of its own",
+                source: """
+                    import PackageDescription
+
+                    let package = Package(
+                        name: "Fixture",
+                        targets: [
+                            .target(name: "Fixture Core"),
+                            .executableTarget(name: "Fixture Writer", dependencies: ["Fixture Core"]),
+                            .plugin(name: "Fixture Plugin", capability: .buildTool(), dependencies: [.target(name: "Fixture Writer")]),
+                        ]
+                    )
+                    """,
+                path: "Package.swift",
+                expectation: .clean,
+                files: [
+                    "Sources/Fixture Writer/main.swift": "import Fixture_Core",
+                    "Sources/Fixture Core/Core.swift": "import Foundation",
+                ]
+            ),
+            .init(
                 id: "target import edge absent materialized sources",
                 source: """
                     import PackageDescription

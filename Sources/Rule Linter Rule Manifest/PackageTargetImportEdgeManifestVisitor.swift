@@ -107,6 +107,9 @@ package final class PackageTargetImportEdgeManifestVisitor: SyntaxVisitor {
             manifest.targets.append(target)
             return .skipChildren
 
+        case "plugin":
+            return .skipChildren
+
         default:
             break
         }
