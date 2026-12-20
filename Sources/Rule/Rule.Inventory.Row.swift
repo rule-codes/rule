@@ -54,7 +54,7 @@ extension Rule.Inventory {
             self.depth = depth
             self.vendor = vendor
             self.clash = clash
-            self.platform = platform || layer != nil
+            self.platform = platform
             self.layer = layer
         }
     }

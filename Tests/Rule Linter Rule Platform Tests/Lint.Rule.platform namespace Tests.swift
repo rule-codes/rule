@@ -66,6 +66,16 @@ extension `Lint.Rule Tests`.`platform namespace Tests`.Unit {
     }
 
     @Test
+    func `a package of a platform layer is clean`() {
+        let parsed = Lint.Source.parsed(
+            from: "extension POSIX.Kernel.IO.Read {}",
+            file: Lint.Source.Name("Sources/ISO 9945/ISO_9945.IO.swift")
+        )
+        let standing = Rule.Repository.Standing(kind: "standard", layer: .standard)
+        #expect(Lint.Rule.`platform namespace`(in: standing).observe(parsed, .error).findings.isEmpty)
+    }
+
+    @Test
     func `the holder of the role kernel is clean`() {
         let findings = `Lint.Rule Tests`.`platform namespace Tests`.findings(
             in: "#if os(Linux)\npublic typealias Thread = Linux.Kernel.Thread\n#endif",

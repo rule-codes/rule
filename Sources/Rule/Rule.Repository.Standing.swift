@@ -18,7 +18,7 @@ extension Rule.Repository {
             self.kind = kind
             self.published = published
             self.defaults = defaults
-            self.platform = platform || layer != nil
+            self.platform = platform
             self.layer = layer
             self.namespaces = namespaces
         }
@@ -52,7 +52,7 @@ extension Rule.Repository.Standing {
         self.init(
             kind: row.kind ?? "",
             published: row.published,
-            platform: row.platform || kernel == true,
+            platform: row.platform || row.layer != nil || kernel == true,
             layer: row.layer ?? (kernel == true ? .kernel : nil),
             namespaces: inventory.map { $0.namespaces(of: row.repository.name) }
         )

@@ -6,7 +6,7 @@ extension Lint.Rule {
     public static let `platform namespace` = Lint.Rule.`platform namespace`(in: .init())
 
     public static func `platform namespace`(in standing: Rule::Rule.Repository.Standing) -> Lint.Rule {
-        let platform = standing.platform
+        let platform = standing.platform || standing.layer != nil
         return Lint.Rule(
             id: "platform namespace",
             default: .error,
