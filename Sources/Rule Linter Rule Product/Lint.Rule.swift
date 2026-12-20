@@ -1015,6 +1015,12 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "executable declaration an app with its scene body",
+                source: "import SwiftUI\n@main struct App: SwiftUI.App { var body: some Scene { WindowGroup { Text(\"\") } } }",
+                path: "Hosts/Guestbook/App.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "executable declaration a library target",
                 source: "struct Routes {}",
                 path: "Sources/Census/Routes.swift",

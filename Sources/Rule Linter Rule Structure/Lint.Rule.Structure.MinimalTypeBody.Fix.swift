@@ -143,6 +143,7 @@ internal func structureMinimalTypeBodyPartition(
         }
         if let variable = decl.as(VariableDeclSyntax.self) {
             if structureMinimalTypeBodyIsPropertyWrapperRequirement(variable, in: block)
+                || structureMinimalTypeBodyIsAppSceneBody(variable, in: block)
                 || structureMinimalTypeBodyHasInitAccessor(variable)
             {
                 remaining.append(member)

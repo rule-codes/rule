@@ -72,6 +72,26 @@ extension Lint.Rule {
                 path: "Sources/Structure Core/Box.swift",
                 expectation: .findings(1)
             ),
+            .init(
+                id: "minimal type body app scene body",
+                source: "import SwiftUI\n@main struct App: SwiftUI.App { let book = 0\n"
+                    + "    var body: some Scene { WindowGroup { Text(\"\") } } }",
+                path: "Hosts/Guestbook/App.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "minimal type body app other member",
+                source: "import SwiftUI\n@main struct App: SwiftUI.App { var body: some Scene { WindowGroup { Text(title) } }\n"
+                    + "    var title: String { \"\" }\n    func launch() {} }",
+                path: "Hosts/Guestbook/App.swift",
+                expectation: .findings(2)
+            ),
+            .init(
+                id: "minimal type body scene body outside the entry point",
+                source: "import SwiftUI\nstruct Window: Scene { var body: some Scene { WindowGroup { Text(\"\") } } }",
+                path: "Sources/Guestbook SwiftUI/Window.swift",
+                expectation: .findings(1)
+            ),
         ],
         observe: Lint.Rule.measured { source, severity in
             if source.file.name.path.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
@@ -146,6 +166,23 @@ internal func structureMinimalTypeBodyIsPropertyWrapperRequirement(
         }
         return name == "wrappedValue" || name == "projectedValue"
     }
+}
+
+internal func structureMinimalTypeBodyIsAppSceneBody(
+    _ variable: VariableDeclSyntax,
+    in block: MemberBlockSyntax
+) -> Swift::Bool {
+    guard !structureMinimalTypeBodyIsStaticOrClassMember(variable.modifiers),
+        let group = block.parent?.asProtocol((any DeclGroupSyntax).self),
+        group.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "main" }),
+        variable.bindings.count == 1,
+        let binding = variable.bindings.first,
+        binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == "body",
+        let type = binding.typeAnnotation?.type.as(SomeOrAnyTypeSyntax.self),
+        type.someOrAnySpecifier.tokenKind == .keyword(.some)
+    else { return false }
+    let constraint = type.constraint.trimmedDescription
+    return constraint == "Scene" || constraint == "SwiftUI.Scene"
 }
 
 internal func structureMinimalTypeBodyHasInitAccessor(_ variable: VariableDeclSyntax) -> Swift::Bool {
@@ -276,6 +313,7 @@ extension StructureMinimalTypeBodyVisitor {
             }
             if let variable = decl.as(VariableDeclSyntax.self) {
                 if structureMinimalTypeBodyIsPropertyWrapperRequirement(variable, in: block)
+                    || structureMinimalTypeBodyIsAppSceneBody(variable, in: block)
                     || structureMinimalTypeBodyHasInitAccessor(variable)
                 {
                     continue

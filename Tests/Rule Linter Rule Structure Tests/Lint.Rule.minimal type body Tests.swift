@@ -24,6 +24,38 @@ extension `Lint.Rule Tests`.`minimal type body Tests` {
 
 extension `Lint.Rule Tests`.`minimal type body Tests`.Unit {
     @Test
+    func `scene body of an app's main type is not flagged`() {
+        let source = """
+            import SwiftUI
+
+            @main
+            struct App: SwiftUI.App {
+                let book = Book()
+
+                var body: some Scene {
+                    WindowGroup { Panel(store: book) }
+                }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`minimal type body Tests`.findings(in: source, file: "Hosts/Guestbook/App.swift")
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `other members of an app's main type are flagged`() {
+        let source = """
+            @main
+            struct App: SwiftUI.App {
+                var body: some Scene { WindowGroup { Text(title) } }
+                var title: String { "" }
+                static var shared: some Scene { WindowGroup { Text("") } }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`minimal type body Tests`.findings(in: source, file: "Hosts/Guestbook/App.swift")
+        #expect(findings.count == 2)
+    }
+
+    @Test
     func `method in type body is flagged`() {
         let source = """
             struct Buffer {
