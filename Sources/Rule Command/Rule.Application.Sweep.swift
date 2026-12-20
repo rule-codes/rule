@@ -26,6 +26,7 @@ extension Rule.Application {
         case expectations(Expectations)
         case lintID(LintID)
         case claim(Claim)
+        case keep(Keep)
     }
 }
 
@@ -154,7 +155,7 @@ extension Rule.Application.Sweep {
     package static var configuration: Command::Command.Configuration {
         .init(
             name: "sweep",
-            abstract: "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id and claim."
+            abstract: "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim and keep."
         )
     }
 
@@ -263,6 +264,12 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.claim
                 )
+                Command::Command.Subcommand.Case(
+                    "keep",
+                    help: .init(abstract: "Commit every change in a checkout of the branch that keeps the records, and push it."),
+                    initial: { .init() },
+                    map: Self.keep
+                )
             }
         }
     }
@@ -336,6 +343,10 @@ extension Rule.Application.Sweep {
         case .claim(var command):
             try await command.run()
             self = .claim(command)
+
+        case .keep(var command):
+            try await command.run()
+            self = .keep(command)
         }
     }
 }
