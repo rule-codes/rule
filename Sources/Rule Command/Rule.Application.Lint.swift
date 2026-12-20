@@ -78,7 +78,8 @@ extension Rule.Application.Lint {
                 signed-in tool census_placement. \
                 --class is needed for a private repository such as a product: the rule bundle has no SQL rules, \
                 so without --class product its SQL findings do not show. \
-                A manifest that the linter cannot read is not a stop: each unmeasured line names its file, rule and cause. \
+                A file that a rule cannot read, such as a manifest of an unusual shape, is not a stop: it is an \
+                error finding of that rule at the file, and its message names the cause. \
                 In a fork, a line before the outcome measures the fork's own code: its declarations under \
                 `Sources` that are not a typealias, a re-export or a one-call forwarder, and their lines, as \
                 `rule codes fork own` counts them. It is a measure, not a finding, and changes no exit status.

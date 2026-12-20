@@ -46,6 +46,23 @@ extension `Lint.Rule Tests`.`scan in loop Tests`.Unit {
         #expect(`Lint.Rule Tests`.`scan in loop Tests`.findings(in: source).isEmpty)
     }
 
+    @Test
+    func `census's ordering of expected findings is found, and its grouped fix is clean`() {
+        let scan = """
+            func normalized(_ rules: [Rule], _ expected: [Finding]) -> [Finding] {
+              rules.flatMap { rule in Rule.ordered(expected.filter { $0.rule == rule }) }
+            }
+            """
+        let grouped = """
+            func normalized(_ rules: [Rule], _ expected: [Finding]) -> [Finding] {
+              let byRule = Dictionary(grouping: expected, by: \\.rule)
+              return rules.flatMap { rule in Rule.ordered(byRule[rule] ?? []) }
+            }
+            """
+        #expect(`Lint.Rule Tests`.`scan in loop Tests`.findings(in: scan).count == 1)
+        #expect(`Lint.Rule Tests`.`scan in loop Tests`.findings(in: grouped).isEmpty)
+    }
+
     @Test(arguments: [
         "func f(_ rows: [Row]) -> Row? { rows.first { $0.isOpen } }",
         "func f(_ groups: [Group]) { for group in groups { _ = group.rows.filter { $0.isOpen } } }",

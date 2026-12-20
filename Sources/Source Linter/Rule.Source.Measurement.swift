@@ -10,8 +10,9 @@ extension Rule.Source.Measurement {
         subject: Rule::Rule.Source.Subject,
         rules: [Rule::Rule.Source.Check.ID],
         generated: Swift.Set<Git.Path> = [],
-        outcome: Lint.Run.Outcome
+        outcome measured: Lint.Run.Outcome
     ) -> Self {
+        let outcome = Self.unreadable(measured)
         let linted = subject.linted(generated: generated).map(\.description)
         guard !linted.isEmpty else {
             return .init(
@@ -182,6 +183,57 @@ extension Rule.Source.Measurement {
             repairs: repairs,
             controls: controls,
             verdict: verdict
+        )
+    }
+
+    package static func unreadable(_ outcome: Lint.Run.Outcome) -> Lint.Run.Outcome {
+        var findings = outcome.findings
+        var repairs = outcome.repairs
+        let observations = outcome.observations.map { observation -> Lint.Run.Observation in
+            guard case .unmeasured(.unsupportedSourceShape(let detail)) = observation.coverage else {
+                return observation
+            }
+            let file = observation.file.string
+            findings.append(
+                Lint.Finding(
+                    record: Diagnostic.Record(
+                        location: Source.Location(
+                            fileID: file,
+                            filePath: file,
+                            line: Text.Line.Number(1),
+                            column: Text.Line.Column(_unchecked: Cardinal.one)
+                        ),
+                        severity: .error,
+                        identifier: observation.rule.underlying,
+                        message: "[\(observation.rule.underlying)]: the rule cannot read this file: \(detail). "
+                            + "Write the file in a shape the rule reads, or teach the rule this shape."
+                    )
+                )
+            )
+            if !repairs.contains(where: { $0.file == observation.file && $0.rule == observation.rule }) {
+                repairs.append(
+                    .init(
+                        file: observation.file,
+                        rule: observation.rule,
+                        proposal: .refused(.unsupportedSourceShape(detail))
+                    )
+                )
+            }
+            return .init(
+                file: observation.file,
+                rule: observation.rule,
+                coverage: .measured,
+                applicability: .applicable
+            )
+        }
+        return .init(
+            findings: findings,
+            suppressed: outcome.suppressed,
+            files: outcome.files,
+            rules: outcome.rules,
+            observations: observations,
+            repairs: repairs,
+            controls: outcome.controls
         )
     }
 
