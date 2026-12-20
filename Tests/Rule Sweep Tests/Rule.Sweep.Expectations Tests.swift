@@ -3,6 +3,7 @@ import Git
 import Path
 import Rule
 import Testing
+import Time
 
 @testable import Rule_Sweep
 
@@ -112,7 +113,12 @@ import Testing
             -old
             +new
             """
-        let commit = Git.Commit(id: Git.Object.ID(rawValue: String(repeating: "a", count: 40))!, message: "Loosen one")
+        let commit = Git.Commit(
+            id: Git.Object.ID(rawValue: String(repeating: "a", count: 40))!,
+            message: "Loosen one",
+            author: Git.Commit.Author(name: "A Tester", address: "tester@example.com"),
+            time: Time.Instant(secondsSinceUnixEpoch: 0)
+        )
         let findings = Rule.Sweep.Expectations.findings(of: commit, patch: patch, before: { _ in nil }, after: { _ in nil })
         #expect(findings.map(\.kind) == [.disabled, .tolerance, .reference])
         #expect(findings.map(\.line) == [3, 6, 1])

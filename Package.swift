@@ -93,6 +93,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/package", branch: "main"),
         .package(url: "https://github.com/rule-codes/package-graph", branch: "main", traits: ["SwiftSyntax"]),
         .package(url: "https://github.com/rule-codes/path", branch: "main"),
+        .package(url: "https://github.com/rule-codes/time", branch: "main"),
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
         .package(url: "https://github.com/rule-codes/thread", branch: "main"),
     ],
@@ -448,6 +449,7 @@ let package = Package(
                 .product(name: "Git", package: "git"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Path", package: "path"),
+                .product(name: "Time", package: "time"),
             ]
         ),
         .target(
