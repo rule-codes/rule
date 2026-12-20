@@ -66,14 +66,21 @@ extension Lint.Rule {
             else {
                 return []
             }
-            let visitor = ProductRootTypeVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                target: target
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return productRootTypes(in: source.tree.statements, target: target).map { declared in
+                let location = source.converter.location(for: declared.token.positionAfterSkippingLeadingTrivia)
+                return Diagnostic.Record(
+                    location: Source.Location(
+                        fileID: source.file.name.id,
+                        filePath: source.file.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
+                    severity: severity,
+                    identifier: "product root type",
+                    message: "[product root type] [G3]: `\(target)` declares bare top-level type `\(declared.name)`. "
+                        + "Product types nest under the product's root enum."
+                )
+            }
         }
     )
 }
@@ -98,80 +105,45 @@ private func productRootAllows(_ name: Swift::String, in target: Swift::String) 
     return false
 }
 
-private final class ProductRootTypeVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    let target: Swift::String
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        target: Swift::String
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.target = target
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
-        scan(node.statements)
-        return .skipChildren
-    }
-
-    private func scan(_ statements: CodeBlockItemListSyntax) {
-        for statement in statements {
-            guard let decl = statement.item.as(DeclSyntax.self) else { continue }
-            if let conditional = decl.as(IfConfigDeclSyntax.self) {
-                for clause in conditional.clauses {
-                    if case .statements(let nested) = clause.elements {
-                        scan(nested)
-                    }
+private func productRootTypes(
+    in statements: CodeBlockItemListSyntax,
+    target: Swift::String
+) -> [(token: TokenSyntax, name: Swift::String)] {
+    var found: [(token: TokenSyntax, name: Swift::String)] = []
+    for statement in statements {
+        guard let decl = statement.item.as(DeclSyntax.self) else { continue }
+        if let conditional = decl.as(IfConfigDeclSyntax.self) {
+            for clause in conditional.clauses {
+                if case .statements(let nested) = clause.elements {
+                    found += productRootTypes(in: nested, target: target)
                 }
-                continue
             }
-            let declared: (token: TokenSyntax, modifiers: DeclModifierListSyntax)? =
-                if let node = decl.as(StructDeclSyntax.self) {
-                    (node.name, node.modifiers)
-                } else if let node = decl.as(EnumDeclSyntax.self) {
-                    (node.name, node.modifiers)
-                } else if let node = decl.as(ClassDeclSyntax.self) {
-                    (node.name, node.modifiers)
-                } else if let node = decl.as(ActorDeclSyntax.self) {
-                    (node.name, node.modifiers)
-                } else if let node = decl.as(ProtocolDeclSyntax.self) {
-                    (node.name, node.modifiers)
-                } else {
-                    nil
-                }
-            guard let declared,
-                declared.modifiers.contains(where: {
-                    $0.name.tokenKind == .keyword(.public)
-                        || $0.name.tokenKind == .keyword(.open)
-                        || $0.name.tokenKind == .keyword(.package)
-                })
-            else { continue }
-            let name = declared.token.text.filter { $0 != "`" }
-            guard !productRootAllows(name, in: target) else { continue }
-            let location = converter.location(for: declared.token.positionAfterSkippingLeadingTrivia)
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "product root type",
-                    message: "[product root type] [G3]: `\(target)` declares bare top-level type `\(name)`. "
-                        + "Product types nest under the product's root enum."
-                )
-            )
+            continue
         }
+        let declared: (token: TokenSyntax, modifiers: DeclModifierListSyntax)? =
+            if let node = decl.as(StructDeclSyntax.self) {
+                (node.name, node.modifiers)
+            } else if let node = decl.as(EnumDeclSyntax.self) {
+                (node.name, node.modifiers)
+            } else if let node = decl.as(ClassDeclSyntax.self) {
+                (node.name, node.modifiers)
+            } else if let node = decl.as(ActorDeclSyntax.self) {
+                (node.name, node.modifiers)
+            } else if let node = decl.as(ProtocolDeclSyntax.self) {
+                (node.name, node.modifiers)
+            } else {
+                nil
+            }
+        guard let declared,
+            declared.modifiers.contains(where: {
+                $0.name.tokenKind == .keyword(.public)
+                    || $0.name.tokenKind == .keyword(.open)
+                    || $0.name.tokenKind == .keyword(.package)
+            })
+        else { continue }
+        let name = declared.token.text.filter { $0 != "`" }
+        guard !productRootAllows(name, in: target) else { continue }
+        found.append((declared.token, name))
     }
+    return found
 }

@@ -43,9 +43,7 @@ extension Lint.Rule {
             guard !Lint.Scope.Target.isTest(source.path) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = FetchCallVisitor()
-            visitor.walk(source.tree)
-            let findings = visitor.names.map { name in
+            let findings = FetchCallVisitor.names(in: source.tree).map { name in
                 Lint.Scope.record(
                     at: name,
                     in: source,
@@ -66,19 +64,15 @@ package let `fetch call message`: Swift::String =
     + "fetch view, `statement.fetch.all(connection)`, `.fetch.one(connection)` or `.fetch.count(connection)`; "
     + "a hand-written `#sql` gets a result type, `#sql(\"…\", as: Row.self)`, and is fetched the same way."
 
-internal final class FetchCallVisitor: SyntaxVisitor {
-    var names: [TokenSyntax] = []
+internal enum FetchCallVisitor {}
 
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            ["fetchAll", "fetchOne", "fetchCount"].contains(member.declName.baseName.text)
-        {
-            names.append(member.declName.baseName)
+extension FetchCallVisitor {
+    static func names(in tree: SourceFileSyntax) -> [TokenSyntax] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).compactMap { node in
+            guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+                ["fetchAll", "fetchOne", "fetchCount"].contains(member.declName.baseName.text)
+            else { return nil }
+            return member.declName.baseName
         }
-        return .visitChildren
     }
 }

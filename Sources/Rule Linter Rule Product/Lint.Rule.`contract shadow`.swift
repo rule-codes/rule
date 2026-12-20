@@ -34,13 +34,11 @@ extension Lint.Rule {
                 let operations = Swift::Set(requirements.map { Swift::String($0.prefix { $0 != "(" }) })
                 if operations.count >= 2 { contracts[Swift::String(name.dropLast(".Interface".count))] = operations }
             }
-            let local = ContractShadowContracts(viewMode: .sourceAccurate)
-            local.walk(source.tree)
-            for (name, operations) in local.contracts where operations.count >= 2 { contracts[name] = operations }
+            for (name, operations) in contractShadowContracts(in: source.tree) where operations.count >= 2 {
+                contracts[name] = operations
+            }
             guard !contracts.isEmpty else { return [] }
-            let visitor = ContractShadowVisitor(contracts: contracts)
-            visitor.walk(source.tree)
-            return visitor.found.map { found in
+            return contractShadows(in: source.tree, contracts: contracts).map { found in
                 Lint.Scope.record(
                     at: found.node,
                     in: source,
@@ -56,12 +54,13 @@ extension Lint.Rule {
     )
 }
 
-private final class ContractShadowContracts: SyntaxVisitor {
-    var contracts: [Swift::String: Swift::Set<Swift::String>] = [:]
+private func contractShadowIsInterface(_ node: StructDeclSyntax) -> Swift::Bool {
+    node.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Interface" })
+}
 
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard node.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Interface" })
-        else { return .visitChildren }
+private func contractShadowContracts(in tree: some SyntaxProtocol) -> [Swift::String: Swift::Set<Swift::String>] {
+    var contracts: [Swift::String: Swift::Set<Swift::String>] = [:]
+    for node in Lint.Syntax.collect(StructDeclSyntax.self, in: tree, where: contractShadowIsInterface) {
         var operations: Swift::Set<Swift::String> = []
         for member in node.memberBlock.members {
             guard let requirements = member.decl.as(ProtocolDeclSyntax.self) else { continue }
@@ -70,46 +69,40 @@ private final class ContractShadowContracts: SyntaxVisitor {
             }
         }
         contracts[node.name.text] = operations
-        return .visitChildren
     }
+    return contracts
 }
 
-private final class ContractShadowVisitor: SyntaxVisitor {
-    let contracts: [Swift::String: Swift::Set<Swift::String>]
-    var found: [(node: Syntax, name: Swift::String, contract: Swift::String)] = []
-
-    init(contracts: [Swift::String: Swift::Set<Swift::String>]) {
-        self.contracts = contracts
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func shadowed(_ names: Swift::Set<Swift::String>) -> Swift::String? {
+private func contractShadows(
+    in tree: some SyntaxProtocol,
+    contracts: [Swift::String: Swift::Set<Swift::String>]
+) -> [(node: Syntax, name: Swift::String, contract: Swift::String)] {
+    func shadowed(_ names: Swift::Set<Swift::String>) -> Swift::String? {
         contracts.sorted { $0.key < $1.key }.first { $0.value.isSubset(of: names) }?.key
     }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        let cases = Swift::Set(
-            node.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }.flatMap { $0.elements.map(\.name.text) }
-        )
-        if let contract = shadowed(cases) { found.append((Syntax(node.name), node.name.text, contract)) }
-        return .visitChildren
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard !node.attributes.contains(where: { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Interface" })
-        else { return .visitChildren }
-        var closures: Swift::Set<Swift::String> = []
-        for member in node.memberBlock.members {
-            guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
-            for binding in variable.bindings {
-                guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                    let type = binding.typeAnnotation?.type,
-                    type.is(FunctionTypeSyntax.self) || type.is(AttributedTypeSyntax.self)
-                else { continue }
-                closures.insert(name)
+    var found: [(node: Syntax, name: Swift::String, contract: Swift::String)] = []
+    Lint.Syntax.walk(in: tree) { node in
+        if let node = node.as(EnumDeclSyntax.self) {
+            let cases = Swift::Set(
+                node.memberBlock.members.compactMap { $0.decl.as(EnumCaseDeclSyntax.self) }
+                    .flatMap { $0.elements.map(\.name.text) }
+            )
+            if let contract = shadowed(cases) { found.append((Syntax(node.name), node.name.text, contract)) }
+        } else if let node = node.as(StructDeclSyntax.self), !contractShadowIsInterface(node) {
+            var closures: Swift::Set<Swift::String> = []
+            for member in node.memberBlock.members {
+                guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
+                for binding in variable.bindings {
+                    guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                        let type = binding.typeAnnotation?.type,
+                        type.is(FunctionTypeSyntax.self) || type.is(AttributedTypeSyntax.self)
+                    else { continue }
+                    closures.insert(name)
+                }
             }
+            if let contract = shadowed(closures) { found.append((Syntax(node.name), node.name.text, contract)) }
         }
-        if let contract = shadowed(closures) { found.append((Syntax(node.name), node.name.text, contract)) }
         return .visitChildren
     }
+    return found
 }

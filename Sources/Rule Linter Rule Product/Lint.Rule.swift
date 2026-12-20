@@ -85,9 +85,7 @@ extension Lint.Rule {
         observe: { source, severity in
             Lint.Rule.productObservation(source, severity: severity, identifier: "ambient input") { place in
                 guard place.shippedRoot else { return nil }
-                let visitor = ProductAmbientInputVisitor(viewMode: .sourceAccurate)
-                visitor.walk(source.tree)
-                return visitor.found.map { found in
+                return ProductAmbientInputVisitor.found(in: source.tree).map { found in
                     (
                         found.position,
                         "[ambient input] [E1]: time, identifiers and randomness are inputs to everything in a root. "
@@ -142,9 +140,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ProductClientContractVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
-            return visitor.findings.map { finding in
+            ProductClientContractVisitor.findings(in: source.tree).map { finding in
                 let location = source.converter.location(for: finding.position)
                 return Diagnostic.Record(
                     location: Source.Location(
@@ -172,9 +168,7 @@ internal func productNamesPrincipal(_ type: Swift::String) -> Swift::Bool {
 }
 
 internal func productCoderless(_ type: TypeSyntax) -> Swift::String? {
-    let walker = ProductCoderlessWalker(viewMode: .sourceAccurate)
-    walker.walk(type)
-    return walker.reason
+    ProductCoderlessWalker.reason(in: type)
 }
 
 extension Lint.Rule {
@@ -348,8 +342,7 @@ extension Lint.Rule {
         ],
         observe: { source, severity in
             let nested = !Manifest.isRoot(source)
-            let traits = ProductHeavyTraitVisitor(viewMode: .sourceAccurate)
-            traits.walk(source.tree)
+            let traits = ProductHeavyTraitVisitor.found(in: source.tree)
             return Lint.Rule.observation(manifest: source, severity: severity, identifier: "heavy dependency") { graph in
                 guard !productManifestIsLeaf(nested: nested, graph) else { return nil }
                 return productHeavyDependencyFindings(graph) + productHeavyTraitFindings(traits, graph)
@@ -359,7 +352,7 @@ extension Lint.Rule {
 }
 
 internal func productHeavyTraitFindings(
-    _ traits: ProductHeavyTraitVisitor,
+    _ traits: [(position: AbsolutePosition, trait: Swift::String, package: Swift::String)],
     _ graph: Manifest.Graph
 ) -> [(position: AbsolutePosition, message: Swift::String)] {
     let shipped = Swift::Set(
@@ -370,7 +363,7 @@ internal func productHeavyTraitFindings(
             }
         }
     )
-    return traits.found.filter { shipped.contains($0.package) }.map { found in
+    return traits.filter { shipped.contains($0.package) }.map { found in
         (
             found.position,
             "[heavy dependency] [R1]: in a package something else depends on, no trait of a dependency brings in a "
@@ -475,8 +468,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            let settings = Product.Settings.Visitor(viewMode: .sourceAccurate)
-            settings.walk(source.tree)
+            let settings = Product.Settings.Visitor(in: source.tree)
             let nested = !Manifest.isRoot(source)
             return Lint.Rule.observation(manifest: source, severity: severity, identifier: "product isolation") {
                 productIsolationFindings($0, settings: settings, leaf: productManifestIsLeaf(nested: nested, $0))
@@ -782,9 +774,7 @@ extension Lint.Rule {
         observe: { source, severity in
             Lint.Rule.productObservation(source, severity: severity, identifier: "markup as text") { place in
                 guard !place.test else { return nil }
-                let visitor = ProductMarkupVisitor(viewMode: .sourceAccurate)
-                visitor.walk(source.tree)
-                return visitor.found.map { found in
+                return ProductMarkupVisitor.found(in: source.tree).map { found in
                     (
                         found.position,
                         "[markup as text]: a product writes its pages, styles and drawings with the DSLs (html, css, "
@@ -845,9 +835,7 @@ extension Lint.Rule {
         observe: { source, severity in
             Lint.Rule.productObservation(source, severity: severity, identifier: "notification center") { place in
                 guard !place.test else { return nil }
-                let visitor = ProductNotificationVisitor(adapter: place.adapter)
-                visitor.walk(source.tree)
-                return visitor.found.map { found in
+                return ProductNotificationVisitor.found(in: source.tree, adapter: place.adapter).map { found in
                     (
                         found.position,
                         "[notification center] [IS8]: a product's own events are contracts, never "
@@ -914,9 +902,7 @@ extension Lint.Rule {
                 guard !place.test, place.role != "Words", !place.target.hasSuffix("Test Support"), swiftUI else {
                     return nil
                 }
-                let visitor = ProductWordVisitor(viewMode: .sourceAccurate)
-                visitor.walk(source.tree)
-                return visitor.literals.map { literal in
+                return ProductWordVisitor.literals(in: source.tree).map { literal in
                     (
                         literal.position,
                         "[word outside words] [V1]: every word a product's own code shows lives in `<Product> "

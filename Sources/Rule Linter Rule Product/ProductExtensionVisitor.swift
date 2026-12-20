@@ -4,24 +4,18 @@ internal import Rule_Linter_Rule_Manifest
 internal import SwiftParser
 internal import SwiftSyntax
 
-internal final class ProductExtensionVisitor: SyntaxVisitor {
-    let contract: Swift::String
-    var found: [ExtensionDeclSyntax] = []
+internal enum ProductExtensionVisitor {
+}
 
-    init(contract: Swift::String) {
-        self.contract = contract
-        super.init(viewMode: .sourceAccurate)
-    }
-
+extension ProductExtensionVisitor {
     static func extensions(of contract: Swift::String, in file: SourceFileSyntax) -> [ExtensionDeclSyntax] {
-        let visitor = ProductExtensionVisitor(contract: contract)
-        visitor.walk(file)
-        return visitor.found
-    }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        let extended = node.extendedType.trimmedDescription
-        if extended == contract || extended.hasSuffix("." + contract) { found.append(node) }
-        return .skipChildren
+        var found: [ExtensionDeclSyntax] = []
+        Lint.Syntax.walk(in: file) { node in
+            guard let node = node.as(ExtensionDeclSyntax.self) else { return .visitChildren }
+            let extended = node.extendedType.trimmedDescription
+            if extended == contract || extended.hasSuffix("." + contract) { found.append(node) }
+            return .skipChildren
+        }
+        return found
     }
 }

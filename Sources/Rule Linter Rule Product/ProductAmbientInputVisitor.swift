@@ -1,9 +1,40 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ProductAmbientInputVisitor: SyntaxVisitor {
-    var found: [(position: AbsolutePosition, text: Swift::String)] = []
+internal enum ProductAmbientInputVisitor {
+}
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+extension ProductAmbientInputVisitor {
+    static func found(in tree: some SyntaxProtocol) -> [(position: AbsolutePosition, text: Swift::String)] {
+        var found: [(position: AbsolutePosition, text: Swift::String)] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let node = node.as(FunctionCallExprSyntax.self) {
+                found += call(node)
+            } else if let node = node.as(MemberAccessExprSyntax.self) {
+                let clocks = [
+                    "Date", "Foundation.Date", "ContinuousClock", "SuspendingClock", "ContinuousClock.Instant",
+                    "SuspendingClock.Instant",
+                ]
+                if node.declName.baseName.text == "now", let base = node.base?.trimmedDescription, clocks.contains(base) {
+                    found.append((node.positionAfterSkippingLeadingTrivia, base + ".now"))
+                }
+            } else if let node = node.as(DeclReferenceExprSyntax.self) {
+                if node.baseName.text == "SystemRandomNumberGenerator" {
+                    found.append((node.positionAfterSkippingLeadingTrivia, "SystemRandomNumberGenerator"))
+                }
+            } else if let node = node.as(IdentifierTypeSyntax.self) {
+                if node.name.text == "SystemRandomNumberGenerator" {
+                    found.append((node.positionAfterSkippingLeadingTrivia, "SystemRandomNumberGenerator"))
+                }
+            }
+            return .visitChildren
+        }
+        return found
+    }
+
+    private static func call(_ node: FunctionCallExprSyntax) -> [(position: AbsolutePosition, text: Swift::String)] {
+        var found: [(position: AbsolutePosition, text: Swift::String)] = []
         var callee = node.calledExpression.trimmedDescription
         if callee.hasSuffix(".init") { callee.removeLast(".init".count) }
         let made = ["Date", "UUID", "ContinuousClock", "SuspendingClock", "Foundation.Date", "Foundation.UUID"]
@@ -24,31 +55,6 @@ internal final class ProductAmbientInputVisitor: SyntaxVisitor {
             let labels = node.arguments.map { ($0.label?.text ?? "_") + ":" }.joined()
             found.append((node.positionAfterSkippingLeadingTrivia, "." + name + "(" + labels + ")"))
         }
-        return .visitChildren
-    }
-
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        let clocks = [
-            "Date", "Foundation.Date", "ContinuousClock", "SuspendingClock", "ContinuousClock.Instant",
-            "SuspendingClock.Instant",
-        ]
-        if node.declName.baseName.text == "now", let base = node.base?.trimmedDescription, clocks.contains(base) {
-            found.append((node.positionAfterSkippingLeadingTrivia, base + ".now"))
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.baseName.text == "SystemRandomNumberGenerator" {
-            found.append((node.positionAfterSkippingLeadingTrivia, "SystemRandomNumberGenerator"))
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
-        if node.name.text == "SystemRandomNumberGenerator" {
-            found.append((node.positionAfterSkippingLeadingTrivia, "SystemRandomNumberGenerator"))
-        }
-        return .visitChildren
+        return found
     }
 }

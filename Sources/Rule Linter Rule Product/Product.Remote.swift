@@ -23,9 +23,7 @@ extension Lint.Rule {
                 guard place.primary, place.shippedRoot, let root = Lint.Scope.File.root(of: source),
                     let product = Product.Remote(root: root, primary: place.target)
                 else { return nil }
-                let visitor = ProductContractVisitor(viewMode: .sourceAccurate)
-                visitor.walk(source.tree)
-                return visitor.contracts.filter { product.answers($0.name) }.flatMap { contract in
+                return ProductContractVisitor.contracts(in: source.tree).filter { product.answers($0.name) }.flatMap { contract in
                     let routed = product.routes(of: contract.name)
                     return contract.operations.filter { !routed.contains($0.name) }.map { operation in
                         (

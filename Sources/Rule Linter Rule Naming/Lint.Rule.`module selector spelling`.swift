@@ -62,29 +62,27 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let modules = NamingModuleSelectorImports(viewMode: .sourceAccurate)
-            modules.walk(source.tree)
+            let names = NamingModuleSelectorImports.names(in: source.tree)
             let visitor = NamingModuleSelectorSpellingVisitor(
                 source: source.file,
                 severity: severity,
                 converter: source.converter,
-                modules: modules.names.subtracting(source.types),
-                shown: NamingModuleSelectorImports.shown(modules.names, in: source.tree.description)
+                modules: names.subtracting(source.types),
+                shown: NamingModuleSelectorImports.shown(names, in: source.tree.description),
+                tree: source.tree
             )
-            visitor.walk(source.tree)
             return visitor.matches
         },
         repair: { source in
-            let modules = NamingModuleSelectorImports(viewMode: .sourceAccurate)
-            modules.walk(source.tree)
+            let names = NamingModuleSelectorImports.names(in: source.tree)
             let visitor = NamingModuleSelectorSpellingVisitor(
                 source: source.file,
                 severity: .warning,
                 converter: source.converter,
-                modules: modules.names.subtracting(source.types),
-                shown: NamingModuleSelectorImports.shown(modules.names, in: source.tree.description)
+                modules: names.subtracting(source.types),
+                shown: NamingModuleSelectorImports.shown(names, in: source.tree.description),
+                tree: source.tree
             )
-            visitor.walk(source.tree)
             let periods = zip(visitor.periods, visitor.periodModules).filter { visitor.shown.contains($0.1) }
             guard !periods.isEmpty else { return .unchanged }
             let text = source.tree.description

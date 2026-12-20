@@ -1,13 +1,31 @@
 import Lint
 internal import SwiftSyntax
 
-internal final class NamingPathGrammarPrimaryTypeCollector: SyntaxVisitor {
+internal struct NamingPathGrammarPrimaryTypeCollector {
     var declaresPrimaryType: Swift::Bool = false
     var paths: Swift::Set<Swift::String> = []
 
-    init() { super.init(viewMode: .sourceAccurate) }
+    init(in tree: SourceFileSyntax) {
+        for item in Lint.Syntax.Conditional.statements(tree.statements) {
+            guard case .decl(let decl) = item.item else { continue }
+            if let extensionDecl = decl.as(ExtensionDeclSyntax.self) {
+                let base = extensionDecl.extendedType.trimmedDescription.filter { $0 != "`" }
+                for member in extensionDecl.memberBlock.members where Self.isPrimary(member.decl) {
+                    declaresPrimaryType = true
+                    if let name = Self.name(of: member.decl) { paths.insert("\(base).\(name)") }
+                }
+                continue
+            }
+            if Self.isPrimary(decl) {
+                declaresPrimaryType = true
+                if let name = Self.name(of: decl) { paths.insert(name) }
+            }
+        }
+    }
+}
 
-    private func name(of decl: DeclSyntax) -> Swift::String? {
+extension NamingPathGrammarPrimaryTypeCollector {
+    private static func name(of decl: DeclSyntax) -> Swift::String? {
         let token: TokenSyntax
         if let d = decl.as(StructDeclSyntax.self) {
             token = d.name
@@ -25,7 +43,7 @@ internal final class NamingPathGrammarPrimaryTypeCollector: SyntaxVisitor {
         return token.text.filter { $0 != "`" }
     }
 
-    private func isPrimary(_ decl: DeclSyntax) -> Swift::Bool {
+    private static func isPrimary(_ decl: DeclSyntax) -> Swift::Bool {
         if let classDecl = decl.as(ClassDeclSyntax.self) {
             return !Naming.Visitor.extends(classDecl.inheritanceClause)
         }
@@ -33,24 +51,5 @@ internal final class NamingPathGrammarPrimaryTypeCollector: SyntaxVisitor {
             || decl.is(EnumDeclSyntax.self)
             || decl.is(ActorDeclSyntax.self)
             || decl.is(ProtocolDeclSyntax.self)
-    }
-
-    override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
-        for item in Lint.Syntax.Conditional.statements(node.statements) {
-            guard case .decl(let decl) = item.item else { continue }
-            if let extensionDecl = decl.as(ExtensionDeclSyntax.self) {
-                let base = extensionDecl.extendedType.trimmedDescription.filter { $0 != "`" }
-                for member in extensionDecl.memberBlock.members where isPrimary(member.decl) {
-                    declaresPrimaryType = true
-                    if let name = name(of: member.decl) { paths.insert("\(base).\(name)") }
-                }
-                continue
-            }
-            if isPrimary(decl) {
-                declaresPrimaryType = true
-                if let name = name(of: decl) { paths.insert(name) }
-            }
-        }
-        return .skipChildren
     }
 }

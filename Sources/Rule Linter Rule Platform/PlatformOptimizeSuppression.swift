@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -27,13 +28,12 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = PlatformOptimizeSuppressionVisitor(
+            return PlatformOptimizeSuppression.matches(
+                in: source.tree,
                 source: source.file,
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -64,52 +64,55 @@ internal func platformOptimizeSuppressionSemanticsString(
     return value
 }
 
-internal final class PlatformOptimizeSuppressionVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+internal enum PlatformOptimizeSuppression {}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
-        let name = node.attributeName.trimmedDescription
-        if name == "_optimize" {
-            if let arguments = node.arguments {
-                let mode = arguments.trimmedDescription
-                if mode == "none" || mode == "size" {
-                    emit(at: node)
+extension PlatformOptimizeSuppression {
+    internal static func matches(
+        in tree: SourceFileSyntax,
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter
+    ) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
+        Lint.Syntax.walk(in: tree) { node in
+            guard let node = node.as(AttributeSyntax.self) else { return .visitChildren }
+            let name = node.attributeName.trimmedDescription
+            if name == "_optimize" {
+                if let arguments = node.arguments {
+                    let mode = arguments.trimmedDescription
+                    if mode == "none" || mode == "size" {
+                        matches.append(record(at: node, source: source, severity: severity, converter: converter))
+                    }
+                }
+            } else if name == "_semantics" {
+                if let value = platformOptimizeSuppressionSemanticsString(node),
+                    value.hasPrefix("optimize.no.")
+                {
+                    matches.append(record(at: node, source: source, severity: severity, converter: converter))
                 }
             }
-        } else if name == "_semantics" {
-            if let value = platformOptimizeSuppressionSemanticsString(node),
-                value.hasPrefix("optimize.no.")
-            {
-                emit(at: node)
-            }
+            return .visitChildren
         }
-        return .visitChildren
+        return matches
     }
 
-    private func emit(at node: AttributeSyntax) {
+    private static func record(
+        at node: AttributeSyntax,
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter
+    ) -> Diagnostic.Record {
         let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "optimize suppression attribute",
-                message: platformOptimizeSuppressionMessage
-            )
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "optimize suppression attribute",
+            message: platformOptimizeSuppressionMessage
         )
     }
 }

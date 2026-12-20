@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -62,13 +63,12 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = PlatformSwiftQualificationVisitor(
+            PlatformSwiftQualification.matches(
+                in: source.tree,
                 source: source.file,
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         },
         repair: { source in
             guard let contents = platformSwiftQualificationFixed(source) else { return .unchanged }
@@ -181,73 +181,46 @@ internal func platformSwiftQualificationBareShadowedLeaves(
     return results
 }
 
-internal final class PlatformSwiftQualificationVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+internal enum PlatformSwiftQualification {}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "swift protocol qualification",
-                message: platformSwiftQualificationMessage
-            )
-        )
-    }
-
-    private func check(_ type: TypeSyntax) {
-        for leaf in platformSwiftQualificationBareShadowedLeaves(in: type) {
-            emit(at: leaf.position)
-        }
-    }
-
-    override func visit(_ node: InheritedTypeSyntax) -> SyntaxVisitorContinueKind {
-        if platformSwiftQualificationIsInsideStdlibExtension(Syntax(node)) {
+extension PlatformSwiftQualification {
+    internal static func matches(
+        in tree: SourceFileSyntax,
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter
+    ) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
+        Lint.Syntax.walk(in: tree) { node in
+            guard let type = checked(node), !platformSwiftQualificationIsInsideStdlibExtension(node) else {
+                return .visitChildren
+            }
+            for leaf in platformSwiftQualificationBareShadowedLeaves(in: type) {
+                let location = converter.location(for: leaf.position)
+                matches.append(
+                    Diagnostic.Record(
+                        location: Source.Location(
+                            fileID: source.name.id,
+                            filePath: source.name.path,
+                            line: Text.Line.Number(UInt(location.line)),
+                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                        ),
+                        severity: severity,
+                        identifier: "swift protocol qualification",
+                        message: platformSwiftQualificationMessage
+                    )
+                )
+            }
             return .visitChildren
         }
-        check(node.type)
-        return .visitChildren
+        return matches
     }
 
-    override func visit(_ node: GenericParameterSyntax) -> SyntaxVisitorContinueKind {
-        if platformSwiftQualificationIsInsideStdlibExtension(Syntax(node)) {
-            return .visitChildren
-        }
-        if let inherited = node.inheritedType {
-            check(inherited)
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: ConformanceRequirementSyntax) -> SyntaxVisitorContinueKind {
-        if platformSwiftQualificationIsInsideStdlibExtension(Syntax(node)) {
-            return .visitChildren
-        }
-        check(node.rightType)
-        return .visitChildren
-    }
-
-    override func visit(_ node: SomeOrAnyTypeSyntax) -> SyntaxVisitorContinueKind {
-        if platformSwiftQualificationIsInsideStdlibExtension(Syntax(node)) {
-            return .visitChildren
-        }
-        check(node.constraint)
-        return .visitChildren
+    private static func checked(_ node: Syntax) -> TypeSyntax? {
+        if let node = node.as(InheritedTypeSyntax.self) { return node.type }
+        if let node = node.as(GenericParameterSyntax.self) { return node.inheritedType }
+        if let node = node.as(ConformanceRequirementSyntax.self) { return node.rightType }
+        if let node = node.as(SomeOrAnyTypeSyntax.self) { return node.constraint }
+        return nil
     }
 }

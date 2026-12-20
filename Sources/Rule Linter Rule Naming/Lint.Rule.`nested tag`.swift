@@ -51,9 +51,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let extensions = NamingNestedTagConformanceCollector(viewMode: .sourceAccurate)
-            extensions.walk(source.tree)
-            let typesWithConformance = extensions.typesWithConformance
+            let typesWithConformance = NamingNestedTagConformanceCollector.typesWithConformance(in: source.tree)
             return Lint.Syntax.collect(
                 DeclSyntax.self,
                 in: source.tree,

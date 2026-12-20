@@ -1,27 +1,31 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ProductCoderlessWalker: SyntaxVisitor {
-    var reason: Swift::String?
+internal enum ProductCoderlessWalker {
+}
 
-    override func visit(_ node: FunctionTypeSyntax) -> SyntaxVisitorContinueKind {
-        reason = reason ?? "a closure"
-        return .skipChildren
-    }
-
-    override func visit(_ node: SomeOrAnyTypeSyntax) -> SyntaxVisitorContinueKind {
-        if node.constraint.trimmedDescription.split(separator: ".").last == "Error" { reason = reason ?? "`any Error`" }
-        return .visitChildren
-    }
-
-    override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
-        if ["URL", "FilePath"].contains(node.name.text) { reason = reason ?? "a file address" }
-        return .visitChildren
-    }
-
-    override func visit(_ node: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
-        if node.trimmedDescription == "File.Path" || node.trimmedDescription.hasSuffix("File.Path") {
-            reason = reason ?? "a file address"
+extension ProductCoderlessWalker {
+    static func reason(in type: some SyntaxProtocol) -> Swift::String? {
+        var reason: Swift::String?
+        Lint.Syntax.walk(in: type) { node in
+            if node.is(FunctionTypeSyntax.self) {
+                reason = reason ?? "a closure"
+                return .skipChildren
+            }
+            if let node = node.as(SomeOrAnyTypeSyntax.self),
+                node.constraint.trimmedDescription.split(separator: ".").last == "Error"
+            {
+                reason = reason ?? "`any Error`"
+            } else if let node = node.as(IdentifierTypeSyntax.self), ["URL", "FilePath"].contains(node.name.text) {
+                reason = reason ?? "a file address"
+            } else if let node = node.as(MemberTypeSyntax.self),
+                node.trimmedDescription == "File.Path" || node.trimmedDescription.hasSuffix("File.Path")
+            {
+                reason = reason ?? "a file address"
+            }
+            return .visitChildren
         }
-        return .visitChildren
+        return reason
     }
 }

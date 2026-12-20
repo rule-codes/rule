@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -66,9 +67,7 @@ extension Lint.Rule {
                 let imports = source.tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self) }
                     .compactMap { $0.path.first?.name.text }
                 guard imports.contains(where: { $0 == "HTTP" || $0 == "IETF_RFC_9110" }) else { return [] }
-                let visitor = RouteAsTextVisitor(viewMode: .sourceAccurate)
-                visitor.walk(source.tree)
-                return visitor.found.map { found in
+                return RouteAsTextVisitor.findings(in: source.tree).map { found in
                     (
                         found.position,
                         "[route as text]: a request is read into a route by an http-router router, the value "
@@ -81,61 +80,85 @@ extension Lint.Rule {
     )
 }
 
-private final class RouteAsTextVisitor: SyntaxVisitor {
+private struct RouteAsTextVisitor {
     var found: [(position: AbsolutePosition, text: Swift::String)] = []
     var bound: Swift::Set<Swift::String> = []
-    var scopes: [Swift::Set<Swift::String>] = []
+    var scopes: [(node: Syntax, bound: Swift::Set<Swift::String>)] = []
     var constants: Swift::Set<Swift::String> = []
+}
+
+extension RouteAsTextVisitor {
 
     static let comparisons: Swift::Set<Swift::String> = ["hasPrefix", "hasSuffix", "contains"]
 
     static let relative: Swift::Set<Swift::String> = ["/", "//"]
 
-    private func enter(_ parameters: FunctionParameterListSyntax?) -> SyntaxVisitorContinueKind {
-        scopes.append(bound)
+    static func findings(in tree: some SyntaxProtocol) -> [(position: AbsolutePosition, text: Swift::String)] {
+        var visitor = RouteAsTextVisitor()
+        Lint.Syntax.walk(in: tree) { node in
+            visitor.leave(toward: node)
+            visitor.visit(node)
+            return .visitChildren
+        }
+        return visitor.found
+    }
+
+    private mutating func leave(toward node: Syntax) {
+        while let scope = scopes.last, !Self.contains(scope.node, node) {
+            bound = scope.bound
+            scopes.removeLast()
+        }
+    }
+
+    private static func contains(_ ancestor: Syntax, _ node: Syntax) -> Swift::Bool {
+        var current: Syntax? = node
+        while let candidate = current {
+            if candidate.id == ancestor.id { return true }
+            current = candidate.parent
+        }
+        return false
+    }
+
+    private mutating func enter(_ node: Syntax, _ parameters: FunctionParameterListSyntax?) {
+        scopes.append((node, bound))
         for parameter in parameters ?? [] { bound.remove((parameter.secondName ?? parameter.firstName).text) }
-        return .visitChildren
     }
 
-    private func leave() { bound = scopes.popLast() ?? [] }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        enter(node.signature.parameterClause.parameters)
+    private mutating func visit(_ node: Syntax) {
+        if let decl = node.as(FunctionDeclSyntax.self) {
+            enter(node, decl.signature.parameterClause.parameters)
+        } else if let decl = node.as(InitializerDeclSyntax.self) {
+            enter(node, decl.signature.parameterClause.parameters)
+        } else if let decl = node.as(SubscriptDeclSyntax.self) {
+            enter(node, decl.parameterClause.parameters)
+        } else if node.is(AccessorDeclSyntax.self) {
+            enter(node, nil)
+        } else if let binding = node.as(PatternBindingSyntax.self) {
+            visit(binding)
+        } else if let condition = node.as(OptionalBindingConditionSyntax.self) {
+            if let name = condition.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                let value = condition.initializer?.value, read(value)
+            {
+                bound.insert(name)
+            }
+        } else if let sequence = node.as(SequenceExprSyntax.self) {
+            visit(sequence)
+        } else if let call = node.as(FunctionCallExprSyntax.self) {
+            visit(call)
+        } else if let switchExpr = node.as(SwitchExprSyntax.self) {
+            visit(switchExpr)
+        }
     }
-    override func visitPost(_ node: FunctionDeclSyntax) { leave() }
 
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        enter(node.signature.parameterClause.parameters)
-    }
-    override func visitPost(_ node: InitializerDeclSyntax) { leave() }
-
-    override func visit(_ node: SubscriptDeclSyntax) -> SyntaxVisitorContinueKind {
-        enter(node.parameterClause.parameters)
-    }
-    override func visitPost(_ node: SubscriptDeclSyntax) { leave() }
-
-    override func visit(_ node: AccessorDeclSyntax) -> SyntaxVisitorContinueKind { enter(nil) }
-    override func visitPost(_ node: AccessorDeclSyntax) { leave() }
-
-    override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
+    private mutating func visit(_ node: PatternBindingSyntax) {
         guard let name = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
             let value = node.initializer?.value
-        else { return .visitChildren }
+        else { return }
         if value.is(StringLiteralExprSyntax.self) { constants.insert(name) }
         if read(value) { bound.insert(name) }
-        return .visitChildren
     }
 
-    override func visit(_ node: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
-        if let name = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-            let value = node.initializer?.value, read(value)
-        {
-            bound.insert(name)
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+    private mutating func visit(_ node: SequenceExprSyntax) {
         let elements = Swift::Array(node.elements)
         for index in elements.indices.dropFirst().dropLast() {
             guard let text = elements[index].as(BinaryOperatorExprSyntax.self)?.operator.text,
@@ -149,13 +172,12 @@ private final class RouteAsTextVisitor: SyntaxVisitor {
                 found.append((left.positionAfterSkippingLeadingTrivia, "`\(text)` with a literal"))
             }
         }
-        return .visitChildren
     }
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    private mutating func visit(_ node: FunctionCallExprSyntax) {
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self), let base = member.base,
             read(base)
-        else { return .visitChildren }
+        else { return }
         let name = member.declName.baseName.text
         let literal = node.arguments.first?.expression.as(StringLiteralExprSyntax.self)
         if Self.comparisons.contains(name), let literal, node.arguments.count == 1,
@@ -167,13 +189,13 @@ private final class RouteAsTextVisitor: SyntaxVisitor {
         {
             found.append((node.positionAfterSkippingLeadingTrivia, "`split(separator: \"/\")`"))
         }
-        return .visitChildren
     }
 
-    override func visit(_ node: SwitchExprSyntax) -> SyntaxVisitorContinueKind {
+    private mutating func visit(_ node: SwitchExprSyntax) {
         let subject = node.subject
         let subjects = subject.as(TupleExprSyntax.self).map { Swift::Array($0.elements.map(\.expression)) } ?? [subject]
-        guard subjects.contains(where: read) else { return .visitChildren }
+        guard subjects.contains(where: { read($0) }) else { return }
+        let constants = constants
         let literal = node.cases.contains { element in
             guard let label = element.as(SwitchCaseSyntax.self)?.label.as(SwitchCaseLabelSyntax.self) else {
                 return false
@@ -187,7 +209,6 @@ private final class RouteAsTextVisitor: SyntaxVisitor {
             }
         }
         if literal { found.append((node.switchKeyword.positionAfterSkippingLeadingTrivia, "a `switch` over it")) }
-        return .visitChildren
     }
 
     private func read(_ expression: ExprSyntax) -> Swift::Bool {

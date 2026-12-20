@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,12 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = PlatformCTypeInPublicAPIVisitor(
+            PlatformCTypeInPublicAPI.matches(
+                in: source.tree,
                 source: source.file,
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -126,74 +126,64 @@ internal func platformCTypeInPublicAPIContainsCType(_ type: TypeSyntax) -> Swift
     return false
 }
 
-internal final class PlatformCTypeInPublicAPIVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+internal enum PlatformCTypeInPublicAPI {}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkSignature(
-            node: Syntax(node),
-            modifiers: node.modifiers,
-            signature: node.signature,
-            emitAt: node.funcKeyword.positionAfterSkippingLeadingTrivia
-        )
-        return .visitChildren
-    }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkSignature(
-            node: Syntax(node),
-            modifiers: node.modifiers,
-            signature: node.signature,
-            emitAt: node.initKeyword.positionAfterSkippingLeadingTrivia
-        )
-        return .visitChildren
-    }
-
-    private func checkSignature(
-        node: Syntax,
-        modifiers: DeclModifierListSyntax,
-        signature: FunctionSignatureSyntax,
-        emitAt position: AbsolutePosition
-    ) {
-        guard platformIsPublicAPIEffective(node, modifiers: modifiers) else {
-            return
-        }
-        var hit = false
-        for parameter in signature.parameterClause.parameters {
-            if platformCTypeInPublicAPIContainsCType(parameter.type) {
-                hit = true
-                break
+extension PlatformCTypeInPublicAPI {
+    internal static func matches(
+        in tree: SourceFileSyntax,
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter
+    ) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
+        Lint.Syntax.walk(in: tree) { node in
+            let position: AbsolutePosition?
+            if let function = node.as(FunctionDeclSyntax.self) {
+                position =
+                    leaks(node, modifiers: function.modifiers, signature: function.signature)
+                    ? function.funcKeyword.positionAfterSkippingLeadingTrivia : nil
+            } else if let initializer = node.as(InitializerDeclSyntax.self) {
+                position =
+                    leaks(node, modifiers: initializer.modifiers, signature: initializer.signature)
+                    ? initializer.initKeyword.positionAfterSkippingLeadingTrivia : nil
+            } else {
+                position = nil
             }
+            if let position {
+                let location = converter.location(for: position)
+                matches.append(
+                    Diagnostic.Record(
+                        location: Source.Location(
+                            fileID: source.name.id,
+                            filePath: source.name.path,
+                            line: Text.Line.Number(UInt(location.line)),
+                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                        ),
+                        severity: severity,
+                        identifier: "c type in public api",
+                        message: platformCTypeInPublicAPIMessage
+                    )
+                )
+            }
+            return .visitChildren
         }
-        if !hit, let returnType = signature.returnClause?.type,
-            platformCTypeInPublicAPIContainsCType(returnType)
-        {
-            hit = true
+        return matches
+    }
+
+    private static func leaks(
+        _ node: Syntax,
+        modifiers: DeclModifierListSyntax,
+        signature: FunctionSignatureSyntax
+    ) -> Swift::Bool {
+        guard platformIsPublicAPIEffective(node, modifiers: modifiers) else {
+            return false
         }
-        guard hit else { return }
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "c type in public api",
-                message: platformCTypeInPublicAPIMessage
-            )
-        )
+        if signature.parameterClause.parameters.contains(where: { platformCTypeInPublicAPIContainsCType($0.type) }) {
+            return true
+        }
+        if let returnType = signature.returnClause?.type {
+            return platformCTypeInPublicAPIContainsCType(returnType)
+        }
+        return false
     }
 }

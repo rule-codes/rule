@@ -48,9 +48,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            let visitor = DatabaseClosureVisitor()
-            visitor.walk(source.tree)
-            let findings = visitor.closures.map { closure in
+            let findings = DatabaseClosureVisitor.closures(in: source.tree).map { closure in
                 Lint.Scope.record(
                     at: closure.leftBrace,
                     in: source,
@@ -73,23 +71,18 @@ package let `database closure type message`: Swift::String =
     + "-> Value in … }`, or make its body one expression. The rule checks that the type is written, not "
     + "that the body is otherwise easy to type-check."
 
-internal final class DatabaseClosureVisitor: SyntaxVisitor {
-    var closures: [ClosureExprSyntax] = []
+internal enum DatabaseClosureVisitor {}
 
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            Lint.SQL.Edge.edges.contains(member.declName.baseName.text)
-        else { return .visitChildren }
-        let arguments = node.arguments.compactMap { $0.expression.as(ClosureExprSyntax.self) }
-        let trailing = [node.trailingClosure].compactMap { $0 } + node.additionalTrailingClosures.map(\.closure)
-        for closure in arguments + trailing where Self.untyped(closure) {
-            closures.append(closure)
+extension DatabaseClosureVisitor {
+    static func closures(in tree: SourceFileSyntax) -> [ClosureExprSyntax] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).flatMap { node -> [ClosureExprSyntax] in
+            guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+                Lint.SQL.Edge.edges.contains(member.declName.baseName.text)
+            else { return [] }
+            let arguments = node.arguments.compactMap { $0.expression.as(ClosureExprSyntax.self) }
+            let trailing = [node.trailingClosure].compactMap { $0 } + node.additionalTrailingClosures.map(\.closure)
+            return (arguments + trailing).filter(untyped)
         }
-        return .visitChildren
     }
 
     static func untyped(_ closure: ClosureExprSyntax) -> Bool {

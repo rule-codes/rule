@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,12 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = PlatformNamespaceRootVisitor(
+            PlatformNamespaceRoot.matches(
+                in: source.tree,
                 source: source.file,
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -70,56 +70,44 @@ internal func platformNamespaceRootIsCompoundPlatformName(_ name: Swift::String)
     return false
 }
 
-internal final class PlatformNamespaceRootVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+internal enum PlatformNamespaceRoot {}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        if Lint.Syntax.Scope.isTopLevel(node) { flagIfCompound(node.name) }
-        return .visitChildren
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        if Lint.Syntax.Scope.isTopLevel(node) { flagIfCompound(node.name) }
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        if Lint.Syntax.Scope.isTopLevel(node) { flagIfCompound(node.name) }
-        return .visitChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        if Lint.Syntax.Scope.isTopLevel(node) { flagIfCompound(node.name) }
-        return .visitChildren
-    }
-
-    private func flagIfCompound(_ name: TokenSyntax) {
-        guard platformNamespaceRootIsCompoundPlatformName(name.text) else {
-            return
-        }
-        let location = converter.location(for: name.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "compound platform namespace root",
-                message: platformNamespaceRootMessage
+extension PlatformNamespaceRoot {
+    internal static func matches(
+        in tree: SourceFileSyntax,
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter
+    ) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
+        Lint.Syntax.walk(in: tree) { node in
+            guard let name = typeName(node), Lint.Syntax.Scope.isTopLevel(node),
+                platformNamespaceRootIsCompoundPlatformName(name.text)
+            else { return .visitChildren }
+            let location = converter.location(for: name.positionAfterSkippingLeadingTrivia)
+            matches.append(
+                Diagnostic.Record(
+                    location: Source.Location(
+                        fileID: source.name.id,
+                        filePath: source.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
+                    severity: severity,
+                    identifier: "compound platform namespace root",
+                    message: platformNamespaceRootMessage
+                )
             )
-        )
+            return .visitChildren
+        }
+        return matches
+    }
+
+    private static func typeName(_ node: Syntax) -> TokenSyntax? {
+        if let node = node.as(EnumDeclSyntax.self) { return node.name }
+        if let node = node.as(StructDeclSyntax.self) { return node.name }
+        if let node = node.as(ClassDeclSyntax.self) { return node.name }
+        if let node = node.as(ActorDeclSyntax.self) { return node.name }
+        return nil
     }
 }

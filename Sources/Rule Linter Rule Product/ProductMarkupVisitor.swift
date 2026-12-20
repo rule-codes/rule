@@ -1,50 +1,59 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ProductMarkupVisitor: SyntaxVisitor {
-    var found: [(position: AbsolutePosition, text: Swift::String)] = []
+internal enum ProductMarkupVisitor {
+}
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        let callee = node.calledExpression.trimmedDescription
-        if callee == "HTML.Raw" || callee.hasSuffix(".HTML.Raw") {
-            found.append((node.positionAfterSkippingLeadingTrivia, "`HTML.Raw`"))
-            return .skipChildren
+extension ProductMarkupVisitor {
+    static func found(in tree: some SyntaxProtocol) -> [(position: AbsolutePosition, text: Swift::String)] {
+        var found: [(position: AbsolutePosition, text: Swift::String)] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let node = node.as(FunctionCallExprSyntax.self) {
+                let callee = node.calledExpression.trimmedDescription
+                if callee == "HTML.Raw" || callee.hasSuffix(".HTML.Raw") {
+                    found.append((node.positionAfterSkippingLeadingTrivia, "`HTML.Raw`"))
+                    return .skipChildren
+                }
+                if node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "attribute",
+                    node.arguments.count == 2,
+                    node.arguments.first.map({ text($0.expression) == "class" }) ?? false,
+                    let value = node.arguments.last, value.expression.is(StringLiteralExprSyntax.self)
+                {
+                    found.append((value.positionAfterSkippingLeadingTrivia, "a class name as a literal string"))
+                    return .skipChildren
+                }
+                return .visitChildren
+            }
+            if let node = node.as(SequenceExprSyntax.self) {
+                let elements = Swift::Array(node.elements)
+                guard elements.count >= 3,
+                    elements.enumerated().allSatisfy({ index, element in
+                        index % 2 == 0
+                            ? element.is(StringLiteralExprSyntax.self)
+                            : element.as(BinaryOperatorExprSyntax.self)?.operator.text == "+"
+                    })
+                else { return .visitChildren }
+                let text = elements.compactMap { $0.as(StringLiteralExprSyntax.self).map(plain) }.joined()
+                found += judge(text, at: node.positionAfterSkippingLeadingTrivia)
+                return .skipChildren
+            }
+            if let node = node.as(StringLiteralExprSyntax.self) {
+                found += judge(plain(node), at: node.positionAfterSkippingLeadingTrivia)
+                return .skipChildren
+            }
+            return .visitChildren
         }
-        if node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "attribute",
-            node.arguments.count == 2,
-            node.arguments.first.map({ Self.text($0.expression) == "class" }) ?? false,
-            let value = node.arguments.last, value.expression.is(StringLiteralExprSyntax.self)
-        {
-            found.append((value.positionAfterSkippingLeadingTrivia, "a class name as a literal string"))
-            return .skipChildren
-        }
-        return .visitChildren
+        return found
     }
 
-    override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
-        let elements = Swift::Array(node.elements)
-        guard elements.count >= 3,
-            elements.enumerated().allSatisfy({ index, element in
-                index % 2 == 0
-                    ? element.is(StringLiteralExprSyntax.self)
-                    : element.as(BinaryOperatorExprSyntax.self)?.operator.text == "+"
-            })
-        else { return .visitChildren }
-        let text = elements.compactMap { $0.as(StringLiteralExprSyntax.self).map(Self.plain) }.joined()
-        judge(text, at: node.positionAfterSkippingLeadingTrivia)
-        return .skipChildren
-    }
-
-    override func visit(_ node: StringLiteralExprSyntax) -> SyntaxVisitorContinueKind {
-        judge(Self.plain(node), at: node.positionAfterSkippingLeadingTrivia)
-        return .skipChildren
-    }
-
-    private func judge(_ text: Swift::String, at position: AbsolutePosition) {
-        if Self.markup(text) {
-            found.append((position, "markup in a string literal"))
-        } else if Self.css(text) {
-            found.append((position, "CSS in a string literal"))
-        }
+    private static func judge(
+        _ text: Swift::String,
+        at position: AbsolutePosition
+    ) -> [(position: AbsolutePosition, text: Swift::String)] {
+        if markup(text) { return [(position, "markup in a string literal")] }
+        if css(text) { return [(position, "CSS in a string literal")] }
+        return []
     }
 
     static func plain(_ node: StringLiteralExprSyntax) -> Swift::String {

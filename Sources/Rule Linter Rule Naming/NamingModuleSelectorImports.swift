@@ -1,20 +1,20 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class NamingModuleSelectorImports: SyntaxVisitor {
-    var names: Swift::Set<Swift::String> = []
-
-    override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-        if let module = node.path.first?.name.text, module.contains("_"),
-            !Self.isSpecificationNamespace(module)
-        {
-            names.insert(module)
-        }
-        return .skipChildren
-    }
-}
+internal enum NamingModuleSelectorImports {}
 
 extension NamingModuleSelectorImports {
+    static func names(in tree: SourceFileSyntax) -> Swift::Set<Swift::String> {
+        var names: Swift::Set<Swift::String> = []
+        for node in Lint.Syntax.collect(ImportDeclSyntax.self, in: tree) {
+            if let module = node.path.first?.name.text, module.contains("_"), !isSpecificationNamespace(module) {
+                names.insert(module)
+            }
+        }
+        return names
+    }
+
     static func shown(_ modules: Swift::Set<Swift::String>, in text: Swift::String) -> Swift::Set<Swift::String> {
         modules.filter { module in
             text.contains("\(module)::\(module).")

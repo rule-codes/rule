@@ -16,10 +16,8 @@ extension Lint.Rule {
                 guard standard, platformIsLibrarySource(source.path.underlying) else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                let visitor = PlatformOneSystemVisitor(viewMode: .sourceAccurate)
-                visitor.walk(source.tree)
                 return Lint.Rule.Observation(
-                    findings: visitor.found.map { found in
+                    findings: PlatformOneSystem.found(in: source.tree).map { found in
                         Lint.Scope.record(
                             at: found.node,
                             in: source,

@@ -15,13 +15,13 @@ extension Lint.Rule {
                 guard !platform, !platformNamespaceIsPackageManifest(source.file.name.path) else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                let visitor = PlatformNamespaceVisitor(
+                let matches = PlatformNamespace.matches(
+                    in: source.tree,
                     source: source.file,
                     severity: severity,
                     converter: source.converter
                 )
-                visitor.walk(source.tree)
-                return Lint.Rule.Observation(findings: visitor.matches, coverage: .measured)
+                return Lint.Rule.Observation(findings: matches, coverage: .measured)
             }
         )
     }

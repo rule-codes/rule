@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -32,13 +33,12 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = PlatformPlatformConditionalVisitor(
+            PlatformPlatformConditional.matches(
+                in: source.tree,
                 source: source.file,
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -82,24 +82,39 @@ internal func platformPlatformConditionalIsPlatformModuleName(_ name: Swift::Str
     return false
 }
 
-internal final class PlatformPlatformConditionalVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+internal enum PlatformPlatformConditional {}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: IfConfigClauseSyntax) -> SyntaxVisitorContinueKind {
-        guard let condition = node.condition else { return .visitChildren }
-        if Self.isPlatformGuarded(node) { return .visitChildren }
-        checkCondition(condition)
-        return .visitChildren
+extension PlatformPlatformConditional {
+    internal static func matches(
+        in tree: SourceFileSyntax,
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter
+    ) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
+        Lint.Syntax.walk(in: tree) { node in
+            guard let clause = node.as(IfConfigClauseSyntax.self), let condition = clause.condition,
+                !isPlatformGuarded(clause)
+            else { return .visitChildren }
+            for root in platformModules(in: condition) {
+                let location = converter.location(for: root.positionAfterSkippingLeadingTrivia)
+                matches.append(
+                    Diagnostic.Record(
+                        location: Source.Location(
+                            fileID: source.name.id,
+                            filePath: source.name.path,
+                            line: Text.Line.Number(UInt(location.line)),
+                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                        ),
+                        severity: severity,
+                        identifier: "canimport conditional",
+                        message: platformPlatformConditionalMessage
+                    )
+                )
+            }
+            return .visitChildren
+        }
+        return matches
     }
 
     private static func isPlatformGuarded(_ clause: IfConfigClauseSyntax) -> Swift::Bool {
@@ -115,7 +130,7 @@ internal final class PlatformPlatformConditionalVisitor: SyntaxVisitor {
         return false
     }
 
-    private func rootModuleIdentifier(of expression: ExprSyntax) -> TokenSyntax? {
+    private static func rootModuleIdentifier(of expression: ExprSyntax) -> TokenSyntax? {
         if let identifier = expression.as(DeclReferenceExprSyntax.self) {
             return identifier.baseName
         }
@@ -126,45 +141,29 @@ internal final class PlatformPlatformConditionalVisitor: SyntaxVisitor {
         return nil
     }
 
-    private func checkCondition(_ expression: ExprSyntax) {
-        if let call = expression.as(FunctionCallExprSyntax.self) {
-            if let callee = call.calledExpression.as(DeclReferenceExprSyntax.self),
-                callee.baseName.text == "canImport"
-            {
-                if let argument = call.arguments.first,
-                    let root = rootModuleIdentifier(of: argument.expression)
-                {
-                    if platformPlatformConditionalIsPlatformModuleName(root.text) {
-                        let position = root.positionAfterSkippingLeadingTrivia
-                        let location = converter.location(for: position)
-                        matches.append(
-                            Diagnostic.Record(
-                                location: Source.Location(
-                                    fileID: source.name.id,
-                                    filePath: source.name.path,
-                                    line: Text.Line.Number(UInt(location.line)),
-                                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                                ),
-                                severity: severity,
-                                identifier: "canimport conditional",
-                                message: platformPlatformConditionalMessage
-                            )
-                        )
-                    }
-                }
-            }
+    private static func platformModules(in expression: ExprSyntax) -> [TokenSyntax] {
+        var roots: [TokenSyntax] = []
+        if let call = expression.as(FunctionCallExprSyntax.self),
+            let callee = call.calledExpression.as(DeclReferenceExprSyntax.self),
+            callee.baseName.text == "canImport",
+            let argument = call.arguments.first,
+            let root = rootModuleIdentifier(of: argument.expression),
+            platformPlatformConditionalIsPlatformModuleName(root.text)
+        {
+            roots.append(root)
         }
         if let sequence = expression.as(SequenceExprSyntax.self) {
             for element in sequence.elements {
-                checkCondition(element)
+                roots += platformModules(in: element)
             }
         }
         if let infix = expression.as(InfixOperatorExprSyntax.self) {
-            checkCondition(infix.leftOperand)
-            checkCondition(infix.rightOperand)
+            roots += platformModules(in: infix.leftOperand)
+            roots += platformModules(in: infix.rightOperand)
         }
         if let prefix = expression.as(PrefixOperatorExprSyntax.self) {
-            checkCondition(prefix.expression)
+            roots += platformModules(in: prefix.expression)
         }
+        return roots
     }
 }

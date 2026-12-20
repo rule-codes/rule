@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -44,13 +45,12 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = PlatformDeadCasePerPlatformVisitor(
+            return PlatformDeadCasePerPlatform.matches(
+                in: source.tree,
                 source: source.file,
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -91,57 +91,57 @@ internal func platformDeadCasePerPlatformIsStringVocabulary(_ node: EnumDeclSynt
     return rawType == "String" || rawType == "Swift.String" || rawType == "Swift::String"
 }
 
-internal final class PlatformDeadCasePerPlatformVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+internal enum PlatformDeadCasePerPlatform {}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard platformIsPublicAPIEffective(Syntax(node), modifiers: node.modifiers) else {
-            return .visitChildren
-        }
-        guard !platformDeadCasePerPlatformIsStringVocabulary(node) else {
-            return .visitChildren
-        }
-        var caseNames: [Swift::String] = []
-        for member in Lint.Syntax.Conditional.members(node.memberBlock) {
-            guard let caseDecl = member.decl.as(EnumCaseDeclSyntax.self) else {
-                continue
+extension PlatformDeadCasePerPlatform {
+    internal static func matches(
+        in tree: SourceFileSyntax,
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter
+    ) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
+        Lint.Syntax.walk(in: tree) { node in
+            guard let node = node.as(EnumDeclSyntax.self) else { return .visitChildren }
+            guard platformIsPublicAPIEffective(Syntax(node), modifiers: node.modifiers) else {
+                return .visitChildren
             }
-            for element in caseDecl.elements {
-                caseNames.append(element.name.text)
+            guard !platformDeadCasePerPlatformIsStringVocabulary(node) else {
+                return .visitChildren
             }
-        }
-        guard caseNames.count >= 2 else {
-            return .visitChildren
-        }
-        guard platformDeadCasePerPlatformMatchesPlatformPair(caseNames) else {
-            return .visitChildren
-        }
-        let location = converter.location(
-            for: node.enumKeyword.positionAfterSkippingLeadingTrivia
-        )
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "dead case per platform",
-                message: platformDeadCasePerPlatformMessage
+            var caseNames: [Swift::String] = []
+            for member in Lint.Syntax.Conditional.members(node.memberBlock) {
+                guard let caseDecl = member.decl.as(EnumCaseDeclSyntax.self) else {
+                    continue
+                }
+                for element in caseDecl.elements {
+                    caseNames.append(element.name.text)
+                }
+            }
+            guard caseNames.count >= 2 else {
+                return .visitChildren
+            }
+            guard platformDeadCasePerPlatformMatchesPlatformPair(caseNames) else {
+                return .visitChildren
+            }
+            let location = converter.location(
+                for: node.enumKeyword.positionAfterSkippingLeadingTrivia
             )
-        )
-        return .visitChildren
+            matches.append(
+                Diagnostic.Record(
+                    location: Source.Location(
+                        fileID: source.name.id,
+                        filePath: source.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
+                    severity: severity,
+                    identifier: "dead case per platform",
+                    message: platformDeadCasePerPlatformMessage
+                )
+            )
+            return .visitChildren
+        }
+        return matches
     }
 }

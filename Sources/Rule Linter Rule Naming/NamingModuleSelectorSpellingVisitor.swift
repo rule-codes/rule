@@ -1,7 +1,8 @@
 import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class NamingModuleSelectorSpellingVisitor: SyntaxVisitor {
+internal struct NamingModuleSelectorSpellingVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
@@ -16,43 +17,57 @@ internal final class NamingModuleSelectorSpellingVisitor: SyntaxVisitor {
         severity: Diagnostic.Severity,
         converter: SourceLocationConverter,
         modules: Swift::Set<Swift::String>,
-        shown: Swift::Set<Swift::String>
+        shown: Swift::Set<Swift::String>,
+        tree: SourceFileSyntax
     ) {
         self.source = source
         self.severity = severity
         self.converter = converter
         self.modules = modules
         self.shown = shown
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
-        if let base = node.baseType.as(IdentifierTypeSyntax.self),
-            base.moduleSelector == nil,
-            base.genericArgumentClause == nil,
-            modules.contains(base.name.text)
-        {
-            emit(at: node.positionAfterSkippingLeadingTrivia)
-            periods.append(node.period.positionAfterSkippingLeadingTrivia.utf8Offset)
-            periodModules.append(base.name.text)
+        Lint.Syntax.walk(in: tree) { node in
+            if let found = spelling(node) {
+                emit(at: found.position)
+                periods.append(found.period)
+                periodModules.append(found.module)
+            }
+            return .visitChildren
         }
-        return .visitChildren
     }
+}
 
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        if let base = node.base?.as(DeclReferenceExprSyntax.self),
-            base.moduleSelector == nil,
-            modules.contains(base.baseName.text),
-            shown.contains(base.baseName.text) || node.declName.baseName.text.first?.isUppercase != false
-        {
-            emit(at: node.positionAfterSkippingLeadingTrivia)
-            periods.append(node.period.positionAfterSkippingLeadingTrivia.utf8Offset)
-            periodModules.append(base.baseName.text)
+extension NamingModuleSelectorSpellingVisitor {
+    private func spelling(
+        _ node: Syntax
+    ) -> (position: AbsolutePosition, period: Swift::Int, module: Swift::String)? {
+        if let node = node.as(MemberTypeSyntax.self) {
+            guard let base = node.baseType.as(IdentifierTypeSyntax.self),
+                base.moduleSelector == nil,
+                base.genericArgumentClause == nil,
+                modules.contains(base.name.text)
+            else { return nil }
+            return (
+                node.positionAfterSkippingLeadingTrivia,
+                node.period.positionAfterSkippingLeadingTrivia.utf8Offset,
+                base.name.text
+            )
         }
-        return .visitChildren
+        if let node = node.as(MemberAccessExprSyntax.self) {
+            guard let base = node.base?.as(DeclReferenceExprSyntax.self),
+                base.moduleSelector == nil,
+                modules.contains(base.baseName.text),
+                shown.contains(base.baseName.text) || node.declName.baseName.text.first?.isUppercase != false
+            else { return nil }
+            return (
+                node.positionAfterSkippingLeadingTrivia,
+                node.period.positionAfterSkippingLeadingTrivia.utf8Offset,
+                base.baseName.text
+            )
+        }
+        return nil
     }
 
-    private func emit(at position: AbsolutePosition) {
+    private mutating func emit(at position: AbsolutePosition) {
         let location = converter.location(for: position)
         matches.append(
             Diagnostic.Record(

@@ -1,15 +1,28 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ProductNotificationVisitor: SyntaxVisitor {
-    var found: [(position: AbsolutePosition, text: Swift::String)] = []
-    let adapter: Swift::Bool
+internal enum ProductNotificationVisitor {
+}
 
-    init(adapter: Swift::Bool) {
-        self.adapter = adapter
-        super.init(viewMode: .sourceAccurate)
+extension ProductNotificationVisitor {
+    static func found(
+        in tree: some SyntaxProtocol,
+        adapter: Swift::Bool
+    ) -> [(position: AbsolutePosition, text: Swift::String)] {
+        var found: [(position: AbsolutePosition, text: Swift::String)] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let node = node.as(FunctionCallExprSyntax.self) {
+                if let text = call(node, adapter: adapter) { found.append((node.positionAfterSkippingLeadingTrivia, text)) }
+            } else if let node = node.as(DeclReferenceExprSyntax.self), node.baseName.text == "DistributedNotificationCenter" {
+                found.append((node.positionAfterSkippingLeadingTrivia, "`DistributedNotificationCenter`"))
+            }
+            return .visitChildren
+        }
+        return found
     }
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    private static func call(_ node: FunctionCallExprSyntax, adapter: Swift::Bool) -> Swift::String? {
         let callee = node.calledExpression.trimmedDescription
         let member = node.calledExpression.as(MemberAccessExprSyntax.self)
         let method = member?.declName.baseName.text
@@ -21,27 +34,20 @@ internal final class ProductNotificationVisitor: SyntaxVisitor {
             || (method == "addObserver" && node.arguments.contains { $0.label?.text == "selector" })
         let center = named || (member?.base != nil && signature)
         let names = ["Notification.Name", "NSNotification.Name", "Foundation.Notification.Name"]
-        let own = names.contains(callee) || (Self.inName(node) && ["Self", ".init", "Self.init"].contains(callee))
+        let own = names.contains(callee) || (inName(node) && ["Self", ".init", "Self.init"].contains(callee))
         if own {
-            found.append((node.positionAfterSkippingLeadingTrivia, "a notification name of its own"))
+            return "a notification name of its own"
         } else if center, method == "post" {
-            found.append((node.positionAfterSkippingLeadingTrivia, "`NotificationCenter` to post"))
+            return "`NotificationCenter` to post"
         } else if center, ["addObserver", "notifications", "publisher"].contains(method ?? "") {
             let name =
                 node.arguments.first { ["forName", "named", "for"].contains($0.label?.text ?? "") }
                 ?? node.arguments.dropFirst().first { $0.label?.text == "name" }
-            if !adapter || !(name.map { Self.system($0.expression) } ?? false) {
-                found.append((node.positionAfterSkippingLeadingTrivia, "`NotificationCenter` to observe"))
+            if !adapter || !(name.map { system($0.expression) } ?? false) {
+                return "`NotificationCenter` to observe"
             }
         }
-        return .visitChildren
-    }
-
-    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.baseName.text == "DistributedNotificationCenter" {
-            found.append((node.positionAfterSkippingLeadingTrivia, "`DistributedNotificationCenter`"))
-        }
-        return .visitChildren
+        return nil
     }
 
     static func inName(_ node: some SyntaxProtocol) -> Swift::Bool {

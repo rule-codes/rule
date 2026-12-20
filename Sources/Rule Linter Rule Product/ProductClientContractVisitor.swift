@@ -1,24 +1,37 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ProductClientContractVisitor: SyntaxVisitor {
-    var findings: [(position: AbsolutePosition, message: Swift::String)] = []
+internal enum ProductClientContractVisitor {
+}
 
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        let interface = node.attributes.contains { element in
-            element.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: ".").last == "Interface"
-        }
-        guard interface, node.name.text.hasSuffix("Client") else { return .visitChildren }
-        for member in node.memberBlock.members {
-            guard let protocolDecl = member.decl.as(ProtocolDeclSyntax.self) else { continue }
-            for requirement in protocolDecl.memberBlock.members {
-                guard let function = requirement.decl.as(FunctionDeclSyntax.self) else { continue }
-                check(function, contract: node.name.text)
+extension ProductClientContractVisitor {
+    static func findings(in tree: some SyntaxProtocol) -> [(position: AbsolutePosition, message: Swift::String)] {
+        let structs = Lint.Syntax.collect(
+            StructDeclSyntax.self,
+            in: tree,
+            where: { node in
+                let interface = node.attributes.contains { element in
+                    element.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: ".").last
+                        == "Interface"
+                }
+                return interface && node.name.text.hasSuffix("Client")
+            }
+        )
+        return structs.flatMap { node in
+            node.memberBlock.members.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }.flatMap { protocolDecl in
+                protocolDecl.memberBlock.members.compactMap { $0.decl.as(FunctionDeclSyntax.self) }.flatMap { function in
+                    check(function, contract: node.name.text)
+                }
             }
         }
-        return .visitChildren
     }
 
-    private func check(_ function: FunctionDeclSyntax, contract: Swift::String) {
+    private static func check(
+        _ function: FunctionDeclSyntax,
+        contract: Swift::String
+    ) -> [(position: AbsolutePosition, message: Swift::String)] {
+        var findings: [(position: AbsolutePosition, message: Swift::String)] = []
         let name = function.name.text
         for parameter in function.signature.parameterClause.parameters {
             let label = (parameter.secondName ?? parameter.firstName).text
@@ -51,5 +64,6 @@ internal final class ProductClientContractVisitor: SyntaxVisitor {
                 )
             }
         }
+        return findings
     }
 }

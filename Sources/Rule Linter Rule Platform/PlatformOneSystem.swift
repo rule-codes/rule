@@ -1,24 +1,31 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class PlatformOneSystemVisitor: SyntaxVisitor {
-    var found: [(node: Syntax, name: Swift::String, condition: Swift::String)] = []
+internal enum PlatformOneSystem {}
 
-    override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
-        let clauses = node.clauses.map { clause in
-            (condition: clause.condition, declarations: platformDeclarations(in: clause))
-        }
-        for (index, clause) in clauses.enumerated() {
-            guard let condition = clause.condition, platformSystem(of: condition) != nil else { continue }
-            var elsewhere: Swift::Set<Swift::String> = []
-            for (other, peer) in clauses.enumerated() where other != index {
-                elsewhere.formUnion(peer.declarations.map(\.identity))
+extension PlatformOneSystem {
+    internal static func found(
+        in tree: SourceFileSyntax
+    ) -> [(node: Syntax, name: Swift::String, condition: Swift::String)] {
+        var found: [(node: Syntax, name: Swift::String, condition: Swift::String)] = []
+        for node in Lint.Syntax.collect(IfConfigDeclSyntax.self, in: tree) {
+            let clauses = node.clauses.map { clause in
+                (condition: clause.condition, declarations: platformDeclarations(in: clause))
             }
-            for declaration in clause.declarations where declaration.exposed && !declaration.sourced {
-                guard !elsewhere.contains(declaration.identity) else { continue }
-                found.append((declaration.node, declaration.name, condition.trimmedDescription))
+            for (index, clause) in clauses.enumerated() {
+                guard let condition = clause.condition, platformSystem(of: condition) != nil else { continue }
+                var elsewhere: Swift::Set<Swift::String> = []
+                for (other, peer) in clauses.enumerated() where other != index {
+                    elsewhere.formUnion(peer.declarations.map(\.identity))
+                }
+                for declaration in clause.declarations where declaration.exposed && !declaration.sourced {
+                    guard !elsewhere.contains(declaration.identity) else { continue }
+                    found.append((declaration.node, declaration.name, condition.trimmedDescription))
+                }
             }
         }
-        return .visitChildren
+        return found
     }
 }
 

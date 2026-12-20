@@ -1,13 +1,18 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class NamingNestedTagConformanceCollector: SyntaxVisitor {
-    var typesWithConformance: Swift::Set<Swift::String> = []
+internal enum NamingNestedTagConformanceCollector {}
 
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if nestedTagConformsBeyondMarkers(inheritance: node.inheritanceClause) {
-            typesWithConformance.insert(node.extendedType.trimmedDescription)
-        }
-        return .visitChildren
+extension NamingNestedTagConformanceCollector {
+    static func typesWithConformance(in tree: SourceFileSyntax) -> Swift::Set<Swift::String> {
+        Swift::Set(
+            Lint.Syntax.collect(
+                ExtensionDeclSyntax.self,
+                in: tree,
+                where: { nestedTagConformsBeyondMarkers(inheritance: $0.inheritanceClause) }
+            )
+            .map { $0.extendedType.trimmedDescription }
+        )
     }
 }

@@ -1,4 +1,5 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 internal func platformSwiftQualificationFixed(
@@ -15,62 +16,28 @@ internal func platformSwiftQualificationFixed(
 internal func platformSwiftQualificationDeclaredShadowNames(
     in tree: SourceFileSyntax
 ) -> Swift::Set<Swift::String> {
-    let collector = PlatformSwiftQualificationShadowDeclarationCollector()
-    collector.walk(tree)
-    return collector.declared
+    var declared: Swift::Set<Swift::String> = []
+    Lint.Syntax.walk(in: tree) { node in
+        if let name = platformSwiftQualificationDeclaredName(node),
+            platformSwiftQualificationShadowedProtocols.contains(name.text)
+        {
+            declared.insert(name.text)
+        }
+        return .visitChildren
+    }
+    return declared
 }
 
-private final class PlatformSwiftQualificationShadowDeclarationCollector: SyntaxVisitor {
-    var declared: Swift::Set<Swift::String> = []
-
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func record(_ name: TokenSyntax) {
-        guard platformSwiftQualificationShadowedProtocols.contains(name.text) else { return }
-        declared.insert(name.text)
-    }
-
-    override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: AssociatedTypeDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: GenericParameterSyntax) -> SyntaxVisitorContinueKind {
-        record(node.name)
-        return .visitChildren
-    }
+private func platformSwiftQualificationDeclaredName(_ node: Syntax) -> TokenSyntax? {
+    if let node = node.as(ProtocolDeclSyntax.self) { return node.name }
+    if let node = node.as(StructDeclSyntax.self) { return node.name }
+    if let node = node.as(ClassDeclSyntax.self) { return node.name }
+    if let node = node.as(ActorDeclSyntax.self) { return node.name }
+    if let node = node.as(EnumDeclSyntax.self) { return node.name }
+    if let node = node.as(TypeAliasDeclSyntax.self) { return node.name }
+    if let node = node.as(AssociatedTypeDeclSyntax.self) { return node.name }
+    if let node = node.as(GenericParameterSyntax.self) { return node.name }
+    return nil
 }
 
 internal func platformSwiftQualificationQualified(

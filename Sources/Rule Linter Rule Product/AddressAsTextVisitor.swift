@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -43,9 +44,7 @@ extension Lint.Rule {
         observe: { source, severity in
             Lint.Rule.productObservation(source, severity: severity, identifier: "address as text") { place in
                 guard !place.test else { return nil }
-                let visitor = AddressAsTextVisitor(viewMode: .sourceAccurate)
-                visitor.walk(source.tree)
-                return visitor.found.map { found in
+                return AddressAsTextVisitor.found(in: source.tree).map { found in
                     (
                         found.position,
                         "[address as text]: a site prints its own addresses through its http-router router, so "
@@ -58,35 +57,45 @@ extension Lint.Rule {
     )
 }
 
-private final class AddressAsTextVisitor: SyntaxVisitor {
-    var found: [(position: AbsolutePosition, text: Swift::String, place: Swift::String)] = []
+private enum AddressAsTextVisitor {
+}
 
+extension AddressAsTextVisitor {
     static let attributes: Swift::Set<Swift::String> = ["action", "href", "src"]
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "attribute",
-            node.arguments.count == 2,
-            let name = node.arguments.first.flatMap({ ProductMarkupVisitor.text($0.expression) }),
-            Self.attributes.contains(name),
-            let value = node.arguments.last
-        {
-            judge(value.expression, place: "the `\(name)` of an element")
+    static func found(
+        in tree: some SyntaxProtocol
+    ) -> [(position: AbsolutePosition, text: Swift::String, place: Swift::String)] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).flatMap { node in
+            var found: [(position: AbsolutePosition, text: Swift::String, place: Swift::String)] = []
+            if node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "attribute",
+                node.arguments.count == 2,
+                let name = node.arguments.first.flatMap({ ProductMarkupVisitor.text($0.expression) }),
+                attributes.contains(name),
+                let value = node.arguments.last,
+                let finding = judge(value.expression, place: "the `\(name)` of an element")
+            {
+                found.append(finding)
+            }
+            let callee = node.calledExpression.trimmedDescription
+            if callee == "HTML.a" || callee.hasSuffix(".HTML.a") || callee == "a",
+                let href = node.arguments.first(where: { $0.label?.text == "href" }),
+                let finding = judge(href.expression, place: "the `href` of a link")
+            {
+                found.append(finding)
+            }
+            return found
         }
-        let callee = node.calledExpression.trimmedDescription
-        if callee == "HTML.a" || callee.hasSuffix(".HTML.a") || callee == "a",
-            let href = node.arguments.first(where: { $0.label?.text == "href" })
-        {
-            judge(href.expression, place: "the `href` of a link")
-        }
-        return .visitChildren
     }
 
-    private func judge(_ expression: ExprSyntax, place: Swift::String) {
+    private static func judge(
+        _ expression: ExprSyntax,
+        place: Swift::String
+    ) -> (position: AbsolutePosition, text: Swift::String, place: Swift::String)? {
         if let call = expression.as(FunctionCallExprSyntax.self), call.arguments.count == 1,
             let only = call.arguments.first
         {
-            judge(only.expression, place: place)
-            return
+            return judge(only.expression, place: place)
         }
         let start: StringLiteralExprSyntax?
         if let literal = expression.as(StringLiteralExprSyntax.self) {
@@ -101,7 +110,7 @@ private final class AddressAsTextVisitor: SyntaxVisitor {
         }
         guard let start, let head = start.segments.first?.as(StringSegmentSyntax.self)?.content.text,
             head.hasPrefix("/"), !head.hasPrefix("//")
-        else { return }
-        found.append((expression.positionAfterSkippingLeadingTrivia, ProductMarkupVisitor.plain(start), place))
+        else { return nil }
+        return (expression.positionAfterSkippingLeadingTrivia, ProductMarkupVisitor.plain(start), place)
     }
 }

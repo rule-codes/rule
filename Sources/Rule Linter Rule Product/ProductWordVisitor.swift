@@ -1,14 +1,25 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ProductWordVisitor: SyntaxVisitor {
+internal enum ProductWordVisitor {
+}
+
+extension ProductWordVisitor {
     static let modifiers: Swift::Set<Swift::String> = ["navigationTitle", "help"]
 
-    var literals: [(position: AbsolutePosition, callee: Swift::String, text: Swift::String)] = []
+    static func literals(
+        in tree: some SyntaxProtocol
+    ) -> [(position: AbsolutePosition, callee: Swift::String, text: Swift::String)] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).compactMap(literal)
+    }
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    private static func literal(
+        _ node: FunctionCallExprSyntax
+    ) -> (position: AbsolutePosition, callee: Swift::String, text: Swift::String)? {
         let callee: Swift::String? =
             if let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
-                Self.modifiers.contains(member.declName.baseName.text)
+                modifiers.contains(member.declName.baseName.text)
                     ? "." + member.declName.baseName.text
                     : member.base?.trimmedDescription == "SwiftUI" ? member.declName.baseName.text : nil
             } else {
@@ -17,14 +28,12 @@ internal final class ProductWordVisitor: SyntaxVisitor {
         guard let callee, ["Text", "Label", "Button"].contains(callee) || callee.hasPrefix("."),
             let first = node.arguments.first, first.label == nil,
             let literal = first.expression.as(StringLiteralExprSyntax.self)
-        else { return .visitChildren }
+        else { return nil }
         var text = ""
         for segment in literal.segments {
             if let plain = segment.as(StringSegmentSyntax.self) { text += plain.content.text }
         }
-        if text.contains(where: \.isLetter) {
-            literals.append((literal.positionAfterSkippingLeadingTrivia, callee, literal.segments.trimmedDescription))
-        }
-        return .visitChildren
+        guard text.contains(where: \.isLetter) else { return nil }
+        return (literal.positionAfterSkippingLeadingTrivia, callee, literal.segments.trimmedDescription)
     }
 }

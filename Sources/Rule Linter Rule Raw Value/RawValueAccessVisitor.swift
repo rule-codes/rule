@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -83,7 +84,7 @@ extension Lint.Rule {
                 return []
             }
             if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            let visitor = RawValueAccessVisitor(
+            return RawValueAccessVisitor(
                 source: source.file,
                 severity: severity,
                 converter: source.converter,
@@ -91,8 +92,7 @@ extension Lint.Rule {
                 index: source.index,
                 aliases: rawValueTypeAliases(Syntax(source.tree))
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            .matches(in: source.tree)
         }
     )
 }
@@ -254,15 +254,13 @@ internal func rawValueReceiverIsRawValuedEnum(
     return isRawValued(first.uppercased() + name.dropFirst())
 }
 
-internal final class RawValueAccessVisitor: SyntaxVisitor {
+internal struct RawValueAccessVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
     let importsCModule: Swift::Bool
     let index: Lint.Source.Index
     let aliases: [Swift::String: Swift::String]
-    var bodyDepth: Swift::Int = 0
 
     init(
         source: Source.File,
@@ -278,87 +276,101 @@ internal final class RawValueAccessVisitor: SyntaxVisitor {
         self.source = source
         self.severity = severity
         self.converter = converter
-        super.init(viewMode: .sourceAccurate)
     }
+}
 
-    override func visit(_: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        bodyDepth += 1
-        return .visitChildren
+internal func rawValueTypeAliases(_ tree: Syntax) -> [Swift::String: Swift::String] {
+    var aliases: [Swift::String: Swift::String] = [:]
+    for node in tree.tokens(viewMode: .sourceAccurate) {
+        guard node.tokenKind == .keyword(.typealias),
+            let declaration = node.parent?.as(TypeAliasDeclSyntax.self)
+        else { continue }
+        aliases[declaration.name.text] = rawValueNormalizedTypeName(declaration.initializer.value)
     }
-    override func visitPost(_: FunctionDeclSyntax) {
-        bodyDepth -= 1
-    }
-    override func visit(_: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        bodyDepth += 1
-        return .visitChildren
-    }
-    override func visitPost(_: InitializerDeclSyntax) {
-        bodyDepth -= 1
-    }
-    override func visit(_: DeinitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        bodyDepth += 1
-        return .visitChildren
-    }
-    override func visitPost(_: DeinitializerDeclSyntax) {
-        bodyDepth -= 1
-    }
-    override func visit(_: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
-        bodyDepth += 1
-        return .visitChildren
-    }
-    override func visitPost(_: ClosureExprSyntax) {
-        bodyDepth -= 1
-    }
-    override func visit(_: AccessorDeclSyntax) -> SyntaxVisitorContinueKind {
-        bodyDepth += 1
-        return .visitChildren
-    }
-    override func visitPost(_: AccessorDeclSyntax) {
-        bodyDepth -= 1
-    }
-    override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind {
-        if rawValueIsShorthandGetterAccessorBlock(Syntax(node)) {
-            bodyDepth += 1
-        }
-        return .visitChildren
-    }
-    override func visitPost(_ node: AccessorBlockSyntax) {
-        if rawValueIsShorthandGetterAccessorBlock(Syntax(node)) {
-            bodyDepth -= 1
-        }
-    }
+    return aliases
+}
 
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        guard bodyDepth > 0 else { return .visitChildren }
-        let name = node.declName.baseName.text
-        guard rawValueAccessFlaggedAccessors.contains(name) else {
-            return .visitChildren
+internal func rawValueStrippingUnwrap(_ expression: ExprSyntax) -> ExprSyntax {
+    var current = expression
+    while true {
+        if let optional = current.as(OptionalChainingExprSyntax.self) {
+            current = optional.expression
+            continue
         }
-        if isDirectlyInsideInitializer(Syntax(node)) {
-            return .visitChildren
+        if let forced = current.as(ForceUnwrapExprSyntax.self) {
+            current = forced.expression
+            continue
         }
-        if let receiver = node.base, receiverLooksLikeEnumCaseAccess(receiver) {
-            return .visitChildren
+        return current
+    }
+}
+
+internal func rawValueLocalBinding(
+    named name: Swift::String,
+    at node: Syntax
+) -> (type: TypeSyntax?, initializer: ExprSyntax?)? {
+    func bound(_ conditions: ConditionElementListSyntax) -> (type: TypeSyntax?, initializer: ExprSyntax?)? {
+        for condition in conditions.reversed() {
+            guard let binding = condition.condition.as(OptionalBindingConditionSyntax.self),
+                binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name
+            else { continue }
+            return (binding.typeAnnotation?.type, binding.initializer?.value)
         }
-        if importsCModule, let receiver = node.base?.as(DeclReferenceExprSyntax.self),
-            rawValueIsCConstantName(receiver.baseName.text)
+        return nil
+    }
+    var child: Syntax = node
+    var current: Syntax? = node.parent
+    while let candidate = current {
+        if candidate.is(FunctionDeclSyntax.self) || candidate.is(InitializerDeclSyntax.self)
+            || candidate.is(AccessorDeclSyntax.self) || candidate.is(DeinitializerDeclSyntax.self)
+            || candidate.is(SubscriptDeclSyntax.self) || rawValueIsShorthandGetterAccessorBlock(candidate)
+            || candidate.is(MemberBlockSyntax.self)
         {
-            return .visitChildren
+            return nil
         }
-        if let receiver = node.base, receiverIsEnclosingTypeInstance(receiver, at: Syntax(node)) {
-            return .visitChildren
+        if let items = candidate.as(CodeBlockItemListSyntax.self) {
+            for item in items.reversed() where item.position < child.position {
+                if let variable = item.item.as(VariableDeclSyntax.self) {
+                    for binding in variable.bindings
+                    where binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name {
+                        return (binding.typeAnnotation?.type, binding.initializer?.value)
+                    }
+                }
+                if let guardStatement = item.item.as(GuardStmtSyntax.self), let found = bound(guardStatement.conditions) {
+                    return found
+                }
+            }
         }
-        if let receiver = node.base, rawValueReceiverIsRawValuedEnum(receiver, at: Syntax(node), index: index) {
-            return .visitChildren
+        if let ifExpression = candidate.as(IfExprSyntax.self), child.id == Syntax(ifExpression.body).id,
+            let found = bound(ifExpression.conditions)
+        {
+            return found
         }
-        if let receiver = node.base, receiverIsUnprovenLocal(receiver, at: Syntax(node)) {
-            return .visitChildren
+        if let whileStatement = candidate.as(WhileStmtSyntax.self), child.id == Syntax(whileStatement.body).id,
+            let found = bound(whileStatement.conditions)
+        {
+            return found
         }
-        let location = converter.location(
-            for: node.declName.baseName.positionAfterSkippingLeadingTrivia
-        )
-        matches.append(
-            Diagnostic.Record(
+        child = candidate
+        current = candidate.parent
+    }
+    return nil
+}
+
+private func rawValueIsShorthandGetterAccessorBlock(_ node: Syntax) -> Swift::Bool {
+    guard let block = node.as(AccessorBlockSyntax.self) else { return false }
+    if case .getter = block.accessors { return true }
+    return false
+}
+
+extension RawValueAccessVisitor {
+
+    func matches(in tree: SourceFileSyntax) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(MemberAccessExprSyntax.self, in: tree, where: isFlagged).map { node in
+            let location = converter.location(
+                for: node.declName.baseName.positionAfterSkippingLeadingTrivia
+            )
+            return Diagnostic.Record(
                 location: Source.Location(
                     fileID: source.name.id,
                     filePath: source.name.path,
@@ -369,8 +381,53 @@ internal final class RawValueAccessVisitor: SyntaxVisitor {
                 identifier: "raw value access",
                 message: rawValueAccessMessage
             )
-        )
-        return .visitChildren
+        }
+    }
+
+    private func isInsideBody(_ node: Syntax) -> Swift::Bool {
+        var current: Syntax? = node.parent
+        while let candidate = current {
+            if candidate.is(FunctionDeclSyntax.self)
+                || candidate.is(InitializerDeclSyntax.self)
+                || candidate.is(DeinitializerDeclSyntax.self)
+                || candidate.is(ClosureExprSyntax.self)
+                || candidate.is(AccessorDeclSyntax.self)
+                || rawValueIsShorthandGetterAccessorBlock(candidate)
+            {
+                return true
+            }
+            current = candidate.parent
+        }
+        return false
+    }
+
+    private func isFlagged(_ node: MemberAccessExprSyntax) -> Swift::Bool {
+        guard isInsideBody(Syntax(node)) else { return false }
+        let name = node.declName.baseName.text
+        guard rawValueAccessFlaggedAccessors.contains(name) else {
+            return false
+        }
+        if isDirectlyInsideInitializer(Syntax(node)) {
+            return false
+        }
+        if let receiver = node.base, receiverLooksLikeEnumCaseAccess(receiver) {
+            return false
+        }
+        if importsCModule, let receiver = node.base?.as(DeclReferenceExprSyntax.self),
+            rawValueIsCConstantName(receiver.baseName.text)
+        {
+            return false
+        }
+        if let receiver = node.base, receiverIsEnclosingTypeInstance(receiver, at: Syntax(node)) {
+            return false
+        }
+        if let receiver = node.base, rawValueReceiverIsRawValuedEnum(receiver, at: Syntax(node), index: index) {
+            return false
+        }
+        if let receiver = node.base, receiverIsUnprovenLocal(receiver, at: Syntax(node)) {
+            return false
+        }
+        return true
     }
 
     private func isDirectlyInsideInitializer(_ node: Syntax) -> Swift::Bool {
@@ -478,88 +535,4 @@ internal final class RawValueAccessVisitor: SyntaxVisitor {
         }
         return false
     }
-}
-
-internal func rawValueTypeAliases(_ tree: Syntax) -> [Swift::String: Swift::String] {
-    var aliases: [Swift::String: Swift::String] = [:]
-    for node in tree.tokens(viewMode: .sourceAccurate) {
-        guard node.tokenKind == .keyword(.typealias),
-            let declaration = node.parent?.as(TypeAliasDeclSyntax.self)
-        else { continue }
-        aliases[declaration.name.text] = rawValueNormalizedTypeName(declaration.initializer.value)
-    }
-    return aliases
-}
-
-internal func rawValueStrippingUnwrap(_ expression: ExprSyntax) -> ExprSyntax {
-    var current = expression
-    while true {
-        if let optional = current.as(OptionalChainingExprSyntax.self) {
-            current = optional.expression
-            continue
-        }
-        if let forced = current.as(ForceUnwrapExprSyntax.self) {
-            current = forced.expression
-            continue
-        }
-        return current
-    }
-}
-
-internal func rawValueLocalBinding(
-    named name: Swift::String,
-    at node: Syntax
-) -> (type: TypeSyntax?, initializer: ExprSyntax?)? {
-    func bound(_ conditions: ConditionElementListSyntax) -> (type: TypeSyntax?, initializer: ExprSyntax?)? {
-        for condition in conditions.reversed() {
-            guard let binding = condition.condition.as(OptionalBindingConditionSyntax.self),
-                binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name
-            else { continue }
-            return (binding.typeAnnotation?.type, binding.initializer?.value)
-        }
-        return nil
-    }
-    var child: Syntax = node
-    var current: Syntax? = node.parent
-    while let candidate = current {
-        if candidate.is(FunctionDeclSyntax.self) || candidate.is(InitializerDeclSyntax.self)
-            || candidate.is(AccessorDeclSyntax.self) || candidate.is(DeinitializerDeclSyntax.self)
-            || candidate.is(SubscriptDeclSyntax.self) || rawValueIsShorthandGetterAccessorBlock(candidate)
-            || candidate.is(MemberBlockSyntax.self)
-        {
-            return nil
-        }
-        if let items = candidate.as(CodeBlockItemListSyntax.self) {
-            for item in items.reversed() where item.position < child.position {
-                if let variable = item.item.as(VariableDeclSyntax.self) {
-                    for binding in variable.bindings
-                    where binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text == name {
-                        return (binding.typeAnnotation?.type, binding.initializer?.value)
-                    }
-                }
-                if let guardStatement = item.item.as(GuardStmtSyntax.self), let found = bound(guardStatement.conditions) {
-                    return found
-                }
-            }
-        }
-        if let ifExpression = candidate.as(IfExprSyntax.self), child.id == Syntax(ifExpression.body).id,
-            let found = bound(ifExpression.conditions)
-        {
-            return found
-        }
-        if let whileStatement = candidate.as(WhileStmtSyntax.self), child.id == Syntax(whileStatement.body).id,
-            let found = bound(whileStatement.conditions)
-        {
-            return found
-        }
-        child = candidate
-        current = candidate.parent
-    }
-    return nil
-}
-
-private func rawValueIsShorthandGetterAccessorBlock(_ node: Syntax) -> Swift::Bool {
-    guard let block = node.as(AccessorBlockSyntax.self) else { return false }
-    if case .getter = block.accessors { return true }
-    return false
 }

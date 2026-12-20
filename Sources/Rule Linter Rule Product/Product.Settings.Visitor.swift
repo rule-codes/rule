@@ -1,12 +1,25 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Product.Settings {
-    internal final class Visitor: SyntaxVisitor {
+    internal struct Visitor {
         var targets: [Swift::String: Product.Settings] = [:]
         var global = Product.Settings()
         var languageModeSix = false
 
-        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        init(in tree: some SyntaxProtocol) {
+            Lint.Syntax.walk(in: tree) { node in
+                if let node = node.as(FunctionCallExprSyntax.self) {
+                    call(node)
+                } else if let node = node.as(ForStmtSyntax.self) {
+                    loop(node)
+                }
+                return .visitChildren
+            }
+        }
+
+        private mutating func call(_ node: FunctionCallExprSyntax) {
             let callee =
                 node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
                 ?? node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
@@ -20,19 +33,17 @@ extension Product.Settings {
             {
                 targets[name] = Product.Settings(swiftSettings.expression)
             }
-            return .visitChildren
         }
 
-        override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-            guard node.sequence.trimmedDescription == "package.targets" else { return .visitChildren }
+        private mutating func loop(_ node: ForStmtSyntax) {
+            guard node.sequence.trimmedDescription == "package.targets" else { return }
             let condition = node.whereClause?.condition.trimmedDescription ?? ""
             guard condition.isEmpty || (condition.contains("target.type") && !condition.contains("name")) else {
-                return .visitChildren
+                return
             }
             let settings = Product.Settings(node.body)
             global.features.formUnion(settings.features)
             global.mainActor = global.mainActor || settings.mainActor
-            return .visitChildren
         }
     }
 }

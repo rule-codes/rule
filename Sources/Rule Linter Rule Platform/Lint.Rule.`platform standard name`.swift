@@ -23,10 +23,8 @@ extension Lint.Rule {
                 guard standard, platformIsLibrarySource(source.path.underlying) else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                let visitor = PlatformStandardNameVisitor(shims: shims)
-                visitor.walk(source.tree)
                 return Lint.Rule.Observation(
-                    findings: visitor.found.map { found in
+                    findings: PlatformStandardName.found(in: source.tree, shims: shims).map { found in
                         Lint.Scope.record(
                             at: found.node,
                             in: source,

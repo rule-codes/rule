@@ -22,9 +22,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = StoredTaskVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
-            return visitor.found.map { found in
+            StoredTaskVisitor.found(in: source.tree).map { found in
                 Lint.Scope.record(
                     at: found.node,
                     in: source,
@@ -39,20 +37,28 @@ extension Lint.Rule {
     )
 }
 
-private final class StoredTaskVisitor: SyntaxVisitor {
-    var found: [(node: Syntax, owner: Swift::String, name: Swift::String)] = []
+private enum StoredTaskVisitor {
+}
 
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        judge(node.memberBlock, owner: node.name.text)
-        return .visitChildren
+extension StoredTaskVisitor {
+    static func found(in tree: some SyntaxProtocol) -> [(node: Syntax, owner: Swift::String, name: Swift::String)] {
+        var found: [(node: Syntax, owner: Swift::String, name: Swift::String)] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let node = node.as(ClassDeclSyntax.self) {
+                found += judge(node.memberBlock, owner: node.name.text)
+            } else if let node = node.as(ActorDeclSyntax.self) {
+                found += judge(node.memberBlock, owner: node.name.text)
+            }
+            return .visitChildren
+        }
+        return found
     }
 
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        judge(node.memberBlock, owner: node.name.text)
-        return .visitChildren
-    }
-
-    private func judge(_ members: MemberBlockSyntax, owner: Swift::String) {
+    private static func judge(
+        _ members: MemberBlockSyntax,
+        owner: Swift::String
+    ) -> [(node: Syntax, owner: Swift::String, name: Swift::String)] {
+        var found: [(node: Syntax, owner: Swift::String, name: Swift::String)] = []
         let cancelled = members.members.compactMap { $0.decl.as(DeinitializerDeclSyntax.self) }
             .map { $0.body?.description ?? "" }.joined()
         for member in members.members {
@@ -72,5 +78,6 @@ private final class StoredTaskVisitor: SyntaxVisitor {
                 found.append((Syntax(binding), owner, name))
             }
         }
+        return found
     }
 }

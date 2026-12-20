@@ -4,7 +4,7 @@ internal import Rule_Linter_Rule_Manifest
 internal import SwiftParser
 internal import SwiftSyntax
 
-internal final class ProductContractVisitor: SyntaxVisitor {
+internal enum ProductContractVisitor {
     struct Operation {
         let name: Swift::String
         let position: AbsolutePosition
@@ -15,14 +15,16 @@ internal final class ProductContractVisitor: SyntaxVisitor {
         let operations: [Operation]
     }
 
-    var contracts: [Contract] = []
+    static func contracts(in tree: some SyntaxProtocol) -> [Contract] {
+        Lint.Syntax.collect(StructDeclSyntax.self, in: tree).compactMap(contract)
+    }
 
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+    private static func contract(_ node: StructDeclSyntax) -> Contract? {
         let interface = node.attributes.contains { element in
             element.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: ".").last == "Interface"
         }
         let name = node.name.text
-        guard interface, !name.hasSuffix("Store") else { return .visitChildren }
+        guard interface, !name.hasSuffix("Store") else { return nil }
         var operations: [Operation] = []
         for member in node.memberBlock.members {
             guard let requirements = member.decl.as(ProtocolDeclSyntax.self), requirements.name.text == "Interface"
@@ -35,7 +37,6 @@ internal final class ProductContractVisitor: SyntaxVisitor {
                 operations.append(Operation(name: function.name.text, position: function.name.positionAfterSkippingLeadingTrivia))
             }
         }
-        contracts.append(Contract(name: name, operations: operations))
-        return .visitChildren
+        return Contract(name: name, operations: operations)
     }
 }

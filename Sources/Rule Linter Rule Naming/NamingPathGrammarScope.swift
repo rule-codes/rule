@@ -120,8 +120,7 @@ private func namingPathGrammarRepair(
         suffix = Swift::String(basename[whereRange.lowerBound...]) + suffix
         basename = Swift::String(basename[basename.startIndex..<whereRange.lowerBound])
     }
-    let collector = NamingPathGrammarPrimaryTypeCollector()
-    collector.walk(source.tree)
+    let collector = NamingPathGrammarPrimaryTypeCollector(in: source.tree)
     guard collector.declaresPrimaryType, collector.paths.count == 1, let declared = collector.paths.first,
         declared != basename, !declared.contains("/"), !declared.contains(where: \.isWhitespace),
         !namingPathGrammarCompoundSegments(basename: basename, paths: collector.paths, words: words).isEmpty,
@@ -247,8 +246,7 @@ private func namingPathGrammarFindings(
     if let whereRange = basename.range(of: " where ") {
         basename = Swift::String(basename[basename.startIndex..<whereRange.lowerBound])
     }
-    let collector = NamingPathGrammarPrimaryTypeCollector()
-    collector.walk(tree)
+    let collector = NamingPathGrammarPrimaryTypeCollector(in: tree)
     guard collector.declaresPrimaryType else { return records }
     for segment in namingPathGrammarCompoundSegments(basename: basename, paths: collector.paths, words: words) {
         emit(

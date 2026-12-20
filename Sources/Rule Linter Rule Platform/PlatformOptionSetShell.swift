@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -28,13 +29,12 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = PlatformOptionSetShellVisitor(
+            return PlatformOptionSetShell.matches(
+                in: source.tree,
                 source: source.file,
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -104,51 +104,51 @@ internal func platformOptionSetShellIsSelfRawValueInit(
     return false
 }
 
-internal final class PlatformOptionSetShellVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+internal enum PlatformOptionSetShell {}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard platformOptionSetShellConformsToOptionSet(node.inheritanceClause) else {
-            return .visitChildren
-        }
-        let typeName = Lint.Syntax.Identifier.unescaped(node.name.text)
-        for member in Lint.Syntax.Conditional.members(node.memberBlock) {
-            guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
-            guard platformOptionSetShellIsStaticDecl(variable.modifiers) else {
-                continue
+extension PlatformOptionSetShell {
+    internal static func matches(
+        in tree: SourceFileSyntax,
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter
+    ) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
+        Lint.Syntax.walk(in: tree) { node in
+            guard let node = node.as(StructDeclSyntax.self) else { return .visitChildren }
+            guard platformOptionSetShellConformsToOptionSet(node.inheritanceClause) else {
+                return .visitChildren
             }
-            for binding in variable.bindings {
-                if platformOptionSetShellIsSelfRawValueInit(binding.initializer, typeName: typeName) {
-                    let location = converter.location(
-                        for: variable.bindingSpecifier.positionAfterSkippingLeadingTrivia
-                    )
-                    matches.append(
-                        Diagnostic.Record(
-                            location: Source.Location(
-                                fileID: source.name.id,
-                                filePath: source.name.path,
-                                line: Text.Line.Number(UInt(location.line)),
-                                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                            ),
-                            severity: severity,
-                            identifier: "optionset shell pattern",
-                            message: platformOptionSetShellMessage
+            let typeName = Lint.Syntax.Identifier.unescaped(node.name.text)
+            for member in Lint.Syntax.Conditional.members(node.memberBlock) {
+                guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
+                guard platformOptionSetShellIsStaticDecl(variable.modifiers) else {
+                    continue
+                }
+                for binding in variable.bindings {
+                    if platformOptionSetShellIsSelfRawValueInit(binding.initializer, typeName: typeName) {
+                        let location = converter.location(
+                            for: variable.bindingSpecifier.positionAfterSkippingLeadingTrivia
                         )
-                    )
-                    break
+                        matches.append(
+                            Diagnostic.Record(
+                                location: Source.Location(
+                                    fileID: source.name.id,
+                                    filePath: source.name.path,
+                                    line: Text.Line.Number(UInt(location.line)),
+                                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                                ),
+                                severity: severity,
+                                identifier: "optionset shell pattern",
+                                message: platformOptionSetShellMessage
+                            )
+                        )
+                        break
+                    }
                 }
             }
+            return .visitChildren
         }
-        return .visitChildren
+        return matches
     }
 }

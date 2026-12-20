@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -137,14 +138,13 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             guard !namingIsPackageManifest(source.file.name.path) else { return [] }
-            let visitor = NamingCompoundVisitor(
+            return NamingCompoundVisitor(
                 source: source.file,
                 severity: severity,
                 converter: source.converter,
-                index: source.index
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+                index: source.index,
+                tree: source.tree
+            ).matches
         }
     )
 }
@@ -347,7 +347,7 @@ private let namingCompoundUnnamedRequirementProtocols: Swift::Set<Swift::String>
     "Copyable", "Escapable", "Error", "Identifiable", "CustomStringConvertible", "CustomDebugStringConvertible",
 ]
 
-internal final class NamingCompoundVisitor: SyntaxVisitor {
+internal struct NamingCompoundVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
@@ -358,14 +358,52 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         source: Source.File,
         severity: Diagnostic.Severity,
         converter: SourceLocationConverter,
-        index: Lint.Source.Index
+        index: Lint.Source.Index,
+        tree: SourceFileSyntax
     ) {
         self.source = source
         self.severity = severity
         self.converter = converter
         self.index = index
-        super.init(viewMode: .sourceAccurate)
+        Lint.Syntax.walk(in: tree) { node in
+            if let function = node.as(FunctionDeclSyntax.self) {
+                check(function)
+            } else if let variable = node.as(VariableDeclSyntax.self) {
+                check(variable)
+            }
+            return .visitChildren
+        }
     }
+}
+
+extension NamingCompoundReason {
+
+    var message: Swift::String {
+        let finding: Swift::String =
+            switch self {
+            case .function(let name):
+                "function `\(name)` has a compound name. Move the words after the first into an argument label "
+                    + "or a nested accessor: `parse(whole:)` not `parseWhole(_:)`, `remove(from: .front)` not "
+                    + "`removeFront()`, `walk.files()` not `walkFiles()`. "
+
+            case .leading(let name, let word, let sibling):
+                "property `\(name)` shares its leading word `\(word)` with `\(sibling)` of the same type. Group the "
+                    + "family under that word: a nested accessor (`rejection.first`, `rejection.second` not "
+                    + "`rejectFirst`, `rejectSecond`) or one member with an argument. "
+
+            case .trailing(let name, let word, let sibling):
+                "property `\(name)` shares its trailing word `\(word)` with `\(sibling)` of the same type. Group the "
+                    + "family under that word: a nested accessor (`failure.first`, `failure.second` not "
+                    + "`firstFailure`, `secondFailure`) or one member with an argument. "
+
+            case .repeats(let name, let word, let owner):
+                "property `\(name)` repeats `\(word)`, a word of its type `\(owner)`. Drop the repeated word. "
+            }
+        return "[compound identifier] [API-NAME-002]: " + finding + namingCompoundNotReported
+    }
+}
+
+extension NamingCompoundVisitor {
 
     private func isWitness(_ name: Swift::String, _ node: Syntax) -> Swift::Bool {
         var current = node.parent
@@ -396,64 +434,63 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         return false
     }
 
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+    private mutating func check(_ node: FunctionDeclSyntax) {
         let visibility = Lint.Visibility.effective(of: Syntax(node))
         guard visibility == .public || visibility == .package else {
-            return .visitChildren
+            return
         }
         if isInsideFunctionLikeContext(Syntax(node)) {
-            return .visitChildren
+            return
         }
         if Naming.isBackticked(node.name) {
-            return .visitChildren
+            return
         }
         if Naming.isTestScaffolding(Syntax(node), attributes: node.attributes) {
-            return .visitChildren
+            return
         }
         let name = node.name.text
         if name == "visitPost",
             node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.override) })
         {
-            return .visitChildren
+            return
         }
         guard isCompoundIdentifier(name) else {
-            return .visitChildren
+            return
         }
         if Naming.Build.methods.contains(name) {
-            return .visitChildren
+            return
         }
         if let entry = namingCompoundProtocolWitnessMethodCitations[name] {
             if !entry.conformanceGated {
-                return .visitChildren
+                return
             }
             let conformances = Naming.conformances(Syntax(node))
             if !conformances.isEmpty {
-                return .visitChildren
+                return
             }
         }
         if isWitness(name, Syntax(node)) {
-            return .visitChildren
+            return
         }
         if Naming.Standard.functions.contains(name), extendsSwiftType(Syntax(node)) {
-            return .visitChildren
+            return
         }
         if let body = node.body, namingCompoundSpellsLiteral(name, in: Syntax(body)) {
-            return .visitChildren
+            return
         }
         emit(.function(name), at: node.name.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
     }
 
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+    private mutating func check(_ node: VariableDeclSyntax) {
         let visibility = Lint.Visibility.effective(of: Syntax(node))
         guard visibility == .public || visibility == .package else {
-            return .visitChildren
+            return
         }
         if isInsideFunctionLikeContext(Syntax(node)) {
-            return .visitChildren
+            return
         }
         if Naming.isTestScaffolding(Syntax(node), attributes: node.attributes) {
-            return .visitChildren
+            return
         }
         for binding in node.bindings {
             guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self) else {
@@ -491,7 +528,6 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
             }
             emit(reason, at: pattern.identifier.positionAfterSkippingLeadingTrivia)
         }
-        return .visitChildren
     }
 
     private func isInsidePropertyWrapper(_ node: Syntax) -> Swift::Bool {
@@ -606,7 +642,7 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
         return sawUppercaseAfterLowercase
     }
 
-    private func emit(_ reason: NamingCompoundReason, at position: AbsolutePosition) {
+    private mutating func emit(_ reason: NamingCompoundReason, at position: AbsolutePosition) {
         let location = converter.location(for: position)
         matches.append(
             Diagnostic.Record(
@@ -621,32 +657,5 @@ internal final class NamingCompoundVisitor: SyntaxVisitor {
                 message: reason.message
             )
         )
-    }
-}
-
-extension NamingCompoundReason {
-
-    var message: Swift::String {
-        let finding: Swift::String =
-            switch self {
-            case .function(let name):
-                "function `\(name)` has a compound name. Move the words after the first into an argument label "
-                    + "or a nested accessor: `parse(whole:)` not `parseWhole(_:)`, `remove(from: .front)` not "
-                    + "`removeFront()`, `walk.files()` not `walkFiles()`. "
-
-            case .leading(let name, let word, let sibling):
-                "property `\(name)` shares its leading word `\(word)` with `\(sibling)` of the same type. Group the "
-                    + "family under that word: a nested accessor (`rejection.first`, `rejection.second` not "
-                    + "`rejectFirst`, `rejectSecond`) or one member with an argument. "
-
-            case .trailing(let name, let word, let sibling):
-                "property `\(name)` shares its trailing word `\(word)` with `\(sibling)` of the same type. Group the "
-                    + "family under that word: a nested accessor (`failure.first`, `failure.second` not "
-                    + "`firstFailure`, `secondFailure`) or one member with an argument. "
-
-            case .repeats(let name, let word, let owner):
-                "property `\(name)` repeats `\(word)`, a word of its type `\(owner)`. Drop the repeated word. "
-            }
-        return "[compound identifier] [API-NAME-002]: " + finding + namingCompoundNotReported
     }
 }

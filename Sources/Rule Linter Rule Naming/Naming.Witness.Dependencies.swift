@@ -1,20 +1,22 @@
-internal import File_System
 internal import Lint
 internal import Linter_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
-internal import Synchronization
 
 extension Naming.Witness {
 
-    internal final class Dependencies: SyntaxVisitor {
+    internal struct Dependencies {
         var urls: [Swift::String] = []
         var paths: [Swift::String] = []
+    }
+}
 
-        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+extension Naming.Witness.Dependencies {
+    init(in tree: some SyntaxProtocol) {
+        for node in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree) {
             guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
                 member.declName.baseName.text == "package"
-            else { return .visitChildren }
+            else { continue }
             for argument in node.arguments {
                 guard let label = argument.label?.text, label == "url" || label == "path",
                     let literal = argument.expression.as(StringLiteralExprSyntax.self),
@@ -22,7 +24,6 @@ extension Naming.Witness {
                 else { continue }
                 if label == "url" { urls.append(value) } else { paths.append(value) }
             }
-            return .visitChildren
         }
     }
 }

@@ -17,10 +17,8 @@ extension Naming.Witness {
         for (path, value) in protocols(in: source.tree) { known[path] = value }
         let conformances = Census.conformances(in: source.tree)
         guard !conformances.isEmpty else { return [] }
-        let finder = Finder(conformances: conformances, known: known)
-        finder.walk(source.tree)
         let converter = source.converter
-        return finder.spans.map { span in
+        return Finder.spans(in: source.tree, conformances: conformances, known: known).map { span in
             (converter.location(for: span.lowerBound), converter.location(for: span.upperBound))
         }
     }
@@ -152,8 +150,7 @@ extension Naming.Witness {
 
     internal static func checkouts(root: Swift::String) -> [Swift::String] {
         guard let text = Lint.Scope.File.text(at: root + "/Package.swift") else { return [] }
-        let reader = Dependencies(viewMode: .sourceAccurate)
-        reader.walk(Parser.parse(source: text))
+        let reader = Dependencies(in: Parser.parse(source: text))
         var out: [Swift::String] = []
         for relative in reader.paths where Lint.Scope.File.isFile(root + "/" + relative + "/Package.swift") {
             out.append(root + "/" + relative)

@@ -24,9 +24,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ConcurrentRequirementVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
-            return visitor.found.map { found in
+            ConcurrentRequirementVisitor.found(in: source.tree).map { found in
                 Lint.Scope.record(
                     at: found.node,
                     in: source,
@@ -41,25 +39,29 @@ extension Lint.Rule {
     )
 }
 
-private final class ConcurrentRequirementVisitor: SyntaxVisitor {
-    var found: [(node: Syntax, name: Swift::String)] = []
+private enum ConcurrentRequirementVisitor {
+}
 
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        let contract = node.attributes.contains {
-            $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Interface"
-        }
-        guard contract else { return .visitChildren }
-        for member in node.memberBlock.members {
-            guard let requirements = member.decl.as(ProtocolDeclSyntax.self) else { continue }
-            for requirement in requirements.memberBlock.members {
-                guard let function = requirement.decl.as(FunctionDeclSyntax.self),
-                    let attribute = function.attributes.first(where: {
-                        $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "concurrent"
-                    })
-                else { continue }
-                found.append((Syntax(attribute), function.name.text))
+extension ConcurrentRequirementVisitor {
+    static func found(in tree: some SyntaxProtocol) -> [(node: Syntax, name: Swift::String)] {
+        let contracts = Lint.Syntax.collect(
+            StructDeclSyntax.self,
+            in: tree,
+            where: { node in
+                node.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "Interface" }
+            }
+        )
+        return contracts.flatMap { node in
+            node.memberBlock.members.compactMap { $0.decl.as(ProtocolDeclSyntax.self) }.flatMap { requirements in
+                requirements.memberBlock.members.compactMap { requirement -> (node: Syntax, name: Swift::String)? in
+                    guard let function = requirement.decl.as(FunctionDeclSyntax.self),
+                        let attribute = function.attributes.first(where: {
+                            $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "concurrent"
+                        })
+                    else { return nil }
+                    return (Syntax(attribute), function.name.text)
+                }
             }
         }
-        return .visitChildren
     }
 }

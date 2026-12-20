@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -86,9 +87,9 @@ extension Lint.Rule {
             guard !platformLayerImportIsInsideHiddenDirectory(source.path.underlying) else {
                 return []
             }
-            let imports = PlatformLayerImportCollector(viewMode: .sourceAccurate)
-            imports.walk(source.tree)
-            let visitor = PlatformLayerImportVisitor(
+            let imports = PlatformLayerImportCollector.collect(in: source.tree)
+            return PlatformLayerImport.matches(
+                in: source.tree,
                 source: source.file,
                 severity: severity,
                 converter: source.converter,
@@ -97,8 +98,6 @@ extension Lint.Rule {
                     members: imports.namespaceMembers
                 )
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -203,28 +202,33 @@ internal func platformLayerImportSpecNamespaceExemption(
     return specUse ? ["ISO_9945"] : []
 }
 
-internal final class PlatformLayerImportCollector: SyntaxVisitor {
-    var modules: Swift::Set<Swift::String> = []
-    var namespaceMembers: Swift::Set<Swift::String> = []
+internal enum PlatformLayerImportCollector {}
 
-    override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-        let pathText = node.path.trimmedDescription
-        modules.insert(pathText.split(separator: ".").first.map(Swift::String.init) ?? pathText)
-        return .skipChildren
-    }
-
-    override func visit(_ node: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
-        if node.baseType.as(IdentifierTypeSyntax.self)?.name.text == "ISO_9945" {
-            namespaceMembers.insert(node.name.text)
+extension PlatformLayerImportCollector {
+    internal static func collect(
+        in tree: SourceFileSyntax
+    ) -> (modules: Swift::Set<Swift::String>, namespaceMembers: Swift::Set<Swift::String>) {
+        var modules: Swift::Set<Swift::String> = []
+        var namespaceMembers: Swift::Set<Swift::String> = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let node = node.as(ImportDeclSyntax.self) {
+                let pathText = node.path.trimmedDescription
+                modules.insert(pathText.split(separator: ".").first.map(Swift::String.init) ?? pathText)
+                return .skipChildren
+            }
+            if let node = node.as(MemberTypeSyntax.self),
+                node.baseType.as(IdentifierTypeSyntax.self)?.name.text == "ISO_9945"
+            {
+                namespaceMembers.insert(node.name.text)
+            }
+            if let node = node.as(MemberAccessExprSyntax.self),
+                node.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "ISO_9945"
+            {
+                namespaceMembers.insert(node.declName.baseName.text)
+            }
+            return .visitChildren
         }
-        return .visitChildren
-    }
-
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "ISO_9945" {
-            namespaceMembers.insert(node.declName.baseName.text)
-        }
-        return .visitChildren
+        return (modules, namespaceMembers)
     }
 }
 

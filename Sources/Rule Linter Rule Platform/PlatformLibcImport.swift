@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 public import Rule
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
@@ -20,13 +21,13 @@ extension Lint.Rule {
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                let visitor = PlatformLibcImportVisitor(
+                let matches = PlatformLibcImport.matches(
+                    in: source.tree,
                     source: source.file,
                     severity: severity,
                     converter: source.converter
                 )
-                visitor.walk(source.tree)
-                return Lint.Rule.Observation(findings: visitor.matches, coverage: .measured)
+                return Lint.Rule.Observation(findings: matches, coverage: .measured)
             }
         )
     }
@@ -98,42 +99,42 @@ private func platformLibcImportControls(
 
 private let platformLibcModules: Swift::Set<Swift::String> = ["Glibc", "Darwin", "Musl", "WinSDK", "ucrt"]
 
-internal final class PlatformLibcImportVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+internal enum PlatformLibcImport {}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard let module = node.path.first?.name.text, platformLibcModules.contains(module) else {
+extension PlatformLibcImport {
+    internal static func matches(
+        in tree: SourceFileSyntax,
+        source: Source.File,
+        severity: Diagnostic.Severity,
+        converter: SourceLocationConverter
+    ) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
+        Lint.Syntax.walk(in: tree) { node in
+            guard let node = node.as(ImportDeclSyntax.self) else { return .visitChildren }
+            guard let module = node.path.first?.name.text, platformLibcModules.contains(module) else {
+                return .skipChildren
+            }
+            let location = converter.location(for: node.path.positionAfterSkippingLeadingTrivia)
+            matches.append(
+                Diagnostic.Record(
+                    location: Source.Location(
+                        fileID: source.name.id,
+                        filePath: source.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
+                    severity: severity,
+                    identifier: "libc import in composition",
+                    message: "[libc import in composition] [PLAT-ARCH-009]: a compositions package imports "
+                        + "the C library `\(module)` directly. The C library is the standards packages' surface: "
+                        + "the constant or call this file needs belongs in the standards package that encodes it "
+                        + "(errno codes in `swift-iso-9945`'s `Error.Code`, Darwin calls in "
+                        + "`swift-darwin-standard`), reached through the platform package. Only a "
+                        + "`… Shims` target may import it here."
+                )
+            )
             return .skipChildren
         }
-        let location = converter.location(for: node.path.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "libc import in composition",
-                message: "[libc import in composition] [PLAT-ARCH-009]: a compositions package imports "
-                    + "the C library `\(module)` directly. The C library is the standards packages' surface: "
-                    + "the constant or call this file needs belongs in the standards package that encodes it "
-                    + "(errno codes in `swift-iso-9945`'s `Error.Code`, Darwin calls in "
-                    + "`swift-darwin-standard`), reached through the platform package. Only a "
-                    + "`… Shims` target may import it here."
-            )
-        )
-        return .skipChildren
+        return matches
     }
 }
