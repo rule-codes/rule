@@ -41,6 +41,12 @@ extension Lint.Rule {
                     expectation: .clean
                 ),
                 .init(
+                    id: "comment in source the standard of a declaration",
+                    source: "// SOURCE: POSIX.1-2024, send, MSG_NOSIGNAL\npublic static let noSignal = 1",
+                    path: "Sources/Structure Core/Value.swift",
+                    expectation: .clean
+                ),
+                .init(
                     id: "comment in source why marker",
                     source: "// WHY: Routine narration.\nstruct Value {}",
                     path: "Sources/Structure Core/Value.swift",
@@ -229,8 +235,9 @@ internal let structureCommentInSourceMessage: Swift::String =
     "[comment in source] [SOURCE-NO-COMMENTS]: sources carry no comments (`//`, "
     + "`///`, `/* */`, `/** */`); names, types and tests carry the meaning. Admitted: "
     + "the disclosure lines the skills require (`// SAFETY:`, `// TRACKING:`, "
-    + "`// WHEN TO REMOVE:`, `// REMOVE-WHEN:`, and `// UNFROZEN:`, the reason a public "
-    + "type stays unfrozen that census reads, with their continuation lines), "
+    + "`// WHEN TO REMOVE:`, `// REMOVE-WHEN:`, `// UNFROZEN:`, the reason a public "
+    + "type stays unfrozen that census reads, and `// SOURCE: <document>, <section>`, the "
+    + "standard a declaration follows, with their continuation lines), "
     + "`// swift-linter:` directives with their `// REASON:` line, and the "
     + "`// swift-format-ignore` and `// swiftlint:` directives the source gate's "
     + "other engines read, the `// swift-linter-tools-version:` header on the first line of a file, under Tests/ the `// expected-error`, `// expected-warning`, "
@@ -268,7 +275,7 @@ internal struct StructureCommentInSourceVisitor {
 }
 
 internal let structureCommentInSourceMarkers: [Swift::String] = [
-    "SAFETY:", "TRACKING:", "WHEN TO REMOVE:", "REMOVE-WHEN:", "UNFROZEN:",
+    "SAFETY:", "TRACKING:", "WHEN TO REMOVE:", "REMOVE-WHEN:", "UNFROZEN:", "SOURCE:",
 ]
 
 internal let structureCommentInSourceDirectivePrefixes: [Swift::String] = [
