@@ -240,7 +240,7 @@ extension Planner {
         var unsized: [Rule.Counted.Refusal] = []
         let planned = Swift.Set(calls.map(\.declaration))
         for declaration in declarations where declaration.kind != .enumCase && !declaration.stored && declaration.refusal == nil {
-            guard planned.contains(entry(declaration)) else { continue }
+            guard planned.contains(entry(declaration)), !declaration.isLiteral else { continue }
             var written: [Written] = []
             var measured = true
             for count in [Rule.Counted.Growth.size, 2 * Rule.Counted.Growth.size] {

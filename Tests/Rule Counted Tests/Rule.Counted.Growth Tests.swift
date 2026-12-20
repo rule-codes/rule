@@ -21,6 +21,11 @@ struct `Rule.Counted.Growth Tests` {
                 public func flag(_ on: Bool) -> Int { 0 }
                 public func defaulted(_ words: [String] = []) -> Int { 0 }
             }
+
+            public struct Path: Sendable, ExpressibleByStringLiteral, ExpressibleByArrayLiteral {
+                public init(stringLiteral value: String) {}
+                public init(arrayLiteral elements: Int...) {}
+            }
         }
         """
 
@@ -73,6 +78,15 @@ struct `Rule.Counted.Growth Tests` {
         #expect(!measured.contains("Kit.Shelf.flag(_:)"))
         #expect(!unsized.contains("Kit.Shelf.flag(_:)"))
         #expect(!measured.contains("Kit.Shelf.defaulted(_:)"))
+    }
+
+    @Test
+    func `a literal initialiser has no growth call, since it may trap on input no literal spells`() {
+        let measured = Swift.Set(Self.plan.growth.map(\.declaration))
+        let unsized = Swift.Set(Self.plan.unsized.map(\.declaration))
+        #expect(!measured.contains("Kit.Path.init(stringLiteral:)"))
+        #expect(!measured.contains("Kit.Path.init(arrayLiteral:)"))
+        #expect(!unsized.contains("Kit.Path.init(stringLiteral:)"))
     }
 
     @Test

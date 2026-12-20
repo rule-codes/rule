@@ -107,6 +107,10 @@ extension Rule.Counted.Declaration {
         }
     }
 
+    package var isLiteral: Swift.Bool {
+        kind == .initializer && parameters.count == 1 && parameters[0].label?.hasSuffix("Literal") == true
+    }
+
     package var signature: Swift.String {
         switch kind {
         case .staticProperty, .instanceProperty, .enumCase, .infixOperator, .prefixOperator, .postfixOperator:
