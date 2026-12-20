@@ -1,17 +1,32 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class MemoryUncheckedSendableRevalidationAnchorVisitor: SyntaxVisitor {
+internal struct MemoryUncheckedSendableRevalidationAnchorVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension MemoryUncheckedSendableRevalidationAnchorVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let decl = node.as(StructDeclSyntax.self) {
+                matches += check(declaration: decl, inheritanceClause: decl.inheritanceClause)
+            } else if let decl = node.as(ClassDeclSyntax.self) {
+                matches += check(declaration: decl, inheritanceClause: decl.inheritanceClause)
+            } else if let decl = node.as(EnumDeclSyntax.self) {
+                matches += check(declaration: decl, inheritanceClause: decl.inheritanceClause)
+            } else if let decl = node.as(ActorDeclSyntax.self) {
+                matches += check(declaration: decl, inheritanceClause: decl.inheritanceClause)
+            } else if let decl = node.as(ExtensionDeclSyntax.self) {
+                matches += check(declaration: decl, inheritanceClause: decl.inheritanceClause)
+            }
+            return .visitChildren
+        }
+        return matches
     }
 
     private func hasUncheckedAttribute(_ inherited: InheritedTypeSyntax) -> Bool {
@@ -101,7 +116,7 @@ internal final class MemoryUncheckedSendableRevalidationAnchorVisitor: SyntaxVis
         )
     }
 
-    private func emit(at inherited: InheritedTypeSyntax, missing: [Swift::String]) {
+    private func record(at inherited: InheritedTypeSyntax, missing: [Swift::String]) -> Diagnostic.Record {
         let location = converter.location(for: inherited.positionAfterSkippingLeadingTrivia)
         let missingList: Swift::String
         if missing.isEmpty {
@@ -109,26 +124,24 @@ internal final class MemoryUncheckedSendableRevalidationAnchorVisitor: SyntaxVis
         } else {
             missingList = " Missing: " + missing.joined(separator: ", ") + "."
         }
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "unchecked sendable revalidation anchor",
-                message: memoryUncheckedSendableRevalidationAnchorMessage + missingList
-            )
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "unchecked sendable revalidation anchor",
+            message: memoryUncheckedSendableRevalidationAnchorMessage + missingList
         )
     }
 
     private func check(
         declaration: some DeclSyntaxProtocol,
         inheritanceClause: InheritanceClauseSyntax?
-    ) {
-        guard let inheritanceClause else { return }
+    ) -> [Diagnostic.Record] {
+        guard let inheritanceClause else { return [] }
 
         var triggers: [InheritedTypeSyntax] = []
         for inherited in inheritanceClause.inheritedTypes {
@@ -136,44 +149,19 @@ internal final class MemoryUncheckedSendableRevalidationAnchorVisitor: SyntaxVis
             guard hasUncheckedAttribute(inherited) else { continue }
             triggers.append(inherited)
         }
-        guard !triggers.isEmpty else { return }
+        guard !triggers.isEmpty else { return [] }
 
         let trivia = declaration.leadingTrivia
         let commentText = collectCommentText(trivia)
 
-        guard hasCompilerLimitationIndicator(commentText) else { return }
+        guard hasCompilerLimitationIndicator(commentText) else { return [] }
 
         let presence = anchorPresence(commentText)
-        guard !presence.isComplete else { return }
+        guard !presence.isComplete else { return [] }
 
-        for trigger in triggers {
-            emit(at: trigger, missing: presence.missingMarkers)
+        return triggers.map { trigger in
+            record(at: trigger, missing: presence.missingMarkers)
         }
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(declaration: node, inheritanceClause: node.inheritanceClause)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(declaration: node, inheritanceClause: node.inheritanceClause)
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(declaration: node, inheritanceClause: node.inheritanceClause)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(declaration: node, inheritanceClause: node.inheritanceClause)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(declaration: node, inheritanceClause: node.inheritanceClause)
-        return .visitChildren
     }
 }
 

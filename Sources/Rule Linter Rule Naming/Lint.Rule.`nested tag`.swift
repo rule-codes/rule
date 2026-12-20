@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -52,14 +53,24 @@ extension Lint.Rule {
         observe: Lint.Rule.measured { source, severity in
             let extensions = NamingNestedTagConformanceCollector(viewMode: .sourceAccurate)
             extensions.walk(source.tree)
-            let visitor = NamingNestedTagVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                typesWithConformance: extensions.typesWithConformance
+            let typesWithConformance = extensions.typesWithConformance
+            return Lint.Syntax.collect(
+                DeclSyntax.self,
+                in: source.tree,
+                where: { nestedTagIsEmptyTag($0, typesWithConformance: typesWithConformance) }
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            .compactMap { node in
+                guard let name = node.as(StructDeclSyntax.self)?.name ?? node.as(EnumDeclSyntax.self)?.name else {
+                    return nil
+                }
+                return Lint.Scope.record(
+                    at: name,
+                    in: source,
+                    severity: severity,
+                    identifier: "nested tag",
+                    message: namingNestedTagMessage
+                )
+            }
         }
     )
 }
@@ -70,68 +81,24 @@ private let namingNestedTagMessage: Swift::String =
     + "Use `Property<Order, T>` / `Tagged<Order, T>` instead of "
     + "`Property<Order.Tag, T>` / `Tagged<Order.Tag, T>`."
 
-internal final class NamingNestedTagVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    let typesWithConformance: Swift::Set<Swift::String>
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        typesWithConformance: Swift::Set<Swift::String>
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.typesWithConformance = typesWithConformance
-        super.init(viewMode: .sourceAccurate)
+private func nestedTagIsEmptyTag(_ node: DeclSyntax, typesWithConformance: Swift::Set<Swift::String>) -> Swift::Bool {
+    func conformsBeyondMarkers(_ group: some DeclGroupSyntax, name: Swift::String) -> Swift::Bool {
+        nestedTagConformsBeyondMarkers(inheritance: group.inheritanceClause)
+            || nestedTagQualifiedName(of: Syntax(group), name: name).map(typesWithConformance.contains) ?? false
     }
-
-    private func conformsBeyondMarkers(
-        _ node: some DeclGroupSyntax,
-        name: Swift::String
-    ) -> Swift::Bool {
-        nestedTagConformsBeyondMarkers(inheritance: node.inheritanceClause)
-            || nestedTagQualifiedName(of: Syntax(node), name: name).map(typesWithConformance.contains) ?? false
+    if let structDecl = node.as(StructDeclSyntax.self) {
+        return structDecl.name.text == "Tag"
+            && !namingHasStoredInstanceProperty(structDecl.memberBlock)
+            && nestedTagIsNested(Syntax(structDecl))
+            && !conformsBeyondMarkers(structDecl, name: structDecl.name.text)
     }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard node.name.text == "Tag" else { return .visitChildren }
-        guard !namingHasStoredInstanceProperty(node.memberBlock) else { return .visitChildren }
-        guard nestedTagIsNested(Syntax(node)) else { return .visitChildren }
-        guard !conformsBeyondMarkers(node, name: node.name.text) else { return .visitChildren }
-        emit(at: node.name.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
+    if let enumDecl = node.as(EnumDeclSyntax.self) {
+        return enumDecl.name.text == "Tag"
+            && !namingHasEnumCase(enumDecl.memberBlock)
+            && nestedTagIsNested(Syntax(enumDecl))
+            && !conformsBeyondMarkers(enumDecl, name: enumDecl.name.text)
     }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard node.name.text == "Tag" else { return .visitChildren }
-        guard !namingHasEnumCase(node.memberBlock) else { return .visitChildren }
-        guard nestedTagIsNested(Syntax(node)) else { return .visitChildren }
-        guard !conformsBeyondMarkers(node, name: node.name.text) else { return .visitChildren }
-        emit(at: node.name.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "nested tag",
-                message: namingNestedTagMessage
-            )
-        )
-    }
+    return false
 }
 
 private func nestedTagIsNested(_ node: Syntax) -> Swift::Bool {

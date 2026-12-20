@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -122,8 +123,7 @@ extension Lint.Rule {
                 converter: source.converter,
                 index: source.index
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         },
         repair: { source in namingUnificationTypealiasRepair(source) }
     )
@@ -135,25 +135,14 @@ private let namingUnificationTypealiasMessage: Swift::String =
     + "canonical type at all call sites; a typealias bridge adds indirection "
     + "without domain value."
 
-internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
+internal struct NamingUnificationTypealiasVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
     let index: Lint.Source.Index
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        index: Lint.Source.Index
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.index = index
-        super.init(viewMode: .sourceAccurate)
-    }
+extension NamingUnificationTypealiasVisitor {
 
     private func enclosingTypeName(of node: Syntax) -> Swift::String? {
         var current = node.parent
@@ -457,13 +446,12 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
             })
     }
 
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard reports(node) else { return .visitChildren }
-        let location = converter.location(
-            for: node.typealiasKeyword.positionAfterSkippingLeadingTrivia
-        )
-        matches.append(
-            Diagnostic.Record(
+    func matches(in tree: SourceFileSyntax) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(TypeAliasDeclSyntax.self, in: tree, where: reports).map { node in
+            let location = converter.location(
+                for: node.typealiasKeyword.positionAfterSkippingLeadingTrivia
+            )
+            return Diagnostic.Record(
                 location: Source.Location(
                     fileID: source.name.id,
                     filePath: source.name.path,
@@ -474,7 +462,6 @@ internal final class NamingUnificationTypealiasVisitor: SyntaxVisitor {
                 identifier: "unification typealias",
                 message: namingUnificationTypealiasMessage
             )
-        )
-        return .visitChildren
+        }
     }
 }

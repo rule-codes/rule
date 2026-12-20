@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -58,13 +59,7 @@ extension Lint.Rule {
         observe: Lint.Rule.measured { source, severity in
             let path = source.file.name.path
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return [] }
-            let visitor = NamingTypeNameCapitalVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return namingTypeNameCapitalRecords(source, severity)
         }
     )
 }
@@ -80,59 +75,37 @@ internal func namingTypeNameStartsCapital(_ text: Swift::String) -> Swift::Bool 
     return first.isUppercase || first.isNumber
 }
 
-internal final class NamingTypeNameCapitalVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
+internal func namingTypeNameCapitalRecords(
+    _ source: borrowing Lint.Source.Parsed,
+    _ severity: Diagnostic.Severity
+) -> [Diagnostic.Record] {
     var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func check(_ name: TokenSyntax) {
-        guard !namingTypeNameStartsCapital(name.text) else { return }
-        let location = converter.location(for: name.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "type name capital",
-                message: namingTypeNameCapitalMessage(name.text.filter { $0 != "`" })
+    Lint.Syntax.walk(in: source.tree) { node in
+        let name: TokenSyntax? =
+            if let decl = node.as(StructDeclSyntax.self) {
+                decl.name
+            } else if let decl = node.as(EnumDeclSyntax.self) {
+                decl.name
+            } else if let decl = node.as(ClassDeclSyntax.self) {
+                decl.name
+            } else if let decl = node.as(ActorDeclSyntax.self) {
+                decl.name
+            } else if let decl = node.as(ProtocolDeclSyntax.self) {
+                decl.name
+            } else {
+                nil
+            }
+        if let name, !namingTypeNameStartsCapital(name.text) {
+            matches.append(
+                source.record(
+                    at: name.positionAfterSkippingLeadingTrivia,
+                    severity: severity,
+                    identifier: "type name capital",
+                    message: namingTypeNameCapitalMessage(name.text.filter { $0 != "`" })
+                )
             )
-        )
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name)
+        }
         return .visitChildren
     }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name)
-        return .visitChildren
-    }
+    return matches
 }

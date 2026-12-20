@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -35,13 +36,16 @@ extension Lint.Rule {
             if source.file.name.path.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
                 return []
             }
-            let visitor = NamingBoxClassVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return Lint.Syntax.collect(ClassDeclSyntax.self, in: source.tree, where: namingBoxClassIsFlagged)
+                .map { node in
+                    Lint.Scope.record(
+                        at: node.name,
+                        in: source,
+                        severity: severity,
+                        identifier: "ad hoc box class",
+                        message: namingBoxClassMessage
+                    )
+                }
         }
     )
 }
@@ -65,48 +69,10 @@ private func namingBoxClassIsFlaggedName(_ name: Swift::String) -> Swift::Bool {
     return namingBoxClassFlaggedNames.contains(trimmed)
 }
 
-internal final class NamingBoxClassVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        if node.inheritanceClause != nil {
-            return .visitChildren
-        }
-        let name = node.name.text
-        if !namingBoxClassIsFlaggedName(name) {
-            return .visitChildren
-        }
-        if namingBoxClassIsCanonicalCoWBacking(node) {
-            return .visitChildren
-        }
-        let location = converter.location(
-            for: node.name.positionAfterSkippingLeadingTrivia
-        )
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "ad hoc box class",
-                message: namingBoxClassMessage
-            )
-        )
-        return .visitChildren
-    }
+private func namingBoxClassIsFlagged(_ node: ClassDeclSyntax) -> Swift::Bool {
+    node.inheritanceClause == nil
+        && namingBoxClassIsFlaggedName(node.name.text)
+        && !namingBoxClassIsCanonicalCoWBacking(node)
 }
 
 private func namingBoxClassIsCanonicalCoWBacking(_ node: ClassDeclSyntax) -> Swift::Bool {

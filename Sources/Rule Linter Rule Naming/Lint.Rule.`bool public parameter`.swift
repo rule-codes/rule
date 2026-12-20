@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -41,13 +42,17 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = NamingBoolParameterVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            Lint.Syntax.collect(DeclSyntax.self, in: source.tree)
+                .flatMap(namingBoolParameterFlagged)
+                .map { parameter in
+                    Lint.Scope.record(
+                        at: parameter.firstName,
+                        in: source,
+                        severity: severity,
+                        identifier: "bool public parameter",
+                        message: namingBoolParameterMessage
+                    )
+                }
         }
     )
 }
@@ -93,89 +98,37 @@ private func namingBoolParameterIsBoolType(_ type: TypeSyntax) -> Bool {
     return false
 }
 
-internal final class NamingBoolParameterVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+private func namingBoolParameterFlagged(_ declaration: DeclSyntax) -> [FunctionParameterSyntax] {
+    if let node = declaration.as(FunctionDeclSyntax.self) {
+        guard Naming.hasPublicOrOpenEffective(Syntax(node), modifiers: node.modifiers) else { return [] }
+        if Naming.Build.methods.contains(node.name.text), Naming.isInsideExtensionPattern(Syntax(node)) {
+            return []
+        }
+        return node.signature.parameterClause.parameters.filter { namingBoolParameterIsBoolType($0.type) }
     }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard Naming.hasPublicOrOpenEffective(Syntax(node), modifiers: node.modifiers) else {
-            return .visitChildren
-        }
-        if Naming.Build.methods.contains(node.name.text),
-            Naming.isInsideExtensionPattern(Syntax(node))
-        {
-            return .visitChildren
-        }
-        checkParameters(node.signature.parameterClause.parameters)
-        return .visitChildren
+    guard let node = declaration.as(InitializerDeclSyntax.self),
+        Naming.hasPublicOrOpenEffective(Syntax(node), modifiers: node.modifiers)
+    else { return [] }
+    let parameters = node.signature.parameterClause.parameters
+    if parameters.count == 1,
+        parameters.first?.firstName.text == "booleanLiteral",
+        namingBoolParameterConformsToBooleanLiteral(Syntax(node))
+    {
+        return []
     }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard Naming.hasPublicOrOpenEffective(Syntax(node), modifiers: node.modifiers) else {
-            return .visitChildren
-        }
-        let parameters = node.signature.parameterClause.parameters
-        if parameters.count == 1,
-            parameters.first?.firstName.text == "booleanLiteral",
-            namingBoolParameterConformsToBooleanLiteral(Syntax(node))
-        {
-            return .visitChildren
-        }
-        if parameters.count == 1,
-            let only = parameters.first,
-            only.firstName.tokenKind == .wildcard,
-            namingBoolParameterIsBoolType(only.type)
-        {
-            return .visitChildren
-        }
-        for parameter in parameters {
-            guard namingBoolParameterIsBoolType(parameter.type) else { continue }
-            let internalName = Lint.Syntax.Identifier.unescaped(
-                parameter.secondName?.text ?? parameter.firstName.text
-            )
-            if namingBoolParameterAssignsSelf(node.body, parameter: internalName) {
-                continue
-            }
-            emit(parameter)
-        }
-        return .visitChildren
+    if parameters.count == 1,
+        let only = parameters.first,
+        only.firstName.tokenKind == .wildcard,
+        namingBoolParameterIsBoolType(only.type)
+    {
+        return []
     }
-
-    private func checkParameters(_ parameters: FunctionParameterListSyntax) {
-        for parameter in parameters {
-            guard namingBoolParameterIsBoolType(parameter.type) else {
-                continue
-            }
-            emit(parameter)
-        }
-    }
-
-    private func emit(_ parameter: FunctionParameterSyntax) {
-        let location = converter.location(
-            for: parameter.firstName.positionAfterSkippingLeadingTrivia
+    return parameters.filter { parameter in
+        guard namingBoolParameterIsBoolType(parameter.type) else { return false }
+        let internalName = Lint.Syntax.Identifier.unescaped(
+            parameter.secondName?.text ?? parameter.firstName.text
         )
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "bool public parameter",
-                message: namingBoolParameterMessage
-            )
-        )
+        return !namingBoolParameterAssignsSelf(node.body, parameter: internalName)
     }
 }
 

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -54,14 +55,17 @@ extension Lint.Rule {
             ],
             observe: Lint.Rule.measured { source, severity in
                 guard !namingIsPackageManifest(source.file.name.path) else { return [] }
-                let visitor = NamingCompoundTypeVisitor(
-                    source: source.file,
-                    severity: severity,
-                    converter: source.converter,
-                    words: words
-                )
-                visitor.walk(source.tree)
-                return visitor.matches
+                return Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
+                    guard let name = NamingCompoundType.flaggedName(declaration, words: words) else { return nil }
+                    return Lint.Scope.record(
+                        at: name,
+                        in: source,
+                        severity: severity,
+                        identifier: "compound type name",
+                        message: NamingCompoundType.isTopLevel(Syntax(declaration))
+                            ? namingCompoundTypeTopLevelMessage : namingCompoundTypeMessage
+                    )
+                }
             }
         )
     }
@@ -184,115 +188,7 @@ private let namingCompoundTypeBrandTokenCitations: [Swift::String: Swift::String
     "XUnit": "xUnit, the test-report format of `swift test --xunit-output` — the format's own name",
 ]
 
-internal final class NamingCompoundTypeVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    let words: Swift::Set<Swift::String>
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        words: Swift::Set<Swift::String>
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.words = words
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, modifiers: node.modifiers, syntax: Syntax(node))
-        return .visitChildren
-    }
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        if Naming.Visitor.extends(node.inheritanceClause) {
-            return .visitChildren
-        }
-        check(name: node.name, modifiers: node.modifiers, syntax: Syntax(node))
-        return .visitChildren
-    }
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, modifiers: node.modifiers, syntax: Syntax(node))
-        return .visitChildren
-    }
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, modifiers: node.modifiers, syntax: Syntax(node))
-        return .visitChildren
-    }
-    override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, modifiers: node.modifiers, syntax: Syntax(node))
-        return .visitChildren
-    }
-
-    override func visit(_: MacroDeclSyntax) -> SyntaxVisitorContinueKind {
-        .visitChildren
-    }
-
-    private func check(name token: TokenSyntax, modifiers: DeclModifierListSyntax, syntax: Syntax) {
-        guard !hasPackageModifier(modifiers) else { return }
-        if Naming.hasFileprivateOrPrivateEffective(syntax, modifiers: modifiers) {
-            return
-        }
-        if Naming.isBackticked(token) { return }
-        if token.text == "CodingKeys" || Self.isLocal(syntax) { return }
-        let text = token.text
-        guard isCompoundTypeIdentifier(text) else { return }
-        let location = converter.location(for: token.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "compound type name",
-                message: Self.isTopLevel(syntax) ? namingCompoundTypeTopLevelMessage : namingCompoundTypeMessage
-            )
-        )
-    }
-
-    private static func isLocal(_ syntax: Syntax) -> Swift::Bool {
-        var current = syntax.parent
-        while let candidate = current {
-            if candidate.is(CodeBlockSyntax.self) || candidate.is(ClosureExprSyntax.self)
-                || candidate.is(AccessorBlockSyntax.self)
-            {
-                return true
-            }
-            if candidate.is(MemberBlockSyntax.self) || candidate.is(SourceFileSyntax.self) { return false }
-            current = candidate.parent
-        }
-        return false
-    }
-
-    private static func isTopLevel(_ syntax: Syntax) -> Swift::Bool {
-        var current = syntax.parent
-        while let candidate = current {
-            if candidate.is(MemberBlockSyntax.self) { return false }
-            if candidate.is(SourceFileSyntax.self) { return true }
-            current = candidate.parent
-        }
-        return false
-    }
-
-    private func hasPackageModifier(_ modifiers: DeclModifierListSyntax) -> Bool {
-        for modifier in modifiers {
-            if modifier.name.tokenKind == .keyword(.package) {
-                return true
-            }
-        }
-        return false
-    }
-
-    private func isCompoundTypeIdentifier(_ name: Swift::String) -> Bool {
-        namingWordIsCompound(name, words: words)
-    }
+internal enum NamingCompoundType {
 }
 
 internal func namingWordIsCompound(_ name: Swift::String, words: Swift::Set<Swift::String>) -> Bool {
@@ -342,4 +238,57 @@ package func spaced(_ name: Swift::String) -> Swift::String {
         spaced.append(chars[i])
     }
     return spaced
+}
+
+extension NamingCompoundType {
+    static func flaggedName(_ declaration: DeclSyntax, words: Swift::Set<Swift::String>) -> TokenSyntax? {
+        let named: (name: TokenSyntax, modifiers: DeclModifierListSyntax)? =
+            if let node = declaration.as(StructDeclSyntax.self) {
+                (node.name, node.modifiers)
+            } else if let node = declaration.as(ClassDeclSyntax.self), !Naming.Visitor.extends(node.inheritanceClause) {
+                (node.name, node.modifiers)
+            } else if let node = declaration.as(EnumDeclSyntax.self) {
+                (node.name, node.modifiers)
+            } else if let node = declaration.as(ActorDeclSyntax.self) {
+                (node.name, node.modifiers)
+            } else if let node = declaration.as(ProtocolDeclSyntax.self) {
+                (node.name, node.modifiers)
+            } else {
+                nil
+            }
+        guard let named else { return nil }
+        let syntax = Syntax(declaration)
+        guard !named.modifiers.contains(where: { $0.name.tokenKind == .keyword(.package) }),
+            !Naming.hasFileprivateOrPrivateEffective(syntax, modifiers: named.modifiers),
+            !Naming.isBackticked(named.name),
+            named.name.text != "CodingKeys",
+            !isLocal(syntax),
+            namingWordIsCompound(named.name.text, words: words)
+        else { return nil }
+        return named.name
+    }
+
+    private static func isLocal(_ syntax: Syntax) -> Swift::Bool {
+        var current = syntax.parent
+        while let candidate = current {
+            if candidate.is(CodeBlockSyntax.self) || candidate.is(ClosureExprSyntax.self)
+                || candidate.is(AccessorBlockSyntax.self)
+            {
+                return true
+            }
+            if candidate.is(MemberBlockSyntax.self) || candidate.is(SourceFileSyntax.self) { return false }
+            current = candidate.parent
+        }
+        return false
+    }
+
+    static func isTopLevel(_ syntax: Syntax) -> Swift::Bool {
+        var current = syntax.parent
+        while let candidate = current {
+            if candidate.is(MemberBlockSyntax.self) { return false }
+            if candidate.is(SourceFileSyntax.self) { return true }
+            current = candidate.parent
+        }
+        return false
+    }
 }

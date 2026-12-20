@@ -13,9 +13,7 @@ extension Naming.Boundary {
         in tree: SourceFileSyntax,
         converter: SourceLocationConverter
     ) -> [(start: SourceLocation, end: SourceLocation)] {
-        let finder = Finder(viewMode: .sourceAccurate)
-        finder.walk(tree)
-        return finder.tokens.map { token in
+        Finder.tokens(in: tree).map { token in
             (
                 converter.location(for: token.positionAfterSkippingLeadingTrivia),
                 converter.location(for: token.endPositionBeforeTrailingTrivia)

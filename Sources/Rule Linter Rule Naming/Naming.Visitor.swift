@@ -5,12 +5,9 @@ extension Naming {
 }
 
 extension Naming.Visitor {
-    @usableFromInline
-    internal static let family: Swift::Set<Swift::String> = [
-        "SyntaxVisitor",
-        "SyntaxAnyVisitor",
-        "SyntaxRewriter",
-    ]
+    internal static func isFamily(_ name: Swift::String) -> Swift::Bool {
+        name.hasPrefix("Syntax") && ["Visitor", "AnyVisitor", "Rewriter"].contains(Swift::String(name.dropFirst(6)))
+    }
 
     internal static func extends(_ clause: InheritanceClauseSyntax?) -> Swift::Bool {
         guard let clause else { return false }
@@ -24,7 +21,7 @@ extension Naming.Visitor {
                 } else {
                     nil
                 }
-            if let leaf, family.contains(leaf) {
+            if let leaf, isFamily(leaf) {
                 return true
             }
         }

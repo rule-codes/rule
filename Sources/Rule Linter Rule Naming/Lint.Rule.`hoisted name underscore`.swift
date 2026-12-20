@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,52 +27,33 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = HoistedNameVisitor(source: source.file, severity: severity, converter: source.converter)
-            visitor.walk(source.tree)
-            return visitor.matches
+            hoistedNames(in: source.tree).map { name in
+                let text = name.text
+                let joined = "__" + text.dropFirst(2).split(separator: "_").joined()
+                return Lint.Scope.record(
+                    at: name,
+                    in: source,
+                    severity: severity,
+                    identifier: "hoisted name underscore",
+                    message: "[hoisted name underscore]: the hoisted name `\(text)` has an underscore after its two leading "
+                        + "ones. A hoisted name joins its words: `\(joined)`."
+                )
+            }
         }
     )
 }
 
-internal final class HoistedNameVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name) }
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name) }
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name) }
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name) }
-    override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name) }
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind { check(node.name) }
-
-    private func check(_ name: TokenSyntax) -> SyntaxVisitorContinueKind {
-        let text = name.text
-        guard text.hasPrefix("__"), text.dropFirst(2).contains("_") else { return .visitChildren }
-        let joined = "__" + text.dropFirst(2).split(separator: "_").joined()
-        let location = converter.location(for: name.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "hoisted name underscore",
-                message: "[hoisted name underscore]: the hoisted name `\(text)` has an underscore after its two leading "
-                    + "ones. A hoisted name joins its words: `\(joined)`."
-            )
-        )
+private func hoistedNames(in tree: SourceFileSyntax) -> [TokenSyntax] {
+    var names: [TokenSyntax] = []
+    Lint.Syntax.walk(in: tree) { node in
+        let name: TokenSyntax? =
+            node.as(StructDeclSyntax.self)?.name ?? node.as(ClassDeclSyntax.self)?.name
+            ?? node.as(EnumDeclSyntax.self)?.name ?? node.as(ActorDeclSyntax.self)?.name
+            ?? node.as(ProtocolDeclSyntax.self)?.name ?? node.as(TypeAliasDeclSyntax.self)?.name
+        if let name, name.text.hasPrefix("__"), name.text.dropFirst(2).contains("_") {
+            names.append(name)
+        }
         return .visitChildren
     }
+    return names
 }

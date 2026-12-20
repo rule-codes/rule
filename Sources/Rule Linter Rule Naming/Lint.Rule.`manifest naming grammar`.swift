@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -58,15 +59,17 @@ extension Lint.Rule {
             ],
             observe: Lint.Rule.measured { source, severity in
                 guard namingIsPackageManifest(source.file.name.path) else { return [] }
-                let visitor = NamingManifestGrammarVisitor(
-                    source: source.file,
-                    severity: severity,
-                    converter: source.converter,
-                    words: words,
-                    separators: separators
-                )
-                visitor.walk(source.tree)
-                return visitor.matches
+                return Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree)
+                    .flatMap { call in namingManifestGrammarFindings(call, words: words, separators: separators) }
+                    .map { finding in
+                        Lint.Scope.record(
+                            at: finding.position,
+                            in: source,
+                            severity: severity,
+                            identifier: "manifest naming grammar",
+                            message: finding.message
+                        )
+                    }
             }
         )
     }
@@ -153,101 +156,57 @@ private func namingManifestIsInsideDependencies(_ node: Syntax) -> Swift::Bool {
     return false
 }
 
-internal final class NamingManifestGrammarVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    let words: Swift::Set<Swift::String>
-    let separators: Swift::Set<Swift::Character>
-    var matches: [Diagnostic.Record] = []
+private func namingManifestLiteralText(_ expression: ExprSyntax) -> (Swift::String, AbsolutePosition)? {
+    guard let literal = expression.as(StringLiteralExprSyntax.self),
+        literal.segments.count == 1,
+        let segment = literal.segments.first?.as(StringSegmentSyntax.self)
+    else { return nil }
+    return (segment.content.text, literal.positionAfterSkippingLeadingTrivia)
+}
 
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        words: Swift::Set<Swift::String>,
-        separators: Swift::Set<Swift::Character>
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.words = words
-        self.separators = separators
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func literalText(_ expression: ExprSyntax) -> (Swift::String, AbsolutePosition)? {
-        guard let literal = expression.as(StringLiteralExprSyntax.self),
-            literal.segments.count == 1,
-            let segment = literal.segments.first?.as(StringSegmentSyntax.self)
-        else { return nil }
-        return (segment.content.text, literal.positionAfterSkippingLeadingTrivia)
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self),
-            reference.baseName.text == "Package"
-        {
-            for argument in node.arguments where argument.label?.text == "name" {
-                guard let (name, position) = literalText(argument.expression) else { continue }
-                if !namingManifestIsPackageName(name, separators: separators) {
-                    emit(at: position, message: namingManifestGrammarSlugMessage(name))
-                }
-            }
-            return .visitChildren
-        }
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            namingManifestDeclaringFactories.contains(member.declName.baseName.text),
-            !namingManifestIsInsideDependencies(Syntax(node))
-        else { return .visitChildren }
-        var declaredName: Swift::String?
+private func namingManifestGrammarFindings(
+    _ node: FunctionCallExprSyntax,
+    words: Swift::Set<Swift::String>,
+    separators: Swift::Set<Swift::Character>
+) -> [(position: AbsolutePosition, message: Swift::String)] {
+    var findings: [(position: AbsolutePosition, message: Swift::String)] = []
+    if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self),
+        reference.baseName.text == "Package"
+    {
         for argument in node.arguments where argument.label?.text == "name" {
-            guard let (name, position) = literalText(argument.expression) else { continue }
-            declaredName = name
-            let compounds = namingManifestCompoundWords(in: name, words: words)
-            if !compounds.isEmpty {
-                emit(
-                    at: position,
-                    message: namingManifestGrammarNameMessage(name, words: compounds)
-                )
+            guard let (name, position) = namingManifestLiteralText(argument.expression) else { continue }
+            if !namingManifestIsPackageName(name, separators: separators) {
+                findings.append((position, namingManifestGrammarSlugMessage(name)))
             }
         }
-        if namingManifestTargetFactories.contains(member.declName.baseName.text),
-            let name = declaredName
-        {
-            let despacedName = Swift::String(name.filter { $0 != " " })
-            for argument in node.arguments where argument.label?.text == "path" {
-                guard let (path, position) = literalText(argument.expression) else { continue }
-                guard
-                    let segment = path.split(separator: "/", omittingEmptySubsequences: true).last
-                        .map(Swift::String.init)
-                else { continue }
-                let despacedSegment = Swift::String(segment.filter { $0 != " " })
-                if segment != name, despacedSegment == despacedName {
-                    emit(
-                        at: position,
-                        message: namingManifestGrammarPathMessage(name: name, segment: segment)
-                    )
-                }
+        return findings
+    }
+    guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+        namingManifestDeclaringFactories.contains(member.declName.baseName.text),
+        !namingManifestIsInsideDependencies(Syntax(node))
+    else { return findings }
+    var declaredName: Swift::String?
+    for argument in node.arguments where argument.label?.text == "name" {
+        guard let (name, position) = namingManifestLiteralText(argument.expression) else { continue }
+        declaredName = name
+        let compounds = namingManifestCompoundWords(in: name, words: words)
+        if !compounds.isEmpty {
+            findings.append((position, namingManifestGrammarNameMessage(name, words: compounds)))
+        }
+    }
+    if namingManifestTargetFactories.contains(member.declName.baseName.text), let name = declaredName {
+        let despacedName = Swift::String(name.filter { $0 != " " })
+        for argument in node.arguments where argument.label?.text == "path" {
+            guard let (path, position) = namingManifestLiteralText(argument.expression) else { continue }
+            guard
+                let segment = path.split(separator: "/", omittingEmptySubsequences: true).last
+                    .map(Swift::String.init)
+            else { continue }
+            let despacedSegment = Swift::String(segment.filter { $0 != " " })
+            if segment != name, despacedSegment == despacedName {
+                findings.append((position, namingManifestGrammarPathMessage(name: name, segment: segment)))
             }
         }
-        return .visitChildren
     }
-
-    private func emit(at position: AbsolutePosition, message: Swift::String) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "manifest naming grammar",
-                message: message
-            )
-        )
-    }
+    return findings
 }

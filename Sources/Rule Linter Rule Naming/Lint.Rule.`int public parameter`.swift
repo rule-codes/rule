@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -36,13 +37,15 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            let visitor = NamingIntParameterVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return namingIntParameterFindings(in: source.tree).map { finding in
+                Lint.Scope.record(
+                    at: finding.position,
+                    in: source,
+                    severity: severity,
+                    identifier: "int public parameter",
+                    message: finding.message
+                )
+            }
         }
     )
 }
@@ -101,103 +104,53 @@ private func namingIntParameterIsBareInt(_ type: TypeSyntax) -> Bool {
     return false
 }
 
-internal final class NamingIntParameterVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+private func namingIntParameterFindings(
+    in tree: SourceFileSyntax
+) -> [(position: AbsolutePosition, message: Swift::String)] {
+    var findings: [(position: AbsolutePosition, message: Swift::String)] = []
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard Naming.hasPublicOrOpenEffective(Syntax(node), modifiers: node.modifiers) else {
-            return .visitChildren
-        }
-        if Naming.Build.methods.contains(node.name.text),
-            Naming.isInsideExtensionPattern(Syntax(node))
-        {
-            return .visitChildren
-        }
-        checkParameters(node.signature.parameterClause.parameters)
-        if let returnClause = node.signature.returnClause,
-            namingIntParameterIsBareInt(returnClause.type)
-        {
-            emit(
-                at: returnClause.type.positionAfterSkippingLeadingTrivia,
-                message: namingIntParameterMessageReturn
-            )
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard Naming.hasPublicOrOpenEffective(Syntax(node), modifiers: node.modifiers) else {
-            return .visitChildren
-        }
-        if let first = node.signature.parameterClause.parameters.first,
-            namingIntParameterWitnessLabels.contains(first.firstName.text)
-        {
-            return .visitChildren
-        }
-        if namingIntParameterWitnessSignatures.contains(
-            node.signature.parameterClause.parameters.map(\.firstName.text)
-        ) {
-            return .visitChildren
-        }
-        checkParameters(node.signature.parameterClause.parameters)
-        return .visitChildren
-    }
-
-    override func visit(_ node: SubscriptDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard Naming.hasPublicOrOpenEffective(Syntax(node), modifiers: node.modifiers) else {
-            return .visitChildren
-        }
-        checkParameters(node.parameterClause.parameters)
-        if namingIntParameterIsBareInt(node.returnClause.type) {
-            emit(
-                at: node.returnClause.type.positionAfterSkippingLeadingTrivia,
-                message: namingIntParameterMessageReturn
-            )
-        }
-        return .visitChildren
-    }
-
-    private func checkParameters(_ parameters: FunctionParameterListSyntax) {
+    func checkParameters(_ parameters: FunctionParameterListSyntax) {
         for parameter in parameters {
-            guard namingIntParameterIsBareInt(parameter.type) else {
-                continue
-            }
+            guard namingIntParameterIsBareInt(parameter.type) else { continue }
             if let macro = parameter.defaultValue?.value.as(MacroExpansionExprSyntax.self),
                 ["line", "column"].contains(macro.macroName.text)
             {
                 continue
             }
-            emit(
-                at: parameter.firstName.positionAfterSkippingLeadingTrivia,
-                message: namingIntParameterMessageParameter
-            )
+            findings.append((parameter.firstName.positionAfterSkippingLeadingTrivia, namingIntParameterMessageParameter))
         }
     }
 
-    private func emit(at position: AbsolutePosition, message: Swift::String) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "int public parameter",
-                message: message
-            )
-        )
+    Lint.Syntax.walk(in: tree) { node in
+        if let function = node.as(FunctionDeclSyntax.self) {
+            guard Naming.hasPublicOrOpenEffective(node, modifiers: function.modifiers) else { return .visitChildren }
+            if Naming.Build.methods.contains(function.name.text), Naming.isInsideExtensionPattern(node) {
+                return .visitChildren
+            }
+            checkParameters(function.signature.parameterClause.parameters)
+            if let returnClause = function.signature.returnClause, namingIntParameterIsBareInt(returnClause.type) {
+                findings.append((returnClause.type.positionAfterSkippingLeadingTrivia, namingIntParameterMessageReturn))
+            }
+        } else if let initializer = node.as(InitializerDeclSyntax.self) {
+            guard Naming.hasPublicOrOpenEffective(node, modifiers: initializer.modifiers) else { return .visitChildren }
+            let parameters = initializer.signature.parameterClause.parameters
+            if let first = parameters.first, namingIntParameterWitnessLabels.contains(first.firstName.text) {
+                return .visitChildren
+            }
+            if namingIntParameterWitnessSignatures.contains(parameters.map(\.firstName.text)) {
+                return .visitChildren
+            }
+            checkParameters(parameters)
+        } else if let subscriptDecl = node.as(SubscriptDeclSyntax.self) {
+            guard Naming.hasPublicOrOpenEffective(node, modifiers: subscriptDecl.modifiers) else { return .visitChildren }
+            checkParameters(subscriptDecl.parameterClause.parameters)
+            if namingIntParameterIsBareInt(subscriptDecl.returnClause.type) {
+                findings.append(
+                    (subscriptDecl.returnClause.type.positionAfterSkippingLeadingTrivia, namingIntParameterMessageReturn)
+                )
+            }
+        }
+        return .visitChildren
     }
+    return findings
 }

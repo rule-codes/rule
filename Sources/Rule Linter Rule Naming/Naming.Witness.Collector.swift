@@ -1,15 +1,16 @@
-internal import File_System
 internal import Lint
 internal import Linter_Rule_Scope
-internal import SwiftParser
 internal import SwiftSyntax
-internal import Synchronization
 
 extension Naming.Witness {
-    internal final class Collector: SyntaxVisitor {
-        var protocols: [Swift::String: Contract] = [:]
+    internal enum Collector {}
+}
 
-        override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
+extension Naming.Witness.Collector {
+    internal static func protocols(in tree: SourceFileSyntax) -> [Swift::String: Naming.Witness.Contract] {
+        var protocols: [Swift::String: Naming.Witness.Contract] = [:]
+        Lint.Syntax.walk(in: tree) { node in
+            guard let node = node.as(ProtocolDeclSyntax.self) else { return .visitChildren }
             var names = [Naming.Witness.path(node.name.text)]
             var current = node.parent
             while let candidate = current {
@@ -21,11 +22,12 @@ extension Naming.Witness {
                 current = candidate.parent
             }
             let requirements = Naming.Witness.members(node.memberBlock).compactMap(Naming.Witness.key)
-            protocols[names.reversed().joined(separator: ".")] = Contract(
+            protocols[names.reversed().joined(separator: ".")] = Naming.Witness.Contract(
                 refines: Naming.Witness.paths(node.inheritanceClause),
                 requirements: Swift::Set(requirements)
             )
             return .skipChildren
         }
+        return protocols
     }
 }

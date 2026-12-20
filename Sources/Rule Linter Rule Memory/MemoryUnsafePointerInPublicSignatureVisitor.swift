@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -53,9 +54,7 @@ extension Lint.Rule {
         observe: Lint.Rule.measured { source, severity in
             let path = source.file.name.path
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return [] }
-            let visitor = MemoryUnsafePointerInPublicSignatureVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
-            return visitor.found.map { position in
+            return MemoryUnsafePointerInPublicSignatureVisitor.found(in: source.tree).map { position in
                 let location = source.converter.location(for: position)
                 return Diagnostic.Record(
                     location: Source.Location(
@@ -151,55 +150,77 @@ internal func memoryDeclaresPointerContract(_ node: Syntax) -> Swift::Bool {
     return false
 }
 
-internal final class MemoryUnsafePointerInPublicSignatureVisitor: SyntaxVisitor {
-    var found: [AbsolutePosition] = []
+internal enum MemoryUnsafePointerInPublicSignatureVisitor {
+}
 
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(Syntax(node), modifiers: node.modifiers, signature: [Syntax(node.signature)], at: node.name)
-        return .skipChildren
+extension MemoryUnsafePointerInPublicSignatureVisitor {
+
+    static func found(in tree: some SyntaxProtocol) -> [AbsolutePosition] {
+        var found: [AbsolutePosition] = []
+        Lint.Syntax.walk(in: tree) { node in
+            guard let position = flagged(node) else {
+                return isDeclaration(node) ? .skipChildren : .visitChildren
+            }
+            found.append(position)
+            return .skipChildren
+        }
+        return found
     }
 
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(Syntax(node), modifiers: node.modifiers, signature: [Syntax(node.signature)], at: node.initKeyword)
-        return .skipChildren
+    private static func isDeclaration(_ node: Syntax) -> Swift::Bool {
+        node.is(FunctionDeclSyntax.self) || node.is(InitializerDeclSyntax.self)
+            || node.is(SubscriptDeclSyntax.self) || node.is(VariableDeclSyntax.self)
+            || node.is(TypeAliasDeclSyntax.self) || node.is(EnumCaseDeclSyntax.self)
     }
 
-    override func visit(_ node: SubscriptDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(
-            Syntax(node),
-            modifiers: node.modifiers,
-            signature: [Syntax(node.parameterClause), Syntax(node.returnClause)],
-            at: node.subscriptKeyword
-        )
-        return .skipChildren
+    private static func flagged(_ node: Syntax) -> AbsolutePosition? {
+        if let function = node.as(FunctionDeclSyntax.self) {
+            return check(node, modifiers: function.modifiers, signature: [Syntax(function.signature)], at: function.name)
+        }
+        if let initializer = node.as(InitializerDeclSyntax.self) {
+            return check(
+                node,
+                modifiers: initializer.modifiers,
+                signature: [Syntax(initializer.signature)],
+                at: initializer.initKeyword
+            )
+        }
+        if let subscriptDecl = node.as(SubscriptDeclSyntax.self) {
+            return check(
+                node,
+                modifiers: subscriptDecl.modifiers,
+                signature: [Syntax(subscriptDecl.parameterClause), Syntax(subscriptDecl.returnClause)],
+                at: subscriptDecl.subscriptKeyword
+            )
+        }
+        if let variable = node.as(VariableDeclSyntax.self) {
+            let types = variable.bindings.compactMap { $0.typeAnnotation.map(Syntax.init) }
+            return check(node, modifiers: variable.modifiers, signature: types, at: variable.bindingSpecifier)
+        }
+        if let alias = node.as(TypeAliasDeclSyntax.self) {
+            return check(node, modifiers: alias.modifiers, signature: [Syntax(alias.initializer)], at: alias.name)
+        }
+        if let enumCase = node.as(EnumCaseDeclSyntax.self) {
+            guard let enumDecl = enumCase.parent?.parent?.parent?.parent?.as(EnumDeclSyntax.self),
+                memoryIsEffectivelyPublic(Syntax(enumDecl), modifiers: enumDecl.modifiers),
+                !memoryDeclaresPointerContract(node),
+                memoryNamesUnsafePointer(enumCase)
+            else { return nil }
+            return enumCase.caseKeyword.positionAfterSkippingLeadingTrivia
+        }
+        return nil
     }
 
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        let types = node.bindings.compactMap { $0.typeAnnotation.map(Syntax.init) }
-        check(Syntax(node), modifiers: node.modifiers, signature: types, at: node.bindingSpecifier)
-        return .skipChildren
-    }
-
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(Syntax(node), modifiers: node.modifiers, signature: [Syntax(node.initializer)], at: node.name)
-        return .skipChildren
-    }
-
-    override func visit(_ node: EnumCaseDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard let enumDecl = node.parent?.parent?.parent?.parent?.as(EnumDeclSyntax.self),
-            memoryIsEffectivelyPublic(Syntax(enumDecl), modifiers: enumDecl.modifiers),
-            !memoryDeclaresPointerContract(Syntax(node)),
-            memoryNamesUnsafePointer(node)
-        else { return .skipChildren }
-        found.append(node.caseKeyword.positionAfterSkippingLeadingTrivia)
-        return .skipChildren
-    }
-
-    private func check(_ node: Syntax, modifiers: DeclModifierListSyntax, signature: [Syntax], at token: TokenSyntax) {
+    private static func check(
+        _ node: Syntax,
+        modifiers: DeclModifierListSyntax,
+        signature: [Syntax],
+        at token: TokenSyntax
+    ) -> AbsolutePosition? {
         guard memoryIsEffectivelyPublic(node, modifiers: modifiers),
             !memoryDeclaresPointerContract(node),
             signature.contains(where: { memoryNamesUnsafePointer($0) })
-        else { return }
-        found.append(token.positionAfterSkippingLeadingTrivia)
+        else { return nil }
+        return token.positionAfterSkippingLeadingTrivia
     }
 }

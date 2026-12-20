@@ -1,33 +1,32 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Naming.Mirror {
-    internal final class Reference: SyntaxVisitor {
-        let name: Swift::String
-        var found = false
+    internal enum Reference {}
+}
 
-        init(name: Swift::String) {
-            self.name = name
-            super.init(viewMode: .sourceAccurate)
-        }
-
-        override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-            if Naming.Mirror.spelling(node.declName.baseName) == name,
-                let base = node.base?.as(DeclReferenceExprSyntax.self),
-                Naming.Mirror.modules.contains(base.baseName.text)
-            {
-                found = true
+extension Naming.Mirror.Reference {
+    internal static func found(_ name: Swift::String, in root: Syntax) -> Swift::Bool {
+        Lint.Syntax.contains(
+            MemberAccessExprSyntax.self,
+            in: root,
+            where: { node in
+                guard Naming.Mirror.spelling(node.declName.baseName) == name,
+                    let base = node.base?.as(DeclReferenceExprSyntax.self)
+                else { return false }
+                return Naming.Mirror.modules.contains(base.baseName.text)
             }
-            return found ? .skipChildren : .visitChildren
-        }
-
-        override func visit(_ node: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
-            if Naming.Mirror.spelling(node.name) == name,
-                let base = node.baseType.as(IdentifierTypeSyntax.self),
-                Naming.Mirror.modules.contains(base.name.text)
-            {
-                found = true
-            }
-            return found ? .skipChildren : .visitChildren
-        }
+        )
+            || Lint.Syntax.contains(
+                MemberTypeSyntax.self,
+                in: root,
+                where: { node in
+                    guard Naming.Mirror.spelling(node.name) == name,
+                        let base = node.baseType.as(IdentifierTypeSyntax.self)
+                    else { return false }
+                    return Naming.Mirror.modules.contains(base.name.text)
+                }
+            )
     }
 }

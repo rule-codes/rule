@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -31,8 +32,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         }
     )
 }
@@ -47,51 +47,27 @@ internal let memoryNonisolatedUnsafeInvariantMessage: Swift::String =
     + "with the `// SAFETY:` or `// WHY:` prefix on any line of the contiguous block "
     + "(typically the first line); continuation lines need no prefix."
 
-internal final class MemoryNonisolatedUnsafeInvariantVisitor: SyntaxVisitor {
+internal struct MemoryNonisolatedUnsafeInvariantVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
+extension MemoryNonisolatedUnsafeInvariantVisitor {
 
-    private func hasNonisolatedUnsafe(_ modifiers: DeclModifierListSyntax) -> Bool {
-        for modifier in modifiers {
-            if modifier.name.tokenKind == .keyword(.nonisolated) {
-                if let detail = modifier.detail {
-                    if detail.detail.text == "unsafe" {
-                        return true
-                    }
-                }
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(
+            VariableDeclSyntax.self,
+            in: tree,
+            where: { node in
+                hasNonisolatedUnsafe(node.modifiers) && !hasAdjacentInvariantComment(node.leadingTrivia)
             }
-        }
-        return false
-    }
-
-    private func hasAdjacentInvariantComment(_ trivia: Trivia) -> Bool {
-        memoryTriviaHasAdjacentComment(trivia) { body in
-            body.hasPrefix("SAFETY:") || body.hasPrefix("WHY:")
-        }
-    }
-
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard hasNonisolatedUnsafe(node.modifiers) else {
-            return .visitChildren
-        }
-        let trivia = node.leadingTrivia
-        if hasAdjacentInvariantComment(trivia) {
-            return .visitChildren
-        }
-        let location = converter.location(
-            for: node.bindingSpecifier.positionAfterSkippingLeadingTrivia
         )
-        matches.append(
-            Diagnostic.Record(
+        .map { node in
+            let location = converter.location(
+                for: node.bindingSpecifier.positionAfterSkippingLeadingTrivia
+            )
+            return Diagnostic.Record(
                 location: Source.Location(
                     fileID: source.name.id,
                     filePath: source.name.path,
@@ -102,7 +78,18 @@ internal final class MemoryNonisolatedUnsafeInvariantVisitor: SyntaxVisitor {
                 identifier: "nonisolated unsafe without invariant",
                 message: memoryNonisolatedUnsafeInvariantMessage
             )
-        )
-        return .visitChildren
+        }
+    }
+
+    private func hasNonisolatedUnsafe(_ modifiers: DeclModifierListSyntax) -> Bool {
+        modifiers.contains { modifier in
+            modifier.name.tokenKind == .keyword(.nonisolated) && modifier.detail?.detail.text == "unsafe"
+        }
+    }
+
+    private func hasAdjacentInvariantComment(_ trivia: Trivia) -> Bool {
+        memoryTriviaHasAdjacentComment(trivia) { body in
+            body.hasPrefix("SAFETY:") || body.hasPrefix("WHY:")
+        }
     }
 }

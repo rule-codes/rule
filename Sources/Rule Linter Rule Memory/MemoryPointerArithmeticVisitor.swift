@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -41,8 +42,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         }
     )
 }
@@ -61,55 +61,43 @@ internal let memoryPointerArithmeticMessage: Swift::String =
     + "(`Strideable.advanced(by:)` for range / index iteration is not pointer "
     + "arithmetic and is not flagged.)"
 
-internal final class MemoryPointerArithmeticVisitor: SyntaxVisitor {
+internal struct MemoryPointerArithmeticVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension MemoryPointerArithmeticVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).compactMap(record(for:))
     }
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else {
-            return .visitChildren
-        }
-        guard member.declName.baseName.text == "advanced" else {
-            return .visitChildren
-        }
-        guard node.arguments.count == 1,
+    private func record(for node: FunctionCallExprSyntax) -> Diagnostic.Record? {
+        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+            member.declName.baseName.text == "advanced",
+            node.arguments.count == 1,
             let argument = node.arguments.first,
-            argument.label?.text == "by"
+            argument.label?.text == "by",
+            isWithinUnsafeExpression(Syntax(node)),
+            !hasAdjacentLastResortJustification(Syntax(node))
         else {
-            return .visitChildren
-        }
-        guard isWithinUnsafeExpression(Syntax(node)) else {
-            return .visitChildren
-        }
-        if hasAdjacentLastResortJustification(Syntax(node)) {
-            return .visitChildren
+            return nil
         }
         let location = converter.location(
             for: member.declName.baseName.positionAfterSkippingLeadingTrivia
         )
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "pointer advanced by",
-                message: memoryPointerArithmeticMessage
-            )
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "pointer advanced by",
+            message: memoryPointerArithmeticMessage
         )
-        return .visitChildren
     }
 
     private func isWithinUnsafeExpression(_ node: Syntax) -> Bool {

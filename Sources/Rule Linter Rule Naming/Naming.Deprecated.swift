@@ -9,9 +9,7 @@ extension Naming.Deprecated {
         in tree: SourceFileSyntax,
         converter: SourceLocationConverter
     ) -> [(start: SourceLocation, end: SourceLocation)] {
-        let finder = Finder(viewMode: .sourceAccurate)
-        finder.walk(tree)
-        return finder.spans.map { span in
+        Finder.spans(in: tree).map { span in
             (converter.location(for: span.lowerBound), converter.location(for: span.upperBound))
         }
     }

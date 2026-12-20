@@ -1,25 +1,28 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Naming.Boundary {
-    internal final class Finder: SyntaxVisitor {
-        var tokens: [TokenSyntax] = []
+    internal enum Finder {}
+}
 
-        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-            guard Naming.Boundary.isC(node) else { return .visitChildren }
-            for argument in node.arguments {
+extension Naming.Boundary.Finder {
+    internal static func tokens(in tree: SourceFileSyntax) -> [TokenSyntax] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree, where: Naming.Boundary.isC).flatMap { node in
+            node.arguments.flatMap { argument -> [TokenSyntax] in
                 let (value, conversions) = Naming.Boundary.core(of: argument.expression)
                 if let access = value.as(MemberAccessExprSyntax.self), access.base != nil,
                     access.declName.baseName.text == "rawValue"
                 {
-                    tokens.append(access.declName.baseName)
-                    tokens.append(contentsOf: conversions)
-                } else if let reference = value.as(DeclReferenceExprSyntax.self),
+                    return [access.declName.baseName] + conversions
+                }
+                if let reference = value.as(DeclReferenceExprSyntax.self),
                     let parameter = Naming.Boundary.parameter(named: reference.baseName.text, at: Syntax(node))
                 {
-                    tokens.append(parameter.firstName)
+                    return [parameter.firstName]
                 }
+                return []
             }
-            return .visitChildren
         }
     }
 }

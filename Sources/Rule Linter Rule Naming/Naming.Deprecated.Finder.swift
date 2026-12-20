@@ -1,44 +1,33 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Naming.Deprecated {
+    internal enum Finder {}
+}
 
-    internal final class Finder: SyntaxVisitor {
+extension Naming.Deprecated.Finder {
+    internal static func spans(in tree: SourceFileSyntax) -> [Range<AbsolutePosition>] {
         var spans: [Range<AbsolutePosition>] = []
-
-        private func check(_ node: some WithAttributesSyntax) -> SyntaxVisitorContinueKind {
-            guard Naming.Deprecated.marks(node.attributes) else { return .visitChildren }
+        Lint.Syntax.walk(in: tree) { node in
+            guard let declaration = declaration(node), Naming.Deprecated.marks(declaration.attributes) else {
+                return .visitChildren
+            }
             spans.append(node.positionAfterSkippingLeadingTrivia..<node.endPositionBeforeTrailingTrivia)
             return .skipChildren
         }
+        return spans
+    }
 
-        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
+    private static func declaration(_ node: Syntax) -> (any WithAttributesSyntax)? {
+        switch node.kind {
+        case .functionDecl, .initializerDecl, .deinitializerDecl, .variableDecl, .subscriptDecl,
+            .typeAliasDecl, .associatedTypeDecl, .structDecl, .enumDecl, .classDecl, .actorDecl,
+            .protocolDecl, .extensionDecl, .enumCaseDecl, .macroDecl:
+            node.asProtocol((any WithAttributesSyntax).self)
 
-        override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: DeinitializerDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: SubscriptDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: AssociatedTypeDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: EnumCaseDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
-
-        override func visit(_ node: MacroDeclSyntax) -> SyntaxVisitorContinueKind { check(node) }
+        default:
+            nil
+        }
     }
 }

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -31,8 +32,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         }
     )
 }
@@ -50,33 +50,27 @@ internal let memoryUnsafeAssignmentGranularityMessage: Swift::String =
 internal func memoryUnsafeAssignmentGranularityLHSIsUnsafeDestination(
     _ lhs: ExprSyntax
 ) -> Swift::Bool {
-    let finder = MemoryUnsafeAssignmentLHSFinder(viewMode: .sourceAccurate)
-    finder.walk(lhs)
-    return finder.isUnsafeDestination
-}
-
-private final class MemoryUnsafeAssignmentLHSFinder: SyntaxVisitor {
     var isUnsafeDestination = false
-
-    override func visit(_ node: UnsafeExprSyntax) -> SyntaxVisitorContinueKind {
-        isUnsafeDestination = true
-        return .skipChildren
-    }
-
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.declName.baseName.text == "pointee" {
+    Lint.Syntax.walk(in: lhs) { node in
+        if isUnsafeDestination { return .skipChildren }
+        if node.is(UnsafeExprSyntax.self) {
             isUnsafeDestination = true
             return .skipChildren
         }
-        return .visitChildren
-    }
-
-    override func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
-        let baseText = node.calledExpression.trimmedDescription.lowercased()
-        if baseText.contains("pointer") || baseText.contains("unsafe") {
+        if let member = node.as(MemberAccessExprSyntax.self),
+            member.declName.baseName.text == "pointee"
+        {
             isUnsafeDestination = true
             return .skipChildren
         }
+        if let subscriptCall = node.as(SubscriptCallExprSyntax.self) {
+            let baseText = subscriptCall.calledExpression.trimmedDescription.lowercased()
+            if baseText.contains("pointer") || baseText.contains("unsafe") {
+                isUnsafeDestination = true
+                return .skipChildren
+            }
+        }
         return .visitChildren
     }
+    return isUnsafeDestination
 }

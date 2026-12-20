@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -82,13 +83,27 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = NamingMacroExpansionShortNameVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            var records: [Diagnostic.Record] = []
+            Lint.Syntax.walk(in: source.tree) { node in
+                guard let function = node.as(FunctionDeclSyntax.self),
+                    let body = namingMacroExpansionShortNameBody(function)
+                else { return .visitChildren }
+                let finder = NamingMacroExpansionShortNameFinder(viewMode: .sourceAccurate)
+                finder.walk(body)
+                for finding in finder.matches {
+                    records.append(
+                        Lint.Scope.record(
+                            at: finding.literal.openingQuote,
+                            in: source,
+                            severity: severity,
+                            identifier: "macro expansion short name",
+                            message: namingMacroExpansionShortNameMessage(finding.name)
+                        )
+                    )
+                }
+                return .skipChildren
+            }
+            return records
         }
     )
 }
@@ -98,50 +113,12 @@ internal func namingMacroExpansionShortNameMessage(_ name: Swift::String) -> Swi
         + "short or unqualified name; spell the full type name."
 }
 
-internal final class NamingMacroExpansionShortNameVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard node.name.text == "expansion",
-            node.modifiers.contains(where: {
-                $0.name.text == "static" || $0.name.text == "class"
-            }),
-            namingMacroExpansionShortNameIsMacroImplementation(node),
-            let body = node.body
-        else { return .visitChildren }
-
-        let finder = NamingMacroExpansionShortNameFinder(viewMode: .sourceAccurate)
-        finder.walk(body)
-        for finding in finder.matches {
-            let location = converter.location(
-                for: finding.literal.openingQuote.positionAfterSkippingLeadingTrivia
-            )
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "macro expansion short name",
-                    message: namingMacroExpansionShortNameMessage(finding.name)
-                )
-            )
-        }
-        return .skipChildren
-    }
+private func namingMacroExpansionShortNameBody(_ node: FunctionDeclSyntax) -> CodeBlockSyntax? {
+    guard node.name.text == "expansion",
+        node.modifiers.contains(where: { $0.name.text == "static" || $0.name.text == "class" }),
+        namingMacroExpansionShortNameIsMacroImplementation(node)
+    else { return nil }
+    return node.body
 }
 
 private let namingMacroExpansionShortNameProtocols: Swift::Set<Swift::String> = [

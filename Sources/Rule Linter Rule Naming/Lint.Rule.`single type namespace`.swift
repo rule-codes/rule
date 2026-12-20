@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -35,13 +36,16 @@ extension Lint.Rule {
             if source.file.name.path.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
                 return []
             }
-            let visitor = NamingSingleTypeNamespaceVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return Lint.Syntax.collect(EnumDeclSyntax.self, in: source.tree, where: namingIsSingleTypeNamespace)
+                .map { node in
+                    Lint.Scope.record(
+                        at: node.name,
+                        in: source,
+                        severity: severity,
+                        identifier: "single type namespace",
+                        message: namingSingleTypeNamespaceMessage
+                    )
+                }
         }
     )
 }
@@ -53,72 +57,18 @@ private let namingSingleTypeNamespaceMessage: Swift::String =
     + "under its parent: `extension <InnerType> { public struct <Label> "
     + "{ ... } }`."
 
-internal final class NamingSingleTypeNamespaceVisitor: SyntaxVisitor {
-    private enum Category {
-        case enumCase
-        case typeDecl
-        case typealiasDecl
-        case other
-    }
-
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private static func categorize(_ decl: DeclSyntax) -> Category {
-        if decl.is(EnumCaseDeclSyntax.self) { return .enumCase }
-        if decl.is(StructDeclSyntax.self) { return .typeDecl }
-        if decl.is(ClassDeclSyntax.self) { return .typeDecl }
-        if decl.is(EnumDeclSyntax.self) { return .typeDecl }
-        if decl.is(ActorDeclSyntax.self) { return .typeDecl }
-        if decl.is(ProtocolDeclSyntax.self) { return .typeDecl }
-        if decl.is(TypeAliasDeclSyntax.self) { return .typealiasDecl }
-        return .other
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        var typeCount = 0
-        var hasOther = false
-        for member in node.memberBlock.members {
-            let category = Self.categorize(member.decl)
-            switch category {
-            case .enumCase:
-                return .visitChildren
-
-            case .typeDecl:
-                typeCount += 1
-
-            case .typealiasDecl:
-                continue
-
-            case .other:
-                hasOther = true
-            }
+private func namingIsSingleTypeNamespace(_ node: EnumDeclSyntax) -> Swift::Bool {
+    var typeCount = 0
+    for member in node.memberBlock.members {
+        let decl = member.decl
+        if decl.is(EnumCaseDeclSyntax.self) { return false }
+        if decl.is(StructDeclSyntax.self) || decl.is(ClassDeclSyntax.self) || decl.is(EnumDeclSyntax.self)
+            || decl.is(ActorDeclSyntax.self) || decl.is(ProtocolDeclSyntax.self)
+        {
+            typeCount += 1
+        } else if !decl.is(TypeAliasDeclSyntax.self) {
+            return false
         }
-        guard !hasOther else { return .visitChildren }
-        guard typeCount == 1 else { return .visitChildren }
-        let location = converter.location(for: node.name.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "single type namespace",
-                message: namingSingleTypeNamespaceMessage
-            )
-        )
-        return .visitChildren
     }
+    return typeCount == 1
 }

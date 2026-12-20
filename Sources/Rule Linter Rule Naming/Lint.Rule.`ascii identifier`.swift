@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -36,13 +37,13 @@ extension Lint.Rule {
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
                 return []
             }
-            let visitor = NamingASCIIIdentifierVisitor(
-                source: source.file,
+            return source.records(
+                for: TokenSyntax.self,
+                where: namingASCIIIdentifierDeclares,
                 severity: severity,
-                converter: source.converter
+                identifier: "ascii identifier",
+                message: namingASCIIIdentifierMessage
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -52,55 +53,20 @@ internal let namingASCIIIdentifierMessage: Swift::String =
     "[ascii identifier] [SOURCE-ENGLISH-IDENTIFIER]: declared names are English "
     + "and ASCII-only; non-ASCII text belongs in string literals, not identifiers."
 
-internal final class NamingASCIIIdentifierVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
-        guard case .identifier = token.tokenKind,
-            !token.text.utf8.allSatisfy({ $0 < 0x80 }),
-            declares(token)
-        else {
-            return .visitChildren
-        }
-        let location = converter.location(for: token.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "ascii identifier",
-                message: namingASCIIIdentifierMessage
-            )
-        )
-        return .visitChildren
-    }
-
-    private func declares(_ token: TokenSyntax) -> Swift::Bool {
-        guard let parent = token.parent else { return false }
-        return if let named = parent.asProtocol((any NamedDeclSyntax).self) {
-            named.name.id == token.id
-        } else if let pattern = parent.as(IdentifierPatternSyntax.self) {
-            pattern.identifier.id == token.id
-        } else if let parameter = parent.as(FunctionParameterSyntax.self) {
-            parameter.firstName.id == token.id || parameter.secondName?.id == token.id
-        } else if let element = parent.as(EnumCaseElementSyntax.self) {
-            element.name.id == token.id
-        } else {
-            false
-        }
+private func namingASCIIIdentifierDeclares(_ token: TokenSyntax) -> Swift::Bool {
+    guard case .identifier = token.tokenKind,
+        !token.text.utf8.allSatisfy({ $0 < 0x80 }),
+        let parent = token.parent
+    else { return false }
+    return if let named = parent.asProtocol((any NamedDeclSyntax).self) {
+        named.name.id == token.id
+    } else if let pattern = parent.as(IdentifierPatternSyntax.self) {
+        pattern.identifier.id == token.id
+    } else if let parameter = parent.as(FunctionParameterSyntax.self) {
+        parameter.firstName.id == token.id || parameter.secondName?.id == token.id
+    } else if let element = parent.as(EnumCaseElementSyntax.self) {
+        element.name.id == token.id
+    } else {
+        false
     }
 }

@@ -15,10 +15,9 @@ extension Naming.Witness {
     ) -> [(start: SourceLocation, end: SourceLocation)] {
         var known = Lint.Scope.File.root(of: source).map(package(root:)) ?? [:]
         for (path, value) in protocols(in: source.tree) { known[path] = value }
-        let census = Census(viewMode: .sourceAccurate)
-        census.walk(source.tree)
-        guard !census.conformances.isEmpty else { return [] }
-        let finder = Finder(conformances: census.conformances, known: known)
+        let conformances = Census.conformances(in: source.tree)
+        guard !conformances.isEmpty else { return [] }
+        let finder = Finder(conformances: conformances, known: known)
         finder.walk(source.tree)
         let converter = source.converter
         return finder.spans.map { span in
@@ -120,9 +119,7 @@ extension Naming.Witness {
 
 extension Naming.Witness {
     internal static func protocols(in tree: SourceFileSyntax) -> [Swift::String: Contract] {
-        let collector = Collector(viewMode: .sourceAccurate)
-        collector.walk(tree)
-        return collector.protocols
+        Collector.protocols(in: tree)
     }
 
     // SAFETY: guards a per-root protocol contract cache shared by synchronous lint rule checks running in parallel.

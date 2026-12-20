@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = NamingImplVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            namingImplRecords(source, severity)
         }
     )
 }
@@ -43,45 +38,21 @@ private let namingImplMessage: Swift::String =
     + "(e.g., `let actor = IO.Blocking.Actor(...)`, `let resolver = Manifest.Resolver(...)`) "
     + "so each read site reveals what the binding actually holds."
 
-internal final class NamingImplVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        for binding in node.bindings {
-            guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self) else {
-                continue
-            }
-            let name = pattern.identifier.text
-            guard name == "impl" || name == "_impl" else {
-                continue
-            }
-            let location = converter.location(
-                for: pattern.identifier.positionAfterSkippingLeadingTrivia
-            )
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "variable named impl",
-                    message: namingImplMessage
-                )
+internal func namingImplRecords(
+    _ source: borrowing Lint.Source.Parsed,
+    _ severity: Diagnostic.Severity
+) -> [Diagnostic.Record] {
+    Lint.Syntax.collect(VariableDeclSyntax.self, in: source.tree).flatMap { node in
+        node.bindings.compactMap { binding in
+            guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self),
+                pattern.identifier.text == "impl" || pattern.identifier.text == "_impl"
+            else { return nil }
+            return source.record(
+                at: pattern.identifier.positionAfterSkippingLeadingTrivia,
+                severity: severity,
+                identifier: "variable named impl",
+                message: namingImplMessage
             )
         }
-        return .visitChildren
     }
 }

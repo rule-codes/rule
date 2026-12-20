@@ -1,48 +1,41 @@
-internal import File_System
 internal import Lint
 internal import Linter_Rule_Scope
-internal import SwiftParser
 internal import SwiftSyntax
-internal import Synchronization
 
 extension Naming.Witness {
-    internal final class Census: SyntaxVisitor {
+    internal enum Census {}
+}
+
+extension Naming.Witness.Census {
+    internal static func conformances(in tree: SourceFileSyntax) -> [Swift::String: [Swift::String]] {
         var conformances: [Swift::String: [Swift::String]] = [:]
-
-        private func add(_ name: Swift::String, _ clause: InheritanceClauseSyntax?) {
-            let paths = Naming.Witness.paths(clause)
-            guard !paths.isEmpty else { return }
-            let leaf = Naming.Witness.path(name).split(separator: ".").last.map(Swift::String.init) ?? name
-            conformances[leaf, default: []].append(contentsOf: paths)
-        }
-
-        override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-            add(node.name.text, node.inheritanceClause)
+        Lint.Syntax.walk(in: tree) { node in
+            if node.is(ProtocolDeclSyntax.self) { return .skipChildren }
+            let declaration: (name: Swift::String, clause: InheritanceClauseSyntax?)? =
+                if let decl = node.as(StructDeclSyntax.self) {
+                    (decl.name.text, decl.inheritanceClause)
+                } else if let decl = node.as(EnumDeclSyntax.self) {
+                    (decl.name.text, decl.inheritanceClause)
+                } else if let decl = node.as(ClassDeclSyntax.self) {
+                    (decl.name.text, decl.inheritanceClause)
+                } else if let decl = node.as(ActorDeclSyntax.self) {
+                    (decl.name.text, decl.inheritanceClause)
+                } else if let decl = node.as(ExtensionDeclSyntax.self) {
+                    (decl.extendedType.trimmedDescription, decl.inheritanceClause)
+                } else {
+                    nil
+                }
+            if let declaration {
+                let paths = Naming.Witness.paths(declaration.clause)
+                if !paths.isEmpty {
+                    let leaf =
+                        Naming.Witness.path(declaration.name).split(separator: ".").last.map(Swift::String.init)
+                        ?? declaration.name
+                    conformances[leaf, default: []].append(contentsOf: paths)
+                }
+            }
             return .visitChildren
         }
-
-        override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-            add(node.name.text, node.inheritanceClause)
-            return .visitChildren
-        }
-
-        override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-            add(node.name.text, node.inheritanceClause)
-            return .visitChildren
-        }
-
-        override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-            add(node.name.text, node.inheritanceClause)
-            return .visitChildren
-        }
-
-        override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-            add(node.extendedType.trimmedDescription, node.inheritanceClause)
-            return .visitChildren
-        }
-
-        override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
-            .skipChildren
-        }
+        return conformances
     }
 }

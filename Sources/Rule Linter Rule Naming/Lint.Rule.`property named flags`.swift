@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,25 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = NamingOptionsVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
+            Lint.Syntax.collect(
+                StructDeclSyntax.self,
+                in: source.tree,
+                where: { node in
+                    guard node.name.text.hasSuffix("Flags"), let inheritance = node.inheritanceClause else {
+                        return false
+                    }
+                    return namingOptionsConformsToOptionSet(inheritance)
+                }
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            .map { node in
+                Lint.Scope.record(
+                    at: node.name,
+                    in: source,
+                    severity: severity,
+                    identifier: "property named flags",
+                    message: namingOptionsMessage
+                )
+            }
         }
     )
 }
@@ -41,43 +54,6 @@ private let namingOptionsMessage: Swift::String =
     "[property named flags] [API-NAME-011]: an `OptionSet` type named with "
     + "the `Flags` suffix uses C-speak. The rule.codes convention is `.Options` "
     + "(e.g., `File.Open.Options`, `Walk.Options`)."
-
-internal final class NamingOptionsVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        let name = node.name.text
-        guard name.hasSuffix("Flags") else { return .visitChildren }
-        guard let inheritance = node.inheritanceClause,
-            namingOptionsConformsToOptionSet(inheritance)
-        else { return .visitChildren }
-        let location = converter.location(for: node.name.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "property named flags",
-                message: namingOptionsMessage
-            )
-        )
-        return .visitChildren
-    }
-}
 
 private func namingOptionsConformsToOptionSet(_ clause: InheritanceClauseSyntax) -> Swift::Bool {
     for entry in clause.inheritedTypes {

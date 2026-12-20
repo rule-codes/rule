@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -34,8 +35,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         }
     )
 }
@@ -80,70 +80,57 @@ internal func isUnsafePointerType(_ type: TypeSyntax) -> Bool {
     return false
 }
 
-internal final class MemoryPrivateUnsafeStorageVisitor: SyntaxVisitor {
+internal struct MemoryPrivateUnsafeStorageVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
+extension MemoryPrivateUnsafeStorageVisitor {
 
-    private func hasPublicModifier(_ modifiers: DeclModifierListSyntax) -> Bool {
-        for modifier in modifiers {
-            switch modifier.name.tokenKind {
-            case .keyword(.public), .keyword(.open):
-                return true
-
-            default:
-                continue
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(
+            VariableDeclSyntax.self,
+            in: tree,
+            where: { node in
+                hasPublicModifier(node.modifiers) && !hasUnsafeAttribute(node.attributes)
             }
-        }
-        return false
-    }
-
-    private func hasUnsafeAttribute(_ attributes: AttributeListSyntax) -> Bool {
-        for attribute in attributes {
-            guard let attr = attribute.as(AttributeSyntax.self) else { continue }
-            if attr.attributeName.trimmedDescription == "unsafe" {
-                return true
-            }
-        }
-        return false
-    }
-
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard hasPublicModifier(node.modifiers) else {
-            return .visitChildren
-        }
-        guard !hasUnsafeAttribute(node.attributes) else {
-            return .visitChildren
-        }
-        for binding in node.bindings {
-            guard let typeAnnotation = binding.typeAnnotation else { continue }
-            if isUnsafePointerType(typeAnnotation.type) {
+        )
+        .flatMap { node in
+            node.bindings.compactMap { binding -> Diagnostic.Record? in
+                guard let typeAnnotation = binding.typeAnnotation,
+                    isUnsafePointerType(typeAnnotation.type)
+                else { return nil }
                 let location = converter.location(
                     for: binding.pattern.positionAfterSkippingLeadingTrivia
                 )
-                matches.append(
-                    Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.name.id,
-                            filePath: source.name.path,
-                            line: Text.Line.Number(UInt(location.line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                        ),
-                        severity: severity,
-                        identifier: "unsafe storage visibility",
-                        message: `unsafe storage visibility message`
-                    )
+                return Diagnostic.Record(
+                    location: Source.Location(
+                        fileID: source.name.id,
+                        filePath: source.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
+                    severity: severity,
+                    identifier: "unsafe storage visibility",
+                    message: `unsafe storage visibility message`
                 )
             }
         }
-        return .visitChildren
+    }
+
+    private func hasPublicModifier(_ modifiers: DeclModifierListSyntax) -> Bool {
+        modifiers.contains { modifier in
+            switch modifier.name.tokenKind {
+            case .keyword(.public), .keyword(.open): return true
+            default: return false
+            }
+        }
+    }
+
+    private func hasUnsafeAttribute(_ attributes: AttributeListSyntax) -> Bool {
+        attributes.contains { attribute in
+            attribute.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "unsafe"
+        }
     }
 }

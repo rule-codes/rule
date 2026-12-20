@@ -1,21 +1,22 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class MemoryUnsafeAssignmentGranularityVisitor: SyntaxVisitor {
+internal struct MemoryUnsafeAssignmentGranularityVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension MemoryUnsafeAssignmentGranularityVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(SequenceExprSyntax.self, in: tree).flatMap(records(in:))
     }
 
-    override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+    private func records(in node: SequenceExprSyntax) -> [Diagnostic.Record] {
         let elements = Array(node.elements)
+        var records: [Diagnostic.Record] = []
         for index in elements.indices.dropLast() where index > elements.indices.startIndex {
             guard elements[index].is(AssignmentExprSyntax.self) else { continue }
             let lhs = elements[index - 1]
@@ -26,7 +27,7 @@ internal final class MemoryUnsafeAssignmentGranularityVisitor: SyntaxVisitor {
             let location = converter.location(
                 for: rhs.positionAfterSkippingLeadingTrivia
             )
-            matches.append(
+            records.append(
                 Diagnostic.Record(
                     location: Source.Location(
                         fileID: source.name.id,
@@ -40,6 +41,6 @@ internal final class MemoryUnsafeAssignmentGranularityVisitor: SyntaxVisitor {
                 )
             )
         }
-        return .visitChildren
+        return records
     }
 }

@@ -1,25 +1,12 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
 
-internal final class NamingMacroExpansionShortNameFinder: SyntaxVisitor {
+internal final class NamingMacroExpansionShortNameFinder {
     var matches: [(literal: StringLiteralExprSyntax, name: Swift::String)] = []
 
-    override func visit(_: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        .skipChildren
-    }
-
-    override func visit(_ node: StringLiteralExprSyntax) -> SyntaxVisitorContinueKind {
-        if namingMacroExpansionShortNameIsMessage(node) { return .skipChildren }
-        let generatedSource = namingMacroExpansionShortNameGeneratedSource(node)
-        let parsed = Parser.parse(source: generatedSource)
-        let typeFinder = NamingMacroExpansionShortNameTypeFinder(viewMode: .sourceAccurate)
-        typeFinder.walk(parsed)
-        var reported: Swift::Set<Swift::String> = []
-        for name in typeFinder.matches where reported.insert(name).inserted {
-            matches.append((literal: node, name: name))
-        }
-        return .skipChildren
-    }
+    init(viewMode _: SyntaxTreeViewMode) {}
 }
 
 private func namingMacroExpansionShortNameIsMessage(_ node: StringLiteralExprSyntax) -> Swift::Bool {
@@ -98,4 +85,22 @@ private func namingMacroExpansionShortNameUnescaped(
     }
     result += rest
     return result
+}
+
+extension NamingMacroExpansionShortNameFinder {
+
+    func walk(_ root: some SyntaxProtocol) {
+        Lint.Syntax.walk(in: root) { node in
+            if node.is(FunctionDeclSyntax.self) { return .skipChildren }
+            guard let literal = node.as(StringLiteralExprSyntax.self) else { return .visitChildren }
+            if namingMacroExpansionShortNameIsMessage(literal) { return .skipChildren }
+            let parsed = Parser.parse(source: namingMacroExpansionShortNameGeneratedSource(literal))
+            var reported: Swift::Set<Swift::String> = []
+            for name in NamingMacroExpansionShortNameTypeFinder.names(in: parsed)
+            where reported.insert(name).inserted {
+                matches.append((literal: literal, name: name))
+            }
+            return .skipChildren
+        }
+    }
 }

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -112,13 +113,16 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = NamingCompoundSuiteVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
+                guard let name = compoundSuiteUnlawfulName(declaration) else { return nil }
+                return Lint.Scope.record(
+                    at: name,
+                    in: source,
+                    severity: severity,
+                    identifier: "compound suite name",
+                    message: namingCompoundSuiteMessage
+                )
+            }
         },
         repair: { source in namingCompoundSuiteRepair(source) }
     )
@@ -199,55 +203,21 @@ private func compoundSuiteIsLawful(_ node: Syntax, name: TokenSyntax) -> Swift::
     return !isCategory && !compoundSuiteIsConcatenated(name)
 }
 
-internal final class NamingCompoundSuiteVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func checkSuite(_ node: Syntax, attributes: AttributeListSyntax, name: TokenSyntax) {
-        guard compoundSuiteHasSuiteAttribute(attributes) else { return }
-        guard !compoundSuiteIsLawful(node, name: name) else { return }
-        let location = converter.location(for: name.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "compound suite name",
-                message: namingCompoundSuiteMessage
-            )
-        )
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkSuite(Syntax(node), attributes: node.attributes, name: node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkSuite(Syntax(node), attributes: node.attributes, name: node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkSuite(Syntax(node), attributes: node.attributes, name: node.name)
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkSuite(Syntax(node), attributes: node.attributes, name: node.name)
-        return .visitChildren
-    }
+private func compoundSuiteUnlawfulName(_ declaration: DeclSyntax) -> TokenSyntax? {
+    let suite: (attributes: AttributeListSyntax, name: TokenSyntax)? =
+        if let node = declaration.as(StructDeclSyntax.self) {
+            (node.attributes, node.name)
+        } else if let node = declaration.as(ClassDeclSyntax.self) {
+            (node.attributes, node.name)
+        } else if let node = declaration.as(ActorDeclSyntax.self) {
+            (node.attributes, node.name)
+        } else if let node = declaration.as(EnumDeclSyntax.self) {
+            (node.attributes, node.name)
+        } else {
+            nil
+        }
+    guard let suite, compoundSuiteHasSuiteAttribute(suite.attributes),
+        !compoundSuiteIsLawful(Syntax(declaration), name: suite.name)
+    else { return nil }
+    return suite.name
 }

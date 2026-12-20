@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -41,13 +42,16 @@ extension Lint.Rule {
             if source.file.name.path.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
                 return []
             }
-            let visitor = NamingNamespaceAdoptionVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return Lint.Syntax.collect(TypeAliasDeclSyntax.self, in: source.tree, where: namingIsNamespaceAdoption)
+                .map { node in
+                    Lint.Scope.record(
+                        at: node.typealiasKeyword,
+                        in: source,
+                        severity: severity,
+                        identifier: "namespace adoption typealias",
+                        message: namingNamespaceAdoptionMessage
+                    )
+                }
         }
     )
 }
@@ -105,47 +109,10 @@ private func namingIsParameterizedAdoption(
     return forwardsAParameter && bindsAnExtraArgument
 }
 
-internal final class NamingNamespaceAdoptionVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+private func namingIsNamespaceAdoption(_ node: TypeAliasDeclSyntax) -> Swift::Bool {
+    guard let target = namingQualifiedAliasTarget(node.initializer.value), target.leaf == node.name.text else {
+        return false
     }
-
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
-        let lhsName = node.name.text
-        guard let target = namingQualifiedAliasTarget(node.initializer.value) else {
-            return .visitChildren
-        }
-        guard target.leaf == lhsName else { return .visitChildren }
-        if Naming.isInsideConformingContext(Syntax(node)) {
-            return .visitChildren
-        }
-        if namingIsParameterizedAdoption(node, arguments: target.arguments) {
-            return .visitChildren
-        }
-        let location = converter.location(
-            for: node.typealiasKeyword.positionAfterSkippingLeadingTrivia
-        )
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "namespace adoption typealias",
-                message: namingNamespaceAdoptionMessage
-            )
-        )
-        return .visitChildren
-    }
+    return !Naming.isInsideConformingContext(Syntax(node))
+        && !namingIsParameterizedAdoption(node, arguments: target.arguments)
 }

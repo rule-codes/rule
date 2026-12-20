@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = NamingTagVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            namingTagRecords(source, severity)
         }
     )
 }
@@ -41,49 +36,31 @@ private let namingTagMessage: Swift::String =
     "[tag suffix] [API-NAME-010]: phantom-type tags MUST use the concept name "
     + "directly (`enum Cardinal {}`, `struct Millimeter {}`), never a `Tag` suffix."
 
-internal final class NamingTagVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
+internal func namingTagRecords(
+    _ source: borrowing Lint.Source.Parsed,
+    _ severity: Diagnostic.Severity
+) -> [Diagnostic.Record] {
     var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        let name = node.name.text
-        guard name.hasSuffix("Tag"), name != "Tag" else { return .visitChildren }
-        guard !namingHasStoredInstanceProperty(node.memberBlock) else { return .visitChildren }
-        emit(at: node.name.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        let name = node.name.text
-        guard name.hasSuffix("Tag"), name != "Tag" else { return .visitChildren }
-        guard !namingHasEnumCase(node.memberBlock) else { return .visitChildren }
-        emit(at: node.name.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "tag suffix",
-                message: namingTagMessage
+    Lint.Syntax.walk(in: source.tree) { node in
+        let name: TokenSyntax? =
+            if let decl = node.as(StructDeclSyntax.self), !namingHasStoredInstanceProperty(decl.memberBlock) {
+                decl.name
+            } else if let decl = node.as(EnumDeclSyntax.self), !namingHasEnumCase(decl.memberBlock) {
+                decl.name
+            } else {
+                nil
+            }
+        if let name, name.text.hasSuffix("Tag"), name.text != "Tag" {
+            matches.append(
+                source.record(
+                    at: name.positionAfterSkippingLeadingTrivia,
+                    severity: severity,
+                    identifier: "tag suffix",
+                    message: namingTagMessage
+                )
             )
-        )
+        }
+        return .visitChildren
     }
+    return matches
 }

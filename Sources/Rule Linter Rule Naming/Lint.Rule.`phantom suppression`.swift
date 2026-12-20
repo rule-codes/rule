@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -32,13 +33,15 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = NamingPhantomSuppressionVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            namingPhantomSuppressionPositions(in: source.tree).map { position in
+                Lint.Scope.record(
+                    at: position,
+                    in: source,
+                    severity: severity,
+                    identifier: "phantom suppression",
+                    message: namingPhantomSuppressionMessage
+                )
+            }
         }
     )
 }
@@ -49,107 +52,70 @@ private let namingPhantomSuppressionMessage: Swift::String =
     + "bind it `~Copyable & ~Escapable`, not `~Copyable`-only or bare. A marker "
     + "requirement on a phantom is vacuous over-constraint (Reynolds parametricity)."
 
-internal final class NamingPhantomSuppressionVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard let wrapper = phantomWrapperBaseName(node.extendedType) else { return .visitChildren }
-        guard let whereClause = node.genericWhereClause else { return .visitChildren }
-        for requirement in whereClause.requirements {
-            guard case .conformanceRequirement(let conformance) = requirement.requirement else {
-                continue
-            }
-            guard let left = conformance.leftType.as(IdentifierTypeSyntax.self) else { continue }
-            guard left.name.text == phantomParameterName(ofWrapper: wrapper) else { continue }
-            if constraintIsCopyableOnly(conformance.rightType) {
-                emit(at: conformance.rightType.positionAfterSkippingLeadingTrivia)
-            }
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkGenericParameters(
-            node.genericParameterClause,
-            whereClause: node.genericWhereClause,
-            in: Syntax(node)
-        )
-        return .visitChildren
-    }
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkGenericParameters(
-            node.genericParameterClause,
-            whereClause: node.genericWhereClause,
-            in: Syntax(node)
-        )
-        return .visitChildren
-    }
-    override func visit(_ node: SubscriptDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkGenericParameters(
-            node.genericParameterClause,
-            whereClause: node.genericWhereClause,
-            in: Syntax(node)
-        )
-        return .visitChildren
-    }
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkGenericParameters(
-            node.genericParameterClause,
-            whereClause: node.genericWhereClause,
-            in: Syntax(node)
-        )
-        return .visitChildren
-    }
-
-    private func checkGenericParameters(
-        _ clause: GenericParameterClauseSyntax?,
-        whereClause: GenericWhereClauseSyntax?,
-        in decl: Syntax
-    ) {
-        guard let clause else { return }
-        let body = decl.trimmedDescription
-        for parameter in clause.parameters {
-            let name = parameter.name.text
-            guard let inherited = parameter.inheritedType, constraintIsCopyableOnly(inherited)
-            else {
-                continue
-            }
-            guard usedAsPhantomDiscriminator(name, in: body), !usedAsStoredValue(name, in: body),
-                !usedAsWhereClauseContainerBinding(name, in: whereClause),
-                !usedAtStructurallyEscapablePosition(name, in: body)
-            else {
-                continue
-            }
-            emit(at: parameter.name.positionAfterSkippingLeadingTrivia)
-        }
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "phantom suppression",
-                message: namingPhantomSuppressionMessage
+private func namingPhantomSuppressionPositions(in tree: SourceFileSyntax) -> [AbsolutePosition] {
+    var positions: [AbsolutePosition] = []
+    Lint.Syntax.walk(in: tree) { node in
+        if let extensionDecl = node.as(ExtensionDeclSyntax.self) {
+            positions += phantomExtensionPositions(extensionDecl)
+        } else if let function = node.as(FunctionDeclSyntax.self) {
+            positions += phantomParameterPositions(function.genericParameterClause, function.genericWhereClause, in: node)
+        } else if let initializer = node.as(InitializerDeclSyntax.self) {
+            positions += phantomParameterPositions(
+                initializer.genericParameterClause,
+                initializer.genericWhereClause,
+                in: node
             )
-        )
+        } else if let subscriptDecl = node.as(SubscriptDeclSyntax.self) {
+            positions += phantomParameterPositions(
+                subscriptDecl.genericParameterClause,
+                subscriptDecl.genericWhereClause,
+                in: node
+            )
+        } else if let alias = node.as(TypeAliasDeclSyntax.self) {
+            positions += phantomParameterPositions(alias.genericParameterClause, alias.genericWhereClause, in: node)
+        }
+        return .visitChildren
     }
+    return positions
+}
+
+private func phantomExtensionPositions(_ node: ExtensionDeclSyntax) -> [AbsolutePosition] {
+    guard let wrapper = phantomWrapperBaseName(node.extendedType), let whereClause = node.genericWhereClause else {
+        return []
+    }
+    var positions: [AbsolutePosition] = []
+    for requirement in whereClause.requirements {
+        guard case .conformanceRequirement(let conformance) = requirement.requirement,
+            let left = conformance.leftType.as(IdentifierTypeSyntax.self),
+            left.name.text == phantomParameterName(ofWrapper: wrapper)
+        else { continue }
+        if constraintIsCopyableOnly(conformance.rightType) {
+            positions.append(conformance.rightType.positionAfterSkippingLeadingTrivia)
+        }
+    }
+    return positions
+}
+
+private func phantomParameterPositions(
+    _ clause: GenericParameterClauseSyntax?,
+    _ whereClause: GenericWhereClauseSyntax?,
+    in decl: Syntax
+) -> [AbsolutePosition] {
+    guard let clause else { return [] }
+    let body = decl.trimmedDescription
+    var positions: [AbsolutePosition] = []
+    for parameter in clause.parameters {
+        let name = parameter.name.text
+        guard let inherited = parameter.inheritedType, constraintIsCopyableOnly(inherited) else { continue }
+        guard usedAsPhantomDiscriminator(name, in: body), !usedAsStoredValue(name, in: body),
+            !usedAsWhereClauseContainerBinding(name, in: whereClause),
+            !usedAtStructurallyEscapablePosition(name, in: body)
+        else {
+            continue
+        }
+        positions.append(parameter.name.positionAfterSkippingLeadingTrivia)
+    }
+    return positions
 }
 
 private func phantomParameterName(ofWrapper leaf: Swift::String) -> Swift::String {

@@ -1,5 +1,6 @@
 internal import Byte
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -31,13 +32,16 @@ extension Lint.Rule {
             guard namingDiagnosticFormatIsLintRuleSource(source.file.name.path) else {
                 return []
             }
-            let visitor = NamingDiagnosticFormatVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return Lint.Syntax.collect(PatternBindingSyntax.self, in: source.tree, where: namingDiagnosticFormatIsMalformed)
+                .map { binding in
+                    Lint.Scope.record(
+                        at: binding.pattern,
+                        in: source,
+                        severity: severity,
+                        identifier: "diagnostic message format",
+                        message: namingDiagnosticFormatMessage
+                    )
+                }
         }
     )
 }
@@ -102,50 +106,16 @@ private func namingDiagnosticFormatIsWhitespace(_ byte: Byte) -> Swift::Bool {
         || byte.bitPattern == 0x0B || byte.bitPattern == 0x0C
 }
 
-internal final class NamingDiagnosticFormatVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard node.bindingSpecifier.tokenKind == .keyword(.let) else { return .visitChildren }
-        guard node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
-        else { return .visitChildren }
-        for binding in node.bindings {
-            guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self),
-                pattern.identifier.text == "message",
-                let initializer = binding.initializer
-            else { continue }
-            guard let concatenated = namingDiagnosticFormatConcatenatedLiteral(initializer.value)
-            else { continue }
-            if !namingDiagnosticFormatMatches(concatenated) {
-                let position = binding.pattern.positionAfterSkippingLeadingTrivia
-                let location = converter.location(for: position)
-                matches.append(
-                    Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.name.id,
-                            filePath: source.name.path,
-                            line: Text.Line.Number(UInt(location.line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                        ),
-                        severity: severity,
-                        identifier: "diagnostic message format",
-                        message: namingDiagnosticFormatMessage
-                    )
-                )
-            }
-        }
-        return .visitChildren
-    }
+private func namingDiagnosticFormatIsMalformed(_ binding: PatternBindingSyntax) -> Swift::Bool {
+    guard let node = binding.parent?.parent?.as(VariableDeclSyntax.self),
+        node.bindingSpecifier.tokenKind == .keyword(.let),
+        node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) }),
+        let pattern = binding.pattern.as(IdentifierPatternSyntax.self),
+        pattern.identifier.text == "message",
+        let initializer = binding.initializer,
+        let concatenated = namingDiagnosticFormatConcatenatedLiteral(initializer.value)
+    else { return false }
+    return !namingDiagnosticFormatMatches(concatenated)
 }
 
 internal func namingDiagnosticFormatConcatenatedLiteral(

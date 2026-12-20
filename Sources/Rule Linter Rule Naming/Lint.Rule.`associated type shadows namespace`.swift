@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,16 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = NamingAssociatedTypeShadowsNamespaceVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
+                guard let name = namingAssociatedTypeShadowsNamespaceName(declaration) else { return nil }
+                return Lint.Scope.record(
+                    at: name,
+                    in: source,
+                    severity: severity,
+                    identifier: "associated type shadows namespace",
+                    message: namingAssociatedTypeShadowsNamespaceMessage
+                )
+            }
         }
     )
 }
@@ -43,72 +47,29 @@ private let namingAssociatedTypeShadowsNamespaceMessage: Swift::String =
     + "root; use a top-level protocol typealias at conformance sites so the nested name "
     + "does not shadow the namespace."
 
-internal final class NamingAssociatedTypeShadowsNamespaceVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: AssociatedTypeDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name, declaration: Syntax(node))
-        return .visitChildren
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name, declaration: Syntax(node))
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name, declaration: Syntax(node))
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name, declaration: Syntax(node))
-        return .visitChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name, declaration: Syntax(node))
-        return .visitChildren
-    }
-
-    override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name, declaration: Syntax(node))
-        return .visitChildren
-    }
-
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.name, declaration: Syntax(node))
-        return .visitChildren
-    }
-
-    private func check(_ name: TokenSyntax, declaration: Syntax) {
-        guard let namespace = enclosingNamespaceRoot(for: declaration) else { return }
-        guard Lint.Syntax.Identifier.unescaped(name.text) == namespace else { return }
-        let location = converter.location(for: name.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "associated type shadows namespace",
-                message: namingAssociatedTypeShadowsNamespaceMessage
-            )
-        )
-    }
+private func namingAssociatedTypeShadowsNamespaceName(_ declaration: DeclSyntax) -> TokenSyntax? {
+    let name: TokenSyntax? =
+        if let decl = declaration.as(AssociatedTypeDeclSyntax.self) {
+            decl.name
+        } else if let decl = declaration.as(StructDeclSyntax.self) {
+            decl.name
+        } else if let decl = declaration.as(ClassDeclSyntax.self) {
+            decl.name
+        } else if let decl = declaration.as(EnumDeclSyntax.self) {
+            decl.name
+        } else if let decl = declaration.as(ActorDeclSyntax.self) {
+            decl.name
+        } else if let decl = declaration.as(ProtocolDeclSyntax.self) {
+            decl.name
+        } else if let decl = declaration.as(TypeAliasDeclSyntax.self) {
+            decl.name
+        } else {
+            nil
+        }
+    guard let name, let namespace = enclosingNamespaceRoot(for: Syntax(declaration)),
+        Lint.Syntax.Identifier.unescaped(name.text) == namespace
+    else { return nil }
+    return name
 }
 
 private func enclosingNamespaceRoot(for declaration: Syntax) -> Swift::String? {

@@ -177,8 +177,6 @@ extension CloneLessBoxVisitor {
     }
 
     private func assignsSharedBox(_ body: CodeBlockSyntax) -> Swift::Bool {
-        let finder = SharedBoxAssignmentFinder(viewMode: .sourceAccurate)
-        finder.walk(body)
-        return finder.found
+        SharedBoxAssignmentFinder.found(in: body)
     }
 }

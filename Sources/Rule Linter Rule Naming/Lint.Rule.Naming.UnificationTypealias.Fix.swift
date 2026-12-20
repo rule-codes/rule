@@ -25,9 +25,8 @@ internal func namingUnificationTypealiasRepair(_ source: borrowing Lint.Source.P
 
     let names = Swift::Set(aliases.map(\.name))
     for file in files {
-        let declared = NamingDeclaredNames(viewMode: .sourceAccurate)
-        declared.walk(file.tree)
-        for name in names where declared.counts[name, default: 0] > (file.path == own ? 1 : 0) {
+        let declared = namingDeclaredNames(in: file.tree)
+        for name in names where declared[name, default: 0] > (file.path == own ? 1 : 0) {
             return .unchanged
         }
     }
@@ -42,45 +41,24 @@ internal func namingUnificationTypealiasRepair(_ source: borrowing Lint.Source.P
     return edits.isEmpty ? .unchanged : .edits(edits)
 }
 
-private final class NamingDeclaredNames: SyntaxVisitor {
+private func namingDeclaredNames(in tree: SourceFileSyntax) -> [Swift::String: Swift::Int] {
     var counts: [Swift::String: Swift::Int] = [:]
-
-    private func count(_ token: TokenSyntax) {
-        counts[Lint.Syntax.Identifier.unescaped(token.text), default: 0] += 1
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        count(node.name)
+    Lint.Syntax.walk(in: tree) { node in
+        let name: TokenSyntax? =
+            node.as(StructDeclSyntax.self)?.name
+            ?? node.as(EnumDeclSyntax.self)?.name
+            ?? node.as(ClassDeclSyntax.self)?.name
+            ?? node.as(ActorDeclSyntax.self)?.name
+            ?? node.as(ProtocolDeclSyntax.self)?.name
+            ?? node.as(TypeAliasDeclSyntax.self)?.name
+            ?? node.as(AssociatedTypeDeclSyntax.self)?.name
+            ?? node.as(GenericParameterSyntax.self)?.name
+        if let name {
+            counts[Lint.Syntax.Identifier.unescaped(name.text), default: 0] += 1
+        }
         return .visitChildren
     }
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        count(node.name)
-        return .visitChildren
-    }
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        count(node.name)
-        return .visitChildren
-    }
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        count(node.name)
-        return .visitChildren
-    }
-    override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
-        count(node.name)
-        return .visitChildren
-    }
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
-        count(node.name)
-        return .visitChildren
-    }
-    override func visit(_ node: AssociatedTypeDeclSyntax) -> SyntaxVisitorContinueKind {
-        count(node.name)
-        return .visitChildren
-    }
-    override func visit(_ node: GenericParameterSyntax) -> SyntaxVisitorContinueKind {
-        count(node.name)
-        return .visitChildren
-    }
+    return counts
 }
 
 private final class NamingUnificationTypealiasRewriter: SyntaxRewriter {

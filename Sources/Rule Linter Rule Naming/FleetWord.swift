@@ -88,11 +88,9 @@ private func fleetWordRule(standards: Swift::Bool) -> Lint.Rule {
             guard !Lint.Scope.Target.isTest(source.path) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = FleetWordVisitor(viewMode: .sourceAccurate)
-            visitor.standards = standards
-            visitor.walk(source.tree)
+            let scan = FleetWord.scan(source.tree, standards: standards)
             return Lint.Rule.Observation(
-                findings: visitor.found.map { found in
+                findings: scan.found.map { found in
                     Lint.Scope.record(
                         at: found.node,
                         in: source,
@@ -104,7 +102,7 @@ private func fleetWordRule(standards: Swift::Bool) -> Lint.Rule {
                             + "or its type: `// SOURCE: <document>, <section>`."
                     )
                 }
-                    + visitor.unsourced.map { node in
+                    + scan.unsourced.map { node in
                         Lint.Scope.record(
                             at: node,
                             in: source,
@@ -149,11 +147,11 @@ private let fleetWordStandardsControls: [Lint.Rule.Control] = [
     ),
 ]
 
-private final class FleetWordVisitor: SyntaxVisitor {
-    var found: [(node: Syntax, name: Swift::String, word: Lint.Word)] = []
-    var unsourced: [Syntax] = []
-    var standards = false
-    private var sourced: [Swift::Bool] = []
+private enum FleetWord {
+}
+
+extension FleetWord {
+    typealias Found = (node: Syntax, name: Swift::String, word: Lint.Word)
 
     private static let members = index(\.members)
     private static let labels = index(\.labels)
@@ -173,67 +171,66 @@ private final class FleetWordVisitor: SyntaxVisitor {
         "buildLimitedAvailability", "buildFinalResult",
     ]
 
-    private func admits(_ node: some SyntaxProtocol) -> Swift::Bool {
-        let enclosing = sourced.last ?? false
-        guard let source = Lint.Word.source(in: node.leadingTrivia) else { return enclosing }
-        guard !source.isEmpty else {
-            unsourced.append(Syntax(node))
-            return enclosing
+    private static func isType(_ node: Syntax) -> Swift::Bool {
+        node.is(ExtensionDeclSyntax.self) || node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self)
+            || node.is(ClassDeclSyntax.self) || node.is(ActorDeclSyntax.self) || node.is(ProtocolDeclSyntax.self)
+    }
+
+    private static func enclosing(_ node: Syntax) -> Swift::Bool {
+        sequence(first: node, next: \.parent).dropFirst().contains { ancestor in
+            guard isType(ancestor), let source = Lint.Word.source(in: ancestor.leadingTrivia) else { return false }
+            return !source.isEmpty
         }
-        return true
     }
 
-    private func enter(_ node: some SyntaxProtocol) -> SyntaxVisitorContinueKind {
-        sourced.append(admits(node))
-        return .visitChildren
-    }
+    static func scan(_ tree: SourceFileSyntax, standards: Swift::Bool) -> (found: [Found], unsourced: [Syntax]) {
+        var found: [Found] = []
+        var unsourced: [Syntax] = []
 
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind { enter(node) }
-    override func visitPost(_ node: ExtensionDeclSyntax) { sourced.removeLast() }
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind { enter(node) }
-    override func visitPost(_ node: StructDeclSyntax) { sourced.removeLast() }
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind { enter(node) }
-    override func visitPost(_ node: EnumDeclSyntax) { sourced.removeLast() }
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind { enter(node) }
-    override func visitPost(_ node: ClassDeclSyntax) { sourced.removeLast() }
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind { enter(node) }
-    override func visitPost(_ node: ActorDeclSyntax) { sourced.removeLast() }
-    override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind { enter(node) }
-    override func visitPost(_ node: ProtocolDeclSyntax) { sourced.removeLast() }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        let name = node.name.text
-        guard !Self.builderMethods.contains(name), !admits(node) else { return .visitChildren }
-        if let word = Self.members[name] { found.append((Syntax(node.name), name, word)) }
-        let isPublic = node.modifiers.contains { $0.name.tokenKind == .keyword(.public) || $0.name.tokenKind == .keyword(.open) }
-        for parameter in node.signature.parameterClause.parameters {
-            let label = parameter.firstName.text
-            if let word = Self.labels[label] {
-                found.append((Syntax(parameter.firstName), label, word))
-            } else if isPublic, label != "_", let word = Self.types[parameter.type.trimmedDescription] {
-                found.append((Syntax(parameter), "\(label): \(parameter.type.trimmedDescription)", word))
+        func admits(_ node: Syntax) -> Swift::Bool {
+            guard let source = Lint.Word.source(in: node.leadingTrivia) else { return enclosing(node) }
+            guard !source.isEmpty else {
+                unsourced.append(node)
+                return enclosing(node)
             }
+            return true
         }
-        return .visitChildren
-    }
 
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard !admits(node) else { return .visitChildren }
-        for binding in node.bindings {
-            guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                let word = Self.members[name]
-            else { continue }
-            found.append((Syntax(binding.pattern), name, word))
+        Lint.Syntax.walk(in: tree) { node in
+            if isType(node) {
+                _ = admits(node)
+            } else if let function = node.as(FunctionDeclSyntax.self) {
+                let name = function.name.text
+                guard !builderMethods.contains(name), !admits(node) else { return .visitChildren }
+                if let word = members[name] { found.append((Syntax(function.name), name, word)) }
+                let isPublic = function.modifiers.contains {
+                    $0.name.tokenKind == .keyword(.public) || $0.name.tokenKind == .keyword(.open)
+                }
+                for parameter in function.signature.parameterClause.parameters {
+                    let label = parameter.firstName.text
+                    if let word = labels[label] {
+                        found.append((Syntax(parameter.firstName), label, word))
+                    } else if isPublic, label != "_", let word = types[parameter.type.trimmedDescription] {
+                        found.append((Syntax(parameter), "\(label): \(parameter.type.trimmedDescription)", word))
+                    }
+                }
+            } else if let variable = node.as(VariableDeclSyntax.self) {
+                guard !admits(node) else { return .visitChildren }
+                for binding in variable.bindings {
+                    guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                        let word = members[name]
+                    else { continue }
+                    found.append((Syntax(binding.pattern), name, word))
+                }
+            } else if let enumCase = node.as(EnumCaseDeclSyntax.self) {
+                guard !admits(node), !standards else { return .visitChildren }
+                for element in enumCase.elements {
+                    let name = element.name.text
+                    if let word = cases[name] { found.append((Syntax(element.name), name, word)) }
+                }
+            }
+            return .visitChildren
         }
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumCaseDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard !admits(node), !standards else { return .visitChildren }
-        for element in node.elements {
-            let name = element.name.text
-            if let word = Self.cases[name] { found.append((Syntax(element.name), name, word)) }
-        }
-        return .visitChildren
+        return (found, unsourced)
     }
 }
