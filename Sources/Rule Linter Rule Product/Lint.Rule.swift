@@ -1515,6 +1515,32 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "shell store the server and app leaves open the store over their driver",
+                source: #"""
+                    let package = Package(name: "census-server", dependencies: [.package(name: "census", path: "..")], targets: [
+                        .target(name: "Census Server", dependencies: [
+                            .product(name: "Census Store", package: "census"),
+                            .product(name: "PostgreSQL", package: "postgresql"),
+                        ]),
+                        .executableTarget(name: "census-server", dependencies: [.target(name: "Census Server")]),
+                    ])
+                    """#,
+                path: "census-server/Package.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "shell store a command line leaf with a driver",
+                source: #"""
+                    let package = Package(name: "census-cli", dependencies: [.package(name: "census", path: "..")], targets: [
+                        .target(name: "Census CLI", dependencies: [
+                            .product(name: "Census Store", package: "census"), .product(name: "SQLite", package: "sqlite"),
+                        ]),
+                    ])
+                    """#,
+                path: "census-cli/Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "shell store the film leaf and the root's use case",
                 source: #"""
                     let package = Package(name: "census", targets: [
@@ -1537,15 +1563,18 @@ extension Lint.Rule {
 extension Lint.Rule {
     internal static func shellStoreFindings(_ manifest: Lint.Seam.Manifest) -> [Lint.Seam.Manifest.Finding] {
         let leaf = shellLeaf(manifest)
+        let composes = shellComposes(manifest)
         var findings: [Lint.Seam.Manifest.Finding] = []
         for target in Lint.Seam.Manifest.targets(of: manifest).sorted() where !shellSpared(target) {
             guard leaf || shellRoles.contains(where: { shell(target, is: $0) }) else { continue }
+            if composes, shellOpensDatabase(manifest.dependencies[target] ?? []) { continue }
             for dependency in manifest.dependencies[target] ?? [] where shell(dependency.name, is: "Store") {
                 let message: Swift::String =
                     "[shell store]: an app, a command line, an MCP server and the server are shells over the "
                     + "product root: each calls the client contracts or the use cases, and never imports a `Store` "
                     + "target. `\(target)` depends on `\(dependency.name)`; call a client contract or a use case "
-                    + "instead, and let the use case hold the store."
+                    + "instead, and let the use case hold the store. An app or server leaf that opens the database "
+                    + "over its driver may build the store there and hand it on."
                 findings.append(.init(node: dependency.node, message: message))
             }
         }
@@ -1565,8 +1594,23 @@ extension Lint.Rule {
     }
 
     internal static func shellLeaf(_ manifest: Lint.Seam.Manifest) -> Swift::Bool {
-        guard Lint.Seam.Role.isLeaf(manifest), let name = manifest.name else { return false }
-        let last = name.split(whereSeparator: { $0 == "-" || $0 == "." || $0 == "_" }).last.map { $0.lowercased() }
-        return last.map(shellLeaves.contains) ?? false
+        shellLeafKind(manifest).map(shellLeaves.contains) ?? false
+    }
+
+    internal static let shellComposers: Swift::Set<Swift::String> = ["app", "server"]
+
+    internal static let shellDrivers: Swift::Set<Swift::String> = ["PostgreSQL", "SQLite"]
+
+    internal static func shellComposes(_ manifest: Lint.Seam.Manifest) -> Swift::Bool {
+        shellLeafKind(manifest).map(shellComposers.contains) ?? false
+    }
+
+    internal static func shellOpensDatabase(_ dependencies: [Lint.Seam.Manifest.Dependency]) -> Swift::Bool {
+        dependencies.contains { shellDrivers.contains($0.name) }
+    }
+
+    internal static func shellLeafKind(_ manifest: Lint.Seam.Manifest) -> Swift::String? {
+        guard Lint.Seam.Role.isLeaf(manifest), let name = manifest.name else { return nil }
+        return name.split(whereSeparator: { $0 == "-" || $0 == "." || $0 == "_" }).last.map { $0.lowercased() }
     }
 }
