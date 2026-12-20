@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -130,13 +131,13 @@ extension Lint.Rule {
             if path.split(separator: "/").contains(where: { $0.hasSuffix("Test Support") }) {
                 return []
             }
-            let visitor = IdiomFatalErrorOutsideTestsVisitor(
-                source: source.file,
+            return source.records(
+                for: FunctionCallExprSyntax.self,
+                where: idiomIsReportedFatalError,
                 severity: severity,
-                converter: source.converter
+                identifier: "fatal error outside tests",
+                message: idiomFatalErrorOutsideTestsMessage
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -148,98 +149,64 @@ internal let idiomFatalErrorOutsideTestsMessage: Swift::String =
     + "error or make the state unrepresentable. `fatalError` is admitted only "
     + "in tests and fixtures."
 
-internal final class IdiomFatalErrorOutsideTestsVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+private func idiomIsReportedFatalError(_ node: FunctionCallExprSyntax) -> Swift::Bool {
+    let isFatalError: Swift::Bool =
+        if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self) {
+            reference.baseName.text == "fatalError"
+        } else if let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
+            member.declName.baseName.text == "fatalError"
+                && member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Swift"
+        } else {
+            false
+        }
+    return isFatalError && !idiomIsSoleStatementOfNeverBody(node) && !idiomIsInsideUnavailableDecl(Syntax(node))
+}
 
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func isInsideUnavailableDecl(_ node: Syntax) -> Swift::Bool {
-        var current = node.parent
-        while let candidate = current {
-            if let attributes = candidate.asProtocol((any WithAttributesSyntax).self)?.attributes {
-                for element in attributes {
-                    guard case .attribute(let attribute) = element,
-                        attribute.attributeName.trimmedDescription == "available",
-                        let arguments = attribute.arguments
-                    else { continue }
-                    if arguments.tokens(viewMode: .sourceAccurate).contains(where: {
-                        $0.tokenKind == .keyword(.unavailable) || $0.text == "unavailable"
-                    }) {
-                        return true
-                    }
+private func idiomIsInsideUnavailableDecl(_ node: Syntax) -> Swift::Bool {
+    var current = node.parent
+    while let candidate = current {
+        if let attributes = candidate.asProtocol((any WithAttributesSyntax).self)?.attributes {
+            for element in attributes {
+                guard case .attribute(let attribute) = element,
+                    attribute.attributeName.trimmedDescription == "available",
+                    let arguments = attribute.arguments
+                else { continue }
+                if arguments.tokens(viewMode: .sourceAccurate).contains(where: {
+                    $0.tokenKind == .keyword(.unavailable) || $0.text == "unavailable"
+                }) {
+                    return true
                 }
             }
-            current = candidate.parent
         }
-        return false
+        current = candidate.parent
     }
+    return false
+}
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        let isFatalError: Swift::Bool =
-            if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self) {
-                reference.baseName.text == "fatalError"
-            } else if let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
-                member.declName.baseName.text == "fatalError"
-                    && member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text == "Swift"
-            } else {
-                false
-            }
-        guard isFatalError, !isSoleStatementOfNeverBody(node), !isInsideUnavailableDecl(Syntax(node))
-        else { return .visitChildren }
-        let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "fatal error outside tests",
-                message: idiomFatalErrorOutsideTestsMessage
-            )
-        )
-        return .visitChildren
-    }
-
-    private func isSoleStatementOfNeverBody(_ node: FunctionCallExprSyntax) -> Swift::Bool {
-        let statement: Syntax =
-            if let returned = node.parent?.as(ReturnStmtSyntax.self) {
-                Syntax(returned)
-            } else {
-                Syntax(node)
-            }
-        guard let item = statement.parent?.as(CodeBlockItemSyntax.self),
-            let items = item.parent?.as(CodeBlockItemListSyntax.self),
-            items.count == 1,
-            let container = items.parent
-        else { return false }
-        if let block = container.as(AccessorBlockSyntax.self) {
-            return idiomIsNeverTyped(block)
+private func idiomIsSoleStatementOfNeverBody(_ node: FunctionCallExprSyntax) -> Swift::Bool {
+    let statement: Syntax =
+        if let returned = node.parent?.as(ReturnStmtSyntax.self) {
+            Syntax(returned)
+        } else {
+            Syntax(node)
         }
-        guard let body = container.as(CodeBlockSyntax.self) else { return false }
-        if let function = body.parent?.as(FunctionDeclSyntax.self) {
-            return function.signature.returnClause.map { idiomIsNever($0.type) } ?? false
-        }
-        guard let accessor = body.parent?.as(AccessorDeclSyntax.self),
-            accessor.accessorSpecifier.tokenKind == .keyword(.get),
-            let block = accessor.parent?.as(AccessorDeclListSyntax.self)?.parent?.as(AccessorBlockSyntax.self)
-        else { return false }
+    guard let item = statement.parent?.as(CodeBlockItemSyntax.self),
+        let items = item.parent?.as(CodeBlockItemListSyntax.self),
+        items.count == 1,
+        let container = items.parent
+    else { return false }
+    if let block = container.as(AccessorBlockSyntax.self) {
         return idiomIsNeverTyped(block)
     }
+    guard let body = container.as(CodeBlockSyntax.self) else { return false }
+    if let function = body.parent?.as(FunctionDeclSyntax.self) {
+        return function.signature.returnClause.map { idiomIsNever($0.type) } ?? false
+    }
+    guard let accessor = body.parent?.as(AccessorDeclSyntax.self),
+        accessor.accessorSpecifier.tokenKind == .keyword(.get),
+        let block = accessor.parent?.as(AccessorDeclListSyntax.self)?.parent?.as(AccessorBlockSyntax.self)
+    else { return false }
+    return idiomIsNeverTyped(block)
 }
 
 internal func idiomIsNeverTyped(_ block: AccessorBlockSyntax) -> Swift::Bool {

@@ -33,10 +33,8 @@ extension Lint.Rule {
             guard components.count >= 3, components[0] == "Tests", components[1].hasSuffix(" Feature Tests") else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = FeatureSuiteIsolationVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
             return Lint.Rule.Observation(
-                findings: visitor.found.map { found in
+                findings: featureSuiteIsolationFound(in: source.tree).map { found in
                     Lint.Scope.record(
                         at: found.node,
                         in: source,
@@ -52,33 +50,36 @@ extension Lint.Rule {
     )
 }
 
-private final class FeatureSuiteIsolationVisitor: SyntaxVisitor {
+private func featureSuiteIsolationFound(
+    in tree: SourceFileSyntax
+) -> [(node: Syntax, suite: Swift::String, text: Swift::String)] {
     var found: [(node: Syntax, suite: Swift::String, text: Swift::String)] = []
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        judge(node.attributes, name: node.name.text)
+    Lint.Syntax.walk(in: tree) { node in
+        if let node = node.as(StructDeclSyntax.self) {
+            found += featureSuiteIsolationJudge(node.attributes, name: node.name.text)
+        } else if let node = node.as(ClassDeclSyntax.self) {
+            found += featureSuiteIsolationJudge(node.attributes, name: node.name.text)
+        } else if let node = node.as(ExtensionDeclSyntax.self) {
+            found += featureSuiteIsolationJudge(node.attributes, name: node.extendedType.trimmedDescription)
+        }
         return .visitChildren
     }
+    return found
+}
 
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        judge(node.attributes, name: node.name.text)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        judge(node.attributes, name: node.extendedType.trimmedDescription)
-        return .visitChildren
-    }
-
-    private func judge(_ attributes: AttributeListSyntax, name: Swift::String) {
-        for element in attributes {
-            guard let attribute = element.as(AttributeSyntax.self) else { continue }
-            let attributeName = attribute.attributeName.trimmedDescription
-            if attributeName == "MainActor" {
-                found.append((Syntax(attribute), name, "@MainActor"))
-            } else if attributeName == "Suite", attribute.arguments?.trimmedDescription.contains(".serialized") == true {
-                found.append((Syntax(attribute), name, ".serialized"))
-            }
+private func featureSuiteIsolationJudge(
+    _ attributes: AttributeListSyntax,
+    name: Swift::String
+) -> [(node: Syntax, suite: Swift::String, text: Swift::String)] {
+    var found: [(node: Syntax, suite: Swift::String, text: Swift::String)] = []
+    for element in attributes {
+        guard let attribute = element.as(AttributeSyntax.self) else { continue }
+        let attributeName = attribute.attributeName.trimmedDescription
+        if attributeName == "MainActor" {
+            found.append((Syntax(attribute), name, "@MainActor"))
+        } else if attributeName == "Suite", attribute.arguments?.trimmedDescription.contains(".serialized") == true {
+            found.append((Syntax(attribute), name, ".serialized"))
         }
     }
+    return found
 }

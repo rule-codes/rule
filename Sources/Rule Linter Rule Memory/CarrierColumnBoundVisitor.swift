@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -36,8 +37,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         }
     )
 }
@@ -53,11 +53,13 @@ private let carrierColumnBoundMessage: Swift::String =
     + "bounds and predicate parts (b)-(e) stay enforced by "
     + "Scripts/adt-decoupling-classify.py.)"
 
-internal final class CarrierColumnBoundVisitor: SyntaxVisitor {
+internal struct CarrierColumnBoundVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
+
+extension CarrierColumnBoundVisitor {
 
     private static let storageAxis: Swift::String = "S"
 
@@ -70,26 +72,16 @@ internal final class CarrierColumnBoundVisitor: SyntaxVisitor {
         "Store", "Buffer", "Storage",
     ]
 
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard isPublic(node.modifiers) else { return .visitChildren }
-        guard isTowerCarrier(node) else { return .visitChildren }
-        guard columnHasCapabilityBound(node) else { return .visitChildren }
-
-        let token = node.name
-        let location = converter.location(for: token.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(
+            StructDeclSyntax.self,
+            in: tree,
+            where: { node in
+                isPublic(node.modifiers) && isTowerCarrier(node) && columnHasCapabilityBound(node)
+            }
+        ).map { node in
+            let location = converter.location(for: node.name.positionAfterSkippingLeadingTrivia)
+            return Diagnostic.Record(
                 location: Source.Location(
                     fileID: source.name.id,
                     filePath: source.name.path,
@@ -100,8 +92,7 @@ internal final class CarrierColumnBoundVisitor: SyntaxVisitor {
                 identifier: "carrier column bound",
                 message: carrierColumnBoundMessage
             )
-        )
-        return .visitChildren
+        }
     }
 
     private func isPublic(_ modifiers: DeclModifierListSyntax) -> Swift::Bool {

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -92,8 +93,7 @@ extension Lint.Rule {
                 parentPackageName: parentPackageName,
                 filmSiblingName: manifestFilmSiblingName(tree: source.tree, parentPackageName: parentPackageName)
             )
-            visitor.walk(source.tree)
-            return Lint.Rule.Observation(findings: visitor.matches, coverage: .measured)
+            return Lint.Rule.Observation(findings: visitor.matches(in: source.tree), coverage: .measured)
         }
     )
 }
@@ -108,9 +108,7 @@ internal let manifestPathDependencyMessage: Swift::String =
 
 internal func manifestFilmSiblingName(tree: SourceFileSyntax, parentPackageName: Swift::String?) -> Swift::String? {
     guard let parentPackageName else { return nil }
-    let visitor = ManifestPackageNameVisitor(viewMode: .sourceAccurate)
-    visitor.walk(tree)
-    guard visitor.name == parentPackageName + "-film" else { return nil }
+    guard manifestPackageName(in: tree) == parentPackageName + "-film" else { return nil }
     return parentPackageName + "-app"
 }
 
@@ -120,56 +118,42 @@ internal func manifestIsNestedTestManifest(_ filePath: Swift::String) -> Swift::
         && components.dropLast().last == "Tests"
 }
 
-internal final class ManifestPathDependencyVisitor: SyntaxVisitor {
+internal struct ManifestPathDependencyVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
     let nestedTestManifest: Swift::Bool
     let parentPackageName: Swift::String?
     let filmSiblingName: Swift::String?
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        nestedTestManifest: Swift::Bool,
-        parentPackageName: Swift::String?,
-        filmSiblingName: Swift::String?
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.nestedTestManifest = nestedTestManifest
-        self.parentPackageName = parentPackageName
-        self.filmSiblingName = filmSiblingName
-        super.init(viewMode: .sourceAccurate)
-    }
+extension ManifestPathDependencyVisitor {
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            member.declName.baseName.text == "package",
-            let path = node.arguments.first(where: { $0.label?.text == "path" }),
-            !(nestedTestManifest && isParent(path.expression)),
-            !(isParent(path.expression) && namesParent(node)),
-            !namesFilmSibling(node, path: path.expression)
-        {
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree, where: isPathDependency).map { node in
             let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "path dependency",
-                    message: manifestPathDependencyMessage
-                )
+            return Diagnostic.Record(
+                location: Source.Location(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
+                severity: severity,
+                identifier: "path dependency",
+                message: manifestPathDependencyMessage
             )
         }
-        return .visitChildren
+    }
+
+    private func isPathDependency(_ node: FunctionCallExprSyntax) -> Swift::Bool {
+        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+            member.declName.baseName.text == "package",
+            let path = node.arguments.first(where: { $0.label?.text == "path" })
+        else { return false }
+        return !(nestedTestManifest && isParent(path.expression))
+            && !(isParent(path.expression) && namesParent(node))
+            && !namesFilmSibling(node, path: path.expression)
     }
 
     private func namesParent(_ node: FunctionCallExprSyntax) -> Swift::Bool {

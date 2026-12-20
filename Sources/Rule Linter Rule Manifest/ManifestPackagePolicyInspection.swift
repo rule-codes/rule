@@ -1,16 +1,8 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ManifestPackagePolicyInspection: SyntaxVisitor {
-
-    private static let requiredSettings: [Swift::String] = [
-        ".strictMemorySafety()",
-        ".enableUpcomingFeature(\"ExistentialAny\")",
-        ".enableUpcomingFeature(\"InternalImportsByDefault\")",
-        ".enableUpcomingFeature(\"MemberImportVisibility\")",
-        ".enableUpcomingFeature(\"NonisolatedNonsendingByDefault\")",
-        ".enableExperimentalFeature(\"Lifetimes\")",
-        ".enableUpcomingFeature(\"InferIsolatedConformances\")",
-    ]
+internal final class ManifestPackagePolicyInspection {
 
     private let sourceText: Swift::String
     private var packageCalls = 0
@@ -28,9 +20,28 @@ internal final class ManifestPackagePolicyInspection: SyntaxVisitor {
         self.fork = fork
         self.sourceText = tree.description
         self.mentionsSwiftSettings = tree.tokens(viewMode: .sourceAccurate).contains { $0.text == "swiftSettings" }
-        super.init(viewMode: .sourceAccurate)
-        walk(tree)
+        Lint.Syntax.walk(in: tree) { node in
+            if let call = node.as(FunctionCallExprSyntax.self) {
+                inspect(call)
+            } else if let loop = node.as(ForStmtSyntax.self) {
+                inspect(loop)
+            }
+            return .visitChildren
+        }
     }
+}
+
+extension ManifestPackagePolicyInspection {
+
+    private static let requiredSettings: [Swift::String] = [
+        ".strictMemorySafety()",
+        ".enableUpcomingFeature(\"ExistentialAny\")",
+        ".enableUpcomingFeature(\"InternalImportsByDefault\")",
+        ".enableUpcomingFeature(\"MemberImportVisibility\")",
+        ".enableUpcomingFeature(\"NonisolatedNonsendingByDefault\")",
+        ".enableExperimentalFeature(\"Lifetimes\")",
+        ".enableUpcomingFeature(\"InferIsolatedConformances\")",
+    ]
 
     internal var toolsVersionIs64: Swift::Bool {
         guard let first = sourceText.split(separator: "\n", omittingEmptySubsequences: false).first
@@ -69,17 +80,17 @@ internal final class ManifestPackagePolicyInspection: SyntaxVisitor {
         return nil
     }
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    private func inspect(_ node: FunctionCallExprSyntax) {
         if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self),
             reference.baseName.text == "Package"
         {
             packageCalls += 1
             inspectPackage(node)
-            return .visitChildren
+            return
         }
 
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else {
-            return .visitChildren
+            return
         }
         let name = member.declName.baseName.text
         if (fork ? ["target", "executableTarget"] : ["target", "testTarget", "executableTarget"]).contains(name),
@@ -87,10 +98,9 @@ internal final class ManifestPackagePolicyInspection: SyntaxVisitor {
         {
             ordinaryTargetCount += 1
         }
-        return .visitChildren
     }
 
-    override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
+    private func inspect(_ node: ForStmtSyntax) {
         if node.pattern.trimmedDescription == "target",
             node.sequence.trimmedDescription == "package.targets",
             node.whereClause.map({ Self.excludesOnlyNonSourceTargets($0.condition, tests: fork) }) ?? true,
@@ -98,7 +108,6 @@ internal final class ManifestPackagePolicyInspection: SyntaxVisitor {
         {
             recognizedSettingsLoop = Self.compact(node.body)
         }
-        return .visitChildren
     }
 
     private func inspectPackage(_ node: FunctionCallExprSyntax) {

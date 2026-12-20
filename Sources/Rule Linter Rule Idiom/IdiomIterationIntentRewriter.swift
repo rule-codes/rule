@@ -1,4 +1,5 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 internal final class IdiomIterationIntentRewriter: SyntaxRewriter {
@@ -61,7 +62,28 @@ internal func idiomIsArrayType(_ type: TypeSyntax) -> Swift::Bool {
 }
 
 internal func idiomArrayBindings(_ tree: some SyntaxProtocol) -> Swift::Set<Swift::String> {
-    let bindings = IdiomArrayBindings()
-    bindings.walk(tree)
-    return bindings.names
+    var arrays: Swift::Set<Swift::String> = []
+    var others: Swift::Set<Swift::String> = []
+    func record(_ name: Swift::String, array: Swift::Bool) {
+        if array { arrays.insert(name) } else { others.insert(name) }
+    }
+    Lint.Syntax.walk(in: tree) { node in
+        if let node = node.as(FunctionParameterSyntax.self) {
+            record((node.secondName ?? node.firstName).text, array: idiomIsArrayType(node.type))
+        } else if let node = node.as(ClosureParameterSyntax.self) {
+            record((node.secondName ?? node.firstName).text, array: node.type.map(idiomIsArrayType) ?? false)
+        } else if let node = node.as(ClosureShorthandParameterSyntax.self) {
+            record(node.name.text, array: false)
+        } else if let node = node.as(PatternBindingSyntax.self),
+            let name = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
+        {
+            if let annotation = node.typeAnnotation {
+                record(name, array: idiomIsArrayType(annotation.type))
+            } else {
+                record(name, array: node.initializer?.value.is(ArrayExprSyntax.self) ?? false)
+            }
+        }
+        return .visitChildren
+    }
+    return arrays.subtracting(others)
 }

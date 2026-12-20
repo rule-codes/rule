@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -63,15 +64,13 @@ extension Lint.Rule {
             guard isSource || isTest else {
                 return []
             }
-            let visitor = IdiomTaskSleepVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                sleeps: isSource,
-                index: source.index
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            let sleeps = isSource
+            let index = source.index
+            return Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree).compactMap { node in
+                idiomTaskSleepReport(for: node, sleeps: sleeps, index: index).map { message in
+                    source.record(at: node, severity: severity, identifier: "task sleep", message: message)
+                }
+            }
         }
     )
 }
@@ -90,89 +89,52 @@ private let idiomYieldingProtocols: Swift::Set<Swift::String> = [
     "AsyncSequence", "AsyncIteratorProtocol", "Executor", "SerialExecutor", "TaskExecutor",
 ]
 
-internal final class IdiomTaskSleepVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+private func idiomTaskSleepReport(
+    for node: FunctionCallExprSyntax,
+    sleeps: Swift::Bool,
+    index: Lint.Source.Index
+) -> Swift::String? {
+    guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+        let base = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
+    else { return nil }
+    switch member.declName.baseName.text {
+    case "sleep" where sleeps && (base == "Task" || base == "Thread"):
+        return idiomTaskSleepMessage
 
-    let sleeps: Swift::Bool
-    let index: Lint.Source.Index
+    case "yield" where base == "Task" && !(sleeps && idiomImplementsYieldingProtocol(Syntax(node), index: index)):
+        return idiomTaskYieldMessage
 
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        sleeps: Swift::Bool = true,
-        index: Lint.Source.Index = .init()
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.sleeps = sleeps
-        self.index = index
-        super.init(viewMode: .sourceAccurate)
+    default:
+        return nil
     }
+}
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            let base = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
-        else { return .visitChildren }
-        let message: Swift::String
-        switch member.declName.baseName.text {
-        case "sleep" where sleeps && (base == "Task" || base == "Thread"):
-            message = idiomTaskSleepMessage
-
-        case "yield" where base == "Task" && !(sleeps && implementsYieldingProtocol(Syntax(node))):
-            message = idiomTaskYieldMessage
-
-        default:
-            return .visitChildren
-        }
-        let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "task sleep",
-                message: message
-            )
-        )
-        return .visitChildren
-    }
-
-    private func implementsYieldingProtocol(_ node: Syntax) -> Swift::Bool {
-        var current = node.parent
-        while let candidate = current {
-            let declared: (name: Swift::String, clause: InheritanceClauseSyntax?)? =
-                if let decl = candidate.as(StructDeclSyntax.self) {
-                    (decl.name.text, decl.inheritanceClause)
-                } else if let decl = candidate.as(ClassDeclSyntax.self) {
-                    (decl.name.text, decl.inheritanceClause)
-                } else if let decl = candidate.as(ActorDeclSyntax.self) {
-                    (decl.name.text, decl.inheritanceClause)
-                } else if let decl = candidate.as(EnumDeclSyntax.self) {
-                    (decl.name.text, decl.inheritanceClause)
-                } else if let decl = candidate.as(ExtensionDeclSyntax.self) {
-                    (decl.extendedType.trimmedDescription, decl.inheritanceClause)
-                } else {
-                    nil
-                }
-            if let declared {
-                let written =
-                    declared.clause?.inheritedTypes.map { inherited in
-                        inherited.type.trimmedDescription.split(separator: ".").last.map(Swift::String.init) ?? ""
-                    } ?? []
-                let conformances = Swift::Set(written).union(index.protocols(reachableFrom: declared.name))
-                if !conformances.isDisjoint(with: idiomYieldingProtocols) { return true }
+private func idiomImplementsYieldingProtocol(_ node: Syntax, index: Lint.Source.Index) -> Swift::Bool {
+    var current = node.parent
+    while let candidate = current {
+        let declared: (name: Swift::String, clause: InheritanceClauseSyntax?)? =
+            if let decl = candidate.as(StructDeclSyntax.self) {
+                (decl.name.text, decl.inheritanceClause)
+            } else if let decl = candidate.as(ClassDeclSyntax.self) {
+                (decl.name.text, decl.inheritanceClause)
+            } else if let decl = candidate.as(ActorDeclSyntax.self) {
+                (decl.name.text, decl.inheritanceClause)
+            } else if let decl = candidate.as(EnumDeclSyntax.self) {
+                (decl.name.text, decl.inheritanceClause)
+            } else if let decl = candidate.as(ExtensionDeclSyntax.self) {
+                (decl.extendedType.trimmedDescription, decl.inheritanceClause)
+            } else {
+                nil
             }
-            current = candidate.parent
+        if let declared {
+            let written =
+                declared.clause?.inheritedTypes.map { inherited in
+                    inherited.type.trimmedDescription.split(separator: ".").last.map(Swift::String.init) ?? ""
+                } ?? []
+            let conformances = Swift::Set(written).union(index.protocols(reachableFrom: declared.name))
+            if !conformances.isDisjoint(with: idiomYieldingProtocols) { return true }
         }
-        return false
+        current = candidate.parent
     }
+    return false
 }

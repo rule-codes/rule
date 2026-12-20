@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -44,16 +45,11 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let types = IdiomValueGenericTypeCollector(viewMode: .sourceAccurate)
-            types.walk(source.tree)
-            let visitor = IdiomBoundedIndexVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                valueGenericTypes: types.names.union(source.index.valueGenerics)
+            idiomBoundedIndexRecords(
+                source,
+                severity,
+                valueGenericTypes: idiomValueGenericTypeNames(in: source.tree).union(source.index.valueGenerics)
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -115,10 +111,9 @@ internal func idiomTypeNames(of type: TypeSyntax) -> [Swift::String] {
     return []
 }
 
-internal final class IdiomValueGenericTypeCollector: SyntaxVisitor {
+internal func idiomValueGenericTypeNames(in tree: SourceFileSyntax) -> Swift::Set<Swift::String> {
     var names: Swift::Set<Swift::String> = []
-    private func record(_ node: Syntax, name: TokenSyntax, clause: GenericParameterClauseSyntax?) {
-        guard idiomHasValueGenericParameter(clause) else { return }
+    for (node, name) in Lint.Syntax.collect(DeclSyntax.self, in: tree).compactMap(idiomValueGenericDeclaration) {
         names.insert(name.text)
         var qualified = name.text
         var current = node.parent
@@ -135,16 +130,50 @@ internal final class IdiomValueGenericTypeCollector: SyntaxVisitor {
         }
         names.insert(qualified)
     }
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(Syntax(node), name: node.name, clause: node.genericParameterClause)
-        return .visitChildren
+    return names
+}
+
+private func idiomValueGenericDeclaration(_ node: DeclSyntax) -> (Syntax, TokenSyntax)? {
+    if let decl = node.as(StructDeclSyntax.self), idiomHasValueGenericParameter(decl.genericParameterClause) {
+        return (Syntax(decl), decl.name)
     }
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(Syntax(node), name: node.name, clause: node.genericParameterClause)
-        return .visitChildren
+    if let decl = node.as(ClassDeclSyntax.self), idiomHasValueGenericParameter(decl.genericParameterClause) {
+        return (Syntax(decl), decl.name)
     }
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(Syntax(node), name: node.name, clause: node.genericParameterClause)
-        return .visitChildren
+    if let decl = node.as(EnumDeclSyntax.self), idiomHasValueGenericParameter(decl.genericParameterClause) {
+        return (Syntax(decl), decl.name)
     }
+    return nil
+}
+
+internal func idiomBoundedIndexRecords(
+    _ source: borrowing Lint.Source.Parsed,
+    _ severity: Diagnostic.Severity,
+    valueGenericTypes: Swift::Set<Swift::String>
+) -> [Diagnostic.Record] {
+    func valueGeneric(_ node: Syntax) -> Swift::Bool {
+        if let decl = node.as(ExtensionDeclSyntax.self) {
+            return idiomTypeNames(of: decl.extendedType).contains(where: valueGenericTypes.contains)
+        }
+        if let decl = node.as(StructDeclSyntax.self) { return idiomHasValueGenericParameter(decl.genericParameterClause) }
+        if let decl = node.as(ClassDeclSyntax.self) { return idiomHasValueGenericParameter(decl.genericParameterClause) }
+        if let decl = node.as(ActorDeclSyntax.self) { return idiomHasValueGenericParameter(decl.genericParameterClause) }
+        if let decl = node.as(EnumDeclSyntax.self) { return idiomHasValueGenericParameter(decl.genericParameterClause) }
+        return false
+    }
+    var matches: [Diagnostic.Record] = []
+    for node in Lint.Syntax.collect(SubscriptDeclSyntax.self, in: source.tree) {
+        guard sequence(first: Syntax(node), next: \.parent).contains(where: valueGeneric) else { continue }
+        for parameter in node.parameterClause.parameters where idiomIsRawIntType(parameter.type) {
+            matches.append(
+                source.record(
+                    at: parameter.firstName,
+                    severity: severity,
+                    identifier: "bounded index static capacity",
+                    message: idiomBoundedIndexMessage
+                )
+            )
+        }
+    }
+    return matches
 }

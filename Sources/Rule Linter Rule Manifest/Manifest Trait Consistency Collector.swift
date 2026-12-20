@@ -1,7 +1,8 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class `Manifest Trait Consistency Collector`: SyntaxVisitor {
+internal struct `Manifest Trait Consistency Collector` {
     struct Dependency {
         let name: Swift::String
         let position: AbsolutePosition
@@ -15,20 +16,27 @@ internal final class `Manifest Trait Consistency Collector`: SyntaxVisitor {
         let dependencies: [Dependency]
     }
 
-    var traits: [Swift::String: [Swift::String]] = [:]
+    private(set) var traits: [Swift::String: [Swift::String]] = [:]
 
-    var targets: [Target] = []
+    private(set) var targets: [Target] = []
 
-    var defines: [Swift::String: Swift::Set<Swift::String>] = [:]
+    private(set) var defines: [Swift::String: Swift::Set<Swift::String>] = [:]
 
-    var unhandledSourceShape: Swift::String?
+    private(set) var unhandledSourceShape: Swift::String?
 
     private static let roots: [Swift::String: Swift::String] = [
         "target": "Sources", "executableTarget": "Sources", "macro": "Sources", "testTarget": "Tests",
     ]
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else { return .visitChildren }
+    init(tree: some SyntaxProtocol) {
+        Lint.Syntax.walk(in: tree) { node in
+            guard let call = node.as(FunctionCallExprSyntax.self), read(call) else { return .visitChildren }
+            return .skipChildren
+        }
+    }
+
+    private mutating func read(_ node: FunctionCallExprSyntax) -> Swift::Bool {
+        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else { return false }
         let callee = member.declName.baseName.text
         if callee == "trait", !Self.isInside(Syntax(node), call: "package"),
             let name = Self.string(node, "name")
@@ -44,15 +52,13 @@ internal final class `Manifest Trait Consistency Collector`: SyntaxVisitor {
                 dependencies += array.elements.compactMap { dependency($0.expression) }
             }
             targets.append(Target(name: name, path: Self.string(node, "path"), defaultRoot: root, dependencies: dependencies))
-            let settings = ManifestTraitConsistencyDefineCollector(viewMode: .sourceAccurate)
-            settings.walk(node)
-            defines.merge(settings.defines) { $0.union($1) }
-            return .skipChildren
+            defines.merge(manifestTraitConsistencyDefines(in: node)) { $0.union($1) }
+            return true
         }
-        return .visitChildren
+        return false
     }
 
-    private func dependency(_ expression: ExprSyntax) -> Dependency? {
+    private mutating func dependency(_ expression: ExprSyntax) -> Dependency? {
         let position = expression.positionAfterSkippingLeadingTrivia
         if let literal = expression.as(StringLiteralExprSyntax.self) {
             return manifestStringLiteralText(literal).map {

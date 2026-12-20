@@ -50,8 +50,7 @@ extension Lint.Rule {
                     applicability: .inapplicable
                 )
             }
-            let visitor = ManifestTestTargetNamingVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
+            let visitor = ManifestTestTargetNamingVisitor(tree: source.tree)
             let subjects = Swift::Set(visitor.targets.map(\.name))
             var seen: Swift::Set<Swift::String> = []
             var findings: [Diagnostic.Record] = []
@@ -94,8 +93,7 @@ extension Lint.Rule {
             guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
                 return .unchanged
             }
-            let visitor = ManifestTestTargetNamingVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
+            let visitor = ManifestTestTargetNamingVisitor(tree: source.tree)
             let rewriter = ManifestTestTargetNamingRewriter(
                 subjects: visitor.targets.map(\.name),
                 tests: Swift::Set(visitor.testTargets.map(\.name))

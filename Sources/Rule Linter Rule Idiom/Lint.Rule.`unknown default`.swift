@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -32,13 +33,20 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = IdiomUnknownDefaultVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            let caseNames = Swift::Set(Lint.Syntax.collect(EnumCaseElementSyntax.self, in: source.tree).map(\.name.text))
+            return Lint.Syntax.collect(SwitchCaseSyntax.self, in: source.tree).compactMap { node in
+                guard let attribute = node.attribute,
+                    attribute.attributeName.trimmedDescription == "unknown",
+                    idiomIsDefaultLikeLabel(node.label),
+                    idiomSwitchesOverLocalEnum(node, caseNames: caseNames)
+                else { return nil }
+                return source.record(
+                    at: attribute,
+                    severity: severity,
+                    identifier: "unknown default",
+                    message: idiomUnknownDefaultMessage
+                )
+            }
         }
     )
 }
@@ -50,97 +58,38 @@ internal let idiomUnknownDefaultMessage: Swift::String =
     + "the asset, and `@unknown default` trades it for a runtime "
     + "fallthrough."
 
-internal final class IdiomUnknownDefaultVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+private func idiomIsWildcard(_ pattern: PatternSyntax) -> Swift::Bool {
+    if pattern.is(WildcardPatternSyntax.self) { return true }
+    if let expressionPattern = pattern.as(ExpressionPatternSyntax.self) {
+        return expressionPattern.expression.is(DiscardAssignmentExprSyntax.self)
     }
+    return false
+}
 
-    private func isWildcard(_ pattern: PatternSyntax) -> Swift::Bool {
-        if pattern.is(WildcardPatternSyntax.self) { return true }
-        if let expressionPattern = pattern.as(ExpressionPatternSyntax.self) {
-            return expressionPattern.expression.is(DiscardAssignmentExprSyntax.self)
-        }
-        return false
+private func idiomIsDefaultLikeLabel(_ label: SwitchCaseSyntax.Label) -> Swift::Bool {
+    if case .default = label { return true }
+    if case .case(let caseLabel) = label {
+        return caseLabel.caseItems.allSatisfy { idiomIsWildcard($0.pattern) }
     }
+    return false
+}
 
-    private func isDefaultLikeLabel(_ label: SwitchCaseSyntax.Label) -> Swift::Bool {
-        if case .default = label { return true }
-        if case .case(let caseLabel) = label {
-            return caseLabel.caseItems.allSatisfy { isWildcard($0.pattern) }
-        }
-        return false
-    }
-
-    private var localCaseNames: Swift.Set<Swift::String>?
-
-    private func caseNames(in root: Syntax) -> Swift.Set<Swift::String> {
-        if let localCaseNames { return localCaseNames }
-        let collector = IdiomEnumCaseCollector(viewMode: .sourceAccurate)
-        collector.walk(root)
-        localCaseNames = collector.names
-        return collector.names
-    }
-
-    private func switchesOverLocalEnum(_ node: SwitchCaseSyntax) -> Swift::Bool {
-        guard let cases = node.parent?.as(SwitchCaseListSyntax.self) else { return false }
-        var named: [Swift::String] = []
-        for element in cases {
-            guard case .switchCase(let switchCase) = element,
-                case .case(let label) = switchCase.label
-            else { continue }
-            for item in label.caseItems {
-                for token in item.pattern.tokens(viewMode: .sourceAccurate) {
-                    if token.tokenKind == .period, let next = token.nextToken(viewMode: .sourceAccurate),
-                        case .identifier(let name) = next.tokenKind
-                    {
-                        named.append(name)
-                    }
+private func idiomSwitchesOverLocalEnum(_ node: SwitchCaseSyntax, caseNames: Swift::Set<Swift::String>) -> Swift::Bool {
+    guard let cases = node.parent?.as(SwitchCaseListSyntax.self) else { return false }
+    var named: [Swift::String] = []
+    for element in cases {
+        guard case .switchCase(let switchCase) = element,
+            case .case(let label) = switchCase.label
+        else { continue }
+        for item in label.caseItems {
+            for token in item.pattern.tokens(viewMode: .sourceAccurate) {
+                if token.tokenKind == .period, let next = token.nextToken(viewMode: .sourceAccurate),
+                    case .identifier(let name) = next.tokenKind
+                {
+                    named.append(name)
                 }
             }
         }
-        return !named.isEmpty && named.allSatisfy(caseNames(in: Syntax(node).root).contains)
     }
-
-    override func visit(_ node: SwitchCaseSyntax) -> SyntaxVisitorContinueKind {
-        guard
-            let attribute = node.attribute,
-            attribute.attributeName.trimmedDescription == "unknown",
-            isDefaultLikeLabel(node.label),
-            switchesOverLocalEnum(node)
-        else {
-            return .visitChildren
-        }
-        let location = converter.location(for: attribute.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "unknown default",
-                message: idiomUnknownDefaultMessage
-            )
-        )
-        return .visitChildren
-    }
-}
-
-private final class IdiomEnumCaseCollector: SyntaxVisitor {
-    var names: Swift.Set<Swift::String> = []
-
-    override func visit(_ node: EnumCaseElementSyntax) -> SyntaxVisitorContinueKind {
-        names.insert(node.name.text)
-        return .skipChildren
-    }
+    return !named.isEmpty && named.allSatisfy(caseNames.contains)
 }

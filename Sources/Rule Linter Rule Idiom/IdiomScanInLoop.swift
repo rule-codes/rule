@@ -109,9 +109,7 @@ extension Lint.Rule {
             guard !Lint.Scope.Target.isTest(source.path) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = IdiomScanInLoopVisitor()
-            visitor.walk(source.tree)
-            let findings = visitor.scans.map { scan in
+            let findings = IdiomScanInLoop.scans(in: source.tree).map { scan in
                 Lint.Scope.record(
                     at: scan,
                     in: source,
@@ -131,9 +129,58 @@ internal let idiomScanInLoopMessage: Swift::String =
     + "grows with both sizes. Fix: build a `Set` or a `Dictionary` of that collection once, before the loop, and look "
     + "each one up. A literal, a static list, the element's own collections and the rows of a `fetch.all` are not read: `reduced fetch` reports those, and its fix, one query, removes the scan."
 
-internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
-    var scans: [Syntax] = []
+internal enum IdiomScanInLoop {
+}
 
+private func idiomDeclaredNames(in root: some SyntaxProtocol) -> Swift::Set<Swift::String> {
+    var names: Swift::Set<Swift::String> = []
+    Lint.Syntax.walk(in: root) { node in
+        if let node = node.as(IdentifierPatternSyntax.self) {
+            names.insert(node.identifier.text)
+        } else if let node = node.as(ClosureShorthandParameterSyntax.self) {
+            names.insert(node.name.text)
+        } else if let node = node.as(ClosureParameterSyntax.self) {
+            names.insert((node.secondName ?? node.firstName).text)
+        }
+        return .visitChildren
+    }
+    return names
+}
+
+private func idiomFixedBindings(in root: Syntax) -> Swift::Set<Swift::String> {
+    var names: Swift::Set<Swift::String> = []
+    Lint.Syntax.walk(in: root) { node in
+        if node.is(CodeBlockSyntax.self) || node.is(ClosureExprSyntax.self) || node.is(AccessorBlockSyntax.self) {
+            return .skipChildren
+        }
+        guard let node = node.as(VariableDeclSyntax.self) else { return .visitChildren }
+        guard node.bindingSpecifier.tokenKind == .keyword(.let) else { return .skipChildren }
+        for binding in node.bindings {
+            if let pattern = binding.pattern.as(IdentifierPatternSyntax.self), let value = binding.initializer?.value,
+                value.is(ArrayExprSyntax.self) || value.is(DictionaryExprSyntax.self)
+            {
+                names.insert(pattern.identifier.text)
+            }
+        }
+        return .skipChildren
+    }
+    return names
+}
+
+private func idiomLiteralBindings(in root: Syntax) -> Swift::Set<Swift::String> {
+    var names: Swift::Set<Swift::String> = []
+    for node in Lint.Syntax.collect(PatternBindingSyntax.self, in: root) {
+        if let pattern = node.pattern.as(IdentifierPatternSyntax.self), let value = node.initializer?.value,
+            value.is(ArrayExprSyntax.self) || value.is(DictionaryExprSyntax.self)
+                || value.trimmedDescription.contains(".fetch.all(")
+        {
+            names.insert(pattern.identifier.text)
+        }
+    }
+    return names
+}
+
+extension IdiomScanInLoop {
     static let searching: Swift::Set<Swift::String> = ["filter", "first", "last", "contains", "firstIndex", "lastIndex"]
 
     static let iterating: Swift::Set<Swift::String> = [
@@ -141,21 +188,18 @@ internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
         "allSatisfy", "reduce", "sorted", "sort", "min", "max", "partition", "removeAll",
     ]
 
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            Self.searching.contains(member.declName.baseName.text),
-            Self.searches(node),
-            let receiver = member.base,
-            let context = Self.loop(around: Syntax(node)),
-            let root = Self.root(of: receiver),
-            Self.outside(root, of: context, at: Syntax(node))
-        else { return .visitChildren }
-        scans.append(Syntax(member.declName.baseName))
-        return .visitChildren
+    static func scans(in tree: SourceFileSyntax) -> [Syntax] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).compactMap { node in
+            guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+                Self.searching.contains(member.declName.baseName.text),
+                Self.searches(node),
+                let receiver = member.base,
+                let context = Self.loop(around: Syntax(node)),
+                let root = Self.root(of: receiver),
+                Self.outside(root, of: context, at: Syntax(node))
+            else { return nil }
+            return Syntax(member.declName.baseName)
+        }
     }
 
     private static func searches(_ call: FunctionCallExprSyntax) -> Swift::Bool {
@@ -251,31 +295,24 @@ internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
     }
 
     private static func outside(_ name: Swift::String, of context: Syntax, at node: Syntax) -> Swift::Bool {
-        let inside = IdiomDeclaredNames()
-        inside.walk(context)
-        if inside.names.contains(name) { return false }
+        if idiomDeclaredNames(in: context).contains(name) { return false }
         var enclosing = context.parent.flatMap { loop(around: $0) }
         while let each = enclosing {
             if elements(of: each).contains(name) { return false }
             enclosing = each.parent.flatMap { loop(around: $0) }
         }
-        let fixed = IdiomFixedBindings()
-        fixed.walk(context.root)
-        if fixed.names.contains(name) { return false }
+        if idiomFixedBindings(in: context.root).contains(name) { return false }
         guard let function = function(around: context) else { return true }
-        let literals = IdiomLiteralBindings()
-        literals.walk(function)
-        return !literals.names.contains(name)
+        return !idiomLiteralBindings(in: function).contains(name)
     }
 
     private static func elements(of loop: Syntax) -> Swift::Set<Swift::String> {
-        let names = IdiomDeclaredNames()
+        var found: Swift::Set<Swift::String> = []
         if let statement = loop.as(ForStmtSyntax.self) {
-            names.walk(statement.pattern)
+            found = idiomDeclaredNames(in: statement.pattern)
         } else if let closure = loop.as(ClosureExprSyntax.self), let signature = closure.signature {
-            names.walk(signature)
+            found = idiomDeclaredNames(in: signature)
         }
-        var found = names.names
         if loop.is(ClosureExprSyntax.self) { found.insert("$0") }
         return found
     }
@@ -291,72 +328,5 @@ internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
             current = candidate.parent
         }
         return nil
-    }
-}
-
-private final class IdiomDeclaredNames: SyntaxVisitor {
-    var names: Swift::Set<Swift::String> = []
-
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: IdentifierPatternSyntax) -> SyntaxVisitorContinueKind {
-        names.insert(node.identifier.text)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClosureShorthandParameterSyntax) -> SyntaxVisitorContinueKind {
-        names.insert(node.name.text)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClosureParameterSyntax) -> SyntaxVisitorContinueKind {
-        names.insert((node.secondName ?? node.firstName).text)
-        return .visitChildren
-    }
-}
-
-private final class IdiomFixedBindings: SyntaxVisitor {
-    var names: Swift::Set<Swift::String> = []
-
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: CodeBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-
-    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-
-    override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard node.bindingSpecifier.tokenKind == .keyword(.let) else { return .skipChildren }
-        for binding in node.bindings {
-            if let pattern = binding.pattern.as(IdentifierPatternSyntax.self), let value = binding.initializer?.value,
-                value.is(ArrayExprSyntax.self) || value.is(DictionaryExprSyntax.self)
-            {
-                names.insert(pattern.identifier.text)
-            }
-        }
-        return .skipChildren
-    }
-}
-
-private final class IdiomLiteralBindings: SyntaxVisitor {
-    var names: Swift::Set<Swift::String> = []
-
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
-        if let pattern = node.pattern.as(IdentifierPatternSyntax.self), let value = node.initializer?.value,
-            value.is(ArrayExprSyntax.self) || value.is(DictionaryExprSyntax.self)
-                || value.trimmedDescription.contains(".fetch.all(")
-        {
-            names.insert(pattern.identifier.text)
-        }
-        return .visitChildren
     }
 }

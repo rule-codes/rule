@@ -1,11 +1,19 @@
+internal import Lint
+internal import Linter_Rule_Scope
 package import SwiftSyntax
 
-package final class PackageTargetImportEdgeManifestVisitor: SyntaxVisitor {
-    package var manifest = PackageTargetImportEdgeManifest()
+package struct PackageTargetImportEdgeManifestVisitor {
+    package private(set) var manifest = PackageTargetImportEdgeManifest()
 
-    package init() {
-        super.init(viewMode: .sourceAccurate)
+    package init(tree: some SyntaxProtocol) {
+        Lint.Syntax.walk(in: tree) { node in
+            guard let call = node.as(FunctionCallExprSyntax.self), visit(call) else { return .visitChildren }
+            return .skipChildren
+        }
     }
+}
+
+extension PackageTargetImportEdgeManifestVisitor {
 
     private func stringLiteralValue(_ expression: ExprSyntax) -> Swift::String? {
         guard let literal = expression.as(StringLiteralExprSyntax.self) else { return nil }
@@ -46,9 +54,9 @@ package final class PackageTargetImportEdgeManifestVisitor: SyntaxVisitor {
         }
     }
 
-    override package func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    private mutating func visit(_ node: FunctionCallExprSyntax) -> Swift::Bool {
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else {
-            return .visitChildren
+            return false
         }
         switch member.declName.baseName.text {
         case "package":
@@ -105,14 +113,14 @@ package final class PackageTargetImportEdgeManifestVisitor: SyntaxVisitor {
                 }
             }
             manifest.targets.append(target)
-            return .skipChildren
+            return true
 
         case "plugin":
-            return .skipChildren
+            return true
 
         default:
             break
         }
-        return .visitChildren
+        return false
     }
 }

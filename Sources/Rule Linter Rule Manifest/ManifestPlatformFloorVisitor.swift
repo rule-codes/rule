@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -42,8 +43,7 @@ extension Lint.Rule {
                     applicability: .inapplicable
                 )
             }
-            let visitor = ManifestPlatformFloorVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
+            let visitor = ManifestPlatformFloorVisitor(tree: source.tree)
             guard let package = visitor.package else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured)
             }
@@ -82,8 +82,7 @@ extension Lint.Rule {
         },
         repair: { source in
             guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
-            let visitor = ManifestPlatformFloorVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
+            let visitor = ManifestPlatformFloorVisitor(tree: source.tree)
             let declared = visitor.declared
             guard visitor.unmeasured == nil,
                 let edit = visitor.edit,
@@ -107,18 +106,27 @@ private let manifestPlatformFloorPlatforms: [Swift::String] = [
     "macOS", "iOS", "tvOS", "watchOS", "visionOS",
 ]
 
-internal final class ManifestPlatformFloorVisitor: SyntaxVisitor {
-    var package: AbsolutePosition?
-    var declared: [Swift::String: Swift::String]?
-    var unmeasured: Swift::String?
-    var edit: (range: Swift::Range<Swift::Int>, text: Swift::String)?
+internal struct ManifestPlatformFloorVisitor {
+    private(set) var package: AbsolutePosition?
+    private(set) var declared: [Swift::String: Swift::String]?
+    private(set) var unmeasured: Swift::String?
+    private(set) var edit: (range: Swift::Range<Swift::Int>, text: Swift::String)?
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard package == nil,
-            node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package"
-        else {
-            return .visitChildren
-        }
+    init(tree: some SyntaxProtocol) {
+        let call = Lint.Syntax.first(
+            FunctionCallExprSyntax.self,
+            in: tree,
+            where: { node in
+                node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package"
+            }
+        )
+        if let call { read(call) }
+    }
+}
+
+extension ManifestPlatformFloorVisitor {
+
+    private mutating func read(_ node: FunctionCallExprSyntax) {
         package = node.positionAfterSkippingLeadingTrivia
         guard let argument = node.arguments.first(where: { $0.label?.text == "platforms" }) else {
             let anchor =
@@ -130,13 +138,13 @@ internal final class ManifestPlatformFloorVisitor: SyntaxVisitor {
                     ",\n    platforms: " + manifestPlatformFloorCanonical(keeping: [])
                 )
             }
-            return .skipChildren
+            return
         }
         let range = argument.expression.positionAfterSkippingLeadingTrivia.utf8Offset..<argument.expression.endPositionBeforeTrailingTrivia.utf8Offset
         edit = (range, manifestPlatformFloorCanonical(keeping: []))
         guard let array = argument.expression.as(ArrayExprSyntax.self) else {
             unmeasured = "`platforms:` is not an array literal"
-            return .skipChildren
+            return
         }
         var platforms: [Swift::String: Swift::String] = [:]
         var extras: [Swift::String] = []
@@ -147,13 +155,12 @@ internal final class ManifestPlatformFloorVisitor: SyntaxVisitor {
                     .declName.baseName.text
             else {
                 unmeasured = "a `platforms:` element is not `.platform(.version)`"
-                return .skipChildren
+                return
             }
             platforms[name] = version
             if !manifestPlatformFloorPlatforms.contains(name) { extras.append(element.expression.trimmedDescription) }
         }
         edit = (range, manifestPlatformFloorCanonical(keeping: extras))
         declared = platforms
-        return .skipChildren
     }
 }

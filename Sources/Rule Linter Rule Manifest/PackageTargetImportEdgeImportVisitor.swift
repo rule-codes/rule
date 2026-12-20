@@ -1,24 +1,18 @@
+internal import Lint
+internal import Linter_Rule_Scope
 package import SwiftSyntax
 
-package final class PackageTargetImportEdgeImportVisitor: SyntaxVisitor {
+package struct PackageTargetImportEdgeImportVisitor {
 
-    package var imports: [Swift::String: Swift::Int] = [:]
-    private let converter: SourceLocationConverter
+    package private(set) var imports: [Swift::String: Swift::Int] = [:]
 
-    package init(converter: SourceLocationConverter) {
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override package func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard let first = node.path.first else { return .skipChildren }
-        let module = first.name.text
-        if imports[module] == nil {
-            imports[module] =
-                converter.location(
-                    for: node.positionAfterSkippingLeadingTrivia
-                ).line
+    package init(tree: some SyntaxProtocol, converter: SourceLocationConverter) {
+        for node in Lint.Syntax.collect(ImportDeclSyntax.self, in: tree) {
+            guard let first = node.path.first else { continue }
+            let module = first.name.text
+            if imports[module] == nil {
+                imports[module] = converter.location(for: node.positionAfterSkippingLeadingTrivia).line
+            }
         }
-        return .skipChildren
     }
 }

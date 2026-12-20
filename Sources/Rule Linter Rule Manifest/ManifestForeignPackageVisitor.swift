@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import Rule
 internal import SwiftSyntax
 
@@ -28,8 +29,7 @@ extension Lint.Rule {
                     converter: source.converter,
                     excepted: Swift::Set(exceptions.map(\.dependency))
                 )
-                visitor.walk(source.tree)
-                return Lint.Rule.Observation(findings: visitor.matches, coverage: .measured)
+                return Lint.Rule.Observation(findings: visitor.matches(in: source.tree), coverage: .measured)
             }
         )
     }
@@ -131,37 +131,19 @@ internal func manifestForeignPackageAdmits(_ url: Swift::String, excepted: Swift
         || excepted.contains(coordinate)
 }
 
-internal final class ManifestForeignPackageVisitor: SyntaxVisitor {
+internal struct ManifestForeignPackageVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
     let excepted: Swift::Set<Swift::String>
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        excepted: Swift::Set<Swift::String>
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.excepted = excepted
-        super.init(viewMode: .sourceAccurate)
-    }
+extension ManifestForeignPackageVisitor {
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            member.declName.baseName.text == "package",
-            let argument = node.arguments.first(where: { $0.label?.text == "url" }),
-            let literal = argument.expression.as(StringLiteralExprSyntax.self),
-            let url = manifestStringLiteralText(literal),
-            !manifestForeignPackageAdmits(url, excepted: excepted)
-        else { return .visitChildren }
-        let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree, where: isForeign).map { node in
+            let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
+            return Diagnostic.Record(
                 location: Source.Location(
                     fileID: source.name.id,
                     filePath: source.name.path,
@@ -172,7 +154,16 @@ internal final class ManifestForeignPackageVisitor: SyntaxVisitor {
                 identifier: "foreign package",
                 message: manifestForeignPackageMessage
             )
-        )
-        return .visitChildren
+        }
+    }
+
+    private func isForeign(_ node: FunctionCallExprSyntax) -> Swift::Bool {
+        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+            member.declName.baseName.text == "package",
+            let argument = node.arguments.first(where: { $0.label?.text == "url" }),
+            let literal = argument.expression.as(StringLiteralExprSyntax.self),
+            let url = manifestStringLiteralText(literal)
+        else { return false }
+        return !manifestForeignPackageAdmits(url, excepted: excepted)
     }
 }

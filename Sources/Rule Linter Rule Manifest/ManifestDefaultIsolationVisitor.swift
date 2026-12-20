@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -32,8 +33,7 @@ extension Lint.Rule {
             guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = ManifestDefaultIsolationVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
+            let visitor = ManifestDefaultIsolationVisitor(tree: source.tree)
             let findings = visitor.settings.filter { visitor.reachesLibrary($0) }.map { setting in
                 let location = source.converter.location(for: setting.positionAfterSkippingLeadingTrivia)
                 return Diagnostic.Record(
@@ -56,30 +56,25 @@ extension Lint.Rule {
     )
 }
 
-internal final class ManifestDefaultIsolationVisitor: SyntaxVisitor {
-    var settings: [FunctionCallExprSyntax] = []
-    var libraryTargets: [FunctionCallExprSyntax] = []
-    var loops: [ForStmtSyntax] = []
+internal struct ManifestDefaultIsolationVisitor {
+    let settings: [FunctionCallExprSyntax]
+    let libraryTargets: [FunctionCallExprSyntax]
+    let loops: [ForStmtSyntax]
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else { return .visitChildren }
-        switch member.declName.baseName.text {
-        case "defaultIsolation" where node.arguments.first?.expression.trimmedDescription == "MainActor.self":
-            settings.append(node)
-
-        case "target":
-            libraryTargets.append(node)
-
-        default:
-            break
+    init(tree: some SyntaxProtocol) {
+        let calls = Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree)
+        settings = calls.filter { node in
+            node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "defaultIsolation"
+                && node.arguments.first?.expression.trimmedDescription == "MainActor.self"
         }
-        return .visitChildren
+        libraryTargets = calls.filter { node in
+            node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "target"
+        }
+        loops = Lint.Syntax.collect(ForStmtSyntax.self, in: tree, where: { !Self.excludesLibraries($0) })
     }
+}
 
-    override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-        if !Self.excludesLibraries(node) { loops.append(node) }
-        return .visitChildren
-    }
+extension ManifestDefaultIsolationVisitor {
 
     func reachesLibrary(_ setting: FunctionCallExprSyntax) -> Swift::Bool {
         var current = setting.parent

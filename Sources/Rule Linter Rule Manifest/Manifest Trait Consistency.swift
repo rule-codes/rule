@@ -102,8 +102,7 @@ internal struct `Manifest Trait Consistency` {
     private(set) var unhandledSourceShape: Swift::String?
 
     init(tree: SourceFileSyntax, path: Swift::String, index: Lint.Source.Index) {
-        let collector = `Manifest Trait Consistency Collector`(viewMode: .sourceAccurate)
-        collector.walk(tree)
+        let collector = `Manifest Trait Consistency Collector`(tree: tree)
         unhandledSourceShape = collector.unhandledSourceShape
         let traits = collector.traits
         guard !traits.isEmpty else { return }

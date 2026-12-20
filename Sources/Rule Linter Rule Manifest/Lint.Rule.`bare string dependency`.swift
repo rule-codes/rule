@@ -1,5 +1,6 @@
 internal import Byte
 public import Lint
+internal import Linter_Rule_Scope
 internal import Package_Manager_Model
 internal import SwiftSyntax
 
@@ -56,7 +57,7 @@ extension Lint.Rule {
                 converter: source.converter
             )
             visitor.collectFileScopeBindings(source.tree)
-            visitor.walk(source.tree)
+            visitor.read(source.tree)
             let coverage: Lint.Rule.Coverage =
                 visitor.unhandledSourceShape.map {
                     .unmeasured(.unsupportedSourceShape($0))
@@ -89,22 +90,16 @@ internal func manifestUnmeasurableShape(_ tree: SourceFileSyntax) -> Swift::Stri
     guard !tree.hasError else {
         return "the manifest does not parse"
     }
-    let counter = ManifestPackageInitializerCounter(viewMode: .sourceAccurate)
-    counter.walk(tree)
-    return counter.count > 1
-        ? "expected at most one Package initializer; found \(counter.count)"
-        : nil
-}
-
-internal final class ManifestPackageInitializerCounter: SyntaxVisitor {
-    var count = 0
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package" {
-            count += 1
+    let count = Lint.Syntax.collect(
+        FunctionCallExprSyntax.self,
+        in: tree,
+        where: { node in
+            node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package"
         }
-        return .visitChildren
-    }
+    ).count
+    return count > 1
+        ? "expected at most one Package initializer; found \(count)"
+        : nil
 }
 
 private let manifestTargetTreeNames: Swift::Set<Swift::Substring> = ["Sources", "Plugins"]

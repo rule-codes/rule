@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
 
@@ -79,8 +80,7 @@ private func manifestDefaultTraitObservation(
     guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
         return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
     }
-    let visitor = ManifestDefaultTraitVisitor(viewMode: .sourceAccurate)
-    visitor.walk(source.tree)
+    let visitor = ManifestDefaultTraitVisitor(tree: source.tree)
     let message =
         upstream.map { traits in
             manifestDefaultTraitMessage + " A fork may declare only its upstream's default traits: ["
@@ -103,18 +103,21 @@ private func manifestDefaultTraitObservation(
     return Lint.Rule.Observation(findings: findings, coverage: .measured)
 }
 
-internal final class ManifestDefaultTraitVisitor: SyntaxVisitor {
-    var defaults: [(position: AbsolutePosition, traits: Swift::Set<Swift::String>?)] = []
+internal struct ManifestDefaultTraitVisitor {
+    let defaults: [(position: AbsolutePosition, traits: Swift::Set<Swift::String>?)]
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            member.declName.baseName.text == "default",
-            let enabled = node.arguments.first(where: { $0.label?.text == "enabledTraits" })
-        {
-            defaults.append((node.positionAfterSkippingLeadingTrivia, Self.literals(enabled.expression)))
+    init(tree: some SyntaxProtocol) {
+        defaults = Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).compactMap { node in
+            guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+                member.declName.baseName.text == "default",
+                let enabled = node.arguments.first(where: { $0.label?.text == "enabledTraits" })
+            else { return nil }
+            return (node.positionAfterSkippingLeadingTrivia, Self.literals(enabled.expression))
         }
-        return .visitChildren
     }
+}
+
+extension ManifestDefaultTraitVisitor {
 
     private static func literals(_ expression: ExprSyntax) -> Swift::Set<Swift::String>? {
         guard let array = expression.as(ArrayExprSyntax.self) else { return nil }

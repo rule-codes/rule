@@ -504,8 +504,7 @@ extension `Lint.Rule Tests`.`target import edge Tests`.Integration {
             files: ["Sources/A/File.swift": "import Rogue\n"]
         )
         defer { fixture.tearDown() }
-        let visitor = PackageTargetImportEdgeManifestVisitor()
-        visitor.walk(Parser.parse(source: Self.single))
+        let visitor = PackageTargetImportEdgeManifestVisitor(tree: Parser.parse(source: Self.single))
         let reading = packageTargetImportEdgeDependencyManifests(root: fixture.root, manifest: visitor.manifest)
         #expect(reading.paths.isEmpty)
         #expect(reading.unread == ["dep"])

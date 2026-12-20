@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -59,13 +60,14 @@ extension Lint.Rule {
             guard !idiomFileImportsFoundation(source.tree) else {
                 return []
             }
-            let visitor = IdiomStringUTF8ScanningVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return Lint.Syntax.collect(MemberAccessExprSyntax.self, in: source.tree, where: idiomScansUnicodeScalars).map { node in
+                source.record(
+                    at: node.declName.baseName,
+                    severity: severity,
+                    identifier: "string utf8 scanning",
+                    message: idiomStringUTF8ScanningMessage
+                )
+            }
         }
     )
 }
@@ -103,47 +105,14 @@ internal func idiomFileImportsFoundation(_ tree: SourceFileSyntax) -> Swift::Boo
     return false
 }
 
-internal final class IdiomStringUTF8ScanningVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+private func idiomScansUnicodeScalars(_ node: MemberAccessExprSyntax) -> Swift::Bool {
+    guard node.declName.baseName.text == "unicodeScalars" else { return false }
+    if let outer = node.parent?.as(MemberAccessExprSyntax.self),
+        ["append", "insert", "removeAll", "reserveCapacity"].contains(outer.declName.baseName.text)
+    {
+        return false
     }
-
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        guard node.declName.baseName.text == "unicodeScalars" else { return .visitChildren }
-        if let outer = node.parent?.as(MemberAccessExprSyntax.self),
-            ["append", "insert", "removeAll", "reserveCapacity"].contains(outer.declName.baseName.text)
-        {
-            return .visitChildren
-        }
-        if idiomScalarReadConsultsProperties(node) || idiomDeclarationWorksInCodePoints(Syntax(node)) {
-            return .visitChildren
-        }
-        let location = converter.location(
-            for: node.declName.baseName.positionAfterSkippingLeadingTrivia
-        )
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "string utf8 scanning",
-                message: idiomStringUTF8ScanningMessage
-            )
-        )
-        return .visitChildren
-    }
+    return !idiomScalarReadConsultsProperties(node) && !idiomDeclarationWorksInCodePoints(Syntax(node))
 }
 
 internal func idiomScalarReadConsultsProperties(_ node: MemberAccessExprSyntax) -> Swift::Bool {

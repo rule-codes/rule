@@ -1,52 +1,46 @@
-import Lint
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class IdiomExistentialParameterVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    let index: Lint.Source.Index
+internal func idiomExistentialParameterRecords(
+    _ source: borrowing Lint.Source.Parsed,
+    _ severity: Diagnostic.Severity
+) -> [Diagnostic.Record] {
     var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        index: Lint.Source.Index
-    ) {
-        self.index = index
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionParameterSyntax) -> SyntaxVisitorContinueKind {
-        guard !Idiom.Witness.matches(node, index: index) else {
-            return .visitChildren
+    for node in Lint.Syntax.collect(FunctionParameterSyntax.self, in: source.tree) {
+        guard !Idiom.Witness.matches(node, index: source.index), !idiomExistentialParameterIsIsolated(node.type) else {
+            continue
         }
-        if idiomExistentialParameterIsIsolated(node.type) {
-            return .visitChildren
-        }
-        let finder = IdiomExistentialParameterFinder(viewMode: .sourceAccurate)
-        finder.walk(node.type)
         let topLevel = idiomExistentialParameterUnwrapped(node.type).is(SomeOrAnyTypeSyntax.self)
-        for position in finder.positions {
-            let location = converter.location(for: position)
+        for position in idiomExistentialParameterPositions(in: node.type) {
             matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                source.record(
+                    at: position,
                     severity: severity,
                     identifier: "existential parameter",
                     message: topLevel ? idiomExistentialParameterMessage : idiomExistentialParameterNestedMessage
                 )
             )
         }
+    }
+    return matches
+}
+
+internal func idiomExistentialParameterPositions(in type: TypeSyntax) -> [AbsolutePosition] {
+    var positions: [AbsolutePosition] = []
+    Lint.Syntax.walk(in: type) { node in
+        if node.is(FunctionTypeSyntax.self) { return .skipChildren }
+        if let node = node.as(SomeOrAnyTypeSyntax.self) {
+            let constraint = node.constraint.trimmedDescription
+            if node.someOrAnySpecifier.tokenKind == .keyword(.any),
+                constraint != "Error", constraint != "Swift.Error", constraint != "Swift::Error",
+                !idiomExistentialParameterIsObjectiveCProtocol(constraint),
+                !idiomExistentialParameterIsSendableKeyPath(node.constraint)
+            {
+                positions.append(node.positionAfterSkippingLeadingTrivia)
+            }
+        }
         return .visitChildren
     }
+    return positions
 }

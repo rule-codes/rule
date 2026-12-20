@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -45,13 +46,13 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = IdiomIterationIntentVisitor(
-                source: source.file,
+            source.records(
+                for: ForStmtSyntax.self,
+                where: { idiomCountedLoop($0) != nil },
                 severity: severity,
-                converter: source.converter
+                identifier: "counter loop iteration",
+                message: idiomIterationIntentMessage
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         },
         repair: { source in
             let rewriter = IdiomIterationIntentRewriter(arrays: idiomArrayBindings(source.tree))
@@ -75,57 +76,34 @@ internal func idiomCountedLoop(_ node: ForStmtSyntax) -> (collection: ExprSyntax
     guard let counted = idiomCountedCollection(node.sequence),
         let counter = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
     else { return nil }
-    final class Finder: SyntaxVisitor {
-        let collection: Swift::String
-        let counter: Swift::String
-        var found = false
-        init(collection: Swift::String, counter: Swift::String) {
-            self.collection = collection
-            self.counter = counter
-            super.init(viewMode: .sourceAccurate)
+    let collection = idiomUnqualified(counted.collection.trimmedDescription)
+    let found = Lint.Syntax.contains(
+        SubscriptCallExprSyntax.self,
+        in: node.body,
+        where: { call in
+            idiomSubscripts(call, collection: collection, counter: counter)
         }
-        override func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
-            if idiomUnqualified(node.calledExpression.trimmedDescription) == collection, node.arguments.count == 1,
-                node.arguments.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == counter
-            {
-                found = true
-            }
-            return .visitChildren
-        }
-    }
-    let finder = Finder(collection: idiomUnqualified(counted.collection.trimmedDescription), counter: counter)
-    finder.walk(node.body)
-    return finder.found ? counted : nil
+    )
+    return found ? counted : nil
 }
 
 internal func idiomCounterOnlySubscripts(_ node: ForStmtSyntax, collection: ExprSyntax) -> Swift::Bool {
     guard let counter = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else { return false }
-    final class Uses: SyntaxVisitor {
-        let collection: Swift::String
-        let counter: Swift::String
-        var subscripts = 0
-        var references = 0
-        init(collection: Swift::String, counter: Swift::String) {
-            self.collection = collection
-            self.counter = counter
-            super.init(viewMode: .sourceAccurate)
+    let name = idiomUnqualified(collection.trimmedDescription)
+    let references = Lint.Syntax.collect(DeclReferenceExprSyntax.self, in: node.body, where: { $0.baseName.text == counter })
+    let subscripts = Lint.Syntax.collect(
+        SubscriptCallExprSyntax.self,
+        in: node.body,
+        where: { call in
+            idiomSubscripts(call, collection: name, counter: counter)
         }
-        override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-            if node.baseName.text == counter { references += 1 }
-            return .visitChildren
-        }
-        override func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
-            if idiomUnqualified(node.calledExpression.trimmedDescription) == collection, node.arguments.count == 1,
-                node.arguments.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == counter
-            {
-                subscripts += 1
-            }
-            return .visitChildren
-        }
-    }
-    let uses = Uses(collection: idiomUnqualified(collection.trimmedDescription), counter: counter)
-    uses.walk(node.body)
-    return uses.references == uses.subscripts
+    )
+    return references.count == subscripts.count
+}
+
+private func idiomSubscripts(_ node: SubscriptCallExprSyntax, collection: Swift::String, counter: Swift::String) -> Swift::Bool {
+    idiomUnqualified(node.calledExpression.trimmedDescription) == collection && node.arguments.count == 1
+        && node.arguments.first?.expression.as(DeclReferenceExprSyntax.self)?.baseName.text == counter
 }
 
 private func idiomUnqualified(_ text: Swift::String) -> Swift::String {
@@ -167,37 +145,4 @@ private func idiomCountedRangeCollection(_ expression: ExprSyntax) -> ExprSyntax
         let collection = count.base
     else { return nil }
     return collection
-}
-
-internal final class IdiomIterationIntentVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-        guard idiomCountedLoop(node) != nil else { return .visitChildren }
-        let location = converter.location(for: node.forKeyword.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "counter loop iteration",
-                message: idiomIterationIntentMessage
-            )
-        )
-        return .visitChildren
-    }
 }

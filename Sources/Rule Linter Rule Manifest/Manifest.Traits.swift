@@ -20,8 +20,7 @@ extension Manifest.Traits {
 extension Manifest.Traits {
     package func written(into source: Swift::String) -> (text: Swift::String, changes: [Change]) {
         let tree = Parser.parse(source: source)
-        let visitor = Manifest.Traits.Visitor(viewMode: .sourceAccurate)
-        visitor.walk(tree)
+        let visitor = Manifest.Traits.Visitor(tree: tree)
         var edits: [(start: Swift::Int, end: Swift::Int, text: Swift::String)] = []
         var changes: [Change] = []
         for declaration in visitor.declarations {

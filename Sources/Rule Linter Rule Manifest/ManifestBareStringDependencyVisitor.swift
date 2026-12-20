@@ -1,14 +1,15 @@
 internal import Byte
 internal import Lint
+internal import Linter_Rule_Scope
 internal import Package_Manager_Model
 internal import SwiftSyntax
 
-internal final class ManifestBareStringDependencyVisitor: SyntaxVisitor {
+internal final class ManifestBareStringDependencyVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-    var unhandledSourceShape: Swift::String?
+    private(set) var matches: [Diagnostic.Record] = []
+    private(set) var unhandledSourceShape: Swift::String?
 
     private var fileScopeBindings: [Swift::String: ExprSyntax] = [:]
     private var dependencyAccessorBodies: [Swift::String: ExprSyntax] = [:]
@@ -17,8 +18,10 @@ internal final class ManifestBareStringDependencyVisitor: SyntaxVisitor {
         self.source = source
         self.severity = severity
         self.converter = converter
-        super.init(viewMode: .sourceAccurate)
     }
+}
+
+extension ManifestBareStringDependencyVisitor {
 
     internal func collectFileScopeBindings(_ file: SourceFileSyntax) {
         dependencyAccessorBodies = manifestAccessorBodies(
@@ -110,20 +113,27 @@ internal final class ManifestBareStringDependencyVisitor: SyntaxVisitor {
         return nil
     }
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard
-            let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            manifestTargetFactories.contains(member.declName.baseName.text)
-        else {
-            return .visitChildren
+    internal func read(_ tree: some SyntaxProtocol) {
+        let targets = Lint.Syntax.collect(
+            FunctionCallExprSyntax.self,
+            in: tree,
+            where: { node in
+                guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else { return false }
+                return manifestTargetFactories.contains(member.declName.baseName.text)
+            }
+        )
+        for node in targets {
+            read(target: node)
         }
+    }
+
+    private func read(target node: FunctionCallExprSyntax) {
         for argument in node.arguments where argument.label?.text == "dependencies" {
             for element in resolvedElements(of: argument.expression) {
                 guard let position = flaggedPosition(of: element) else { continue }
                 emit(at: position)
             }
         }
-        return .visitChildren
     }
 
     private func emit(at position: AbsolutePosition) {

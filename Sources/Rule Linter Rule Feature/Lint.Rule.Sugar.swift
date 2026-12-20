@@ -210,9 +210,7 @@ extension Lint.Rule.Sugar {
     }
 
     static func members(in tree: SourceFileSyntax, index: Lint.Source.Index) -> [Member] {
-        let collector = Collector(viewMode: .sourceAccurate)
-        collector.walk(tree)
-        return collector.members.filter { Self.isLoadBearing($0, index: index) }
+        Self.collect(in: tree).filter { Self.isLoadBearing($0, index: index) }
     }
 
     static func isLoadBearing(_ member: Member, index: Lint.Source.Index) -> Swift::Bool {

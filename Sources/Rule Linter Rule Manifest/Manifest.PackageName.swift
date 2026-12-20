@@ -8,9 +8,7 @@ internal func manifestParentPackageName(_ filePath: Swift::String) -> Swift::Str
         Lint.Scope.File.isFile(parent),
         let text = Lint.Scope.File.text(at: parent)
     else { return nil }
-    let visitor = ManifestPackageNameVisitor(viewMode: .sourceAccurate)
-    visitor.walk(Parser.parse(source: text))
-    return visitor.name
+    return manifestPackageName(in: Parser.parse(source: text))
 }
 
 internal func manifestParentManifestPath(_ filePath: Swift::String) -> Swift::String? {
@@ -27,16 +25,18 @@ internal func manifestParentManifestPath(_ filePath: Swift::String) -> Swift::St
     return (rooted ? "/" : "") + (folder + ["Package.swift"]).joined(separator: "/")
 }
 
-internal final class ManifestPackageNameVisitor: SyntaxVisitor {
-    var name: Swift::String?
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard name == nil,
-            node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package",
-            let argument = node.arguments.first(where: { $0.label?.text == "name" }),
-            let literal = argument.expression.as(StringLiteralExprSyntax.self)
-        else { return .visitChildren }
-        name = manifestStringLiteralText(literal)
-        return .skipChildren
+internal func manifestPackageName(in tree: some SyntaxProtocol) -> Swift::String? {
+    Lint.Syntax.first(
+        FunctionCallExprSyntax.self,
+        in: tree,
+        where: { node in
+            node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package"
+                && node.arguments.first(where: { $0.label?.text == "name" })?.expression.as(StringLiteralExprSyntax.self)
+                    .flatMap(manifestStringLiteralText) != nil
+        }
+    )
+    .flatMap { node in
+        node.arguments.first(where: { $0.label?.text == "name" })?.expression.as(StringLiteralExprSyntax.self)
+            .flatMap(manifestStringLiteralText)
     }
 }

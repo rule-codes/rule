@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -45,8 +46,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.finish()
+            return visitor.matches(in: source.tree)
         }
     )
 }
@@ -60,10 +60,13 @@ private let cloneLessBoxMessage: Swift::String =
     + "Split per the [MEM-COPY-017] pinned pair: add the Copyable-element twin "
     + "(suppression-free parameters) that rebuilds through the strategy-carrying init."
 
-internal final class CloneLessBoxVisitor: SyntaxVisitor {
+internal struct CloneLessBoxVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
+}
+
+extension CloneLessBoxVisitor {
 
     private struct Candidate {
         let name: Swift::String
@@ -71,42 +74,32 @@ internal final class CloneLessBoxVisitor: SyntaxVisitor {
         let assignsBox: Swift::Bool
         let token: TokenSyntax
     }
-    private var candidates: [Candidate] = []
 
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(
-            name: node.name.text,
-            token: node.name,
-            genericParameters: node.genericParameterClause,
-            whereClause: node.genericWhereClause,
-            body: node.body
-        )
-        return .skipChildren
-    }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(
-            name: "init",
-            token: node.initKeyword,
-            genericParameters: node.genericParameterClause,
-            whereClause: node.genericWhereClause,
-            body: node.body
-        )
-        return .skipChildren
-    }
-
-    func finish() -> [Diagnostic.Record] {
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        var candidates: [Candidate] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let function = node.as(FunctionDeclSyntax.self) {
+                candidates += candidate(
+                    name: function.name.text,
+                    token: function.name,
+                    genericParameters: function.genericParameterClause,
+                    whereClause: function.genericWhereClause,
+                    body: function.body
+                )
+                return .skipChildren
+            }
+            if let initializer = node.as(InitializerDeclSyntax.self) {
+                candidates += candidate(
+                    name: "init",
+                    token: initializer.initKeyword,
+                    genericParameters: initializer.genericParameterClause,
+                    whereClause: initializer.genericWhereClause,
+                    body: initializer.body
+                )
+                return .skipChildren
+            }
+            return .visitChildren
+        }
         let twinNames = Swift::Set(candidates.filter { !$0.suppressed }.map(\.name))
         return
             candidates
@@ -129,22 +122,22 @@ internal final class CloneLessBoxVisitor: SyntaxVisitor {
             }
     }
 
-    private func record(
+    private func candidate(
         name: Swift::String,
         token: TokenSyntax,
         genericParameters: GenericParameterClauseSyntax?,
         whereClause: GenericWhereClauseSyntax?,
         body: CodeBlockSyntax?
-    ) {
-        guard let body else { return }
-        candidates.append(
+    ) -> [Candidate] {
+        guard let body else { return [] }
+        return [
             Candidate(
                 name: name,
                 suppressed: suppressesOwnParameter(genericParameters, whereClause),
                 assignsBox: assignsSharedBox(body),
                 token: token
             )
-        )
+        ]
     }
 
     private func suppressesOwnParameter(

@@ -114,14 +114,7 @@ extension Lint.Rule {
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
                 return []
             }
-            let visitor = IdiomExistentialParameterVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                index: source.index
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return idiomExistentialParameterRecords(source, severity)
         }
     )
 }

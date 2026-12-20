@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -59,70 +60,16 @@ extension Lint.Rule {
     )
 }
 
-internal final class ManifestDeclarativeVisitor: SyntaxVisitor {
+internal final class ManifestDeclarativeVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+    private(set) var matches: [Diagnostic.Record] = []
 
     init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
         self.source = source
         self.severity = severity
         self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    func scan(_ statements: CodeBlockItemListSyntax) {
-        for statement in statements {
-            let item = statement.item
-            if item.is(ImportDeclSyntax.self) { continue }
-            if let declaration = item.as(VariableDeclSyntax.self) {
-                guard declaration.bindingSpecifier.tokenKind == .keyword(.let) else {
-                    record(Syntax(declaration), "a `var`")
-                    continue
-                }
-                walk(declaration)
-                continue
-            }
-            if let conditional = item.as(IfConfigDeclSyntax.self) {
-                for clause in conditional.clauses {
-                    if case .statements(let nested) = clause.elements { scan(nested) }
-                }
-                continue
-            }
-            if let loop = item.as(ForStmtSyntax.self), manifestDeclarativeIsSettingsTail(loop) { continue }
-            if let expression = item.as(ExprSyntax.self), manifestDeclarativeIsPackageAppend(expression) {
-                walk(expression)
-                continue
-            }
-            record(Syntax(item), manifestDeclarativeKind(item))
-        }
-    }
-
-    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
-        record(Syntax(node), "a closure")
-        return .skipChildren
-    }
-
-    private func record(_ node: Syntax, _ construct: Swift::String) {
-        let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "declarative manifest",
-                message: "[declarative manifest]: \(construct) makes Package.swift a program, which neither SwiftPM's "
-                    + "declarative manifest parser nor rule.codes' manifest rules can read. Write the package out: "
-                    + "literal Package(...) arguments, `let` constants, package.<property>.append(...) or += at top "
-                    + "level, and #if; one .library per product instead of a map over names. The canonical settings "
-                    + "tail is the one sanctioned loop."
-            )
-        )
     }
 }
 
@@ -182,4 +129,63 @@ private func manifestDeclarativeKind(_ item: CodeBlockItemSyntax.Item) -> Swift:
     }
     if item.is(DeclSyntax.self) { return "a declaration other than `let`" }
     return "top-level control flow or a computed statement"
+}
+
+extension ManifestDeclarativeVisitor {
+
+    func scan(_ statements: CodeBlockItemListSyntax) {
+        for statement in statements {
+            let item = statement.item
+            if item.is(ImportDeclSyntax.self) { continue }
+            if let declaration = item.as(VariableDeclSyntax.self) {
+                guard declaration.bindingSpecifier.tokenKind == .keyword(.let) else {
+                    record(Syntax(declaration), "a `var`")
+                    continue
+                }
+                recordClosures(in: declaration)
+                continue
+            }
+            if let conditional = item.as(IfConfigDeclSyntax.self) {
+                for clause in conditional.clauses {
+                    if case .statements(let nested) = clause.elements { scan(nested) }
+                }
+                continue
+            }
+            if let loop = item.as(ForStmtSyntax.self), manifestDeclarativeIsSettingsTail(loop) { continue }
+            if let expression = item.as(ExprSyntax.self), manifestDeclarativeIsPackageAppend(expression) {
+                recordClosures(in: expression)
+                continue
+            }
+            record(Syntax(item), manifestDeclarativeKind(item))
+        }
+    }
+
+    private func recordClosures(in node: some SyntaxProtocol) {
+        Lint.Syntax.walk(in: node) { node in
+            guard node.is(ClosureExprSyntax.self) else { return .visitChildren }
+            record(node, "a closure")
+            return .skipChildren
+        }
+    }
+
+    private func record(_ node: Syntax, _ construct: Swift::String) {
+        let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
+        matches.append(
+            Diagnostic.Record(
+                location: Source.Location(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
+                severity: severity,
+                identifier: "declarative manifest",
+                message: "[declarative manifest]: \(construct) makes Package.swift a program, which neither SwiftPM's "
+                    + "declarative manifest parser nor rule.codes' manifest rules can read. Write the package out: "
+                    + "literal Package(...) arguments, `let` constants, package.<property>.append(...) or += at top "
+                    + "level, and #if; one .library per product instead of a map over names. The canonical settings "
+                    + "tail is the one sanctioned loop."
+            )
+        )
+    }
 }

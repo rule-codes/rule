@@ -1,32 +1,39 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ManifestTestTargetNamingVisitor: SyntaxVisitor {
+internal struct ManifestTestTargetNamingVisitor {
     struct Declared {
         let name: Swift::String
         let position: AbsolutePosition
     }
 
-    var targets: [Declared] = []
-    var testTargets: [Declared] = []
-    var unnamed = false
+    private(set) var targets: [Declared] = []
+    private(set) var testTargets: [Declared] = []
+    private(set) var unnamed = false
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    init(tree: some SyntaxProtocol) {
+        for node in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree) {
+            read(node)
+        }
+    }
+
+    private mutating func read(_ node: FunctionCallExprSyntax) {
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else {
-            return .visitChildren
+            return
         }
         let factory = member.declName.baseName.text
         let isTest = factory == "testTarget"
         guard isTest || manifestSubjectTargetFactories.contains(factory),
             let argument = node.arguments.first(where: { $0.label?.text == "name" })
         else {
-            return .visitChildren
+            return
         }
         guard let literal = argument.expression.as(StringLiteralExprSyntax.self),
             let name = manifestStringLiteralText(literal)
         else {
             unnamed = unnamed || isTest
-            return .visitChildren
+            return
         }
         let declared = Declared(name: name, position: node.positionAfterSkippingLeadingTrivia)
         if isTest {
@@ -34,6 +41,5 @@ internal final class ManifestTestTargetNamingVisitor: SyntaxVisitor {
         } else {
             targets.append(declared)
         }
-        return .visitChildren
     }
 }

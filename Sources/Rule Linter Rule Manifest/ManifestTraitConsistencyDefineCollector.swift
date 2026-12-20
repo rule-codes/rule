@@ -1,22 +1,22 @@
 import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ManifestTraitConsistencyDefineCollector: SyntaxVisitor {
+internal func manifestTraitConsistencyDefines(in node: some SyntaxProtocol) -> [Swift::String: Swift::Set<Swift::String>] {
     var defines: [Swift::String: Swift::Set<Swift::String>] = [:]
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "define",
-            let name = node.arguments.first?.expression.as(StringLiteralExprSyntax.self).flatMap(manifestStringLiteralText),
-            let condition = node.arguments.dropFirst().first(where: {
+    for call in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: node) {
+        guard call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "define",
+            let name = call.arguments.first?.expression.as(StringLiteralExprSyntax.self).flatMap(manifestStringLiteralText),
+            let condition = call.arguments.dropFirst().first(where: {
                 $0.label == nil || $0.label?.text == "condition" || $0.label?.text == "to"
             })?.expression.as(FunctionCallExprSyntax.self)
-                ?? node.arguments.last?.expression.as(FunctionCallExprSyntax.self),
+                ?? call.arguments.last?.expression.as(FunctionCallExprSyntax.self),
             let traits = condition.arguments.first(where: { $0.label?.text == "traits" })?.expression.as(ArrayExprSyntax.self)
-        else { return .visitChildren }
+        else { continue }
         let names = traits.elements.compactMap {
             $0.expression.as(StringLiteralExprSyntax.self).flatMap(manifestStringLiteralText)
         }
         defines[name, default: []].formUnion(names)
-        return .visitChildren
     }
+    return defines
 }

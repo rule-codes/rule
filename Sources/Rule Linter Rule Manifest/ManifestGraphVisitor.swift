@@ -1,4 +1,5 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 private let manifestGraphTargetFactories: [Swift::String: Manifest.Graph.Kind] = [
@@ -11,19 +12,14 @@ private let manifestGraphTargetFactories: [Swift::String: Manifest.Graph.Kind] =
     "plugin": .other,
 ]
 
-internal final class ManifestGraphVisitor: SyntaxVisitor {
-    var graph = Manifest.Graph()
-    var unhandledSourceShape: Swift::String?
+internal final class ManifestGraphVisitor {
+    private(set) var graph = Manifest.Graph()
+    private(set) var unhandledSourceShape: Swift::String?
     private var stringStaticAccessorBodies: [Swift::String: ExprSyntax] = [:]
     private var stringInstanceAccessorBodies: [Swift::String: ExprSyntax] = [:]
     private var dependencyAccessorBodies: [Swift::String: ExprSyntax] = [:]
 
-    override init(viewMode: SyntaxTreeViewMode) {
-        super.init(viewMode: viewMode)
-    }
-
-    convenience init(accessorsOf file: SourceFileSyntax) {
-        self.init(viewMode: .sourceAccurate)
+    init(accessorsOf file: SourceFileSyntax) {
         let stringTypes: Swift::Set<Swift::String> = ["String", "Swift.String"]
         stringStaticAccessorBodies = manifestAccessorBodies(in: file, extendedTypes: stringTypes, static: true)
         stringInstanceAccessorBodies = manifestAccessorBodies(in: file, extendedTypes: stringTypes, static: false)
@@ -32,51 +28,6 @@ internal final class ManifestGraphVisitor: SyntaxVisitor {
             extendedTypes: ["Target.Dependency", "PackageDescription.Target.Dependency"],
             static: true
         )
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package" {
-            if let nameArgument = node.arguments.first(where: { $0.label?.text == "name" }) {
-                graph.name = resolved(nameArgument.expression)
-                graph.position = nameArgument.expression.positionAfterSkippingLeadingTrivia
-            }
-            if let traits = node.arguments.first(where: { $0.label?.text == "traits" })?.expression.as(ArrayExprSyntax.self) {
-                graph.traits = traits.elements.compactMap { trait($0.expression) }
-                for element in traits.elements {
-                    guard let call = element.expression.as(FunctionCallExprSyntax.self),
-                        let callee = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text,
-                        let enabled = call.arguments.first(where: { $0.label?.text == "enabledTraits" })?
-                            .expression.as(ArrayExprSyntax.self)
-                    else { continue }
-                    let names = enabled.elements.compactMap { quietlyResolved($0.expression) }
-                    if callee == "default" {
-                        graph.defaults = names
-                    } else if let name = trait(element.expression) {
-                        graph.enabled[name] = names
-                    }
-                }
-            }
-        }
-        if let member = node.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil {
-            if member.declName.baseName.text == "package" { recordDependency(node) }
-            if member.declName.baseName.text == "plugin",
-                let package = node.arguments.first(where: { $0.label?.text == "package" }).flatMap({ quietlyResolved($0.expression) })
-            {
-                graph.pluginPackages.insert(package.lowercased())
-            }
-        }
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            !isNestedInsideDependenciesArgument(Syntax(node))
-        else { return .visitChildren }
-        let calleeName = member.declName.baseName.text
-        if calleeName == "library" {
-            recordProduct(node)
-        } else if calleeName == "executable" {
-            recordProduct(node, executable: true)
-        } else if let kind = manifestGraphTargetFactories[calleeName] {
-            recordTarget(node, kind: kind)
-        }
-        return .visitChildren
     }
 
 }
@@ -273,5 +224,58 @@ extension ManifestGraphVisitor {
             let traits = call.arguments.first(where: { $0.label?.text == "traits" })?.expression.as(ArrayExprSyntax.self)
         else { return [] }
         return traits.elements.compactMap { quietlyResolved($0.expression) }
+    }
+}
+
+extension ManifestGraphVisitor {
+
+    func read(_ tree: some SyntaxProtocol) {
+        for node in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree) {
+            read(node)
+        }
+    }
+
+    private func read(_ node: FunctionCallExprSyntax) {
+        if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package" {
+            if let nameArgument = node.arguments.first(where: { $0.label?.text == "name" }) {
+                graph.name = resolved(nameArgument.expression)
+                graph.position = nameArgument.expression.positionAfterSkippingLeadingTrivia
+            }
+            if let traits = node.arguments.first(where: { $0.label?.text == "traits" })?.expression.as(ArrayExprSyntax.self) {
+                graph.traits = traits.elements.compactMap { trait($0.expression) }
+                for element in traits.elements {
+                    guard let call = element.expression.as(FunctionCallExprSyntax.self),
+                        let callee = call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text,
+                        let enabled = call.arguments.first(where: { $0.label?.text == "enabledTraits" })?
+                            .expression.as(ArrayExprSyntax.self)
+                    else { continue }
+                    let names = enabled.elements.compactMap { quietlyResolved($0.expression) }
+                    if callee == "default" {
+                        graph.defaults = names
+                    } else if let name = trait(element.expression) {
+                        graph.enabled[name] = names
+                    }
+                }
+            }
+        }
+        if let member = node.calledExpression.as(MemberAccessExprSyntax.self), member.base == nil {
+            if member.declName.baseName.text == "package" { recordDependency(node) }
+            if member.declName.baseName.text == "plugin",
+                let package = node.arguments.first(where: { $0.label?.text == "package" }).flatMap({ quietlyResolved($0.expression) })
+            {
+                graph.pluginPackages.insert(package.lowercased())
+            }
+        }
+        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+            !isNestedInsideDependenciesArgument(Syntax(node))
+        else { return }
+        let calleeName = member.declName.baseName.text
+        if calleeName == "library" {
+            recordProduct(node)
+        } else if calleeName == "executable" {
+            recordProduct(node, executable: true)
+        } else if let kind = manifestGraphTargetFactories[calleeName] {
+            recordTarget(node, kind: kind)
+        }
     }
 }

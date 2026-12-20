@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -94,7 +95,7 @@ extension Lint.Rule {
                 converter: source.converter
             )
             visitor.collectManifestAccessors(source.tree)
-            visitor.walk(source.tree)
+            visitor.read(source.tree)
             let findings = visitor.resolvedMatches()
             let coverage: Lint.Rule.Coverage =
                 visitor.unhandledSourceShape.map {
@@ -124,22 +125,17 @@ private let manifestFoundationIntegrationTargetFactories: Swift::Set<Swift::Stri
 
 private let manifestFoundationIntegrationSuffix = " Foundation Integration"
 
-internal final class ManifestFoundationIntegrationLeafnessVisitor: SyntaxVisitor {
+internal final class ManifestFoundationIntegrationLeafnessVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
     private var matches: [Diagnostic.Record] = []
-
-    private struct FoundationIntegrationTarget {
-        let name: Swift::String
-        let position: AbsolutePosition
-    }
     private var foundationIntegrationTargets: [FoundationIntegrationTarget] = []
 
     private var dependencyEdgesByDepender: [Swift::String: Swift::Set<Swift::String>] = [:]
 
     private var leafProductTargetLists: [[Swift::String]] = []
-    var unhandledSourceShape: Swift::String?
+    private(set) var unhandledSourceShape: Swift::String?
     private var stringStaticAccessorBodies: [Swift::String: ExprSyntax] = [:]
     private var stringInstanceAccessorBodies: [Swift::String: ExprSyntax] = [:]
     private var dependencyAccessorBodies: [Swift::String: ExprSyntax] = [:]
@@ -148,7 +144,80 @@ internal final class ManifestFoundationIntegrationLeafnessVisitor: SyntaxVisitor
         self.source = source
         self.severity = severity
         self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+    }
+}
+
+private func manifestFoundationIntegrationDependency(
+    _ expression: ExprSyntax,
+    dependencyAccessorBodies: [Swift::String: ExprSyntax],
+    stringStaticAccessors: [Swift::String: ExprSyntax],
+    stringInstanceAccessors: [Swift::String: ExprSyntax],
+    visited: Swift::Set<Swift::String> = [],
+    unhandledSourceShape: inout Swift::String?
+) -> (handled: Swift::Bool, localTarget: Swift::String?) {
+    if let literal = expression.as(StringLiteralExprSyntax.self) {
+        guard let text = manifestStringLiteralText(literal) else {
+            unhandledSourceShape =
+                unhandledSourceShape ?? "interpolated target dependency '\(expression.trimmedDescription)'"
+            return (false, nil)
+        }
+        return (true, text)
+    }
+
+    if let call = expression.as(FunctionCallExprSyntax.self),
+        let member = call.calledExpression.as(MemberAccessExprSyntax.self)
+    {
+        switch member.declName.baseName.text {
+        case "target", "byName":
+            guard
+                let nameArgument = call.arguments.first(where: {
+                    $0.label?.text == "name" || $0.label == nil
+                }),
+                let name = manifestResolvedString(
+                    nameArgument.expression,
+                    staticAccessors: stringStaticAccessors,
+                    instanceAccessors: stringInstanceAccessors,
+                    unhandledSourceShape: &unhandledSourceShape
+                )
+            else { return (false, nil) }
+            return (true, name)
+
+        case "product", "plugin":
+            return (true, nil)
+
+        default:
+            break
+        }
+    }
+
+    if let member = expression.as(MemberAccessExprSyntax.self), member.base == nil {
+        let name = member.declName.baseName.text
+        guard !visited.contains(name), let body = dependencyAccessorBodies[name] else {
+            unhandledSourceShape =
+                unhandledSourceShape ?? "unresolved target dependency accessor '\(name)'"
+            return (false, nil)
+        }
+        return manifestFoundationIntegrationDependency(
+            body,
+            dependencyAccessorBodies: dependencyAccessorBodies,
+            stringStaticAccessors: stringStaticAccessors,
+            stringInstanceAccessors: stringInstanceAccessors,
+            visited: visited.union([name]),
+            unhandledSourceShape: &unhandledSourceShape
+        )
+    }
+
+    unhandledSourceShape =
+        unhandledSourceShape
+        ?? "unhandled target dependency '\(expression.trimmedDescription)'"
+    return (false, nil)
+}
+
+extension ManifestFoundationIntegrationLeafnessVisitor {
+
+    private struct FoundationIntegrationTarget {
+        let name: Swift::String
+        let position: AbsolutePosition
     }
 
     internal func collectManifestAccessors(_ file: SourceFileSyntax) {
@@ -170,9 +239,15 @@ internal final class ManifestFoundationIntegrationLeafnessVisitor: SyntaxVisitor
         )
     }
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    internal func read(_ tree: some SyntaxProtocol) {
+        for node in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree) {
+            read(node)
+        }
+    }
+
+    private func read(_ node: FunctionCallExprSyntax) {
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self) else {
-            return .visitChildren
+            return
         }
         let calleeName = member.declName.baseName.text
         if calleeName == "library" || calleeName == "executable" {
@@ -182,7 +257,6 @@ internal final class ManifestFoundationIntegrationLeafnessVisitor: SyntaxVisitor
         {
             recordTargetDecl(node)
         }
-        return .visitChildren
     }
 
     private func isNestedInsideDependenciesArgument(_ node: Syntax) -> Swift::Bool {
@@ -295,70 +369,4 @@ internal final class ManifestFoundationIntegrationLeafnessVisitor: SyntaxVisitor
         }
         return matches
     }
-}
-
-private func manifestFoundationIntegrationDependency(
-    _ expression: ExprSyntax,
-    dependencyAccessorBodies: [Swift::String: ExprSyntax],
-    stringStaticAccessors: [Swift::String: ExprSyntax],
-    stringInstanceAccessors: [Swift::String: ExprSyntax],
-    visited: Swift::Set<Swift::String> = [],
-    unhandledSourceShape: inout Swift::String?
-) -> (handled: Swift::Bool, localTarget: Swift::String?) {
-    if let literal = expression.as(StringLiteralExprSyntax.self) {
-        guard let text = manifestStringLiteralText(literal) else {
-            unhandledSourceShape =
-                unhandledSourceShape ?? "interpolated target dependency '\(expression.trimmedDescription)'"
-            return (false, nil)
-        }
-        return (true, text)
-    }
-
-    if let call = expression.as(FunctionCallExprSyntax.self),
-        let member = call.calledExpression.as(MemberAccessExprSyntax.self)
-    {
-        switch member.declName.baseName.text {
-        case "target", "byName":
-            guard
-                let nameArgument = call.arguments.first(where: {
-                    $0.label?.text == "name" || $0.label == nil
-                }),
-                let name = manifestResolvedString(
-                    nameArgument.expression,
-                    staticAccessors: stringStaticAccessors,
-                    instanceAccessors: stringInstanceAccessors,
-                    unhandledSourceShape: &unhandledSourceShape
-                )
-            else { return (false, nil) }
-            return (true, name)
-
-        case "product", "plugin":
-            return (true, nil)
-
-        default:
-            break
-        }
-    }
-
-    if let member = expression.as(MemberAccessExprSyntax.self), member.base == nil {
-        let name = member.declName.baseName.text
-        guard !visited.contains(name), let body = dependencyAccessorBodies[name] else {
-            unhandledSourceShape =
-                unhandledSourceShape ?? "unresolved target dependency accessor '\(name)'"
-            return (false, nil)
-        }
-        return manifestFoundationIntegrationDependency(
-            body,
-            dependencyAccessorBodies: dependencyAccessorBodies,
-            stringStaticAccessors: stringStaticAccessors,
-            stringInstanceAccessors: stringInstanceAccessors,
-            visited: visited.union([name]),
-            unhandledSourceShape: &unhandledSourceShape
-        )
-    }
-
-    unhandledSourceShape =
-        unhandledSourceShape
-        ?? "unhandled target dependency '\(expression.trimmedDescription)'"
-    return (false, nil)
 }

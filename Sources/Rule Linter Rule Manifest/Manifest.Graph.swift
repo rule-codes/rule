@@ -23,7 +23,7 @@ extension Manifest {
 extension Manifest.Graph {
     package init(tree: SourceFileSyntax) {
         let visitor = ManifestGraphVisitor(accessorsOf: tree)
-        visitor.walk(tree)
+        visitor.read(tree)
         self = visitor.graph
         self.unhandledSourceShape = visitor.unhandledSourceShape
         let names = Swift::Set(targets.map(\.name))

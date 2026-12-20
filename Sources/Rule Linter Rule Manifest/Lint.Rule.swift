@@ -806,8 +806,7 @@ internal func packageTargetImportEdgeFindings(
         return packageTargetImportEdgeIndexFindings(source: source, severity: severity)
     }
 
-    let visitor = PackageTargetImportEdgeManifestVisitor()
-    visitor.walk(source.tree)
+    let visitor = PackageTargetImportEdgeManifestVisitor(tree: source.tree)
     let manifest = visitor.manifest
 
     let reading = packageTargetImportEdgeDependencyManifests(root: root, manifest: manifest)
@@ -819,8 +818,7 @@ internal func packageTargetImportEdgeFindings(
     for manifestPath in dependencyManifestPaths {
         guard let text = Lint.Scope.File.text(at: manifestPath) else { continue }
         let tree = Parser.parse(source: text)
-        let dependencyVisitor = PackageTargetImportEdgeManifestVisitor()
-        dependencyVisitor.walk(tree)
+        let dependencyVisitor = PackageTargetImportEdgeManifestVisitor(tree: tree)
         for (product, members) in dependencyVisitor.manifest.products {
             dependencyProducts[product, default: []].formUnion(members)
         }
@@ -876,8 +874,7 @@ internal func packageTargetImportEdgeFindings(
             guard let text = Lint.Scope.File.text(at: swiftFile) else { continue }
             let tree = Parser.parse(source: text)
             let converter = SourceLocationConverter(fileName: swiftFile, tree: tree)
-            let importVisitor = PackageTargetImportEdgeImportVisitor(converter: converter)
-            importVisitor.walk(tree)
+            let importVisitor = PackageTargetImportEdgeImportVisitor(tree: tree, converter: converter)
             let inside: File.Path?
             do throws(File.Path.Error) {
                 inside = try File.Path(swiftFile).relative(to: try File.Path(root))
@@ -1801,8 +1798,7 @@ internal func packageTargetImportEdgeIndexFindings(
     source: borrowing Lint.Source.Parsed,
     severity: Diagnostic.Severity
 ) -> [Diagnostic.Record] {
-    let visitor = PackageTargetImportEdgeManifestVisitor()
-    visitor.walk(source.tree)
+    let visitor = PackageTargetImportEdgeManifestVisitor(tree: source.tree)
     let manifest = visitor.manifest
     guard manifest.pathDependencies.isEmpty, manifest.urlDependencies.isEmpty else { return [] }
     var records: [Diagnostic.Record] = []

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
 
@@ -33,13 +34,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = IdiomSequenceForEachVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            idiomSequenceForEachRecords(source, severity)
         },
         repair: { source in
             guard let rewritten = Idiom.ForEach.rewritten(source.tree.description) else { return .unchanged }
@@ -220,10 +215,10 @@ extension Idiom.ForEach {
         }) {
             return nil
         }
-        if expression.is(TryExprSyntax.self), Calls(viewMode: .sourceAccurate).found(in: Syntax(base)) {
+        if expression.is(TryExprSyntax.self), Self.calls(in: Syntax(base)) {
             return nil
         }
-        guard !Chains(viewMode: .sourceAccurate).found(in: Syntax(base)) else { return nil }
+        guard !Lint.Syntax.contains(OptionalChainingExprSyntax.self, in: base) else { return nil }
         guard idiomStandardSequence(base), literals || !idiomLiteralElements(base) else { return nil }
 
         let statements = closure.statements
@@ -248,14 +243,13 @@ extension Idiom.ForEach {
             }
             guard !names.isEmpty else { return nil }
             pattern = names.count == 1 ? names[0] : "(" + names.joined(separator: ", ") + ")"
-            guard !Anonymous(viewMode: .sourceAccurate).found(in: Syntax(statements), names: ["$0", "$1"]) else {
+            guard !Self.anonymous(in: Syntax(statements), names: ["$0", "$1"]) else {
                 return nil
             }
         } else {
-            let anonymous = Anonymous(viewMode: .sourceAccurate)
-            guard !anonymous.found(in: Syntax(statements), names: ["$1", "$2"]) else { return nil }
-            if anonymous.found(in: Syntax(statements), names: ["$0"]) {
-                let used = Identifiers(viewMode: .sourceAccurate).all(in: Syntax(statements))
+            guard !Self.anonymous(in: Syntax(statements), names: ["$1", "$2"]) else { return nil }
+            if Self.anonymous(in: Syntax(statements), names: ["$0"]) {
+                let used = Self.identifiers(in: Syntax(statements))
                 guard let name = ["element", "item", "value"].first(where: { !used.contains($0) }) else { return nil }
                 pattern = name
                 body = Renamer(name: name).rewrite(Syntax(statements)).as(CodeBlockItemListSyntax.self) ?? statements
@@ -263,9 +257,7 @@ extension Idiom.ForEach {
                 pattern = "_"
             }
         }
-        let returns = Returns(viewMode: .sourceAccurate)
-        returns.walk(Syntax(body))
-        guard returns.refused == false else { return nil }
+        guard !Self.refusesReturns(in: Syntax(body)) else { return nil }
         body = Continuer().rewrite(Syntax(body)).as(CodeBlockItemListSyntax.self) ?? body
 
         var unwrapped = base
@@ -290,60 +282,31 @@ extension Idiom.ForEach {
 }
 
 extension Idiom.ForEach {
-    private final class Calls: SyntaxVisitor {
-        var seen = false
-        func found(in node: Syntax) -> Swift::Bool {
-            walk(node)
-            return seen
-        }
-        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-            seen = true
-            return .skipChildren
-        }
-        override func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
-            seen = true
-            return .skipChildren
-        }
+    private static func calls(in node: Syntax) -> Swift::Bool {
+        Lint.Syntax.contains(
+            ExprSyntax.self,
+            in: node,
+            where: { candidate in
+                candidate.is(FunctionCallExprSyntax.self) || candidate.is(SubscriptCallExprSyntax.self)
+            }
+        )
     }
 
-    private final class Chains: SyntaxVisitor {
-        var seen = false
-        func found(in node: Syntax) -> Swift::Bool {
-            walk(node)
-            return seen
-        }
-        override func visit(_ node: OptionalChainingExprSyntax) -> SyntaxVisitorContinueKind {
-            seen = true
-            return .skipChildren
-        }
+    private static func anonymous(in node: Syntax, names: Swift::Set<Swift::String>) -> Swift::Bool {
+        Lint.Syntax.contains(
+            DeclReferenceExprSyntax.self,
+            in: node,
+            skipping: { $0.is(ClosureExprSyntax.self) },
+            where: { names.contains($0.baseName.text) }
+        )
     }
 
-    private final class Anonymous: SyntaxVisitor {
+    private static func identifiers(in node: Syntax) -> Swift::Set<Swift::String> {
         var names: Swift::Set<Swift::String> = []
-        var seen = false
-        func found(in node: Syntax, names: Swift::Set<Swift::String>) -> Swift::Bool {
-            self.names = names
-            seen = false
-            walk(node)
-            return seen
-        }
-        override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-        override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-            if names.contains(node.baseName.text) { seen = true }
-            return .skipChildren
-        }
-    }
-
-    private final class Identifiers: SyntaxVisitor {
-        var names: Swift::Set<Swift::String> = []
-        func all(in node: Syntax) -> Swift::Set<Swift::String> {
-            walk(node)
-            return names
-        }
-        override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
+        for token in node.tokens(viewMode: .sourceAccurate) {
             if case .identifier(let text) = token.tokenKind { names.insert(text) }
-            return .visitChildren
         }
+        return names
     }
 
     private final class Renamer: SyntaxRewriter {
@@ -359,30 +322,19 @@ extension Idiom.ForEach {
         }
     }
 
-    private final class Returns: SyntaxVisitor {
-        var refused = false
-        var loops = 0
-        override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-        override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-        override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-            loops += 1
-            return .visitChildren
-        }
-        override func visitPost(_ node: ForStmtSyntax) { loops -= 1 }
-        override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind {
-            loops += 1
-            return .visitChildren
-        }
-        override func visitPost(_ node: WhileStmtSyntax) { loops -= 1 }
-        override func visit(_ node: RepeatStmtSyntax) -> SyntaxVisitorContinueKind {
-            loops += 1
-            return .visitChildren
-        }
-        override func visitPost(_ node: RepeatStmtSyntax) { loops -= 1 }
-        override func visit(_ node: ReturnStmtSyntax) -> SyntaxVisitorContinueKind {
-            if node.expression != nil || loops > 0 { refused = true }
-            return .skipChildren
+    private static func refusesReturns(in body: Syntax) -> Swift::Bool {
+        let returns = Lint.Syntax.collect(
+            ReturnStmtSyntax.self,
+            in: body,
+            skipping: { node in
+                node.is(ClosureExprSyntax.self) || node.is(FunctionDeclSyntax.self) || node.is(AccessorBlockSyntax.self)
+            }
+        )
+        return returns.contains { node in
+            node.expression != nil
+                || sequence(first: Syntax(node), next: \.parent).prefix { $0 != body }.contains { ancestor in
+                    ancestor.is(ForStmtSyntax.self) || ancestor.is(WhileStmtSyntax.self) || ancestor.is(RepeatStmtSyntax.self)
+                }
         }
     }
 

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -44,14 +45,16 @@ extension Lint.Rule {
                 if source.file.name.path.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
                     return []
                 }
-                let visitor = ResultBuilderForLoopVisitor(
-                    source: source.file,
-                    severity: severity,
-                    allowlist: allowlist,
-                    converter: source.converter
-                )
-                visitor.walk(source.tree)
-                return visitor.matches
+                return Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree).flatMap { node in
+                    resultBuilderForLoopBraces(in: node, allowlist: allowlist).map { position in
+                        source.record(
+                            at: position,
+                            severity: severity,
+                            identifier: "for loop in result builder",
+                            message: `result builder for loop message`
+                        )
+                    }
+                }
             }
         )
     }
@@ -96,75 +99,35 @@ internal let `result builder for loop message`: Swift::String =
     + "`// swift-linter:disable:next for loop in result builder` with a "
     + "`// REASON: <citation>` continuation."
 
-internal final class ResultBuilderForLoopVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let allowlist: Set<Swift::String>
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        allowlist: Set<Swift::String>,
-        converter: SourceLocationConverter
-    ) {
-        self.source = source
-        self.severity = severity
-        self.allowlist = allowlist
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+internal func resultBuilderForLoopBraces(
+    in node: FunctionCallExprSyntax,
+    allowlist: Set<Swift::String>
+) -> [AbsolutePosition] {
+    guard let identifier = ResultBuilderForLoop.callee(of: node.calledExpression), allowlist.contains(identifier) else {
+        return []
     }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let identifier = Self.callee(of: node.calledExpression) else {
-            return .visitChildren
-        }
-        guard allowlist.contains(identifier) else {
-            return .visitChildren
-        }
-
-        if let trailing = node.trailingClosure,
-            Self.hasForLoop(in: trailing.statements)
+    var positions: [AbsolutePosition] = []
+    if let trailing = node.trailingClosure, ResultBuilderForLoop.hasForLoop(in: trailing.statements) {
+        positions.append(trailing.leftBrace.positionAfterSkippingLeadingTrivia)
+    }
+    for argument in node.arguments {
+        if let closure = argument.expression.as(ClosureExprSyntax.self),
+            ResultBuilderForLoop.hasForLoop(in: closure.statements)
         {
-            emit(at: trailing.leftBrace.positionAfterSkippingLeadingTrivia)
+            positions.append(closure.leftBrace.positionAfterSkippingLeadingTrivia)
         }
-
-        for argument in node.arguments {
-            if let closure = argument.expression.as(ClosureExprSyntax.self),
-                Self.hasForLoop(in: closure.statements)
-            {
-                emit(at: closure.leftBrace.positionAfterSkippingLeadingTrivia)
-            }
-        }
-        return .visitChildren
     }
+    return positions
+}
 
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "for loop in result builder",
-                message: `result builder for loop message`
-            )
-        )
-    }
+internal enum ResultBuilderForLoop {
+}
 
-    @usableFromInline
+extension ResultBuilderForLoop {
     static func hasForLoop(in statements: CodeBlockItemListSyntax) -> Bool {
-        let detector = ResultBuilderForLoopForInDetector()
-        detector.walk(statements)
-        return detector.found
+        Lint.Syntax.contains(ForStmtSyntax.self, in: statements, skipping: { $0.is(ClosureExprSyntax.self) })
     }
 
-    @usableFromInline
     static func callee(of expression: ExprSyntax) -> Swift::String? {
         if let memberAccess = expression.as(MemberAccessExprSyntax.self) {
             guard let base = memberAccess.base else {

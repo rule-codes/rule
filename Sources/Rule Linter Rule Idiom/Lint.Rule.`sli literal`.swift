@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,13 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = IdiomSliLiteralVisitor(
-                source: source.file,
+            source.records(
+                for: FunctionCallExprSyntax.self,
+                where: idiomSliLiteral,
                 severity: severity,
-                converter: source.converter
+                identifier: "sli literal",
+                message: idiomSliLiteralMessage
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -74,46 +75,16 @@ internal func idiomSliSingleUnlabeledArgument(_ call: FunctionCallExprSyntax) ->
     return only.expression
 }
 
-internal final class IdiomSliLiteralVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let outerName = idiomSliOuterCalleeName(node),
-            outerName == "Index" || outerName == "Tagged",
-            let ordinalArgument = idiomSliSingleUnlabeledArgument(node),
-            let ordinalCall = ordinalArgument.as(FunctionCallExprSyntax.self),
-            idiomSliBareCalleeName(ordinalCall) == "Ordinal",
-            let uintArgument = idiomSliSingleUnlabeledArgument(ordinalCall),
-            let uintCall = uintArgument.as(FunctionCallExprSyntax.self),
-            idiomSliBareCalleeName(uintCall) == "UInt",
-            let innerArgument = idiomSliSingleUnlabeledArgument(uintCall),
-            innerArgument.is(IntegerLiteralExprSyntax.self)
-        else { return .visitChildren }
-
-        let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "sli literal",
-                message: idiomSliLiteralMessage
-            )
-        )
-        return .visitChildren
-    }
+private func idiomSliLiteral(_ node: FunctionCallExprSyntax) -> Swift::Bool {
+    guard let outerName = idiomSliOuterCalleeName(node),
+        outerName == "Index" || outerName == "Tagged",
+        let ordinalArgument = idiomSliSingleUnlabeledArgument(node),
+        let ordinalCall = ordinalArgument.as(FunctionCallExprSyntax.self),
+        idiomSliBareCalleeName(ordinalCall) == "Ordinal",
+        let uintArgument = idiomSliSingleUnlabeledArgument(ordinalCall),
+        let uintCall = uintArgument.as(FunctionCallExprSyntax.self),
+        idiomSliBareCalleeName(uintCall) == "UInt",
+        let innerArgument = idiomSliSingleUnlabeledArgument(uintCall)
+    else { return false }
+    return innerArgument.is(IntegerLiteralExprSyntax.self)
 }

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,16 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = IdiomIntermediateBindingThenReturnVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            Lint.Syntax.collect(CodeBlockItemListSyntax.self, in: source.tree).flatMap { node in
+                idiomIntermediateBindings(in: node).map { varDecl in
+                    source.record(
+                        at: varDecl.bindingSpecifier,
+                        severity: severity,
+                        identifier: "intermediate binding then return",
+                        message: idiomIntermediateBindingThenReturnMessage
+                    )
+                }
+            }
         }
     )
 }
@@ -47,53 +51,25 @@ internal let idiomIntermediateBindingThenReturnMessage: Swift::String =
     + "(An explicitly-typed binding, `let <name>: T = <expr>`, is exempt "
     + "— the annotation itself is a domain/intent signal.)"
 
-internal final class IdiomIntermediateBindingThenReturnVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+private func idiomIntermediateBindings(in node: CodeBlockItemListSyntax) -> [VariableDeclSyntax] {
+    let items = Array(node)
+    var found: [VariableDeclSyntax] = []
+    for i in items.indices.dropLast() {
+        let first = items[i]
+        let second = items[items.index(after: i)]
+        guard let varDecl = first.item.as(VariableDeclSyntax.self) else { continue }
+        guard case .keyword(.let) = varDecl.bindingSpecifier.tokenKind else { continue }
+        guard varDecl.bindings.count == 1,
+            let binding = varDecl.bindings.first,
+            let pattern = binding.pattern.as(IdentifierPatternSyntax.self),
+            binding.typeAnnotation == nil,
+            binding.initializer != nil
+        else { continue }
+        guard let returnStmt = second.item.as(ReturnStmtSyntax.self) else { continue }
+        guard let expression = returnStmt.expression else { continue }
+        guard let reference = expression.as(DeclReferenceExprSyntax.self) else { continue }
+        guard reference.baseName.text == pattern.identifier.text else { continue }
+        found.append(varDecl)
     }
-
-    override func visit(_ node: CodeBlockItemListSyntax) -> SyntaxVisitorContinueKind {
-        let items = Array(node)
-        for i in items.indices.dropLast() {
-            let first = items[i]
-            let second = items[items.index(after: i)]
-            guard let varDecl = first.item.as(VariableDeclSyntax.self) else { continue }
-            guard case .keyword(.let) = varDecl.bindingSpecifier.tokenKind else { continue }
-            guard varDecl.bindings.count == 1,
-                let binding = varDecl.bindings.first,
-                let pattern = binding.pattern.as(IdentifierPatternSyntax.self),
-                binding.typeAnnotation == nil,
-                binding.initializer != nil
-            else { continue }
-            guard let returnStmt = second.item.as(ReturnStmtSyntax.self) else { continue }
-            guard let expression = returnStmt.expression else { continue }
-            guard let reference = expression.as(DeclReferenceExprSyntax.self) else { continue }
-            guard reference.baseName.text == pattern.identifier.text else { continue }
-            let location = converter.location(
-                for: varDecl.bindingSpecifier.positionAfterSkippingLeadingTrivia
-            )
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "intermediate binding then return",
-                    message: idiomIntermediateBindingThenReturnMessage
-                )
-            )
-        }
-        return .visitChildren
-    }
+    return found
 }
