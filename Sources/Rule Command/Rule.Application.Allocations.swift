@@ -294,13 +294,6 @@ extension Rule.Application.Allocations {
             }
             return 0
         }
-        if let checkout = source.checkout {
-            let remote = try await Rule.Application.Sweep.Lint.run(["git", "-C", checkout, "remote", "get-url", "origin"])
-            guard remote.code == 0, let location = Rule::Rule.Counted.Scratch.location(ofRemote: remote.out) else {
-                throw .configuration("\(checkout) has no origin remote, so the scratch package cannot name \(package) where its dependants do")
-            }
-            source.location = location
-        }
         let scratch = "\(build)/allocations"
         let settled = try await settled(&countings, source: source, scratch: scratch)
         let revision = try await Self.revision(of: source, scratch: scratch)
@@ -574,6 +567,7 @@ extension Rule.Application.Allocations {
             traits: source.traits,
             support: source.support,
             location: source.location,
+            checkout: source.checkout,
             products: Rule::Rule.Counted.Scratch.products(
                 countings.map(\.library),
                 imported: Swift.Dictionary(
@@ -741,6 +735,11 @@ extension Rule.Application.Allocations {
     }
 
     func settled(_ countings: inout [Counting], source: Source, scratch: Swift.String) async throws(Rule::Rule.Error) -> Settled {
+        var source = source
+        if let checkout = source.checkout {
+            let remote = try await Rule.Application.Sweep.Lint.run(["git", "-C", checkout, "remote", "get-url", "origin"])
+            source.location = remote.code == 0 ? Rule::Rule.Counted.Scratch.location(ofRemote: remote.out) : nil
+        }
         try Self.place(countings.filter(\.live), source: source, scratch: scratch)
         let edit = source.checkout.flatMap { checkout in
             source.location.map {

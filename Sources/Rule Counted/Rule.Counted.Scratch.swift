@@ -18,10 +18,10 @@ extension Rule.Counted.Scratch {
         traits: [Swift.String] = [],
         support: [Swift.String] = [],
         location: Swift.String? = nil,
+        checkout: Swift.String? = nil,
         products: [Swift.String: [Swift.String]] = [:]
     ) -> Swift.String {
-        let location = location ?? "https://github.com/rule-codes/\(package)"
-        let identity = Self.identity(of: location)
+        let identity = Self.identity(of: location ?? checkout ?? package)
         let supported = support.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
         let targets = libraries.map { library in
             let taken = (products[library.target] ?? []).filter { $0 != library.product && !support.contains($0) }
@@ -46,11 +46,17 @@ extension Rule.Counted.Scratch {
                 """
         }
         let enabled = traits.isEmpty ? "" : ", traits: [" + traits.map { "\"\($0)\"" }.joined(separator: ", ") + "]"
+        let named =
+            if let location {
+                ".package(url: \"\(location)\", branch: \"main\"\(enabled))"
+            } else if let checkout {
+                ".package(path: \"\(checkout)\"\(enabled))"
+            } else {
+                ".package(url: \"https://github.com/rule-codes/\(package)\", branch: \"main\"\(enabled))"
+            }
         let measuring = ["benchmark", "apple-darwin", "linux-kernel"].filter { $0 != identity }
-        let counted = measuring.map { ($0, "https://github.com/rule-codes/\($0)", "") } + [(identity, location, enabled)]
-        let dependencies = counted.sorted { $0.0 < $1.0 }.map { _, url, traits in
-            "        .package(url: \"\(url)\", branch: \"main\"\(traits)),"
-        }
+        let counted = measuring.map { ($0, ".package(url: \"https://github.com/rule-codes/\($0)\", branch: \"main\")") } + [(identity, named)]
+        let dependencies = counted.sorted { $0.0 < $1.0 }.map { "        \($0.1)," }
         return """
             // swift-tools-version: 6.4
 
