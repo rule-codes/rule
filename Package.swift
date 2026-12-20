@@ -96,6 +96,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
         .package(url: "https://github.com/rule-codes/thread", branch: "main"),
+        .package(url: "https://github.com/rule-codes/version", branch: "main"),
     ],
     targets: [
         .target(
@@ -224,6 +225,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Path", package: "path"),
                 .product(name: "Git", package: "git"),
+                .product(name: "Version", package: "version"),
                 .target(name: "Rule"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4"),
@@ -378,6 +380,7 @@ let package = Package(
                 .target(name: "Rule Source Policy"),
                 .target(name: "Rule"),
                 .target(name: "Source Profile"),
+                .product(name: "Version", package: "version"),
             ]
         ),
         .testTarget(

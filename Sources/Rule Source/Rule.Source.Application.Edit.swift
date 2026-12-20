@@ -140,7 +140,7 @@ extension Rule.Source.Application {
         while true {
             let copy = try Rule.Source.Workspace.subject(
                 identity: subject.identity,
-                root: scratch.description,
+                root: scratch,
                 paths: state.keys.sorted()
             )
             governed = copy.governed.paths(of: .swift).map(\.description)

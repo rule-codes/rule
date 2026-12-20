@@ -41,7 +41,7 @@ func `declared negative controls leave governed source and become controls of th
     defer { try? Fixture.remove(root) }
     let subject = try Rule.Source.Workspace.subject(
         identity: "rule-codes/cursor@0123456789abcdef0123456789abcdef01234567",
-        root: root,
+        root: File.Directory(try File.Path(root)),
         paths: ["Package.swift", "Sources/Owned.swift"] + cursorControls
     )
 
@@ -71,7 +71,7 @@ func `a declared negative control that is no longer a source artifact is a confi
     #expect(throws: Rule.Error.self) {
         try Rule.Source.Workspace.subject(
             identity: "rule-codes/cursor",
-            root: root,
+            root: File.Directory(try File.Path(root)),
             paths: ["Package.swift", "Sources/Owned.swift", doubleConsume]
         )
     }
@@ -90,7 +90,7 @@ func `a repository without declared negative controls keeps them as governed sou
     defer { try? Fixture.remove(root) }
     let subject = try Rule.Source.Workspace.subject(
         identity: "rule-codes/example",
-        root: root,
+        root: File.Directory(try File.Path(root)),
         paths: ["Package.swift", "Sources/Owned.swift", compound.description]
     )
     #expect(subject.governed == subject)

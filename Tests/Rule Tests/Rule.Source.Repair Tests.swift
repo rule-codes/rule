@@ -26,9 +26,13 @@ private struct Package {
         }
         write("// swift-tools-version: 6.4\n", Fixture.join(root, "Package.swift"))
         for (path, text) in files { write(text, Fixture.join(root, path)) }
+        let rootDirectory: File.Directory
+        do throws(File.Path.Error) { rootDirectory = File.Directory(try File.Path(root)) } catch {
+            throw .configuration("invalid fixture root \(root)")
+        }
         subject = try Rule.Source.Workspace.subject(
             identity: "rule-codes/example@\(Swift.String(repeating: "a", count: 40))",
-            root: root,
+            root: rootDirectory,
             paths: ["Package.swift"] + files.keys
         )
         let policy = Rule.Source.Policy.current

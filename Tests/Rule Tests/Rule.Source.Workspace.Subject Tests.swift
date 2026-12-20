@@ -66,9 +66,10 @@ func `A fork's subject leaves out its upstream's Tests directory`() throws {
     try Fixture.createDirectory(Fixture.join(fixture.root, "Tests/ExampleTests"))
     try Fixture.write("import XCTest\n", toURLPath: Fixture.join(fixture.root, "Tests/ExampleTests/ExampleTests.swift"))
     let paths = ["Package.swift", "Sources/Example.swift", "Tests/ExampleTests/ExampleTests.swift"]
+    let root = File.Directory(try File.Path(fixture.root))
 
-    let fork = try Rule.Source.Workspace.subject(identity: "rule-forks/example@HEAD", root: fixture.root, paths: paths)
-    let library = try Rule.Source.Workspace.subject(identity: "rule-codes/example@HEAD", root: fixture.root, paths: paths)
+    let fork = try Rule.Source.Workspace.subject(identity: "rule-forks/example@HEAD", root: root, paths: paths)
+    let library = try Rule.Source.Workspace.subject(identity: "rule-codes/example@HEAD", root: root, paths: paths)
 
     #expect(fork.artifacts.map(\.path) == ["Package.swift", "Sources/Example.swift"])
     #expect(library.artifacts.map(\.path.description) == paths)

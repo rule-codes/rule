@@ -1,3 +1,4 @@
+import File_System
 import Git
 import Rule
 import Rule_Source_Workspace
@@ -22,7 +23,7 @@ func `Rule source subject includes every Swift file outside build products`() th
     }
     let subject = try Rule.Source.Workspace.subject(
         identity: "rule-codes/example",
-        root: root,
+        root: File.Directory(try File.Path(root)),
         paths: [
             "Package.swift",
             "Sources/A.swift",
@@ -60,7 +61,7 @@ func `Rule source subject excludes descendant package ownership`() throws {
     }
     let subject = try Rule.Source.Workspace.subject(
         identity: "rule-codes/example",
-        root: root,
+        root: File.Directory(try File.Path(root)),
         paths: [
             "Package.swift",
             "Package@swift-6.4.swift",
@@ -99,7 +100,7 @@ func `Rule source subject keeps a Package.swift that is not a manifest`() throws
     }
     let subject = try Rule.Source.Workspace.subject(
         identity: "rule-codes/example",
-        root: root,
+        root: File.Directory(try File.Path(root)),
         paths: [
             "Package.swift",
             "Sources/Package/Name.swift",

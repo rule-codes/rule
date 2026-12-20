@@ -1,4 +1,5 @@
 internal import Cardinal
+internal import File_System
 public import Lint
 internal import Linter_Rule_Structure
 internal import Rule_Linter_Rule_Manifest
@@ -653,7 +654,9 @@ internal func structureEmptySourceFileDeletable(_ source: borrowing Lint.Source.
     let absolute = source.file.name.path
     guard absolute.hasSuffix(own) else { return false }
     let root = Swift::String(absolute.dropLast(own.count))
-    guard let manifest = structureFileText(at: root + "Package.swift") else { return false }
+    let file: File.Path
+    do throws(File.Path.Error) { file = try File.Path(root + "Package.swift") } catch { return false }
+    guard let manifest = structureFileText(at: file) else { return false }
     return !(manifest.contains("sources:") && manifest.contains(Swift::String(filename)))
 }
 

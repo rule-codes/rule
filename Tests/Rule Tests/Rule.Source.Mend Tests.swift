@@ -38,9 +38,13 @@ private struct Mended {
         write("# Example\n", Fixture.join(root, "README.md"))
         for (path, text) in files { write(text, Fixture.join(root, path)) }
         paths = (["Package.swift", "README.md"] + files.keys).sorted()
+        let rootDirectory: File.Directory
+        do throws(File.Path.Error) { rootDirectory = File.Directory(try File.Path(root)) } catch {
+            throw .configuration("invalid fixture root \(root)")
+        }
         subject = try Rule.Source.Workspace.subject(
             identity: "rule-codes/example@\(Swift.String(repeating: "a", count: 40))",
-            root: root,
+            root: rootDirectory,
             paths: paths
         )
         let policy = Rule.Source.Policy.current

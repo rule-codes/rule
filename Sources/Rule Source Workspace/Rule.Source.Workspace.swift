@@ -1,5 +1,5 @@
 internal import Byte
-import File_System
+package import File_System
 package import Git
 internal import NIST_FIPS_180_4
 internal import Package_Manager_Model
@@ -78,20 +78,15 @@ extension Rule.Source.Workspace {
             let stat = File(directory / parsed).stat
             return stat.isFile || stat.isSymlink
         }
-        return try subject(identity: identity, root: root, paths: present)
+        return try subject(identity: identity, root: File.Directory(directory), paths: present)
     }
 
     package static func subject(
         identity: Swift.String,
-        // swift-linter:disable:next raw concept
-        // REASON: a member root as the workspace lists it; this function is where it becomes a File.Directory, with a configuration error when it can't; looked at File.Directory, File.Path.
-        root rootPath: Swift.String,
+        root: File.Directory,
         paths: [Swift.String]
     ) throws(Rule::Rule.Error) -> Rule::Rule.Source.Subject {
-        let root: File.Directory
-        do throws(File.Path.Error) { root = File.Directory(try .init(rootPath)) } catch {
-            throw .configuration("invalid source member path \(rootPath)")
-        }
+        let rootPath = root.path.description
         guard root[file: File.Path.Component(unchecked: "Package.swift")].stat.isFile else {
             throw .configuration("source member manifest is missing at \(rootPath)")
         }

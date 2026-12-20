@@ -2,6 +2,7 @@ import Git
 package import Path
 package import Rule
 package import Source_Profile
+import Version
 
 extension Rule.Source {
     package struct Policy: Sendable {
@@ -54,7 +55,7 @@ extension Rule.Source {
                 .init(
                     id: .init("swift-format"),
                     platform: .macOSARM64,
-                    version: "main",
+                    version: .branch("main"),
                     revision: "27B52",
                     toolchain: "Xcode 27.2 (27B52)",
                     schema: "swift-format:main",
@@ -77,7 +78,7 @@ extension Rule.Source {
                 .init(
                     id: swiftLintID,
                     platform: .macOSARM64,
-                    version: "0.65.1",
+                    version: .release(.init(major: 0, minor: 65, patch: 1)),
                     revision: "0.65.1",
                     toolchain: "portable SwiftLint release",
                     schema: "swiftlint-json:0.65.1",
@@ -102,7 +103,7 @@ extension Rule.Source {
                 .init(
                     id: .init("swift-format"),
                     platform: .linuxX86_64,
-                    version: "6.4.4",
+                    version: .release(.init(major: 6, minor: 4, patch: 4)),
                     revision: "swift-6.4.4-RELEASE",
                     toolchain: "Swift 6.4.4 (swift-6.4.4-RELEASE), swift.org ubuntu24.04 x86_64",
                     schema: "swift-format:main",
@@ -124,7 +125,7 @@ extension Rule.Source {
                 .init(
                     id: swiftLintID,
                     platform: .linuxX86_64,
-                    version: "0.65.1",
+                    version: .release(.init(major: 0, minor: 65, patch: 1)),
                     revision: "0.65.1",
                     toolchain: "SwiftLint release, Linux amd64",
                     schema: "swiftlint-json:0.65.1",

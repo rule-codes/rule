@@ -494,7 +494,7 @@ func `Source measurement refuses a tampered local linter snapshot`() async throw
     )
     let subject = try Rule.Source.Workspace.subject(
         identity: "rule-codes/example",
-        root: package,
+        root: File.Directory(try File.Path(package)),
         paths: ["Package.swift"]
     )
 

@@ -4,6 +4,7 @@ import Rule
 import Rule_Source_Policy
 import Source_Profile
 import Testing
+import Version
 
 extension Rule.Source.Policy {
     @Suite
@@ -57,7 +58,7 @@ extension Rule.Source.Policy {
             let engine = try #require(
                 Rule.Source.Policy.current.engine(.init("swift-format"), on: .linuxX86_64)
             )
-            #expect(engine.version == "6.4.4")
+            #expect(engine.version == .release(.init(major: 6, minor: 4, patch: 4)))
             #expect(engine.revision == "swift-6.4.4-RELEASE")
             guard case .toolchain(let release, let distribution, let executable) = engine.executable.origin else {
                 Issue.record("Linux swift-format is not the toolchain's")
@@ -77,7 +78,7 @@ extension Rule.Source.Policy {
             let policy = Rule.Source.Policy.current
             let linux = try #require(policy.engine(.init("swiftlint"), on: .linuxX86_64))
             let macOS = try #require(policy.engine(.init("swiftlint"), on: .macOSARM64))
-            #expect(linux.version == "0.65.1")
+            #expect(linux.version == .release(.init(major: 0, minor: 65, patch: 1)))
             #expect(linux.version == macOS.version)
             #expect(linux.schema == macOS.schema)
             guard case .releaseArchive(let base, let archive, let digest, let member) = linux.executable.origin,

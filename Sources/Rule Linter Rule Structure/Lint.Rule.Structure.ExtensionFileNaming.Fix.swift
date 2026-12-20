@@ -70,7 +70,9 @@ internal func structureMerged(
     let absolute = source.file.name.path
     guard absolute.hasSuffix(own) else { return .unchanged }
     let root = Swift::String(absolute.dropLast(own.count))
-    guard let text = structureFileText(at: root + home) else { return .unchanged }
+    let file: File.Path
+    do throws(File.Path.Error) { file = try File.Path(root + home) } catch { return .unchanged }
+    guard let text = structureFileText(at: file) else { return .unchanged }
     let tree = Parser.parse(source: text)
     guard !tree.hasError, !source.tree.hasError else { return .unchanged }
     let privates = structurePrivateNames(Syntax(tree))
@@ -217,14 +219,10 @@ internal func structureTriviaHasComment(_ trivia: Trivia) -> Swift::Bool {
     }
 }
 
-// swift-linter:disable:next raw concept
-// REASON: the path the linter read a file at, as its Source.File carries it; this is where it becomes a File.Path, and no text when it cannot.
-internal func structureFileText(at path: Swift::String) -> Swift::String? {
-    let parsed: File.Path
-    do throws(File.Path.Error) { parsed = try File.Path(path) } catch { return nil }
+internal func structureFileText(at path: File.Path) -> Swift::String? {
     let bytes: [Byte]
     do throws(Either<File.System.Read.Full.Error, Never>) {
-        bytes = try File(parsed).read.full { (span: Swift::Span<Byte>) -> [Byte] in
+        bytes = try File(path).read.full { (span: Swift::Span<Byte>) -> [Byte] in
             var array: [Byte] = []
             array.reserveCapacity(span.count)
             for index in span.indices { array.append(span[index]) }
