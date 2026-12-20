@@ -10,8 +10,7 @@ import Rule_Sweep
 extension Rule.Application.Sweep {
     package struct Choose: Sendable, Command::Command.`Protocol` {
         package var work: Swift.String
-        package var linter: Swift.String
-        package var same: [Swift.String]
+        package var lintID: Swift.String
         package var only: [Swift.String]
         package var relint: Swift.Bool
         package var unlinted: Swift.Bool
@@ -23,8 +22,7 @@ extension Rule.Application.Sweep {
 
         package init(
             work: Swift.String = "work",
-            linter: Swift.String = "",
-            same: [Swift.String] = [],
+            lintID: Swift.String = "",
             only: [Swift.String] = [],
             relint: Swift.Bool = false,
             unlinted: Swift.Bool = false,
@@ -35,8 +33,7 @@ extension Rule.Application.Sweep {
             toolchain: Swift.String = ""
         ) {
             self.work = work
-            self.linter = linter
-            self.same = same
+            self.lintID = lintID
             self.only = only
             self.relint = relint
             self.unlinted = unlinted
@@ -57,9 +54,9 @@ extension Rule.Application.Sweep.Choose {
             discussion: """
                 The work directory holds heads.json and last.json, the platform's state after the last sweep (an \
                 empty or missing file is no state); graph.json, when it is there, orders and bounds the repositories \
-                to lint. A lint is owed for a repository whose head, or --linter (rule's commit), is not what its \
-                last lint read, nor one of the commits --same names (repeat it): commits of rule whose lint finds \
-                what --linter's does, as those after the last change to rule's lint code. --relint owes every \
+                to lint. A lint is owed for a repository whose head, or --lint-id (the id of rule's lint rules, from \
+                rule codes sweep lint-id), is not what its last lint read: two commits of rule that lint alike have \
+                the same id, and a state that holds no id owes every lint once. --relint owes every \
                 repository, --only those it names (repeat it), --without-lint none. It writes <work>/lint.json ({"shards": [[names]]}) and prints five lines for a workflow's \
                 outputs: moved=true|false, owed=<count>, started=<when the last sweep started>, record=<its record> and \
                 shards=[1, …]. With --checks it also writes <work>/checks.json, the shards of the two checks \
@@ -80,18 +77,12 @@ extension Rule.Application.Sweep.Choose {
     package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
-            Command::Command.Option(\.linter, name: .long(.literal("linter")), placeholder: "commit", help: .init(abstract: "The commit of rule the lint runs."))
+            Command::Command.Option(\.lintID, name: .long(.literal("lint-id")), placeholder: "id", help: .init(abstract: "The id of the lint rules the lint runs."))
             Command::Command.Option<Self, Swift.String>.Many(
                 \.only,
                 name: .long(.literal("only")),
                 placeholder: "repository",
                 help: .init(abstract: "Lint this repository only, and others named so. Repeat it.")
-            )
-            Command::Command.Option<Self, Swift.String>.Many(
-                \.same,
-                name: .long(.literal("same")),
-                placeholder: "commit",
-                help: .init(abstract: "A commit of rule whose lint finds what --linter's does: a lint by it is not owed again. Repeat it.")
             )
             Command::Command.Flag(\.relint, name: .long(.literal("relint")), help: .init(abstract: "Lint every repository, also one whose head was linted."))
             Command::Command.Flag(\.unlinted, name: .long(.literal("without-lint")), help: .init(abstract: "Owe no lint."))
@@ -105,6 +96,7 @@ extension Rule.Application.Sweep.Choose {
 
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
+            guard unlinted || !lintID.isEmpty else { throw .configuration("--lint-id is not given") }
             let heads = try Rule.Application.Sweep.heads("\(work)/heads.json").mapValues(\.sha)
             var state: JSON = .null
             do { state = try Rule.Application.Sweep.read("\(work)/last.json") } catch {}
@@ -118,8 +110,7 @@ extension Rule.Application.Sweep.Choose {
                 heads: heads,
                 names: unlinted ? [] : names,
                 state: state,
-                linter: linter,
-                same: same,
+                identity: lintID,
                 only: only,
                 relint: relint
             )

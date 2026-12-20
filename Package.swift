@@ -422,6 +422,7 @@ let package = Package(
                 .target(name: "Rule Composition"),
                 .target(name: "Rule"),
                 .target(name: "Rule Counted"),
+                .product(name: "FIPS 180-4", package: "nist-fips-180-4"),
                 .product(name: "Git", package: "git"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Path", package: "path"),

@@ -24,6 +24,7 @@ extension Rule.Application {
         case harness(Harness)
         case push(Push)
         case expectations(Expectations)
+        case lintID(LintID)
     }
 }
 
@@ -246,6 +247,12 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.expectations
                 )
+                Command::Command.Subcommand.Case(
+                    "lint-id",
+                    help: .init(abstract: "Print the id of rule's lint rules at a commit of rule: the same for commits that lint alike."),
+                    initial: { .init() },
+                    map: Self.lintID
+                )
             }
         }
     }
@@ -311,6 +318,10 @@ extension Rule.Application.Sweep {
         case .expectations(var command):
             try await command.run()
             self = .expectations(command)
+
+        case .lintID(var command):
+            try await command.run()
+            self = .lintID(command)
         }
     }
 }

@@ -167,22 +167,32 @@ import Testing
 extension `Rule.Sweep Tests` {
     @Test func `a lint is owed where the head or the linter moved, and a relint owes every repository`() throws {
         let state = try JSON.parse(#"{"heads": {"a": "1", "b": "2"}, "lint": {"a": "1 r", "b": "2 old"}}"#)
-        let choice = Rule.Sweep.Choice(heads: ["a": "1", "b": "2"], names: ["a", "b"], state: state, linter: "r")
+        let choice = Rule.Sweep.Choice(heads: ["a": "1", "b": "2"], names: ["a", "b"], state: state, identity: "r")
         #expect(!choice.moved)
         #expect(choice.owed == ["b"])
         #expect(choice.json.serialize() == #"{"shards":[["b"]]}"#)
-        let moved = Rule.Sweep.Choice(heads: ["a": "3", "b": "2"], names: ["a", "b"], state: state, linter: "r", relint: true)
+        let moved = Rule.Sweep.Choice(heads: ["a": "3", "b": "2"], names: ["a", "b"], state: state, identity: "r", relint: true)
         #expect(moved.moved)
         #expect(moved.owed == ["a", "b"])
-        let many = Rule.Sweep.Choice(heads: [:], names: (0..<60).map { "n\($0)" }, state: .null, linter: "r")
+        let many = Rule.Sweep.Choice(heads: [:], names: (0..<60).map { "n\($0)" }, state: .null, identity: "r")
         #expect(many.shards.count == 3)
         #expect(many.shards[1].first == "n1")
     }
 
-    @Test func `a lint by a commit of rule with the same lint rules is not owed again`() throws {
-        let state = try JSON.parse(#"{"heads": {"a": "1", "b": "2", "c": "3"}, "lint": {"a": "1 r1", "b": "2 r0", "c": "9 r1"}}"#)
-        let choice = Rule.Sweep.Choice(heads: ["a": "1", "b": "2", "c": "3"], names: ["a", "b", "c"], state: state, linter: "r2", same: ["r1"])
+    @Test func `a lint that read another id, or none, is owed again`() throws {
+        let state = try JSON.parse(#"{"heads": {"a": "1", "b": "2", "c": "3"}, "lint": {"a": "1 lint:x", "b": "2 lint:old", "c": "3 5431a9bd9bfd4a6d50d8ae42b14b4bcc6ec0e588"}}"#)
+        let choice = Rule.Sweep.Choice(heads: ["a": "1", "b": "2", "c": "3"], names: ["a", "b", "c"], state: state, identity: "lint:x")
         #expect(choice.owed == ["b", "c"])
+    }
+
+    @Test func `commits of rule that differ outside the lint code have the same lint id`() {
+        let lint = "100644 blob aaaa\tSources/Rule Linter Rule Idiom/Rule.swift\n100644 blob bbbb\tSources/Source Linter/Rule.swift\n100644 blob cccc\tPackage.swift\n"
+        let first = lint + "100644 blob 1111\tSources/Rule Command/Rule.Application.swift\n"
+        let second = lint + "100644 blob 2222\tSources/Rule Sweep/Rule.Sweep.swift\n"
+        let changed = "100644 blob dddd\tSources/Rule Linter Rule Idiom/Rule.swift\n100644 blob bbbb\tSources/Source Linter/Rule.swift\n100644 blob cccc\tPackage.swift\n"
+        #expect(Rule.Sweep.Lint.Identity.id(listing: first) == Rule.Sweep.Lint.Identity.id(listing: second))
+        #expect(Rule.Sweep.Lint.Identity.id(listing: first) != Rule.Sweep.Lint.Identity.id(listing: changed))
+        #expect(Rule.Sweep.Lint.Identity.id(listing: first).hasPrefix("lint:"))
     }
 }
 

@@ -11,8 +11,7 @@ extension Rule.Sweep {
             heads: [Swift.String: Swift.String],
             names: [Swift.String],
             state: JSON,
-            linter: Swift.String,
-            same: [Swift.String] = [],
+            identity: Swift.String,
             only: [Swift.String] = [],
             relint: Swift.Bool = false
         ) {
@@ -25,7 +24,7 @@ extension Rule.Sweep {
             }
             let owed = names.filter { name in
                 (only.isEmpty || only.contains(name))
-                    && !([linter] + same).contains { linted[name] == "\(heads[name] ?? "") \($0)" }
+                    && linted[name] != "\(heads[name] ?? "") \(identity)"
             }
             self.owed = owed
             self.shards = Self.shards(owed)
