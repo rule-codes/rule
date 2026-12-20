@@ -32,9 +32,7 @@ extension Lint.Seam.Manifest {
 extension Lint.Seam.Manifest {
 
     package static func read(_ tree: SourceFileSyntax, nested: Swift::Bool = false) -> Lint.Seam.Manifest {
-        let visitor = Lint.Seam.Manifest.Visitor(viewMode: .sourceAccurate)
-        visitor.walk(tree)
-        var manifest = visitor.manifest
+        var manifest = Lint.Seam.Manifest.Visitor(in: tree).manifest
         manifest.nested = nested
         if tree.hasError { manifest.unsupported = "the manifest does not parse" }
         return manifest

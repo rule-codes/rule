@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,9 +27,8 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ForwarderVisitor(source: source.file, severity: severity, converter: source.converter)
-            visitor.walk(source.tree)
-            return visitor.matches
+            ForwarderVisitor(source: source.file, severity: severity, converter: source.converter)
+                .matches(in: source.tree)
         }
     )
 }
@@ -39,23 +39,28 @@ internal let forwarderMessage: Swift::String =
     + "apply the compiler's warnings to them with `rule codes rename --log <build output> <checkouts>`, "
     + "and delete the forwarder when a build of them warns nowhere."
 
-internal final class ForwarderVisitor: SyntaxVisitor {
+internal struct ForwarderVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension ForwarderVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
+        Lint.Syntax.walk(in: tree) { node in
+            guard let attribute = node.as(AttributeSyntax.self) else { return .visitChildren }
+            if let match = match(attribute) { matches.append(match) }
+            return .skipChildren
+        }
+        return matches
     }
 
-    override func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
+    private func match(_ node: AttributeSyntax) -> Diagnostic.Record? {
         guard node.attributeName.trimmedDescription == "available",
             case .availability(let arguments)? = node.arguments
-        else { return .skipChildren }
+        else { return nil }
         var deprecated = false
         var forwards = false
         for argument in arguments {
@@ -75,21 +80,18 @@ internal final class ForwarderVisitor: SyntaxVisitor {
                 break
             }
         }
-        guard deprecated, forwards else { return .skipChildren }
+        guard deprecated, forwards else { return nil }
         let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "forwarder",
-                message: forwarderMessage
-            )
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "forwarder",
+            message: forwarderMessage
         )
-        return .skipChildren
     }
 }

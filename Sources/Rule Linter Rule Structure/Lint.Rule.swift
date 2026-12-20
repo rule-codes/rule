@@ -145,8 +145,7 @@ internal func structureFileNameNestedPathMismatch(
 
     if basename.contains("+") || basename.contains(" where ") { return nil }
 
-    let collector = Collector()
-    collector.walk(tree)
+    let collector = Collector(tree)
 
     guard collector.primaryTypes.count == 1 else { return nil }
     let primary = collector.primaryTypes[0]
@@ -251,7 +250,7 @@ private func structureFileNameNestedPathOwnName(_ node: DeclSyntax) -> Swift::St
 
 internal func isPrimary(_ decl: DeclSyntax) -> Swift::Bool {
     if let classDecl = decl.as(ClassDeclSyntax.self) {
-        if structureExtendsSyntaxVisitor(classDecl.inheritanceClause) { return false }
+        if structureExtendsVisitorFamily(classDecl.inheritanceClause) { return false }
         return true
     }
     return decl.is(StructDeclSyntax.self)

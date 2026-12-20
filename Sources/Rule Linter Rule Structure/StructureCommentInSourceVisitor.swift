@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -163,8 +164,7 @@ extension Lint.Rule {
                     verify: structureCommentInSourceIsTest(path),
                     header: fork
                 )
-                visitor.walk(source.tree)
-                return visitor.matches
+                return visitor.matches(in: source.tree)
             },
             repair: { source in
                 let path = source.file.name.path
@@ -242,14 +242,13 @@ internal let structureCommentInSourceMessage: Swift::String =
     + "are admitted when one of them names a copyright or a licence: the header a file from the upstream keeps, "
     + "and the notice that a changed file of an Apache 2.0 upstream carries."
 
-internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
+internal struct StructureCommentInSourceVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
     let ceiling: Swift::Bool
     let verify: Swift::Bool
     let header: Swift::Bool
-    var matches: [Diagnostic.Record] = []
 
     init(
         source: Source.File,
@@ -265,60 +264,6 @@ internal final class StructureCommentInSourceVisitor: SyntaxVisitor {
         self.ceiling = ceiling
         self.verify = verify
         self.header = header
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
-        let first = token.previousToken(viewMode: .sourceAccurate) == nil
-        scan(
-            token.leadingTrivia,
-            from: token.position,
-            invariant: structureCommentInSourceOpensUnsafe(token),
-            header: header && first,
-            first: first
-        )
-        scan(token.trailingTrivia, from: token.endPositionBeforeTrailingTrivia, invariant: false, header: false, first: false)
-        return .visitChildren
-    }
-
-    private func scan(
-        _ trivia: Trivia,
-        from start: AbsolutePosition,
-        invariant: Swift::Bool,
-        header: Swift::Bool,
-        first: Swift::Bool
-    ) {
-        var position = start
-        let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant, ceiling: ceiling)
-            .union(header ? structureCommentInSourceLicenceHeader(trivia) : [])
-            .union(first ? structureCommentInSourceToolsVersion(trivia) : [])
-        for (index, piece) in trivia.enumerated() {
-            defer { position = position.advanced(by: piece.sourceLength.utf8Length) }
-            guard !admitted.contains(index) else { continue }
-            let text: Swift::String? =
-                switch piece {
-                case .lineComment(let text): text
-                case .docLineComment(let text), .blockComment(let text), .docBlockComment(let text): text
-                default: nil
-                }
-            guard let text, !structureCommentInSourceIsDirective(text),
-                !(verify && structureCommentInSourceIsVerify(text))
-            else { continue }
-            let location = converter.location(for: position)
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "comment in source",
-                    message: structureCommentInSourceMessage
-                )
-            )
-        }
     }
 }
 
@@ -534,4 +479,64 @@ internal func structureCommentInSourceLicenceHeader(_ trivia: Trivia) -> Swift::
         if structureCommentInSourceLicenceWords.contains(where: { lowered.contains($0) }) { licensed = true }
     }
     return licensed ? block : []
+}
+
+extension StructureCommentInSourceVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(TokenSyntax.self, in: tree).flatMap(records)
+    }
+
+    private func records(_ token: TokenSyntax) -> [Diagnostic.Record] {
+        let first = token.previousToken(viewMode: .sourceAccurate) == nil
+        return scan(
+            token.leadingTrivia,
+            from: token.position,
+            invariant: structureCommentInSourceOpensUnsafe(token),
+            header: header && first,
+            first: first
+        ) + scan(token.trailingTrivia, from: token.endPositionBeforeTrailingTrivia, invariant: false, header: false, first: false)
+    }
+
+    private func scan(
+        _ trivia: Trivia,
+        from start: AbsolutePosition,
+        invariant: Swift::Bool,
+        header: Swift::Bool,
+        first: Swift::Bool
+    ) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
+        var position = start
+        let admitted = structureCommentInSourceAdmittedIndices(trivia, invariant: invariant, ceiling: ceiling)
+            .union(header ? structureCommentInSourceLicenceHeader(trivia) : [])
+            .union(first ? structureCommentInSourceToolsVersion(trivia) : [])
+        for (index, piece) in trivia.enumerated() {
+            defer { position = position.advanced(by: piece.sourceLength.utf8Length) }
+            guard !admitted.contains(index) else { continue }
+            let text: Swift::String? =
+                switch piece {
+                case .lineComment(let text): text
+                case .docLineComment(let text), .blockComment(let text), .docBlockComment(let text): text
+                default: nil
+                }
+            guard let text, !structureCommentInSourceIsDirective(text),
+                !(verify && structureCommentInSourceIsVerify(text))
+            else { continue }
+            let location = converter.location(for: position)
+            matches.append(
+                Diagnostic.Record(
+                    location: Source.Location(
+                        fileID: source.name.id,
+                        filePath: source.name.path,
+                        line: Text.Line.Number(UInt(location.line)),
+                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                    ),
+                    severity: severity,
+                    identifier: "comment in source",
+                    message: structureCommentInSourceMessage
+                )
+            )
+        }
+        return matches
+    }
 }

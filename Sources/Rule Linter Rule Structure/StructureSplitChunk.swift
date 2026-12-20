@@ -1,4 +1,5 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 internal func structureSingleTypePerFileRepair(
@@ -272,17 +273,17 @@ private func structureIsConditionalImport(_ statement: CodeBlockItemSyntax) -> S
 }
 
 private func structureDeclaresType(_ node: Syntax) -> Swift::Bool {
-    final class Finder: SyntaxVisitor {
-        var found = false
-        override func visitPost(_ node: StructDeclSyntax) { found = found || structureIsFileSignificant(node) }
-        override func visitPost(_ node: ClassDeclSyntax) { found = found || structureIsFileSignificant(node) }
-        override func visitPost(_ node: EnumDeclSyntax) { found = found || structureIsFileSignificant(node) }
-        override func visitPost(_ node: ActorDeclSyntax) { found = found || structureIsFileSignificant(node) }
-        override func visitPost(_ node: ProtocolDeclSyntax) { found = found || structureIsFileSignificant(node) }
-    }
-    let finder = Finder(viewMode: .sourceAccurate)
-    finder.walk(node)
-    return finder.found
+    Lint.Syntax.contains(
+        Syntax.self,
+        in: node,
+        where: { candidate in
+            let declaresType =
+                candidate.is(StructDeclSyntax.self) || candidate.is(ClassDeclSyntax.self)
+                || candidate.is(EnumDeclSyntax.self) || candidate.is(ActorDeclSyntax.self)
+                || candidate.is(ProtocolDeclSyntax.self)
+            return declaresType && structureIsFileSignificant(candidate)
+        }
+    )
 }
 
 private func structureDeclaresConditionalType(_ block: MemberBlockSyntax) -> Swift::Bool {

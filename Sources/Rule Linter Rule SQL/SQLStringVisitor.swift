@@ -30,9 +30,7 @@ extension Lint.Rule {
             guard !Lint.Scope.Target.isTest(source.path) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = SQLStringVisitor()
-            visitor.walk(source.tree)
-            let findings = visitor.literals.map { literal in
+            let findings = SQLStringVisitor.literals(in: source.tree).map { literal in
                 Lint.Scope.record(
                     at: literal,
                     in: source,
@@ -55,19 +53,18 @@ package let `sql string message`: Swift::String =
     + "String value is not checked against the schema. Fix: build the statement with swift-sql; a literal "
     + "that is a direct argument of `#sql` is exempt here and governed by `sql registry` instead."
 
-internal final class SQLStringVisitor: SyntaxVisitor {
-    var literals: [StringLiteralExprSyntax] = []
+internal enum SQLStringVisitor {
+}
 
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: StringLiteralExprSyntax) -> SyntaxVisitorContinueKind {
-        if !Lint.SQL.Statement.isDirectArgumentOfSQLMacro(node),
-            Lint.SQL.Statement.leads(Lint.SQL.Statement.text(of: node))
-        {
-            literals.append(node)
-        }
-        return .visitChildren
+extension SQLStringVisitor {
+    static func literals(in tree: some SyntaxProtocol) -> [StringLiteralExprSyntax] {
+        Lint.Syntax.collect(
+            StringLiteralExprSyntax.self,
+            in: tree,
+            where: { node in
+                !Lint.SQL.Statement.isDirectArgumentOfSQLMacro(node)
+                    && Lint.SQL.Statement.leads(Lint.SQL.Statement.text(of: node))
+            }
+        )
     }
 }

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -31,8 +32,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         }
     )
 }
@@ -43,17 +43,24 @@ internal let testingPerformanceSuiteSerializedMessage: Swift::String =
     + "carry `.serialized` to prevent parallel execution variance from polluting "
     + "timing measurements."
 
-internal final class TestingPerformanceSuiteSerializedVisitor: SyntaxVisitor {
+internal struct TestingPerformanceSuiteSerializedVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension TestingPerformanceSuiteSerializedVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(Syntax.self, in: tree).compactMap { node in
+            guard
+                node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self) || node.is(ClassDeclSyntax.self)
+                    || node.is(ActorDeclSyntax.self),
+                let group = node.asProtocol((any DeclGroupSyntax).self),
+                let name = node.asProtocol((any NamedDeclSyntax).self)?.name
+            else { return nil }
+            return check(name: name, attributes: group.attributes, members: group.memberBlock.members)
+        }
     }
 
     private func suiteAttribute(_ attributes: AttributeListSyntax) -> AttributeSyntax? {
@@ -91,46 +98,24 @@ internal final class TestingPerformanceSuiteSerializedVisitor: SyntaxVisitor {
         name: TokenSyntax,
         attributes: AttributeListSyntax,
         members: MemberBlockItemListSyntax
-    ) {
-        guard name.text == "Performance" else { return }
+    ) -> Diagnostic.Record? {
+        guard name.text == "Performance" else { return nil }
         if let attribute = suiteAttribute(attributes) {
-            guard !mentionsSerialized(attribute) else { return }
+            guard !mentionsSerialized(attribute) else { return nil }
         } else {
-            guard hasTestFunction(members) else { return }
+            guard hasTestFunction(members) else { return nil }
         }
         let location = converter.location(for: name.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "performance suite serialized",
-                message: testingPerformanceSuiteSerializedMessage
-            )
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "performance suite serialized",
+            message: testingPerformanceSuiteSerializedMessage
         )
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, attributes: node.attributes, members: node.memberBlock.members)
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, attributes: node.attributes, members: node.memberBlock.members)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, attributes: node.attributes, members: node.memberBlock.members)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, attributes: node.attributes, members: node.memberBlock.members)
-        return .visitChildren
     }
 }

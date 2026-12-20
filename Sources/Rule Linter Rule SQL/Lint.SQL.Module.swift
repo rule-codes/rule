@@ -23,9 +23,7 @@ extension Lint.SQL.Module {
     }
 
     static func collect(_ tree: SourceFileSyntax) -> Self {
-        let collector = Collector()
-        collector.walk(tree)
-        return collector.module
+        helpers(in: tree)
     }
 
     mutating func merge(_ other: Self) {
@@ -73,80 +71,49 @@ extension Lint.SQL.Module {
 
 extension Lint.SQL.Module {
 
-    private final class Collector: SyntaxVisitor {
+    private static func helpers(in tree: SourceFileSyntax) -> Self {
         var module = Lint.SQL.Module()
-
-        init() {
-            super.init(viewMode: .sourceAccurate)
-        }
-
-        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-            guard let body = node.body else { return .visitChildren }
-            let finder = Finder()
-            finder.walk(body)
+        for node in Lint.Syntax.collect(FunctionDeclSyntax.self, in: tree) {
+            guard let body = node.body else { continue }
+            let queries = Lint.Syntax.collect(
+                FunctionCallExprSyntax.self,
+                in: body,
+                skipping: { $0.is(FunctionDeclSyntax.self) },
+                where: Lint.SQL.Read.isQuery
+            )
+            let executes = queries.filter {
+                $0.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "execute"
+            }
             let parameters = node.signature.parameterClause.parameters
             let helper = Helper(
                 labels: parameters.map { $0.firstName.text },
                 defaulted: parameters.map { $0.defaultValue != nil },
-                queries: finder.queries > 0,
-                executesOnly: finder.queries > 0 && finder.queries == finder.executes,
-                returnsRows: Self.returnsRows(body)
+                queries: !queries.isEmpty,
+                executesOnly: !queries.isEmpty && queries.count == executes.count,
+                returnsRows: returnsRows(body)
             )
             module.helpers[node.name.text, default: []].append(helper)
-            return .visitChildren
         }
-
-        static func returnsRows(_ body: CodeBlockSyntax) -> Swift::Bool {
-            let finder = FetchFinder()
-            finder.walk(body)
-            for fetch in finder.fetches {
-                let (top, reducer) = Lint.SQL.Read.carried(ExprSyntax(fetch))
-                guard reducer == nil else { continue }
-                if top.parent?.is(ReturnStmtSyntax.self) == true { return true }
-                if let item = top.parent?.as(CodeBlockItemSyntax.self), let list = item.parent?.as(CodeBlockItemListSyntax.self),
-                    list.last?.id == item.id, list.parent?.id == body.id
-                {
-                    return true
-                }
-            }
-            return false
-        }
+        return module
     }
 
-    private final class Finder: SyntaxVisitor {
-        var queries = 0
-        var executes = 0
-
-        init() {
-            super.init(viewMode: .sourceAccurate)
-        }
-
-        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-            if Lint.SQL.Read.isQuery(node) {
-                queries += 1
-                if node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "execute" {
-                    executes += 1
-                }
+    private static func returnsRows(_ body: CodeBlockSyntax) -> Swift::Bool {
+        let fetches = Lint.Syntax.collect(
+            FunctionCallExprSyntax.self,
+            in: body,
+            skipping: { $0.is(FunctionDeclSyntax.self) || $0.is(ClosureExprSyntax.self) },
+            where: Lint.SQL.Read.isFetchAll
+        )
+        for fetch in fetches {
+            let (top, reducer) = Lint.SQL.Read.carried(ExprSyntax(fetch))
+            guard reducer == nil else { continue }
+            if top.parent?.is(ReturnStmtSyntax.self) == true { return true }
+            if let item = top.parent?.as(CodeBlockItemSyntax.self), let list = item.parent?.as(CodeBlockItemListSyntax.self),
+                list.last?.id == item.id, list.parent?.id == body.id
+            {
+                return true
             }
-            return .visitChildren
         }
-
-        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-    }
-
-    private final class FetchFinder: SyntaxVisitor {
-        var fetches: [FunctionCallExprSyntax] = []
-
-        init() {
-            super.init(viewMode: .sourceAccurate)
-        }
-
-        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-            if Lint.SQL.Read.isFetchAll(node) { fetches.append(node) }
-            return .visitChildren
-        }
-
-        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-        override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+        return false
     }
 }

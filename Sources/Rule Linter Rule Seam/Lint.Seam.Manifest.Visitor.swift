@@ -1,12 +1,19 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Seam.Manifest {
 
-    internal final class Visitor: SyntaxVisitor {
+    internal struct Visitor {
         var manifest = Lint.Seam.Manifest()
 
-        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        init(in tree: some SyntaxProtocol) {
+            for node in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree) {
+                visit(node)
+            }
+        }
+
+        private mutating func visit(_ node: FunctionCallExprSyntax) {
             if node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Package" {
                 manifest.name = Self.text(of: "name", in: node)
                 manifest.anchor = Syntax(node)
@@ -14,10 +21,9 @@ extension Lint.Seam.Manifest {
             if let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
                 record(member.declName.baseName.text, node)
             }
-            return .visitChildren
         }
 
-        private func record(_ factory: Swift::String, _ node: FunctionCallExprSyntax) {
+        private mutating func record(_ factory: Swift::String, _ node: FunctionCallExprSyntax) {
             switch factory {
             case "target", "executableTarget", "testTarget":
                 guard node.arguments.contains(where: { $0.label?.text == "name" }), !Self.isDependency(node) else { return }

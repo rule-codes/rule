@@ -47,10 +47,8 @@ extension Lint.Rule {
             {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = SchemaMigrationVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
             return Lint.Rule.Observation(
-                findings: visitor.found.map { found in
+                findings: SchemaMigrationVisitor.found(in: source.tree).map { found in
                     Lint.Scope.record(
                         at: found.node,
                         in: source,
@@ -67,25 +65,30 @@ extension Lint.Rule {
     )
 }
 
-private final class SchemaMigrationVisitor: SyntaxVisitor {
-    var found: [(node: Syntax, detail: Swift::String)] = []
+private enum SchemaMigrationVisitor {
+}
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        let name =
-            node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
-            ?? node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
-        if name == "execute", let argument = node.arguments.first, argument.expression.is(StringLiteralExprSyntax.self) {
-            found.append((Syntax(node), "This runs a string; write it as `#sql(…)`."))
+extension SchemaMigrationVisitor {
+    static func found(in tree: some SyntaxProtocol) -> [(node: Syntax, detail: Swift::String)] {
+        var found: [(node: Syntax, detail: Swift::String)] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let call = node.as(FunctionCallExprSyntax.self) {
+                let name =
+                    call.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+                    ?? call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+                if name == "execute", let argument = call.arguments.first,
+                    argument.expression.is(StringLiteralExprSyntax.self)
+                {
+                    found.append((node, "This runs a string; write it as `#sql(…)`."))
+                }
+            } else if let macro = node.as(MacroExpansionExprSyntax.self), macro.macroName.text == "sql" {
+                let text = macro.arguments.trimmedDescription.uppercased()
+                if text.contains("ADD COLUMN"), text.contains("NOT NULL"), !text.contains("ON CONFLICT REPLACE DEFAULT") {
+                    found.append((node, "This adds a `NOT NULL` column with no `ON CONFLICT REPLACE DEFAULT`."))
+                }
+            }
+            return .visitChildren
         }
-        return .visitChildren
-    }
-
-    override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
-        guard node.macroName.text == "sql" else { return .visitChildren }
-        let text = node.arguments.trimmedDescription.uppercased()
-        if text.contains("ADD COLUMN"), text.contains("NOT NULL"), !text.contains("ON CONFLICT REPLACE DEFAULT") {
-            found.append((Syntax(node), "This adds a `NOT NULL` column with no `ON CONFLICT REPLACE DEFAULT`."))
-        }
-        return .visitChildren
+        return found
     }
 }

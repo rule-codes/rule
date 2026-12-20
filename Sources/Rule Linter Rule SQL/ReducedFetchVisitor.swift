@@ -104,9 +104,7 @@ extension Lint.Rule {
             guard !Lint.Scope.Target.isTest(source.path) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = ReducedFetchVisitor(module: Lint.SQL.Module.of(source))
-            visitor.walk(source.tree)
-            let findings = visitor.reducers.map { reducer in
+            let findings = ReducedFetchVisitor(module: Lint.SQL.Module.of(source), in: source.tree).reducers.map { reducer in
                 Lint.Scope.record(
                     at: reducer,
                     in: source,
@@ -128,18 +126,23 @@ package let `reduced fetch message`: Swift::String =
     + "the answer: a `where`, an `order` with a `limit`, `newest(per:by:)`, `fetch.count`, `fetch.one`, or a "
     + "select of the columns used."
 
-internal final class ReducedFetchVisitor: SyntaxVisitor {
+internal struct ReducedFetchVisitor {
     var reducers: [Syntax] = []
     private var seen: Swift::Set<AbsolutePosition> = []
     let module: Lint.SQL.Module
 
-    init(module: Lint.SQL.Module = Lint.SQL.Module()) {
+    init(module: Lint.SQL.Module = Lint.SQL.Module(), in tree: some SyntaxProtocol) {
         self.module = module
-        super.init(viewMode: .sourceAccurate)
+        for node in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree) {
+            visit(node)
+        }
     }
+}
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard Lint.SQL.Read.isFetchAll(node) || module.helper(node)?.returnsRows == true else { return .visitChildren }
+extension ReducedFetchVisitor {
+
+    private mutating func visit(_ node: FunctionCallExprSyntax) {
+        guard Lint.SQL.Read.isFetchAll(node) || module.helper(node)?.returnsRows == true else { return }
         let (top, reducer) = Lint.SQL.Read.carried(ExprSyntax(node))
         if let reducer {
             note(Syntax(reducer))
@@ -148,15 +151,12 @@ internal final class ReducedFetchVisitor: SyntaxVisitor {
         } else if let name = Lint.SQL.Read.bound(top), let body = Lint.SQL.Read.body(around: top) {
             uses(of: name, in: body, after: top.endPosition)
         }
-        return .visitChildren
     }
 
-    private func uses(of name: Swift::String, in body: Syntax, after position: AbsolutePosition) {
-        let finder = ReferenceFinder(name: name, after: position)
-        finder.walk(body)
+    private mutating func uses(of name: Swift::String, in body: Syntax, after position: AbsolutePosition) {
         var reductions: [Syntax] = []
         var whole = false
-        for reference in finder.references {
+        for reference in ReferenceFinder.references(named: name, after: position, in: body) {
             let (top, reducer) = Lint.SQL.Read.carried(ExprSyntax(reference))
             if let reducer {
                 reductions.append(Syntax(reducer))
@@ -178,7 +178,7 @@ internal final class ReducedFetchVisitor: SyntaxVisitor {
         return member.parent?.as(FunctionCallExprSyntax.self)?.calledExpression.as(MemberAccessExprSyntax.self) != member
     }
 
-    private func note(_ node: Syntax) {
+    private mutating func note(_ node: Syntax) {
         guard seen.insert(node.positionAfterSkippingLeadingTrivia).inserted else { return }
         reducers.append(node)
     }

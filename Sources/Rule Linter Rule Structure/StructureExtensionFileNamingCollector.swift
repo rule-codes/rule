@@ -2,18 +2,14 @@ internal import Lint
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
-internal final class StructureExtensionFileNamingCollector: SyntaxVisitor {
+internal struct StructureExtensionFileNamingCollector {
     var extensions: [ExtensionDeclSyntax] = []
     var declared: [Swift::String] = []
     var others: [Swift::String] = []
     var conformances: [Structure.Named] = []
     var statics: [Structure.Named] = []
 
-    var hasPrimaryType: Swift::Bool { !declared.isEmpty }
-
-    init() { super.init(viewMode: .sourceAccurate) }
-
-    override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
+    init(_ node: SourceFileSyntax) {
         for item in Lint.Syntax.Conditional.statements(node.statements) {
             guard case .decl(let decl) = item.item else { continue }
             if let extensionDecl = decl.as(ExtensionDeclSyntax.self) {
@@ -24,44 +20,6 @@ internal final class StructureExtensionFileNamingCollector: SyntaxVisitor {
                 continue
             }
             if structureExtensionFileNamingIsPrimaryTypeDecl(decl) { declare(decl, in: nil) }
-        }
-        return .skipChildren
-    }
-
-    private func declare(_ decl: DeclSyntax, in owner: Swift::String?) {
-        guard let group = decl.asProtocol((any DeclGroupSyntax).self),
-            let named = decl.asProtocol((any NamedDeclSyntax).self)
-        else { return }
-        let name = Lint.Syntax.Identifier.unescaped(named.name.text)
-        let path = owner.map { "\($0).\(name)" } ?? name
-        guard isPrimary(decl) else {
-            others.append(path)
-            return
-        }
-        declared.append(path)
-        adopt(group.inheritanceClause, by: path)
-        guard !decl.is(ProtocolDeclSyntax.self) else { return }
-        collect(group.memberBlock, of: path)
-    }
-
-    private func collect(_ block: MemberBlockSyntax, of owner: Swift::String) {
-        for member in block.members {
-            let decl = member.decl
-            if structureExtensionFileNamingIsPrimaryTypeDecl(decl) {
-                declare(decl, in: owner)
-            } else if let alias = decl.as(TypeAliasDeclSyntax.self) {
-                others.append("\(owner).\(Lint.Syntax.Identifier.unescaped(alias.name.text))")
-            } else if let name = structureExtensionFileNamingStaticName(decl) {
-                statics.append(Structure.Named(type: owner, name: name))
-            }
-        }
-    }
-
-    private func adopt(_ clause: InheritanceClauseSyntax?, by owner: Swift::String) {
-        guard let clause else { return }
-        for inherited in clause.inheritedTypes {
-            guard let name = structureDottedName(of: inherited.type) else { continue }
-            conformances.append(Structure.Named(type: owner, name: Lint.Syntax.Identifier.unescaped(name)))
         }
     }
 }
@@ -83,4 +41,46 @@ internal func structureExtensionFileNamingStaticName(_ decl: DeclSyntax) -> Swif
 
 internal func structureExtensionFileNamingBaseKey(_ type: TypeSyntax) -> Swift::String {
     structureDottedName(of: type) ?? type.trimmedDescription
+}
+
+extension StructureExtensionFileNamingCollector {
+
+    var hasPrimaryType: Swift::Bool { !declared.isEmpty }
+
+    private mutating func declare(_ decl: DeclSyntax, in owner: Swift::String?) {
+        guard let group = decl.asProtocol((any DeclGroupSyntax).self),
+            let named = decl.asProtocol((any NamedDeclSyntax).self)
+        else { return }
+        let name = Lint.Syntax.Identifier.unescaped(named.name.text)
+        let path = owner.map { "\($0).\(name)" } ?? name
+        guard isPrimary(decl) else {
+            others.append(path)
+            return
+        }
+        declared.append(path)
+        adopt(group.inheritanceClause, by: path)
+        guard !decl.is(ProtocolDeclSyntax.self) else { return }
+        collect(group.memberBlock, of: path)
+    }
+
+    private mutating func collect(_ block: MemberBlockSyntax, of owner: Swift::String) {
+        for member in block.members {
+            let decl = member.decl
+            if structureExtensionFileNamingIsPrimaryTypeDecl(decl) {
+                declare(decl, in: owner)
+            } else if let alias = decl.as(TypeAliasDeclSyntax.self) {
+                others.append("\(owner).\(Lint.Syntax.Identifier.unescaped(alias.name.text))")
+            } else if let name = structureExtensionFileNamingStaticName(decl) {
+                statics.append(Structure.Named(type: owner, name: name))
+            }
+        }
+    }
+
+    private mutating func adopt(_ clause: InheritanceClauseSyntax?, by owner: Swift::String) {
+        guard let clause else { return }
+        for inherited in clause.inheritedTypes {
+            guard let name = structureDottedName(of: inherited.type) else { continue }
+            conformances.append(Structure.Named(type: owner, name: Lint.Syntax.Identifier.unescaped(name)))
+        }
+    }
 }

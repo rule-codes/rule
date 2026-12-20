@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -45,8 +46,7 @@ extension Lint.Rule {
                 converter: source.converter,
                 index: source.index
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         }
     )
 }
@@ -97,25 +97,31 @@ internal func structureWrapperBackingExposedHasUsableFromInline(
     return false
 }
 
-internal final class StructureWrapperBackingExposedVisitor: SyntaxVisitor {
+internal struct StructureWrapperBackingExposedVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-    var typeDepth: Swift::Int = 0
     let index: Lint.Source.Index
+}
 
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        index: Lint.Source.Index
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.index = index
-        super.init(viewMode: .sourceAccurate)
+extension StructureWrapperBackingExposedVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(VariableDeclSyntax.self, in: tree).compactMap(match)
+    }
+
+    private static func isInsideType(_ node: Syntax) -> Swift::Bool {
+        var current = node.parent
+        while let candidate = current {
+            if candidate.is(StructDeclSyntax.self) || candidate.is(ClassDeclSyntax.self)
+                || candidate.is(ActorDeclSyntax.self) || candidate.is(EnumDeclSyntax.self)
+                || candidate.is(ExtensionDeclSyntax.self)
+            {
+                return true
+            }
+            current = candidate.parent
+        }
+        return false
     }
 
     private func witnessesRequirement(_ name: Swift::String, _ node: Syntax) -> Swift::Bool {
@@ -139,43 +145,13 @@ internal final class StructureWrapperBackingExposedVisitor: SyntaxVisitor {
         return false
     }
 
-    override func visit(_: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        typeDepth += 1
-        return .visitChildren
-    }
-    override func visitPost(_: StructDeclSyntax) { typeDepth -= 1 }
-
-    override func visit(_: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        typeDepth += 1
-        return .visitChildren
-    }
-    override func visitPost(_: ClassDeclSyntax) { typeDepth -= 1 }
-
-    override func visit(_: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        typeDepth += 1
-        return .visitChildren
-    }
-    override func visitPost(_: ActorDeclSyntax) { typeDepth -= 1 }
-
-    override func visit(_: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        typeDepth += 1
-        return .visitChildren
-    }
-    override func visitPost(_: EnumDeclSyntax) { typeDepth -= 1 }
-
-    override func visit(_: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        typeDepth += 1
-        return .visitChildren
-    }
-    override func visitPost(_: ExtensionDeclSyntax) { typeDepth -= 1 }
-
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard typeDepth > 0 else { return .visitChildren }
+    private func match(_ node: VariableDeclSyntax) -> Diagnostic.Record? {
+        guard Self.isInsideType(Syntax(node)) else { return nil }
         if structureWrapperBackingExposedHasPrivateOrFilePrivate(node.modifiers) {
-            return .visitChildren
+            return nil
         }
         if structureWrapperBackingExposedHasUsableFromInline(node.attributes) {
-            return .visitChildren
+            return nil
         }
         for binding in node.bindings {
             guard let identifier = binding.pattern.as(IdentifierPatternSyntax.self) else {
@@ -190,21 +166,18 @@ internal final class StructureWrapperBackingExposedVisitor: SyntaxVisitor {
             let location = converter.location(
                 for: node.bindingSpecifier.positionAfterSkippingLeadingTrivia
             )
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "wrapper backing exposed",
-                    message: structureWrapperBackingExposedMessage
-                )
+            return Diagnostic.Record(
+                location: Source.Location(
+                    fileID: source.name.id,
+                    filePath: source.name.path,
+                    line: Text.Line.Number(UInt(location.line)),
+                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+                ),
+                severity: severity,
+                identifier: "wrapper backing exposed",
+                message: structureWrapperBackingExposedMessage
             )
-            break
         }
-        return .visitChildren
+        return nil
     }
 }

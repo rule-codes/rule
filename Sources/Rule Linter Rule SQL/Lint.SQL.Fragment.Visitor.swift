@@ -1,30 +1,27 @@
 internal import Lint
 internal import Linter_Rule_Scope
-package import SwiftSyntax
+internal import SwiftSyntax
 
 extension Lint.SQL.Fragment {
-    package final class Visitor: SyntaxVisitor {
-        var sites: [Site] = []
-
-        package init() {
-            super.init(viewMode: .sourceAccurate)
+    enum Visitor {
+        static func sites(in tree: some SyntaxProtocol) -> [Site] {
+            var sites: [Site] = []
+            Lint.Syntax.walk(in: tree) { node in
+                if let macro = node.as(MacroExpansionExprSyntax.self) {
+                    sites += site(node, name: macro.macroName.text, arguments: macro.arguments)
+                } else if let macro = node.as(MacroExpansionDeclSyntax.self) {
+                    sites += site(node, name: macro.macroName.text, arguments: macro.arguments)
+                }
+                return .visitChildren
+            }
+            return sites
         }
 
-        package override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
-            record(Syntax(node), name: node.macroName.text, arguments: node.arguments)
-            return .visitChildren
-        }
-
-        package override func visit(_ node: MacroExpansionDeclSyntax) -> SyntaxVisitorContinueKind {
-            record(Syntax(node), name: node.macroName.text, arguments: node.arguments)
-            return .visitChildren
-        }
-
-        func record(_ macro: Syntax, name: Swift::String, arguments: LabeledExprListSyntax) {
+        static func site(_ macro: Syntax, name: Swift::String, arguments: LabeledExprListSyntax) -> [Site] {
             guard name == "sql", let first = arguments.first, first.label == nil,
                 let literal = first.expression.as(StringLiteralExprSyntax.self)
-            else { return }
-            sites.append(Site(macro: macro, literal: literal))
+            else { return [] }
+            return [Site(macro: macro, literal: literal)]
         }
     }
 }

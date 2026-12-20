@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -32,13 +33,12 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = StructureRawHTMLTagElementVisitor(
+            StructureRawHTMLTagElementVisitor(
                 source: source.file,
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            .matches(in: source.tree)
         }
     )
 }
@@ -55,22 +55,21 @@ internal let structureRawHTMLTagElementTypedTags: Set<Swift::String> = [
     "textarea", "tfoot", "th", "thead", "title", "tr", "ul",
 ]
 
-internal final class StructureRawHTMLTagElementVisitor: SyntaxVisitor {
+internal struct StructureRawHTMLTagElementVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension StructureRawHTMLTagElementVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).compactMap(match)
     }
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    private func match(_ node: FunctionCallExprSyntax) -> Diagnostic.Record? {
         guard Self.isRawHTMLTagElementCall(node.calledExpression) else {
-            return .visitChildren
+            return nil
         }
         guard
             let first = node.arguments.first,
@@ -79,27 +78,24 @@ internal final class StructureRawHTMLTagElementVisitor: SyntaxVisitor {
             literal.segments.count == 1,
             let segment = literal.segments.first?.as(StringSegmentSyntax.self)
         else {
-            return .visitChildren
+            return nil
         }
         let tag = segment.content.text
         guard structureRawHTMLTagElementTypedTags.contains(tag) else {
-            return .visitChildren
+            return nil
         }
         let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "raw html tag element",
-                message: "[raw html tag element]: use the typed `HTML.\(tag)` element instead of `HTML.Tag.Element(tag: \"\(tag)\")`."
-            )
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "raw html tag element",
+            message: "[raw html tag element]: use the typed `HTML.\(tag)` element instead of `HTML.Tag.Element(tag: \"\(tag)\")`."
         )
-        return .visitChildren
     }
 
     private static func isRawHTMLTagElementCall(_ expr: ExprSyntax) -> Swift::Bool {

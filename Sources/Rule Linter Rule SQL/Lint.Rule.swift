@@ -224,8 +224,7 @@ extension Lint.Rule {
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = Lint.SQL.Edge.Visitor()
-            visitor.walk(source.tree)
+            let visitor = Lint.SQL.Edge.Visitor(in: source.tree)
             return Lint.Rule.Observation(
                 findings: visitor.executions.map { call in
                     Lint.Scope.record(

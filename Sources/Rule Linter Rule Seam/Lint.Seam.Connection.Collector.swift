@@ -1,16 +1,19 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Seam.Connection {
 
-    internal final class Collector: SyntaxVisitor {
-        var found = false
-
-        override func visit(_ node: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
-            if ["SQLite", "ISO.9075"].contains(node.baseType.trimmedDescription), ["Database", "Connection"].contains(node.name.text) {
-                found = true
-            }
-            return .visitChildren
+    internal enum Collector {
+        static func found(in type: some SyntaxProtocol) -> Swift::Bool {
+            Lint.Syntax.contains(
+                MemberTypeSyntax.self,
+                in: type,
+                where: { node in
+                    ["SQLite", "ISO.9075"].contains(node.baseType.trimmedDescription)
+                        && ["Database", "Connection"].contains(node.name.text)
+                }
+            )
         }
     }
 }

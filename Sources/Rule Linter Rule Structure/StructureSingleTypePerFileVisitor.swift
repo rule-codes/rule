@@ -1,5 +1,6 @@
 internal import Cardinal
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -47,8 +48,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         },
         repair: { source in structureSingleTypePerFileRepair(source) }
     )
@@ -62,76 +62,69 @@ internal let structureSingleTypePerFileMessage: Swift::String =
     + "Move additional types to their own files; the file naming convention "
     + "[API-IMPL-006] requires the file name to match the type's nested path."
 
-internal final class StructureSingleTypePerFileVisitor: SyntaxVisitor {
+internal struct StructureSingleTypePerFileVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-    var topLevelCount: Cardinal = .zero
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension StructureSingleTypePerFileVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        var types: [(node: Syntax, position: AbsolutePosition)] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let clause = node.as(IfConfigClauseSyntax.self),
+                let clauses = clause.parent?.as(IfConfigClauseListSyntax.self), clauses.first?.id != clause.id
+            {
+                return .skipChildren
+            }
+            if let name = Self.typeName(of: node) { types.append((node, name.positionAfterSkippingLeadingTrivia)) }
+            return .visitChildren
+        }
+        var topLevelCount: Cardinal = .zero
+        var matches: [Diagnostic.Record] = []
+        for type in types {
+            guard counts(type.node) else { continue }
+            topLevelCount += .one
+            guard topLevelCount > .one else { continue }
+            matches.append(record(at: type.position))
+        }
+        return matches
     }
 
-    private func handleTypeDecl(_ node: some SyntaxProtocol, at position: AbsolutePosition) {
-        guard structureIsFileSignificant(node) else { return }
-        if let declaration = Syntax(node).asProtocol((any WithModifiersSyntax).self),
+    private static func typeName(of node: Syntax) -> TokenSyntax? {
+        if let declaration = node.as(StructDeclSyntax.self) { return declaration.name }
+        if let declaration = node.as(ClassDeclSyntax.self) { return declaration.name }
+        if let declaration = node.as(EnumDeclSyntax.self) { return declaration.name }
+        if let declaration = node.as(ActorDeclSyntax.self) { return declaration.name }
+        if let declaration = node.as(ProtocolDeclSyntax.self) { return declaration.name }
+        return nil
+    }
+
+    private func counts(_ node: Syntax) -> Swift::Bool {
+        guard structureIsFileSignificant(node) else { return false }
+        if let declaration = node.asProtocol((any WithModifiersSyntax).self),
             declaration.modifiers.contains(where: {
                 $0.name.tokenKind == .keyword(.private) || $0.name.tokenKind == .keyword(.fileprivate)
             })
         {
-            return
+            return false
         }
-        topLevelCount += .one
-        guard topLevelCount > .one else { return }
+        return true
+    }
+
+    private func record(at position: AbsolutePosition) -> Diagnostic.Record {
         let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "single type per file",
-                message: structureSingleTypePerFileMessage
-            )
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "single type per file",
+            message: structureSingleTypePerFileMessage
         )
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        handleTypeDecl(node, at: node.name.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        handleTypeDecl(node, at: node.name.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        handleTypeDecl(node, at: node.name.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        handleTypeDecl(node, at: node.name.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
-        handleTypeDecl(node, at: node.name.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-
-    override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
-        if let firstClause = node.clauses.first {
-            walk(firstClause)
-        }
-        return .skipChildren
     }
 }

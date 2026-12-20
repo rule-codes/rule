@@ -69,9 +69,7 @@ extension Lint.Rule {
             guard !Lint.Scope.Target.isTest(source.path) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = FetchedKeysVisitor()
-            visitor.walk(source.tree)
-            let findings = visitor.uses.map { use in
+            let findings = FetchedKeysVisitor(in: source.tree).uses.map { use in
                 Lint.Scope.record(
                     at: use,
                     in: source,
@@ -91,9 +89,18 @@ package let `fetched keys message`: Swift::String =
     + "statement a query and give it to the second, `Page.where { $0.document.in(documents.select { $0.id }) }`, or join "
     + "the two. The rows a write returned are not read: that write has run."
 
-internal final class FetchedKeysVisitor: SyntaxVisitor {
+internal struct FetchedKeysVisitor {
     var uses: [Syntax] = []
     private var seen: Swift::Set<AbsolutePosition> = []
+
+    init(in tree: some SyntaxProtocol) {
+        for node in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree, where: Lint.SQL.Read.isFetchAll) {
+            follow(Self.collected(ExprSyntax(node)))
+        }
+    }
+}
+
+extension FetchedKeysVisitor {
 
     static let collecting: Swift::Set<Swift::String> = ["Set", "Array"]
 
@@ -101,24 +108,12 @@ internal final class FetchedKeysVisitor: SyntaxVisitor {
 
     static let adding: Swift::Set<Swift::String> = ["formUnion", "append", "insert"]
 
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard Lint.SQL.Read.isFetchAll(node) else { return .visitChildren }
-        follow(Self.collected(ExprSyntax(node)))
-        return .visitChildren
-    }
-
-    private func follow(_ value: Syntax) {
+    private mutating func follow(_ value: Syntax) {
         if Self.isBound(value) {
             guard seen.insert(value.positionAfterSkippingLeadingTrivia).inserted else { return }
             uses.append(value)
         } else if let name = Lint.SQL.Read.bound(value) ?? Self.kept(value), let body = Lint.SQL.Read.body(around: value) {
-            let finder = ReferenceFinder(name: name, after: value.endPosition)
-            finder.walk(body)
-            for reference in finder.references { follow(Self.collected(ExprSyntax(reference))) }
+            for reference in ReferenceFinder.references(named: name, after: value.endPosition, in: body) { follow(Self.collected(ExprSyntax(reference))) }
         }
     }
 

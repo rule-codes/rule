@@ -1,6 +1,7 @@
 internal import Byte
 internal import File_System
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
 
@@ -12,8 +13,7 @@ internal func structureExtensionFileNamingRepair(
     guard filename.hasSuffix(".swift") else { return .unchanged }
     let basename = Swift::String(filename.dropLast(".swift".count))
     guard structureFileNameNestedPathMismatch(basename: filename, tree: source.tree) == nil else { return .unchanged }
-    let collector = StructureExtensionFileNamingCollector()
-    collector.walk(source.tree)
+    let collector = StructureExtensionFileNamingCollector(source.tree)
     let verdict = structureExtensionFileNamingVerdict(basename: basename, collector: collector)
     if let type = collector.declared.first {
         return verdict == .lawful ? .unchanged : structureRename(source, to: type)
@@ -154,22 +154,18 @@ internal func structureHoldsOnlyExtensions(_ block: IfConfigDeclSyntax) -> Swift
 }
 
 internal func structurePrivateNames(_ node: Syntax) -> Swift::Set<Swift::String> {
-    final class Finder: SyntaxAnyVisitor {
-        var names: Swift::Set<Swift::String> = []
-        override func visitAny(_ node: Syntax) -> SyntaxVisitorContinueKind {
-            guard let declaration = node.asProtocol((any WithModifiersSyntax).self),
-                declaration.modifiers.contains(where: { modifier in
-                    modifier.detail == nil
-                        && [.keyword(.private), .keyword(.fileprivate)].contains(modifier.name.tokenKind)
-                })
-            else { return .visitChildren }
-            for name in structureDeclaredNames(node) { names.insert(name) }
-            return .visitChildren
-        }
+    var names: Swift::Set<Swift::String> = []
+    Lint.Syntax.walk(in: node) { node in
+        guard let declaration = node.asProtocol((any WithModifiersSyntax).self),
+            declaration.modifiers.contains(where: { modifier in
+                modifier.detail == nil
+                    && [.keyword(.private), .keyword(.fileprivate)].contains(modifier.name.tokenKind)
+            })
+        else { return .visitChildren }
+        for name in structureDeclaredNames(node) { names.insert(name) }
+        return .visitChildren
     }
-    let finder = Finder(viewMode: .sourceAccurate)
-    finder.walk(node)
-    return finder.names
+    return names
 }
 
 internal func structureDeclaredNames(_ node: Syntax) -> [Swift::String] {
@@ -189,22 +185,20 @@ internal func structureDeclaredNames(_ node: Syntax) -> [Swift::String] {
 }
 
 internal func structureConditionalImports(_ node: Syntax) -> Swift::Set<Swift::String> {
-    final class Finder: SyntaxVisitor {
-        var modules: Swift::Set<Swift::String> = []
-        var depth = 0
-        override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
-            depth += 1
-            return .visitChildren
+    let imports = Lint.Syntax.collect(
+        ImportDeclSyntax.self,
+        in: node,
+        where: { declaration in
+            var current = declaration.parent
+            while let ancestor = current {
+                if ancestor.is(IfConfigDeclSyntax.self) { return true }
+                if ancestor.id == node.id { return false }
+                current = ancestor.parent
+            }
+            return false
         }
-        override func visitPost(_ node: IfConfigDeclSyntax) { depth -= 1 }
-        override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-            if depth > 0 { modules.insert(node.path.trimmedDescription) }
-            return .skipChildren
-        }
-    }
-    let finder = Finder(viewMode: .sourceAccurate)
-    finder.walk(node)
-    return finder.modules
+    )
+    return Swift::Set(imports.map { $0.path.trimmedDescription })
 }
 
 internal func structureTrimmedLines(_ text: Swift::String) -> Swift::String {

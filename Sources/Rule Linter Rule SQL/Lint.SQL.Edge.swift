@@ -49,8 +49,7 @@ extension Lint.SQL.Edge {
         guard checks(source) else {
             return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
         }
-        let visitor = Visitor()
-        visitor.walk(source.tree)
+        let visitor = Visitor(in: source.tree)
         var findings: [Diagnostic.Record] = visitor.calls.map { call in
             let declaration = Lint.Scope.Declaration.identity(of: call)
             return Lint.Scope.record(

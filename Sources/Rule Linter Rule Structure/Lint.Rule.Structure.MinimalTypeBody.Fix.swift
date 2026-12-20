@@ -1,4 +1,5 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 internal func structureMinimalTypeBodyFixed(
@@ -291,22 +292,20 @@ internal func structureMinimalTypeBodyNamesOutsideType(
         if let d = decl.as(TypeAliasDeclSyntax.self) { allowed.insert(d.name.text) }
         if let d = decl.as(ProtocolDeclSyntax.self) { allowed.insert(d.name.text) }
     }
-    final class Names: SyntaxVisitor {
-        var names: Swift::Set<Swift::String> = []
-        override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
-            names.insert(node.name.text)
-            return .visitChildren
-        }
-        override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-            if node.parent?.as(MemberAccessExprSyntax.self)?.declName.id != node.id {
-                names.insert(node.baseName.text)
+    var names: Swift::Set<Swift::String> = []
+    for member in moved {
+        Lint.Syntax.walk(in: member) { node in
+            if let type = node.as(IdentifierTypeSyntax.self) {
+                names.insert(type.name.text)
+            } else if let reference = node.as(DeclReferenceExprSyntax.self),
+                reference.parent?.as(MemberAccessExprSyntax.self)?.declName.id != reference.id
+            {
+                names.insert(reference.baseName.text)
             }
             return .visitChildren
         }
     }
-    let visitor = Names(viewMode: .sourceAccurate)
-    for member in moved { visitor.walk(member) }
-    for name in visitor.names {
+    for name in names {
         let bare = Swift::String(name.filter { $0 != "`" })
         guard let first = bare.first, first.isUppercase else { continue }
         if !allowed.contains(name) && !allowed.contains(bare) { return true }
@@ -414,7 +413,7 @@ internal final class StructureMinimalTypeBodyRewriter: SyntaxRewriter {
 
     override func visit(_ node: ClassDeclSyntax) -> DeclSyntax {
         guard !structureMinimalTypeBodyIsLocal(Syntax(node)),
-            !structureExtendsSyntaxVisitor(node.inheritanceClause),
+            !structureExtendsVisitorFamily(node.inheritanceClause),
             mayMoveMembers(of: node),
             let rewritten = fixed(
                 node: node,

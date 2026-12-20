@@ -45,9 +45,7 @@ extension Lint.Seam.Connection {
 
     static func takesConnection(_ node: FunctionDeclSyntax) -> Swift::Bool {
         node.signature.parameterClause.parameters.contains { parameter in
-            let collector = Collector(viewMode: .sourceAccurate)
-            collector.walk(parameter.type)
-            return collector.found
+            Collector.found(in: parameter.type)
         }
     }
 

@@ -1,13 +1,11 @@
 internal import Lint
 internal import SwiftSyntax
 
-internal final class Collector: SyntaxVisitor {
+internal struct Collector {
     var primaryTypes: [Primary] = []
     var topLevelExtensions: [ExtensionDeclSyntax] = []
 
-    init() { super.init(viewMode: .sourceAccurate) }
-
-    override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
+    init(_ node: SourceFileSyntax) {
         for item in Lint.Syntax.Conditional.statements(node.statements) {
             guard case .decl(let decl) = item.item else { continue }
             if let extensionDecl = decl.as(ExtensionDeclSyntax.self) {
@@ -40,6 +38,5 @@ internal final class Collector: SyntaxVisitor {
                 )
             )
         }
-        return .skipChildren
     }
 }

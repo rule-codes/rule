@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,12 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = StructureHoistedProtocolAliasVisitor(
+            StructureHoistedProtocolAliasVisitor(
                 source: source.file,
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            .matches(in: source.tree)
         }
     )
 }
@@ -50,29 +50,29 @@ internal func structureHoistedProtocolAliasIsSelfProtocolConformance(
     return inheritedName == "\(extendedName).Protocol"
 }
 
-internal final class StructureHoistedProtocolAliasVisitor: SyntaxVisitor {
+internal struct StructureHoistedProtocolAliasVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension StructureHoistedProtocolAliasVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(ExtensionDeclSyntax.self, in: tree).flatMap(records)
     }
 
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
+    private func records(_ node: ExtensionDeclSyntax) -> [Diagnostic.Record] {
+        var matches: [Diagnostic.Record] = []
         guard
             let extendedName = structureDottedName(
                 of: node.extendedType
             )
         else {
-            return .visitChildren
+            return []
         }
         guard let inheritance = node.inheritanceClause else {
-            return .visitChildren
+            return []
         }
         for inherited in inheritance.inheritedTypes {
             guard
@@ -103,6 +103,6 @@ internal final class StructureHoistedProtocolAliasVisitor: SyntaxVisitor {
                 )
             )
         }
-        return .visitChildren
+        return matches
     }
 }

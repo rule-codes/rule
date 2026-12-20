@@ -31,9 +31,7 @@ extension Lint.Rule {
             guard !Lint.Scope.Target.isTest(source.path) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = SQLLabelVisitor()
-            visitor.walk(source.tree)
-            let findings = visitor.labels.map { label in
+            let findings = SQLLabelVisitor.labels(in: source.tree).map { label in
                 Lint.Scope.record(
                     at: label,
                     in: source,
@@ -54,25 +52,22 @@ package let `sql label message`: Swift::String =
     + "and execute the typed statement; a fragment the builders cannot express yet becomes a `#sql` site, "
     + "which `sql fragment` and `sql registry` govern."
 
-internal final class SQLLabelVisitor: SyntaxVisitor {
-    var labels: [TokenSyntax] = []
+internal enum SQLLabelVisitor {
+}
 
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: LabeledExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let label = node.label, label.text == "sql",
-            let list = node.parent?.as(LabeledExprListSyntax.self),
-            let owner = list.parent
-        else { return .visitChildren }
-        if owner.is(FunctionCallExprSyntax.self)
-            || owner.is(SubscriptCallExprSyntax.self)
-            || owner.is(MacroExpansionExprSyntax.self)
-            || owner.is(MacroExpansionDeclSyntax.self)
-        {
-            labels.append(label)
+extension SQLLabelVisitor {
+    static func labels(in tree: some SyntaxProtocol) -> [TokenSyntax] {
+        Lint.Syntax.collect(LabeledExprSyntax.self, in: tree).compactMap { node in
+            guard let label = node.label, label.text == "sql",
+                let list = node.parent?.as(LabeledExprListSyntax.self),
+                let owner = list.parent
+            else { return nil }
+            let called =
+                owner.is(FunctionCallExprSyntax.self)
+                || owner.is(SubscriptCallExprSyntax.self)
+                || owner.is(MacroExpansionExprSyntax.self)
+                || owner.is(MacroExpansionDeclSyntax.self)
+            return called ? label : nil
         }
-        return .visitChildren
     }
 }

@@ -37,9 +37,7 @@ extension Lint.Seam.Host {
         guard holds(source.path) else {
             return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
         }
-        let visitor = Visitor(viewMode: .sourceAccurate)
-        visitor.walk(source.tree)
-        let records = visitor.found.map { found in
+        let records = Visitor(in: source.tree).found.map { found in
             Lint.Scope.record(at: found.node, in: source, severity: severity, identifier: identifier, message: found.message)
         }
         return Lint.Rule.Observation(findings: records, coverage: .measured)

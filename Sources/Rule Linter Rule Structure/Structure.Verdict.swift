@@ -144,8 +144,7 @@ private func structureExtensionFileNamingFindings(
     let basename = Swift::String(filename.dropLast(".swift".count))
     guard structureFileNameNestedPathMismatch(basename: filename, tree: tree) == nil else { return [] }
 
-    let collector = StructureExtensionFileNamingCollector()
-    collector.walk(tree)
+    let collector = StructureExtensionFileNamingCollector(tree)
     let verdict = structureExtensionFileNamingVerdict(basename: basename, collector: collector)
     guard verdict != .lawful else { return [] }
 

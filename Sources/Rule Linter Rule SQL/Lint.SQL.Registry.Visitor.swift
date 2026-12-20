@@ -3,21 +3,18 @@ internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.SQL.Registry {
-    final class Visitor: SyntaxVisitor {
-        var sites: [Syntax] = []
-
-        init() {
-            super.init(viewMode: .sourceAccurate)
-        }
-
-        override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
-            if node.macroName.text == "sql" { sites.append(Syntax(node)) }
-            return .visitChildren
-        }
-
-        override func visit(_ node: MacroExpansionDeclSyntax) -> SyntaxVisitorContinueKind {
-            if node.macroName.text == "sql" { sites.append(Syntax(node)) }
-            return .visitChildren
+    enum Visitor {
+        static func sites(in tree: some SyntaxProtocol) -> [Syntax] {
+            var sites: [Syntax] = []
+            Lint.Syntax.walk(in: tree) { node in
+                if node.as(MacroExpansionExprSyntax.self)?.macroName.text == "sql"
+                    || node.as(MacroExpansionDeclSyntax.self)?.macroName.text == "sql"
+                {
+                    sites.append(node)
+                }
+                return .visitChildren
+            }
+            return sites
         }
     }
 }

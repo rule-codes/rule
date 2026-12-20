@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -37,8 +38,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         }
     )
 }
@@ -97,57 +97,50 @@ internal func structureTypeTransformPlacementHasStaticOrClassModifier(
     return false
 }
 
-internal final class StructureTypeTransformPlacementVisitor: SyntaxVisitor {
+internal struct StructureTypeTransformPlacementVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension StructureTypeTransformPlacementVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(FunctionDeclSyntax.self, in: tree, skipping: { $0.is(ProtocolDeclSyntax.self) })
+            .compactMap(match)
     }
 
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
+    private func match(_ node: FunctionDeclSyntax) -> Diagnostic.Record? {
         if structureTypeTransformPlacementHasStaticOrClassModifier(node.modifiers) {
-            return .visitChildren
+            return nil
         }
         if ["asUnownedSerialExecutor", "asUnownedTaskExecutor"].contains(node.name.text) {
-            return .visitChildren
+            return nil
         }
         let name = node.name.text
         guard let suffix = structureTypeTransformPlacementTransformSuffix(of: name) else {
-            return .visitChildren
+            return nil
         }
         guard let returnType = node.signature.returnClause?.type else {
-            return .visitChildren
+            return nil
         }
         guard let returnLeaf = structureTypeTransformPlacementReturnTypeLeafName(returnType) else {
-            return .visitChildren
+            return nil
         }
-        guard returnLeaf == suffix else { return .visitChildren }
+        guard returnLeaf == suffix else { return nil }
         let location = converter.location(
             for: node.funcKeyword.positionAfterSkippingLeadingTrivia
         )
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "type transform placement",
-                message: structureTypeTransformPlacementMessage
-            )
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "type transform placement",
+            message: structureTypeTransformPlacementMessage
         )
-        return .visitChildren
-    }
-
-    override func visit(_: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
-        return .skipChildren
     }
 }

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -40,8 +41,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         }
     )
 }
@@ -65,48 +65,44 @@ internal let structureThrowingWrapperInitLaxTypeAllowlist: Swift::Set<Swift::Str
     "String", "Substring", "Character",
 ]
 
-internal final class StructureThrowingWrapperInitVisitor: SyntaxVisitor {
+internal struct StructureThrowingWrapperInitVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension StructureThrowingWrapperInitVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(InitializerDeclSyntax.self, in: tree).compactMap(match)
     }
 
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
+    private func match(_ node: InitializerDeclSyntax) -> Diagnostic.Record? {
         guard node.signature.effectSpecifiers?.throwsClause != nil else {
-            return .visitChildren
+            return nil
         }
-        guard let body = node.body else { return .visitChildren }
+        guard let body = node.body else { return nil }
         let statements = body.statements
-        guard statements.count == 1 else { return .visitChildren }
-        guard let only = statements.first?.item else { return .visitChildren }
-        guard isBaseInitializerTryForward(Syntax(only)) else { return .visitChildren }
+        guard statements.count == 1 else { return nil }
+        guard let only = statements.first?.item else { return nil }
+        guard isBaseInitializerTryForward(Syntax(only)) else { return nil }
         if isInsideExtensionOnLaxType(Syntax(node)) {
-            return .visitChildren
+            return nil
         }
         let location = converter.location(
             for: node.initKeyword.positionAfterSkippingLeadingTrivia
         )
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "throwing wrapper init",
-                message: structureThrowingWrapperInitMessage
-            )
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "throwing wrapper init",
+            message: structureThrowingWrapperInitMessage
         )
-        return .visitChildren
     }
 
     private func isInsideExtensionOnLaxType(_ node: Syntax) -> Swift::Bool {

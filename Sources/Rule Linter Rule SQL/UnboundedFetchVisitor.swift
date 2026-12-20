@@ -52,9 +52,7 @@ extension Lint.Rule {
             guard !Lint.Scope.Target.isTest(source.path) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = UnboundedFetchVisitor()
-            visitor.walk(source.tree)
-            let findings = visitor.names.map { name in
+            let findings = UnboundedFetchVisitor.names(in: source.tree).map { name in
                 Lint.Scope.record(
                     at: name,
                     in: source,
@@ -76,25 +74,22 @@ package let `unbounded fetch message`: Swift::String =
     + "state the bound of a read that is small by nature, `fetch.all(connection, maximum: n)`, which throws when "
     + "the database returns more; or page through it."
 
-internal final class UnboundedFetchVisitor: SyntaxVisitor {
-    var names: [TokenSyntax] = []
+internal enum UnboundedFetchVisitor {
+}
 
-    init() {
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if let all = node.calledExpression.as(MemberAccessExprSyntax.self),
-            all.declName.baseName.text == "all",
-            let fetch = all.base?.as(MemberAccessExprSyntax.self),
-            fetch.declName.baseName.text == "fetch",
-            !Self.limited(fetch.base),
-            !Lint.SQL.Read.writes(fetch.base),
-            !node.arguments.contains(where: { $0.label?.text == "maximum" })
-        {
-            names.append(all.declName.baseName)
+extension UnboundedFetchVisitor {
+    static func names(in tree: some SyntaxProtocol) -> [TokenSyntax] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).compactMap { node in
+            guard let all = node.calledExpression.as(MemberAccessExprSyntax.self),
+                all.declName.baseName.text == "all",
+                let fetch = all.base?.as(MemberAccessExprSyntax.self),
+                fetch.declName.baseName.text == "fetch",
+                !limited(fetch.base),
+                !Lint.SQL.Read.writes(fetch.base),
+                !node.arguments.contains(where: { $0.label?.text == "maximum" })
+            else { return nil }
+            return all.declName.baseName
         }
-        return .visitChildren
     }
 
     static func limited(_ expression: ExprSyntax?) -> Swift::Bool {

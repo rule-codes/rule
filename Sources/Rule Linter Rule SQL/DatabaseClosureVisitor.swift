@@ -89,8 +89,6 @@ extension DatabaseClosureVisitor {
         guard closure.signature?.returnClause == nil else { return false }
         let statements = closure.statements
         guard statements.count > 1 else { return false }
-        let returns = ReturnVisitor()
-        returns.walk(statements)
-        return returns.found
+        return ReturnVisitor.found(in: statements)
     }
 }

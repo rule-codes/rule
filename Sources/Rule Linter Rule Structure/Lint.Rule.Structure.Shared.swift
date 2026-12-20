@@ -67,7 +67,7 @@ internal func structureDottedName(of type: TypeSyntax) -> Swift::String? {
     return nil
 }
 
-internal func structureExtendsSyntaxVisitor(_ clause: InheritanceClauseSyntax?) -> Swift::Bool {
+internal func structureExtendsVisitorFamily(_ clause: InheritanceClauseSyntax?) -> Swift::Bool {
     guard let clause else { return false }
     for inherited in clause.inheritedTypes {
         let type = inherited.type

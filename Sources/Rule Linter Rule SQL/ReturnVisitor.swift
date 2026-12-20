@@ -2,19 +2,19 @@ internal import Lint
 internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ReturnVisitor: SyntaxVisitor {
-    var found = false
+internal enum ReturnVisitor {
+}
 
-    init() {
-        super.init(viewMode: .sourceAccurate)
+extension ReturnVisitor {
+    static func found(in statements: some SyntaxProtocol) -> Swift::Bool {
+        Lint.Syntax.contains(
+            ReturnStmtSyntax.self,
+            in: statements,
+            skipping: { node in
+                node.is(ClosureExprSyntax.self) || node.is(FunctionDeclSyntax.self)
+                    || node.is(AccessorBlockSyntax.self)
+            },
+            where: { $0.expression != nil }
+        )
     }
-
-    override func visit(_ node: ReturnStmtSyntax) -> SyntaxVisitorContinueKind {
-        if node.expression != nil { found = true }
-        return .skipChildren
-    }
-
-    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-    override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 }

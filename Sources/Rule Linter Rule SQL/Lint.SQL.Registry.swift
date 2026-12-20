@@ -58,13 +58,11 @@ extension Lint.SQL.Registry {
         _ source: borrowing Lint.Source.Parsed,
         severity: Diagnostic.Severity
     ) -> [Diagnostic.Record] {
-        let visitor = Visitor()
-        visitor.walk(source.tree)
         let file = source.path.underlying
         let listed = registry.exceptions.entries(in: file)
         var order: [Swift::String] = []
         var groups: [Swift::String: [Syntax]] = [:]
-        for site in visitor.sites {
+        for site in Visitor.sites(in: source.tree) {
             let declaration = Lint.Scope.Declaration.identity(of: site)
             if groups[declaration] == nil { order.append(declaration) }
             groups[declaration, default: []].append(site)

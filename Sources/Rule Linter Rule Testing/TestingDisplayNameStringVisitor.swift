@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -31,8 +32,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         },
         repair: { source in
             guard let contents = testingDisplayNameStringFixed(source) else { return .unchanged }
@@ -124,66 +124,49 @@ internal func displayNameCanBeRawIdentifier(_ text: Swift::String) -> Swift::Boo
     return true
 }
 
-internal final class TestingDisplayNameStringVisitor: SyntaxVisitor {
+internal struct TestingDisplayNameStringVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension TestingDisplayNameStringVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(Syntax.self, in: tree).compactMap { node in
+            if let function = node.as(FunctionDeclSyntax.self) {
+                return check(name: function.name, attributes: function.attributes)
+            }
+            guard
+                node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self) || node.is(ClassDeclSyntax.self)
+                    || node.is(ActorDeclSyntax.self),
+                let group = node.asProtocol((any DeclGroupSyntax).self),
+                let name = node.asProtocol((any NamedDeclSyntax).self)?.name
+            else { return nil }
+            return check(name: name, attributes: group.attributes)
+        }
     }
 
-    private func check(name: TokenSyntax, attributes: AttributeListSyntax) {
-        guard let attribute = testingDisplayNameAttribute(attributes) else { return }
-        guard let literal = testingDisplayNameLiteral(attribute) else { return }
-        guard let content = testingDisplayNameContent(literal) else { return }
-        guard displayNameCanBeRawIdentifier(content) else { return }
+    private func check(name: TokenSyntax, attributes: AttributeListSyntax) -> Diagnostic.Record? {
+        guard let attribute = testingDisplayNameAttribute(attributes) else { return nil }
+        guard let literal = testingDisplayNameLiteral(attribute) else { return nil }
+        guard let content = testingDisplayNameContent(literal) else { return nil }
+        guard displayNameCanBeRawIdentifier(content) else { return nil }
 
         let isDuplicate = testingDisplayNameDuplicatesDeclaration(name: name, content: content)
 
         let location = converter.location(for: literal.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "test display name string",
-                message: isDuplicate
-                    ? testingDisplayNameDuplicateMessage : testingDisplayNameStringMessage
-            )
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "test display name string",
+            message: isDuplicate
+                ? testingDisplayNameDuplicateMessage : testingDisplayNameStringMessage
         )
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, attributes: node.attributes)
-        return .visitChildren
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, attributes: node.attributes)
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, attributes: node.attributes)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, attributes: node.attributes)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(name: node.name, attributes: node.attributes)
-        return .visitChildren
     }
 }

@@ -33,9 +33,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = WriteResultVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
-            return visitor.found.map { found in
+            WriteResultVisitor.found(in: source.tree).map { found in
                 Lint.Scope.record(
                     at: found.node,
                     in: source,
@@ -49,39 +47,35 @@ extension Lint.Rule {
     )
 }
 
-private final class WriteResultVisitor: SyntaxVisitor {
-    var found: [(node: Syntax, detail: Swift::String)] = []
+private enum WriteResultVisitor {
+}
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "write",
-            let closure = node.trailingClosure ?? node.arguments.last?.expression.as(ClosureExprSyntax.self)
-        else { return .visitChildren }
-        let inner = Inner(viewMode: .sourceAccurate)
-        inner.walk(closure.statements)
-        found += inner.found
-        return .visitChildren
+extension WriteResultVisitor {
+    static func found(in tree: some SyntaxProtocol) -> [(node: Syntax, detail: Swift::String)] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).flatMap { node in
+            guard node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "write",
+                let closure = node.trailingClosure ?? node.arguments.last?.expression.as(ClosureExprSyntax.self)
+            else { return [(node: Syntax, detail: Swift::String)]() }
+            return inner(closure.statements)
+        }
     }
 
-    final class Inner: SyntaxVisitor {
+    static func inner(_ statements: CodeBlockItemListSyntax) -> [(node: Syntax, detail: Swift::String)] {
         var found: [(node: Syntax, detail: Swift::String)] = []
-
-        override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-
-        override func visit(_ node: DoStmtSyntax) -> SyntaxVisitorContinueKind {
-            if !node.catchClauses.isEmpty {
-                found.append((Syntax(node), "This `do` catches; let the error leave the closure."))
+        Lint.Syntax.walk(in: statements) { node in
+            if node.is(ClosureExprSyntax.self) { return .skipChildren }
+            if let statement = node.as(DoStmtSyntax.self), !statement.catchClauses.isEmpty {
+                found.append((node, "This `do` catches; let the error leave the closure."))
+            } else if let statement = node.as(ReturnStmtSyntax.self) {
+                let text = statement.expression?.trimmedDescription ?? ""
+                if text.hasPrefix(".success(") || text.hasPrefix(".failure(") || text.hasPrefix("Result")
+                    || text.contains("Result<")
+                {
+                    found.append((node, "This returns a `Result`; return the value, and throw the error."))
+                }
             }
             return .visitChildren
         }
-
-        override func visit(_ node: ReturnStmtSyntax) -> SyntaxVisitorContinueKind {
-            let text = node.expression?.trimmedDescription ?? ""
-            if text.hasPrefix(".success(") || text.hasPrefix(".failure(") || text.hasPrefix("Result")
-                || text.contains("Result<")
-            {
-                found.append((Syntax(node), "This returns a `Result`; return the value, and throw the error."))
-            }
-            return .visitChildren
-        }
+        return found
     }
 }

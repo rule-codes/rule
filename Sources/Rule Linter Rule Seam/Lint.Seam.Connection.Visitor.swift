@@ -1,19 +1,23 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Seam.Connection {
 
-    internal final class Visitor: SyntaxVisitor {
-        var sites: [FunctionDeclSyntax] = []
-
-        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-            if Lint.Seam.Connection.isPublic(node), Lint.Seam.Connection.takesConnection(node),
-                !Lint.Seam.Connection.lifecycle.contains(node.name.text), !Lint.Seam.Connection.isAdapter(node),
-                !Lint.Seam.Connection.isWitness(node)
-            {
-                sites.append(node)
+    internal enum Visitor {
+        static func sites(in tree: some SyntaxProtocol) -> [FunctionDeclSyntax] {
+            var sites: [FunctionDeclSyntax] = []
+            Lint.Syntax.walk(in: tree) { node in
+                guard let function = node.as(FunctionDeclSyntax.self) else { return .visitChildren }
+                if Lint.Seam.Connection.isPublic(function), Lint.Seam.Connection.takesConnection(function),
+                    !Lint.Seam.Connection.lifecycle.contains(function.name.text),
+                    !Lint.Seam.Connection.isAdapter(function), !Lint.Seam.Connection.isWitness(function)
+                {
+                    sites.append(function)
+                }
+                return .skipChildren
             }
-            return .skipChildren
+            return sites
         }
     }
 }

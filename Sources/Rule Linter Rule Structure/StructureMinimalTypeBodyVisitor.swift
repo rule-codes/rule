@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -81,8 +82,7 @@ extension Lint.Rule {
                 severity: severity,
                 converter: source.converter
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            return visitor.matches(in: source.tree)
         },
         repair: { source in
             guard let contents = structureMinimalTypeBodyFixed(source) else { return .unchanged }
@@ -172,37 +172,100 @@ internal func structureMinimalTypeBodyIsStaticOrClassMember(
     return false
 }
 
-internal final class StructureMinimalTypeBodyVisitor: SyntaxVisitor {
+internal struct StructureMinimalTypeBodyVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+internal func structureMinimalTypeBodyIsTracked(_ member: MemberBlockItemSyntax) -> Swift::Bool {
+    member.leadingTrivia.contains { piece in
+        guard case .lineComment(let text) = piece else { return false }
+        guard let marker = text.range(of: "TRACKING:") else { return false }
+        let rest = text[marker.upperBound...]
+        guard let issue = rest.range(of: "toolchain-issues#") else { return false }
+        return rest[issue.upperBound...].first?.isNumber == true
+    }
+}
+
+internal func structureMinimalTypeBodyHasExtensionPatternAttribute(
+    _ attributes: AttributeListSyntax
+) -> Swift::Bool {
+    for attribute in attributes {
+        guard let attr = attribute.as(AttributeSyntax.self) else { continue }
+        let name = attr.attributeName.trimmedDescription
+        if name == "resultBuilder" || name.hasSuffix(".resultBuilder") {
+            return true
+        }
+        let leaf = name.split(separator: ".").last.map(Swift::String.init) ?? name
+        guard let first = leaf.first, first.isUppercase else { continue }
+        if structureMinimalTypeBodyNonMacroCapitalisedAttributes.contains(leaf) { continue }
+        return true
+    }
+    return false
+}
+
+internal let structureMinimalTypeBodyNonMacroCapitalisedAttributes: Swift::Set<Swift::String> = [
+    "MainActor",
+    "NSCopying", "NSManaged", "NSApplicationMain",
+    "UIApplicationMain",
+    "IBOutlet", "IBAction", "IBDesignable", "IBInspectable", "IBSegueAction",
+    "GKInspectable",
+]
+
+internal func structureMinimalTypeBodyIsLocal(_ node: Syntax) -> Swift::Bool {
+    var current = node.parent
+    while let candidate = current {
+        if candidate.is(CodeBlockSyntax.self) || candidate.is(ClosureExprSyntax.self)
+            || candidate.is(AccessorBlockSyntax.self)
+        {
+            return true
+        }
+        current = candidate.parent
+    }
+    return false
+}
+
+extension StructureMinimalTypeBodyVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(Syntax.self, in: tree).flatMap { node -> [Diagnostic.Record] in
+            guard let block = checkedBlock(node) else { return [] }
+            return checkMembers(block).map(record)
+        }
     }
 
-    private func emit(at position: AbsolutePosition) {
+    private func checkedBlock(_ node: Syntax) -> MemberBlockSyntax? {
+        guard let group = node.asProtocol((any DeclGroupSyntax).self),
+            node.is(StructDeclSyntax.self) || node.is(ClassDeclSyntax.self) || node.is(ActorDeclSyntax.self)
+                || node.is(EnumDeclSyntax.self),
+            !structureMinimalTypeBodyIsLocal(node),
+            !structureMinimalTypeBodyHasExtensionPatternAttribute(group.attributes)
+        else { return nil }
+        if let classDecl = node.as(ClassDeclSyntax.self), structureExtendsVisitorFamily(classDecl.inheritanceClause) {
+            return nil
+        }
+        return group.memberBlock
+    }
+
+    private func record(at position: AbsolutePosition) -> Diagnostic.Record {
         let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "minimal type body",
-                message: structureMinimalTypeBodyMessage
-            )
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "minimal type body",
+            message: structureMinimalTypeBodyMessage
         )
     }
 
-    private func checkMembers(_ block: MemberBlockSyntax) {
+    private func checkMembers(_ block: MemberBlockSyntax) -> [AbsolutePosition] {
+        var positions: [AbsolutePosition] = []
+        func emit(at position: AbsolutePosition) { positions.append(position) }
         for member in Lint.Syntax.Conditional.members(block) {
             if structureMinimalTypeBodyIsTracked(member) { continue }
             let decl = member.decl
@@ -273,100 +336,6 @@ internal final class StructureMinimalTypeBodyVisitor: SyntaxVisitor {
                 continue
             }
         }
+        return positions
     }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        if structureMinimalTypeBodyIsLocal(Syntax(node)) {
-            return .visitChildren
-        }
-        if structureMinimalTypeBodyHasExtensionPatternAttribute(node.attributes) {
-            return .visitChildren
-        }
-        checkMembers(node.memberBlock)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        if structureMinimalTypeBodyIsLocal(Syntax(node)) {
-            return .visitChildren
-        }
-        if structureMinimalTypeBodyHasExtensionPatternAttribute(node.attributes) {
-            return .visitChildren
-        }
-        if structureExtendsSyntaxVisitor(node.inheritanceClause) {
-            return .visitChildren
-        }
-        checkMembers(node.memberBlock)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        if structureMinimalTypeBodyIsLocal(Syntax(node)) {
-            return .visitChildren
-        }
-        if structureMinimalTypeBodyHasExtensionPatternAttribute(node.attributes) {
-            return .visitChildren
-        }
-        checkMembers(node.memberBlock)
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        if structureMinimalTypeBodyIsLocal(Syntax(node)) {
-            return .visitChildren
-        }
-        if structureMinimalTypeBodyHasExtensionPatternAttribute(node.attributes) {
-            return .visitChildren
-        }
-        checkMembers(node.memberBlock)
-        return .visitChildren
-    }
-}
-
-internal func structureMinimalTypeBodyIsTracked(_ member: MemberBlockItemSyntax) -> Swift::Bool {
-    member.leadingTrivia.contains { piece in
-        guard case .lineComment(let text) = piece else { return false }
-        guard let marker = text.range(of: "TRACKING:") else { return false }
-        let rest = text[marker.upperBound...]
-        guard let issue = rest.range(of: "toolchain-issues#") else { return false }
-        return rest[issue.upperBound...].first?.isNumber == true
-    }
-}
-
-internal func structureMinimalTypeBodyHasExtensionPatternAttribute(
-    _ attributes: AttributeListSyntax
-) -> Swift::Bool {
-    for attribute in attributes {
-        guard let attr = attribute.as(AttributeSyntax.self) else { continue }
-        let name = attr.attributeName.trimmedDescription
-        if name == "resultBuilder" || name.hasSuffix(".resultBuilder") {
-            return true
-        }
-        let leaf = name.split(separator: ".").last.map(Swift::String.init) ?? name
-        guard let first = leaf.first, first.isUppercase else { continue }
-        if structureMinimalTypeBodyNonMacroCapitalisedAttributes.contains(leaf) { continue }
-        return true
-    }
-    return false
-}
-
-internal let structureMinimalTypeBodyNonMacroCapitalisedAttributes: Swift::Set<Swift::String> = [
-    "MainActor",
-    "NSCopying", "NSManaged", "NSApplicationMain",
-    "UIApplicationMain",
-    "IBOutlet", "IBAction", "IBDesignable", "IBInspectable", "IBSegueAction",
-    "GKInspectable",
-]
-
-internal func structureMinimalTypeBodyIsLocal(_ node: Syntax) -> Swift::Bool {
-    var current = node.parent
-    while let candidate = current {
-        if candidate.is(CodeBlockSyntax.self) || candidate.is(ClosureExprSyntax.self)
-            || candidate.is(AccessorBlockSyntax.self)
-        {
-            return true
-        }
-        current = candidate.parent
-    }
-    return false
 }

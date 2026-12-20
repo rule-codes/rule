@@ -1,19 +1,22 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-final class ReferenceFinder: SyntaxVisitor {
-    let name: Swift::String
-    let after: AbsolutePosition
-    var references: [DeclReferenceExprSyntax] = []
+enum ReferenceFinder {
+}
 
-    init(name: Swift::String, after: AbsolutePosition) {
-        self.name = name
-        self.after = after
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.baseName.text == name, node.position > after { references.append(node) }
-        return .visitChildren
+extension ReferenceFinder {
+    static func references(
+        named name: Swift::String,
+        after position: AbsolutePosition,
+        in body: some SyntaxProtocol
+    ) -> [DeclReferenceExprSyntax] {
+        Lint.Syntax.collect(
+            DeclReferenceExprSyntax.self,
+            in: body,
+            where: { node in
+                node.baseName.text == name && node.position > position
+            }
+        )
     }
 }

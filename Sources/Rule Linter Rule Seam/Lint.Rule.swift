@@ -260,9 +260,7 @@ extension Lint.Rule {
             guard !Lint.Scope.Target.isTest(source.path), Lint.Scope.Target.named(source.path, suffix: " Store"),
                 source.index.requirements["Interface"] != nil
             else { return [] }
-            let visitor = Lint.Seam.Connection.Visitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
-            return visitor.sites.map { site in
+            return Lint.Seam.Connection.Visitor.sites(in: source.tree).map { site in
                 Lint.Scope.record(
                     at: site,
                     in: source,

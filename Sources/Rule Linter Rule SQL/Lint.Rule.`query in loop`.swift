@@ -139,9 +139,7 @@ extension Lint.Rule {
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = QueryInLoopVisitor(module: Lint.SQL.Module.of(source))
-            visitor.walk(source.tree)
-            let findings = visitor.queries.map { query in
+            let findings = QueryInLoopVisitor(module: Lint.SQL.Module.of(source), in: source.tree).queries.map { query in
                 Lint.Scope.record(
                     at: query,
                     in: source,
@@ -163,24 +161,40 @@ package let `query in loop message`: Swift::String =
     + "join, a `group`, or `newest(per:by:)`. Batches, migrations and a loop that executes each statement of a "
     + "list are not read."
 
-internal final class QueryInLoopVisitor: SyntaxVisitor {
+internal struct QueryInLoopVisitor {
     var queries: [Syntax] = []
     private var seen: Swift::Set<AbsolutePosition> = []
     let module: Lint.SQL.Module
 
+    init(module: Lint.SQL.Module = Lint.SQL.Module(), in tree: some SyntaxProtocol) {
+        self.module = module
+        for node in Lint.Syntax.collect(Syntax.self, in: tree) {
+            if let loop = node.as(ForStmtSyntax.self) {
+                visit(loop)
+            } else if let loop = node.as(WhileStmtSyntax.self) {
+                find(in: Syntax(loop.body))
+            } else if let loop = node.as(RepeatStmtSyntax.self) {
+                find(in: Syntax(loop.body))
+            } else if let call = node.as(FunctionCallExprSyntax.self) {
+                visit(call)
+            }
+        }
+    }
+}
+
+private struct QueryFinder {
+    let listed: Swift::Set<Swift::String>
+    let module: Lint.SQL.Module
+
+}
+
+extension QueryInLoopVisitor {
+
     static let iterating: Swift::Set<Swift::String> = ["map", "compactMap", "flatMap", "forEach"]
 
-    init(module: Lint.SQL.Module = Lint.SQL.Module()) {
-        self.module = module
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-        guard !Self.batched(node.sequence), !Self.fixed(node.sequence) else {
-            return .visitChildren
-        }
+    private mutating func visit(_ node: ForStmtSyntax) {
+        guard !Self.batched(node.sequence), !Self.fixed(node.sequence) else { return }
         find(in: Syntax(node.body), listed: Self.names(in: Syntax(node.pattern)))
-        return .visitChildren
     }
 
     static func names(in pattern: Syntax) -> Swift::Set<Swift::String> {
@@ -192,28 +206,17 @@ internal final class QueryInLoopVisitor: SyntaxVisitor {
         )
     }
 
-    override func visit(_ node: WhileStmtSyntax) -> SyntaxVisitorContinueKind {
-        find(in: Syntax(node.body))
-        return .visitChildren
-    }
-
-    override func visit(_ node: RepeatStmtSyntax) -> SyntaxVisitorContinueKind {
-        find(in: Syntax(node.body))
-        return .visitChildren
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    private mutating func visit(_ node: FunctionCallExprSyntax) {
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
             Self.iterating.contains(member.declName.baseName.text),
             member.base?.trimmedDescription.hasSuffix("Batch") != true,
             !Self.defaulted(node),
             !(member.base.map(Self.fixed) ?? false)
-        else { return .visitChildren }
+        else { return }
         for argument in node.arguments {
             if let closure = argument.expression.as(ClosureExprSyntax.self) { find(in: Syntax(closure)) }
         }
         if let closure = node.trailingClosure { find(in: Syntax(closure)) }
-        return .visitChildren
     }
 
     static func batched(_ sequence: ExprSyntax) -> Bool {
@@ -244,39 +247,34 @@ internal final class QueryInLoopVisitor: SyntaxVisitor {
         return list[next].as(BinaryOperatorExprSyntax.self)?.operator.text == "??"
     }
 
-    private func find(in body: Syntax, listed: Swift::Set<Swift::String> = []) {
+    private mutating func find(in body: Syntax, listed: Swift::Set<Swift::String> = []) {
         let finder = QueryFinder(listed: listed, module: module)
-        finder.walk(body)
-        for query in finder.queries where seen.insert(query.positionAfterSkippingLeadingTrivia).inserted {
+        for query in finder.queries(in: body) where seen.insert(query.positionAfterSkippingLeadingTrivia).inserted {
             queries.append(query)
         }
     }
 }
 
-private final class QueryFinder: SyntaxVisitor {
-    var queries: [Syntax] = []
-    let listed: Swift::Set<Swift::String>
-    let module: Lint.SQL.Module
+extension QueryFinder {
 
-    init(listed: Swift::Set<Swift::String>, module: Lint.SQL.Module) {
-        self.listed = listed
-        self.module = module
-        super.init(viewMode: .sourceAccurate)
+    func queries(in body: Syntax) -> [Syntax] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: body, skipping: { $0.is(FunctionDeclSyntax.self) })
+            .compactMap(query)
     }
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    private func query(_ node: FunctionCallExprSyntax) -> Syntax? {
         if Lint.SQL.Read.isQuery(node), let member = node.calledExpression.as(MemberAccessExprSyntax.self),
             !runsListed(node, member)
         {
-            queries.append(Syntax(member.declName.baseName))
-        } else if let helper = module.helper(node), helper.queries, !(helper.executesOnly && passesListed(node)) {
-            if let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
-                queries.append(Syntax(member.declName.baseName))
-            } else if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self) {
-                queries.append(Syntax(reference.baseName))
-            }
+            return Syntax(member.declName.baseName)
         }
-        return .visitChildren
+        guard let helper = module.helper(node), helper.queries, !(helper.executesOnly && passesListed(node)) else {
+            return nil
+        }
+        if let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
+            return Syntax(member.declName.baseName)
+        }
+        return node.calledExpression.as(DeclReferenceExprSyntax.self).map { Syntax($0.baseName) }
     }
 
     private func passesListed(_ node: FunctionCallExprSyntax) -> Bool {
@@ -308,6 +306,4 @@ private final class QueryFinder: SyntaxVisitor {
             return ""
         }
     }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
 }

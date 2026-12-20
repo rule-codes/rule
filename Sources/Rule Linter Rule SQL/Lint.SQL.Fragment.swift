@@ -26,9 +26,7 @@ extension Lint.SQL.Fragment {
         guard !Lint.Scope.Target.named(source.path, suffix: " Schema"), !Lint.Scope.Target.isTest(source.path) else {
             return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
         }
-        let visitor = Visitor()
-        visitor.walk(source.tree)
-        let findings = visitor.sites.compactMap { site -> Diagnostic.Record? in
+        let findings = Visitor.sites(in: source.tree).compactMap { site -> Diagnostic.Record? in
             guard let problem = problem(of: site.literal) else { return nil }
             return Lint.Scope.record(
                 at: site.macro,

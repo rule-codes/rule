@@ -55,9 +55,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = GRDBImportVisitor(manifest: Lint.Scope.File.isManifest(source.path))
-            visitor.walk(source.tree)
-            return visitor.sites.map { site in
+            GRDBImportVisitor.sites(in: source.tree, manifest: Lint.Scope.File.isManifest(source.path)).map { site in
                 Lint.Scope.record(
                     at: site,
                     in: source,
@@ -77,26 +75,27 @@ package let `grdb import message`: Swift::String =
     + "swift-sqlite's database. Fix: use `SQLite.Database`, `SQLite.Connection` and swift-sql "
     + "statements, and add to swift-sqlite what is missing there."
 
-internal final class GRDBImportVisitor: SyntaxVisitor {
-    let manifest: Swift::Bool
-    var sites: [Syntax] = []
+internal enum GRDBImportVisitor {
+}
 
-    init(manifest: Swift::Bool) {
-        self.manifest = manifest
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-        if node.path.first?.name.text == "GRDB" { sites.append(Syntax(node)) }
-        return .skipChildren
-    }
-
-    override func visit(_ node: StringLiteralExprSyntax) -> SyntaxVisitorContinueKind {
-        guard manifest else { return .skipChildren }
-        let text = Lint.SQL.Statement.text(of: node)
-        if text == "GRDB.swift" || text.hasSuffix("/GRDB.swift") || text.hasSuffix("/GRDB.swift.git") {
-            sites.append(Syntax(node))
+extension GRDBImportVisitor {
+    static func sites(in tree: some SyntaxProtocol, manifest: Swift::Bool) -> [Syntax] {
+        var sites: [Syntax] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let declaration = node.as(ImportDeclSyntax.self) {
+                if declaration.path.first?.name.text == "GRDB" { sites.append(node) }
+                return .skipChildren
+            }
+            if let literal = node.as(StringLiteralExprSyntax.self) {
+                guard manifest else { return .skipChildren }
+                let text = Lint.SQL.Statement.text(of: literal)
+                if text == "GRDB.swift" || text.hasSuffix("/GRDB.swift") || text.hasSuffix("/GRDB.swift.git") {
+                    sites.append(node)
+                }
+                return .skipChildren
+            }
+            return .visitChildren
         }
-        return .skipChildren
+        return sites
     }
 }

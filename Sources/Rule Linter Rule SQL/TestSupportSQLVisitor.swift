@@ -32,10 +32,8 @@ extension Lint.Rule {
             guard Lint.Scope.Target.named(source.path, suffix: " Test Support") else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
-            let visitor = TestSupportSQLVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
             return Lint.Rule.Observation(
-                findings: visitor.found.map { found in
+                findings: TestSupportSQLVisitor.found(in: source.tree).map { found in
                     Lint.Scope.record(
                         at: found.node,
                         in: source,
@@ -52,18 +50,22 @@ extension Lint.Rule {
     )
 }
 
-private final class TestSupportSQLVisitor: SyntaxVisitor {
-    var found: [(node: Syntax, text: Swift::String)] = []
+private enum TestSupportSQLVisitor {
+}
 
-    override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.macroName.text == "sql" { found.append((Syntax(node), "#sql")) }
-        return .visitChildren
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "execute" {
-            found.append((Syntax(node), "execute"))
+extension TestSupportSQLVisitor {
+    static func found(in tree: some SyntaxProtocol) -> [(node: Syntax, text: Swift::String)] {
+        var found: [(node: Syntax, text: Swift::String)] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if node.as(MacroExpansionExprSyntax.self)?.macroName.text == "sql" {
+                found.append((node, "#sql"))
+            } else if node.as(FunctionCallExprSyntax.self)?.calledExpression.as(MemberAccessExprSyntax.self)?
+                .declName.baseName.text == "execute"
+            {
+                found.append((node, "execute"))
+            }
+            return .visitChildren
         }
-        return .visitChildren
+        return found
     }
 }
