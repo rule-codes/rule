@@ -22,6 +22,7 @@ extension Rule.Application {
         case tag(Rule::Rule.Application.Tag)
         case traits(Rule::Rule.Application.Traits)
         case libraries(Rule::Rule.Application.Libraries)
+        case skill(Rule::Rule.Application.Skill)
     }
 }
 
@@ -151,6 +152,12 @@ extension Rule.Application.CLI {
                     initial: { .init() },
                     map: Self.libraries
                 )
+                Command::Command.Subcommand.Case(
+                    "skill",
+                    help: .init(abstract: "Print the parts of the judgement texts that fit the work in the current checkout."),
+                    initial: { .init() },
+                    map: Self.skill
+                )
             }
         }
     }
@@ -232,6 +239,10 @@ extension Rule.Application.CLI {
         case .libraries(var command):
             try await command.run()
             self = .libraries(command)
+
+        case .skill(var command):
+            try await command.run()
+            self = .skill(command)
         }
     }
 }

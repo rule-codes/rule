@@ -50,6 +50,10 @@ let package = Package(
             targets: ["Rule"]
         ),
         .library(
+            name: "Rule Checkout",
+            targets: ["Rule Checkout"]
+        ),
+        .library(
             name: "Rule Repository Policy",
             targets: ["Rule Repository Policy"]
         ),
@@ -97,6 +101,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
         .package(url: "https://github.com/rule-codes/thread", branch: "main"),
         .package(url: "https://github.com/rule-codes/version", branch: "main"),
+        .package(url: "https://github.com/rule-codes/guidance", branch: "main"),
     ],
     targets: [
         .target(
@@ -205,6 +210,19 @@ let package = Package(
                 .product(name: "Async Fanout", package: "async"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Kernel System", package: "kernel"),
+            ]
+        ),
+        .target(
+            name: "Rule Checkout",
+            dependencies: [
+                .target(name: "Rule")
+            ]
+        ),
+        .testTarget(
+            name: "Rule Checkout Tests",
+            dependencies: [
+                .target(name: "Rule"),
+                .target(name: "Rule Checkout"),
             ]
         ),
         .target(
@@ -596,6 +614,8 @@ let package = Package(
                 .product(name: "Either", package: "either"),
                 .product(name: "Diagnostic", package: "diagnostic"),
                 .target(name: "Rule Readme"),
+                .target(name: "Rule Checkout"),
+                .product(name: "Guidance", package: "guidance"),
                 .target(name: "Rule Linter Rule Naming"),
                 .target(name: "Rule Linter Rule Manifest"),
                 .product(name: "Lint", package: "lint"),
@@ -673,6 +693,9 @@ let package = Package(
         .testTarget(
             name: "Rule Command Tests",
             dependencies: [
+                .target(name: "Rule Checkout"),
+                .product(name: "Guidance", package: "guidance"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Rule Source"),
                 .target(name: "Rule Linter Rule Manifest"),
                 .target(name: "Rule Composition"),
