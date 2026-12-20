@@ -733,6 +733,25 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `an absent overload is named by its signature, as its count names it`() {
+        let source = """
+            extension Kit {
+                #if hasFeature(VariadicEnum)
+                    public static func pick(_ value: Int, _ other: Int) -> Int { 0 }
+                    public static func pick(_ value: String, _ other: Int) -> Int { 0 }
+                    public func single() -> Int { 0 }
+                #endif
+            }
+            """
+        let declarations = Rule.Counted.declarations(in: source)
+        let decided = ["(hasFeature(VariadicEnum))": false]
+        #expect(
+            Rule.Counted.Platform.absent(entries: declarations, decided: decided)
+                == ["Kit.pick(_: Int, _: Int)", "Kit.pick(_: String, _: Int)", "Kit.single()"]
+        )
+    }
+
+    @Test
     func `an alias to a type of its own name in another module ends`() {
         let source = """
             public enum ISO { public enum `9899` {} }

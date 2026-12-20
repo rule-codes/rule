@@ -88,7 +88,7 @@ extension Rule.Application.Allocations.Counting {
     var conditions: [Swift.String] { Swift.Set(declarations.compactMap(\.condition)).sorted() }
 
     var absent: Swift.Set<Swift.String> {
-        Rule::Rule.Counted.Platform.absent(declarations.filter { $0.kind != .enumCase && !$0.stored }, decided: decided)
+        Rule::Rule.Counted.Platform.absent(entries: declarations.filter { $0.kind != .enumCase && !$0.stored }, decided: decided)
     }
 
     var live: Swift.Bool { !plan.calls.isEmpty || !written.isEmpty || !conditions.isEmpty }
