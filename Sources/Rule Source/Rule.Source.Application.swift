@@ -1,9 +1,9 @@
 import Async_Fanout
 import Byte
-import FIPS_180_4
 package import File_System
 package import Git
 import JSON
+import NIST_FIPS_180_4
 import Process
 package import Rule
 package import Rule_Source_Policy

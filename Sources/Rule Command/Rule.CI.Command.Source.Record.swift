@@ -1,6 +1,6 @@
 import Byte
-import FIPS_180_4
 import File_System
+import NIST_FIPS_180_4
 import Rule
 
 extension Rule.CI.Command.Source {

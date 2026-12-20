@@ -1,7 +1,7 @@
 internal import Byte
-internal import FIPS_180_4
 import File_System
 package import Git
+internal import NIST_FIPS_180_4
 internal import Package_Manager_Model
 package import Rule
 internal import Rule_Source_Policy

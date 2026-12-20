@@ -1,6 +1,6 @@
 internal import Byte
-internal import FIPS_180_4
 package import Git
+internal import NIST_FIPS_180_4
 package import Rule
 package import Source_Profile
 

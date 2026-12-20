@@ -1,7 +1,7 @@
 import Byte
-import FIPS_180_4
 import File_System
 package import Git
+import NIST_FIPS_180_4
 package import Rule
 package import Rule_Source_Policy
 internal import Rule_Source_Profile
