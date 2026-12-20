@@ -1,5 +1,5 @@
 package import Lint
-package import Linter
+internal import Linter
 internal import Linter_Product_Rules
 internal import Linter_Rule_Rules
 package import Rule
