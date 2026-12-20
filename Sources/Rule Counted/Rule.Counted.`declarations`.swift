@@ -113,6 +113,10 @@ extension Rule.Counted {
     static func plain(_ type: Swift.String) -> Swift.String {
         unqualified(type).replacing("`", with: "")
     }
+
+    fileprivate static func trimmed(_ text: Swift.String) -> Swift.String {
+        Swift.String(text.drop { $0.isWhitespace }.reversed().drop { $0.isWhitespace }.reversed())
+    }
 }
 
 private final class Enabled: SyntaxRewriter {
@@ -583,7 +587,7 @@ private final class Reader: SyntaxVisitor {
 
     static func protocols(_ text: Swift.String) -> [Swift.String] {
         text.split(separator: "&")
-            .map { Rule.Counted.normalized(Swift.String($0).trimmed) }
+            .map { Rule.Counted.normalized(Rule.Counted.trimmed(Swift.String($0))) }
             .filter { !$0.hasPrefix("~") && !$0.isEmpty }
     }
 
@@ -642,11 +646,5 @@ private final class Reader: SyntaxVisitor {
             }
         }
         return false
-    }
-}
-
-extension Swift.String {
-    fileprivate var trimmed: Swift.String {
-        Swift.String(self.drop { $0.isWhitespace }.reversed().drop { $0.isWhitespace }.reversed())
     }
 }

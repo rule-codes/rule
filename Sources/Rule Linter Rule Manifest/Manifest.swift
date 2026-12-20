@@ -1,5 +1,7 @@
 package import Lint
 package import Package
+internal import SwiftParser
+internal import SwiftSyntax
 
 package enum Manifest {}
 
@@ -41,5 +43,14 @@ extension Manifest {
         guard let sources = directories.lastIndex(of: "Sources"), sources + 1 < directories.count
         else { return nil }
         return directories[sources + 1]
+    }
+}
+
+extension Manifest {
+    package static func defaults(in text: Swift::String) -> Swift::Set<Swift::String>? {
+        let visitor = ManifestDefaultTraitVisitor(viewMode: .sourceAccurate)
+        visitor.walk(Parser.parse(source: text))
+        guard visitor.defaults.count == 1, let only = visitor.defaults.first else { return nil }
+        return only.traits
     }
 }

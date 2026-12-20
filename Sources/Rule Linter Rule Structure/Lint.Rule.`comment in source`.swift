@@ -430,13 +430,13 @@ internal func structureCommentInSourcePreviousLine(
     before index: Swift::Int
 ) -> Swift::Int? {
     var cursor = index - 1
-    while cursor >= 0, pieces[cursor].isSpaceOrTab { cursor -= 1 }
+    while cursor >= 0, structureCommentInSourceIsSpaceOrTab(pieces[cursor]) { cursor -= 1 }
     guard cursor >= 0 else { return nil }
     switch pieces[cursor] {
     case .newlines(1), .carriageReturnLineFeeds(1): cursor -= 1
     default: return nil
     }
-    while cursor >= 0, pieces[cursor].isSpaceOrTab { cursor -= 1 }
+    while cursor >= 0, structureCommentInSourceIsSpaceOrTab(pieces[cursor]) { cursor -= 1 }
     return cursor >= 0 ? cursor : nil
 }
 
@@ -450,12 +450,10 @@ internal func structureCommentInSourceIsRemovable(_ piece: TriviaPiece, verify: 
     }
 }
 
-extension TriviaPiece {
-    fileprivate var isSpaceOrTab: Swift::Bool {
-        switch self {
-        case .spaces, .tabs: true
-        default: false
-        }
+private func structureCommentInSourceIsSpaceOrTab(_ piece: TriviaPiece) -> Swift::Bool {
+    switch piece {
+    case .spaces, .tabs: true
+    default: false
     }
 }
 
@@ -479,20 +477,20 @@ internal func structureCommentInSourceInvariantBlock(_ pieces: [TriviaPiece]) ->
     var block: Swift::Set<Swift::Int> = []
     var marked = false
     var cursor = pieces.endIndex - 1
-    while cursor >= 0, pieces[cursor].isSpaceOrTab { cursor -= 1 }
+    while cursor >= 0, structureCommentInSourceIsSpaceOrTab(pieces[cursor]) { cursor -= 1 }
     guard cursor >= 0 else { return [] }
     switch pieces[cursor] {
     case .newlines(1), .carriageReturnLineFeeds(1): cursor -= 1
     default: return []
     }
     while cursor >= 0 {
-        while cursor >= 0, pieces[cursor].isSpaceOrTab { cursor -= 1 }
+        while cursor >= 0, structureCommentInSourceIsSpaceOrTab(pieces[cursor]) { cursor -= 1 }
         guard cursor >= 0, case .lineComment(let text) = pieces[cursor] else { break }
         let body = text.dropFirst(2).drop { $0 == " " || $0 == "\t" }
         if body.hasPrefix("SAFETY:") || body.hasPrefix("WHY:") { marked = true }
         block.insert(cursor)
         cursor -= 1
-        while cursor >= 0, pieces[cursor].isSpaceOrTab { cursor -= 1 }
+        while cursor >= 0, structureCommentInSourceIsSpaceOrTab(pieces[cursor]) { cursor -= 1 }
         guard cursor >= 0 else { break }
         switch pieces[cursor] {
         case .newlines(1), .carriageReturnLineFeeds(1): cursor -= 1

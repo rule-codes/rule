@@ -22,18 +22,10 @@ internal final class PlatformOneSystemVisitor: SyntaxVisitor {
     }
 }
 
-internal struct PlatformDeclaration {
-    let node: Syntax
-    let name: Swift::String
-    let identity: Swift::String
-    let exposed: Swift::Bool
-    let sourced: Swift::Bool
-}
-
 internal func platformSystem(of condition: ExprSyntax) -> Swift::String? {
     var systems: Swift::Set<Swift::String> = []
     let negated = condition.tokens(viewMode: .sourceAccurate).contains { $0.tokenKind == .prefixOperator("!") }
-    for call in condition.platformCalls {
+    for call in platformCalls(in: condition) {
         guard let system = platformSystems[call.name]?[call.argument] else { return nil }
         systems.insert(system)
     }
@@ -53,31 +45,27 @@ private let platformSystems: [Swift::String: [Swift::String: Swift::String]] = [
     ],
 ]
 
-extension ExprSyntax {
-    fileprivate var platformCalls: [(name: Swift::String, argument: Swift::String)] {
-        var calls: [(name: Swift::String, argument: Swift::String)] = []
-        for node in Syntax(self).platformDescendants {
-            guard let call = node.as(FunctionCallExprSyntax.self),
-                let callee = call.calledExpression.as(DeclReferenceExprSyntax.self),
-                callee.baseName.text == "os" || callee.baseName.text == "canImport",
-                let argument = call.arguments.first?.expression.trimmedDescription
-            else { continue }
-            calls.append((callee.baseName.text, argument))
-        }
-        return calls
+private func platformCalls(in condition: ExprSyntax) -> [(name: Swift::String, argument: Swift::String)] {
+    var calls: [(name: Swift::String, argument: Swift::String)] = []
+    for node in platformDescendants(of: Syntax(condition)) {
+        guard let call = node.as(FunctionCallExprSyntax.self),
+            let callee = call.calledExpression.as(DeclReferenceExprSyntax.self),
+            callee.baseName.text == "os" || callee.baseName.text == "canImport",
+            let argument = call.arguments.first?.expression.trimmedDescription
+        else { continue }
+        calls.append((callee.baseName.text, argument))
     }
+    return calls
 }
 
-extension Syntax {
-    fileprivate var platformDescendants: [Syntax] {
-        var all: [Syntax] = [self]
-        for child in children(viewMode: .sourceAccurate) { all += child.platformDescendants }
-        return all
-    }
+private func platformDescendants(of node: Syntax) -> [Syntax] {
+    var all: [Syntax] = [node]
+    for child in node.children(viewMode: .sourceAccurate) { all += platformDescendants(of: child) }
+    return all
 }
 
-internal func platformDeclarations(in clause: IfConfigClauseSyntax) -> [PlatformDeclaration] {
-    var declarations: [PlatformDeclaration] = []
+internal func platformDeclarations(in clause: IfConfigClauseSyntax) -> [`Platform Declaration`] {
+    var declarations: [`Platform Declaration`] = []
     switch clause.elements {
     case .statements(let items):
         for item in items { platformCollect(Syntax(item.item), path: "", exposed: false, sourced: false, into: &declarations) }
@@ -96,7 +84,7 @@ private func platformCollect(
     path: Swift::String,
     exposed enclosing: Swift::Bool,
     sourced enclosingSource: Swift::Bool,
-    into declarations: inout [PlatformDeclaration]
+    into declarations: inout [`Platform Declaration`]
 ) {
     let sourced = enclosingSource || platformSource(in: node.leadingTrivia)
     if let decl = node.as(ExtensionDeclSyntax.self) {

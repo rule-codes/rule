@@ -3,7 +3,7 @@ internal import SwiftSyntax
 internal final class ConcurrencyStoredLockVisitor: SyntaxVisitor {
     struct Stored {
         let position: AbsolutePosition
-        let kind: ConcurrencyLockKind
+        let kind: `Concurrency Lock Kind`
     }
 
     let local: Swift::Bool
@@ -18,16 +18,16 @@ internal final class ConcurrencyStoredLockVisitor: SyntaxVisitor {
     override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         guard local || concurrencyIsKept(node) else { return .visitChildren }
         for binding in node.bindings where concurrencyIsStored(binding) {
-            guard let kind = ConcurrencyLockKind(binding: binding) ?? unsafeKind(binding) else { continue }
+            guard let kind = `Concurrency Lock Kind`(binding: binding) ?? unsafeKind(binding) else { continue }
             stored.append(Stored(position: node.positionAfterSkippingLeadingTrivia, kind: kind))
         }
         return .visitChildren
     }
 
-    private func unsafeKind(_ binding: PatternBindingSyntax) -> ConcurrencyLockKind? {
+    private func unsafeKind(_ binding: PatternBindingSyntax) -> `Concurrency Lock Kind`? {
         guard local, let call = binding.initializer?.value.as(UnsafeExprSyntax.self)?.expression.as(FunctionCallExprSyntax.self)
         else { return nil }
-        return ConcurrencyLockKind(call: call)
+        return `Concurrency Lock Kind`(call: call)
     }
 
     override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
@@ -44,7 +44,7 @@ internal final class ConcurrencyStoredLockVisitor: SyntaxVisitor {
     }
 
     private static func boxes(_ binding: PatternBindingSyntax, _ parameters: [Swift::String]) -> Swift::Bool {
-        guard let kind = ConcurrencyLockKind(binding: binding), kind != .other, kind != .dispatch else { return false }
+        guard let kind = `Concurrency Lock Kind`(binding: binding), kind != .other, kind != .dispatch else { return false }
         if let type = binding.typeAnnotation?.type {
             return concurrencyGenericArguments(type).contains { argument in
                 concurrencyTypePath(argument).map { $0.count == 1 && parameters.contains($0[0]) } ?? false

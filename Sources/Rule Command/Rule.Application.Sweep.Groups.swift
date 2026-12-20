@@ -115,9 +115,9 @@ extension Rule.Application.Sweep.Groups {
                 return
             }
             var plan = groups.json
-            if let known = try? Rule.Application.Sweep.heads(self.heads) {
-                plan = plan.withOwners(known.mapValues(\.owner))
-            }
+            do {
+                plan = plan.owned(by: try Rule.Application.Sweep.heads(self.heads).mapValues(\.owner))
+            } catch {}
             print(plan.serialize())
             for part in groups.parts {
                 Console.Output.error("\(part.id): builds \(part.tested.count), fetches \(part.members.count), \(part.files) files\n")

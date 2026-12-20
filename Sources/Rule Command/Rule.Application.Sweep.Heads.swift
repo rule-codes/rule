@@ -52,20 +52,6 @@ extension Rule.Application.Sweep.Heads {
 
     package static let count = "query($org: String!) { organization(login: $org) { repositories(privacy: PUBLIC, isArchived: false) { totalCount } } }"
 
-    package struct Entry: Sendable, Equatable {
-        package let name: Swift.String
-        package let owner: Swift.String
-        package let sha: Swift.String
-        package let description: Swift.String
-
-        package init(name: Swift.String, owner: Swift.String, sha: Swift.String, description: Swift.String = "") {
-            self.name = name
-            self.owner = owner
-            self.sha = sha
-            self.description = description
-        }
-    }
-
     static func entries(lines: [JSON], organization: Swift.String) -> [Entry] {
         lines.compactMap { node in
             let name = Swift.String(node["name"])

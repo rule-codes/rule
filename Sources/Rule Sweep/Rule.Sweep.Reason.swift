@@ -93,8 +93,6 @@ extension Rule.Sweep.Reason {
 }
 
 extension Rule.Sweep.Reason {
-    enum Event { case started, passed, skipped, failed, issue }
-
     static func test(_ line: Swift.String) -> (name: Swift.String, event: Event)? {
         if let range = line.firstRange(of: "Test Case '") {
             let rest = line[range.upperBound...]
@@ -158,11 +156,11 @@ extension Rule.Sweep.Reason {
 
     static func excerpt(_ lines: [Swift.String], around ranges: [Swift.ClosedRange<Swift.Int>]) -> [Swift.String] {
         guard !lines.isEmpty else { return [] }
-        let clamped = ranges.map { Swift.max(0, $0.lowerBound)...Swift.min(lines.count - 1, $0.upperBound) }.sorted { $0.lowerBound < $1.lowerBound }
+        let clamped = ranges.map { Swift.max(0, $0.lowerBound)...Swift.min(lines.indices.last ?? 0, $0.upperBound) }.sorted { $0.lowerBound < $1.lowerBound }
         var merged: [Swift.ClosedRange<Swift.Int>] = []
         for range in clamped {
-            if let last = merged.last, range.lowerBound <= last.upperBound + 1 {
-                merged[merged.count - 1] = last.lowerBound...Swift.max(last.upperBound, range.upperBound)
+            if let index = merged.indices.last, range.lowerBound <= merged[index].upperBound + 1 {
+                merged[index] = merged[index].lowerBound...Swift.max(merged[index].upperBound, range.upperBound)
             } else {
                 merged.append(range)
             }

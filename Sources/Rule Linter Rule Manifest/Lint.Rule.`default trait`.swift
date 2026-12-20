@@ -66,15 +66,6 @@ extension Lint.Rule {
     }
 }
 
-extension Manifest {
-    package static func defaults(in text: Swift::String) -> Swift::Set<Swift::String>? {
-        let visitor = ManifestDefaultTraitVisitor(viewMode: .sourceAccurate)
-        visitor.walk(Parser.parse(source: text))
-        guard visitor.defaults.count == 1, let only = visitor.defaults.first else { return nil }
-        return only.traits
-    }
-}
-
 @usableFromInline
 internal let manifestDefaultTraitMessage: Swift::String =
     "[default trait] [PACKAGE-DEFAULT-TRAIT]: a package must not declare default "

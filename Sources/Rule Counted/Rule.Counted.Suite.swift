@@ -174,12 +174,5 @@ extension Rule.Counted {
 extension Rule.Counted.Suite {
     package static let name = "Allocations"
 
-    /// The first field of each line a counted run prints for census to read.
-    package enum Marker {
-        package static let counted = "counted"
-        package static let grown = "grown"
-        package static let timedOut = "timedout"
-    }
-
     package static let limit = 30
 }

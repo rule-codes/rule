@@ -58,18 +58,6 @@ extension Rule.Application.Libraries {
         "uuid-dev", "liburing-dev", "zlib1g-dev", "libssl-dev", "libcurl4-openssl-dev", "libsqlite3-dev", "libxml2-dev",
     ]
 
-    package struct Need: Sendable, Equatable {
-        package var packages: [Swift.String] = []
-        package var unmapped: [Swift.String] = []
-        package var unknown: [Swift.String] = []
-
-        package init(packages: [Swift.String] = [], unmapped: [Swift.String] = [], unknown: [Swift.String] = []) {
-            self.packages = packages
-            self.unmapped = unmapped
-            self.unknown = unknown
-        }
-    }
-
     static func spans(in text: Swift.String, from opening: Swift.String, to closing: Swift.Character) -> [Swift.String] {
         var spans: [Swift.String] = []
         var rest = Swift.Substring(text)

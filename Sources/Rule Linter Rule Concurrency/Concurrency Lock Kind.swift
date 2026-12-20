@@ -1,6 +1,6 @@
 internal import SwiftSyntax
 
-internal enum ConcurrencyLockKind: Swift::Equatable {
+internal enum `Concurrency Lock Kind`: Swift::Equatable {
     case owning
     case async
     case foundation
@@ -8,7 +8,7 @@ internal enum ConcurrencyLockKind: Swift::Equatable {
     case other
 }
 
-extension ConcurrencyLockKind {
+extension `Concurrency Lock Kind` {
     private static let foundationTypes: Swift::Set<Swift::String> = ["NSLock", "NSRecursiveLock", "OSAllocatedUnfairLock"]
 
     private static let primitiveTypes: Swift::Set<Swift::String> = [
@@ -23,13 +23,14 @@ extension ConcurrencyLockKind {
         } else if Self.primitiveTypes.contains(leaf) || path.dropLast().contains("Synchronizer") {
             self = .other
         } else if leaf == "Mutex" {
-            if path.contains("Async") {
-                self = .async
-            } else if path.count == 1 || path == ["Synchronization", "Mutex"] {
-                self = .owning
-            } else {
-                self = .other
-            }
+            self =
+                if path.contains("Async") {
+                    .async
+                } else if path.count == 1 || path == ["Synchronization", "Mutex"] {
+                    .owning
+                } else {
+                    .other
+                }
         } else if path == ["Lock"] {
             self = .owning
         } else if path.suffix(2) == ["Lock", "Spin"] || path.suffix(2) == ["Thread", "Condition"] {

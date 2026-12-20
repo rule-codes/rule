@@ -67,13 +67,14 @@ extension Lint.SQL.Read {
                 let name = member.declName.baseName.text
                 if reducing.contains(name) { return (current, member.declName.baseName) }
                 guard keeping.contains(name) else { return (current, nil) }
-                if let call = member.parent?.as(FunctionCallExprSyntax.self),
-                    call.calledExpression.as(MemberAccessExprSyntax.self) == member
-                {
-                    current = Syntax(call)
-                } else {
-                    current = Syntax(member)
-                }
+                current =
+                    if let call = member.parent?.as(FunctionCallExprSyntax.self),
+                        call.calledExpression.as(MemberAccessExprSyntax.self) == member
+                    {
+                        Syntax(call)
+                    } else {
+                        Syntax(member)
+                    }
             } else {
                 return (current, nil)
             }
