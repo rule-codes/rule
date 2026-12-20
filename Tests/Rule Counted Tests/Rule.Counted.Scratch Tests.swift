@@ -19,11 +19,23 @@ struct `Rule.Counted.Scratch Tests` {
         """
 
     @Test
-    func `a checkout is counted in edit mode, so the scratch manifest gives the counted package one location`() {
+    func `a checkout is counted in edit mode, at the location its origin names, so the package has one location`() {
+        for remote in [
+            "https://github.com/rule-works/kit.git\n", "git@github.com:rule-works/kit.git", "http://proxy@127.0.0.1:4311/git/rule-works/kit",
+        ] {
+            #expect(Rule.Counted.Scratch.location(ofRemote: remote) == "https://github.com/rule-works/kit")
+        }
+        #expect(Rule.Counted.Scratch.location(ofRemote: "") == nil)
         let read = Rule.Counted.Manifest(Self.manifest)
-        let scratch = Rule.Counted.Scratch.manifest(package: "kit", libraries: read.libraries, traits: ["Fast"])
-        #expect(scratch.contains(".package(url: \"https://github.com/rule-codes/kit\", branch: \"main\", traits: [\"Fast\"]),"))
+        let scratch = Rule.Counted.Scratch.manifest(
+            package: "kit",
+            libraries: read.libraries,
+            traits: ["Fast"],
+            location: "https://github.com/rule-works/kit"
+        )
+        #expect(scratch.contains(".package(url: \"https://github.com/rule-works/kit\", branch: \"main\", traits: [\"Fast\"]),"))
         #expect(!scratch.contains(".package(path:"))
+        #expect(!scratch.contains("rule-codes/kit"))
         #expect(scratch.contains(".product(name: \"Kit\", package: \"kit\"),"))
         #expect(scratch.contains(".package(url: \"https://github.com/rule-codes/benchmark\", branch: \"main\"),"))
         let edit = Rule.Counted.Scratch.edit(package: "kit", checkout: "/work/Kit-Checkout", scratch: "/w/allocations")

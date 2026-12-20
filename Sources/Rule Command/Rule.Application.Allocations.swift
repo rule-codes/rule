@@ -294,6 +294,13 @@ extension Rule.Application.Allocations {
             }
             return 0
         }
+        if let checkout = source.checkout {
+            let remote = try await Rule.Application.Sweep.Lint.run(["git", "-C", checkout, "remote", "get-url", "origin"])
+            guard remote.code == 0, let location = Rule::Rule.Counted.Scratch.location(ofRemote: remote.out) else {
+                throw .configuration("\(checkout) has no origin remote, so the scratch package cannot name \(package) where its dependants do")
+            }
+            source.location = location
+        }
         let scratch = "\(build)/allocations"
         let settled = try await settled(&countings, source: source, scratch: scratch)
         let revision = try await Self.revision(of: source, scratch: scratch)
@@ -566,6 +573,7 @@ extension Rule.Application.Allocations {
             libraries: libraries,
             traits: source.traits,
             support: source.support,
+            location: source.location,
             products: Rule::Rule.Counted.Scratch.products(
                 countings.map(\.library),
                 imported: Swift.Dictionary(
@@ -729,12 +737,16 @@ extension Rule.Application.Allocations {
             counting.limit = limit
             countings.append(counting)
         }
-        return (Source(package: package, traits: traits, support: manifest.support, checkout: checkout), countings)
+        return (Source(package: package, traits: traits, support: manifest.support, checkout: checkout, location: nil), countings)
     }
 
     func settled(_ countings: inout [Counting], source: Source, scratch: Swift.String) async throws(Rule::Rule.Error) -> Settled {
         try Self.place(countings.filter(\.live), source: source, scratch: scratch)
-        let edit = source.checkout.map { Rule::Rule.Counted.Scratch.edit(package: source.package, checkout: $0, scratch: scratch) }
+        let edit = source.checkout.flatMap { checkout in
+            source.location.map {
+                Rule::Rule.Counted.Scratch.edit(package: Rule::Rule.Counted.Scratch.identity(of: $0), checkout: checkout, scratch: scratch)
+            }
+        }
         if let edit { _ = try await Rule.Application.Sweep.Lint.run(edit.unedit) }
         _ = try await Rule.Application.Sweep.Lint.run(["swift", "package", "update", "--package-path", scratch])
         if let edit {

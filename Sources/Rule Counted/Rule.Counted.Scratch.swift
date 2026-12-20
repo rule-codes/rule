@@ -17,12 +17,15 @@ extension Rule.Counted.Scratch {
         libraries: [Rule.Counted.Manifest.Library],
         traits: [Swift.String] = [],
         support: [Swift.String] = [],
+        location: Swift.String? = nil,
         products: [Swift.String: [Swift.String]] = [:]
     ) -> Swift.String {
-        let supported = support.map { "\n                .product(name: \"\($0)\", package: \"\(package)\")," }.joined()
+        let location = location ?? "https://github.com/rule-codes/\(package)"
+        let identity = Self.identity(of: location)
+        let supported = support.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
         let targets = libraries.map { library in
             let taken = (products[library.target] ?? []).filter { $0 != library.product && !support.contains($0) }
-            let others = taken.map { "\n                .product(name: \"\($0)\", package: \"\(package)\")," }.joined()
+            let others = taken.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
             let settings =
                 library.settings.isEmpty
                 ? ""
@@ -32,7 +35,7 @@ extension Rule.Counted.Scratch {
                         .testTarget(
                             name: "\(test(library.target))",
                             dependencies: [
-                                .product(name: "\(library.product)", package: "\(package)"),\(others)\(supported)
+                                .product(name: "\(library.product)", package: "\(identity)"),\(others)\(supported)
                                 .product(name: "Benchmark", package: "benchmark"),
                                 .product(name: "Apple Darwin", package: "apple-darwin", condition: .when(platforms: [.macOS])),
                                 .product(name: "Apple Darwin Memory", package: "apple-darwin", condition: .when(platforms: [.macOS])),
@@ -42,10 +45,11 @@ extension Rule.Counted.Scratch {
                         ),
                 """
         }
-        let counted = ["benchmark", "apple-darwin", "linux-kernel"].filter { $0 != package } + [package]
         let enabled = traits.isEmpty ? "" : ", traits: [" + traits.map { "\"\($0)\"" }.joined(separator: ", ") + "]"
-        let dependencies = counted.sorted().map { name in
-            "        .package(url: \"https://github.com/rule-codes/\(name)\", branch: \"main\"\(name == package ? enabled : "")),"
+        let measuring = ["benchmark", "apple-darwin", "linux-kernel"].filter { $0 != identity }
+        let counted = measuring.map { ($0, "https://github.com/rule-codes/\($0)", "") } + [(identity, location, enabled)]
+        let dependencies = counted.sorted { $0.0 < $1.0 }.map { _, url, traits in
+            "        .package(url: \"\(url)\", branch: \"main\"\(traits)),"
         }
         return """
             // swift-tools-version: 6.4
@@ -83,6 +87,19 @@ extension Rule.Counted.Scratch {
 
     package static func module(_ target: Swift.String) -> Swift.String {
         Swift.String(target.map { $0.isLetter || $0.isNumber ? $0 : "_" })
+    }
+
+    package static func identity(of location: Swift.String) -> Swift.String {
+        (location.split(separator: "/").last.map(Swift.String.init) ?? location).lowercased()
+    }
+
+    package static func location(ofRemote remote: Swift.String) -> Swift.String? {
+        var text = Swift.Substring(remote.filter { !$0.isWhitespace })
+        while text.hasSuffix("/") { text = text.dropLast() }
+        if text.hasSuffix(".git") { text = text.dropLast(4) }
+        let parts = text.split(whereSeparator: { $0 == "/" || $0 == ":" })
+        guard parts.count >= 2, let repository = parts.last, !repository.isEmpty else { return nil }
+        return "https://github.com/\(parts[parts.count - 2])/\(repository)"
     }
 
     package static func edit(

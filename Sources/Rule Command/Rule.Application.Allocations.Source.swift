@@ -6,5 +6,6 @@ extension Rule.Application.Allocations {
         let traits: [Swift.String]
         let support: [Swift.String]
         let checkout: Swift.String?
+        var location: Swift.String?
     }
 }
