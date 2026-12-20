@@ -130,20 +130,17 @@ extension Rule.Sweep.Checks {
         let checked: JSON
         do { checked = try JSON.parse(text) } catch { checked = .null }
         let said = Swift.String(checked["state"])
-        guard status <= 1, ["green", "red", "not measured"].contains(said) else {
+        guard status <= 1, ["green", "red"].contains(said) else {
             let why = first(error).isEmpty ? "rule codes readme --check ended with \(status)" : first(error)
             return .object([("name", .string(name)), ("sha", .string(sha)), ("state", .string("notrun")), ("detail", .string(why))])
         }
-        let codes = ["README-GENERATED", "README-PROTOCOL-LAW", "README-LAW-BULLET"]
-        let measured = Swift.Int(checked["README-PROTOCOL-LAW"]) != nil
-        var parts = codes.compactMap { code in Swift.Int(checked[code]).flatMap { $0 > 0 ? "\(code) \($0)" : nil } }
-        if !measured { parts.append("protocols not measured: no interface record") }
-        let state = said == "not measured" ? "notrun" : said
+        let codes = ["README-GENERATED"]
+        let parts = codes.compactMap { code in Swift.Int(checked[code]).flatMap { $0 > 0 ? "\(code) \($0)" : nil } }
         return .object(
             [
-                ("name", .string(name)), ("sha", .string(sha)), ("state", .string(state)),
+                ("name", .string(name)), ("sha", .string(sha)), ("state", .string(said)),
                 ("detail", .string(parts.isEmpty ? "the README is the generated one" : parts.joined(separator: ", "))),
-            ] + codes.map { ($0, Swift.Int(checked[$0]).map { JSON.number($0) } ?? .string("not measured")) }
+            ] + codes.map { ($0, JSON.number(Swift.Int(checked[$0]) ?? 0)) }
         )
     }
 

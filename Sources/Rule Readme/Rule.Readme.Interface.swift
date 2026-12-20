@@ -37,10 +37,6 @@ extension Rule.Readme.Interface {
         )
     }
 
-    package var protocols: [Swift.String] {
-        modules.flatMap(\.symbols).filter { $0.kind == "protocol" }.map(\.name)
-    }
-
     package static func location(of repository: Swift.String) -> Swift.String {
         "https://rule.codes/packages/\(repository)/interface.json"
     }

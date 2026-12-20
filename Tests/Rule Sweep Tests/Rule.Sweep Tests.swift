@@ -314,7 +314,7 @@ extension `Rule.Sweep Tests` {
             name: "pair",
             sha: "1",
             status: 0,
-            output: #"{"package":"rule-codes/pair","state":"green","README-GENERATED":0,"README-PROTOCOL-LAW":0,"README-LAW-BULLET":0}"#,
+            output: #"{"package":"rule-codes/pair","state":"green","README-GENERATED":0,"README-NOTICE":0}"#,
             error: ""
         )
         #expect(Swift.String(green["state"]) == "green")
@@ -322,21 +322,12 @@ extension `Rule.Sweep Tests` {
             name: "sql",
             sha: "1",
             status: 1,
-            output: #"{"package":"rule-codes/sql","state":"red","README-GENERATED":1,"README-PROTOCOL-LAW":20,"README-LAW-BULLET":20}"#,
+            output: #"{"package":"rule-codes/sql","state":"red","README-GENERATED":1,"README-NOTICE":0}"#,
             error: ""
         )
         #expect(Swift.String(found["state"]) == "red")
-        #expect(Swift.String(found["detail"]) == "README-GENERATED 1, README-PROTOCOL-LAW 20, README-LAW-BULLET 20")
-        #expect(Swift.Int(found["README-PROTOCOL-LAW"]) == 20)
-        let unmeasured = Rule.Sweep.Checks.readme(
-            name: "router",
-            sha: "1",
-            status: 0,
-            output: #"{"package":"rule-codes/router","state":"not measured","README-GENERATED":0,"README-PROTOCOL-LAW":"not measured","README-LAW-BULLET":0}"#,
-            error: ""
-        )
-        #expect(Swift.String(unmeasured["state"]) == "notrun")
-        #expect(Swift.String(unmeasured["detail"]) == "protocols not measured: no interface record")
+        #expect(Swift.String(found["detail"]) == "README-GENERATED 1")
+        #expect(Swift.Int(found["README-GENERATED"]) == 1)
         #expect(Swift.String(Rule.Sweep.Checks.readme(name: "kit", sha: "1", status: 2, output: "", error: "no Package.swift\n")["detail"]) == "no Package.swift")
         #expect(Rule.Sweep.Choice.shards((0..<30).map { "n\($0)" }).count == 2)
         let counted = Rule.Sweep.Checks.hops(

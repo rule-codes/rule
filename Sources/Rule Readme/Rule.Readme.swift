@@ -56,7 +56,7 @@ extension Rule.Readme {
                 lines.append("")
             }
         }
-        section("Laws", laws.functions.map { code($0.name) } + unstated(in: existing, laws: laws))
+        section("Laws", laws.functions.map { code($0.name) })
         if let kept = notice(in: existing) ?? notice(in: earlier) { lines += [kept, ""] }
         while lines.last?.isEmpty == true { lines.removeLast() }
         return lines.joined(separator: "\n") + "\n"
@@ -78,38 +78,11 @@ extension Rule.Readme {
 }
 
 extension Rule.Readme {
-    package static func findings(
-        existing: Swift.String?,
-        generated: Swift.String,
-        interface: Interface?,
-        laws: Laws,
-        earlier: Swift.String? = nil
-    ) -> [Finding] {
+    package static func findings(existing: Swift.String?, generated: Swift.String, earlier: Swift.String? = nil) -> [Finding] {
         var findings: [Finding] = []
         if existing != generated { findings.append(.differs) }
         if notice(in: existing) == nil, notice(in: earlier) != nil { findings.append(.noticeLost) }
-        for name in interface?.protocols.sorted() ?? [] where !laws.covers(protocol: name) {
-            findings.append(.unlawful(protocol: name))
-        }
-        for bullet in unstated(in: existing, laws: laws) { findings.append(.unstated(bullet: bullet)) }
         return findings
-    }
-
-    package static func unstated(in existing: Swift.String?, laws: Laws) -> [Swift.String] {
-        let named = Swift.Set(laws.functions.map { code($0.name) })
-        var byWord: [Swift.String: Swift.Set<Swift.Int>] = [:]
-        for (index, statement) in laws.statements.enumerated() {
-            for word in words(statement) { byWord[word, default: []].insert(index) }
-        }
-        return bullets(in: existing ?? "").filter { bullet in
-            guard !named.contains(bullet) else { return false }
-            let near = words(bullet).reduce(into: Swift.Set<Swift.Int>()) { $0.formUnion(byWord[$1] ?? []) }
-            return !near.contains { states(laws.statements[$0], bullet) != nil }
-        }
-    }
-
-    package static func state(of findings: [Finding], measured: Swift.Bool) -> Swift.String {
-        findings.isEmpty ? (measured ? "green" : "not measured") : "red"
     }
 
     package static func bullets(in text: Swift.String) -> [Swift.String] {
@@ -141,20 +114,6 @@ extension Rule.Readme {
         }
         while kept.last?.allSatisfy({ $0 == " " }) == true { kept.removeLast() }
         return kept.isEmpty ? nil : kept.joined(separator: "\n")
-    }
-
-    package static func states(_ statement: Swift.String, _ bullet: Swift.String) -> Match? {
-        let said = words(statement)
-        let written = words(bullet)
-        guard !said.isEmpty else { return nil }
-        if " \(written.joined(separator: " ")) ".contains(" \(said.joined(separator: " ")) ") { return .strict }
-        let long = Swift.Set(said.filter { $0.count >= 4 })
-        let held = long.intersection(written)
-        return long.count >= 2 && held.count * 5 >= long.count * 3 ? .loose : nil
-    }
-
-    static func words(_ text: Swift.String) -> [Swift.String] {
-        text.lowercased().split { !($0.isLetter || $0.isNumber) }.map(Swift.String.init)
     }
 }
 

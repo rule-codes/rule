@@ -69,9 +69,6 @@ struct `Rule.Readme Tests` {
     func `a law function is a public function whose result names Violation`() {
         let laws = Rule.Readme.Laws(sources: [Self.laws])
         #expect(laws.functions.map(\.name) == ["Store.Laws.violations(of:)"])
-        #expect(laws.statements == ["a write that throws rolls back", "a read sees every write before it"])
-        #expect(laws.covers(protocol: "ISO.`9075`.Database"))
-        #expect(!laws.covers(protocol: "IETF.RFC.3339.Clock"))
     }
 
     @Test
@@ -130,16 +127,15 @@ struct `Rule.Readme Tests` {
     }
 
     @Test
-    func `with no interface record the README has no Interface section and no protocol is judged`() {
+    func `with no interface record the README has no Interface section`() {
         let laws = Rule.Readme.Laws(sources: [])
         let readme = Rule.Readme.render(repository: "rule-codes/buffer", row: nil, manifest: .init(), interface: nil, laws: laws)
         #expect(readme == "# buffer\n\nLicence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).\n")
-        #expect(Rule.Readme.findings(existing: readme, generated: readme, interface: nil, laws: laws).isEmpty)
+        #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
     }
 
     @Test
-    func `the check finds a different README, an unlawful protocol and an unstated bullet`() throws {
-        let laws = Rule.Readme.Laws(sources: [Self.laws])
+    func `the check finds a different README, and a prose law bullet is no finding`() {
         let existing = """
             # ietf-rfc-3339
 
@@ -151,22 +147,11 @@ struct `Rule.Readme Tests` {
               statement it ran.
             - Parsing accepts `t` and `z` in either case.
             """
-        let findings = Rule.Readme.findings(
-            existing: existing,
-            generated: "# ietf-rfc-3339\n",
-            interface: try .init(json: Self.interface),
-            laws: laws
-        )
-        #expect(
-            findings == [
-                .differs, .unlawful(protocol: "IETF.RFC.3339.Clock"),
-                .unstated(bullet: "Parsing accepts `t` and `z` in either case."),
-            ]
-        )
+        #expect(Rule.Readme.findings(existing: existing, generated: "# ietf-rfc-3339\n") == [.differs])
     }
 
     @Test
-    func `the generated README keeps a law bullet that no law function states`() {
+    func `the generated Laws section lists the law functions only`() {
         let laws = Rule.Readme.Laws(sources: [Self.laws])
         let existing = """
             # ietf-rfc-3339
@@ -195,12 +180,10 @@ struct `Rule.Readme Tests` {
                 ## Laws
 
                 - `Store.Laws.violations(of:)`
-                - Parsing accepts `t` and `z` in either case.
 
                 """
         )
-        let findings = Rule.Readme.findings(existing: readme, generated: readme, interface: nil, laws: laws)
-        #expect(findings == [.unstated(bullet: "Parsing accepts `t` and `z` in either case.")])
+        #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
         let again = Rule.Readme.render(
             repository: "rule-codes/ietf-rfc-3339",
             row: nil,
@@ -210,20 +193,6 @@ struct `Rule.Readme Tests` {
             existing: readme
         )
         #expect(again == readme)
-    }
-
-    @Test
-    func `a bullet states a law strictly in order, or loosely by its long words`() {
-        #expect(Rule.Readme.states("a write that throws rolls back", "A write that throws rolls back every statement.") == .strict)
-        #expect(Rule.Readme.states("a read sees every write before it", "Every write before a read is seen by that read.") == .loose)
-        #expect(Rule.Readme.states("a read sees every write before it", "Parsing accepts t.") == nil)
-    }
-
-    @Test
-    func `a check without an interface record is not measured, never green`() {
-        #expect(Rule.Readme.state(of: [], measured: true) == "green")
-        #expect(Rule.Readme.state(of: [], measured: false) == "not measured")
-        #expect(Rule.Readme.state(of: [.differs], measured: false) == "red")
     }
 
     static let pair = """
@@ -249,17 +218,13 @@ struct `Rule.Readme Tests` {
         """
 
     @Test
-    func `a static Bool function in a Laws type is a law, stated by its name and labels`() {
+    func `a static Bool function in a Laws type is a law`() {
         let laws = Rule.Readme.Laws(sources: [Self.pair])
         #expect(laws.functions.map(\.name) == ["Carrier.Laws.wrap(_:)", "Pair.Laws.equality(_:_:)", "Pair.Laws.identity(first:)"])
-        #expect(laws.statements == ["equality", "identity first", "wrap"])
-        #expect(laws.covers(protocol: "Carrier.`Protocol`"))
-        #expect(!laws.covers(protocol: "Carrier.Bitwise.`Protocol`"))
-        #expect(laws.covers(protocol: "Swift.Equatable"))
     }
 
     @Test
-    func `overloads of one name are listed once and each covers its protocol`() {
+    func `overloads of one name are listed once`() {
         let laws = Rule.Readme.Laws(sources: [
             """
             extension Initialization.Laws {
@@ -269,8 +234,6 @@ struct `Rule.Readme Tests` {
             """
         ])
         #expect(laws.functions.map(\.name) == ["Initialization.Laws.determinism(_:observe:)"])
-        #expect(laws.covers(protocol: "Initialization.`Protocol`"))
-        #expect(laws.covers(protocol: "Initialization.Source"))
     }
 
     static let shop = """
@@ -419,7 +382,7 @@ struct `Rule.Readme Tests` {
         #expect(Rule.Readme.code("plain(_:)") == "`plain(_:)`")
         #expect(Rule.Readme.code("ISO.`8824`.Laws.bigEndianBytes(rebuild:)") == "``ISO.`8824`.Laws.bigEndianBytes(rebuild:)``")
         #expect(Rule.Readme.code("`8824`") == "`` `8824` ``")
-        let laws = Rule.Readme.Laws(functions: [.init(name: "ISO.`8824`.Laws.bigEndianBytes(rebuild:)", types: [])], statements: [])
+        let laws = Rule.Readme.Laws(functions: [.init(name: "ISO.`8824`.Laws.bigEndianBytes(rebuild:)")])
         let readme = Rule.Readme.render(
             repository: "rule-codes/iso-8824",
             row: nil,
@@ -437,7 +400,6 @@ struct `Rule.Readme Tests` {
             existing: readme
         )
         #expect(again == readme)
-        #expect(Rule.Readme.unstated(in: readme, laws: laws).isEmpty)
     }
 
     @Test
@@ -490,9 +452,7 @@ struct `Rule.Readme Tests` {
         #expect(readme.contains("\nUse this package when you read or write Internet timestamps.\n"))
         #expect(readme.contains("\nClass: standard.\n"))
         #expect(readme.contains("- `IETF.RFC.3339.Clock` (protocol)"))
-        let findings = Rule.Readme.findings(existing: readme, generated: readme, interface: interface, laws: laws)
-        #expect(findings == [.unlawful(protocol: "IETF.RFC.3339.Clock")])
-        #expect(Rule.Readme.state(of: [], measured: true) == "green")
+        #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
     }
 
     static let offer = """
@@ -618,7 +578,7 @@ struct `Rule.Readme Tests` {
             existing: readme
         )
         #expect(again == readme)
-        #expect(Rule.Readme.findings(existing: readme, generated: again, interface: nil, laws: laws).isEmpty)
+        #expect(Rule.Readme.findings(existing: readme, generated: again).isEmpty)
     }
 
     @Test
@@ -627,13 +587,7 @@ struct `Rule.Readme Tests` {
         let earlier = "# clock\n\n" + Self.notice + "\n"
         let present = Rule.Readme.render(repository: "rule-codes/clock", row: nil, manifest: .init(), interface: nil, laws: laws)
         #expect(Rule.Readme.notice(in: present) == nil)
-        let findings = Rule.Readme.findings(
-            existing: present,
-            generated: present,
-            interface: nil,
-            laws: laws,
-            earlier: earlier
-        )
+        let findings = Rule.Readme.findings(existing: present, generated: present, earlier: earlier)
         #expect(findings == [.noticeLost])
         #expect(findings.map(\.code) == ["README-NOTICE"])
         let restored = Rule.Readme.render(

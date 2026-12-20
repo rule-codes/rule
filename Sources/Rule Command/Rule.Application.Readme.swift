@@ -57,15 +57,14 @@ extension Rule.Application.Readme {
                 route), and the law functions \
                 of its Test Support targets, in the directories Package.swift gives them: their package functions \
                 whose result names Violation, and the package static functions returning Bool in a type named \
-                Laws. A Bool law states its name and argument labels as words. A bullet of README.md's Laws \
-                section that no law function states stays in the generated Laws section, after the law \
-                functions, until a law function states it. --write writes the generated README to README.md, \
+                Laws. The Laws section lists the law functions only, and a package with none has no Laws \
+                section. --write writes the generated README to README.md, \
                 which it reads first; a shell redirect to README.md empties the file before it can be read, \
-                so its unstated bullets would be lost. A `## Notice` section of README.md, which holds the \
+                so its Notice section would be lost. A `## Notice` section of README.md, which holds the \
                 licence notices of third-party code, stays word for word at the end of the generated README; \
                 where README.md has none, the section of the newest commit of README.md that held one comes \
                 back. A repository \
-                with no interface record gets no Interface section, and no protocol is judged. --local makes both \
+                with no interface record gets no Interface section. --local makes both \
                 from the checkout instead, for a repository rule.codes does not hold, such as a private one: the \
                 inventory statement from .github/metadata.yaml (its description and class lines) and the platforms \
                 of Package.swift, and the interface record from the symbol graphs `swift package \
@@ -79,14 +78,10 @@ extension Rule.Application.Readme {
                 and not affiliated with the vendor. Where the statement names other software that declares the \
                 module of the first library product (clash), the README says under the install lines that the two \
                 cannot be linked into one app. --check prints \
-                README-GENERATED when README.md is not the generated text, README-PROTOCOL-LAW for a public \
-                protocol no law function takes a conformer of, and README-LAW-BULLET for a bullet of README.md's \
-                Laws section that no law function states, and README-NOTICE when README.md has no Notice \
-                section but an earlier commit of it had one. --check --json prints instead one JSON object, as \
-                coverage and conformances print theirs: package, state (green, red, or not measured when nothing \
-                was found but the repository has no interface record), the count of each finding under its code, \
-                with README-PROTOCOL-LAW "not measured" when there is no record, and the counts of protocols (or \
-                "not measured"), law functions and law bullets. The exit status is 0 when it printed the README or \
+                README-GENERATED when README.md is not the generated text, and README-NOTICE when README.md has \
+                no Notice section but an earlier commit of it had one. --check --json prints instead one JSON \
+                object, as coverage and conformances print theirs: package, state (green or red), the count of \
+                each finding under its code, and the counts of law functions and law bullets. The exit status is 0 when it printed the README or \
                 found nothing, 1 when it found something, and 2 when it could not run.
                 """
         )
@@ -128,12 +123,12 @@ extension Rule.Application.Readme {
             Command::Command.Flag(
                 \.check,
                 name: .long(.literal("check")),
-                help: .init(abstract: "Check README.md against the generated README and the laws.")
+                help: .init(abstract: "Check README.md against the generated README.")
             )
             Command::Command.Flag(
                 \.write,
                 name: .long(.literal("write")),
-                help: .init(abstract: "Write the generated README to README.md, keeping its unstated law bullets and its Notice section.")
+                help: .init(abstract: "Write the generated README to README.md, keeping its Notice section.")
             )
             Command::Command.Flag(
                 \.json,
@@ -215,25 +210,15 @@ extension Rule.Application.Readme {
             print(generated, terminator: "")
             return 0
         }
-        let findings = Rule::Rule.Readme.findings(
-            existing: existing,
-            generated: generated,
-            interface: interface,
-            laws: laws,
-            earlier: earlier
-        )
+        let findings = Rule::Rule.Readme.findings(existing: existing, generated: generated, earlier: earlier)
         if json {
             func count(_ code: Swift.String) -> JSON { .number(findings.count { $0.code == code }) }
-            let measured = interface != nil
             print(
                 JSON.object([
                     ("package", .string(repository)),
-                    ("state", .string(Rule::Rule.Readme.state(of: findings, measured: measured))),
+                    ("state", .string(findings.isEmpty ? "green" : "red")),
                     ("README-GENERATED", count("README-GENERATED")),
-                    ("README-PROTOCOL-LAW", measured ? count("README-PROTOCOL-LAW") : .string("not measured")),
-                    ("README-LAW-BULLET", count("README-LAW-BULLET")),
                     ("README-NOTICE", count("README-NOTICE")),
-                    ("protocols", interface.map { .number($0.protocols.count) } ?? .string("not measured")),
                     ("law functions", .number(laws.functions.count)),
                     ("law bullets", .number(Rule::Rule.Readme.bullets(in: existing ?? "").count)),
                 ]).serialize()
