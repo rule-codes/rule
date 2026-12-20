@@ -44,6 +44,7 @@ extension Rule.Source.Engine.Driver {
                 }
                 var edits: [Rule::Rule.Source.Repair.Proposal.Edit] = []
                 var refusals: [Rule::Rule.Source.Reason] = []
+                let artifacts = Swift.Dictionary(subject.artifacts.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
                 for file in Set(findings.compactMap(\.diagnostic.location.file.path)).sorted() {
                     let repair = await process.run(
                         profile.executable,
@@ -62,9 +63,7 @@ extension Rule.Source.Engine.Driver {
                     }
                     let prefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
                     guard file.hasPrefix(prefix),
-                        let artifact = subject.artifacts.first(where: {
-                            $0.path == Git.Path(rawValue: Swift.String(file.dropFirst(prefix.count)))
-                        })
+                        let artifact = Git.Path(rawValue: Swift.String(file.dropFirst(prefix.count))).flatMap({ artifacts[$0] })
                     else {
                         refusals.append(.init(code: "repair-file-mismatch", detail: file))
                         continue

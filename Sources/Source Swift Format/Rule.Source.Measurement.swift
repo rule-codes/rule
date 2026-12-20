@@ -1,4 +1,7 @@
 import Git
+internal import SwiftParser
+internal import SwiftSyntax
+
 extension Rule.Source.Measurement {
     package static func format(
         engine: Rule::Rule.Source.Engine.ID,
@@ -217,4 +220,154 @@ private func sourceSwiftFormatUnmeasured(
         files: subject.paths(of: .swift).map(\.description),
         verdict: .unmeasured([.init(code: code, detail: detail)])
     )
+}
+
+extension Rule.Source.Measurement {
+    package func admitting(retroactiveRefinementsFrom text: (Swift.String) -> Swift.String?) -> Self {
+        guard case .findings(let findings) = verdict,
+            findings.contains(where: { $0.diagnostic.identifier == "AvoidRetroactiveConformances" })
+        else { return self }
+        var trees: [Swift.String: SourceFileSyntax] = [:]
+        func tree(_ path: Swift.String) -> SourceFileSyntax? {
+            if let cached = trees[path] { return cached }
+            guard let source = text(path) else { return nil }
+            let parsed = Parser.parse(source: source)
+            trees[path] = parsed
+            return parsed
+        }
+        let protocols = SourceRetroactiveProtocols(viewMode: .sourceAccurate)
+        for file in files { if let parsed = tree(file) { protocols.walk(parsed) } }
+
+        let kept = findings.filter { finding in
+            guard finding.diagnostic.identifier == "AvoidRetroactiveConformances",
+                let file = finding.diagnostic.location.file.path, let parsed = tree(file)
+            else { return true }
+            let converter = SourceLocationConverter(fileName: file, tree: parsed)
+            let line = Swift.Int(finding.diagnostic.location.line.underlying)
+            let finder = SourceRetroactiveExtension(converter: converter, line: line)
+            finder.walk(parsed)
+            guard let found = finder.found else { return true }
+            return !protocols.admits(found)
+        }
+        guard kept.count != findings.count else { return self }
+        let reported = Swift.Set(
+            (kept + suppressions).compactMap { finding in
+                finding.diagnostic.location.file.path.map { Self.key(finding.rule, $0) }
+            }
+        )
+        return Self(
+            engine: engine,
+            subject: subject,
+            rules: rules,
+            files: files,
+            observations: observations,
+            suppressions: suppressions,
+            repairs: repairs.filter { reported.contains(Self.key($0.rule, $0.file)) },
+            controls: controls,
+            verdict: kept.isEmpty ? .clean : .findings(kept)
+        )
+    }
+
+    private static func key(_ rule: Rule.Source.Check.ID, _ file: Swift.String) -> Swift.String {
+        rule.engine.token + "\u{0}" + rule.token + "\u{0}" + file
+    }
+}
+
+private final class SourceRetroactiveProtocols: SyntaxVisitor {
+    var inherited: [Swift.String: [Swift.String]] = [:]
+    private var scope: [Swift.String] = []
+
+    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
+        scope.append(node.extendedType.trimmedDescription)
+        return .visitChildren
+    }
+    override func visitPost(_ node: ExtensionDeclSyntax) { scope.removeLast() }
+    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+        scope.append(node.name.text)
+        return .visitChildren
+    }
+    override func visitPost(_ node: StructDeclSyntax) { scope.removeLast() }
+    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
+        scope.append(node.name.text)
+        return .visitChildren
+    }
+    override func visitPost(_ node: EnumDeclSyntax) { scope.removeLast() }
+    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
+        scope.append(node.name.text)
+        return .visitChildren
+    }
+    override func visitPost(_ node: ClassDeclSyntax) { scope.removeLast() }
+
+    override func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
+        let path = (scope + [node.name.text]).joined(separator: ".").filter { $0 != "`" }
+        inherited[path] = (node.inheritanceClause?.inheritedTypes ?? []).map {
+            $0.type.trimmedDescription.filter { $0 != "`" }
+        }
+        return .skipChildren
+    }
+
+    private func declared(_ name: Swift.String) -> Swift.String? {
+        if inherited[name] != nil { return name }
+        return inherited.keys.sorted().first { $0.hasSuffix("." + name) || name.hasSuffix("." + $0) }
+    }
+
+    private func ancestors(of name: Swift.String) -> [Swift.String] {
+        var seen: Swift.Set<Swift.String> = []
+        var found: [Swift.String] = []
+        var pending = [name]
+        while let next = pending.popLast() {
+            guard let path = declared(next), seen.insert(path).inserted else { continue }
+            for parent in inherited[path] ?? [] {
+                found.append(parent)
+                pending.append(parent)
+            }
+        }
+        return found
+    }
+
+    private static func suffixes(of name: Swift.String) -> [Swift.String] {
+        name.indices.compactMap { name[$0] == "." ? Swift.String(name[name.index(after: $0)...]) : nil }
+    }
+
+    func admits(_ found: (retroactive: [Swift.String], own: [Swift.String])) -> Swift.Bool {
+        let ancestors = Swift.Set(found.own.flatMap { ancestors(of: $0) })
+        let named = ancestors.union(ancestors.flatMap(Self.suffixes))
+        return !found.retroactive.isEmpty
+            && found.retroactive.allSatisfy { target in
+                named.contains(target) || Self.suffixes(of: target).contains(where: ancestors.contains)
+            }
+    }
+}
+
+private final class SourceRetroactiveExtension: SyntaxVisitor {
+    let converter: SourceLocationConverter
+    let line: Swift.Int
+    var found: (retroactive: [Swift.String], own: [Swift.String])?
+
+    init(converter: SourceLocationConverter, line: Swift.Int) {
+        self.converter = converter
+        self.line = line
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
+        let start = converter.location(for: node.positionAfterSkippingLeadingTrivia).line
+        let end = converter.location(for: node.memberBlock.leftBrace.positionAfterSkippingLeadingTrivia).line
+        guard (start...end).contains(line), let clause = node.inheritanceClause else { return .visitChildren }
+        var retroactive: [Swift.String] = []
+        var own: [Swift.String] = []
+        for inherited in clause.inheritedTypes {
+            if let attributed = inherited.type.as(AttributedTypeSyntax.self),
+                attributed.attributes.contains(where: {
+                    $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "retroactive"
+                })
+            {
+                retroactive.append(attributed.baseType.trimmedDescription.filter { $0 != "`" })
+            } else {
+                own.append(inherited.type.trimmedDescription.filter { $0 != "`" })
+            }
+        }
+        found = (retroactive, own)
+        return .skipChildren
+    }
 }

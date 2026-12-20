@@ -54,6 +54,29 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "scan in loop over a list bound to a literal at file or type scope",
+                source: """
+                    let words = ["Core", "Shared"]
+                    struct Stratum {
+                      static let roles = ["App", "Server"]
+                      static func kept(_ names: [String]) -> [String] {
+                        names.filter { name in words.contains { name.hasSuffix($0) } && !roles.contains { name.hasPrefix($0) } }
+                      }
+                    }
+                    """,
+                path: "Sources/Idiom Consumer/Stratum.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "scan in loop over a list bound at file scope to a call",
+                source: """
+                    let known = load()
+                    func kept(_ names: [String]) -> [String] { names.filter { name in known.contains { $0 == name } } }
+                    """,
+                path: "Sources/Idiom Consumer/Known.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "scan in loop over rows of a fetch is left to reduced fetch",
                 source: """
                     func names(_ db: borrowing SQLite.Connection, _ places: [Placement]) throws -> [String] {
@@ -163,14 +186,14 @@ internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
     }
 
     private static func iterates(_ closure: ClosureExprSyntax) -> Swift::Bool {
-        let call: FunctionCallExprSyntax?
-        if let direct = closure.parent?.as(FunctionCallExprSyntax.self) {
-            call = direct
-        } else if let argument = closure.parent?.as(LabeledExprSyntax.self) {
-            call = argument.parent?.parent?.as(FunctionCallExprSyntax.self)
-        } else {
-            call = nil
-        }
+        let call: FunctionCallExprSyntax? =
+            if let direct = closure.parent?.as(FunctionCallExprSyntax.self) {
+                direct
+            } else if let argument = closure.parent?.as(LabeledExprSyntax.self) {
+                argument.parent?.parent?.as(FunctionCallExprSyntax.self)
+            } else {
+                nil
+            }
         guard let call, let member = call.calledExpression.as(MemberAccessExprSyntax.self) else { return false }
         return iterating.contains(member.declName.baseName.text) && !(member.base.map(fixed) ?? false)
             && !defaulted(call)
@@ -236,6 +259,9 @@ internal final class IdiomScanInLoopVisitor: SyntaxVisitor {
             if elements(of: each).contains(name) { return false }
             enclosing = each.parent.flatMap { loop(around: $0) }
         }
+        let fixed = IdiomFixedBindings()
+        fixed.walk(context.root)
+        if fixed.names.contains(name) { return false }
         guard let function = function(around: context) else { return true }
         let literals = IdiomLiteralBindings()
         literals.walk(function)
@@ -288,6 +314,32 @@ private final class IdiomDeclaredNames: SyntaxVisitor {
     override func visit(_ node: ClosureParameterSyntax) -> SyntaxVisitorContinueKind {
         names.insert((node.secondName ?? node.firstName).text)
         return .visitChildren
+    }
+}
+
+private final class IdiomFixedBindings: SyntaxVisitor {
+    var names: Swift::Set<Swift::String> = []
+
+    init() {
+        super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: CodeBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+
+    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+
+    override func visit(_ node: AccessorBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+
+    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+        guard node.bindingSpecifier.tokenKind == .keyword(.let) else { return .skipChildren }
+        for binding in node.bindings {
+            if let pattern = binding.pattern.as(IdentifierPatternSyntax.self), let value = binding.initializer?.value,
+                value.is(ArrayExprSyntax.self) || value.is(DictionaryExprSyntax.self)
+            {
+                names.insert(pattern.identifier.text)
+            }
+        }
+        return .skipChildren
     }
 }
 
