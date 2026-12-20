@@ -389,11 +389,13 @@ extension Rule.Application.Compose {
     static func blocking<Value: Sendable>(
         _ work: @escaping @Sendable () throws(Rule::Rule.Error) -> Value
     ) async throws(Rule::Rule.Error) -> Value {
-        do throws(Either<Thread::Thread.Pool.Error, Rule::Rule.Error>) {
-            return try await Thread::Thread.Pool.shared.run(work)
+        let executor = Thread::Thread.Executor()
+        defer { executor.shutdown() }
+        do throws(Either<Thread::Thread.Actor.Error, Rule::Rule.Error>) {
+            return try await Thread::Thread.Actor(executor: executor).run { _ throws(Rule::Rule.Error) in try work() }
         } catch {
             switch error {
-            case .left(let error): throw .process("the thread pool did not run the work: \(error)")
+            case .left(let error): throw .process("the thread did not run the work: \(error)")
             case .right(let error): throw error
             }
         }
