@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,26 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ArchitectureNamespaceShapeVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
+            Lint.Syntax.collect(
+                EnumDeclSyntax.self,
+                in: source.tree,
+                where: { node in
+                    node.inheritanceClause == nil
+                        && !node.memberBlock.members.contains { $0.decl.is(EnumCaseDeclSyntax.self) }
+                }
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            .flatMap { node in
+                node.memberBlock.members.compactMap { member in
+                    architectureNamespaceShapeInstanceMember(member.decl).map { offender in
+                        source.record(
+                            at: offender,
+                            severity: severity,
+                            identifier: "architecture namespace shape",
+                            message: architectureNamespaceShapeMessage
+                        )
+                    }
+                }
+            }
         }
     )
 }
@@ -42,51 +56,6 @@ private let architectureNamespaceShapeMessage: Swift::String =
     + "namespace — it is uninhabited, so this instance member can never be "
     + "called. Either mark the member `static` (namespace intent) or make the "
     + "type inhabited: add cases, or declare a `struct` (value intent)."
-
-internal final class ArchitectureNamespaceShapeVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        let members = node.memberBlock.members
-        let hasCases = members.contains { member in
-            member.decl.is(EnumCaseDeclSyntax.self)
-        }
-        guard !hasCases else { return .visitChildren }
-        guard node.inheritanceClause == nil else { return .visitChildren }
-        for member in members {
-            guard let offender = architectureNamespaceShapeInstanceMember(member.decl) else {
-                continue
-            }
-            let location = converter.location(
-                for: offender.positionAfterSkippingLeadingTrivia
-            )
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "architecture namespace shape",
-                    message: architectureNamespaceShapeMessage
-                )
-            )
-        }
-        return .visitChildren
-    }
-}
 
 private func architectureNamespaceShapeInstanceMember(
     _ declaration: DeclSyntax

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -28,9 +29,15 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             guard concurrencyIsSourceFile(source.file.name.path) else { return [] }
-            let visitor = ConcurrencyDetachedTaskVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
-            return visitor.positions.map { position in
+            let detached = Lint.Syntax.collect(
+                MemberAccessExprSyntax.self,
+                in: source.tree,
+                where: { node in
+                    guard node.declName.baseName.text == "detached", let base = node.base else { return false }
+                    return concurrencyIsTaskType(base)
+                }
+            )
+            return detached.map(\.positionAfterSkippingLeadingTrivia).map { position in
                 concurrencyRecord(
                     position,
                     in: source,
@@ -48,18 +55,6 @@ internal let concurrencyDetachedTaskMessage: Swift::String =
     + "awaits or cancels it. Mark work that leaves the caller's actor `@concurrent`, run blocking work on a thread "
     + "made for it (`Thread.Pool.shared.run`), and keep work that belongs to the caller structured "
     + "(`async let`, a task group)."
-
-internal final class ConcurrencyDetachedTaskVisitor: SyntaxVisitor {
-    var positions: [AbsolutePosition] = []
-
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        guard node.declName.baseName.text == "detached", let base = node.base, concurrencyIsTaskType(base) else {
-            return .visitChildren
-        }
-        positions.append(node.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
-}
 
 internal func concurrencyIsTaskType(_ expression: ExprSyntax) -> Swift::Bool {
     if let reference = expression.as(DeclReferenceExprSyntax.self) { return reference.baseName.text == "Task" }

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -31,15 +32,32 @@ extension Lint.Rule {
                 guard !architectureFoundationTypeIsPackageManifest(source.file.name.path) else {
                     return []
                 }
-                let visitor = ArchitectureFoundationTypeVisitor(
-                    source: source.file,
-                    severity: severity,
-                    converter: source.converter,
-                    interface: architectureFoundationTypeImports(interfaces, in: source.tree),
-                    delegates: delegates
-                )
-                visitor.walk(source.tree)
-                return visitor.matches
+                let interface = architectureFoundationTypeImports(interfaces, in: source.tree)
+                var positions: [AbsolutePosition] = []
+                Lint.Syntax.walk(in: source.tree) { node in
+                    if let identifier = node.as(IdentifierTypeSyntax.self) {
+                        if !interface, architectureFoundationTypeIsFoundationClassName(identifier.name.text),
+                            !(delegates && architectureFoundationTypeIsRequiredDelegateBase(identifier))
+                        {
+                            positions.append(identifier.positionAfterSkippingLeadingTrivia)
+                        }
+                    } else if let member = node.as(MemberTypeSyntax.self),
+                        let base = member.baseType.as(IdentifierTypeSyntax.self),
+                        architectureFoundationTypeModuleFamily.contains(base.name.text)
+                    {
+                        positions.append(member.positionAfterSkippingLeadingTrivia)
+                        return .skipChildren
+                    }
+                    return .visitChildren
+                }
+                return positions.map { position in
+                    source.record(
+                        at: position,
+                        severity: severity,
+                        identifier: "architecture foundation type",
+                        message: architectureFoundationTypeMessage
+                    )
+                }
             }
         )
     }
@@ -224,63 +242,3 @@ private let architectureFoundationTypeMessage: Swift::String =
     + "Use rule.codes atoms instead; Foundation-adjacent interop belongs in "
     + "a separately-declared `* Foundation Integration` subtarget, or in "
     + "foundation-extensions' `Foundation Extensions` target."
-
-private final class ArchitectureFoundationTypeVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    let interface: Swift::Bool
-    let delegates: Swift::Bool
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        interface: Swift::Bool,
-        delegates: Swift::Bool
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.interface = interface
-        self.delegates = delegates
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func record(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "architecture foundation type",
-                message: architectureFoundationTypeMessage
-            )
-        )
-    }
-
-    override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
-        if !interface, architectureFoundationTypeIsFoundationClassName(node.name.text),
-            !(delegates && architectureFoundationTypeIsRequiredDelegateBase(node))
-        {
-            record(at: node.positionAfterSkippingLeadingTrivia)
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: MemberTypeSyntax) -> SyntaxVisitorContinueKind {
-        if let base = node.baseType.as(IdentifierTypeSyntax.self),
-            architectureFoundationTypeModuleFamily.contains(base.name.text)
-        {
-            record(at: node.positionAfterSkippingLeadingTrivia)
-            return .skipChildren
-        }
-        return .visitChildren
-    }
-}

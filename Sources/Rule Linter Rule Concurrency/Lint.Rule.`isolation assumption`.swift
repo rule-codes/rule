@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -28,9 +29,24 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             guard concurrencyIsSourceFile(source.file.name.path) else { return [] }
-            let visitor = ConcurrencyIsolationAssumptionVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
-            return visitor.findings.map { finding in
+            var findings: [(position: AbsolutePosition, isImport: Swift::Bool)] = []
+            Lint.Syntax.walk(in: source.tree) { node in
+                if let node = node.as(ImportDeclSyntax.self) {
+                    let preconcurrency = node.attributes.contains { element in
+                        element.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "preconcurrency"
+                    }
+                    if preconcurrency { findings.append((node.positionAfterSkippingLeadingTrivia, true)) }
+                    return .skipChildren
+                }
+                if let node = node.as(FunctionCallExprSyntax.self) {
+                    let name =
+                        node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
+                        ?? node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
+                    if name == "assumeIsolated" { findings.append((node.positionAfterSkippingLeadingTrivia, false)) }
+                }
+                return .visitChildren
+            }
+            return findings.map { finding in
                 concurrencyRecord(
                     finding.position,
                     in: source,
@@ -52,30 +68,3 @@ internal let concurrencyPreconcurrencyImportMessage: Swift::String =
     "[isolation assumption]: `@preconcurrency import` silences Sendable diagnostics for everything from the module. "
     + "Say which declarations need it and link the issue in that module that will remove it: "
     + "`// swift-linter:disable:next isolation assumption` with a `// REASON:`."
-
-internal final class ConcurrencyIsolationAssumptionVisitor: SyntaxVisitor {
-    struct Finding {
-        let position: AbsolutePosition
-        let isImport: Swift::Bool
-    }
-
-    var findings: [Finding] = []
-
-    override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-        let preconcurrency = node.attributes.contains { element in
-            element.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "preconcurrency"
-        }
-        if preconcurrency { findings.append(Finding(position: node.positionAfterSkippingLeadingTrivia, isImport: true)) }
-        return .skipChildren
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        let name =
-            node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text
-            ?? node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
-        if name == "assumeIsolated" {
-            findings.append(Finding(position: node.positionAfterSkippingLeadingTrivia, isImport: false))
-        }
-        return .visitChildren
-    }
-}

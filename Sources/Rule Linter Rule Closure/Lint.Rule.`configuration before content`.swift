@@ -26,13 +26,13 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ClosureConfigurationPlacementVisitor(
-                source: source.file,
+            closureParameterRecords(
+                in: source,
                 severity: severity,
-                converter: source.converter
+                identifier: "configuration before content",
+                message: closureConfigurationPlacementMessage,
+                positions: closureConfigurationPlacementPositions
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -64,61 +64,22 @@ internal func isConfigurationType(_ type: TypeSyntax) -> Swift::Bool {
     return false
 }
 
-internal final class ClosureConfigurationPlacementVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+private func closureConfigurationPlacementPositions(_ parameters: FunctionParameterListSyntax) -> [AbsolutePosition] {
+    var positions: [AbsolutePosition] = []
+    let nonClosureIndices: [Swift::Int] = parameters.enumerated().compactMap {
+        index,
+        parameter in
+        isClosureType(parameter.type) ? nil : index
     }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "configuration before content",
-                message: closureConfigurationPlacementMessage
-            )
-        )
-    }
-
-    private func checkParameters(_ parameters: FunctionParameterListSyntax) {
-        let nonClosureIndices: [Swift::Int] = parameters.enumerated().compactMap {
-            index,
-            parameter in
-            isClosureType(parameter.type) ? nil : index
+    guard let firstNonClosure = nonClosureIndices.first,
+        let lastNonClosure = nonClosureIndices.last
+    else { return [] }
+    for (index, parameter) in parameters.enumerated() {
+        guard isConfigurationType(parameter.type) else { continue }
+        if index == firstNonClosure || index == lastNonClosure {
+            continue
         }
-        guard let firstNonClosure = nonClosureIndices.first,
-            let lastNonClosure = nonClosureIndices.last
-        else { return }
-        for (index, parameter) in parameters.enumerated() {
-            guard isConfigurationType(parameter.type) else { continue }
-            if index == firstNonClosure || index == lastNonClosure {
-                continue
-            }
-            emit(at: parameter.firstName.positionAfterSkippingLeadingTrivia)
-        }
+        positions.append(parameter.firstName.positionAfterSkippingLeadingTrivia)
     }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkParameters(node.signature.parameterClause.parameters)
-        return .visitChildren
-    }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkParameters(node.signature.parameterClause.parameters)
-        return .visitChildren
-    }
+    return positions
 }

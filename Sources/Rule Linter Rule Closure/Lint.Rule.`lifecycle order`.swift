@@ -26,13 +26,13 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ClosureLifecycleOrderVisitor(
-                source: source.file,
+            closureParameterRecords(
+                in: source,
                 severity: severity,
-                converter: source.converter
+                identifier: "lifecycle order",
+                message: closureLifecycleOrderMessage,
+                positions: closureLifecycleOrderPositions
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -80,64 +80,23 @@ internal let bodyTierLabels: Swift::Set<Swift::String> = [
     "transform",
 ]
 
-internal final class ClosureLifecycleOrderVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+private func closureLifecycleOrderPositions(_ parameters: FunctionParameterListSyntax) -> [AbsolutePosition] {
+    var positions: [AbsolutePosition] = []
+    var pending: [Tier: [AbsolutePosition]] = [:]
+    for parameter in parameters {
+        guard isClosureType(parameter.type) else { continue }
+        let current = tier(of: parameter)
+        guard current != .other else { continue }
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "lifecycle order",
-                message: closureLifecycleOrderMessage
-            )
+        for laterTier in Tier.allCases
+        where laterTier != .other && laterTier.rank > current.rank {
+            guard let waiting = pending[laterTier], !waiting.isEmpty else { continue }
+            positions += waiting
+            pending[laterTier] = []
+        }
+        pending[current, default: []].append(
+            parameter.firstName.positionAfterSkippingLeadingTrivia
         )
     }
-
-    private func checkParameters(_ parameters: FunctionParameterListSyntax) {
-        var pending: [Tier: [AbsolutePosition]] = [:]
-        for parameter in parameters {
-            guard isClosureType(parameter.type) else { continue }
-            let current = tier(of: parameter)
-            guard current != .other else { continue }
-
-            for laterTier in Tier.allCases
-            where laterTier != .other && laterTier.rank > current.rank {
-                guard let positions = pending[laterTier], !positions.isEmpty else { continue }
-                for position in positions {
-                    emit(at: position)
-                }
-                pending[laterTier] = []
-            }
-            pending[current, default: []].append(
-                parameter.firstName.positionAfterSkippingLeadingTrivia
-            )
-        }
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkParameters(node.signature.parameterClause.parameters)
-        return .visitChildren
-    }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkParameters(node.signature.parameterClause.parameters)
-        return .visitChildren
-    }
+    return positions
 }

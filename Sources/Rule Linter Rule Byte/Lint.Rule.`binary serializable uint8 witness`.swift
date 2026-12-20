@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -28,13 +29,34 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ByteBinarySerializableUInt8WitnessVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            var positions: [AbsolutePosition] = []
+            Lint.Syntax.walk(in: source.tree) { node in
+                let declaration: (attributes: AttributeListSyntax, whereClause: GenericWhereClauseSyntax?)? =
+                    if let function = node.as(FunctionDeclSyntax.self),
+                        byteWitnessFunctionNames.contains(Lint.Syntax.Identifier.unescaped(function.name.text))
+                    {
+                        (function.attributes, function.genericWhereClause)
+                    } else if let initializer = node.as(InitializerDeclSyntax.self) {
+                        (initializer.attributes, initializer.genericWhereClause)
+                    } else {
+                        nil
+                    }
+                guard let declaration,
+                    byteEnclosingExtension(node).map(extensionConformsToSerializableLike) == true,
+                    !byteFunctionHasDisfavoredOverload(declaration.attributes),
+                    let requirement = declaration.whereClause?.requirements.first(where: byteRequirementIsElementEqualsUInt8)
+                else { return .visitChildren }
+                positions.append(requirement.positionAfterSkippingLeadingTrivia)
+                return .visitChildren
+            }
+            return positions.map { position in
+                source.record(
+                    at: position,
+                    severity: severity,
+                    identifier: "binary serializable uint8 witness",
+                    message: byteBinarySerializableUInt8WitnessMessage
+                )
+            }
         }
     )
 }
@@ -60,83 +82,6 @@ private let byteWitnessElementTypeParameterNames: Swift::Set<Swift::String> = [
     "Sequence",
     "Collection",
 ]
-
-internal final class ByteBinarySerializableUInt8WitnessVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    private var contextStack: [Swift::Bool] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        let isQualifying = extensionConformsToSerializableLike(node)
-        contextStack.append(isQualifying)
-        return .visitChildren
-    }
-
-    override func visitPost(_ node: ExtensionDeclSyntax) {
-        if !contextStack.isEmpty {
-            contextStack.removeLast()
-        }
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard contextStack.last == true else { return .visitChildren }
-        let baseName = Lint.Syntax.Identifier.unescaped(node.name.text)
-        guard byteWitnessFunctionNames.contains(baseName) else { return .visitChildren }
-        if byteFunctionHasDisfavoredOverload(node.attributes) {
-            return .visitChildren
-        }
-        guard let whereClause = node.genericWhereClause else { return .visitChildren }
-        for requirement in whereClause.requirements {
-            if byteRequirementIsElementEqualsUInt8(requirement) {
-                emit(at: requirement.positionAfterSkippingLeadingTrivia)
-                return .visitChildren
-            }
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard contextStack.last == true else { return .visitChildren }
-        if byteFunctionHasDisfavoredOverload(node.attributes) {
-            return .visitChildren
-        }
-        guard let whereClause = node.genericWhereClause else { return .visitChildren }
-        for requirement in whereClause.requirements {
-            if byteRequirementIsElementEqualsUInt8(requirement) {
-                emit(at: requirement.positionAfterSkippingLeadingTrivia)
-                return .visitChildren
-            }
-        }
-        return .visitChildren
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "binary serializable uint8 witness",
-                message: byteBinarySerializableUInt8WitnessMessage
-            )
-        )
-    }
-}
 
 internal let byteWitnessFunctionNames: Swift::Set<Swift::String> = [
     "serialize",

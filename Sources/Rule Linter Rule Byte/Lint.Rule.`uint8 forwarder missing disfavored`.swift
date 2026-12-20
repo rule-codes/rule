@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,33 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ByteUInt8ForwarderMissingDisfavoredVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            var positions: [AbsolutePosition] = []
+            Lint.Syntax.walk(in: source.tree) { node in
+                if let function = node.as(FunctionDeclSyntax.self) {
+                    if byteEnclosingExtension(node).map(byteExtensionIsByteDomain) == true,
+                        !byteFunctionHasDisfavoredOverload(function.attributes),
+                        byteFunctionMentionsUInt8(function)
+                    {
+                        positions.append(function.funcKeyword.positionAfterSkippingLeadingTrivia)
+                    }
+                } else if let initializer = node.as(InitializerDeclSyntax.self) {
+                    if byteEnclosingExtension(node).map(byteExtensionIsByteDomain) == true,
+                        !byteFunctionHasDisfavoredOverload(initializer.attributes),
+                        byteInitializerMentionsUInt8(initializer)
+                    {
+                        positions.append(initializer.initKeyword.positionAfterSkippingLeadingTrivia)
+                    }
+                }
+                return .visitChildren
+            }
+            return positions.map { position in
+                source.record(
+                    at: position,
+                    severity: severity,
+                    identifier: "uint8 forwarder missing disfavored",
+                    message: byteUInt8ForwarderMissingDisfavoredMessage
+                )
+            }
         }
     )
 }
@@ -46,68 +67,6 @@ internal let byteUInt8ForwarderMissingDisfavoredMessage: Swift::String =
     + "`@_disfavoredOverload` so the stdlib-interop bridge does not "
     + "compete with the Byte primary at overload resolution. Either add "
     + "`@_disfavoredOverload` or remove the UInt8-typed companion."
-
-internal final class ByteUInt8ForwarderMissingDisfavoredVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    private var contextStack: [Swift::Bool] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        contextStack.append(byteExtensionIsByteDomain(node))
-        return .visitChildren
-    }
-
-    override func visitPost(_ node: ExtensionDeclSyntax) {
-        if !contextStack.isEmpty {
-            contextStack.removeLast()
-        }
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard contextStack.last == true else { return .visitChildren }
-        guard !byteFunctionHasDisfavoredOverload(node.attributes) else { return .visitChildren }
-        if byteFunctionMentionsUInt8(node) {
-            emit(at: node.funcKeyword.positionAfterSkippingLeadingTrivia)
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard contextStack.last == true else { return .visitChildren }
-        guard !byteFunctionHasDisfavoredOverload(node.attributes) else { return .visitChildren }
-        if byteInitializerMentionsUInt8(node) {
-            emit(at: node.initKeyword.positionAfterSkippingLeadingTrivia)
-        }
-        return .visitChildren
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "uint8 forwarder missing disfavored",
-                message: byteUInt8ForwarderMissingDisfavoredMessage
-            )
-        )
-    }
-}
 
 private let byteCollectionTypeNames: Swift::Set<Swift::String> = [
     "Array",

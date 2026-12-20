@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 public import Rule
 internal import SwiftSyntax
 
@@ -33,7 +34,8 @@ extension Lint.Rule {
                     ),
                 ]
             },
-            visitor: { AllocationSortThenExtremeVisitor(source: $0, severity: $1, converter: $2) }
+            message: allocationSortThenExtremeMessage,
+            positions: allocationSortThenExtremes
         )
     }
 }
@@ -43,24 +45,13 @@ internal let allocationSortThenExtremeMessage: Swift::String =
     "[sort then extreme] [rule-codes/Issues#106]: sorting builds a new array to read one end of it. "
     + "Use `min()` or `max()`, or `min(by:)` or `max(by:)` with the same order."
 
-private final class AllocationSortThenExtremeVisitor: AllocationVisitor {
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        super.init(
-            source: source,
-            severity: severity,
-            converter: converter,
-            identifier: "sort then extreme",
-            message: allocationSortThenExtremeMessage
-        )
-    }
-
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+private func allocationSortThenExtremes(_ tree: SourceFileSyntax) -> [AbsolutePosition] {
+    Lint.Syntax.collect(MemberAccessExprSyntax.self, in: tree).compactMap { node in
         let name = node.declName.baseName.text
         guard name == "first" || name == "last",
             let (call, sort) = allocationCall(node.base, named: ["sorted"]),
             call.arguments.isEmpty || call.arguments.first?.label?.text == "by"
-        else { return .visitChildren }
-        record(at: sort.declName.baseName.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
+        else { return nil }
+        return sort.declName.baseName.positionAfterSkippingLeadingTrivia
     }
 }

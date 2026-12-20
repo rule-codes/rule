@@ -1,30 +1,27 @@
 import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ConcurrencyLockValueEscapeVisitor: SyntaxVisitor {
+internal struct ConcurrencyLockValueEscape {
     let locks: [Swift::String: TypeSyntax]
     let classes: [Swift::String: Swift::Bool]
     let index: Lint.Source.Index
-    var escapes: [AbsolutePosition] = []
+}
 
-    init(locks: [Swift::String: TypeSyntax], classes: [Swift::String: Swift::Bool], index: Lint.Source.Index) {
-        self.locks = locks
-        self.classes = classes
-        self.index = index
-        super.init(viewMode: .sourceAccurate)
-    }
+extension ConcurrencyLockValueEscape {
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-            ["withLock", "withLockUnchecked"].contains(member.declName.baseName.text),
-            let base = member.base,
-            let name = Self.name(of: base),
-            let value = locks[name],
-            isUnprotected(value),
-            let closure = node.trailingClosure ?? node.arguments.last?.expression.as(ClosureExprSyntax.self)
-        else { return .visitChildren }
-        escapes.append(contentsOf: Self.escapes(in: closure))
-        return .visitChildren
+    func escapes(in tree: SourceFileSyntax) -> [AbsolutePosition] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).flatMap { node -> [AbsolutePosition] in
+            guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+                ["withLock", "withLockUnchecked"].contains(member.declName.baseName.text),
+                let base = member.base,
+                let name = Self.name(of: base),
+                let value = locks[name],
+                isUnprotected(value),
+                let closure = node.trailingClosure ?? node.arguments.last?.expression.as(ClosureExprSyntax.self)
+            else { return [] }
+            return Self.escapes(in: closure)
+        }
     }
 
     private static func name(of base: ExprSyntax) -> Swift::String? {

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 public import Rule
 internal import SwiftSyntax
 
@@ -27,7 +28,8 @@ extension Lint.Rule {
                     ),
                 ]
             },
-            visitor: { AllocationTransformThenJoinVisitor(source: $0, severity: $1, converter: $2) }
+            message: allocationTransformThenJoinMessage,
+            positions: allocationTransformThenJoins
         )
     }
 }
@@ -40,24 +42,13 @@ internal let allocationTransformThenJoinMessage: Swift::String =
 
 private let allocationJoinedTransforms: Swift::Set<Swift::String> = ["map", "compactMap", "flatMap"]
 
-private final class AllocationTransformThenJoinVisitor: AllocationVisitor {
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        super.init(
-            source: source,
-            severity: severity,
-            converter: converter,
-            identifier: "transform then join",
-            message: allocationTransformThenJoinMessage
-        )
-    }
-
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+private func allocationTransformThenJoins(_ tree: SourceFileSyntax) -> [AbsolutePosition] {
+    Lint.Syntax.collect(MemberAccessExprSyntax.self, in: tree).compactMap { node in
         guard node.declName.baseName.text == "joined",
             node.parent?.is(FunctionCallExprSyntax.self) == true,
             let (call, transform) = allocationCall(node.base, named: allocationJoinedTransforms),
             allocationPassesTransform(call)
-        else { return .visitChildren }
-        record(at: transform.declName.baseName.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
+        else { return nil }
+        return transform.declName.baseName.positionAfterSkippingLeadingTrivia
     }
 }

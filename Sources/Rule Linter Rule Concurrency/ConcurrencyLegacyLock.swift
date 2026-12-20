@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -40,9 +41,7 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             guard concurrencyIsSourceFile(source.file.name.path) else { return [] }
-            let visitor = ConcurrencyLegacyLockVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
-            return visitor.findings.map { finding in
+            return ConcurrencyLegacyLock.findings(in: source.tree).map { finding in
                 concurrencyRecord(
                     finding.position,
                     in: source,
@@ -64,35 +63,48 @@ internal let concurrencyLegacyVoidLockMessage: Swift::String =
     "[legacy lock]: a `Mutex<Void>` or `Lock<Void>` beside a stored `var` is a bare lock: it guards code, not data. "
     + "Move the `var` into the lock's value (`Lock<State>`, `Mutex<State>`), or make the type an actor."
 
-internal final class ConcurrencyLegacyLockVisitor: SyntaxVisitor {
+internal enum ConcurrencyLegacyLock {
     struct Finding {
         let position: AbsolutePosition
         let voidLock: Swift::Bool
     }
 
-    var findings: [Finding] = []
+    static func findings(in tree: SourceFileSyntax) -> [Finding] {
+        var findings: [Finding] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let call = node.as(FunctionCallExprSyntax.self) {
+                findings += Self.findings(call)
+            } else if let binding = node.as(PatternBindingSyntax.self) {
+                findings += Self.findings(binding)
+            } else if let block = node.as(MemberBlockSyntax.self) {
+                findings += Self.findings(block)
+            }
+            return .visitChildren
+        }
+        return findings
+    }
 
     private static let legacyTypes: Swift::Set<Swift::String> = [
         "NSLock", "NSRecursiveLock", "NSCondition", "os_unfair_lock", "pthread_mutex_t", "pthread_rwlock_t",
     ]
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if Self.isLegacy(node) { findings.append(Finding(position: node.positionAfterSkippingLeadingTrivia, voidLock: false)) }
-        return .visitChildren
+    private static func findings(_ node: FunctionCallExprSyntax) -> [Finding] {
+        guard Self.isLegacy(node) else { return [] }
+        return [Finding(position: node.positionAfterSkippingLeadingTrivia, voidLock: false)]
     }
 
-    override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
+    private static func findings(_ node: PatternBindingSyntax) -> [Finding] {
         guard let type = node.typeAnnotation?.type,
             type.tokens(viewMode: .sourceAccurate).contains(where: { Self.legacyTypes.contains($0.text) })
-        else { return .visitChildren }
+        else { return [] }
         if let call = node.initializer?.value.as(FunctionCallExprSyntax.self), Self.isLegacy(call) {
-            return .visitChildren
+            return []
         }
-        findings.append(Finding(position: node.positionAfterSkippingLeadingTrivia, voidLock: false))
-        return .visitChildren
+        return [Finding(position: node.positionAfterSkippingLeadingTrivia, voidLock: false)]
     }
 
-    override func visit(_ node: MemberBlockSyntax) -> SyntaxVisitorContinueKind {
+    private static func findings(_ node: MemberBlockSyntax) -> [Finding] {
+        var findings: [Finding] = []
         let bindings = node.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
             .filter { declaration in
                 !declaration.modifiers.contains { $0.name.tokenKind == .keyword(.static) || $0.name.tokenKind == .keyword(.class) }
@@ -118,7 +130,7 @@ internal final class ConcurrencyLegacyLockVisitor: SyntaxVisitor {
             else { continue }
             findings.append(Finding(position: binding.positionAfterSkippingLeadingTrivia, voidLock: false))
         }
-        return .visitChildren
+        return findings
     }
 
     private static func isStored(_ binding: PatternBindingSyntax) -> Swift::Bool {

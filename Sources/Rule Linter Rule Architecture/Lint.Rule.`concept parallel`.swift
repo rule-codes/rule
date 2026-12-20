@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import Rule
 internal import SwiftSyntax
 
@@ -64,14 +65,18 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             guard let target = Rule::Rule.Concept.target(of: source.file.name.path) else { return [] }
-            let visitor = ConceptParallelVisitor(target: target)
-            visitor.walk(source.tree)
+            var sites: [(position: AbsolutePosition, name: Swift::String, owner: Swift::String)] =
+                Lint.Syntax.collect(DeclReferenceExprSyntax.self, in: source.tree).compactMap { node in
+                    let name = node.baseName.text
+                    guard let owner = Rule::Rule.Concept.functions[name], owner != target else { return nil }
+                    return (node.positionAfterSkippingLeadingTrivia, name, owner)
+                }
             for statement in source.tree.statements {
                 guard let name = conceptParallelTypeName(statement.item), let owner = Rule::Rule.Concept.types[name], owner != target
                 else { continue }
-                visitor.sites.append((statement.positionAfterSkippingLeadingTrivia, name, owner))
+                sites.append((statement.positionAfterSkippingLeadingTrivia, name, owner))
             }
-            return visitor.sites.map { site in
+            return sites.map { site in
                 let location = source.converter.location(for: site.position)
                 return Diagnostic.Record(
                     location: Source.Location(
@@ -97,20 +102,4 @@ private func conceptParallelTypeName(_ item: CodeBlockItemSyntax.Item) -> Swift:
     if let type = declaration.as(ClassDeclSyntax.self) { return type.name.text }
     if let type = declaration.as(ActorDeclSyntax.self) { return type.name.text }
     return nil
-}
-
-private final class ConceptParallelVisitor: SyntaxVisitor {
-    let target: Swift::String
-    var sites: [(position: AbsolutePosition, name: Swift::String, owner: Swift::String)] = []
-
-    init(target: Swift::String) {
-        self.target = target
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-        let name = node.baseName.text
-        if let owner = Rule::Rule.Concept.functions[name], owner != target { sites.append((node.positionAfterSkippingLeadingTrivia, name, owner)) }
-        return .visitChildren
-    }
 }

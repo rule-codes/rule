@@ -705,6 +705,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule"),
             .product(name: "Cardinal", package: "cardinal"),
             .product(name: "Lint", package: "lint"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Package", package: "package"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -750,6 +751,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Closure",
         dependencies: [
             .product(name: "Lint", package: "lint"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -799,6 +801,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .target(name: "Rule"),
             .product(name: "Lint", package: "lint"),
+            .product(name: "Linter Rule Scope", package: "linter-rule"),
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]

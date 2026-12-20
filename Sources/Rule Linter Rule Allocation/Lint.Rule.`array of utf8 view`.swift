@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 public import Rule
 internal import SwiftSyntax
 
@@ -33,7 +34,8 @@ extension Lint.Rule {
                     ),
                 ]
             },
-            visitor: { AllocationUTF8CopyVisitor(source: $0, severity: $1, converter: $2) }
+            message: allocationUTF8CopyMessage,
+            positions: allocationUTF8Copies
         )
     }
 }
@@ -43,24 +45,16 @@ internal let allocationUTF8CopyMessage: Swift::String =
     "[array of utf8 view] [rule-codes/Issues#106]: copying a string's UTF-8 view into an array is an "
     + "allocation. Iterate `utf8` itself, or read its `span`."
 
-private final class AllocationUTF8CopyVisitor: AllocationVisitor {
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        super.init(
-            source: source,
-            severity: severity,
-            converter: converter,
-            identifier: "array of utf8 view",
-            message: allocationUTF8CopyMessage
-        )
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard allocationNamesArrayType(node.calledExpression),
-            node.arguments.count == 1,
-            let argument = node.arguments.first, argument.label == nil,
-            argument.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "utf8"
-        else { return .visitChildren }
-        record(at: node.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
+private func allocationUTF8Copies(_ tree: SourceFileSyntax) -> [AbsolutePosition] {
+    Lint.Syntax.collect(
+        FunctionCallExprSyntax.self,
+        in: tree,
+        where: { node in
+            guard allocationNamesArrayType(node.calledExpression),
+                node.arguments.count == 1,
+                let argument = node.arguments.first, argument.label == nil
+            else { return false }
+            return argument.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "utf8"
+        }
+    ).map(\.positionAfterSkippingLeadingTrivia)
 }

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,36 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ByteStdlibForwarderOutsideSLIVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            guard !byteStdlibForwarderHostIsSLI(source.file.name.path) else { return [] }
+            var positions: [AbsolutePosition] = []
+            Lint.Syntax.walk(in: source.tree) { node in
+                if let function = node.as(FunctionDeclSyntax.self),
+                    byteStdlibForwarderHasDisfavoredOverload(function.attributes),
+                    let enclosing = byteEnclosingExtension(node),
+                    byteStdlibForwarderTypeIsStdlibType(enclosing.extendedType),
+                    byteStdlibForwarderFunctionMentionsUInt8(function)
+                        || byteStdlibForwarderExtensionConstraintMentionsUInt8(enclosing)
+                {
+                    positions.append(function.funcKeyword.positionAfterSkippingLeadingTrivia)
+                } else if let initializer = node.as(InitializerDeclSyntax.self),
+                    byteStdlibForwarderHasDisfavoredOverload(initializer.attributes),
+                    let enclosing = byteEnclosingExtension(node),
+                    byteStdlibForwarderTypeIsStdlibType(enclosing.extendedType),
+                    byteStdlibForwarderInitializerMentionsUInt8(initializer)
+                        || byteStdlibForwarderExtensionConstraintMentionsUInt8(enclosing)
+                {
+                    positions.append(initializer.initKeyword.positionAfterSkippingLeadingTrivia)
+                }
+                return .visitChildren
+            }
+            return positions.map { position in
+                source.record(
+                    at: position,
+                    severity: severity,
+                    identifier: "stdlib forwarder outside sli",
+                    message: byteStdlibForwarderOutsideSLIMessage
+                )
+            }
         }
     )
 }
@@ -51,76 +75,6 @@ internal let byteStdlibForwarderOutsideSLIMessage: Swift::String =
     + "(Extensions on rule.codes types with UInt8-accepting "
     + "`@_disfavoredOverload` convenience inits/methods are legitimate "
     + "primary-module surface and do NOT fire this rule.)"
-
-internal final class ByteStdlibForwarderOutsideSLIVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    private let hostIsSLI: Swift::Bool
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.hostIsSLI = byteStdlibForwarderHostIsSLI(source.name.path)
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard !hostIsSLI else { return .visitChildren }
-        guard byteStdlibForwarderHasDisfavoredOverload(node.attributes) else {
-            return .visitChildren
-        }
-        let enclosing = byteStdlibForwarderEnclosingExtension(Syntax(node))
-        guard let enclosing else { return .visitChildren }
-        guard byteStdlibForwarderTypeIsStdlibType(enclosing.extendedType) else {
-            return .visitChildren
-        }
-        if byteStdlibForwarderFunctionMentionsUInt8(node)
-            || byteStdlibForwarderExtensionConstraintMentionsUInt8(enclosing)
-        {
-            emit(at: node.funcKeyword.positionAfterSkippingLeadingTrivia)
-        }
-        return .visitChildren
-    }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard !hostIsSLI else { return .visitChildren }
-        guard byteStdlibForwarderHasDisfavoredOverload(node.attributes) else {
-            return .visitChildren
-        }
-        let enclosing = byteStdlibForwarderEnclosingExtension(Syntax(node))
-        guard let enclosing else { return .visitChildren }
-        guard byteStdlibForwarderTypeIsStdlibType(enclosing.extendedType) else {
-            return .visitChildren
-        }
-        if byteStdlibForwarderInitializerMentionsUInt8(node)
-            || byteStdlibForwarderExtensionConstraintMentionsUInt8(enclosing)
-        {
-            emit(at: node.initKeyword.positionAfterSkippingLeadingTrivia)
-        }
-        return .visitChildren
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "stdlib forwarder outside sli",
-                message: byteStdlibForwarderOutsideSLIMessage
-            )
-        )
-    }
-}
 
 private func byteStdlibForwarderHostIsSLI(_ filePath: Swift::String) -> Swift::Bool {
     let components = filePath.split(separator: "/", omittingEmptySubsequences: true).map(
@@ -310,7 +264,7 @@ private let byteStdlibForwarderStdlibTypeLeafNames: Swift::Set<Swift::String> = 
     "Result",
 ]
 
-private func byteStdlibForwarderEnclosingExtension(_ node: Syntax) -> ExtensionDeclSyntax? {
+internal func byteEnclosingExtension(_ node: Syntax) -> ExtensionDeclSyntax? {
     var current: Syntax? = node.parent
     while let parent = current {
         if let extensionDecl = parent.as(ExtensionDeclSyntax.self) {

@@ -25,15 +25,21 @@ extension Lint.Rule {
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                let visitor = `Standard Type Path`.Visitor(
-                    source: source.file,
-                    severity: severity,
-                    converter: source.converter,
-                    package: path.package,
-                    expected: expected
-                )
-                visitor.walk(source.tree)
-                return Lint.Rule.Observation(findings: visitor.matches, coverage: .measured)
+                var scan = `Standard Type Path`.Scan(expected: expected)
+                scan.scan(source.tree)
+                let spelled = standardTypePathSpelled(expected)
+                let findings = scan.findings.map { finding in
+                    source.record(
+                        at: finding.anchor,
+                        severity: severity,
+                        identifier: "standard type path",
+                        message: "[standard type path]: a standard's type path follows its package name. A word nests only "
+                            + "where the words up to it name a repository of the fleet; the words after the last such point "
+                            + "join into one name. `\(path.package)` declares `\(standardTypePathSpelled(finding.path))`, but "
+                            + "its path is `\(spelled)`; declare the standard's types under `\(spelled)`."
+                    )
+                }
+                return Lint.Rule.Observation(findings: findings, coverage: .measured)
             }
         )
     }

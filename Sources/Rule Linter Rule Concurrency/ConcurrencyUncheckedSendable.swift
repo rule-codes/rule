@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -40,10 +41,9 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             guard concurrencyIsSourceFile(source.file.name.path) else { return [] }
-            let visitor = ConcurrencyUncheckedSendableVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
+            let unchecked = ConcurrencyUncheckedSendable(in: source.tree)
             let lines = concurrencyLines(source.tree)
-            return visitor.conformances.compactMap { conformance in
+            return unchecked.conformances.compactMap { conformance in
                 let line = source.converter.location(for: conformance.position).line
                 guard !concurrencyStatesSafety(above: line, in: lines) else { return nil }
                 return concurrencyRecord(
@@ -70,46 +70,35 @@ internal let concurrencyUncheckedSendableImmutableMessage: Swift::String =
     + "plain `Sendable`: remove `@unchecked`. If it does not compile, state why the conformance is sound in a "
     + "`// SAFETY:` comment directly above the declaration, naming the invariant."
 
-internal final class ConcurrencyUncheckedSendableVisitor: SyntaxVisitor {
+internal struct ConcurrencyUncheckedSendable {
     struct Conformance {
         let position: AbsolutePosition
         let immutable: Swift::Bool
     }
 
-    var conformances: [Conformance] = []
+    private(set) var conformances: [Conformance] = []
     private var members: [Swift::String: (MemberBlockSyntax, Swift::Bool)] = [:]
-    private var extensions: [(InheritedTypeSyntax, Swift::String)] = []
 
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node.name.text, node.memberBlock, eligible: true, node.inheritanceClause)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        let final = node.modifiers.contains { $0.name.tokenKind == .keyword(.final) }
-        record(node.name.text, node.memberBlock, eligible: final, node.inheritanceClause)
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node.name.text, node.memberBlock, eligible: false, node.inheritanceClause)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node.name.text, node.memberBlock, eligible: false, node.inheritanceClause)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if let inherited = concurrencyUncheckedSendable(node.inheritanceClause) {
-            let name = concurrencyLeafName(node.extendedType) ?? node.extendedType.trimmedDescription
-            extensions.append((inherited, name))
+    init(in tree: SourceFileSyntax) {
+        var extensions: [(InheritedTypeSyntax, Swift::String)] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let node = node.as(StructDeclSyntax.self) {
+                record(node.name.text, node.memberBlock, eligible: true, node.inheritanceClause)
+            } else if let node = node.as(ClassDeclSyntax.self) {
+                let final = node.modifiers.contains { $0.name.tokenKind == .keyword(.final) }
+                record(node.name.text, node.memberBlock, eligible: final, node.inheritanceClause)
+            } else if let node = node.as(EnumDeclSyntax.self) {
+                record(node.name.text, node.memberBlock, eligible: false, node.inheritanceClause)
+            } else if let node = node.as(ActorDeclSyntax.self) {
+                record(node.name.text, node.memberBlock, eligible: false, node.inheritanceClause)
+            } else if let node = node.as(ExtensionDeclSyntax.self),
+                let inherited = concurrencyUncheckedSendable(node.inheritanceClause)
+            {
+                let name = concurrencyLeafName(node.extendedType) ?? node.extendedType.trimmedDescription
+                extensions.append((inherited, name))
+            }
+            return .visitChildren
         }
-        return .visitChildren
-    }
-
-    override func visitPost(_ node: SourceFileSyntax) {
         for (inherited, name) in extensions {
             let immutable = members[name].map { block, eligible in eligible && Self.allLet(block) } ?? false
             conformances.append(Conformance(position: inherited.positionAfterSkippingLeadingTrivia, immutable: immutable))
@@ -117,7 +106,7 @@ internal final class ConcurrencyUncheckedSendableVisitor: SyntaxVisitor {
         conformances.sort { $0.position < $1.position }
     }
 
-    private func record(
+    private mutating func record(
         _ name: Swift::String,
         _ block: MemberBlockSyntax,
         eligible: Swift::Bool,

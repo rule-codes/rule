@@ -20,15 +20,17 @@ extension Lint.Rule {
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                let visitor = ArchitectureCapabilityBeforeNounVisitor(
-                    source: source.file,
-                    severity: severity,
-                    converter: source.converter,
-                    repository: repository,
-                    packageRoots: source.index.roots
-                )
-                visitor.walk(source.tree)
-                return Lint.Rule.Observation(findings: visitor.matches, coverage: .measured)
+                var scan = ArchitectureCapabilityBeforeNounScan(repository: repository, packageRoots: source.index.roots)
+                scan.scan(source.tree)
+                let findings = scan.findings.map { finding in
+                    source.record(
+                        at: finding.position,
+                        severity: severity,
+                        identifier: "capability before noun",
+                        message: finding.message
+                    )
+                }
+                return Lint.Rule.Observation(findings: findings, coverage: .measured)
             }
         )
     }
@@ -99,36 +101,25 @@ private func architectureCapabilityBeforeNounControls(
     ]
 }
 
-internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
+internal struct ArchitectureCapabilityBeforeNounScan {
     let repository: Rule::Rule.Repository.Coordinate?
     var ownedTopLevelTypes: Swift::Set<Swift::String> = []
-    var matches: [Diagnostic.Record] = []
+    private(set) var findings: [(position: AbsolutePosition, message: Swift::String)] = []
 
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        repository: Rule::Rule.Repository.Coordinate?,
-        packageRoots: Swift::Set<Swift::String>
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
+    init(repository: Rule::Rule.Repository.Coordinate?, packageRoots: Swift::Set<Swift::String>) {
         self.repository = repository
         self.ownedTopLevelTypes = packageRoots
-        super.init(viewMode: .sourceAccurate)
+    }
+}
+
+extension ArchitectureCapabilityBeforeNounScan {
+
+    mutating func scan(_ tree: SourceFileSyntax) {
+        collectTopLevelTypes(tree.statements)
+        scan(tree.statements, prefix: [])
     }
 
-    override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
-        collectTopLevelTypes(node.statements)
-        scan(node.statements, prefix: [])
-        return .skipChildren
-    }
-
-    private func collectTopLevelTypes(_ statements: CodeBlockItemListSyntax) {
+    private mutating func collectTopLevelTypes(_ statements: CodeBlockItemListSyntax) {
         for statement in statements {
             guard let decl = statement.item.as(DeclSyntax.self) else { continue }
             if let conditional = decl.as(IfConfigDeclSyntax.self) {
@@ -145,7 +136,7 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
         }
     }
 
-    private func scan(_ statements: CodeBlockItemListSyntax, prefix: [Swift::String]) {
+    private mutating func scan(_ statements: CodeBlockItemListSyntax, prefix: [Swift::String]) {
         for statement in statements {
             guard let decl = statement.item.as(DeclSyntax.self) else { continue }
             if let conditional = decl.as(IfConfigDeclSyntax.self) {
@@ -171,7 +162,7 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
         }
     }
 
-    private func scanMembers(_ members: MemberBlockItemListSyntax, prefix: [Swift::String]) {
+    private mutating func scanMembers(_ members: MemberBlockItemListSyntax, prefix: [Swift::String]) {
         for item in members {
             let decl = item.decl
             if let conditional = decl.as(IfConfigDeclSyntax.self) {
@@ -192,7 +183,7 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
         }
     }
 
-    private func check(path: [Swift::String], position: AbsolutePosition) {
+    private mutating func check(path: [Swift::String], position: AbsolutePosition) {
         guard path.count >= 2, let root = path.first, let leaf = path.last else { return }
         let full = path.joined(separator: ".")
 
@@ -231,21 +222,8 @@ internal final class ArchitectureCapabilityBeforeNounVisitor: SyntaxVisitor {
         )
     }
 
-    private func emit(position: AbsolutePosition, message: Swift::String) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "capability before noun",
-                message: message
-            )
-        )
+    private mutating func emit(position: AbsolutePosition, message: Swift::String) {
+        findings.append((position, message))
     }
 
     private func typeSegments(of type: TypeSyntax) -> [Swift::String] {

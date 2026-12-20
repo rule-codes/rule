@@ -5,19 +5,40 @@ package import SwiftSyntax
 
 extension Lint.Feature {
 
-    package final class Visitor: SyntaxVisitor {
+    package struct Scan {
 
         let index: Lint.Scope.Index
         let target: Swift::Bool
         let computed: Swift::Set<Swift::String>
-        var frames: [Swift::Bool] = []
-        package var hits: [Hit] = []
+        package private(set) var hits: [Hit] = []
 
-        package init(index: Lint.Scope.Index, target: Swift::Bool, computed: Swift::Set<Swift::String> = []) {
+        package init(
+            tree: SourceFileSyntax,
+            index: Lint.Scope.Index,
+            target: Swift::Bool,
+            computed: Swift::Set<Swift::String> = []
+        ) {
             self.index = index
             self.target = target
             self.computed = computed
-            super.init(viewMode: .sourceAccurate)
+            Lint.Syntax.walk(in: tree) { node in
+                if let node = node.as(PatternBindingSyntax.self) {
+                    visit(node)
+                } else if let node = node.as(ImportDeclSyntax.self) {
+                    visit(node)
+                } else if let node = node.as(FunctionCallExprSyntax.self) {
+                    visit(node)
+                } else if let node = node.as(DeclReferenceExprSyntax.self) {
+                    visit(node)
+                } else if let node = node.as(IdentifierTypeSyntax.self) {
+                    visit(node)
+                } else if let node = node.as(AttributeSyntax.self) {
+                    visit(node)
+                } else if let node = node.as(MemberAccessExprSyntax.self) {
+                    visit(node)
+                }
+                return .visitChildren
+            }
         }
 
         static let algorithms: Swift::Set<Swift::String> = [
@@ -26,10 +47,10 @@ extension Lint.Feature {
 
         static let searches: Swift::Set<Swift::String> = ["first", "last", "contains", "firstIndex", "allSatisfy", "min", "max"]
 
-        package override func visit(_ node: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
+        private mutating func visit(_ node: PatternBindingSyntax) {
             guard Lint.Feature.Computed.isComputed(node), Lint.Feature.Computed.isInState(node),
                 let block = node.accessorBlock, let name = node.pattern.as(IdentifierPatternSyntax.self)?.identifier.text
-            else { return .visitChildren }
+            else { return }
             let builds = block.tokens(viewMode: .sourceAccurate).contains { token in
                 guard case .identifier(let word) = token.tokenKind,
                     token.previousToken(viewMode: .sourceAccurate)?.tokenKind == .period
@@ -42,69 +63,46 @@ extension Lint.Feature {
             if builds {
                 hit(node, .derivedState, "computed `\(name)` on a feature's `State` builds a collection")
             }
-            return .visitChildren
         }
 
-        package override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
+        private mutating func visit(_ node: ImportDeclSyntax) {
             if node.path.trimmedDescription == "ComposableArchitecture1" {
                 hit(node, .composableArchitecture1, "`import ComposableArchitecture1`")
             }
-            return .visitChildren
         }
 
-        var inScope: Swift::Bool { target || frames.contains(true) }
+        func inScope(_ node: Syntax) -> Swift::Bool {
+            target || sequence(first: node, next: \.parent).contains(where: isFrame)
+        }
 
-        func hit(_ node: some SyntaxProtocol, _ kind: Kind, _ detail: Swift::String) {
-            guard inScope else { return }
+        mutating func hit(_ node: some SyntaxProtocol, _ kind: Kind, _ detail: Swift::String) {
+            guard inScope(Syntax(node)) else { return }
             hits.append(Hit(node: Syntax(node), kind: kind, detail: detail))
         }
 
-        func enter(_ node: some DeclSyntaxProtocol, attributes: AttributeListSyntax, extending: Swift::Bool) {
-            let name = Lint.Scope.Declaration.qualified(type: Syntax(node)) ?? ""
+        func isFrame(_ node: Syntax) -> Swift::Bool {
+            let declared: (attributes: AttributeListSyntax, extending: Swift::Bool)
+            if let decl = node.as(StructDeclSyntax.self) {
+                declared = (decl.attributes, false)
+            } else if let decl = node.as(ClassDeclSyntax.self) {
+                declared = (decl.attributes, false)
+            } else if let decl = node.as(EnumDeclSyntax.self) {
+                declared = (decl.attributes, false)
+            } else if let decl = node.as(ActorDeclSyntax.self) {
+                declared = (decl.attributes, false)
+            } else if let decl = node.as(ExtensionDeclSyntax.self) {
+                declared = (decl.attributes, true)
+            } else {
+                return false
+            }
+            let name = Lint.Scope.Declaration.qualified(type: node) ?? ""
             let state = name.hasSuffix(".State") ? Swift::String(name.dropLast(".State".count)) : nil
-            frames.append(
-                Lint.Scope.Index.attributed(attributes, ["Feature", "InterfaceFeature"])
-                    || (extending && Lint.Scope.Index.matches(name, in: index.features))
-                    || (extending && state.map { Lint.Scope.Index.matches($0, in: index.features) } == true)
-            )
+            return Lint.Scope.Index.attributed(declared.attributes, ["Feature", "InterfaceFeature"])
+                || (declared.extending && Lint.Scope.Index.matches(name, in: index.features))
+                || (declared.extending && state.map { Lint.Scope.Index.matches($0, in: index.features) } == true)
         }
 
-        package override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-            enter(node, attributes: node.attributes, extending: false)
-            return .visitChildren
-        }
-
-        package override func visitPost(_ node: StructDeclSyntax) { frames.removeLast() }
-
-        package override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-            enter(node, attributes: node.attributes, extending: false)
-            return .visitChildren
-        }
-
-        package override func visitPost(_ node: ClassDeclSyntax) { frames.removeLast() }
-
-        package override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-            enter(node, attributes: node.attributes, extending: false)
-            return .visitChildren
-        }
-
-        package override func visitPost(_ node: EnumDeclSyntax) { frames.removeLast() }
-
-        package override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-            enter(node, attributes: node.attributes, extending: false)
-            return .visitChildren
-        }
-
-        package override func visitPost(_ node: ActorDeclSyntax) { frames.removeLast() }
-
-        package override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-            enter(node, attributes: node.attributes, extending: true)
-            return .visitChildren
-        }
-
-        package override func visitPost(_ node: ExtensionDeclSyntax) { frames.removeLast() }
-
-        package override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        private mutating func visit(_ node: FunctionCallExprSyntax) {
             if let member = node.calledExpression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "onChange",
                 let of = node.arguments.first(where: { $0.label?.text == "of" })
             {
@@ -124,7 +122,6 @@ extension Lint.Feature {
             if Self.isPlainModify(node), Self.followsAwait(node) {
                 hit(node, .unlandedModify, "`store.modify { }` after an `await` in `store.addTask`")
             }
-            return .visitChildren
         }
 
         static func animated(_ observing: FunctionCallExprSyntax) -> Swift::Bool {
@@ -190,7 +187,7 @@ extension Lint.Feature {
             return []
         }
 
-        package override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        private mutating func visit(_ node: DeclReferenceExprSyntax) {
             if node.baseName.text == "UserDefaults" {
                 hit(node, .userDefaults, "`UserDefaults`")
             }
@@ -200,10 +197,9 @@ extension Lint.Feature {
             if node.baseName.text == "ViewStore" {
                 hit(node, .composableArchitecture1, "`ViewStore`")
             }
-            return .visitChildren
         }
 
-        package override func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
+        private mutating func visit(_ node: IdentifierTypeSyntax) {
             if node.name.text == "UserDefaults" {
                 hit(node, .userDefaults, "`UserDefaults`")
             }
@@ -213,10 +209,9 @@ extension Lint.Feature {
             if node.name.text == "UIDevice" {
                 hit(node, .deviceCheck, "`UIDevice`")
             }
-            return .visitChildren
         }
 
-        package override func visit(_ node: AttributeSyntax) -> SyntaxVisitorContinueKind {
+        private mutating func visit(_ node: AttributeSyntax) {
             let attribute = Lint.Scope.Declaration.leaf(node.attributeName)
             if attribute == "AppStorage" {
                 hit(node, .userDefaults, "`@AppStorage`")
@@ -224,17 +219,15 @@ extension Lint.Feature {
             if ["Reducer", "ObservableState"].contains(attribute) {
                 hit(node, .composableArchitecture1, "`@\(attribute)`")
             }
-            return .visitChildren
         }
 
-        package override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+        private mutating func visit(_ node: MemberAccessExprSyntax) {
             if node.declName.baseName.text == "appStorage" {
                 hit(node, .userDefaults, "`.appStorage` key")
             }
             if node.declName.baseName.text == "main", node.base?.trimmedDescription == "UIScreen" {
                 hit(node, .deviceCheck, "`UIScreen.main`")
             }
-            return .visitChildren
         }
     }
 }

@@ -27,13 +27,13 @@ extension Lint.Feature {
     ) -> @Sendable (borrowing Lint.Source.Parsed, Diagnostic.Severity) -> Lint.Rule.Observation {
         Lint.Rule.measured { source, severity in
             let everywhere = reach == .app && !Self.isTest(source.path.underlying)
-            let visitor = Visitor(
+            let scan = Scan(
+                tree: source.tree,
                 index: Lint.Scope.Index.of(source),
                 target: everywhere || (reach == .feature && Lint.Scope.Target.named(source.path, suffix: suffix)),
                 computed: kind == .changeOfComputed ? Lint.Feature.Computed.names(source) : []
             )
-            visitor.walk(source.tree)
-            return visitor.hits.filter { $0.kind == kind }.map { hit in
+            return scan.hits.filter { $0.kind == kind }.map { hit in
                 Lint.Scope.record(
                     at: hit.node,
                     in: source,

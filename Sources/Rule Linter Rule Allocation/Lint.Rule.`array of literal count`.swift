@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 public import Rule
 internal import SwiftSyntax
 
@@ -33,7 +34,8 @@ extension Lint.Rule {
                     ),
                 ]
             },
-            visitor: { AllocationLiteralCountArrayVisitor(source: $0, severity: $1, converter: $2) }
+            message: allocationLiteralCountArrayMessage,
+            positions: allocationLiteralCountArrays
         )
     }
 }
@@ -44,25 +46,15 @@ internal let allocationLiteralCountArrayMessage: Swift::String =
     + "is an allocation each time it is made. Use an `InlineArray` of that size; a constant table becomes "
     + "a static value."
 
-private final class AllocationLiteralCountArrayVisitor: AllocationVisitor {
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        super.init(
-            source: source,
-            severity: severity,
-            converter: converter,
-            identifier: "array of literal count",
-            message: allocationLiteralCountArrayMessage
-        )
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard allocationNamesArrayType(node.calledExpression),
-            node.arguments.count == 2,
-            node.arguments.first?.label?.text == "repeating",
-            let count = node.arguments.last, count.label?.text == "count",
-            count.expression.is(IntegerLiteralExprSyntax.self)
-        else { return .visitChildren }
-        record(at: node.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
+private func allocationLiteralCountArrays(_ tree: SourceFileSyntax) -> [AbsolutePosition] {
+    Lint.Syntax.collect(
+        FunctionCallExprSyntax.self,
+        in: tree,
+        where: { node in
+            allocationNamesArrayType(node.calledExpression)
+                && node.arguments.count == 2
+                && node.arguments.first?.label?.text == "repeating"
+                && node.arguments.last.map { $0.label?.text == "count" && $0.expression.is(IntegerLiteralExprSyntax.self) } == true
+        }
+    ).map(\.positionAfterSkippingLeadingTrivia)
 }

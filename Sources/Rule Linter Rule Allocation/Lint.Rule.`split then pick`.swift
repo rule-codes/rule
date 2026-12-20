@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 public import Rule
 internal import SwiftSyntax
 
@@ -39,7 +40,8 @@ extension Lint.Rule {
                     ),
                 ]
             },
-            visitor: { AllocationSplitThenPickVisitor(source: $0, severity: $1, converter: $2) }
+            message: allocationSplitThenPickMessage,
+            positions: allocationSplitThenPicks
         )
     }
 }
@@ -53,30 +55,21 @@ internal let allocationSplitThenPickMessage: Swift::String =
 private let allocationSplits: Swift::Set<Swift::String> = ["split", "components"]
 private let allocationPicks: Swift::Set<Swift::String> = ["first", "last", "count"]
 
-private final class AllocationSplitThenPickVisitor: AllocationVisitor {
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        super.init(
-            source: source,
-            severity: severity,
-            converter: converter,
-            identifier: "split then pick",
-            message: allocationSplitThenPickMessage
-        )
-    }
-
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        guard allocationPicks.contains(node.declName.baseName.text),
-            let (_, split) = allocationCall(node.base, named: allocationSplits)
-        else { return .visitChildren }
-        record(at: split.declName.baseName.positionAfterSkippingLeadingTrivia)
+private func allocationSplitThenPicks(_ tree: SourceFileSyntax) -> [AbsolutePosition] {
+    var positions: [AbsolutePosition] = []
+    Lint.Syntax.walk(in: tree) { node in
+        if let access = node.as(MemberAccessExprSyntax.self),
+            allocationPicks.contains(access.declName.baseName.text),
+            let (_, split) = allocationCall(access.base, named: allocationSplits)
+        {
+            positions.append(split.declName.baseName.positionAfterSkippingLeadingTrivia)
+        } else if let subscripted = node.as(SubscriptCallExprSyntax.self),
+            subscripted.arguments.count == 1, subscripted.arguments.first?.label == nil,
+            let (_, split) = allocationCall(subscripted.calledExpression, named: allocationSplits)
+        {
+            positions.append(split.declName.baseName.positionAfterSkippingLeadingTrivia)
+        }
         return .visitChildren
     }
-
-    override func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard node.arguments.count == 1, node.arguments.first?.label == nil,
-            let (_, split) = allocationCall(node.calledExpression, named: allocationSplits)
-        else { return .visitChildren }
-        record(at: split.declName.baseName.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
-    }
+    return positions
 }

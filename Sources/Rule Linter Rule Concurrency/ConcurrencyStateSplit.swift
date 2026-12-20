@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -27,9 +28,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ConcurrencyStateSplitVisitor(index: source.index)
-            visitor.walk(source.tree)
-            return visitor.positions.sorted().map { position in
+            ConcurrencyStateSplit.positions(in: source.tree).sorted().map { position in
                 concurrencyRecord(
                     position,
                     in: source,
@@ -47,37 +46,32 @@ internal let concurrencyStateSplitMessage: Swift::String =
     + "while this one was suspended. Do the read, check and write in one synchronous step, or read the state again "
     + "after the `await`."
 
-internal final class ConcurrencyStateSplitVisitor: SyntaxVisitor {
-    let index: Lint.Source.Index
-    var positions: Swift::Set<AbsolutePosition> = []
-    private var actors: [Swift::String: Swift::Set<Swift::String>] = [:]
+internal enum ConcurrencyStateSplit {
+}
 
-    init(index: Lint.Source.Index) {
-        self.index = index
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
-        actors = concurrencyActors(in: node)
-        return .visitChildren
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard let body = node.body else { return .visitChildren }
-        let parameters = node.signature.parameterClause.parameters
-        let names = Swift::Set(parameters.map { ($0.secondName ?? $0.firstName).text })
-        if let isolated = parameters.first(where: Self.isIsolated) {
-            let walker = ConcurrencyStateSplitWalker(properties: [], isolated: (isolated.secondName ?? isolated.firstName).text)
+extension ConcurrencyStateSplit {
+    static func positions(in tree: SourceFileSyntax) -> Swift::Set<AbsolutePosition> {
+        let actors = concurrencyActors(in: tree)
+        var positions: Swift::Set<AbsolutePosition> = []
+        for node in Lint.Syntax.collect(FunctionDeclSyntax.self, in: tree) {
+            guard let body = node.body else { continue }
+            let parameters = node.signature.parameterClause.parameters
+            let names = Swift::Set(parameters.map { ($0.secondName ?? $0.firstName).text })
+            if let isolated = parameters.first(where: isIsolated) {
+                let walker = ConcurrencyStateSplitWalker(properties: [], isolated: (isolated.secondName ?? isolated.firstName).text)
+                walker.walk(body)
+                positions.formUnion(walker.positions)
+                continue
+            }
+            let isStatic = node.modifiers.contains {
+                [.keyword(.static), .keyword(.class), .keyword(.nonisolated)].contains($0.name.tokenKind)
+            }
+            guard !isStatic, let owner = owner(of: Syntax(node)), let properties = actors[owner] else { continue }
+            let walker = ConcurrencyStateSplitWalker(properties: properties.subtracting(names), isolated: nil)
             walker.walk(body)
             positions.formUnion(walker.positions)
-            return .visitChildren
         }
-        let isStatic = node.modifiers.contains { [.keyword(.static), .keyword(.class), .keyword(.nonisolated)].contains($0.name.tokenKind) }
-        guard !isStatic, let owner = Self.owner(of: Syntax(node)), let properties = actors[owner] else { return .visitChildren }
-        let walker = ConcurrencyStateSplitWalker(properties: properties.subtracting(names), isolated: nil)
-        walker.walk(body)
-        positions.formUnion(walker.positions)
-        return .visitChildren
+        return positions
     }
 
     private static func isIsolated(_ parameter: FunctionParameterSyntax) -> Swift::Bool {

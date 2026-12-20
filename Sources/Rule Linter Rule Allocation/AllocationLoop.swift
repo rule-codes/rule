@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 public import Rule
 internal import SwiftSyntax
 
@@ -39,7 +40,8 @@ extension Lint.Rule {
                     ),
                 ]
             },
-            visitor: { AllocationAppendLoopVisitor(source: $0, severity: $1, converter: $2) }
+            message: allocationAppendLoopMessage,
+            positions: allocationAppendLoops
         )
     }
 }
@@ -51,34 +53,42 @@ internal let allocationAppendLoopMessage: Swift::String =
     + "loop, call `reserveCapacity` first, or build the array with `init(unsafeUninitializedCapacity:)` "
     + "or a fixed-size value."
 
-private final class AllocationAppendLoopVisitor: AllocationVisitor {
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        super.init(
-            source: source,
-            severity: severity,
-            converter: converter,
-            identifier: "append loop without reserve",
-            message: allocationAppendLoopMessage
-        )
-    }
-
-    override func visit(_ node: CodeBlockItemListSyntax) -> SyntaxVisitorContinueKind {
-        let items = Swift::Array(node)
+private func allocationAppendLoops(_ tree: SourceFileSyntax) -> [AbsolutePosition] {
+    var positions: [AbsolutePosition] = []
+    for list in Lint.Syntax.collect(CodeBlockItemListSyntax.self, in: tree) {
+        let items = Swift::Array(list)
         let arrays = Swift::Set(items.compactMap { $0.item.as(VariableDeclSyntax.self).flatMap(allocationEmptyArrayVariable) })
         for (offset, item) in items.enumerated() {
             guard let declaration = item.item.as(VariableDeclSyntax.self),
                 let name = allocationEmptyArrayVariable(declaration)
             else { continue }
-            let uses = AllocationArrayUseFinder(name: name, arrays: arrays)
+            var appendsInLoop = false
+            var reserves = false
             for later in items[(offset + 1)...] {
-                uses.walk(later)
+                for call in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: later) {
+                    guard let base = allocationAppendBase(call), base.name == name else { continue }
+                    switch base.method {
+                    case "append":
+                        if let loop = allocationInnermostLoop(of: Syntax(call)),
+                            allocationCounts(Syntax(call), of: name, in: loop, arrays: arrays)
+                        {
+                            appendsInLoop = true
+                        }
+
+                    case "reserveCapacity":
+                        reserves = true
+
+                    default:
+                        break
+                    }
+                }
             }
-            if uses.appendsInLoop, !uses.reserves {
-                record(at: declaration.positionAfterSkippingLeadingTrivia)
+            if appendsInLoop, !reserves {
+                positions.append(declaration.positionAfterSkippingLeadingTrivia)
             }
         }
-        return .visitChildren
     }
+    return positions
 }
 
 private func allocationEmptyArrayVariable(_ declaration: VariableDeclSyntax) -> Swift::String? {
@@ -99,52 +109,30 @@ private func allocationEmptyArrayVariable(_ declaration: VariableDeclSyntax) -> 
     return nil
 }
 
-private final class AllocationArrayUseFinder: SyntaxVisitor {
-    let name: Swift::String
-    let arrays: Swift::Set<Swift::String>
-    var appendsInLoop = false
-    var reserves = false
-
-    init(name: Swift::String, arrays: Swift::Set<Swift::String>) {
-        self.name = name
-        self.arrays = arrays
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let base = allocationAppendBase(node), base.name == name else { return .visitChildren }
-        switch base.method {
-        case "append":
-            if let loop = allocationInnermostLoop(of: Syntax(node)), counts(Syntax(node), in: loop) {
-                appendsInLoop = true
-            }
-
-        case "reserveCapacity":
-            reserves = true
-
-        default:
-            break
+private func allocationCounts(
+    _ append: Syntax,
+    of name: Swift::String,
+    in loop: AllocationLoop,
+    arrays: Swift::Set<Swift::String>
+) -> Swift::Bool {
+    if loop.isPackLoop { return false }
+    let others = Swift::Set(
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: loop.body).compactMap { call in
+            allocationAppendBase(call).flatMap { $0.method == "append" ? $0.name : nil }
         }
-        return .visitChildren
+    )
+    if !others.subtracting([name]).isDisjoint(with: arrays) { return false }
+    var current = append
+    while let parent = current.parent, parent.id != loop.body.statements.id {
+        if parent.is(IfExprSyntax.self) || parent.is(GuardStmtSyntax.self) { return false }
+        current = parent
     }
-
-    private func counts(_ append: Syntax, in loop: AllocationLoop) -> Swift::Bool {
-        if loop.isPackLoop { return false }
-        let others = AllocationAppendNames()
-        others.walk(loop.body)
-        if !others.names.subtracting([name]).isDisjoint(with: arrays) { return false }
-        var current = append
-        while let parent = current.parent, parent.id != loop.body.statements.id {
-            if parent.is(IfExprSyntax.self) || parent.is(GuardStmtSyntax.self) { return false }
-            current = parent
-        }
-        guard let statement = current.as(CodeBlockItemListSyntax.Element.self) else { return true }
-        for earlier in loop.body.statements {
-            if earlier.id == statement.id { break }
-            if earlier.item.is(GuardStmtSyntax.self) { return false }
-        }
-        return true
+    guard let statement = current.as(CodeBlockItemListSyntax.Element.self) else { return true }
+    for earlier in loop.body.statements {
+        if earlier.id == statement.id { break }
+        if earlier.item.is(GuardStmtSyntax.self) { return false }
     }
+    return true
 }
 
 private struct AllocationLoop {
@@ -171,15 +159,4 @@ private func allocationAppendBase(_ node: FunctionCallExprSyntax) -> (name: Swif
         let base = member.base?.as(DeclReferenceExprSyntax.self)
     else { return nil }
     return (base.baseName.text, member.declName.baseName.text)
-}
-
-private final class AllocationAppendNames: SyntaxVisitor {
-    var names: Swift::Set<Swift::String> = []
-
-    init() { super.init(viewMode: .sourceAccurate) }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if let base = allocationAppendBase(node), base.method == "append" { names.insert(base.name) }
-        return .visitChildren
-    }
 }

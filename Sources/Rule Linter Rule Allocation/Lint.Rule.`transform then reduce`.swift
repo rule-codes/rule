@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 public import Rule
 internal import SwiftSyntax
 
@@ -45,7 +46,8 @@ extension Lint.Rule {
                     ),
                 ]
             },
-            visitor: { AllocationTransformThenReduceVisitor(source: $0, severity: $1, converter: $2) }
+            message: allocationTransformThenReduceMessage,
+            positions: allocationTransformThenReductions
         )
     }
 }
@@ -62,25 +64,14 @@ private let allocationReductions: Swift::Set<Swift::String> = [
     "count", "first", "last", "isEmpty", "contains", "reduce", "min", "max", "allSatisfy",
 ]
 
-private final class AllocationTransformThenReduceVisitor: AllocationVisitor {
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        super.init(
-            source: source,
-            severity: severity,
-            converter: converter,
-            identifier: "transform then reduce",
-            message: allocationTransformThenReduceMessage
-        )
-    }
-
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+private func allocationTransformThenReductions(_ tree: SourceFileSyntax) -> [AbsolutePosition] {
+    Lint.Syntax.collect(MemberAccessExprSyntax.self, in: tree).compactMap { node in
         guard allocationReductions.contains(node.declName.baseName.text),
             let (call, transform) = allocationCall(node.base, named: allocationTransforms),
             allocationPassesTransform(call),
             !allocationIsLazy(transform.base)
-        else { return .visitChildren }
-        record(at: transform.declName.baseName.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
+        else { return nil }
+        return transform.declName.baseName.positionAfterSkippingLeadingTrivia
     }
 }
 

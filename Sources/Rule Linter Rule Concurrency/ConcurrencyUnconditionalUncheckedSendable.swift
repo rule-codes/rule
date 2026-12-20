@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -34,9 +35,8 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ConcurrencyUnconditionalUncheckedSendableVisitor(index: source.index)
-            visitor.walk(source.tree)
-            return visitor.findings.map { finding in
+            let unchecked = ConcurrencyUnconditionalUncheckedSendable(in: source.tree, index: source.index)
+            return unchecked.findings.map { finding in
                 concurrencyRecord(
                     finding.position,
                     in: source,
@@ -53,7 +53,7 @@ extension Lint.Rule {
     )
 }
 
-internal final class ConcurrencyUnconditionalUncheckedSendableVisitor: SyntaxVisitor {
+internal struct ConcurrencyUnconditionalUncheckedSendable {
     struct Finding {
         let position: AbsolutePosition
         let holes: Swift::String
@@ -66,40 +66,27 @@ internal final class ConcurrencyUnconditionalUncheckedSendableVisitor: SyntaxVis
     }
 
     let index: Lint.Source.Index
-    var findings: [Finding] = []
+    private(set) var findings: [Finding] = []
     private var declarations: [Swift::String: Declaration] = [:]
-    private var pending: [(InheritedTypeSyntax, Swift::String, Swift::Set<Swift::String>)] = []
 
-    init(index: Lint.Source.Index) {
+    init(in tree: SourceFileSyntax, index: Lint.Source.Index) {
         self.index = index
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        declare(node.name.text, node.genericParameterClause, node.genericWhereClause, node.memberBlock, node.inheritanceClause)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        declare(node.name.text, node.genericParameterClause, node.genericWhereClause, node.memberBlock, node.inheritanceClause)
-        return .visitChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        declare(node.name.text, node.genericParameterClause, node.genericWhereClause, node.memberBlock, node.inheritanceClause)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if let inherited = concurrencyUncheckedSendable(node.inheritanceClause),
-            let name = concurrencyLeafName(node.extendedType)
-        {
-            pending.append((inherited, name, Self.constrained(node.genericWhereClause)))
+        var pending: [(InheritedTypeSyntax, Swift::String, Swift::Set<Swift::String>)] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let node = node.as(StructDeclSyntax.self) {
+                declare(node.name.text, node.genericParameterClause, node.genericWhereClause, node.memberBlock, node.inheritanceClause)
+            } else if let node = node.as(ClassDeclSyntax.self) {
+                declare(node.name.text, node.genericParameterClause, node.genericWhereClause, node.memberBlock, node.inheritanceClause)
+            } else if let node = node.as(EnumDeclSyntax.self) {
+                declare(node.name.text, node.genericParameterClause, node.genericWhereClause, node.memberBlock, node.inheritanceClause)
+            } else if let node = node.as(ExtensionDeclSyntax.self),
+                let inherited = concurrencyUncheckedSendable(node.inheritanceClause),
+                let name = concurrencyLeafName(node.extendedType)
+            {
+                pending.append((inherited, name, Self.constrained(node.genericWhereClause)))
+            }
+            return .visitChildren
         }
-        return .visitChildren
-    }
-
-    override func visitPost(_ node: SourceFileSyntax) {
         for (inherited, name, constrained) in pending {
             guard let declaration = declarations[name] else { continue }
             check(declaration, extra: constrained, at: inherited)
@@ -107,7 +94,7 @@ internal final class ConcurrencyUnconditionalUncheckedSendableVisitor: SyntaxVis
         findings.sort { $0.position < $1.position }
     }
 
-    private func declare(
+    private mutating func declare(
         _ name: Swift::String,
         _ generics: GenericParameterClauseSyntax?,
         _ whereClause: GenericWhereClauseSyntax?,
@@ -129,7 +116,7 @@ internal final class ConcurrencyUnconditionalUncheckedSendableVisitor: SyntaxVis
         }
     }
 
-    private func check(_ declaration: Declaration, extra: Swift::Set<Swift::String>, at inherited: InheritedTypeSyntax) {
+    private mutating func check(_ declaration: Declaration, extra: Swift::Set<Swift::String>, at inherited: InheritedTypeSyntax) {
         let constrained = declaration.constrained.union(extra)
         let names = declaration.stored.flatMap { type in
             type.tokens(viewMode: .sourceAccurate).map(\.text)

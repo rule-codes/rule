@@ -26,13 +26,13 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ClosureParameterPositionVisitor(
-                source: source.file,
+            closureParameterRecords(
+                in: source,
                 severity: severity,
-                converter: source.converter
+                identifier: "parameter position",
+                message: closureParameterPositionMessage,
+                positions: closureParameterPositionPositions
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -55,56 +55,17 @@ internal func isClosureType(_ type: TypeSyntax) -> Swift::Bool {
     return current.is(FunctionTypeSyntax.self)
 }
 
-internal final class ClosureParameterPositionVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "parameter position",
-                message: closureParameterPositionMessage
-            )
-        )
-    }
-
-    private func checkParameters(_ parameters: FunctionParameterListSyntax) {
-        var sawClosure = false
-        for parameter in parameters {
-            let isClosure = isClosureType(parameter.type)
-            if sawClosure, !isClosure {
-                emit(at: parameter.firstName.positionAfterSkippingLeadingTrivia)
-            }
-            if isClosure {
-                sawClosure = true
-            }
+private func closureParameterPositionPositions(_ parameters: FunctionParameterListSyntax) -> [AbsolutePosition] {
+    var positions: [AbsolutePosition] = []
+    var sawClosure = false
+    for parameter in parameters {
+        let isClosure = isClosureType(parameter.type)
+        if sawClosure, !isClosure {
+            positions.append(parameter.firstName.positionAfterSkippingLeadingTrivia)
+        }
+        if isClosure {
+            sawClosure = true
         }
     }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkParameters(node.signature.parameterClause.parameters)
-        return .visitChildren
-    }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkParameters(node.signature.parameterClause.parameters)
-        return .visitChildren
-    }
+    return positions
 }

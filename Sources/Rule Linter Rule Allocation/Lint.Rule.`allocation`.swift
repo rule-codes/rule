@@ -1,4 +1,5 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import Rule
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
@@ -20,9 +21,13 @@ internal func allocationApplies(
 }
 
 private func allocationIsMacroTarget(_ target: Swift::String, source: borrowing Lint.Source.Parsed) -> Swift::Bool {
-    let finder = AllocationMacroImportFinder(viewMode: .sourceAccurate)
-    finder.walk(source.tree)
-    if finder.found { return true }
+    let imported = Lint.Syntax.contains(
+        ImportDeclSyntax.self,
+        in: source.tree,
+        skipping: { $0.is(FunctionDeclSyntax.self) },
+        where: { $0.path.first.map { allocationMacroModules.contains($0.name.text) } ?? false }
+    )
+    if imported { return true }
     let folder = "Sources/\(target)/"
     for (path, imports) in source.index.imports where path.underlying.hasPrefix(folder) || path.underlying.contains("/\(folder)") {
         if imports.contains(where: { allocationMacroModules.contains($0.module) }) { return true }
@@ -30,23 +35,13 @@ private func allocationIsMacroTarget(_ target: Swift::String, source: borrowing 
     return false
 }
 
-private final class AllocationMacroImportFinder: SyntaxVisitor {
-    var found = false
-
-    override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-        if let module = node.path.first?.name.text, allocationMacroModules.contains(module) { found = true }
-        return .skipChildren
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
-}
-
 extension Lint.Rule {
     internal static func allocation(
         id: Lint.Rule.ID,
         in repository: Rule::Rule.Repository.Coordinate?,
         controls: (_ root: Swift::String) -> [Lint.Rule.Control],
-        visitor: @escaping @Sendable (Source.File, Diagnostic.Severity, SourceLocationConverter) -> AllocationVisitor
+        message: Swift::String,
+        positions: @escaping @Sendable (SourceFileSyntax) -> [AbsolutePosition]
     ) -> Lint.Rule {
         let root = "/workspace/\(repository?.name ?? "swift-package")"
         let scoped: [Lint.Rule.Control]
@@ -87,51 +82,11 @@ extension Lint.Rule {
                 guard allocationApplies(to: source, in: repository) else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                let walker = visitor(source.file, severity, source.converter)
-                walker.walk(source.tree)
-                return Lint.Rule.Observation(findings: walker.matches, coverage: .measured)
+                let findings = positions(source.tree).map { position in
+                    source.record(at: position, severity: severity, identifier: id.underlying, message: message)
+                }
+                return Lint.Rule.Observation(findings: findings, coverage: .measured)
             }
-        )
-    }
-}
-
-internal class AllocationVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    let identifier: Swift::String
-    let message: Swift::String
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        identifier: Swift::String,
-        message: Swift::String
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.identifier = identifier
-        self.message = message
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    func record(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: identifier,
-                message: message
-            )
         )
     }
 }

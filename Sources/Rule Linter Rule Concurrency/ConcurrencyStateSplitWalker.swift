@@ -1,7 +1,8 @@
 import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ConcurrencyStateSplitWalker: SyntaxVisitor {
+internal final class ConcurrencyStateSplitWalker {
     enum Access { case read, write }
 
     var properties: Swift::Set<Swift::String>
@@ -16,24 +17,38 @@ internal final class ConcurrencyStateSplitWalker: SyntaxVisitor {
     init(properties: Swift::Set<Swift::String>, isolated: Swift::String?) {
         self.properties = properties
         self.isolated = isolated
-        super.init(viewMode: .sourceAccurate)
     }
 
-    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+    func walk(_ root: some SyntaxProtocol) {
+        Lint.Syntax.walk(in: root) { self.descends(into: $0) ? .visitChildren : .skipChildren }
+    }
 
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+    private func descends(into node: Syntax) -> Swift::Bool {
+        if node.is(ClosureExprSyntax.self) || node.is(FunctionDeclSyntax.self) { return false }
+        if node.is(AwaitExprSyntax.self) {
+            for child in node.children(viewMode: .sourceAccurate) { walk(child) }
+            suspend()
+            return false
+        }
+        if let node = node.as(ForStmtSyntax.self) { return descends(into: node) }
+        if let node = node.as(VariableDeclSyntax.self) { return descends(into: node) }
+        if let node = node.as(InfixOperatorExprSyntax.self) { return descends(into: node) }
+        if let node = node.as(SequenceExprSyntax.self) { return descends(into: node) }
+        if let node = node.as(SubscriptCallExprSyntax.self) { return descends(into: node) }
+        if let node = node.as(MemberAccessExprSyntax.self) { return descends(into: node) }
+        if let node = node.as(DeclReferenceExprSyntax.self) { return descends(into: node) }
+        return true
+    }
 
-    override func visitPost(_ node: AwaitExprSyntax) { suspend() }
-
-    override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-        guard node.awaitKeyword != nil else { return .visitChildren }
+    private func descends(into node: ForStmtSyntax) -> Swift::Bool {
+        guard node.awaitKeyword != nil else { return true }
         walk(node.sequence)
         suspend()
         walk(node.body)
-        return .skipChildren
+        return false
     }
 
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
+    private func descends(into node: VariableDeclSyntax) -> Swift::Bool {
         for binding in node.bindings {
             reads.append([])
             if let initializer = binding.initializer { walk(initializer.value) }
@@ -47,44 +62,44 @@ internal final class ConcurrencyStateSplitWalker: SyntaxVisitor {
             }
             if let index = reads.indices.last { reads[index].formUnion(copied) }
         }
-        return .skipChildren
+        return false
     }
 
-    override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
+    private func descends(into node: InfixOperatorExprSyntax) -> Swift::Bool {
         if node.operator.is(AssignmentExprSyntax.self) {
             walk(node.rightOperand)
             write(node.leftOperand, compound: false)
-            return .skipChildren
+            return false
         }
         if let binary = node.operator.as(BinaryOperatorExprSyntax.self), concurrencyIsCompoundAssignment(binary.operator.text) {
             walk(node.rightOperand)
             write(node.leftOperand, compound: true)
-            return .skipChildren
+            return false
         }
-        return .visitChildren
+        return true
     }
 
-    override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let (target, compound, value) = concurrencyAssignment(node) else { return .visitChildren }
+    private func descends(into node: SequenceExprSyntax) -> Swift::Bool {
+        guard let (target, compound, value) = concurrencyAssignment(node) else { return true }
         for element in value { walk(element) }
         write(target, compound: compound)
-        return .skipChildren
+        return false
     }
 
-    override func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
+    private func descends(into node: SubscriptCallExprSyntax) -> Swift::Bool {
         if property(node.calledExpression) != nil { checkIndex(node) }
-        return .visitChildren
+        return true
     }
 
-    override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let name = property(ExprSyntax(node)) else { return .visitChildren }
+    private func descends(into node: MemberAccessExprSyntax) -> Swift::Bool {
+        guard let name = property(ExprSyntax(node)) else { return true }
         read(name)
-        return .skipChildren
+        return false
     }
 
-    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+    private func descends(into node: DeclReferenceExprSyntax) -> Swift::Bool {
         if let name = property(ExprSyntax(node)) { read(name) }
-        return .skipChildren
+        return false
     }
 
     private func suspend() {

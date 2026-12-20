@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -48,14 +49,25 @@ extension Lint.Rule {
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
                 return []
             }
-            let visitor = ArchitectureExportedImportVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                exportsFile: architectureExportedImportIsTargetExportsFile(path)
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            let exportsFile = architectureExportedImportIsTargetExportsFile(path)
+            return Lint.Syntax.collect(ImportDeclSyntax.self, in: source.tree).flatMap { node -> [Diagnostic.Record] in
+                if exportsFile, node.importKindSpecifier == nil,
+                    node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.public) })
+                {
+                    return []
+                }
+                return node.attributes.compactMap { element -> Diagnostic.Record? in
+                    guard let attribute = element.as(AttributeSyntax.self),
+                        attribute.attributeName.trimmedDescription == "_exported"
+                    else { return nil }
+                    return source.record(
+                        at: attribute.positionAfterSkippingLeadingTrivia,
+                        severity: severity,
+                        identifier: "exported import",
+                        message: architectureExportedImportMessage
+                    )
+                }
+            }
         }
     )
 }
@@ -71,53 +83,4 @@ internal func architectureExportedImportIsTargetExportsFile(_ path: Swift::Strin
     let components = path.split(separator: "/", omittingEmptySubsequences: true)
     return components.last == "exports.swift"
         && components.dropLast(2).last == "Sources"
-}
-
-internal final class ArchitectureExportedImportVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    let exportsFile: Swift::Bool
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        exportsFile: Swift::Bool
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        self.exportsFile = exportsFile
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
-        if exportsFile, node.importKindSpecifier == nil,
-            node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.public) })
-        {
-            return .skipChildren
-        }
-        for element in node.attributes {
-            guard let attribute = element.as(AttributeSyntax.self),
-                attribute.attributeName.trimmedDescription == "_exported"
-            else { continue }
-            let location = converter.location(for: attribute.positionAfterSkippingLeadingTrivia)
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "exported import",
-                    message: architectureExportedImportMessage
-                )
-            )
-        }
-        return .skipChildren
-    }
 }

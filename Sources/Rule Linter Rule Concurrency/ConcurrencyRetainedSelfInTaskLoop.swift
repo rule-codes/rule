@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -23,9 +24,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ConcurrencyRetainedSelfInTaskLoopVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
-            return visitor.positions.map { position in
+            ConcurrencyRetainedSelfInTaskLoop.positions(in: source.tree).map { position in
                 concurrencyRecord(
                     position,
                     in: source,
@@ -43,15 +42,18 @@ internal let concurrencyRetainedSelfInTaskLoopMessage: Swift::String =
     + "forever: the object never deinitialises and its `deinit` never cancels the task, so `[weak self]` does "
     + "nothing. Rebind `self` inside the loop body (`for await value in stream { guard let self else { return } … }`)."
 
-internal final class ConcurrencyRetainedSelfInTaskLoopVisitor: SyntaxVisitor {
-    var positions: [AbsolutePosition] = []
+internal enum ConcurrencyRetainedSelfInTaskLoop {
+}
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard Self.startsTask(node), let closure = node.trailingClosure ?? node.arguments.last?.expression.as(ClosureExprSyntax.self),
-            Self.capturesWeakSelf(closure)
-        else { return .visitChildren }
-        positions.append(contentsOf: Self.retained(in: closure.statements))
-        return .visitChildren
+extension ConcurrencyRetainedSelfInTaskLoop {
+    static func positions(in tree: SourceFileSyntax) -> [AbsolutePosition] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).flatMap { node -> [AbsolutePosition] in
+            guard startsTask(node),
+                let closure = node.trailingClosure ?? node.arguments.last?.expression.as(ClosureExprSyntax.self),
+                capturesWeakSelf(closure)
+            else { return [] }
+            return retained(in: closure.statements)
+        }
     }
 
     private static func startsTask(_ call: FunctionCallExprSyntax) -> Swift::Bool {

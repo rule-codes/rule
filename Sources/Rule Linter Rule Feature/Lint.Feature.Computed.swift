@@ -17,9 +17,10 @@ extension Lint.Feature.Computed {
     }
 
     package static func names(in tree: SourceFileSyntax) -> Swift::Set<Swift::String> {
-        let visitor = Collector(viewMode: .sourceAccurate)
-        visitor.walk(tree)
-        return visitor.names
+        Swift::Set(
+            Lint.Syntax.collect(PatternBindingSyntax.self, in: tree, where: { isComputed($0) && isInState($0) })
+                .compactMap { $0.pattern.as(IdentifierPatternSyntax.self)?.identifier.text }
+        )
     }
 
     package static func isComputed(_ binding: PatternBindingSyntax) -> Swift::Bool {

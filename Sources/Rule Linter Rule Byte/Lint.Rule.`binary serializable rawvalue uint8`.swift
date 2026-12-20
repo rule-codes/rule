@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,32 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ByteBinarySerializableRawValueUInt8Visitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            var conforming: Swift::Set<Swift::String> = []
+            var rawValues: [(path: Swift::String, position: AbsolutePosition)] = []
+            Lint.Syntax.walk(in: source.tree) { node in
+                if let type = byteNominalType(node) {
+                    let path = byteNominalPath(of: node).joined(separator: ".")
+                    if let inheritance = type.inheritance, inheritanceContainsSerializableLikeProtocol(inheritance) {
+                        conforming.insert(path)
+                    }
+                    rawValues += byteRawValueUInt8Positions(in: type.members).map { (path, $0) }
+                } else if let node = node.as(ExtensionDeclSyntax.self),
+                    let inheritance = node.inheritanceClause,
+                    inheritanceContainsSerializableLikeProtocol(inheritance),
+                    let typeName = byteExtensionExtendedLeafName(node.extendedType)
+                {
+                    conforming.insert(typeName)
+                }
+                return .visitChildren
+            }
+            return rawValues.filter { conforming.contains($0.path) }.map { entry in
+                source.record(
+                    at: entry.position,
+                    severity: severity,
+                    identifier: "binary serializable rawvalue uint8",
+                    message: byteBinarySerializableRawValueUInt8Message
+                )
+            }
         }
     )
 }
@@ -46,112 +66,41 @@ internal let byteBinarySerializableRawValueUInt8Message: Swift::String =
     + "arithmetic, KEEP `UInt8` and bridge via `.underlying`; if it's a "
     + "bit-field / kind-tag / opaque byte, RETYPE storage to `Byte`."
 
-internal final class ByteBinarySerializableRawValueUInt8Visitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+private func byteNominalType(_ node: Syntax) -> (inheritance: InheritanceClauseSyntax?, members: MemberBlockSyntax)? {
+    if let node = node.as(StructDeclSyntax.self) { return (node.inheritanceClause, node.memberBlock) }
+    if let node = node.as(EnumDeclSyntax.self) { return (node.inheritanceClause, node.memberBlock) }
+    if let node = node.as(ClassDeclSyntax.self) { return (node.inheritanceClause, node.memberBlock) }
+    if let node = node.as(ActorDeclSyntax.self) { return (node.inheritanceClause, node.memberBlock) }
+    return nil
+}
 
-    private var conformingTypePaths: Swift::Set<Swift::String> = []
-    private var typesWithRawValueUInt8: [(path: Swift::String, position: AbsolutePosition)] = []
-    private var enclosingPath: [Swift::String] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+private func byteNominalPath(of node: Syntax) -> [Swift::String] {
+    var path: [Swift::String] = []
+    var current: Syntax? = node
+    while let candidate = current {
+        let name =
+            candidate.as(StructDeclSyntax.self)?.name ?? candidate.as(EnumDeclSyntax.self)?.name
+            ?? candidate.as(ClassDeclSyntax.self)?.name ?? candidate.as(ActorDeclSyntax.self)?.name
+        if let name { path.insert(Lint.Syntax.Identifier.unescaped(name.text), at: 0) }
+        current = candidate.parent
     }
+    return path
+}
 
-    private var currentQualifiedPath: Swift::String { enclosingPath.joined(separator: ".") }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        enclosingPath.append(Lint.Syntax.Identifier.unescaped(node.name.text))
-        recordTypeDecl(inheritance: node.inheritanceClause)
-        recordRawValueUInt8(members: node.memberBlock)
-        return .visitChildren
-    }
-    override func visitPost(_: StructDeclSyntax) { _ = enclosingPath.popLast() }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        enclosingPath.append(Lint.Syntax.Identifier.unescaped(node.name.text))
-        recordTypeDecl(inheritance: node.inheritanceClause)
-        recordRawValueUInt8(members: node.memberBlock)
-        return .visitChildren
-    }
-    override func visitPost(_: EnumDeclSyntax) { _ = enclosingPath.popLast() }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        enclosingPath.append(Lint.Syntax.Identifier.unescaped(node.name.text))
-        recordTypeDecl(inheritance: node.inheritanceClause)
-        recordRawValueUInt8(members: node.memberBlock)
-        return .visitChildren
-    }
-    override func visitPost(_: ClassDeclSyntax) { _ = enclosingPath.popLast() }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        enclosingPath.append(Lint.Syntax.Identifier.unescaped(node.name.text))
-        recordTypeDecl(inheritance: node.inheritanceClause)
-        recordRawValueUInt8(members: node.memberBlock)
-        return .visitChildren
-    }
-    override func visitPost(_: ActorDeclSyntax) { _ = enclosingPath.popLast() }
-
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if let inheritance = node.inheritanceClause,
-            inheritanceContainsSerializableLikeProtocol(inheritance),
-            let typeName = byteExtensionExtendedLeafName(node.extendedType)
-        {
-            conformingTypePaths.insert(typeName)
-        }
-        return .visitChildren
-    }
-
-    private func recordTypeDecl(inheritance: InheritanceClauseSyntax?) {
-        if let inheritance, inheritanceContainsSerializableLikeProtocol(inheritance) {
-            conformingTypePaths.insert(currentQualifiedPath)
+private func byteRawValueUInt8Positions(in members: MemberBlockSyntax) -> [AbsolutePosition] {
+    var positions: [AbsolutePosition] = []
+    for member in members.members {
+        guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
+        for binding in variable.bindings {
+            guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self),
+                Lint.Syntax.Identifier.unescaped(pattern.identifier.text) == "rawValue",
+                let typeAnnotation = binding.typeAnnotation,
+                byteTypeAnnotationIsUInt8(typeAnnotation.type)
+            else { continue }
+            positions.append(pattern.identifier.positionAfterSkippingLeadingTrivia)
         }
     }
-
-    private func recordRawValueUInt8(members: MemberBlockSyntax) {
-        let path = currentQualifiedPath
-        for member in members.members {
-            guard let variable = member.decl.as(VariableDeclSyntax.self) else { continue }
-            for binding in variable.bindings {
-                guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self) else {
-                    continue
-                }
-                if Lint.Syntax.Identifier.unescaped(pattern.identifier.text) != "rawValue" {
-                    continue
-                }
-                guard let typeAnnotation = binding.typeAnnotation else { continue }
-                if byteTypeAnnotationIsUInt8(typeAnnotation.type) {
-                    typesWithRawValueUInt8.append(
-                        (path, pattern.identifier.positionAfterSkippingLeadingTrivia)
-                    )
-                }
-            }
-        }
-    }
-
-    override func visitPost(_ node: SourceFileSyntax) {
-        for entry in typesWithRawValueUInt8 where conformingTypePaths.contains(entry.path) {
-            let location = converter.location(for: entry.position)
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "binary serializable rawvalue uint8",
-                    message: byteBinarySerializableRawValueUInt8Message
-                )
-            )
-        }
-    }
+    return positions
 }
 
 internal func byteTypeAnnotationIsUInt8(_ type: TypeSyntax) -> Swift::Bool {

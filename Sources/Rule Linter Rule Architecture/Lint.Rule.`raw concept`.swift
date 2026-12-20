@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import Rule
 internal import SwiftSyntax
 
@@ -91,93 +92,62 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             guard !Rule::Rule.Concept.isLeaf(source.file.name.path) else { return [] }
-            let visitor = RawConceptVisitor(source: source.file, severity: severity, converter: source.converter)
-            visitor.walk(source.tree)
-            return visitor.matches
+            var sites: [(node: Syntax, name: Swift::String, type: TypeSyntax)] = []
+            Lint.Syntax.walk(in: source.tree) { node in
+                if let function = node.as(FunctionDeclSyntax.self) {
+                    sites += rawConceptParameters(function.signature.parameterClause)
+                } else if let initializer = node.as(InitializerDeclSyntax.self) {
+                    sites += rawConceptParameters(initializer.signature.parameterClause)
+                } else if let variable = node.as(VariableDeclSyntax.self), variable.parent?.is(MemberBlockItemSyntax.self) == true {
+                    for binding in variable.bindings {
+                        guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
+                            let type = binding.typeAnnotation?.type
+                        else { continue }
+                        sites.append((Syntax(binding), name, type))
+                    }
+                }
+                return .visitChildren
+            }
+            return sites.compactMap { site in
+                rawConceptOwner(name: site.name, type: site.type).map { owner in
+                    source.record(
+                        at: site.node,
+                        severity: severity,
+                        identifier: "raw concept",
+                        message: "[raw concept]: `\(site.name)` is a raw value in a signature or a stored property, and \(owner) "
+                            + "owns what it holds. Fix: take \(owner), converting at the leaf. A path inside a repository, written "
+                            + "with / on every platform, is a Git.Path. If it is something else, as a URL's path is, suppress this "
+                            + "with a reason."
+                    )
+                }
+            }
         }
     )
 }
 
-private final class RawConceptVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+private func rawConceptParameters(
+    _ clause: FunctionParameterClauseSyntax
+) -> [(node: Syntax, name: Swift::String, type: TypeSyntax)] {
+    clause.parameters.compactMap { parameter in
+        guard parameter.defaultValue?.value.is(MacroExpansionExprSyntax.self) != true else { return nil }
+        return (Syntax(parameter), (parameter.secondName ?? parameter.firstName).text, parameter.type)
     }
+}
 
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.signature.parameterClause)
-        return .visitChildren
-    }
+private func rawConceptOwner(name: Swift::String, type: TypeSyntax) -> Swift::String? {
+    if rawConceptIsRaw(type) { return Rule::Rule.Concept.owner(of: name) }
+    if rawConceptIsNumber(type) { return Rule::Rule.Concept.owner(of: name, in: Rule::Rule.Concept.numbers) }
+    return nil
+}
 
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        check(node.signature.parameterClause)
-        return .visitChildren
-    }
+private func rawConceptIsNumber(_ type: TypeSyntax) -> Swift::Bool {
+    if let optional = type.as(OptionalTypeSyntax.self) { return rawConceptIsNumber(optional.wrappedType) }
+    return ["Int", "Swift.Int", "Swift::Int", "Int32", "Swift.Int32", "Swift::Int32", "UInt16", "Swift.UInt16", "Swift::UInt16"]
+        .contains(type.trimmedDescription)
+}
 
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard Self.isMember(node) else { return .visitChildren }
-        for binding in node.bindings {
-            guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
-                let type = binding.typeAnnotation?.type
-            else { continue }
-            report(Syntax(binding), name: name, type: type)
-        }
-        return .visitChildren
-    }
-
-    private func check(_ clause: FunctionParameterClauseSyntax) {
-        for parameter in clause.parameters where !Self.isCallSite(parameter) {
-            report(Syntax(parameter), name: (parameter.secondName ?? parameter.firstName).text, type: parameter.type)
-        }
-    }
-
-    private func report(_ node: Syntax, name: Swift::String, type: TypeSyntax) {
-        let owner =
-            Self.isRaw(type)
-            ? Rule::Rule.Concept.owner(of: name)
-            : Self.isNumber(type) ? Rule::Rule.Concept.owner(of: name, in: Rule::Rule.Concept.numbers) : nil
-        guard let owner else { return }
-        let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "raw concept",
-                message: "[raw concept]: `\(name)` is a raw value in a signature or a stored property, and \(owner) owns what it holds. "
-                    + "Fix: take \(owner), converting at the leaf. A path inside a repository, written with / on every "
-                    + "platform, is a Git.Path. If it is something else, as a URL's path is, suppress this with a reason."
-            )
-        )
-    }
-
-    private static func isMember(_ node: VariableDeclSyntax) -> Swift::Bool {
-        node.parent?.is(MemberBlockItemSyntax.self) == true
-    }
-
-    private static func isCallSite(_ parameter: FunctionParameterSyntax) -> Swift::Bool {
-        parameter.defaultValue?.value.is(MacroExpansionExprSyntax.self) == true
-    }
-
-    private static func isNumber(_ type: TypeSyntax) -> Swift::Bool {
-        if let optional = type.as(OptionalTypeSyntax.self) { return isNumber(optional.wrappedType) }
-        return ["Int", "Swift.Int", "Swift::Int", "Int32", "Swift.Int32", "Swift::Int32", "UInt16", "Swift.UInt16", "Swift::UInt16"].contains(type.trimmedDescription)
-    }
-
-    private static func isRaw(_ type: TypeSyntax) -> Swift::Bool {
-        if let optional = type.as(OptionalTypeSyntax.self) { return isRaw(optional.wrappedType) }
-        if let array = type.as(ArrayTypeSyntax.self) { return isRaw(array.element) }
-        return ["String", "Swift.String", "Swift::String", "Substring", "Swift.Substring"].contains(type.trimmedDescription)
-    }
+private func rawConceptIsRaw(_ type: TypeSyntax) -> Swift::Bool {
+    if let optional = type.as(OptionalTypeSyntax.self) { return rawConceptIsRaw(optional.wrappedType) }
+    if let array = type.as(ArrayTypeSyntax.self) { return rawConceptIsRaw(array.element) }
+    return ["String", "Swift.String", "Swift::String", "Substring", "Swift.Substring"].contains(type.trimmedDescription)
 }

@@ -48,16 +48,15 @@ extension Lint.Rule {
         observe: Lint.Rule.measured { source, severity in
             let path = source.file.name.path
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return [] }
-            let visitor = ConcurrencyStoredLockVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
+            let locks = ConcurrencyStoredLocks(in: source.tree)
             let kinds: [(AbsolutePosition, Swift::String)] =
-                visitor.stored.compactMap { stored in
+                locks.stored.compactMap { stored in
                     switch stored.kind {
                     case .async: (stored.position, concurrencyNonstandardLockMessage)
                     case .foundation, .dispatch: (stored.position, concurrencyNonstandardBareLockMessage)
                     case .owning, .other: nil
                     }
-                } + visitor.boxes.map { ($0, concurrencyNonstandardLockBoxMessage) }
+                } + locks.boxes.map { ($0, concurrencyNonstandardLockBoxMessage) }
             return kinds.sorted { $0.0 < $1.0 }.map { position, message in
                 concurrencyRecord(position, in: source, severity: severity, identifier: "nonstandard lock", message: message)
             }

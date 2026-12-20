@@ -1,27 +1,35 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ConcurrencyStoredLockVisitor: SyntaxVisitor {
+internal struct ConcurrencyStoredLocks {
     struct Stored {
         let position: AbsolutePosition
         let kind: `Concurrency Lock Kind`
     }
 
     let local: Swift::Bool
-    var stored: [Stored] = []
-    var boxes: [AbsolutePosition] = []
+    private(set) var stored: [Stored] = []
+    private(set) var boxes: [AbsolutePosition] = []
 
-    init(viewMode: SyntaxTreeViewMode, local: Swift::Bool = false) {
+    init(in tree: SourceFileSyntax, local: Swift::Bool = false) {
         self.local = local
-        super.init(viewMode: viewMode)
+        Lint.Syntax.walk(in: tree) { node in
+            if let declaration = node.as(VariableDeclSyntax.self) {
+                collect(declaration)
+            } else if let type = node.as(ClassDeclSyntax.self) {
+                collect(type)
+            }
+            return .visitChildren
+        }
     }
 
-    override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard local || concurrencyIsKept(node) else { return .visitChildren }
+    private mutating func collect(_ node: VariableDeclSyntax) {
+        guard local || concurrencyIsKept(node) else { return }
         for binding in node.bindings where concurrencyIsStored(binding) {
             guard let kind = `Concurrency Lock Kind`(binding: binding) ?? unsafeKind(binding) else { continue }
             stored.append(Stored(position: node.positionAfterSkippingLeadingTrivia, kind: kind))
         }
-        return .visitChildren
     }
 
     private func unsafeKind(_ binding: PatternBindingSyntax) -> `Concurrency Lock Kind`? {
@@ -30,17 +38,16 @@ internal final class ConcurrencyStoredLockVisitor: SyntaxVisitor {
         return `Concurrency Lock Kind`(call: call)
     }
 
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard let parameters = node.genericParameterClause?.parameters.map(\.name.text) else { return .visitChildren }
+    private mutating func collect(_ node: ClassDeclSyntax) {
+        guard let parameters = node.genericParameterClause?.parameters.map(\.name.text) else { return }
         let bindings = node.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
             .filter { declaration in
                 !declaration.modifiers.contains { $0.name.tokenKind == .keyword(.static) || $0.name.tokenKind == .keyword(.class) }
             }
             .flatMap(\.bindings)
             .filter(concurrencyIsStored)
-        guard !bindings.isEmpty, bindings.allSatisfy({ Self.boxes($0, parameters) }) else { return .visitChildren }
+        guard !bindings.isEmpty, bindings.allSatisfy({ Self.boxes($0, parameters) }) else { return }
         boxes.append(node.name.positionAfterSkippingLeadingTrivia)
-        return .visitChildren
     }
 
     private static func boxes(_ binding: PatternBindingSyntax, _ parameters: [Swift::String]) -> Swift::Bool {

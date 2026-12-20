@@ -58,10 +58,9 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             guard concurrencyIsSourceOrTestSupportFile(source.file.name.path) else { return [] }
-            let visitor = ConcurrencyStoredLockVisitor(viewMode: .sourceAccurate, local: true)
-            visitor.walk(source.tree)
+            let locks = ConcurrencyStoredLocks(in: source.tree, local: true)
             let lines = concurrencyLines(source.tree)
-            return visitor.stored.compactMap { stored in
+            return locks.stored.compactMap { stored in
                 let line = source.converter.location(for: stored.position).line
                 guard !concurrencyStatesSafety(above: line, in: lines) else { return nil }
                 return concurrencyRecord(

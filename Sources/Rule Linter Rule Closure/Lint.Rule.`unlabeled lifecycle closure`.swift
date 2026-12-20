@@ -26,13 +26,13 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ClosureMultipleLifecycleVisitor(
-                source: source.file,
+            closureParameterRecords(
+                in: source,
                 severity: severity,
-                converter: source.converter
+                identifier: "unlabeled lifecycle closure",
+                message: closureMultipleLifecycleMessage,
+                positions: closureMultipleLifecyclePositions
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -45,54 +45,15 @@ internal let closureMultipleLifecycleMessage: Swift::String =
     + "`onError:`, `progress:`) — not its type. Per [API-NAME-002], roles over "
     + "types. Lifecycle order is setup → body → completion / teardown."
 
-internal final class ClosureMultipleLifecycleVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "unlabeled lifecycle closure",
-                message: closureMultipleLifecycleMessage
-            )
-        )
-    }
-
-    private func checkParameters(_ parameters: FunctionParameterListSyntax) {
-        var closureCount = 0
-        for parameter in parameters {
-            guard isClosureType(parameter.type) else { continue }
-            closureCount += 1
-            if closureCount >= 2, parameter.firstName.tokenKind == .wildcard {
-                emit(at: parameter.firstName.positionAfterSkippingLeadingTrivia)
-            }
+private func closureMultipleLifecyclePositions(_ parameters: FunctionParameterListSyntax) -> [AbsolutePosition] {
+    var positions: [AbsolutePosition] = []
+    var closureCount = 0
+    for parameter in parameters {
+        guard isClosureType(parameter.type) else { continue }
+        closureCount += 1
+        if closureCount >= 2, parameter.firstName.tokenKind == .wildcard {
+            positions.append(parameter.firstName.positionAfterSkippingLeadingTrivia)
         }
     }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkParameters(node.signature.parameterClause.parameters)
-        return .visitChildren
-    }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        checkParameters(node.signature.parameterClause.parameters)
-        return .visitChildren
-    }
+    return positions
 }

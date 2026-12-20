@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -49,9 +50,7 @@ extension Lint.Rule {
             guard concurrencyIsSourceFile(source.file.name.path),
                 !concurrencyIsExecutable(source.path.underlying, tree: source.tree, index: source.index)
             else { return [] }
-            let visitor = ConcurrencyDiscardedTaskVisitor(viewMode: .sourceAccurate)
-            visitor.walk(source.tree)
-            return visitor.findings.map { finding in
+            return ConcurrencyDiscardedTask.findings(in: source.tree).map { finding in
                 concurrencyRecord(
                     finding.position,
                     in: source,
@@ -87,28 +86,24 @@ internal func concurrencyIsExecutable(_ path: Swift::String, tree: SourceFileSyn
     return index.imports.keys.contains { $0.underlying.hasSuffix(target + "/main.swift") }
 }
 
-internal final class ConcurrencyDiscardedTaskVisitor: SyntaxVisitor {
+internal enum ConcurrencyDiscardedTask {
     struct Finding {
         let position: AbsolutePosition
         let wakesWaiters: Swift::Bool
     }
 
-    var findings: [Finding] = []
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard Self.startsTask(node) else { return .visitChildren }
-        if let item = node.parent?.as(CodeBlockItemSyntax.self) {
-            guard let (discarded, wakes) = Self.discarded(item) else { return .visitChildren }
-            if discarded { findings.append(Finding(position: node.positionAfterSkippingLeadingTrivia, wakesWaiters: wakes)) }
-        } else if let assignment = node.parent?.as(ExprListSyntax.self)?.parent?.as(SequenceExprSyntax.self),
-            let (target, compound, value) = concurrencyAssignment(assignment),
-            !compound, target.is(DiscardAssignmentExprSyntax.self), value.count == 1
-        {
-            findings.append(
-                Finding(position: assignment.positionAfterSkippingLeadingTrivia, wakesWaiters: Self.wakes(Syntax(assignment)))
-            )
+    static func findings(in tree: SourceFileSyntax) -> [Finding] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree, where: startsTask).compactMap { node in
+            if let item = node.parent?.as(CodeBlockItemSyntax.self) {
+                guard let (discarded, wakes) = Self.discarded(item), discarded else { return nil }
+                return Finding(position: node.positionAfterSkippingLeadingTrivia, wakesWaiters: wakes)
+            }
+            guard let assignment = node.parent?.as(ExprListSyntax.self)?.parent?.as(SequenceExprSyntax.self),
+                let (target, compound, value) = concurrencyAssignment(assignment),
+                !compound, target.is(DiscardAssignmentExprSyntax.self), value.count == 1
+            else { return nil }
+            return Finding(position: assignment.positionAfterSkippingLeadingTrivia, wakesWaiters: Self.wakes(Syntax(assignment)))
         }
-        return .visitChildren
     }
 
     private static func startsTask(_ call: FunctionCallExprSyntax) -> Swift::Bool {
