@@ -17,14 +17,12 @@ extension Rule.Counted.Scratch {
         libraries: [Rule.Counted.Manifest.Library],
         traits: [Swift.String] = [],
         support: [Swift.String] = [],
-        checkout: Swift.String? = nil,
         products: [Swift.String: [Swift.String]] = [:]
     ) -> Swift.String {
-        let identity = checkout.map { Self.identity(ofCheckout: $0) } ?? package
-        let supported = support.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
+        let supported = support.map { "\n                .product(name: \"\($0)\", package: \"\(package)\")," }.joined()
         let targets = libraries.map { library in
             let taken = (products[library.target] ?? []).filter { $0 != library.product && !support.contains($0) }
-            let others = taken.map { "\n                .product(name: \"\($0)\", package: \"\(identity)\")," }.joined()
+            let others = taken.map { "\n                .product(name: \"\($0)\", package: \"\(package)\")," }.joined()
             let settings =
                 library.settings.isEmpty
                 ? ""
@@ -34,7 +32,7 @@ extension Rule.Counted.Scratch {
                         .testTarget(
                             name: "\(test(library.target))",
                             dependencies: [
-                                .product(name: "\(library.product)", package: "\(identity)"),\(others)\(supported)
+                                .product(name: "\(library.product)", package: "\(package)"),\(others)\(supported)
                                 .product(name: "Benchmark", package: "benchmark"),
                                 .product(name: "Apple Darwin", package: "apple-darwin", condition: .when(platforms: [.macOS])),
                                 .product(name: "Apple Darwin Memory", package: "apple-darwin", condition: .when(platforms: [.macOS])),
@@ -47,9 +45,7 @@ extension Rule.Counted.Scratch {
         let counted = ["benchmark", "apple-darwin", "linux-kernel"].filter { $0 != package } + [package]
         let enabled = traits.isEmpty ? "" : ", traits: [" + traits.map { "\"\($0)\"" }.joined(separator: ", ") + "]"
         let dependencies = counted.sorted().map { name in
-            guard name == package else { return "        .package(url: \"https://github.com/rule-codes/\(name)\", branch: \"main\")," }
-            if let checkout { return "        .package(path: \"\(checkout)\"\(enabled))," }
-            return "        .package(url: \"https://github.com/rule-codes/\(name)\", branch: \"main\"\(enabled)),"
+            "        .package(url: \"https://github.com/rule-codes/\(name)\", branch: \"main\"\(name == package ? enabled : "")),"
         }
         return """
             // swift-tools-version: 6.4
@@ -89,7 +85,16 @@ extension Rule.Counted.Scratch {
         Swift.String(target.map { $0.isLetter || $0.isNumber ? $0 : "_" })
     }
 
-    package static func identity(ofCheckout checkout: Swift.String) -> Swift.String {
-        (checkout.split(separator: "/").last.map(Swift.String.init) ?? checkout).lowercased()
+    package static func edit(
+        package: Swift.String,
+        checkout: Swift.String,
+        scratch: Swift.String
+    ) -> (
+        unedit: [Swift.String], edit: [Swift.String]
+    ) {
+        (
+            ["swift", "package", "--package-path", scratch, "unedit", "--force", package],
+            ["swift", "package", "--package-path", scratch, "edit", package, "--path", checkout]
+        )
     }
 }

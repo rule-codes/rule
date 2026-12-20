@@ -19,18 +19,16 @@ struct `Rule.Counted.Scratch Tests` {
         """
 
     @Test
-    func `a scratch manifest made with a path names the checkout and no URL of the counted package`() {
+    func `a checkout is counted in edit mode, so the scratch manifest gives the counted package one location`() {
         let read = Rule.Counted.Manifest(Self.manifest)
-        let scratch = Rule.Counted.Scratch.manifest(
-            package: "kit",
-            libraries: read.libraries,
-            traits: ["Fast"],
-            checkout: "/work/Kit-Checkout"
-        )
-        #expect(scratch.contains(".package(path: \"/work/Kit-Checkout\", traits: [\"Fast\"]),"))
-        #expect(!scratch.contains("https://github.com/rule-codes/kit\""))
-        #expect(scratch.contains(".product(name: \"Kit\", package: \"kit-checkout\"),"))
+        let scratch = Rule.Counted.Scratch.manifest(package: "kit", libraries: read.libraries, traits: ["Fast"])
+        #expect(scratch.contains(".package(url: \"https://github.com/rule-codes/kit\", branch: \"main\", traits: [\"Fast\"]),"))
+        #expect(!scratch.contains(".package(path:"))
+        #expect(scratch.contains(".product(name: \"Kit\", package: \"kit\"),"))
         #expect(scratch.contains(".package(url: \"https://github.com/rule-codes/benchmark\", branch: \"main\"),"))
+        let edit = Rule.Counted.Scratch.edit(package: "kit", checkout: "/work/Kit-Checkout", scratch: "/w/allocations")
+        #expect(edit.edit == ["swift", "package", "--package-path", "/w/allocations", "edit", "kit", "--path", "/work/Kit-Checkout"])
+        #expect(edit.unedit == ["swift", "package", "--package-path", "/w/allocations", "unedit", "--force", "kit"])
     }
 
     @Test

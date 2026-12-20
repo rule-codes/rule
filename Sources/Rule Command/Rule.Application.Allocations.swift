@@ -76,7 +76,7 @@ extension Rule.Application.Allocations {
                 declaration by its labels, or by its signature, `Owner.name(label: Int)`, which an overload needs, \
                 with or without backticks; each overload is its own entry, named by its signature. The scratch package \
                 names this one by its GitHub URL, so it counts the pushed head; with --path <checkout> it reads \
-                that checkout and names it by its folder, so it counts the checkout as it is, committed or not. \
+                that checkout and builds it in edit mode from there, so it counts the checkout as it is, committed or not. \
                 It enables every trait the package declares, and each scratch test target takes the Swift settings of its library target \
                 (all but MemberImportVisibility and those that turn warnings into errors or pass flags); nothing \
                 is written into this package. A hand-written call may count an async declaration: `Self.record` also takes an async \
@@ -566,7 +566,6 @@ extension Rule.Application.Allocations {
             libraries: libraries,
             traits: source.traits,
             support: source.support,
-            checkout: source.checkout,
             products: Rule::Rule.Counted.Scratch.products(
                 countings.map(\.library),
                 imported: Swift.Dictionary(
@@ -735,7 +734,15 @@ extension Rule.Application.Allocations {
 
     func settled(_ countings: inout [Counting], source: Source, scratch: Swift.String) async throws(Rule::Rule.Error) -> Settled {
         try Self.place(countings.filter(\.live), source: source, scratch: scratch)
+        let edit = source.checkout.map { Rule::Rule.Counted.Scratch.edit(package: source.package, checkout: $0, scratch: scratch) }
+        if let edit { _ = try await Rule.Application.Sweep.Lint.run(edit.unedit) }
         _ = try await Rule.Application.Sweep.Lint.run(["swift", "package", "update", "--package-path", scratch])
+        if let edit {
+            let edited = try await Rule.Application.Sweep.Lint.run(edit.edit)
+            guard edited.code == 0 else {
+                throw .configuration("cannot build \(source.package) from its checkout in the scratch package: \(edited.err)\(edited.out)")
+            }
+        }
         try Self.learn(&countings, from: "\(scratch)/.build/checkouts", package: source.package)
         return try await settle(&countings, source: source, scratch: scratch)
     }
