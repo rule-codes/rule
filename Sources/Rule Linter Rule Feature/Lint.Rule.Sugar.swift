@@ -50,6 +50,22 @@ extension Lint.Rule {
                 expectation: .findings(2)
             ),
             .init(
+                id: "method sugar statement builders",
+                source: "extension SQL.Where where From == Delivery.Message.Record {\n  func of(_ id: Delivery.Message.ID) -> Self {\n    self.where { $0.id.eq(id.text) }\n  }\n"
+                    + "  func cancel(at moment: Int) -> SQL.UpdateOf<From> {\n    update { $0.cancelled = #bind(moment) }\n  }\n}\n"
+                    + "extension Delivery.Message.Record.Definition {\n  var made: SQL.Where<Delivery.Attempt.Record> { Delivery.Attempt.Record.where { $0.message.eq(id) } }\n"
+                    + "  var open: some SQL.Query.Expression<Bool> { cancelled.is(nil) }\n}",
+                path: "Sources/Delivery SQL/Delivery.Message.Record.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "method sugar real logic beside a statement builder",
+                source: "extension SQL.Where where From == Delivery.Message.Record {\n  func of(_ id: Int) -> Self {\n    self.where { $0.id.eq(id) }\n  }\n}\n"
+                    + "extension Delivery.Message {\n  func total() -> Int { count * 2 }\n}",
+                path: "Sources/Delivery SQL/Delivery.Message.Record.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "method sugar shells are free",
                 source: "extension Monitor.State {\n  mutating func project(now: Date) { projection = .init(self, now: now) ; count += 1 }\n}",
                 path: "Sources/App Feature/Monitor.State.swift",
@@ -216,6 +232,7 @@ extension Lint.Rule.Sugar {
     static func isLoadBearing(_ member: Member, index: Lint.Source.Index) -> Swift::Bool {
         guard let owner = Self.owner(of: member.declaration), !Self.isExempt(member) else { return false }
         if let body = member.body, Self.isSugar(body, property: member.isProperty) { return false }
+        if Self.buildsStatement(member, owner: owner) { return false }
         switch owner {
         case .actor, .protocol:
             return false
@@ -228,6 +245,22 @@ extension Lint.Rule.Sugar {
             let conformances = Swift::Set(named).union(index.conformances[type] ?? [])
             return !conformances.contains { Self.isWitness(member.name, of: $0, index: index) }
         }
+    }
+
+    static func buildsStatement(_ member: Member, owner: Owner) -> Swift::Bool {
+        guard let body = member.body, body.count == 1 else { return false }
+        let returned: Swift::String? =
+            if let function = member.declaration.as(FunctionDeclSyntax.self) {
+                function.signature.returnClause?.type.trimmedDescription
+            } else if let variable = member.declaration.as(VariableDeclSyntax.self) {
+                variable.bindings.first?.typeAnnotation?.type.trimmedDescription
+            } else {
+                nil
+            }
+        guard let returned else { return false }
+        if returned.contains("SQL.") { return true }
+        if case .extension(let type, _) = owner, type.hasPrefix("SQL."), returned == "Self" { return true }
+        return false
     }
 
     static func isSugar(_ items: CodeBlockItemListSyntax, property: Swift::Bool) -> Swift::Bool {
