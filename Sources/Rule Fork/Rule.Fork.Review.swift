@@ -18,12 +18,20 @@ extension Rule.Fork.Review {
     package init(
         gaps: [Gap],
         differences: [Rule.Fork.Difference],
-        matches: (Rule.Fork.Difference, Gap) -> Swift.Bool
+        kind: (Gap) -> Rule.Fork.Difference.Kind,
+        subjects: (Gap) -> [Swift.String]?
     ) {
         self.init()
         var used: Swift.Set<Rule.Fork.Difference> = []
+        let byKind = Dictionary(grouping: differences) { $0.kind }
+        let bySubject = byKind.mapValues { Dictionary(grouping: $0, by: \.subject) }
         for gap in gaps {
-            let listed = differences.filter { matches($0, gap) }
+            let listed: [Rule.Fork.Difference] =
+                if let names = subjects(gap) {
+                    names.flatMap { bySubject[kind(gap)]?[$0] ?? [] }
+                } else {
+                    byKind[kind(gap)] ?? []
+                }
             if listed.isEmpty {
                 unlisted.append(gap)
             } else {

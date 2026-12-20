@@ -215,6 +215,7 @@ internal final class NamingManifestGrammarVisitor: SyntaxVisitor {
         if namingManifestTargetFactories.contains(member.declName.baseName.text),
             let name = declaredName
         {
+            let despacedName = Swift::String(name.filter { $0 != " " })
             for argument in node.arguments where argument.label?.text == "path" {
                 guard let (path, position) = literalText(argument.expression) else { continue }
                 guard
@@ -222,7 +223,6 @@ internal final class NamingManifestGrammarVisitor: SyntaxVisitor {
                         .map(Swift::String.init)
                 else { continue }
                 let despacedSegment = Swift::String(segment.filter { $0 != " " })
-                let despacedName = Swift::String(name.filter { $0 != " " })
                 if segment != name, despacedSegment == despacedName {
                     emit(
                         at: position,

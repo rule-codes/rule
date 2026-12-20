@@ -411,9 +411,11 @@ extension Rule.Application.Lint {
             entry.hasPrefix(package) ? Swift.String(entry.dropFirst(package.count)) : nil
         }
         let files = Swift.Set(local.filter { !$0.hasSuffix("/") })
-        let directories = local.filter { $0.hasSuffix("/") }
+        let directories = Swift.Set(local.filter { $0.hasSuffix("/") })
         return paths.filter { path in
-            path.hasSuffix(".swift") && (files.contains(path) || directories.contains { path.hasPrefix($0) })
+            path.hasSuffix(".swift")
+                && (files.contains(path)
+                    || path.indices.contains { path[$0] == "/" && directories.contains(Swift.String(path[...$0])) })
         }
     }
 

@@ -536,8 +536,9 @@ extension Rule.Application.Compose {
             results.values.sorted { "\($0.name)" < "\($1.name)" }
         }
         let outcome = try await building(members, in: directory, logs: logs)
+        let named = Dictionary(members.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         for verdict in outcome.verdicts {
-            guard let member = members.first(where: { $0.name == verdict.member }) else { continue }
+            guard let member = named[verdict.member] else { continue }
             say(member, verdict.state, verdict.detail)
         }
         guard let composition = outcome.composition else { return ordered() }
@@ -577,8 +578,9 @@ extension Rule.Application.Compose {
         let platform = platform.isEmpty ? Self.platformName : platform
         let outcome = try await building(members, in: directory, logs: logs)
         var results: [Rule::Rule.Composition.Result] = []
+        let verdicts = Dictionary(outcome.verdicts.map { ($0.member, $0) }, uniquingKeysWith: { first, _ in first })
         for member in members where tested.isEmpty || tested.contains("\(member.name)") {
-            let verdict = outcome.verdicts.first { $0.member == member.name }
+            let verdict = verdicts[member.name]
             results.append(
                 .init(
                     name: member.name,

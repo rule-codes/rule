@@ -70,9 +70,10 @@ extension Lint.SQL.Registry {
             groups[declaration, default: []].append(site)
         }
         var findings: [Diagnostic.Record] = []
+        let entries = Swift::Dictionary(listed.map { ($0.declaration, $0) }, uniquingKeysWith: { first, _ in first })
         for declaration in order {
             let group = groups[declaration] ?? []
-            guard let entry = listed.first(where: { $0.declaration == declaration }) else {
+            guard let entry = entries[declaration] else {
                 for site in group {
                     findings.append(
                         Lint.Scope.record(

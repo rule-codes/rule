@@ -131,17 +131,15 @@ internal func structureSingleTypePerFileRepair(
         ?? units[0]
 
     var destination: [Swift::Int] = chunks.indices.map { _ in home }
+    let unitByPath = Swift::Dictionary(units.map { (chunks[$0].path ?? "", $0) }, uniquingKeysWith: { first, _ in first })
     for index in chunks.indices {
         guard let own = chunks[index].path else { continue }
         if chunks[index].unit {
             destination[index] = index
             continue
         }
-        let owner =
-            units
-            .filter { own == chunks[$0].path || own.hasPrefix((chunks[$0].path ?? "") + ".") }
-            .max { (chunks[$0].path ?? "").count < (chunks[$1].path ?? "").count }
-        if let owner { destination[index] = owner }
+        let heads = own.indices.reversed().compactMap { own[$0] == "." ? Swift::String(own[..<$0]) : nil }
+        if let owner = ([own] + heads).lazy.compactMap({ unitByPath[$0] }).first { destination[index] = owner }
     }
 
     let leveled = imports != plainImports

@@ -39,7 +39,8 @@ extension Rule.Application.Tag {
             members.map { ("\($0.name)", $0.remotes(in: Rule.organization)) },
             uniquingKeysWith: { first, _ in first }
         )
-        let rows = members.filter { member in snapshot.contains { $0.name == "\(member.name)" && $0.role == .row } }
+        let rowNames = Swift.Set(snapshot.filter { $0.role == .row }.map(\.name))
+        let rows = members.filter { rowNames.contains("\($0.name)") }
         let manifests = try await release.check(rows, in: fleet, into: "\(root)/manifests")
         var reasons: [Swift.String: [Swift.String]] = [:]
         for pin in snapshot where pin.role == .row {

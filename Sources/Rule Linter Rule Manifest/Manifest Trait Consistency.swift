@@ -110,19 +110,27 @@ internal struct `Manifest Trait Consistency` {
         let names = Swift::Set(traits.keys)
         let localTargets = Swift::Set(collector.targets.map(\.name))
         let directory = path.split(separator: "/").dropLast().joined(separator: "/")
+        var enablers: [Swift::String: Swift::Set<Swift::String>] = [:]
+        for name in names {
+            for implied in Self.closure(of: name, in: traits) { enablers[implied, default: []].insert(name) }
+        }
+        var definers: [Swift::String: Swift::Set<Swift::String>] = [:]
+        for (define, gates) in collector.defines {
+            for trait in gates { definers[trait, default: []].insert(define) }
+        }
 
         for target in collector.targets {
             let relative = (target.path ?? "\(target.defaultRoot)/\(target.name)")
                 .split(separator: "/").filter { $0 != "." }.joined(separator: "/")
             let root = directory.isEmpty ? relative : directory + "/" + relative
-            let imports = index.imports(under: .init(_unchecked: root))
+            let imports = Swift::Dictionary(grouping: index.imports(under: .init(_unchecked: root)), by: \.import.module)
             for dependency in target.dependencies where !localTargets.contains(dependency.name) {
                 let module = Swift::String(dependency.name.map { $0 == " " || $0 == "-" ? "_" : $0 })
-                let uses = imports.filter { $0.import.module == module }
+                let uses = imports[module] ?? []
                 guard !uses.isEmpty else { continue }
                 guard let conditioned = dependency.traits else { continue }
-                let allowedTraits = names.filter { !Self.closure(of: $0, in: traits).isDisjoint(with: conditioned) }
-                let allowedDefines = collector.defines.filter { !$0.value.isDisjoint(with: allowedTraits) }.keys
+                let allowedTraits = conditioned.reduce(into: Swift::Set<Swift::String>()) { $0.formUnion(enablers[$1] ?? []) }
+                let allowedDefines = allowedTraits.reduce(into: Swift::Set<Swift::String>()) { $0.formUnion(definers[$1] ?? []) }
                 let allowed = allowedTraits.union(allowedDefines)
                 let guardNames = names.union(collector.defines.keys)
                 for use in uses where !use.import.isGuarded(by: allowed, among: guardNames) {

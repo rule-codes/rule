@@ -25,8 +25,10 @@ extension Rule.Usage {
         of names: [Name],
         by dependents: [(repository: Swift.String, words: Swift.Set<Swift.String>)]
     ) -> [Use] {
-        names.map { name in
-            Use(name: name, dependents: dependents.filter { $0.words.contains(name.word) }.map(\.repository))
+        var byWord: [Swift.String: [Swift.String]] = [:]
+        for dependent in dependents {
+            for word in dependent.words { byWord[word, default: []].append(dependent.repository) }
         }
+        return names.map { Use(name: $0, dependents: byWord[$0.word] ?? []) }
     }
 }

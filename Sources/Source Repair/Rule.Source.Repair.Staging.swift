@@ -155,6 +155,7 @@ extension Rule.Source.Repair.Staging {
         if repeated != engines || repeated.count != remeasured.count {
             refusals.append(.init(.init(code: "remeasurement-engines", detail: subject.identity)))
         }
+        let evidenceByEngine = Swift.Dictionary(grouping: selectedEvidence, by: \.rule.engine)
         for measurement in remeasured {
             guard measurement.subject == subject else {
                 refusals.append(.init(.init(code: "stale-subject", detail: measurement.subject.identity)))
@@ -172,7 +173,7 @@ extension Rule.Source.Repair.Staging {
                 refusals.append(.init(.init(code: "suppression", detail: measurement.engine.token)))
                 continue
             }
-            let required = selectedEvidence.filter { $0.rule.engine == measurement.engine }
+            let required = evidenceByEngine[measurement.engine] ?? []
             if !required.isEmpty {
                 let complete = required.allSatisfy { id in
                     measurement.files.contains(id.file)

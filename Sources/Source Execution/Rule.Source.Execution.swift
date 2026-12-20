@@ -31,9 +31,11 @@ extension Rule.Source.Execution {
         engines selected: Set<Rule.Source.Engine.ID>? = nil
     ) async -> [Rule.Source.Measurement] {
         var measurements: [Rule.Source.Measurement] = []
+        let governed = subject.governed.artifacts
+        let indicesByKind = Swift.Dictionary(grouping: governed.indices) { governed[$0].kind }
         for engine in profile.engines {
             if let selected, !selected.contains(engine.id) { continue }
-            let artifacts = subject.governed.artifacts.filter { engine.artifactKinds.contains($0.kind) }
+            let artifacts = Swift.Set(engine.artifactKinds.flatMap { indicesByKind[$0] ?? [] }).sorted().map { governed[$0] }
             guard let driver = drivers[engine.id] else {
                 measurements.append(
                     .init(
@@ -75,9 +77,7 @@ extension Rule.Source.Execution {
         let applicableRules =
             measurement.observations.isEmpty
             ? measurement.rules.applicable
-            : measurement.rules.applicable.filter { rule in
-                observations.contains { $0.rule == rule && $0.applicable }
-            }
+            : measurement.rules.applicable.filter(Swift.Set(observations.filter(\.applicable).map(\.rule)).contains)
         let verdict: Rule.Source.Measurement.Verdict
         let reported: [Rule.Source.Finding]?
         switch measurement.verdict {
@@ -158,11 +158,12 @@ extension Rule.Source.Execution {
     ) async -> [Rule.Source.Measurement] {
         let measurements = await measure(subject, profile: profile, engines: selected)
         var planned: [Rule.Source.Measurement] = []
+        let engines = Swift.Dictionary(profile.engines.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for measurement in measurements {
             guard case .findings = measurement.verdict,
                 measurement.repairs.isEmpty,
                 let driver = drivers[measurement.engine],
-                let engine = profile.engines.first(where: { $0.id == measurement.engine }),
+                let engine = engines[measurement.engine],
                 engine.rules.count == 1,
                 let rule = engine.rules.first
             else {
@@ -171,18 +172,17 @@ extension Rule.Source.Execution {
             }
             let proposal = await driver.repair(subject, engine)
             let governedPaths = Swift.Set(subject.governed.artifacts.map(\.path.description))
+            let artifactsByPath = Swift.Dictionary(grouping: subject.artifacts, by: \.path)
+            let prefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
             var repairs: [Rule.Source.Repair.Evidence] = proposal.edits.filter { edit in
-                let prefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
-                return !edit.path.hasPrefix(prefix)
+                !edit.path.hasPrefix(prefix)
                     || governedPaths.contains(Swift.String(edit.path.dropFirst(prefix.count)))
             }.map { edit in
                 let disposition: Rule.Source.Repair.Evidence.Disposition =
-                    if subject.artifacts.contains(where: {
-                        let prefix = subject.root.hasSuffix("/") ? subject.root : subject.root + "/"
-                        return edit.path.hasPrefix(prefix)
-                            && $0.path == Git.Path(rawValue: Swift.String(edit.path.dropFirst(prefix.count)))
-                            && $0.digest.hex == edit.expected
-                    }) {
+                    if edit.path.hasPrefix(prefix),
+                        let path = Git.Path(rawValue: Swift.String(edit.path.dropFirst(prefix.count))),
+                        artifactsByPath[path]?.contains(where: { $0.digest.hex == edit.expected }) == true
+                    {
                         .edits([
                             .rewrite(
                                 path: edit.path,

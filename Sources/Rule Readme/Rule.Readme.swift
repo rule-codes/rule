@@ -97,8 +97,14 @@ extension Rule.Readme {
 
     package static func unstated(in existing: Swift.String?, laws: Laws) -> [Swift.String] {
         let named = Swift.Set(laws.functions.map { code($0.name) })
+        var byWord: [Swift.String: Swift.Set<Swift.Int>] = [:]
+        for (index, statement) in laws.statements.enumerated() {
+            for word in words(statement) { byWord[word, default: []].insert(index) }
+        }
         return bullets(in: existing ?? "").filter { bullet in
-            !named.contains(bullet) && !laws.statements.contains { states($0, bullet) != nil }
+            guard !named.contains(bullet) else { return false }
+            let near = words(bullet).reduce(into: Swift.Set<Swift.Int>()) { $0.formUnion(byWord[$1] ?? []) }
+            return !near.contains { states(laws.statements[$0], bullet) != nil }
         }
     }
 

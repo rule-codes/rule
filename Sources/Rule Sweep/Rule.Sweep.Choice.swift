@@ -36,7 +36,10 @@ extension Rule.Sweep.Choice {
 
     package static func shards(_ names: [Swift.String]) -> [[Swift.String]] {
         let count = Swift.min((names.count + 24) / 25, 24)
-        return (0..<count).map { shard in names.enumerated().filter { $0.offset % count == shard }.map(\.element) }
+        guard count > 0 else { return [] }
+        var shards: [[Swift.String]] = Swift.Array(repeating: [], count: count)
+        for (offset, name) in names.enumerated() { shards[offset % count].append(name) }
+        return shards
     }
 
     package var json: JSON {

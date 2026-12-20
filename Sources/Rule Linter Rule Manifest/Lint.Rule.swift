@@ -1558,12 +1558,13 @@ internal func manifestUnnamedProductTraitFindings(
             let upstream = ManifestPackageSources.graph(root: checkout)
         else { continue }
         var judged: Swift::Set<Swift::String> = []
+        let products = Swift::Dictionary(upstream.products.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         for target in graph.targets {
             for edge in target.edges {
                 guard case .product(let product, let package) = edge.reference,
                     package.lowercased() == dependency.identity || package.lowercased() == dependency.name,
                     judged.insert(product).inserted,
-                    let declared = upstream.products.first(where: { $0.name == product })
+                    let declared = products[product]
                 else { continue }
                 for name in declared.targets {
                     guard let owner = upstream.target(named: name) else { continue }

@@ -19,6 +19,7 @@ extension Rule.Fork.Surface {
         let ours = Index(fork)
         var gaps: [Gap] = []
         var matched: Swift.Set<Swift.String> = []
+        let byComponents = Dictionary(grouping: ours.entries, by: \.symbol.components)
         for entry in theirs.entries {
             let symbol = entry.symbol
             if let found = ours.symbols[symbol.identifier] {
@@ -37,9 +38,8 @@ extension Rule.Fork.Surface {
                 )
                 continue
             }
-            let named = ours.entries.filter {
-                $0.symbol.components == symbol.components && theirs.symbols[$0.symbol.identifier] == nil
-                    && !matched.contains($0.symbol.identifier)
+            let named = (byComponents[symbol.components] ?? []).filter {
+                theirs.symbols[$0.symbol.identifier] == nil && !matched.contains($0.symbol.identifier)
             }
             let near =
                 named.first(where: {

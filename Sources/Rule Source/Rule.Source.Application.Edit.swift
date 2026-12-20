@@ -357,12 +357,13 @@ extension Rule.Source.Application {
         var deleted: [Swift.String] = []
         var moved: [Rule.Source.Repaired.Moved] = []
         var created = state.keys.filter { originals[$0] == nil }.sorted()
+        var createdByContents = Swift.Dictionary(grouping: created) { state[$0] }.mapValues { $0[...] }
         for path in originals.keys.sorted() {
             guard let original = originals[path] else { continue }
             guard let contents = state[path] else {
                 postconditions.append(.absent(path: path))
-                if let index = created.firstIndex(where: { state[$0] == original }) {
-                    let destination = created.remove(at: index)
+                if let destination = createdByContents[original]?.popFirst() {
+                    created.removeAll { $0 == destination }
                     operations.append(.move(from: path, to: destination, expected: Self.digest(original)))
                     postconditions.append(.file(path: destination, digest: Self.digest(original)))
                     moved.append(.init(from: path, to: destination))

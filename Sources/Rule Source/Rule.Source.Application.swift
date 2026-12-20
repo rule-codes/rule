@@ -933,6 +933,7 @@ extension Rule.Source.Application {
         let controlEvidence = measurements.flatMap(\.controls).filter {
             controlIdentities.insert($0.identity).inserted
         }
+        let controlsByRule = Swift.Dictionary(grouping: controlEvidence, by: \.rule)
         let profileBytes = preparation.profiles.keys.sorted()
             .compactMap { preparation.profiles[$0]?.hex }
             .joined(separator: ":").utf8.map(Byte.init(_:))
@@ -964,7 +965,7 @@ extension Rule.Source.Application {
                 ).map { rule in
                     .init(
                         id: rule,
-                        controls: controlEvidence.filter { $0.rule == rule }.map(\.identity)
+                        controls: (controlsByRule[rule] ?? []).map(\.identity)
                     )
                 },
                 requirements: requirements,

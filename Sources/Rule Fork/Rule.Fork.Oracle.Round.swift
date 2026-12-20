@@ -22,12 +22,11 @@ extension Rule.Fork.Oracle.Round {
         var files: [Swift.String] = []
         var outside: Swift.String?
         var first: Swift.String?
-        let ordered = roots.sorted { $0.key.count > $1.key.count }
         for line in Rule.Composition.Log.plain(output).split(separator: "\n") {
             guard line.contains(": error: ") || line.hasPrefix("error: ") else { continue }
             if first == nil { first = Swift.String(line) }
             guard let place = Self.place(inError: line),
-                let root = ordered.first(where: { place.path.hasPrefix("\($0.key)/") })
+                let root = Self.root(of: place.path, in: roots)
             else { continue }
             let below = place.path.dropFirst(root.key.count + 1)
             let inside = root.value.isEmpty ? Swift.String(below) : "\(root.value)/\(below)"
@@ -58,6 +57,19 @@ extension Rule.Fork.Oracle.Round {
             } else {
                 .stopped(first ?? "the build failed and its output names no error")
             }
+    }
+
+    private static func root(
+        of path: Swift.String,
+        in roots: [Swift.String: Swift.String]
+    ) -> (key: Swift.String, value: Swift.String)? {
+        var end = path.endIndex
+        while let slash = path[..<end].lastIndex(of: "/") {
+            let key = Swift.String(path[..<slash])
+            if let value = roots[key] { return (key, value) }
+            end = slash
+        }
+        return nil
     }
 
     static func place(

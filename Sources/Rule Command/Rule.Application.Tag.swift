@@ -191,7 +191,8 @@ extension Rule.Application.Tag {
             members.map { ("\($0.name)", $0.remotes(in: Rule.organization)) },
             uniquingKeysWith: { first, _ in first }
         )
-        let rows = members.filter { member in snapshot.contains { $0.name == "\(member.name)" && $0.role == .row } }
+        let rowNames = Swift.Set(snapshot.filter { $0.role == .row }.map(\.name))
+        let rows = members.filter { rowNames.contains("\($0.name)") }
         let manifests = try await release.check(rows, in: fleet, into: "\(root)/manifests")
         guard !closed else {
             let table = Table(version: version, snapshot: snapshot, takes: takes, reasons: manifests)
@@ -235,9 +236,10 @@ extension Rule.Application.Tag {
         let order = Rule::Rule.Composition.layers(of: members).flatMap { $0 }.map { "\($0)" }
         let tags = table.tags.sorted { (order.firstIndex(of: $0.name) ?? 0) < (order.firstIndex(of: $1.name) ?? 0) }
         var pushed = 0
+        let entries = Swift.Dictionary(members.map { ("\($0.name)", $0.manifests) }, uniquingKeysWith: { first, _ in first })
         for pin in tags {
             do throws(Rule::Rule.Error) {
-                let object = try await release.push(pin, as: reference, in: fleet, entries: members.first { "\($0.name)" == pin.name }?.manifests ?? [])
+                let object = try await release.push(pin, as: reference, in: fleet, entries: entries[pin.name] ?? [])
                 print("tagged \(pin.name) \(version) at \(object)" + (object == pin.sha ? "" : ", one commit past \(pin.sha)"))
             } catch {
                 throw .repository("\(pushed) of \(tags.count) tags were pushed, then \(pin.name) was refused: \(error)")

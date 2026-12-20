@@ -128,8 +128,9 @@ extension Rule.Application.Coverage {
         )
         if test.code != 0, state == .green { state = .red }
         let never = functions?.count { $0.count == 0 } ?? 0
+        let byTarget = Dictionary(grouping: functions ?? [], by: \.target)
         for library in libraries {
-            let own = functions?.filter { $0.target == library.target } ?? []
+            let own = byTarget[library.target] ?? []
             let gone = absent[library.target] ?? []
             if json {
                 for function in own {

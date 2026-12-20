@@ -23,6 +23,13 @@ extension Rule.Source.Report {
                         && Set($0.artifactKinds).count == $0.artifactKinds.count
                 })
             else { throw .commitment }
+            let engines = Dictionary(commitment.engines.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let artifacts = Dictionary(
+                grouping: commitment.subjects.flatMap { subject in
+                    subject.artifacts.map { (key: Self.key(subject.identity, $0.path), artifact: $0) }
+                },
+                by: \.key
+            ).mapValues { $0.map(\.artifact) }
             let ruleIDs = commitment.rules.map(\.id)
             let committedControls = commitment.rules.flatMap { rule in
                 rule.controls.map { (identity: $0, rule: rule.id) }
@@ -30,8 +37,7 @@ extension Rule.Source.Report {
             let measuredRuleIDs = Set(commitment.requirements.flatMap(\.rules))
             guard Set(ruleIDs).count == ruleIDs.count,
                 commitment.rules.allSatisfy({ rule in
-                    guard let engine = commitment.engines.first(where: { $0.id == rule.id.engine })
-                    else { return false }
+                    guard let engine = engines[rule.id.engine] else { return false }
                     return engineIDs.contains(rule.id.engine)
                         && Set(rule.controls).count == rule.controls.count
                         && rule.controls.allSatisfy({ !$0.isEmpty })
@@ -50,6 +56,10 @@ extension Rule.Source.Report {
                         && ruleIDs.contains($0.id)
                 })
             else { throw .commitment }
+            let predicates = Dictionary(
+                commitment.predicates.map { ($0.id, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
             let subjectIDs = Set(identities)
             let requirementKeys = commitment.requirements.map {
                 "\($0.subject)\u{0}\($0.engine.token)"
@@ -64,14 +74,10 @@ extension Rule.Source.Report {
                     Set(requirement.rules).count == requirement.rules.count,
                     requirement.rules.allSatisfy({ $0.engine == requirement.engine }),
                     requirement.rules.allSatisfy(ruleIDs.contains),
-                    let subject = commitment.subjects.first(where: {
-                        $0.identity == requirement.subject
-                    }),
-                    let engine = commitment.engines.first(where: { $0.id == requirement.engine }),
+                    let engine = engines[requirement.engine],
                     requirement.artifacts.allSatisfy({ path in
-                        subject.artifacts.contains {
-                            $0.path == path && engine.artifactKinds.contains($0.kind)
-                        }
+                        artifacts[Self.key(requirement.subject, path)]?
+                            .contains(where: { engine.artifactKinds.contains($0.kind) }) == true
                     })
                 else { throw .commitment }
             }
@@ -83,24 +89,17 @@ extension Rule.Source.Report {
                     !requirement.predicates.isEmpty,
                     Set(requirement.predicates).count == requirement.predicates.count,
                     requirement.predicates.allSatisfy(predicateIDs.contains),
-                    let subject = commitment.subjects.first(where: {
-                        $0.identity == requirement.subject
-                    }),
                     requirement.artifacts.allSatisfy({ path in
-                        guard let artifact = subject.artifacts.first(where: { $0.path == path }) else {
+                        guard let artifact = artifacts[Self.key(requirement.subject, path)]?.first else {
                             return false
                         }
                         return requirement.predicates.allSatisfy { predicateID in
-                            commitment.predicates.contains {
-                                $0.id == predicateID && $0.artifactKinds.contains(artifact.kind)
-                            }
+                            predicates[predicateID]?.artifactKinds.contains(artifact.kind) == true
                         }
                     })
                 else { throw .commitment }
                 predicateArtifactKeys.append(
-                    contentsOf: requirement.artifacts.map {
-                        requirement.subject + "\u{0}" + $0.description
-                    }
+                    contentsOf: requirement.artifacts.map { Self.key(requirement.subject, $0) }
                 )
             }
             guard Set(predicateArtifactKeys).count == predicateArtifactKeys.count else {
@@ -125,53 +124,44 @@ extension Rule.Source.Report {
                     return (control.identity, control.predicate, subject.identity, artifact.path)
                 }
             }
+            let committedKeys = Set(committedControls.map { Self.key($0.identity, $0.rule) })
+            let artifactControlsByKey = Dictionary(
+                artifactControls.map { (Self.key($0.identity, $0.rule), $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
             guard Set(artifactControls.map(\.identity)).count == artifactControls.count,
-                artifactControls.allSatisfy({ control in
-                    committedControls.contains {
-                        $0.identity == control.identity && $0.rule == control.rule
-                    }
-                }),
+                artifactControlsByKey.keys.allSatisfy(committedKeys.contains),
                 committedControls.filter({ !measuredRuleIDs.contains($0.rule) }).allSatisfy({
-                    control in
-                    artifactControls.contains {
-                        $0.identity == control.identity && $0.rule == control.rule
-                    }
+                    artifactControlsByKey[Self.key($0.identity, $0.rule)] != nil
                 })
             else { throw .commitment }
+            let reportControls = Dictionary(grouping: report.controls) { Self.key($0.identity, $0.rule) }
             guard report.controls.count == committedControls.count,
                 Set(report.controls.map(\.identity)).count == report.controls.count,
-                report.controls.allSatisfy({ evidence in
-                    committedControls.contains {
-                        $0.identity == evidence.identity && $0.rule == evidence.rule
-                    }
-                })
+                reportControls.keys.allSatisfy(committedKeys.contains)
             else { throw .coverage("control evidence") }
             let transportedControls = report.measurements.flatMap(\.controls)
+            let transported = Dictionary(grouping: transportedControls) { Self.key($0.identity, $0.rule) }
             guard
-                report.controls.filter({ measuredRuleIDs.contains($0.rule) }).allSatisfy({
-                    expected in
-                    transportedControls.contains { Self.same($0, expected) }
+                report.controls.filter({ measuredRuleIDs.contains($0.rule) }).allSatisfy({ expected in
+                    transported[Self.key(expected.identity, expected.rule)]?
+                        .contains(where: { Self.same($0, expected) }) == true
                 }),
                 transportedControls.allSatisfy({ measured in
-                    report.controls.contains { Self.same(measured, $0) }
+                    reportControls[Self.key(measured.identity, measured.rule)]?
+                        .contains(where: { Self.same(measured, $0) }) == true
                 }),
                 report.measurements.allSatisfy({ measurement in
                     Set(measurement.controls.map(\.identity)).count == measurement.controls.count
                 })
             else { throw .coverage("transported control evidence") }
             for control in committedControls {
-                let evidence = report.controls.filter {
-                    $0.identity == control.identity && $0.rule == control.rule
-                }
+                let evidence = reportControls[Self.key(control.identity, control.rule)] ?? []
                 guard evidence.count == 1, let measured = evidence.first, measured.actualFindings >= 0
                 else { throw .coverage(control.identity) }
-                if let artifactControl = artifactControls.first(where: {
-                    $0.identity == control.identity && $0.rule == control.rule
-                }) {
+                if let artifactControl = artifactControlsByKey[Self.key(control.identity, control.rule)] {
                     guard
-                        let artifact = commitment.subjects
-                            .first(where: { $0.identity == artifactControl.subject })?
-                            .artifacts.first(where: { $0.path == artifactControl.path }),
+                        let artifact = artifacts[Self.key(artifactControl.subject, artifactControl.path)]?.first,
                         case .control(let declaration) = artifact.purpose,
                         measured.expectation == declaration.expectation
                     else { throw .coverage(control.identity) }
@@ -201,6 +191,19 @@ extension Rule.Source.Report {
                 }
             }
 
+            let measurementsBySubject = Dictionary(grouping: report.measurements, by: \.subject.identity)
+            let requirementsBySubject = Dictionary(grouping: commitment.requirements, by: \.subject)
+            let predicatesByArtifact = Dictionary(
+                grouping: commitment.predicateRequirements.flatMap { requirement in
+                    requirement.artifacts.flatMap { path in
+                        requirement.predicates.map { (key: Self.key(requirement.subject, path), predicate: $0) }
+                    }
+                },
+                by: \.key
+            ).mapValues { $0.map(\.predicate) }
+            let evidenceByPredicate = Dictionary(grouping: report.artifacts) {
+                Self.key(Self.key($0.subject, $0.artifact.path), $0.predicate)
+            }
             for subject in commitment.subjects {
                 let paths = subject.artifacts.map(\.path)
                 guard !paths.isEmpty, Set(paths).count == paths.count,
@@ -227,17 +230,14 @@ extension Rule.Source.Report {
                         !binding.digest.hex.isEmpty
                     else { throw .artifacts(subject.identity) }
                 }
-                let measurements = report.measurements.filter {
-                    $0.subject.identity == subject.identity
-                }
-                let requirements = commitment.requirements.filter {
-                    $0.subject == subject.identity
-                }
+                let measurements = measurementsBySubject[subject.identity] ?? []
+                let requirements = requirementsBySubject[subject.identity] ?? []
+                let measurementsByEngine = Dictionary(grouping: measurements, by: \.engine)
                 for requirement in requirements {
                     let artifacts = subject.artifacts.filter {
                         requirement.artifacts.contains($0.path)
                     }
-                    let matching = measurements.filter { $0.engine == requirement.engine }
+                    let matching = measurementsByEngine[requirement.engine] ?? []
                     guard matching.count == 1, let measurement = matching.first else {
                         throw .engines(subject.identity)
                     }
@@ -265,33 +265,24 @@ extension Rule.Source.Report {
                     throw .engines(subject.identity)
                 }
 
+                let requiredPaths = Set(requirements.flatMap(\.artifacts))
                 for artifact in subject.artifacts {
-                    let engineCoverage = requirements.contains {
-                        $0.artifacts.contains(artifact.path)
-                    }
+                    let engineCoverage = requiredPaths.contains(artifact.path)
                     let controlCoverage: Swift.Bool =
                         if case .control(let control) = artifact.purpose {
-                            report.controls.contains {
-                                $0.identity == control.identity && $0.rule == control.predicate
-                            }
+                            reportControls[Self.key(control.identity, control.predicate)] != nil
                         } else {
                             false
                         }
-                    let requiredPredicateIDs = commitment.predicateRequirements
-                        .filter {
-                            $0.subject == subject.identity
-                                && $0.artifacts.contains(artifact.path)
-                        }
-                        .flatMap(\.predicates)
+                    let requiredPredicateIDs = predicatesByArtifact[Self.key(subject.identity, artifact.path)] ?? []
                     guard engineCoverage || controlCoverage || !requiredPredicateIDs.isEmpty else {
                         throw .artifacts(subject.identity)
                     }
                     for predicate in requiredPredicateIDs {
-                        let evidence = report.artifacts.filter {
-                            $0.subject == subject.identity
-                                && $0.artifact == artifact
-                                && $0.predicate == predicate
-                        }
+                        let evidence =
+                            (evidenceByPredicate[
+                                Self.key(Self.key(subject.identity, artifact.path), predicate)
+                            ] ?? []).filter { $0.artifact == artifact }
                         guard evidence.count == 1, let measured = evidence.first else {
                             throw .artifacts(subject.identity)
                         }
@@ -323,12 +314,7 @@ extension Rule.Source.Report {
             }
             let expectedEvidence = commitment.subjects.flatMap { subject in
                 subject.artifacts.flatMap { artifact in
-                    commitment.predicateRequirements
-                        .filter {
-                            $0.subject == subject.identity
-                                && $0.artifacts.contains(artifact.path)
-                        }
-                        .flatMap(\.predicates)
+                    (predicatesByArtifact[Self.key(subject.identity, artifact.path)] ?? [])
                         .map { (subject.identity, artifact, $0) }
                 }
             }
@@ -345,7 +331,7 @@ extension Rule.Source.Report.Complete {
         let files = measurement.files
         let rules = measurement.rules.active
         let observationKeys = measurement.observations.map {
-            Self.key(file: $0.file, rule: $0.rule)
+            Self.key($0.file, $0.rule)
         }
         guard Set(files).count == files.count,
             Set(rules).count == rules.count,
@@ -360,7 +346,7 @@ extension Rule.Source.Report.Complete {
         }
         for file in files {
             for rule in rules {
-                guard let observation = observed[Self.key(file: file, rule: rule)] else {
+                guard let observation = observed[Self.key(file, rule)] else {
                     throw .coverage("\(measurement.subject.identity): a file and rule pair has no observation")
                 }
                 guard case .measured = observation.coverage else {
@@ -379,13 +365,13 @@ extension Rule.Source.Report.Complete {
         else { throw .coverage("\(measurement.subject.identity): the applicable rules differ from the observations") }
         let applicableKeys = Set(
             measurement.observations.compactMap {
-                $0.applicable ? Self.key(file: $0.file, rule: $0.rule) : nil
+                $0.applicable ? Self.key($0.file, $0.rule) : nil
             }
         )
         let suppressionIdentities = measurement.suppressions.map(Self.identity)
         for finding in measurement.suppressions {
             guard let path = finding.diagnostic.location.file.path,
-                applicableKeys.contains(Self.key(file: path, rule: finding.rule)),
+                applicableKeys.contains(Self.key(path, finding.rule)),
                 !finding.diagnostic.message.isEmpty
             else { throw .coverage("\(measurement.subject.identity): a suppression has no applicable file and rule, or no message") }
         }
@@ -393,10 +379,10 @@ extension Rule.Source.Report.Complete {
             throw .coverage("\(measurement.subject.identity): two suppressions have the same identity")
         }
         let repairKeys = measurement.repairs.map {
-            Self.key(file: $0.file, rule: $0.rule)
+            Self.key($0.file, $0.rule)
         }
         for repair in measurement.repairs {
-            guard applicableKeys.contains(Self.key(file: repair.file, rule: repair.rule)) else {
+            guard applicableKeys.contains(Self.key(repair.file, repair.rule)) else {
                 throw .coverage("\(measurement.subject.identity): a repair has no applicable file and rule")
             }
         }
@@ -410,7 +396,7 @@ extension Rule.Source.Report.Complete {
                     == Set(
                         measurement.suppressions.compactMap { finding in
                             finding.diagnostic.location.file.path.map { path in
-                                Self.key(file: path, rule: finding.rule)
+                                Self.key(path, finding.rule)
                             }
                         }
                     )
@@ -422,14 +408,14 @@ extension Rule.Source.Report.Complete {
                 Set(findingIdentities).count == findingIdentities.count,
                 findings.allSatisfy({ finding in
                     guard let path = finding.diagnostic.location.file.path else { return false }
-                    return applicableKeys.contains(Self.key(file: path, rule: finding.rule))
+                    return applicableKeys.contains(Self.key(path, finding.rule))
                         && !finding.diagnostic.message.isEmpty
                 }),
                 Set(repairKeys)
                     == Set(
                         (findings + measurement.suppressions).compactMap { finding in
                             finding.diagnostic.location.file.path.map {
-                                Self.key(file: $0, rule: finding.rule)
+                                Self.key($0, finding.rule)
                             }
                         }
                     )
@@ -448,8 +434,12 @@ extension Rule.Source.Report.Complete {
         }
     }
 
-    private static func key(file: Swift.String, rule: Rule::Rule.Source.Check.ID) -> Swift.String {
-        file + "\u{0}" + rule.engine.token + "\u{0}" + rule.token
+    private static func key(_ name: Swift.String, _ rule: Rule::Rule.Source.Check.ID) -> Swift.String {
+        name + "\u{0}" + rule.engine.token + "\u{0}" + rule.token
+    }
+
+    private static func key(_ subject: Swift.String, _ path: Git.Path) -> Swift.String {
+        subject + "\u{0}" + path.description
     }
 
     private static func identity(_ finding: Rule::Rule.Source.Finding) -> Swift.String {

@@ -134,6 +134,7 @@ extension Rule.Application.Sweep.Checks {
             return
         }
         let graph = try Rule.Application.Sweep.graph("\(work)/graph.json")
+        let platformsByName = Dictionary(graph.map { ($0.name, $0.platforms) }, uniquingKeysWith: { first, _ in first })
         let users = "\(work)/userfleet"
         let records = "\(work)/reports/unused"
         try Rule.Application.Compose.make(users)
@@ -175,7 +176,7 @@ extension Rule.Application.Sweep.Checks {
             }
             let root = "\(fleet)/\(name)"
             let t0 = Swift.ContinuousClock.now
-            let platforms = graph.first { $0.name == name }?.platforms ?? []
+            let platforms = platformsByName[name] ?? []
             let offplatform = Rule::Rule.Sweep.Checks.offplatform(name: name, sha: sha, platforms: platforms, os: Rule.Application.Compose.platformName)
             var count = (code: 0, out: "", err: "")
             var late = false

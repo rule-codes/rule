@@ -120,10 +120,8 @@ extension Rule.Counted.Declaration {
         }
     }
 
-    package func isRecorded(as record: Swift.String, unique: Swift.Bool) -> Swift.Bool {
-        let written = Self.compared(record)
-        if written == Self.compared(signature) { return true }
-        return unique && written == Self.compared(spelled)
+    package func records(unique: Swift.Bool) -> [Swift.String] {
+        unique ? [Self.compared(signature), Self.compared(spelled)] : [Self.compared(signature)]
     }
 
     static func compared(_ text: Swift.String) -> Swift.String {

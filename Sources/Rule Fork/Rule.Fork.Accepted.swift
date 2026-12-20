@@ -57,7 +57,8 @@ extension Rule.Fork.Accepted {
         Rule.Fork.Review(
             gaps: gaps,
             differences: differences.filter { $0.kind?.oracle == true },
-            matches: { $0.matches($1) }
+            kind: { Rule.Fork.Difference.Kind($0.kind) },
+            subjects: Rule.Fork.Difference.subjects
         )
     }
 
@@ -65,7 +66,8 @@ extension Rule.Fork.Accepted {
         Rule.Fork.Review(
             gaps: gaps,
             differences: differences.filter { $0.kind?.oracle == false },
-            matches: { $0.matches($1) }
+            kind: { Rule.Fork.Difference.Kind($0.kind) },
+            subjects: Rule.Fork.Difference.subjects
         )
     }
 }

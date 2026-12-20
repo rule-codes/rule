@@ -39,9 +39,10 @@ extension Rule.Application.Tag.Table {
         manifests: [Swift.String: [Swift.String]]
     ) -> [Swift.String: [Swift.String]] {
         var reasons: [Swift.String: [Swift.String]] = [:]
+        let named = Dictionary(results.map { ("\($0.name)", $0) }, uniquingKeysWith: { first, _ in first })
         for pin in snapshot {
             var found: [Swift.String] = []
-            if let result = results.first(where: { "\($0.name)" == pin.name }) {
+            if let result = named[pin.name] {
                 if result.state.failed { found.append("the composition: \(result.state.rawValue): \(result.detail)") }
             } else {
                 found.append("the composition gave it no result")

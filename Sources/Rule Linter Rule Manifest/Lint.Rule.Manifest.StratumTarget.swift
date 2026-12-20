@@ -13,12 +13,13 @@ internal func manifestStratumTargetFindings(
         + "where `<X>` claims the package, another of its targets or a public type it declares, is a stratum, and a "
         + "stratum is never a target."
     var findings: [(position: AbsolutePosition, message: Swift::String)] = []
+    let byConcept = Swift::Dictionary(grouping: graph.targets) { Package.Concept(type: [$0.name]) }
     for target in graph.targets where target.kind == .regular {
         guard let word = manifestStratumWords.first(where: { target.name.hasSuffix(" " + $0) }) else { continue }
         let stem = Swift::String(target.name.dropLast(word.count + 1))
         let concept = Package.Concept(type: [stem])
         guard !stem.isEmpty else { continue }
-        let peer = graph.targets.first { $0.name != target.name && Package.Concept(type: [$0.name]) == concept }
+        let peer = byConcept[concept]?.first { $0.name != target.name }
         let isPackage = graph.concept == concept
         let declaring = types[concept]?.first { $0 != target.name } ?? types[concept]?.first
         guard peer != nil || isPackage || declaring != nil else { continue }

@@ -64,8 +64,9 @@ extension Rule.Application.Sweep.Harness.Run {
         }
         try Rule.Application.Compose.write(uses.map { $0 + "\n" }.joined(), at: "\(logs)/uses.txt")
         let fleetwide = !(try fleetwide()).isEmpty
+        let depended = Swift.Set(graph.flatMap(\.dependencies))
         for name in plan.tested where checkedOut(name) {
-            if command.tool == "retire", !fleetwide, graph.contains(where: { $0.dependencies.contains(name) }) {
+            if command.tool == "retire", !fleetwide, depended.contains(name) {
                 refused.insert(name)
                 continue
             }

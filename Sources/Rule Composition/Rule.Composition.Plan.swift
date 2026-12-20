@@ -29,8 +29,9 @@ extension Rule.Composition {
                 names.reduce(0) { $0 + (by[$1]?.files ?? 0) + 5 }
             }
             var parts: [Part] = []
+            let grouped = Dictionary(grouping: ordered.filter { tested?.contains($0.name) ?? true }) { Self.group(of: $0.kind) }
             for group in 0..<3 {
-                var rest = ordered.filter { Self.group(of: $0.kind) == group && (tested?.contains($0.name) ?? true) }.map(\.name)
+                var rest = (grouped[group] ?? []).map(\.name)
                 while !rest.isEmpty {
                     var seed = rest[0]
                     for name in rest where weight(closures[name] ?? []) > weight(closures[seed] ?? []) { seed = name }

@@ -164,11 +164,9 @@ extension Rule.CI.Command {
         _ finding: Package.Manifest.Identity.Conflict.Finding
     ) -> Swift.String {
         let locations = Dictionary(grouping: finding.entries, by: \.location)
-            .keys.sorted()
-            .map { location in
-                let documents = finding.entries
-                    .filter { $0.location == location }
-                    .map(\.document).sorted().joined(separator: ", ")
+            .sorted { $0.key < $1.key }
+            .map { location, entries in
+                let documents = entries.map(\.document).sorted().joined(separator: ", ")
                 return "\(location) [\(documents)]"
             }
             .joined(separator: "; ")

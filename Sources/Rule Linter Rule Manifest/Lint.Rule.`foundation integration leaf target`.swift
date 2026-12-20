@@ -269,11 +269,14 @@ internal final class ManifestFoundationIntegrationLeafnessVisitor: SyntaxVisitor
     }
 
     internal func resolvedMatches() -> [Diagnostic.Record] {
+        let leafProductTargets = Swift::Set(leafProductTargetLists.compactMap { $0.count == 1 ? $0.first : nil })
+        var dependers: [Swift::String: Swift::Set<Swift::String>] = [:]
+        for (depender, referenced) in dependencyEdgesByDepender {
+            for name in referenced { dependers[name, default: []].insert(depender) }
+        }
         for target in foundationIntegrationTargets {
-            let isLeafProduct = leafProductTargetLists.contains { $0 == [target.name] }
-            let hasIncomingEdge = dependencyEdgesByDepender.contains { depender, referenced in
-                depender != target.name && referenced.contains(target.name)
-            }
+            let isLeafProduct = leafProductTargets.contains(target.name)
+            let hasIncomingEdge = !(dependers[target.name] ?? []).subtracting([target.name]).isEmpty
             guard !isLeafProduct || hasIncomingEdge else { continue }
             let location = converter.location(for: target.position)
             matches.append(

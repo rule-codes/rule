@@ -164,15 +164,15 @@ extension Rule.Composition {
         for (name, own) in unit {
             for other in own { needs[name, default: []].formUnion(needs[other] ?? []) }
         }
-        var placed: Swift.Set<Swift.String> = []
-        var rest = members.sorted { "\($0.name)" < "\($1.name)" }
-        var layers: [[Package.Name]] = []
-        while !rest.isEmpty {
-            let layer = rest.filter { (needs["\($0.name)"] ?? []).isSubset(of: placed) }
-            layers.append(layer.map(\.name))
-            placed.formUnion(layer.map { "\($0.name)" })
-            rest.removeAll { placed.contains("\($0.name)") }
+        var depths: [Swift.String: Swift.Int] = [:]
+        func depth(_ name: Swift.String) -> Swift.Int {
+            if let known = depths[name] { return known }
+            let found = (needs[name] ?? []).map { depth($0) + 1 }.max() ?? 0
+            depths[name] = found
+            return found
         }
-        return layers
+        let sorted = members.sorted { "\($0.name)" < "\($1.name)" }
+        let layered = Dictionary(grouping: sorted) { depth("\($0.name)") }
+        return layered.keys.sorted().map { layered[$0]?.map(\.name) ?? [] }
     }
 }

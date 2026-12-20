@@ -349,8 +349,16 @@ extension Rule.Application.Conformances {
         for _ in 0..<12 {
             guard !remaining.isEmpty else { return failed }
             var placed: [Swift.String: [Swift.Int: Rule::Rule.Conformance.Addition]] = [:]
+            var byFile: [Swift.String: [Rule::Rule.Conformance.Addition]] = [:]
+            var sendables: [Swift.String: [Rule::Rule.Conformance.Addition]] = [:]
+            for addition in remaining {
+                byFile[addition.subject.file, default: []].append(addition)
+                if addition.conformance == .sendable {
+                    sendables[addition.subject.file + "\u{0}" + addition.subject.simple, default: []].append(addition)
+                }
+            }
             for (file, original) in originals {
-                let written = Rule::Rule.Conformance.Addition.appended(remaining.filter { $0.subject.file == file }, to: original)
+                let written = Rule::Rule.Conformance.Addition.appended(byFile[file] ?? [], to: original)
                 placed[file] = written.lines
                 try Rule.Application.Rename.write(written.text, to: Rule.Application.Compose.path("\(copy)/\(file)"))
             }
@@ -362,7 +370,7 @@ extension Rule.Application.Conformances {
                 let file = originals.keys.first { diagnostic.file.hasSuffix("/\($0)") }
                 var culprit = file.flatMap { placed[$0]?[diagnostic.line] }
                 if culprit == nil, let file, let name = diagnostic.sendableSubject {
-                    culprit = remaining.first { $0.subject.file == file && $0.conformance == .sendable && $0.subject.simple == name }
+                    culprit = sendables[file + "\u{0}" + name]?.first { failed[$0] == nil }
                 }
                 if let culprit, remaining.contains(culprit) {
                     failed[culprit] = diagnostic.message
@@ -406,6 +414,7 @@ extension Rule.Application.Conformances {
             originals[file] = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(copy)/\(file)"))
         }
         var keys = Swift.Set(candidates.map(\.subject.key))
+        var asked = candidates
         for _ in 0..<8 {
             guard !keys.isEmpty else { return [] }
             for (file, original) in originals {
@@ -414,10 +423,9 @@ extension Rule.Application.Conformances {
                     to: Rule.Application.Compose.path("\(copy)/\(file)")
                 )
             }
-            let asked = candidates.filter { keys.contains($0.subject.key) }
             let result = try await Self.asked(asked, dependency: copy, products: products, modules: modules, probe: probe)
             guard let failure = result.failure else {
-                return Swift.Set(asked.filter { result.answers[$0] == .holds })
+                return Swift.Set(result.answers.filter { $0.value == .holds }.keys).intersection(asked)
             }
             var restored: Swift.Set<Swift.String> = []
             for diagnostic in failure {
@@ -428,6 +436,7 @@ extension Rule.Application.Conformances {
             }
             guard !restored.isEmpty else { return [] }
             keys.subtract(restored)
+            asked.removeAll { restored.contains($0.subject.key) }
         }
         return []
     }

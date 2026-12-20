@@ -97,8 +97,14 @@ extension Rule.Counted {
         let countable = declarations.filter { $0.kind != .enumCase && !$0.stored }
         let overloaded = overloaded(countable)
         var entries: [Swift.String: Swift.String] = [:]
+        let byRecord = Dictionary(
+            countable.flatMap { declaration in
+                declaration.records(unique: !overloaded.contains(declaration.spelled)).map { ($0, declaration) }
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
         for record in recorded {
-            let named = countable.first { $0.isRecorded(as: record, unique: !overloaded.contains($0.spelled)) }
+            let named = byRecord[Declaration.compared(record)]
             entries[record] = named.map { overloaded.contains($0.spelled) ? $0.signature : $0.spelled } ?? record
         }
         return entries

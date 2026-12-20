@@ -32,18 +32,21 @@ extension Rule.Fork.Difference {
         self.subject = Swift.String(inside[..<close])
     }
 
-    package func matches(_ gap: Rule.Fork.Oracle.Gap) -> Swift.Bool {
-        guard kind == Kind(gap.kind) else { return false }
+    package static func subjects(of gap: Rule.Fork.Oracle.Gap) -> [Swift.String]? {
         switch gap.kind {
-        case .target: return gap.symbol == subject
-        case .compile: return gap.file == subject || gap.file.hasPrefix("\(subject)/")
-        case .test: return gap.symbol == subject || gap.symbol.hasPrefix("\(subject).")
-        case .run: return true
+        case .target: [gap.symbol]
+        case .compile: [gap.file] + heads(of: gap.file, before: "/")
+        case .test: [gap.symbol] + heads(of: gap.symbol, before: ".")
+        case .run: nil
         }
     }
 
-    package func matches(_ gap: Rule.Fork.Surface.Gap) -> Swift.Bool {
-        kind == Kind(gap.kind) && (gap.symbol == subject || "\(gap.module).\(gap.symbol)" == subject)
+    package static func subjects(of gap: Rule.Fork.Surface.Gap) -> [Swift.String]? {
+        [gap.symbol, "\(gap.module).\(gap.symbol)"]
+    }
+
+    private static func heads(of text: Swift.String, before separator: Swift.Character) -> [Swift.String] {
+        text.indices.compactMap { text[$0] == separator ? Swift.String(text[..<$0]) : nil }
     }
 
     package var message: Swift.String {

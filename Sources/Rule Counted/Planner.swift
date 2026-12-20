@@ -522,10 +522,11 @@ extension Planner {
     mutating func solve(parameters: [Swift.String], requirements: [Rule.Counted.Requirement]) -> Swift.Result<Binding, Reason> {
         var binding = Binding()
         var pending = parameters
+        let bySubject = Dictionary(grouping: requirements) { Rule.Counted.normalized($0.subject) }
         for _ in 0...parameters.count {
             var waiting: [Swift.String] = []
             for parameter in pending {
-                let own = requirements.filter { Rule.Counted.normalized($0.subject) == parameter }
+                let own = bySubject[parameter] ?? []
                 if let same = own.compactMap(\.same).first {
                     var unbound = false
                     _ = Planner.substitute(same) { path in
@@ -664,8 +665,9 @@ extension Planner {
             let parameters = shapes[base]?.parameters ?? Rule.Counted.Standard.generics[base]?.parameters ?? []
             let required = (shapes[base]?.requirements ?? Rule.Counted.Standard.generics[base]?.requirements ?? []) + conformance.requirements
             var arguments: [Swift.String] = []
+            let bySubject = Dictionary(grouping: required) { Rule.Counted.normalized($0.subject) }
             for parameter in parameters {
-                let own = required.filter { Rule.Counted.normalized($0.subject) == parameter }
+                let own = bySubject[parameter] ?? []
                 if let same = own.compactMap(\.same).first {
                     arguments.append(Rule.Counted.normalized(same))
                     continue

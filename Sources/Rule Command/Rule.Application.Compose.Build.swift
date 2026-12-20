@@ -84,8 +84,12 @@ extension Rule.Application.Compose {
             }
             build.absorb(failures, among: composition.members)
             if xcodebuild {
+                let projects = Dictionary(
+                    composition.members.map { ("\($0.manifest.name)", $0) },
+                    uniquingKeysWith: { first, _ in first }
+                )
                 for (project, command) in Self.failedCommands(in: whole.text) {
-                    guard let member = composition.members.first(where: { "\($0.manifest.name)" == project }),
+                    guard let member = projects[project],
                         !build.removed.contains("\(member.name)"), !build.untested.contains("\(member.name)")
                     else { continue }
                     build.say(member.name, .red, "a build command fails: \(command)")
@@ -115,9 +119,10 @@ extension Rule.Application.Compose {
         logs: Swift.String
     ) async throws(Rule::Rule.Error) {
         let members = composition.members
+        let named = Dictionary(members.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         for layer in Rule::Rule.Composition.layers(of: members) {
             for name in layer where !build.removed.contains("\(name)") {
-                guard let member = members.first(where: { $0.name == name }) else { continue }
+                guard let member = named[name] else { continue }
                 var products: [(name: Package.Product.Name, tests: Swift.Bool)] = []
                 if !member.tests.isEmpty && !build.untested.contains("\(name)") {
                     products.append((member.products.tests, true))
@@ -248,8 +253,9 @@ extension Rule.Application.Compose.Build {
         let unresolved = "Unable to resolve module dependency"
         let first = failures.filter { !$0.message.contains(unresolved) }
         let then = failures.filter { $0.message.contains(unresolved) }
+        let named = Dictionary(members.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         for failure in first + then {
-            guard let member = members.first(where: { $0.name == failure.member }) else { continue }
+            guard let member = named[failure.member] else { continue }
             if failure.message.contains(unresolved),
                 leaving.contains(where: { leaving in
                     Rule::Rule.Composition.dependents(of: [leaving], among: members).contains(

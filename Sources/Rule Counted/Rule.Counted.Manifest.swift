@@ -69,10 +69,14 @@ extension Rule.Counted.Manifest {
                 products[name] = product
             }
         }
+        let declarations = Dictionary(
+            calls.compactMap { call in
+                Self.member(call) == "target" ? Self.argument(call, "name").flatMap(Self.literal).map { ($0, call) } : nil
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
         return named.compactMap { name in
-            let declaration = calls.first { call in
-                Self.member(call) == "target" && Self.argument(call, "name").flatMap(Self.literal) == name
-            }
+            let declaration = declarations[name]
             let path = declaration.flatMap { Self.argument($0, "path") }.flatMap(Self.literal)
             let own = declaration.flatMap { Self.argument($0, "swiftSettings") }.map { Self.settings(in: Syntax($0)) } ?? []
             var settings: [Swift.String] = []

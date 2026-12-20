@@ -72,31 +72,25 @@ extension Rule.Sweep.Expectations {
                 var new = hunk.added.filter { line in
                     line.relevant && !Self.take(line.key, from: &removed)
                 }
+                var tolerant = Swift.Dictionary(grouping: new.indices.filter { new[$0].tolerance != nil }) {
+                    new[$0].tolerance?.name
+                }.mapValues { $0[...] }
+                var replaced: Swift.Set<Swift.Int> = []
                 for old in gone where old.tolerance != nil {
-                    guard let index = new.firstIndex(where: { $0.tolerance?.name == old.tolerance?.name }) else { continue }
-                    let replacement = new.remove(at: index)
+                    guard let index = tolerant[old.tolerance?.name]?.popFirst() else { continue }
+                    replaced.insert(index)
+                    let replacement = new[index]
                     gone.removeAll { $0.number == old.number }
                     if let wider = replacement.tolerance?.value, let narrower = old.tolerance?.value, wider > narrower {
                         found.append((file.path, replacement.number, .tolerance, .after))
                     }
                 }
-                var paired: Swift.Set<Swift.Int> = []
-                for old in gone {
-                    guard let kind = Kind.removals.first(where: old.holds) else { continue }
-                    if let index = new.indices.first(where: { !paired.contains($0) && new[$0].holds(kind) }) {
-                        paired.insert(index)
-                    } else {
-                        found.append((file.path, old.number, kind, .before))
-                    }
+                new = new.indices.filter { !replaced.contains($0) }.map { new[$0] }
+                for (old, kind) in Self.unmatched(gone, of: Kind.removals, among: new) {
+                    found.append((file.path, old.number, kind, .before))
                 }
-                var spent: Swift.Set<Swift.Int> = []
-                for line in new {
-                    guard let kind = Kind.additions.first(where: line.holds) else { continue }
-                    if let index = gone.indices.first(where: { !spent.contains($0) && gone[$0].holds(kind) }) {
-                        spent.insert(index)
-                    } else {
-                        found.append((file.path, line.number, kind, .after))
-                    }
+                for (line, kind) in Self.unmatched(new, of: Kind.additions, among: gone) {
+                    found.append((file.path, line.number, kind, .after))
                 }
             }
         }
@@ -114,6 +108,29 @@ extension Rule.Sweep.Expectations {
             let named = Rule.Sweep.Expectations.Name.candidates(file: item.file, test: test).contains { message.contains($0.lowercased()) }
             return Finding(commit: commit.id.description, file: item.file, line: item.line, kind: item.kind, test: test, named: named)
         }
+    }
+
+    private static func unmatched(
+        _ lines: [Line],
+        of kinds: [Kind],
+        among others: [Line]
+    ) -> [(line: Line, kind: Kind)] {
+        var holding: [Kind: Swift.ArraySlice<Swift.Int>] = [:]
+        for index in others.indices {
+            for kind in kinds where others[index].holds(kind) { holding[kind, default: []].append(index) }
+        }
+        var used: Swift.Set<Swift.Int> = []
+        var unmatched: [(line: Line, kind: Kind)] = []
+        for line in lines {
+            guard let kind = kinds.first(where: line.holds) else { continue }
+            while let index = holding[kind]?.first, used.contains(index) { holding[kind]?.removeFirst() }
+            if let index = holding[kind]?.popFirst() {
+                used.insert(index)
+            } else {
+                unmatched.append((line, kind))
+            }
+        }
+        return unmatched
     }
 
     static func take(_ key: Swift.String, from counts: inout [Swift.String: Swift.Int]) -> Swift.Bool {
