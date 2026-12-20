@@ -71,9 +71,24 @@ struct `Rule.Application.Allocations+timeout Tests` {
         try Rule.Application.Rename.write(manifest, to: Rule.Application.Compose.path("\(checkout)/Package.swift"))
         try Rule.Application.Rename.write(Self.gate, to: Rule.Application.Compose.path("\(checkout)/Sources/Gate/Gate.swift"))
 
+        for step in [
+            ["git", "-C", checkout, "init", "--initial-branch=main"],
+            ["git", "-C", checkout, "add", "."],
+            ["git", "-C", checkout, "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--message=gate"],
+        ] {
+            let run = try await Rule.Application.Sweep.Lint.run(step)
+            #expect(run.code == 0, "\(step): \(run.err)")
+        }
+        let scratch = "\(root)/build/allocations"
+        try Rule.Application.Allocations.create("\(scratch)/.swiftpm/configuration")
+        let mirrors = """
+            {"object":[{"original":"https://github.com/rule-codes/gate","mirror":"\(checkout)"}],"version":1}
+            """
+        try Rule.Application.Rename.write(mirrors, to: Rule.Application.Compose.path("\(scratch)/.swiftpm/configuration/mirrors.json"))
+
         let command = Rule.Application.Allocations(build: "\(root)/build", count: true, path: checkout, limit: 5)
         var (source, countings) = try command.gathered()
-        let settled = try await command.settled(&countings, source: source, scratch: "\(root)/build/allocations")
+        let settled = try await command.settled(&countings, source: source, scratch: scratch)
 
         guard case .ran = settled else {
             Issue.record("the count run did not run to its end: \(settled)")
