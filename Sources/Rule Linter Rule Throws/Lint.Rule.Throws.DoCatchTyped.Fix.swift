@@ -1,13 +1,18 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 internal func throwsDoCatchTypedFixed(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
     guard !source.tree.hasError else { return nil }
-    let declarations = ThrowsTypedDeclarationCollector(viewMode: .sourceAccurate)
-    declarations.walk(source.tree)
+    var declarations: [Swift::String: [(type: TypeSyntax?, context: Swift::String)]] = [:]
+    for function in Lint.Syntax.collect(FunctionDeclSyntax.self, in: source.tree) {
+        declarations[function.name.text, default: []].append(
+            (function.signature.effectSpecifiers?.throwsClause?.type, throwsTypeContext(of: Syntax(function)))
+        )
+    }
     let rewriter = ThrowsDoCatchTypedRewriter(
         typed: throwsTypedFunctionNames(in: source.tree),
-        declarations: declarations.declarations
+        declarations: declarations
     )
     let rewritten = rewriter.visit(source.tree)
     return rewriter.changed ? rewritten.description : nil
@@ -27,17 +32,6 @@ private func throwsTypeContext(of node: Syntax) -> Swift::String {
         current = candidate.parent
     }
     return names.reversed().joined(separator: ".")
-}
-
-private final class ThrowsTypedDeclarationCollector: SyntaxVisitor {
-    var declarations: [Swift::String: [(type: TypeSyntax?, context: Swift::String)]] = [:]
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        declarations[node.name.text, default: []].append(
-            (node.signature.effectSpecifiers?.throwsClause?.type, throwsTypeContext(of: Syntax(node)))
-        )
-        return .visitChildren
-    }
 }
 
 private final class ThrowsDoCatchTypedRewriter: SyntaxRewriter {
@@ -84,11 +78,9 @@ private final class ThrowsDoCatchTypedRewriter: SyntaxRewriter {
             }
         }
         let context = throwsTypeContext(of: Syntax(node))
-        let finder = ThrowsDoBodyFinder(viewMode: .sourceAccurate)
-        finder.walk(node.body)
-        guard !finder.opaque, !finder.tries.isEmpty else { return nil }
+        guard let tries = throwsDoBodyTries(node.body), !tries.isEmpty else { return nil }
         var types: [Swift::String: TypeSyntax] = [:]
-        for expression in finder.tries {
+        for expression in tries {
             guard let name = throwsSoleCallee(of: expression.expression), let declared = declarations[name] else {
                 return nil
             }
@@ -129,55 +121,37 @@ private func throwsSoleCallee(of expression: ExprSyntax) -> Swift::String? {
     } else {
         return nil
     }
-    final class Calls: SyntaxVisitor {
-        var found = false
-        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-            found = true
-            return .skipChildren
+    let calls = Lint.Syntax.contains(
+        Syntax.self,
+        in: call.arguments,
+        where: {
+            $0.is(FunctionCallExprSyntax.self) || $0.is(ClosureExprSyntax.self)
+                || $0.is(SubscriptCallExprSyntax.self) || $0.is(MacroExpansionExprSyntax.self)
         }
-        override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
-            found = true
-            return .skipChildren
-        }
-        override func visit(_ node: SubscriptCallExprSyntax) -> SyntaxVisitorContinueKind {
-            found = true
-            return .skipChildren
-        }
-        override func visit(_ node: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
-            found = true
-            return .skipChildren
-        }
-    }
-    let calls = Calls(viewMode: .sourceAccurate)
-    calls.walk(call.arguments)
-    return calls.found ? nil : name
+    )
+    return calls ? nil : name
 }
 
-private final class ThrowsDoBodyFinder: SyntaxVisitor {
+private func throwsDoBodyTries(_ body: CodeBlockSyntax) -> [TryExprSyntax]? {
     var tries: [TryExprSyntax] = []
     var opaque = false
-
-    override func visit(_ node: TryExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.questionOrExclamationMark == nil { tries.append(node) }
-        return .skipChildren
+    Lint.Syntax.walk(in: body) { node in
+        if let attempt = node.as(TryExprSyntax.self) {
+            if attempt.questionOrExclamationMark == nil { tries.append(attempt) }
+            return .skipChildren
+        }
+        if node.is(ThrowStmtSyntax.self) {
+            opaque = true
+            return .skipChildren
+        }
+        if node.is(ClosureExprSyntax.self) || node.is(DoStmtSyntax.self) {
+            if throwsContainsTry(node) { opaque = true }
+            return .skipChildren
+        }
+        if node.is(FunctionDeclSyntax.self) { return .skipChildren }
+        return .visitChildren
     }
-
-    override func visit(_ node: ThrowStmtSyntax) -> SyntaxVisitorContinueKind {
-        opaque = true
-        return .skipChildren
-    }
-
-    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
-        if throwsContainsTry(Syntax(node)) { opaque = true }
-        return .skipChildren
-    }
-
-    override func visit(_ node: DoStmtSyntax) -> SyntaxVisitorContinueKind {
-        if throwsContainsTry(Syntax(node)) { opaque = true }
-        return .skipChildren
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind { .skipChildren }
+    return opaque ? nil : tries
 }
 
 private func throwsContainsTry(_ node: Syntax) -> Swift::Bool {

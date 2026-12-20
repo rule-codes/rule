@@ -1,18 +1,20 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class ThrowsClosureCatchPropagationFinder: SyntaxVisitor {
-    var foundPropagation = false
-    override func visit(_: ThrowStmtSyntax) -> SyntaxVisitorContinueKind {
-        foundPropagation = true
-        return .skipChildren
-    }
-    override func visit(_ node: TryExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.questionOrExclamationMark == nil {
-            foundPropagation = true
+internal func throwsClosureCatchPropagates(_ body: some SyntaxProtocol) -> Swift::Bool {
+    var found = false
+    Lint.Syntax.walk(in: body) { node in
+        if found || node.is(ClosureExprSyntax.self) { return .skipChildren }
+        if node.is(ThrowStmtSyntax.self) {
+            found = true
+            return .skipChildren
         }
-        return .skipChildren
+        if let attempt = node.as(TryExprSyntax.self) {
+            if attempt.questionOrExclamationMark == nil { found = true }
+            return .skipChildren
+        }
+        return .visitChildren
     }
-    override func visit(_: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
-        return .skipChildren
-    }
+    return found
 }

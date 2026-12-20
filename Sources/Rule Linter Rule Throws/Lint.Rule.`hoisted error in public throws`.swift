@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -38,13 +39,17 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ThrowsHoistedErrorVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            Lint.Syntax.collect(ThrowsClauseSyntax.self, in: source.tree)
+                .compactMap(hoistedErrorType)
+                .map { type in
+                    Lint.Scope.record(
+                        at: type,
+                        in: source,
+                        severity: severity,
+                        identifier: "hoisted error in public throws",
+                        message: throwsHoistedErrorMessage
+                    )
+                }
         }
     )
 }
@@ -101,42 +106,8 @@ private func isPublicDeclarationThrows(_ clause: ThrowsClauseSyntax) -> Bool {
     return false
 }
 
-internal final class ThrowsHoistedErrorVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: ThrowsClauseSyntax) -> SyntaxVisitorContinueKind {
-        checkThrowsClause(node)
-        return .visitChildren
-    }
-
-    private func checkThrowsClause(_ clause: ThrowsClauseSyntax?) {
-        guard let clause, let type = clause.type else { return }
-        guard isPublicDeclarationThrows(clause) else { return }
-        guard let leaf = hoistedLeafIdentifier(of: type) else { return }
-        guard leaf.hasPrefix("__") else { return }
-        let location = converter.location(for: type.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "hoisted error in public throws",
-                message: throwsHoistedErrorMessage
-            )
-        )
-    }
+private func hoistedErrorType(_ clause: ThrowsClauseSyntax) -> TypeSyntax? {
+    guard let type = clause.type, isPublicDeclarationThrows(clause) else { return nil }
+    guard let leaf = hoistedLeafIdentifier(of: type), leaf.hasPrefix("__") else { return nil }
+    return type
 }

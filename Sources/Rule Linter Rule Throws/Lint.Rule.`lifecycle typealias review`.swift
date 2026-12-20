@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,23 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ThrowsLifecycleTypealiasReviewVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
+            Lint.Syntax.collect(
+                TypeAliasDeclSyntax.self,
+                in: source.tree,
+                where: { node in
+                    node.name.text == "Error"
+                        && lifecycleIsLifecycleErrorMemberType(node.initializer.value)
+                }
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            .map { node in
+                Lint.Scope.record(
+                    at: node.name,
+                    in: source,
+                    severity: severity,
+                    identifier: "lifecycle typealias review",
+                    message: throwsLifecycleTypealiasReviewMessage
+                )
+            }
         }
     )
 }
@@ -56,39 +67,4 @@ private func lifecycleIsLifecycleErrorMemberType(_ type: TypeSyntax) -> Swift::B
         return false
     }
     return parent.name.text == "Lifecycle"
-}
-
-internal final class ThrowsLifecycleTypealiasReviewVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard node.name.text == "Error" else { return .visitChildren }
-        let initialized = node.initializer.value
-        guard lifecycleIsLifecycleErrorMemberType(initialized) else { return .visitChildren }
-        let location = converter.location(for: node.name.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "lifecycle typealias review",
-                message: throwsLifecycleTypealiasReviewMessage
-            )
-        )
-        return .visitChildren
-    }
 }

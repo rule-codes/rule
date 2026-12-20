@@ -231,9 +231,7 @@ extension Lint.Rule {
                 + "`\(Lint.SwiftUI.Hover.modifiers.sorted().joined(separator: "`, `"))`. Fix: move "
                 + "the state into the feature's `State` and read it through `store`; replace a stored closure with "
                 + "`store.send(.case)`; anything persisted lives in SQLite."
-            let visitor = Lint.SwiftUI.Visitor(index: Lint.Scope.Index.of(source))
-            visitor.walk(source.tree)
-            return visitor.hits
+            return Lint.SwiftUI.Visitor.hits(in: source.tree, index: Lint.Scope.Index.of(source))
                 .filter { $0.kind == .viewState && !Lint.SwiftUI.Hover.allows($0.node) }
                 .map { hit in
                     Lint.Scope.record(

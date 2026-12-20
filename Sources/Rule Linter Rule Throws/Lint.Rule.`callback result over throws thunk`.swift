@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,19 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ThrowsResultCallbackVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            Lint.Syntax.collect(FunctionTypeSyntax.self, in: source.tree)
+                .flatMap { node in
+                    node.parameters.compactMap { resultCallbackTokenPosition(in: $0.type) }
+                }
+                .map { position in
+                    Lint.Scope.record(
+                        at: position,
+                        in: source,
+                        severity: severity,
+                        identifier: "callback result over throws thunk",
+                        message: throwsResultCallbackMessage
+                    )
+                }
         }
     )
 }
@@ -77,40 +84,4 @@ private func resultCallbackTokenPosition(in type: TypeSyntax) -> AbsolutePositio
         return resultCallbackTokenPosition(in: dictionary.value)
     }
     return nil
-}
-
-internal final class ThrowsResultCallbackVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionTypeSyntax) -> SyntaxVisitorContinueKind {
-        for parameter in node.parameters {
-            if let position = resultCallbackTokenPosition(in: parameter.type) {
-                let location = converter.location(for: position)
-                matches.append(
-                    Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.name.id,
-                            filePath: source.name.path,
-                            line: Text.Line.Number(UInt(location.line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                        ),
-                        severity: severity,
-                        identifier: "callback result over throws thunk",
-                        message: throwsResultCallbackMessage
-                    )
-                )
-            }
-        }
-        return .visitChildren
-    }
 }

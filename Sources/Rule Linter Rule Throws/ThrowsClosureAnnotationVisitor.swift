@@ -45,13 +45,11 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ThrowsClosureAnnotationVisitor(
+            ThrowsClosureAnnotationVisitor(
                 source: source.file,
                 severity: severity,
                 converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            ).matches(in: source.tree)
         }
     )
 }
@@ -103,9 +101,7 @@ internal func throwsClosureCatchIsCatchAll(_ clause: CatchClauseSyntax) -> Swift
 }
 
 internal func throwsClosureCatchIsNonPropagating(_ clause: CatchClauseSyntax) -> Swift::Bool {
-    let finder = ThrowsClosureCatchPropagationFinder(viewMode: .sourceAccurate)
-    finder.walk(clause.body)
-    return !finder.foundPropagation
+    !throwsClosureCatchPropagates(clause.body)
 }
 
 private let throwsClosureTypedStandardCallees: Swift.Set<Swift::String> = [
@@ -125,118 +121,67 @@ internal func throwsClosureCalleeTakesTypedThrows(_ node: ClosureExprSyntax) -> 
         return false
     }
     if throwsClosureTypedStandardCallees.contains(callee) { return true }
-    let collector = ThrowsClosureTypedCalleeCollector(name: callee)
-    collector.walk(Syntax(node).root)
-    return collector.found
-}
-
-private final class ThrowsClosureTypedCalleeCollector: SyntaxVisitor {
-    let name: Swift::String
-    var found = false
-
-    init(name: Swift::String) {
-        self.name = name
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard node.name.text == name else { return .visitChildren }
-        for parameter in node.signature.parameterClause.parameters {
-            let finder = ThrowsClosureTypedFunctionTypeFinder(viewMode: .sourceAccurate)
-            finder.walk(parameter.type)
-            if finder.found { found = true }
+    return Lint.Syntax.contains(
+        FunctionDeclSyntax.self,
+        in: Syntax(node).root,
+        where: { function in
+            function.name.text == callee
+                && function.signature.parameterClause.parameters.contains { parameter in
+                    Lint.Syntax.contains(
+                        FunctionTypeSyntax.self,
+                        in: parameter.type,
+                        where: { $0.effectSpecifiers?.throwsClause?.type != nil }
+                    )
+                }
         }
-        return .visitChildren
-    }
+    )
 }
 
-private final class ThrowsClosureTypedFunctionTypeFinder: SyntaxVisitor {
-    var found = false
-
-    override func visit(_ node: FunctionTypeSyntax) -> SyntaxVisitorContinueKind {
-        if node.effectSpecifiers?.throwsClause?.type != nil { found = true }
-        return .visitChildren
+internal func throwsClosureIsInTypedThrowsContext(_ node: ClosureExprSyntax) -> Swift::Bool {
+    var current = node.parent
+    while let candidate = current {
+        if let function = candidate.as(FunctionDeclSyntax.self),
+            throwsIsTypedThrows(function.signature.effectSpecifiers?.throwsClause)
+        {
+            return true
+        }
+        if let initializer = candidate.as(InitializerDeclSyntax.self),
+            throwsIsTypedThrows(initializer.signature.effectSpecifiers?.throwsClause)
+        {
+            return true
+        }
+        if let accessor = candidate.as(AccessorDeclSyntax.self),
+            throwsIsTypedThrows(accessor.effectSpecifiers?.throwsClause)
+        {
+            return true
+        }
+        if let closure = candidate.as(ClosureExprSyntax.self),
+            throwsIsTypedThrows(closure.signature?.effectSpecifiers?.throwsClause)
+        {
+            return true
+        }
+        current = candidate.parent
     }
+    return false
 }
 
-internal final class ThrowsClosureAnnotationVisitor: SyntaxVisitor {
+internal struct ThrowsClosureAnnotationVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-    var typedThrowsDepth: Swift::Int = 0
+}
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+extension ThrowsClosureAnnotationVisitor {
+
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        Lint.Syntax.collect(ClosureExprSyntax.self, in: tree).compactMap(check)
     }
 
-    private func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "closure typed throws annotation",
-                message: throwsClosureAnnotationMessage
-            )
-        )
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if throwsIsTypedThrows(node.signature.effectSpecifiers?.throwsClause) {
-            typedThrowsDepth += 1
-        }
-        return .visitChildren
-    }
-    override func visitPost(_ node: FunctionDeclSyntax) {
-        if throwsIsTypedThrows(node.signature.effectSpecifiers?.throwsClause) {
-            typedThrowsDepth -= 1
-        }
-    }
-
-    override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        if throwsIsTypedThrows(node.signature.effectSpecifiers?.throwsClause) {
-            typedThrowsDepth += 1
-        }
-        return .visitChildren
-    }
-    override func visitPost(_ node: InitializerDeclSyntax) {
-        if throwsIsTypedThrows(node.signature.effectSpecifiers?.throwsClause) {
-            typedThrowsDepth -= 1
-        }
-    }
-
-    override func visit(_ node: AccessorDeclSyntax) -> SyntaxVisitorContinueKind {
-        if throwsIsTypedThrows(node.effectSpecifiers?.throwsClause) {
-            typedThrowsDepth += 1
-        }
-        return .visitChildren
-    }
-    override func visitPost(_ node: AccessorDeclSyntax) {
-        if throwsIsTypedThrows(node.effectSpecifiers?.throwsClause) {
-            typedThrowsDepth -= 1
-        }
-    }
-
-    override func visit(_ node: ClosureExprSyntax) -> SyntaxVisitorContinueKind {
-        let isTyped = throwsIsTypedThrows(node.signature?.effectSpecifiers?.throwsClause)
-        let wasInTypedContext = typedThrowsDepth > 0
-        if isTyped { typedThrowsDepth += 1 }
-        guard wasInTypedContext, !isTyped else { return .visitChildren }
-        if throwsClosureIsInsideExpectThrows(node) {
-            return .visitChildren
-        }
-        if !throwsClosureCalleeTakesTypedThrows(node) {
-            return .visitChildren
-        }
+    private func check(_ node: ClosureExprSyntax) -> Diagnostic.Record? {
+        guard !throwsIsTypedThrows(node.signature?.effectSpecifiers?.throwsClause) else { return nil }
+        guard throwsClosureIsInTypedThrowsContext(node) else { return nil }
+        guard !throwsClosureIsInsideExpectThrows(node) else { return nil }
+        guard throwsClosureCalleeTakesTypedThrows(node) else { return nil }
         let hasTry = node.statements.contains { statement in
             Lint.Syntax.contains(
                 TryExprSyntax.self,
@@ -248,19 +193,24 @@ internal final class ThrowsClosureAnnotationVisitor: SyntaxVisitor {
                 }
             )
         }
-        guard hasTry else { return .visitChildren }
+        guard hasTry else { return nil }
         let position: AbsolutePosition =
             if let signature = node.signature {
                 signature.positionAfterSkippingLeadingTrivia
             } else {
                 node.leftBrace.positionAfterSkippingLeadingTrivia
             }
-        emit(at: position)
-        return .visitChildren
-    }
-    override func visitPost(_ node: ClosureExprSyntax) {
-        if throwsIsTypedThrows(node.signature?.effectSpecifiers?.throwsClause) {
-            typedThrowsDepth -= 1
-        }
+        let location = converter.location(for: position)
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "closure typed throws annotation",
+            message: throwsClosureAnnotationMessage
+        )
     }
 }

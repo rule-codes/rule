@@ -27,13 +27,13 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ThrowsDoCatchTypedThrowVisitor(
-                source: source.file,
+            source.records(
+                for: DoStmtSyntax.self,
+                where: throwsDoCatchTypedThrowErases,
                 severity: severity,
-                converter: source.converter
+                identifier: "do throws for typed catch with throw",
+                message: throwsDoCatchTypedThrowMessage
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -44,51 +44,14 @@ internal let throwsDoCatchTypedThrowMessage: Swift::String =
     + "catch { … }` erases the concrete error type. Use "
     + "`do throws(E) { throw … } catch { … }`."
 
-internal final class ThrowsDoCatchTypedThrowVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: DoStmtSyntax) -> SyntaxVisitorContinueKind {
-        if node.throwsClause != nil { return .visitChildren }
-        guard !node.catchClauses.isEmpty else { return .visitChildren }
-        guard
-            Lint.Syntax.contains(
-                ThrowStmtSyntax.self,
-                in: node.body,
-                skipping: { $0.is(DoStmtSyntax.self) || $0.is(ClosureExprSyntax.self) }
-            )
-        else { return .visitChildren }
-        guard
-            !Lint.Syntax.contains(
-                TryExprSyntax.self,
-                in: node.body,
-                skipping: { $0.is(DoStmtSyntax.self) || $0.is(ClosureExprSyntax.self) },
-                where: { $0.questionOrExclamationMark == nil }
-            )
-        else { return .visitChildren }
-        let location = converter.location(for: node.doKeyword.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "do throws for typed catch with throw",
-                message: throwsDoCatchTypedThrowMessage
-            )
+internal func throwsDoCatchTypedThrowErases(_ node: DoStmtSyntax) -> Swift::Bool {
+    guard node.throwsClause == nil, !node.catchClauses.isEmpty else { return false }
+    let nested: (Syntax) -> Swift::Bool = { $0.is(DoStmtSyntax.self) || $0.is(ClosureExprSyntax.self) }
+    return Lint.Syntax.contains(ThrowStmtSyntax.self, in: node.body, skipping: nested)
+        && !Lint.Syntax.contains(
+            TryExprSyntax.self,
+            in: node.body,
+            skipping: nested,
+            where: { $0.questionOrExclamationMark == nil }
         )
-        return .visitChildren
-    }
 }

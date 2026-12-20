@@ -4,7 +4,7 @@ public import SwiftSyntax
 
 extension Lint.SwiftUI {
 
-    public final class Visitor: SyntaxVisitor {
+    public struct Visitor {
 
         public static let sequences: Swift::Set<Swift::String> = [
             "filter", "sorted", "sort", "reduce", "map", "compactMap", "flatMap", "min", "max",
@@ -32,21 +32,81 @@ extension Lint.SwiftUI {
         ]
 
         let index: Lint.Scope.Index
-        var frames: [Swift::Bool] = []
-        var representable: [Swift::Bool] = []
-        public var hits: [Hit] = []
+        private(set) var hits: [Hit] = []
+        private var frames: [SyntaxIdentifier: (view: Swift::Bool, representable: Swift::Bool)] = [:]
 
-        public init(index: Lint.Scope.Index) {
+        init(index: Lint.Scope.Index) {
             self.index = index
-            super.init(viewMode: .sourceAccurate)
         }
 
-        var inScope: Swift::Bool {
-            (frames.last ?? false) && !representable.contains(true)
+        public static func hits(in tree: some SyntaxProtocol, index: Lint.Scope.Index) -> [Hit] {
+            var visitor = Visitor(index: index)
+            for node in Lint.Syntax.collect(Syntax.self, in: tree) {
+                visitor.visit(node)
+            }
+            return visitor.hits
         }
 
-        func hit(_ node: some SyntaxProtocol, _ kind: Kind, _ detail: Swift::String) {
-            guard inScope else { return }
+        mutating func visit(_ node: Syntax) {
+            if let call = node.as(FunctionCallExprSyntax.self) {
+                guard inScope(node) else { return }
+                visit(call)
+            } else if let path = node.as(KeyPathExprSyntax.self) {
+                guard path.components.last?.trimmedDescription == ".defaultDatabase", inScope(node) else { return }
+                hit(path, .viewState, "`\\.defaultDatabase`")
+            } else if let member = node.as(MemberAccessExprSyntax.self) {
+                guard inScope(node) else { return }
+                visit(member)
+            } else if let reference = node.as(DeclReferenceExprSyntax.self) {
+                let name = reference.baseName.text
+                guard Self.services.contains(name), inScope(node) else { return }
+                hit(reference, .viewLogic, "`\(name)`")
+            } else if let type = node.as(IdentifierTypeSyntax.self) {
+                let name = type.name.text
+                guard Self.services.contains(name), inScope(node) else { return }
+                hit(type, .viewLogic, "`\(name)`")
+            } else if let variable = node.as(VariableDeclSyntax.self) {
+                guard variable.parent?.is(MemberBlockItemSyntax.self) == true, inScope(node) else { return }
+                visit(variable)
+            }
+        }
+
+        mutating func inScope(_ node: Syntax) -> Swift::Bool {
+            var innermost: Swift::Bool?
+            var current = node.parent
+            while let candidate = current {
+                if let frame = frame(of: candidate) {
+                    if frame.representable { return false }
+                    if innermost == nil { innermost = frame.view }
+                }
+                current = candidate.parent
+            }
+            return innermost ?? false
+        }
+
+        private mutating func frame(of node: Syntax) -> (view: Swift::Bool, representable: Swift::Bool)? {
+            if let known = frames[node.id] { return known }
+            let frame: (view: Swift::Bool, representable: Swift::Bool)
+            if node.is(ProtocolDeclSyntax.self) {
+                frame = (false, false)
+            } else if let declaration = node.as(StructDeclSyntax.self) {
+                frame = enter(declaration, inheritance: declaration.inheritanceClause, extending: false)
+            } else if let declaration = node.as(ClassDeclSyntax.self) {
+                frame = enter(declaration, inheritance: declaration.inheritanceClause, extending: false)
+            } else if let declaration = node.as(EnumDeclSyntax.self) {
+                frame = enter(declaration, inheritance: declaration.inheritanceClause, extending: false)
+            } else if let declaration = node.as(ActorDeclSyntax.self) {
+                frame = enter(declaration, inheritance: declaration.inheritanceClause, extending: false)
+            } else if let declaration = node.as(ExtensionDeclSyntax.self) {
+                frame = enter(declaration, inheritance: declaration.inheritanceClause, extending: true)
+            } else {
+                return nil
+            }
+            frames[node.id] = frame
+            return frame
+        }
+
+        mutating func hit(_ node: some SyntaxProtocol, _ kind: Kind, _ detail: Swift::String) {
             hits.append(Hit(node: Syntax(node), kind: kind, detail: detail))
         }
 
@@ -54,7 +114,7 @@ extension Lint.SwiftUI {
             _ node: some DeclSyntaxProtocol,
             inheritance: InheritanceClauseSyntax?,
             extending: Swift::Bool
-        ) {
+        ) -> (view: Swift::Bool, representable: Swift::Bool) {
             let name = Lint.Scope.Declaration.qualified(type: Syntax(node)) ?? ""
             let isView =
                 Lint.Scope.Index.conforms(inheritance, to: Lint.Scope.Index.protocols.view)
@@ -62,66 +122,16 @@ extension Lint.SwiftUI {
             let isRepresentable =
                 Lint.Scope.Index.conforms(inheritance, to: Lint.Scope.Index.protocols.representable)
                 || (extending && Lint.Scope.Index.matches(name, in: index.representables))
-            frames.append(isView)
-            representable.append(isRepresentable)
+            return (isView, isRepresentable)
         }
 
-        func leave() {
-            frames.removeLast()
-            representable.removeLast()
-        }
-
-        override public func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-            enter(node, inheritance: node.inheritanceClause, extending: false)
-            return .visitChildren
-        }
-
-        override public func visitPost(_ node: StructDeclSyntax) { leave() }
-
-        override public func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-            enter(node, inheritance: node.inheritanceClause, extending: false)
-            return .visitChildren
-        }
-
-        override public func visitPost(_ node: ClassDeclSyntax) { leave() }
-
-        override public func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-            enter(node, inheritance: node.inheritanceClause, extending: false)
-            return .visitChildren
-        }
-
-        override public func visitPost(_ node: EnumDeclSyntax) { leave() }
-
-        override public func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-            enter(node, inheritance: node.inheritanceClause, extending: false)
-            return .visitChildren
-        }
-
-        override public func visitPost(_ node: ActorDeclSyntax) { leave() }
-
-        override public func visit(_ node: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
-            frames.append(false)
-            representable.append(false)
-            return .visitChildren
-        }
-
-        override public func visitPost(_ node: ProtocolDeclSyntax) { leave() }
-
-        override public func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-            enter(node, inheritance: node.inheritanceClause, extending: true)
-            return .visitChildren
-        }
-
-        override public func visitPost(_ node: ExtensionDeclSyntax) { leave() }
-
-        override public func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-            guard inScope else { return .visitChildren }
+        mutating func visit(_ node: FunctionCallExprSyntax) {
             if Lint.SwiftUI.Expression.isWithAnimation(node) {
                 withAnimation(node)
                 if !Lint.SwiftUI.Expression.animates(node) {
                     hit(node, .withAnimation, "`withAnimation` call")
                 }
-                return .visitChildren
+                return
             }
             let callee = node.calledExpression
             if let name = Lint.SwiftUI.Expression.name(of: callee) {
@@ -131,10 +141,9 @@ extension Lint.SwiftUI {
             } else if let member = callee.as(MemberAccessExprSyntax.self) {
                 method(node, member: member)
             }
-            return .visitChildren
         }
 
-        func call(_ node: FunctionCallExprSyntax, named name: Swift::String) {
+        mutating func call(_ node: FunctionCallExprSyntax, named name: Swift::String) {
             extra(node, named: name)
             let empty = node.arguments.isEmpty && node.trailingClosure == nil
             if name == "ForEach" { reread(node) }
@@ -156,7 +165,7 @@ extension Lint.SwiftUI {
             }
         }
 
-        func method(_ node: FunctionCallExprSyntax, member: MemberAccessExprSyntax) {
+        mutating func method(_ node: FunctionCallExprSyntax, member: MemberAccessExprSyntax) {
             extra(node, member: member)
             let name = member.declName.baseName.text
             let arguments = Swift::Array(node.arguments)
@@ -224,30 +233,22 @@ extension Lint.SwiftUI {
             }
         }
 
-        func reread(_ node: FunctionCallExprSyntax) {
+        mutating func reread(_ node: FunctionCallExprSyntax) {
             guard let data = node.arguments.first(where: { $0.label == nil })?.expression.trimmedDescription,
                 data.hasPrefix("store.") || data.hasPrefix("self.store."),
                 let content = node.trailingClosure ?? node.arguments.last?.expression.as(ClosureExprSyntax.self)
             else { return }
-            let reads = Reads(data)
-            reads.walk(content)
-            for read in reads.found { hit(read, .collectionReread, "`\(data)` read again inside `ForEach(\(data))`") }
+            let reads = Lint.Syntax.collect(
+                MemberAccessExprSyntax.self,
+                in: content,
+                skipping: { $0.parent?.as(MemberAccessExprSyntax.self).map { Self.isRead($0, of: data) } ?? false },
+                where: { Self.isRead($0, of: data) }
+            )
+            for read in reads { hit(read, .collectionReread, "`\(data)` read again inside `ForEach(\(data))`") }
         }
 
-        final class Reads: SyntaxVisitor {
-            let data: Swift::String
-            var found: [MemberAccessExprSyntax] = []
-            init(_ data: Swift::String) {
-                self.data = data
-                super.init(viewMode: .sourceAccurate)
-            }
-            override func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-                if node.trimmedDescription == data {
-                    found.append(node)
-                    return .skipChildren
-                }
-                return .visitChildren
-            }
+        static func isRead(_ node: MemberAccessExprSyntax, of data: Swift::String) -> Swift::Bool {
+            node.trimmedDescription == data
         }
 
         static func chain(of call: FunctionCallExprSyntax) -> Swift::Set<Swift::String> {
@@ -269,19 +270,11 @@ extension Lint.SwiftUI {
             return names
         }
 
-        override public func visit(_ node: KeyPathExprSyntax) -> SyntaxVisitorContinueKind {
-            if node.components.last?.trimmedDescription == ".defaultDatabase" {
-                hit(node, .viewState, "`\\.defaultDatabase`")
-            }
-            return .visitChildren
-        }
-
-        override public func visit(_ node: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
-            guard inScope else { return .visitChildren }
+        mutating func visit(_ node: MemberAccessExprSyntax) {
             if node.declName.baseName.text == "navigationBarDrawer" {
                 hit(node, .viewLogic, "`.navigationBarDrawer` search placement")
             }
-            guard let base = node.base else { return .visitChildren }
+            guard let base = node.base else { return }
             let name = node.declName.baseName.text
             if Lint.SwiftUI.Expression.isOutermostStoreBinding(node), name != "animation" {
                 hit(node, .unanimatedBinding, "`\(node.trimmedDescription)` without `.animation()`")
@@ -291,29 +284,9 @@ extension Lint.SwiftUI {
             } else if name == "now", base.trimmedDescription == "Date" {
                 hit(node, .viewLogic, "`Date.now`")
             }
-            return .visitChildren
         }
 
-        override public func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-            let name = node.baseName.text
-            if Self.services.contains(name) {
-                hit(node, .viewLogic, "`\(name)`")
-            }
-            return .visitChildren
-        }
-
-        override public func visit(_ node: IdentifierTypeSyntax) -> SyntaxVisitorContinueKind {
-            let name = node.name.text
-            if Self.services.contains(name) {
-                hit(node, .viewLogic, "`\(name)`")
-            }
-            return .visitChildren
-        }
-
-        override public func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
-            guard inScope, node.parent?.is(MemberBlockItemSyntax.self) == true else {
-                return .visitChildren
-            }
+        mutating func visit(_ node: VariableDeclSyntax) {
             for element in node.attributes {
                 guard let attribute = element.as(AttributeSyntax.self) else { continue }
                 let wrapper = Lint.Scope.Declaration.leaf(attribute.attributeName)
@@ -324,7 +297,7 @@ extension Lint.SwiftUI {
             let isStatic = node.modifiers.contains {
                 $0.name.tokenKind == .keyword(.static) || $0.name.tokenKind == .keyword(.class)
             }
-            guard !isStatic else { return .visitChildren }
+            guard !isStatic else { return }
             for binding in node.bindings {
                 let name = binding.pattern.trimmedDescription
                 if let annotation = binding.typeAnnotation {
@@ -345,7 +318,6 @@ extension Lint.SwiftUI {
                     hit(binding, .viewState, "`@Observable` class property `\(name)`")
                 }
             }
-            return .visitChildren
         }
 
         static func unwrapped(_ name: Swift::String) -> Swift::String {

@@ -5,11 +5,9 @@ internal func structureIsProtocolSentinelName(_ name: Swift::String) -> Swift::B
     return name == "Protocol" || name == "`Protocol`"
 }
 
-internal let structureSyntaxVisitorFamilyNames: Swift::Set<Swift::String> = [
-    "SyntaxVisitor",
-    "SyntaxAnyVisitor",
-    "SyntaxRewriter",
-]
+internal let structureSyntaxWalkerNames: Swift::Set<Swift::String> = Swift::Set(
+    ["Visitor", "AnyVisitor", "Rewriter"].map { "Syntax" + $0 }
+)
 
 internal func structureIsShorthandGetterAccessorBlock(_ node: Syntax) -> Swift::Bool {
     guard let block = node.as(AccessorBlockSyntax.self) else { return false }
@@ -79,7 +77,7 @@ internal func structureExtendsVisitorFamily(_ clause: InheritanceClauseSyntax?) 
             } else {
                 nil
             }
-        if let leaf, structureSyntaxVisitorFamilyNames.contains(leaf) {
+        if let leaf, structureSyntaxWalkerNames.contains(leaf) {
             return true
         }
     }

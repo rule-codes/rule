@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -60,13 +61,13 @@ extension Lint.Rule {
         observe: Lint.Rule.measured { source, severity in
             let path = source.file.name.path
             guard !(path.hasPrefix("Tests/") || path.contains("/Tests/")) else { return [] }
-            let visitor = ThrowsUntypedVisitor(
-                source: source.file,
+            return source.records(
+                for: ThrowsClauseSyntax.self,
+                where: ThrowsUntyped.isReported,
                 severity: severity,
-                converter: source.converter
+                identifier: "untyped throws",
+                message: throwsUntypedMessage
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         }
     )
 }
@@ -125,49 +126,16 @@ internal let throwsConformanceForcedAllowlist: [(protocolSuffix: Swift::String, 
     (protocolSuffix: "PreambleMacro", method: "expansion"),
 ]
 
-internal final class ThrowsUntypedVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+internal enum ThrowsUntyped {
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
+}
 
-    override func visit(_ node: ThrowsClauseSyntax) -> SyntaxVisitorContinueKind {
-        guard node.throwsSpecifier.tokenKind == .keyword(.throws) else {
-            return .visitChildren
-        }
-        if let type = node.type, !Self.isAnyError(type) {
-            return .visitChildren
-        }
-        if Self.isConformanceForcedUntypedThrows(node) {
-            return .visitChildren
-        }
-        if Self.isTestScoped(node) {
-            return .visitChildren
-        }
-        let location = converter.location(
-            for: node.throwsSpecifier.positionAfterSkippingLeadingTrivia
-        )
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "untyped throws",
-                message: throwsUntypedMessage
-            )
-        )
-        return .visitChildren
+extension ThrowsUntyped {
+
+    static func isReported(_ node: ThrowsClauseSyntax) -> Swift::Bool {
+        guard node.throwsSpecifier.tokenKind == .keyword(.throws) else { return false }
+        if let type = node.type, !isAnyError(type) { return false }
+        return !isConformanceForcedUntypedThrows(node) && !isTestScoped(node)
     }
 
     static func isAnyError(_ type: TypeSyntax) -> Swift::Bool {
@@ -333,5 +301,4 @@ internal final class ThrowsUntypedVisitor: SyntaxVisitor {
             Self.collectSuitePaths(from: Syntax(member.decl), prefix: path, into: &collected)
         }
     }
-
 }

@@ -50,8 +50,7 @@ extension Lint.Rule {
                 declared: Swift::Set(graph?.traits ?? []),
                 defaults: graph?.defaultTraits ?? []
             )
-            visitor.walk(source.tree)
-            return visitor.found.map { position, message in
+            return visitor.found(in: source.tree).map { position, message in
                 let location = source.converter.location(for: position)
                 return Diagnostic.Record(
                     location: Source.Location(
@@ -130,9 +129,7 @@ extension Lint.Rule {
             guard components.contains("Tests"), !components.contains("Fixtures"),
                 !components.contains(where: { $0.hasPrefix(".") })
             else { return [] }
-            let visitor = TestingUntimedTestVisitor()
-            visitor.walk(source.tree)
-            return visitor.untimed().map { position, message in
+            return TestingUntimedTestVisitor(in: source.tree).untimed().map { position, message in
                 let location = source.converter.location(for: position)
                 return Diagnostic.Record(
                     location: Source.Location(

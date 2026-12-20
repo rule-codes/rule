@@ -1,19 +1,36 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class TestingUncheckedTestVisitor: SyntaxVisitor {
+internal struct TestingUncheckedTestVisitor {
     let declared: Swift::Set<Swift::String>
     let defaults: Swift::Set<Swift::String>
-    var found: [(position: AbsolutePosition, message: Swift::String)] = []
+}
 
-    init(declared: Swift::Set<Swift::String>, defaults: Swift::Set<Swift::String>) {
-        self.declared = declared
-        self.defaults = defaults
-        super.init(viewMode: .sourceAccurate)
+extension TestingUncheckedTestVisitor {
+
+    func found(in tree: some SyntaxProtocol) -> [(position: AbsolutePosition, message: Swift::String)] {
+        var found: [(position: AbsolutePosition, message: Swift::String)] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let function = node.as(FunctionDeclSyntax.self) {
+                found += self.function(function)
+                return .skipChildren
+            }
+            guard
+                node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self)
+                    || node.is(ClassDeclSyntax.self) || node.is(ActorDeclSyntax.self),
+                let attributes = node.asProtocol((any WithAttributesSyntax).self)?.attributes,
+                let name = node.asProtocol((any NamedDeclSyntax).self)?.name
+            else { return .visitChildren }
+            if let finding = suite(attributes, name: name) { found.append(finding) }
+            return .visitChildren
+        }
+        return found
     }
 
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard Self.isTest(node) else { return .skipChildren }
+    private func function(_ node: FunctionDeclSyntax) -> [(position: AbsolutePosition, message: Swift::String)] {
+        guard Self.isTest(node) else { return [] }
+        var found: [(position: AbsolutePosition, message: Swift::String)] = []
         let name = Self.plain(node.name)
         if let conditions = unmet(Syntax(node)) {
             found.append(
@@ -38,38 +55,22 @@ internal final class TestingUncheckedTestVisitor: SyntaxVisitor {
                 )
             )
         }
-        return .skipChildren
+        return found
     }
 
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        suite(node.attributes, name: node.name)
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        suite(node.attributes, name: node.name)
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        suite(node.attributes, name: node.name)
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        suite(node.attributes, name: node.name)
-    }
-
-    private func suite(_ attributes: AttributeListSyntax, name: TokenSyntax) -> SyntaxVisitorContinueKind {
+    private func suite(
+        _ attributes: AttributeListSyntax,
+        name: TokenSyntax
+    ) -> (position: AbsolutePosition, message: Swift::String)? {
         guard let attribute = Self.attribute(attributes, named: "Suite"), Self.disables(attribute), !Self.names(attribute),
             !suitesNameIssue(Syntax(attribute))
-        else { return .visitChildren }
-        found.append(
-            (
-                name.positionAfterSkippingLeadingTrivia,
-                "[unchecked test]: the suite `\(Self.plain(name))` is disabled without the issue that ends it, and none of "
-                    + "its tests runs. Name the issue with `.bug(\"https://github.com/<owner>/<name>/issues/<number>\")` "
-                    + "beside the condition that disables it, or remove the suite."
-            )
+        else { return nil }
+        return (
+            name.positionAfterSkippingLeadingTrivia,
+            "[unchecked test]: the suite `\(Self.plain(name))` is disabled without the issue that ends it, and none of "
+                + "its tests runs. Name the issue with `.bug(\"https://github.com/<owner>/<name>/issues/<number>\")` "
+                + "beside the condition that disables it, or remove the suite."
         )
-        return .visitChildren
     }
 
     private func unmet(_ node: Syntax) -> Swift::String? {

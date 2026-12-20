@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -35,13 +36,11 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ThrowsPhantomGenericErrorVisitor(
+            ThrowsPhantomGenericErrorVisitor(
                 source: source.file,
                 severity: severity,
                 converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            ).matches(in: source.tree)
         }
     )
 }
@@ -134,88 +133,104 @@ private func throwsPhantomUsesParameterSubstantively(
     _ members: MemberBlockItemListSyntax,
     parameter: Swift::String
 ) -> Swift::Bool {
-    let finder = ThrowsPhantomParameterUseFinder(parameter: parameter)
-    for member in members { finder.walk(member) }
-    return finder.found
+    members.contains { member in
+        Lint.Syntax.contains(
+            IdentifierTypeSyntax.self,
+            in: member,
+            skipping: { $0.is(GenericArgumentClauseSyntax.self) },
+            where: { $0.name.text == parameter }
+        )
+    }
 }
 
-internal final class ThrowsPhantomGenericErrorVisitor: SyntaxVisitor {
+internal struct ThrowsPhantomGenericErrorVisitor {
     let source: Source.File
     let severity: Diagnostic.Severity
     let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
+}
 
-    private var reported: Set<Swift::String> = []
-    private var fileGenerics: [Swift::String: [Swift::String]] = [:]
-    private var collected = false
+extension ThrowsPhantomGenericErrorVisitor {
 
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+    private struct Site {
+        let position: AbsolutePosition
+        let owner: Swift::String
+        let message: Swift::String
     }
 
-    override func visit(_ node: SourceFileSyntax) -> SyntaxVisitorContinueKind {
-        if !collected {
-            let collector = ThrowsPhantomGenericDeclCollector()
-            collector.walk(node)
-            fileGenerics = collector.generics
-            collected = true
+    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+        let fileGenerics: [Swift::String: [Swift::String]] =
+            if tree.is(SourceFileSyntax.self) { throwsPhantomFileGenerics(in: tree) } else { [:] }
+        var reported: Set<Swift::String> = []
+        var matches: [Diagnostic.Record] = []
+        for node in Lint.Syntax.collect(Syntax.self, in: tree) {
+            guard let site = site(at: node, fileGenerics: fileGenerics),
+                reported.insert(throwsPhantomDedupKey(site.owner)).inserted
+            else { continue }
+            matches.append(record(site))
         }
-        return .visitChildren
+        return matches
     }
 
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard throwsPhantomGenericErrorNames.contains(node.name.text) else { return .visitChildren }
+    private func site(
+        at node: Syntax,
+        fileGenerics: [Swift::String: [Swift::String]]
+    ) -> Site? {
+        if let declaration = node.as(EnumDeclSyntax.self) {
+            return declarationSite(declaration, fileGenerics: fileGenerics)
+        }
+        if let alias = node.as(TypeAliasDeclSyntax.self) {
+            guard alias.name.text == "Failure" else { return nil }
+            return checkUseSite(alias.initializer.value, fileGenerics: fileGenerics)
+        }
+        if let clause = node.as(ThrowsClauseSyntax.self), let type = clause.type {
+            return checkUseSite(type, fileGenerics: fileGenerics)
+        }
+        return nil
+    }
+
+    private func declarationSite(
+        _ node: EnumDeclSyntax,
+        fileGenerics: [Swift::String: [Swift::String]]
+    ) -> Site? {
+        guard throwsPhantomGenericErrorNames.contains(node.name.text) else { return nil }
         guard throwsPhantomGenericParameterNames(node.genericParameterClause).isEmpty else {
-            return .visitChildren
+            return nil
         }
-        guard hasCases(node.memberBlock.members) else { return .visitChildren }
+        guard hasCases(node.memberBlock.members) else { return nil }
 
-        let (owner, parameters) = enclosingGenericScope(Syntax(node))
-        guard let owner, !parameters.isEmpty else { return .visitChildren }
+        let (owner, parameters) = enclosingGenericScope(Syntax(node), fileGenerics: fileGenerics)
+        guard let owner, !parameters.isEmpty else { return nil }
         for parameter in parameters
         where throwsPhantomUsesParameterSubstantively(
             node.memberBlock.members,
             parameter: parameter
         ) {
-            return .visitChildren
+            return nil
         }
-        report(
-            at: node.name.positionAfterSkippingLeadingTrivia,
+        return Site(
+            position: node.name.positionAfterSkippingLeadingTrivia,
             owner: owner,
             message: throwsPhantomGenericErrorMessage
         )
-        return .visitChildren
     }
 
-    override func visit(_ node: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
-        guard node.name.text == "Failure" else { return .visitChildren }
-        checkUseSite(node.initializer.value)
-        return .visitChildren
-    }
-
-    override func visit(_ node: ThrowsClauseSyntax) -> SyntaxVisitorContinueKind {
-        if let type = node.type { checkUseSite(type) }
-        return .visitChildren
-    }
-
-    private func checkUseSite(_ type: TypeSyntax) {
+    private func checkUseSite(
+        _ type: TypeSyntax,
+        fileGenerics: [Swift::String: [Swift::String]]
+    ) -> Site? {
         guard let leaf = throwsPhantomLeafName(of: type),
             throwsPhantomGenericErrorNames.contains(leaf)
-        else { return }
+        else { return nil }
         let arguments = throwsPhantomBaseGenericArguments(type)
-        guard !arguments.isEmpty else { return }
-        let inScope = inScopeParameters(Syntax(type))
+        guard !arguments.isEmpty else { return nil }
+        let inScope = inScopeParameters(Syntax(type), fileGenerics: fileGenerics)
         guard throwsPhantomArgumentsAreInScopeParameters(arguments, inScope: inScope) else {
-            return
+            return nil
         }
-        guard let member = type.as(MemberTypeSyntax.self) else { return }
-        let owner = member.baseType.trimmedDescription
-        report(
-            at: type.positionAfterSkippingLeadingTrivia,
-            owner: owner,
+        guard let member = type.as(MemberTypeSyntax.self) else { return nil }
+        return Site(
+            position: type.positionAfterSkippingLeadingTrivia,
+            owner: member.baseType.trimmedDescription,
             message: throwsPhantomGenericErrorUseSiteMessage
         )
     }
@@ -225,7 +240,10 @@ internal final class ThrowsPhantomGenericErrorVisitor: SyntaxVisitor {
         return false
     }
 
-    private func enclosingGenericScope(_ node: Syntax) -> (Swift::String?, [Swift::String]) {
+    private func enclosingGenericScope(
+        _ node: Syntax,
+        fileGenerics: [Swift::String: [Swift::String]]
+    ) -> (Swift::String?, [Swift::String]) {
         var current = node.parent
         while let parent = current {
             if let decl = parent.as(StructDeclSyntax.self) {
@@ -256,7 +274,10 @@ internal final class ThrowsPhantomGenericErrorVisitor: SyntaxVisitor {
         return (nil, [])
     }
 
-    private func inScopeParameters(_ node: Syntax) -> Set<Swift::String> {
+    private func inScopeParameters(
+        _ node: Syntax,
+        fileGenerics: [Swift::String: [Swift::String]]
+    ) -> Set<Swift::String> {
         var names: Set<Swift::String> = []
         var current = node.parent
         while let parent = current {
@@ -285,25 +306,18 @@ internal final class ThrowsPhantomGenericErrorVisitor: SyntaxVisitor {
         return names
     }
 
-    private func report(
-        at position: AbsolutePosition,
-        owner: Swift::String,
-        message: Swift::String
-    ) {
-        guard reported.insert(throwsPhantomDedupKey(owner)).inserted else { return }
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "phantom generic error in typed throws",
-                message: message
-            )
+    private func record(_ site: Site) -> Diagnostic.Record {
+        let location = converter.location(for: site.position)
+        return Diagnostic.Record(
+            location: Source.Location(
+                fileID: source.name.id,
+                filePath: source.name.path,
+                line: Text.Line.Number(UInt(location.line)),
+                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
+            ),
+            severity: severity,
+            identifier: "phantom generic error in typed throws",
+            message: site.message
         )
     }
 }

@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
@@ -49,9 +50,7 @@ extension Lint.Rule {
             let hasExactlyOneSpaceBeforeTests =
                 basename.hasSuffix(" Tests") && !basename.hasSuffix("  Tests")
             guard !hasExactlyOneSpaceBeforeTests else { return [] }
-            let finder = TestingFileSuffixDeclarationFinder(viewMode: .sourceAccurate)
-            finder.walk(source.tree)
-            guard let position = finder.first else { return [] }
+            guard let position = testingFileSuffixFirstDeclaration(in: source.tree) else { return [] }
             let location = source.converter.location(for: position)
             return [
                 Diagnostic.Record(
@@ -90,47 +89,33 @@ internal func testingFileSuffixRename(basename: Swift::String) -> Swift::String 
     return "\(subject) Tests"
 }
 
-internal final class TestingFileSuffixDeclarationFinder: SyntaxVisitor {
+internal func testingFileSuffixFirstDeclaration(in tree: some SyntaxProtocol) -> AbsolutePosition? {
     var first: AbsolutePosition?
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(attributes: node.attributes, name: "Suite", of: Syntax(node))
-        return first == nil ? .visitChildren : .skipChildren
-    }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(attributes: node.attributes, name: "Suite", of: Syntax(node))
-        return first == nil ? .visitChildren : .skipChildren
-    }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(attributes: node.attributes, name: "Suite", of: Syntax(node))
-        return first == nil ? .visitChildren : .skipChildren
-    }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(attributes: node.attributes, name: "Suite", of: Syntax(node))
-        return first == nil ? .visitChildren : .skipChildren
-    }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(attributes: node.attributes, name: "Test", of: Syntax(node))
-        return .skipChildren
-    }
-
-    private func record(
-        attributes: AttributeListSyntax,
-        name: Swift::String,
-        of node: Syntax
-    ) {
-        guard first == nil else { return }
-        for attribute in attributes {
-            guard case .attribute(let a) = attribute else { continue }
-            let attributeName = a.attributeName.trimmedDescription
-            if attributeName == name || attributeName.hasSuffix(".\(name)") {
-                first = node.positionAfterSkippingLeadingTrivia
-                return
-            }
+    Lint.Syntax.walk(in: tree) { node in
+        if first != nil { return .skipChildren }
+        let isFunction = node.is(FunctionDeclSyntax.self)
+        let isType =
+            node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self)
+            || node.is(ClassDeclSyntax.self) || node.is(ActorDeclSyntax.self)
+        guard isFunction || isType,
+            let attributes = node.asProtocol((any WithAttributesSyntax).self)?.attributes
+        else { return .visitChildren }
+        if testingFileSuffixHasAttribute(attributes, named: isFunction ? "Test" : "Suite") {
+            first = node.positionAfterSkippingLeadingTrivia
+            return .skipChildren
         }
+        return isFunction ? .skipChildren : .visitChildren
+    }
+    return first
+}
+
+private func testingFileSuffixHasAttribute(
+    _ attributes: AttributeListSyntax,
+    named name: Swift::String
+) -> Swift::Bool {
+    attributes.contains { attribute in
+        guard case .attribute(let a) = attribute else { return false }
+        let attributeName = a.attributeName.trimmedDescription
+        return attributeName == name || attributeName.hasSuffix(".\(name)")
     }
 }

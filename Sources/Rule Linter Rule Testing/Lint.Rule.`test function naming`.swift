@@ -1,4 +1,5 @@
 public import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -26,13 +27,20 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = TestingFunctionNamingVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
+            Lint.Syntax.collect(
+                FunctionDeclSyntax.self,
+                in: source.tree,
+                where: { functionNamingHasTestAttribute($0.attributes) && testingFunctionNamingReported($0) }
             )
-            visitor.walk(source.tree)
-            return visitor.matches
+            .map { node in
+                Lint.Scope.record(
+                    at: node.name,
+                    in: source,
+                    severity: severity,
+                    identifier: "test function naming",
+                    message: testingFunctionNamingMessage
+                )
+            }
         },
         repair: { source in
             let rewriter = TestingFunctionNamingRewriter(taken: testingFunctionNames(in: source.tree))
@@ -74,16 +82,11 @@ internal func testingFunctionSentence(_ name: Swift::String) -> Swift::String? {
 }
 
 internal func testingFunctionNames(in tree: SourceFileSyntax) -> Swift::Set<Swift::String> {
-    final class Collector: SyntaxVisitor {
-        var names: Swift::Set<Swift::String> = []
-        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-            names.insert(Lint.Syntax.Identifier.unescaped(node.name.text))
-            return .visitChildren
+    Swift::Set(
+        Lint.Syntax.collect(FunctionDeclSyntax.self, in: tree).map {
+            Lint.Syntax.Identifier.unescaped($0.name.text)
         }
-    }
-    let collector = Collector(viewMode: .sourceAccurate)
-    collector.walk(tree)
-    return collector.names
+    )
 }
 
 internal final class TestingFunctionNamingRewriter: SyntaxRewriter {

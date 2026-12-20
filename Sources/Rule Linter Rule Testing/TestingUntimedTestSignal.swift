@@ -1,14 +1,30 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class TestingUntimedTestSignal: SyntaxVisitor {
+internal struct TestingUntimedTestSignal {
     let helpers: Swift::Set<Swift::String>
-    var found: Swift::String?
-    var called: [Swift::String] = []
+    private(set) var found: Swift::String?
+    private(set) var called: [Swift::String] = []
 
-    init(helpers: Swift::Set<Swift::String>) {
+    init(helpers: Swift::Set<Swift::String>, in body: some SyntaxProtocol) {
         self.helpers = helpers
-        super.init(viewMode: .sourceAccurate)
+        Lint.Syntax.walk(in: body) { node in
+            if let call = node.as(FunctionCallExprSyntax.self) {
+                visit(call)
+            } else if let loop = node.as(ForStmtSyntax.self) {
+                if loop.awaitKeyword != nil { note("iterates an asynchronous sequence with `for await`") }
+            } else if let token = node.as(TokenSyntax.self) {
+                if case .identifier(let text) = token.tokenKind, Self.isPrimitive(text) {
+                    note("waits on `\(text)`")
+                }
+            }
+            return .visitChildren
+        }
     }
+}
+
+extension TestingUntimedTestSignal {
 
     static let roots: Swift::Set<Swift::String> = [
         "Socket", "IO", "Process", "FileHandle", "FileManager", "Pipe", "URLSession",
@@ -55,11 +71,11 @@ internal final class TestingUntimedTestSignal: SyntaxVisitor {
         return nil
     }
 
-    private func note(_ text: Swift::String) {
+    private mutating func note(_ text: Swift::String) {
         if found == nil { found = text }
     }
 
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+    private mutating func visit(_ node: FunctionCallExprSyntax) {
         let callee = node.calledExpression
         if let names = Self.chain(callee), let root = names.first {
             if names.count == 1 {
@@ -81,19 +97,6 @@ internal final class TestingUntimedTestSignal: SyntaxVisitor {
                 note("awaits `.\(name)(…)`")
             }
         }
-        return .visitChildren
-    }
-
-    override func visit(_ node: ForStmtSyntax) -> SyntaxVisitorContinueKind {
-        if node.awaitKeyword != nil { note("iterates an asynchronous sequence with `for await`") }
-        return .visitChildren
-    }
-
-    override func visit(_ token: TokenSyntax) -> SyntaxVisitorContinueKind {
-        if case .identifier(let text) = token.tokenKind, Self.isPrimitive(text) {
-            note("waits on `\(text)`")
-        }
-        return .visitChildren
     }
 
     static func isAwaited(_ node: FunctionCallExprSyntax) -> Swift::Bool {

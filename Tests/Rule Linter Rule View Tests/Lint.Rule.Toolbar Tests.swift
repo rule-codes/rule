@@ -80,9 +80,8 @@ extension `Toolbar Tests`.Unit {
         ]
         for declaration in declarations {
             let source = Lint.Source.parsed(from: declaration, file: "Sources/Almanac SwiftUI/Style.swift")
-            let visitor = Lint.SwiftUI.Visitor(index: Lint.Scope.Index.of(source))
-            visitor.walk(source.tree)
-            #expect(visitor.hits.contains { $0.kind == .viewState }, "\(declaration)")
+            let hits = Lint.SwiftUI.Visitor.hits(in: source.tree, index: Lint.Scope.Index.of(source))
+            #expect(hits.contains { $0.kind == .viewState }, "\(declaration)")
         }
     }
 }

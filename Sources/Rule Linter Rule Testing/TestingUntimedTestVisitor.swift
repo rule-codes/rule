@@ -1,14 +1,34 @@
+internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
-internal final class TestingUntimedTestVisitor: SyntaxVisitor {
-    private var context: [[Swift::String]] = [[]]
+internal struct TestingUntimedTestVisitor {
     private var tests: [(node: FunctionDeclSyntax, context: [Swift::String])] = []
     private var limited: Swift::Set<[Swift::String]> = []
     private var functions: [Swift::String: [FunctionDeclSyntax]] = [:]
 
-    init() {
-        super.init(viewMode: .sourceAccurate)
+    init(in tree: some SyntaxProtocol) {
+        Lint.Syntax.walk(in: tree) { node in
+            if let function = node.as(FunctionDeclSyntax.self) {
+                if TestingUncheckedTestVisitor.attribute(function.attributes, named: "Test") != nil {
+                    tests.append((function, Self.context(of: Syntax(function))))
+                } else {
+                    functions[TestingUncheckedTestVisitor.plain(function.name), default: []].append(function)
+                }
+                return .skipChildren
+            }
+            if let type = Self.type(node),
+                let suite = TestingUncheckedTestVisitor.attribute(type.attributes, named: "Suite"),
+                Self.limits(suite)
+            {
+                limited.insert(Self.context(of: node, including: true))
+            }
+            return .visitChildren
+        }
     }
+}
+
+extension TestingUntimedTestVisitor {
 
     func untimed() -> [(position: AbsolutePosition, message: Swift::String)] {
         tests.compactMap { node, context in
@@ -36,8 +56,7 @@ internal final class TestingUntimedTestVisitor: SyntaxVisitor {
         while !queue.isEmpty {
             let function = queue.removeFirst()
             guard let body = function.body else { continue }
-            let scan = TestingUntimedTestSignal(helpers: Swift::Set(functions.keys))
-            scan.walk(body)
+            let scan = TestingUntimedTestSignal(helpers: Swift::Set(functions.keys), in: body)
             if let found = scan.found { return found }
             for name in scan.called {
                 for helper in functions[name] ?? [] where !visited.contains(helper.id) {
@@ -76,44 +95,31 @@ internal final class TestingUntimedTestVisitor: SyntaxVisitor {
         return parts
     }
 
-    private func enter(_ attributes: AttributeListSyntax, name: TokenSyntax) -> SyntaxVisitorContinueKind {
-        let qualified = (context.last ?? []) + [TestingUncheckedTestVisitor.plain(name)]
-        if let suite = TestingUncheckedTestVisitor.attribute(attributes, named: "Suite"), Self.limits(suite) {
-            limited.insert(qualified)
-        }
-        context.append(qualified)
-        return .visitChildren
+    private static func type(_ node: Syntax) -> (attributes: AttributeListSyntax, name: TokenSyntax)? {
+        guard
+            node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self)
+                || node.is(ClassDeclSyntax.self) || node.is(ActorDeclSyntax.self),
+            let attributes = node.asProtocol((any WithAttributesSyntax).self)?.attributes,
+            let name = node.asProtocol((any NamedDeclSyntax).self)?.name
+        else { return nil }
+        return (attributes, name)
     }
 
-    override func visit(_ node: ExtensionDeclSyntax) -> SyntaxVisitorContinueKind {
-        context.append(Self.components(node.extendedType.trimmedDescription))
-        return .visitChildren
-    }
-
-    override func visitPost(_ node: ExtensionDeclSyntax) { context.removeLast() }
-
-    override func visit(_ node: StructDeclSyntax) -> SyntaxVisitorContinueKind { enter(node.attributes, name: node.name) }
-
-    override func visitPost(_ node: StructDeclSyntax) { context.removeLast() }
-
-    override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind { enter(node.attributes, name: node.name) }
-
-    override func visitPost(_ node: EnumDeclSyntax) { context.removeLast() }
-
-    override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind { enter(node.attributes, name: node.name) }
-
-    override func visitPost(_ node: ClassDeclSyntax) { context.removeLast() }
-
-    override func visit(_ node: ActorDeclSyntax) -> SyntaxVisitorContinueKind { enter(node.attributes, name: node.name) }
-
-    override func visitPost(_ node: ActorDeclSyntax) { context.removeLast() }
-
-    override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        if TestingUncheckedTestVisitor.attribute(node.attributes, named: "Test") != nil {
-            tests.append((node, context.last ?? []))
-        } else {
-            functions[TestingUncheckedTestVisitor.plain(node.name), default: []].append(node)
+    private static func context(of node: Syntax, including: Swift::Bool = false) -> [Swift::String] {
+        var enclosing: [Syntax] = []
+        var current = including ? node : node.parent
+        while let candidate = current {
+            enclosing.append(candidate)
+            current = candidate.parent
         }
-        return .skipChildren
+        var context: [Swift::String] = []
+        for candidate in enclosing.reversed() {
+            if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
+                context = components(extensionDecl.extendedType.trimmedDescription)
+            } else if let type = type(candidate) {
+                context += [TestingUncheckedTestVisitor.plain(type.name)]
+            }
+        }
+        return context
     }
 }

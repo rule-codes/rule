@@ -53,14 +53,14 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ThrowsDoCatchTypedVisitor(
-                source: source.file,
+            let typed = throwsTypedFunctionNames(in: source.tree)
+            return source.records(
+                for: DoStmtSyntax.self,
+                where: { throwsDoCatchIsReported($0, typed: typed) },
                 severity: severity,
-                converter: source.converter,
-                typed: throwsTypedFunctionNames(in: source.tree)
+                identifier: "do throws for typed catch",
+                message: throwsDoCatchTypedMessage
             )
-            visitor.walk(source.tree)
-            return visitor.matches
         },
         repair: { source in
             guard let contents = throwsDoCatchTypedFixed(source) else { return .unchanged }
@@ -81,46 +81,6 @@ internal let throwsDoCatchTypedMessage: Swift::String =
     + "itself declares a callee of the `do` with a typed `throws(...)`. A catch "
     + "that discards the failure without reading `error` is not reported either."
 
-internal final class ThrowsDoCatchTypedVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    let typed: Swift::Set<Swift::String>
-    var matches: [Diagnostic.Record] = []
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        typed: Swift::Set<Swift::String> = []
-    ) {
-        self.typed = typed
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
-    }
-
-    override func visit(_ node: DoStmtSyntax) -> SyntaxVisitorContinueKind {
-        guard throwsDoCatchIsReported(node, typed: typed) else { return .visitChildren }
-        let location = converter.location(for: node.doKeyword.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "do throws for typed catch",
-                message: throwsDoCatchTypedMessage
-            )
-        )
-        return .visitChildren
-    }
-}
-
 internal func throwsDoCatchIsReported(_ node: DoStmtSyntax, typed: Swift::Set<Swift::String>) -> Swift::Bool {
     if node.throwsClause != nil { return false }
     guard !node.catchClauses.isEmpty else { return false }
@@ -133,36 +93,32 @@ internal func throwsDoCatchIsReported(_ node: DoStmtSyntax, typed: Swift::Set<Sw
         )
     else { return false }
     guard node.catchClauses.allSatisfy({ $0.catchItems.isEmpty }) else { return false }
-    let reader = ThrowsDoCatchErrorReader(viewMode: .sourceAccurate)
-    for clause in node.catchClauses { reader.walk(clause.body) }
-    guard reader.found else { return false }
+    let readsError = node.catchClauses.contains { clause in
+        Lint.Syntax.contains(
+            DeclReferenceExprSyntax.self,
+            in: clause.body,
+            where: { $0.baseName.text == "error" }
+        )
+    }
+    guard readsError else { return false }
     return !throwsIsTypedRethrow(node, typed: typed)
 }
 
-private final class ThrowsDoCatchErrorReader: SyntaxVisitor {
-    var found = false
-
-    override func visit(_ node: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
-        if node.baseName.text == "error" { found = true }
-        return .skipChildren
-    }
-}
-
 internal func throwsTypedFunctionNames(in tree: SourceFileSyntax) -> Swift::Set<Swift::String> {
-    final class Collector: SyntaxVisitor {
-        var names: Swift::Set<Swift::String> = []
-        override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-            if node.signature.effectSpecifiers?.throwsClause?.type != nil { names.insert(node.name.text) }
-            return .visitChildren
+    var names: Swift::Set<Swift::String> = []
+    for node in Lint.Syntax.collect(Syntax.self, in: tree) {
+        if let function = node.as(FunctionDeclSyntax.self),
+            function.signature.effectSpecifiers?.throwsClause?.type != nil
+        {
+            names.insert(function.name.text)
         }
-        override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-            if node.signature.effectSpecifiers?.throwsClause?.type != nil { names.insert("init") }
-            return .visitChildren
+        if let initializer = node.as(InitializerDeclSyntax.self),
+            initializer.signature.effectSpecifiers?.throwsClause?.type != nil
+        {
+            names.insert("init")
         }
     }
-    let collector = Collector(viewMode: .sourceAccurate)
-    collector.walk(tree)
-    return collector.names
+    return names
 }
 
 internal func throwsIsTypedRethrow(_ node: DoStmtSyntax, typed: Swift::Set<Swift::String>) -> Swift::Bool {
@@ -170,12 +126,21 @@ internal func throwsIsTypedRethrow(_ node: DoStmtSyntax, typed: Swift::Set<Swift
         clause.body.statements.count == 1,
         clause.body.statements.first?.item.as(ThrowStmtSyntax.self) != nil,
         let enclosing = throwsEnclosingThrowsClause(of: Syntax(node)),
-        let type = enclosing.type, !ThrowsUntypedVisitor.isAnyError(type)
+        let type = enclosing.type, !ThrowsUntyped.isAnyError(type)
     else { return false }
-    let callees = ThrowsDoCatchCalleeFinder(viewMode: .sourceAccurate)
-    callees.walk(node.body)
+    var names: Swift::Set<Swift::String> = []
+    var others: Swift::Set<Swift::String> = []
+    for call in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: node.body) {
+        if let reference = call.calledExpression.as(DeclReferenceExprSyntax.self) {
+            names.insert(reference.baseName.text)
+        } else if let member = call.calledExpression.as(MemberAccessExprSyntax.self) {
+            let name = member.declName.baseName.text
+            let receiver = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
+            if member.base == nil || receiver == "self" { names.insert(name) } else { others.insert(name) }
+        }
+    }
     let own = throwsEnclosingFunctionName(of: Syntax(node))
-    return !callees.names.contains { typed.contains($0) } && !callees.own.contains { $0 != own && typed.contains($0) }
+    return !names.contains { typed.contains($0) } && !others.contains { $0 != own && typed.contains($0) }
 }
 
 private func throwsEnclosingFunctionName(of node: Syntax) -> Swift::String? {
@@ -205,20 +170,4 @@ internal func throwsEnclosingThrowsClause(of node: Syntax) -> ThrowsClauseSyntax
         current = candidate.parent
     }
     return nil
-}
-
-private final class ThrowsDoCatchCalleeFinder: SyntaxVisitor {
-    var names: Swift::Set<Swift::String> = []
-    var own: Swift::Set<Swift::String> = []
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self) {
-            names.insert(reference.baseName.text)
-        } else if let member = node.calledExpression.as(MemberAccessExprSyntax.self) {
-            let name = member.declName.baseName.text
-            let receiver = member.base?.as(DeclReferenceExprSyntax.self)?.baseName.text
-            if member.base == nil || receiver == "self" { names.insert(name) } else { own.insert(name) }
-        }
-        return .visitChildren
-    }
 }

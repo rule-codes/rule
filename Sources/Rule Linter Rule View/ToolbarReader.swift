@@ -1,10 +1,11 @@
 internal import Lint
+internal import Linter_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.SwiftUI.Visitor {
     static let toolbarStyles: Swift::Set<Swift::String> = ["glassEffect", "background", "tint", "frame", "offset", "opacity"]
 
-    func extra(_ node: FunctionCallExprSyntax, member: MemberAccessExprSyntax) {
+    mutating func extra(_ node: FunctionCallExprSyntax, member: MemberAccessExprSyntax) {
         let name = member.declName.baseName.text
         let arguments = Swift::Array(node.arguments)
         if name == "animation", let argument = arguments.first(where: { $0.label == nil })?.expression,
@@ -28,7 +29,7 @@ extension Lint.SwiftUI.Visitor {
         }
     }
 
-    func extra(_ node: FunctionCallExprSyntax, named name: Swift::String) {
+    mutating func extra(_ node: FunctionCallExprSyntax, named name: Swift::String) {
         if name == "ForEach", let id = node.arguments.first(where: { $0.label?.text == "id" }),
             id.expression.trimmedDescription == "\\.self"
         {
@@ -46,16 +47,15 @@ extension Lint.SwiftUI.Visitor {
         }
     }
 
-    func withAnimation(_ node: FunctionCallExprSyntax) {
+    mutating func withAnimation(_ node: FunctionCallExprSyntax) {
         guard let argument = node.arguments.first(where: { $0.label == nil })?.expression,
             !argument.is(ClosureExprSyntax.self), !Self.isDefault(argument)
         else { return }
         hit(node, .animationCurve, "`withAnimation(\(argument.trimmedDescription))`")
     }
 
-    func toolbar(_ content: ClosureExprSyntax) {
-        let reader = ToolbarReader(viewMode: .sourceAccurate)
-        reader.walk(content)
+    mutating func toolbar(_ content: ClosureExprSyntax) {
+        let reader = ToolbarReader(in: content)
         for condition in reader.conditions {
             hit(condition, .toolbarCondition, "`\(condition.trimmedDescription)` in a toolbar builder")
         }
@@ -104,27 +104,38 @@ extension Lint.SwiftUI.Visitor {
     }
 }
 
-final class ToolbarReader: SyntaxVisitor {
-    var conditions: [Syntax] = []
-    var symbols: [(node: Syntax, name: Swift::String, overflow: Swift::Bool)] = []
-    var untitled: [FunctionCallExprSyntax] = []
+struct ToolbarReader {
+    private(set) var conditions: [Syntax] = []
+    private(set) var symbols: [(node: Syntax, name: Swift::String, overflow: Swift::Bool)] = []
+    private(set) var untitled: [FunctionCallExprSyntax] = []
 
-    override func visit(_ node: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
-        conditions.append(Syntax(node))
-        return .visitChildren
+    init(in content: some SyntaxProtocol) {
+        for node in Lint.Syntax.collect(Syntax.self, in: content) {
+            if let binding = node.as(OptionalBindingConditionSyntax.self) {
+                conditions.append(Syntax(binding))
+            } else if let infix = node.as(InfixOperatorExprSyntax.self) {
+                read(infix)
+            } else if let sequence = node.as(SequenceExprSyntax.self) {
+                read(sequence)
+            } else if let labeled = node.as(LabeledExprSyntax.self) {
+                read(labeled)
+            }
+        }
     }
+}
 
-    override func visit(_ node: InfixOperatorExprSyntax) -> SyntaxVisitorContinueKind {
+extension ToolbarReader {
+
+    private mutating func read(_ node: InfixOperatorExprSyntax) {
         let operation = node.operator.trimmedDescription
         if operation == "==" || operation == "!=",
             node.rightOperand.is(NilLiteralExprSyntax.self) || node.leftOperand.is(NilLiteralExprSyntax.self)
         {
             conditions.append(Syntax(node))
         }
-        return .visitChildren
     }
 
-    override func visit(_ node: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
+    private mutating func read(_ node: SequenceExprSyntax) {
         let elements = Swift::Array(node.elements)
         for (index, element) in elements.enumerated() {
             guard let operation = element.as(BinaryOperatorExprSyntax.self)?.operator.text, operation == "==" || operation == "!="
@@ -135,13 +146,12 @@ final class ToolbarReader: SyntaxVisitor {
                 conditions.append(Syntax(node))
             }
         }
-        return .visitChildren
     }
 
-    override func visit(_ node: LabeledExprSyntax) -> SyntaxVisitorContinueKind {
+    private mutating func read(_ node: LabeledExprSyntax) {
         guard let label = node.label?.text, label == "systemImage" || label == "systemName",
             let literal = node.expression.as(StringLiteralExprSyntax.self)
-        else { return .visitChildren }
+        else { return }
         let overflow = Lint.SwiftUI.Visitor.isInside(node, call: "Menu")
         symbols.append((Syntax(node), literal.segments.trimmedDescription, overflow))
         if label == "systemName", let image = node.parent?.parent?.as(FunctionCallExprSyntax.self),
@@ -150,6 +160,5 @@ final class ToolbarReader: SyntaxVisitor {
         {
             untitled.append(image)
         }
-        return .visitChildren
     }
 }

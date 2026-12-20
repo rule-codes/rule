@@ -34,13 +34,17 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let visitor = ThrowsRethrowsResultShimVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            visitor.walk(source.tree)
-            return visitor.matches
+            Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree)
+                .flatMap(throwsRethrowsShimTries)
+                .map { attempt in
+                    Lint.Scope.record(
+                        at: attempt.tryKeyword,
+                        in: source,
+                        severity: severity,
+                        identifier: "result wrapper for rethrows shim",
+                        message: throwsRethrowsResultShimMessage
+                    )
+                }
         }
     )
 }
@@ -80,68 +84,31 @@ private func throwsRethrowsShimIsInTypedContext(_ node: Syntax) -> Swift::Bool {
     return false
 }
 
-internal final class ThrowsRethrowsResultShimVisitor: SyntaxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-        super.init(viewMode: .sourceAccurate)
+private func throwsRethrowsShimTries(_ node: FunctionCallExprSyntax) -> [TryExprSyntax] {
+    guard let name = node.calledExpression.as(MemberAccessExprSyntax.self)?.declName.baseName.text,
+        rethrowsMethodNames.contains(name),
+        throwsRethrowsShimIsInTypedContext(Syntax(node))
+    else { return [] }
+    var closures: [ClosureExprSyntax] = []
+    if let trailing = node.trailingClosure { closures.append(trailing) }
+    for additional in node.additionalTrailingClosures { closures.append(additional.closure) }
+    for argument in node.arguments {
+        if let closure = argument.expression.as(ClosureExprSyntax.self) {
+            closures.append(closure)
+        }
     }
-
-    private func calledMemberName(_ called: ExprSyntax) -> Swift::String? {
-        if let memberAccess = called.as(MemberAccessExprSyntax.self) {
-            return memberAccess.declName.baseName.text
+    return closures.flatMap { closure -> [TryExprSyntax] in
+        guard !throwsIsTypedThrows(closure.signature?.effectSpecifiers?.throwsClause) else {
+            return []
         }
-        return nil
-    }
-
-    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard let name = calledMemberName(node.calledExpression) else { return .visitChildren }
-        guard rethrowsMethodNames.contains(name) else { return .visitChildren }
-        guard throwsRethrowsShimIsInTypedContext(Syntax(node)) else { return .visitChildren }
-        var closures: [ClosureExprSyntax] = []
-        if let trailing = node.trailingClosure { closures.append(trailing) }
-        for additional in node.additionalTrailingClosures { closures.append(additional.closure) }
-        for argument in node.arguments {
-            if let closure = argument.expression.as(ClosureExprSyntax.self) {
-                closures.append(closure)
+        return Lint.Syntax.collect(
+            TryExprSyntax.self,
+            in: closure,
+            skipping: { $0.is(ClosureExprSyntax.self) || $0.is(FunctionDeclSyntax.self) },
+            where: {
+                $0.questionOrExclamationMark == nil
+                    && !throwsClosureTryIsInsideMaterializingDoCatch(Syntax($0))
             }
-        }
-        for closure in closures {
-            if throwsIsTypedThrows(closure.signature?.effectSpecifiers?.throwsClause) {
-                continue
-            }
-            let tries = Lint.Syntax.collect(
-                TryExprSyntax.self,
-                in: closure,
-                skipping: { $0.is(ClosureExprSyntax.self) || $0.is(FunctionDeclSyntax.self) },
-                where: {
-                    $0.questionOrExclamationMark == nil
-                        && !throwsClosureTryIsInsideMaterializingDoCatch(Syntax($0))
-                }
-            )
-            for position in tries.map(\.tryKeyword.positionAfterSkippingLeadingTrivia) {
-                let location = converter.location(for: position)
-                matches.append(
-                    Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.name.id,
-                            filePath: source.name.path,
-                            line: Text.Line.Number(UInt(location.line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                        ),
-                        severity: severity,
-                        identifier: "result wrapper for rethrows shim",
-                        message: throwsRethrowsResultShimMessage
-                    )
-                )
-            }
-        }
-        return .visitChildren
+        )
     }
 }
