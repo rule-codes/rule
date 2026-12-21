@@ -11,19 +11,22 @@ extension Rule.Repository.Policy.Prose {
     public static func findings(in tracked: [Git.Path], repository: Rule::Rule.Repository.Slug) -> [Git.Path] {
         guard !Admitted.repositories.contains(repository.description) else { return [] }
         let communityHealth = repository.description.split(separator: "/").last == ".github"
-        let readmes = Swift.Set(
-            tracked.filter { $0.description.hasSuffix("/Package.swift") }.map { Swift.String($0.description.dropLast("Package.swift".count)) + "README.md" }
+        let packaged = Swift.Set(
+            tracked.filter { $0.description.hasSuffix("/Package.swift") }.flatMap { manifest in
+                let directory = Swift.String(manifest.description.dropLast("Package.swift".count))
+                return Admitted.package.map { directory + $0 }
+            }
         )
         return tracked.filter { path in
-            isProse(path) && !readmes.contains(path.description) && !isAdmitted(path, communityHealth: communityHealth)
+            isProse(path) && !packaged.contains(path.description) && !isAdmitted(path, communityHealth: communityHealth)
         }
         .sorted()
     }
 
     public static func message(_ path: Git.Path) -> Swift.String {
         "`\(path)` is prose outside README.md. A repository's prose is one README.md per package, the root's and each "
-            + "nested package's, written for agents to read first; fold this into it or delete it. Admitted besides: LICENSE.md, an organization's community-health "
-            + "files in its .github repository, DocC catalogs, and test fixtures under a tests directory's fixtures."
+            + "nested package's, written for agents to read first; fold this into it or delete it. Admitted besides: LICENSE.md, LICENSE-COMMERCIAL.md and "
+            + "NOTICE.md beside each of those README.md, an organization's community-health files in its .github repository, DocC catalogs, and test fixtures under a tests directory's fixtures."
     }
 
     static func isProse(_ path: Git.Path) -> Swift.Bool {

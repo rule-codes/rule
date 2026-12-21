@@ -81,6 +81,16 @@ extension `Rule.Repository.Policy.Prose Tests` {
         }
 
         @Test
+        func `each nested package carries its own licence documents, and a folder without a manifest carries none`() {
+            let tracked: [Git.Path] = [
+                "Package.swift", "example-app/Package.swift", "example-app/LICENSE.md",
+                "example-app/LICENSE-COMMERCIAL.md", "example-app/NOTICE.md", "example-film/LICENSE-COMMERCIAL.md",
+            ]
+            let findings = Rule.Repository.Policy.Prose.findings(in: tracked, repository: .init(owner: "coenttb", name: "example"))
+            #expect(findings == ["example-film/LICENSE-COMMERCIAL.md"])
+        }
+
+        @Test
         func `toolchain-issues is exempt: its reproducer folders are the issue record`() {
             let tracked: [Git.Path] = ["README.md", "swift-issue-borrowing-actor-closure/README.md", "Tooling/NOTES.md"]
             let findings = Rule.Repository.Policy.Prose.findings(in: tracked, repository: .init(owner: "rule-codes", name: "toolchain-issues"))

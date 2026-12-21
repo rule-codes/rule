@@ -8,6 +8,8 @@ extension Rule.Repository.Policy.Prose {
 extension Rule.Repository.Policy.Prose.Admitted {
     public static let root: Swift.Set<Git.Path> = ["README.md", "LICENSE.md", "LICENSE-COMMERCIAL.md", "NOTICE.md"]
 
+    public static let package: Swift.Set<Swift.String> = ["README.md", "LICENSE.md", "LICENSE-COMMERCIAL.md", "NOTICE.md"]
+
     public static let repositories: Swift.Set<Swift.String> = [
         "rule-codes/toolchain-issues",
         "coenttb/swift-package-manager",
