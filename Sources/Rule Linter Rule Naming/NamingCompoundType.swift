@@ -108,7 +108,7 @@ private let namingCompoundTypeStdlibMethodMirrorCitations: [Swift::String: Swift
     "AllSatisfy": "Swift.Sequence.allSatisfy(_:)",
 ]
 
-private let namingCompoundTypeBrandTokenCitations: [Swift::String: Swift::String] = [
+internal let namingCompoundTypeBrandTokenCitations: [Swift::String: Swift::String] = [
     "GitHub":
         "github.com brand orthography — ecosystem canonical `GitHub.Owner.ID` (github)",
     "OAuth": "RFC 6749 (The OAuth 2.0 Authorization Framework) — spec's own token spelling",

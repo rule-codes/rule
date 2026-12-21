@@ -132,6 +132,43 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "compound identifier brand spelling",
+                source: "extension Source { public static func wordPress(_ profile: Profile) -> Source { fatalError() } }",
+                path: "Sources/Naming Core/Source.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier brand spelling with a further word",
+                source: "extension Source { public static func wordPressClient(_ profile: Profile) -> Source { fatalError() } }",
+                path: "Sources/Naming Core/Source.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "compound identifier negation names no family",
+                source: "extension Code { public static var notFound: Code { .a }; public static var notSupported: Code { .b } }",
+                path: "Sources/Naming Core/Code.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier boolean sibling names no family",
+                source: "public struct Check { public var isRoleAddress: Bool; public var rootAddress: Int }",
+                path: "Sources/Naming Core/Check.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier requirement of the call-level interface",
+                source: "public struct Counting<Base: ISO.`9075`.Database>: ISO.`9075`.Database {}\n"
+                    + "extension Counting { public func withRollback(_ body: () -> Void) {} }",
+                path: "Sources/Naming Core/Counting.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier call-level interface name without conformance",
+                source: "public struct Counting {}\nextension Counting { public func withRollback(_ body: () -> Void) {} }",
+                path: "Sources/Naming Core/Counting.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "compound identifier literal in prose",
                 source: "public func openWrite() { log(\"open write failed\") }",
                 path: "Sources/Naming Core/Open.swift",
@@ -158,7 +195,8 @@ extension Lint.Rule {
 }
 
 private let namingCompoundNotReported: Swift::String =
-    "Not reported: a lone compound property, a witness of a protocol requirement, a function in an extension "
+    "Not reported: a lone compound property, a property whose only family is `not` or a boolean sibling, a brand's own "
+    + "spelling (`wordPress`), a witness of a protocol requirement, a function in an extension "
     + "of a `Swift` type that has the name of a standard library member, a name that spells a string literal of its "
     + "own body (a standard's term, such as `viewBox` for \"viewBox\" or `rowNumber` for \"row_number\"), the names in "
     + "`namingCompoundSwiftNativeIdiomCitations` in this rule's source, the `@resultBuilder` methods, `wrappedValue` and `projectedValue` of a `@propertyWrapper` type or of a type with `init(wrappedValue:)`, boolean "
@@ -323,6 +361,11 @@ private let namingCompoundProtocolWitnessMethodCitations: [Swift::String: (citat
         ),
 ]
 
+private let namingCompoundDependencyRequirements: [Swift::String: Swift::Set<Swift::String>] = [
+    "Connection": ["fetchAll"],
+    "Database": ["withRollback"],
+]
+
 private let namingCompoundPropertyWrapperMembers: Swift::Set<Swift::String> = ["wrappedValue", "projectedValue"]
 
 private func namingCompoundIsTypeDeclaration(_ node: Syntax) -> Swift::Bool {
@@ -429,7 +472,7 @@ extension NamingCompoundVisitor {
                 if conformances.contains(where: { !namingCompoundUnnamedRequirementProtocols.contains($0) }) {
                     return true
                 }
-                return index.witnesses(requirement: name, on: decl.extendedType.trimmedDescription)
+                return witnesses(name, on: decl.extendedType.trimmedDescription)
             }
             let owner: Swift::String? =
                 if let decl = candidate.as(StructDeclSyntax.self) {
@@ -443,11 +486,18 @@ extension NamingCompoundVisitor {
                 } else {
                     nil
                 }
-            if let owner { return index.witnesses(requirement: name, on: owner) }
+            if let owner { return witnesses(name, on: owner) }
             if candidate.is(ProtocolDeclSyntax.self) { return false }
             current = candidate.parent
         }
         return false
+    }
+
+    private func witnesses(_ name: Swift::String, on type: Swift::String) -> Swift::Bool {
+        index.witnesses(requirement: name, on: type)
+            || index.protocols(reachableFrom: type).contains {
+                namingCompoundDependencyRequirements[$0]?.contains(name) ?? false
+            }
     }
 
     private mutating func check(_ node: FunctionDeclSyntax) {
@@ -581,10 +631,10 @@ extension NamingCompoundVisitor {
         guard let owner = Lint.Source.Index.owner(of: node) else { return nil }
         let words = Lint.Syntax.Identifier.words(of: name)
         guard let leading = words.first, let trailing = words.last else { return nil }
-        let siblings = index.siblings(of: node, named: name).sorted().map {
+        let siblings = index.siblings(of: node, named: name).filter { !hasBooleanPrefix($0) }.sorted().map {
             (name: $0, words: Lint.Syntax.Identifier.words(of: $0))
         }
-        if let sibling = siblings.first(where: { $0.words.first == leading }) {
+        if leading != "not", let sibling = siblings.first(where: { $0.words.first == leading }) {
             return .leading(name, word: leading, sibling: sibling.name)
         }
         if let sibling = siblings.first(where: { $0.words.count > 1 && $0.words.last == trailing }) {
@@ -624,17 +674,23 @@ extension NamingCompoundVisitor {
         return false
     }
 
+    private func hasBooleanPrefix(_ name: Swift::String) -> Swift::Bool {
+        namingCompoundBooleanPrefixes.contains { prefix in
+            name.hasPrefix(prefix) && name.dropFirst(prefix.count).first?.isUppercase == true
+        }
+    }
+
+    private func isBrand(_ name: Swift::String) -> Swift::Bool {
+        guard let first = name.first else { return false }
+        return namingCompoundTypeBrandTokenCitations[first.uppercased() + name.dropFirst()] != nil
+    }
+
     private func isCompoundIdentifier(_ name: Swift::String) -> Bool {
         guard namingCompoundSwiftNativeIdiomCitations[name] == nil else {
             return false
         }
-        for prefix in namingCompoundBooleanPrefixes {
-            if name.hasPrefix(prefix), name.count > prefix.count {
-                let nextIndex = name.index(name.startIndex, offsetBy: prefix.count)
-                if name[nextIndex].isUppercase {
-                    return false
-                }
-            }
+        if hasBooleanPrefix(name) || isBrand(name) {
+            return false
         }
         var sawLowercase = false
         var sawUppercaseAfterLowercase = false

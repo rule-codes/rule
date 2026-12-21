@@ -152,8 +152,8 @@ extension Rule.Source {
             self.externallyStandardizedTargets = [
                 .init("ASCII"),
                 .init("CSS"),
-                .init("CSS HTML Rendering"),
-                .init("HTML Attributes Rendering"),
+                .init("CSS HTML Render"),
+                .init("HTML Render"),
             ]
             let linterID = Rule::Rule.Source.Engine.ID("swift-linter")
             let swiftFormatID = Rule::Rule.Source.Engine.ID("swift-format")
