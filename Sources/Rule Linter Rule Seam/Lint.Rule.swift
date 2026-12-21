@@ -533,6 +533,22 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "product edge a vendor's interface is a library",
+                source: #"""
+                    let package = Package(name: "orchard", dependencies: [
+                        .package(url: "https://github.com/rule-interfaces/upstash-qstash", branch: "main"),
+                        .package(url: "https://github.com/rule-interfaces/wordpress", branch: "main"),
+                    ], targets: [
+                        .target(name: "Orchard QStash", dependencies: [
+                            .product(name: "Upstash QStash", package: "upstash-qstash"),
+                            .product(name: "WordPress HTTP Client", package: "wordpress"),
+                        ]),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "product edge an instance uses its product's store, and a host composes stores",
                 source: #"""
                     let package = Package(name: "nl.acme.books", dependencies: [.package(url: "https://github.com/acme/acme.books.git", branch: "main")], targets: [
@@ -759,6 +775,7 @@ extension Lint.Rule {
                         .package(url: "https://github.com/coenttb/census", branch: "main"),
                         .package(url: "https://github.com/rule-law/nl.census", branch: "main"),
                         .package(url: "https://github.com/rule-codes/http-server", branch: "main"),
+                        .package(url: "https://github.com/rule-interfaces/stripe", branch: "main"),
                     ], targets: [.executableTarget(name: "Acme Host"), .testTarget(name: "Acme Host Tests")])
                     """#,
                 path: "Package.swift",
@@ -776,8 +793,8 @@ extension Lint.Rule {
                 guard Lint.Seam.Role.isHost(manifest), let name = manifest.name else { return [] }
                 let statement =
                     "[host repository] [R6]: a host repository composes product roots into one server: it depends "
-                    + "only on product roots and on libraries of rule-codes and rule-forks, and has an executable "
-                    + "target and a test target."
+                    + "only on product roots and on libraries of rule-codes, rule-forks and rule-interfaces, and "
+                    + "has an executable target and a test target."
                 var findings: [Lint.Seam.Manifest.Finding] = manifest.packages.compactMap { package in
                     let last = package.identity.split(separator: "-").last.map(Swift::String.init) ?? ""
                     let owner = package.url.flatMap(Lint.Seam.Role.owner(of:))

@@ -96,7 +96,7 @@ extension Lint.Seam.Role {
         module.hasPrefix("ComposableArchitecture") || module.hasPrefix("Interface_ComposableArchitecture")
     }
 
-    package static let libraries: Swift::Set<Swift::String> = ["rule-codes", "rule-forks"]
+    package static let libraries: Swift::Set<Swift::String> = ["rule-codes", "rule-forks", "rule-interfaces"]
 
     package static func isLibrary(_ identity: Swift::String, in manifest: Lint.Seam.Manifest) -> Swift::Bool {
         if identity.hasPrefix("swift-") { return true }
@@ -110,7 +110,9 @@ extension Lint.Seam.Role {
 }
 
 extension Lint.Seam.Role {
-    package static let products: Swift::Set<Swift::String> = ["coenttb", "rule-law", "rule-codes", "rule-forks"]
+    package static let products: Swift::Set<Swift::String> = [
+        "coenttb", "rule-law", "rule-codes", "rule-forks", "rule-interfaces",
+    ]
 
     package static func owner(of url: Swift::String) -> Swift::String? {
         let parts = url.split(separator: "/").map(Swift::String.init)
