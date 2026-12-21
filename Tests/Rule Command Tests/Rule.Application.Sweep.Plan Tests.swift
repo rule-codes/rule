@@ -8,7 +8,7 @@ import Testing
 
 extension Rule.Application.Sweep.Plan {
     @Suite struct Test {
-        @Test
+        @Test(.timeLimit(.minutes(1)))
         func `a tested file that names no repository plans no part, and choose writes it with the lint id read from work`() async throws {
             let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-plan-tests", key: "", suffix: "")
             let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-plan-"))"
@@ -28,6 +28,24 @@ extension Rule.Application.Sweep.Plan {
             let written = try Rule.Composition.text(at: try Rule.Application.Compose.path("\(work)/plan.json"))
             let parsed = try JSON.parse(written)
             #expect(Rule.Composition.Plan(json: parsed).parts.isEmpty)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a tested file that names no package gives the daily sweep no group and no result`() async throws {
+            let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-groups-tests", key: "", suffix: "")
+            let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-groups-"))"
+            try Rule.Application.Compose.make(work)
+            defer { Rule.Application.Sweep.remove(work) }
+            try Rule.Application.Compose.write("\n", at: "\(work)/tested.txt")
+            try Rule.Application.Compose.write("stale\n", at: "\(work)/results.jsonl")
+            var groups = Rule.Application.Sweep.Groups(graph: "\(work)/graph.json", only: [""])
+            groups.tested = "\(work)/tested.txt"
+            groups.results = "\(work)/results.jsonl"
+            groups.into = "\(work)/plan.json"
+            try await groups.run()
+            let written = try Rule.Composition.text(at: try Rule.Application.Compose.path("\(work)/plan.json"))
+            #expect(Rule.Composition.Plan(json: try JSON.parse(written)).parts.isEmpty)
+            #expect(try Rule.Composition.text(at: try Rule.Application.Compose.path("\(work)/results.jsonl")).isEmpty)
         }
     }
 }

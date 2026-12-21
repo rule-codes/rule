@@ -64,6 +64,14 @@ import Testing
         #expect(!Heads.complete(read: 94, total: 100))
     }
 
+    @Test func `a pin names the pushed head, or the commit given in its place`() throws {
+        let pushed: [Heads.Entry] = [.init(name: "census", owner: "o", sha: "1"), .init(name: "rule", owner: "o", sha: "2")]
+        let pinned = try Heads.pinned(["census", "rule=", "rule=9"], entries: pushed)
+        #expect(pinned.map(\.name) == ["census", "rule", "rule"])
+        #expect(pinned.map(\.sha) == ["1", "2", "9"])
+        #expect(throws: (any Swift.Error).self) { try Heads.pinned(["absent"], entries: pushed) }
+    }
+
     @Test func `a head asked for takes the place of the pushed one`() {
         let pushed: [Heads.Entry] = [.init(name: "a", owner: "o", sha: "1", description: "A"), .init(name: "b", owner: "o", sha: "2")]
         #expect(

@@ -1,6 +1,7 @@
 package import Command
 import Console
 import JSON
+import Kernel
 import Process
 package import Rule
 
@@ -8,6 +9,8 @@ extension Rule.Application.Sweep {
     package struct Heads: Sendable, Command::Command.`Protocol` {
         package var into: Swift.String
         package var at: Swift.String
+        package var output: Swift.Bool = false
+        package var pins: [Swift.String] = []
 
         package init(into: Swift.String = "work/heads.json", at: Swift.String = "") {
             self.into = into
@@ -24,7 +27,9 @@ extension Rule.Application.Sweep.Heads {
             discussion: """
                 The file is [{"name", "owner", "sha"}], sorted by name, with no archived repository, no repository \
                 without a head, and no .github repository of an organization other than rule-codes. --at names heads \
-                in place of the pushed ones, as name@commit separated by spaces. The exit status \
+                in place of the pushed ones, as name@commit separated by spaces. --output writes started=<now, UTC> to \
+                GITHUB_OUTPUT, and for each --pin name the pushed head of that repository as name=<commit>; \
+                --pin name=commit writes that commit in its place, and an empty commit is the pushed head. The exit status \
                 is 0 when the file is written, 1 when a page of GitHub's answer was lost (fewer repositories were read \
                 than the organizations count), and 2 when GitHub could not be read. It reads GitHub through gh, with \
                 GH_TOKEN.
@@ -45,6 +50,13 @@ extension Rule.Application.Sweep.Heads {
                 name: .long(.literal("at")),
                 placeholder: "name@commit ...",
                 help: .init(abstract: "Heads in place of the pushed ones, separated by spaces.")
+            )
+            Command::Command.Flag(\.output, name: .long(.literal("output")), help: .init(abstract: "Write started=<now> and the pinned heads to GITHUB_OUTPUT."))
+            Command::Command.Option<Self, Swift.String>.Many(
+                \.pins,
+                name: .long(.literal("pin")),
+                placeholder: "name[=commit]",
+                help: .init(abstract: "With --output, write name=<its pushed head, or the commit given>. Repeat it.")
             )
         }
     }
@@ -140,6 +152,12 @@ extension Rule.Application.Sweep.Heads {
             try Rule.Application.Compose.write(Self.text(Self.entries(entries, at: at)), at: into)
             print("\(entries.count) public repositories")
             for pair in at.split(separator: " ") { print(pair.split(separator: "@", maxSplits: 1).joined(separator: " at ")) }
+            if output {
+                let started = Rule.Application.Sweep.Claim.text(Swift.Int(Time.Instant.realtime().seconds)) ?? ""
+                let pinned = try Self.pinned(pins, entries: entries)
+                for (name, sha) in pinned { print("\(name) at \(sha)") }
+                try Rule.Application.Sweep.output(["started=\(started)"] + pinned.map { "\($0.name)=\($0.sha)" })
+            }
             code = Self.complete(read: read, total: total) ? 0 : 1
             if code == 1 { Console.Output.error("read \(read) of \(total) repositories\n") }
         } catch {
@@ -147,6 +165,19 @@ extension Rule.Application.Sweep.Heads {
             code = 2
         }
         Process.Exit.normal(code)
+    }
+
+    package static func pinned(_ pins: [Swift.String], entries: [Entry]) throws(Rule::Rule.Error) -> [(name: Swift.String, sha: Swift.String)] {
+        let pushed = Swift.Dictionary(entries.map { ($0.name, $0.sha) }, uniquingKeysWith: { first, _ in first })
+        return try pins.map { pin throws(Rule::Rule.Error) in
+            let parts = pin.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(Swift.String.init)
+            let name = parts[0]
+            if parts.count == 2, !parts[1].isEmpty { return (name, parts[1]) }
+            guard let sha = pushed[name] else {
+                throw .configuration("--pin \(name): no public repository has that name")
+            }
+            return (name, sha)
+        }
     }
 
     static func directory(of file: Swift.String) -> Swift.String {

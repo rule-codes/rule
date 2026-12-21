@@ -16,6 +16,9 @@ extension Rule.Application.Sweep {
         package var heads: Swift.String = "work/heads.json"
         package var results: Swift.String = ""
         package var ids: Swift.Bool = false
+        package var tested: Swift.String = ""
+        package var into: Swift.String = ""
+        package var output: Swift.Bool = false
 
         package init(
             graph: Swift.String = "work/graph.json",
@@ -43,8 +46,11 @@ extension Rule.Application.Sweep.Groups {
                 as many as their Swift files, each package counted with every repository it depends on, over \
                 --budget, and at most --most. A package whose platforms: names other platforms only is excepted, in \
                 the part "excepted"; on embedded an atom, or a package whose row in rule.codes' inventory (in graph.json) names an Embedded target or embedded among its platforms, is built, and every other package is excepted. --only builds the packages it names only \
-                (repeat it). It prints {"parts": [{"id", "tested", "members", "files"}], "excepted": [{"name", \
-                "detail"}]}; --results writes one result line, with the state offplatform, for each excepted package; --ids prints only the ids of the groups to build. The exit status is 0, or 2 when the graph could not be read.
+                (repeat it, or give names separated by spaces). --tested adds the names a file holds, as rule codes \
+                sweep choose --output writes them; when neither it nor --only names one, there is no group and no \
+                result. It prints {"parts": [{"id", "tested", "members", "files"}], "excepted": [{"name", \
+                "detail"}]}; --results writes one result line, with the state offplatform, for each excepted package; --ids prints only the ids of the groups to build. --into writes the groups to a file in place of printing \
+                them, and --output writes parts=<ids> to GITHUB_OUTPUT, for a workflow's step. The exit status is 0, or 2 when the graph could not be read.
                 """
         )
     }
@@ -92,6 +98,14 @@ extension Rule.Application.Sweep.Groups {
                 placeholder: "file",
                 help: .init(abstract: "Write one result line for each excepted package into this file.")
             )
+            Command::Command.Option(
+                \.tested,
+                name: .long(.literal("tested")),
+                placeholder: "file",
+                help: .init(abstract: "Build the packages this file names too; with none named, plan no group.")
+            )
+            Command::Command.Option(\.into, name: .long(.literal("into")), placeholder: "file", help: .init(abstract: "Write the groups to this file."))
+            Command::Command.Flag(\.output, name: .long(.literal("output")), help: .init(abstract: "Write parts=<ids> to GITHUB_OUTPUT."))
             Command::Command.Option<Self, Swift.String>.Many(
                 \.only,
                 name: .long(.literal("only")),
@@ -103,28 +117,38 @@ extension Rule.Application.Sweep.Groups {
 
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
+            var names = only.flatMap { $0.split(whereSeparator: \.isWhitespace).map(Swift.String.init) }
+            if !tested.isEmpty {
+                names += try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(tested))
+                    .split(whereSeparator: \.isWhitespace).map(Swift.String.init)
+            }
+            guard tested.isEmpty || !names.isEmpty else {
+                try finish(plan: JSON.object([("parts", .array([]))]), identities: "[]", lines: [])
+                return
+            }
             let groups = Rule::Rule.Sweep.Groups(
                 nodes: try Rule.Application.Sweep.graph(graph),
                 platform: platform,
                 budget: budget,
                 most: most,
-                tested: only.isEmpty ? nil : Swift.Set(only)
+                tested: names.isEmpty ? nil : Swift.Set(names)
             )
+            let identities = JSON.array(groups.parts.filter { $0.id != "excepted" }.map { .string($0.id) }).serialize()
             if ids {
-                print(JSON.array(groups.parts.filter { $0.id != "excepted" }.map { .string($0.id) }).serialize())
+                print(identities)
                 return
             }
             var plan = groups.json
             do {
                 plan = plan.owned(by: try Rule.Application.Sweep.heads(self.heads).mapValues(\.owner))
             } catch {}
-            print(plan.serialize())
             for part in groups.parts {
                 Console.Output.error("\(part.id): builds \(part.tested.count), fetches \(part.members.count), \(part.files) files\n")
             }
+            var lines: [Swift.String] = []
             if !results.isEmpty {
                 let heads = try Rule.Application.Sweep.heads(self.heads)
-                let lines = groups.excepted.map { exception in
+                lines = groups.excepted.map { exception in
                     JSON.object([
                         ("name", .string(exception.name)),
                         ("sha", .string(heads[exception.name]?.sha ?? "")),
@@ -136,11 +160,25 @@ extension Rule.Application.Sweep.Groups {
                         ("tests", .null),
                     ]).serialize() + "\n"
                 }
-                try Rule.Application.Compose.write(lines.joined(), at: results)
             }
+            try finish(plan: plan, identities: identities, lines: lines)
         } catch {
             Console.Output.error("rule codes sweep groups: \(error)\n")
             Process.Exit.normal(2)
+        }
+    }
+
+    private func finish(plan: JSON, identities: Swift.String, lines: [Swift.String]) throws(Rule::Rule.Error) {
+        if into.isEmpty {
+            print(plan.serialize())
+        } else {
+            try Rule.Application.Compose.write(plan.serialize() + "\n", at: into)
+        }
+        if !results.isEmpty {
+            try Rule.Application.Compose.write(lines.joined(), at: results)
+        }
+        if output {
+            try Rule.Application.Sweep.output(["parts=\(identities)"])
         }
     }
 }
