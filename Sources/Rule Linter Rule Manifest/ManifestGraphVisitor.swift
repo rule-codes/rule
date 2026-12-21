@@ -140,6 +140,7 @@ extension ManifestGraphVisitor {
         graph.dependencies.append(
             .init(
                 identity: last.lowercased(),
+                owner: address.label?.text == "url" ? manifestForeignPackageOwner(text) : nil,
                 name: node.arguments.first { $0.label?.text == "name" }.flatMap { quietlyResolved($0.expression) }?
                     .lowercased(),
                 path: address.label?.text == "path" ? text : nil,

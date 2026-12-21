@@ -100,6 +100,7 @@ extension Lint.Rule.Bundle {
             .enable(.`ascii identifier`),
             .enable(.`exported import`),
             .enable(.`exported target`),
+            .enable(.`contract home`),
             .enable(.`comment in source`),
             .enable(.`empty source file`),
             .enable(.`unsafe pointer in public signature`),
