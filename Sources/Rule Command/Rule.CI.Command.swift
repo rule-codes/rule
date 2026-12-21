@@ -1,6 +1,7 @@
 package import Command
 import File_System
 import Package_Manager
+import Package_Manager_Model
 package import Rule
 import Rule_CI_Validation
 import Rule_Repository_Policy

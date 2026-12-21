@@ -1,6 +1,7 @@
 import Foundation
 import Git
 import Package_Manager
+import Package_Manager_Model
 import Rule
 import Rule_Repository_Policy
 import Testing

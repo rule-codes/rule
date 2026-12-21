@@ -1,5 +1,6 @@
 import Byte
 import Package_Manager
+import Package_Manager_Model
 import Rule
 import Rule_Command
 import Rule_Repository_Policy

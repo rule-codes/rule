@@ -2,6 +2,7 @@ import Async_Fanout
 import File_System
 import Git
 import Package_Manager
+import Package_Manager_Model
 import Rule
 import Rule_Composition
 

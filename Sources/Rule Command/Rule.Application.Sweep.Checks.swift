@@ -3,6 +3,7 @@ import Console
 import File_System
 import JSON
 import Package_Manager
+import Package_Manager_Model
 import Process
 package import Rule
 import Rule_Composition

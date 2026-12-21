@@ -1,5 +1,6 @@
 package import JSON
 internal import Package_Manager
+internal import Package_Manager_Model
 internal import Rule
 
 extension Rule.Composition.Result {

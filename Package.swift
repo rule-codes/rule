@@ -296,6 +296,7 @@ let package = Package(
                 .product(name: "File System", package: "file-system"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
+                .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "Path", package: "path"),
             ]
         ),
@@ -389,6 +390,7 @@ let package = Package(
                 .target(name: "Rule"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
+                .product(name: "Package Manager Model", package: "package-manager"),
             ]
         ),
         .testTarget(
@@ -434,6 +436,7 @@ let package = Package(
                 .product(name: "File System", package: "file-system"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
+                .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
             ]
@@ -447,6 +450,7 @@ let package = Package(
                 .product(name: "File System", package: "file-system"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
+                .product(name: "Package Manager Model", package: "package-manager"),
             ]
         ),
         .target(
@@ -655,6 +659,7 @@ let package = Package(
                 .product(name: "Kernel", package: "kernel"),
                 .product(name: "Object Code", package: "object-code"),
                 .product(name: "Package Manager", package: "package-manager"),
+                .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "Process", package: "process"),
                 .product(name: "Thread", package: "thread"),
             ],
@@ -719,6 +724,7 @@ let package = Package(
                 .product(name: "Command", package: "command"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
+                .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "Process", package: "process"),
             ],
             resources: [.process("Repository/Fixtures")]

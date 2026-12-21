@@ -8,6 +8,7 @@ import Git
 import JSON
 import Kernel
 import Package_Manager
+import Package_Manager_Model
 import Process
 package import Rule
 import Rule_Composition

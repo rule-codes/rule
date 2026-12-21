@@ -1,4 +1,5 @@
 public import Package_Manager
+public import Package_Manager_Model
 import Path
 public import Rule
 

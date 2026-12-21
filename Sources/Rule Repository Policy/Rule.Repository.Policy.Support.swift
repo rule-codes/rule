@@ -1,4 +1,5 @@
-public import Package_Manager
+internal import Package_Manager
+public import Package_Manager_Model
 public import Rule
 
 extension Rule.Repository.Policy {

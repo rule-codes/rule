@@ -1,4 +1,5 @@
 import Package_Manager
+import Package_Manager_Model
 import Process
 import Rule
 
@@ -12,12 +13,12 @@ extension Rule.Application.Sweep {
         guard left > 0 else { return (124, "", "", true) }
         let path = try directory.map { directory throws(Rule::Rule.Error) in try Rule.Application.Compose.path(directory) }
         #if os(Windows)
-            let executable = Package_Manager::Package.Manager.launcher
+            let executable = Package::Package.Manager.launcher
             let arguments = program
             let timeout: Swift.Duration? = .seconds(left)
         #else
             let executable = "/bin/sh"
-            let arguments = ["-c", Self.stepWatchdog, "rule-step", "\(left)", Package_Manager::Package.Manager.launcher] + program
+            let arguments = ["-c", Self.stepWatchdog, "rule-step", "\(left)", Package::Package.Manager.launcher] + program
             let timeout: Swift.Duration? = nil
         #endif
         let output = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) -> Process.Output in
