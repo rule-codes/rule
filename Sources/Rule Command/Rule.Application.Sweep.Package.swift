@@ -18,6 +18,8 @@ extension Rule.Application.Sweep {
         package var flags: [Swift.String]
         package var scratch: Swift.String
         package var image: Swift.String
+        package var container: Swift.String
+        package var seccomp: Swift.String
 
         package init(
             platform: Swift.String = "embedded",
@@ -26,7 +28,9 @@ extension Rule.Application.Sweep {
             deadline: Swift.Int = 19200,
             flags: [Swift.String] = [],
             scratch: Swift.String = "",
-            image: Swift.String = ""
+            image: Swift.String = "",
+            container: Swift.String = "",
+            seccomp: Swift.String = ""
         ) {
             self.platform = platform
             self.part = part
@@ -35,6 +39,8 @@ extension Rule.Application.Sweep {
             self.flags = flags
             self.scratch = scratch
             self.image = image
+            self.container = container
+            self.seccomp = seccomp
         }
     }
 }
@@ -63,7 +69,9 @@ extension Rule.Application.Sweep.Package {
                 group, <work>/timing.json and its copy, and <work>/toolchain-<group>.json. States: green, red, \
                 notbuilt (the first error is in a package it depends on) and notrun (a fetch, a resolve that needs \
                 the network, a tool that crashed twice, a time limit, or the group's own deadline). No build or test \
-                step runs past the deadline: a step it stops is notrun. The exit status \
+                step runs past the deadline: a step it stops is notrun. With --container, the group runs in that \
+                Docker image (with libsqlite3-dev) at the same paths, with --image the image's digest unless given, and \
+                what it writes belongs to the user that runs the command. The exit status \
                 is 0 when the results are written, 2 when the work directory could not be read.
                 """
         )
@@ -81,6 +89,18 @@ extension Rule.Application.Sweep.Package {
             )
             Command::Command.Option(\.scratch, name: .long(.literal("scratch")), placeholder: "directory", help: .init(abstract: "The build folder (default: <work>/scratch)."))
             Command::Command.Option(\.image, name: .long(.literal("image")), placeholder: "name", help: .init(abstract: "The image or machine the group runs on, for its toolchain line."))
+            Command::Command.Option(
+                \.container,
+                name: .long(.literal("container")),
+                placeholder: "image",
+                help: .init(abstract: "On Linux, run in this Docker image, with the working folder at its own path (default: here).")
+            )
+            Command::Command.Option(
+                \.seccomp,
+                name: .long(.literal("seccomp")),
+                placeholder: "file",
+                help: .init(abstract: "With --container, the seccomp profile of the container (default: Docker's).")
+            )
             Command::Command.Positional<Self, Swift.String>(
                 \.platform,
                 name: "platform",
@@ -92,6 +112,15 @@ extension Rule.Application.Sweep.Package {
     }
 
     package mutating func run() async throws(Rule::Rule.Error) {
+        if !container.isEmpty {
+            let container = Rule.Application.Sweep.Container(image: container, seccomp: seccomp)
+            do throws(Rule::Rule.Error) {
+                Process.Exit.normal(try await container.run(CommandLine.arguments))
+            } catch {
+                Console.Output.error("rule codes sweep package: \(error)\n")
+                Process.Exit.normal(2)
+            }
+        }
         do throws(Rule::Rule.Error) {
             guard ["windows", Rule::Rule.Sweep.defaults, "embedded"].contains(platform) || Rule::Rule.Sweep.Device(rawValue: platform) != nil else {
                 throw .configuration("<platform> is windows, \(Rule::Rule.Sweep.defaults), embedded, ios, tvos, watchos or visionos, not \(platform)")

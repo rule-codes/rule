@@ -18,14 +18,24 @@ extension Rule.Application.Sweep {
         package var census: Swift.String
         package var run: Swift.String
         package var deadline: Swift.Int
+        package var container: Swift.String
 
-        package init(shard: Swift.Int = 1, work: Swift.String = "work", rule: Swift.String = "", census: Swift.String = "", run: Swift.String = "", deadline: Swift.Int = 18000) {
+        package init(
+            shard: Swift.Int = 1,
+            work: Swift.String = "work",
+            rule: Swift.String = "",
+            census: Swift.String = "",
+            run: Swift.String = "",
+            deadline: Swift.Int = 18000,
+            container: Swift.String = ""
+        ) {
             self.shard = shard
             self.work = work
             self.rule = rule
             self.census = census
             self.run = run
             self.deadline = deadline
+            self.container = container
         }
     }
 }
@@ -45,7 +55,9 @@ extension Rule.Application.Sweep.Reports {
                 in the shape census record reads, and each command's output to <work>/reportlogs. With --census and \
                 --run, it also writes what census post sends: the interface to <work>/reports/interface/<name>.json \
                 and, with census report, the coverage and conformance records to <work>/reports/coverage and \
-                <work>/reports/conformances. A repository it reaches after --deadline seconds is notrun. The exit \
+                <work>/reports/conformances. A repository it reaches after --deadline seconds is notrun. With --container, the shard runs in that Docker \
+                image (with the libraries the checks build against) at the same paths, and what it writes belongs to the \
+                user that runs the command. The exit \
                 status is 0 when the lines are written, 2 when the work directory could not be read.
                 """
         )
@@ -63,12 +75,22 @@ extension Rule.Application.Sweep.Reports {
             )
             Command::Command.Option(\.run, name: .long(.literal("run")), placeholder: "address", help: .init(abstract: "The address of the workflow run, for the records."))
             Command::Command.Option(\.deadline, name: .long(.literal("deadline")), placeholder: "seconds", help: .init(abstract: "The seconds the shard may take (default: 18000)."))
+            Command::Command.Option(
+                \.container,
+                name: .long(.literal("container")),
+                placeholder: "image",
+                help: .init(abstract: "On Linux, run in this Docker image, with the working folder at its own path (default: here).")
+            )
             Command::Command.Positional<Self, Swift.Int>(\.shard, name: "shard", placeholder: "shard", help: .init(abstract: "The shard, counted from 1."))
         }
     }
 
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
+            if !container.isEmpty {
+                let container = Rule.Application.Sweep.Container(image: container, packages: Rule.Application.Sweep.Container.reports, naming: false)
+                Process.Exit.normal(try await container.run(CommandLine.arguments))
+            }
             try await report()
         } catch {
             Console.Output.error("rule codes sweep reports: \(error)\n")

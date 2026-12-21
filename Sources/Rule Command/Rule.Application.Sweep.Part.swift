@@ -25,6 +25,8 @@ extension Rule.Application.Sweep {
         internal var chunkTimeout: Swift.Int
         package var silence: Swift.Int
         package var image: Swift.String
+        package var container: Swift.String
+        package var seccomp: Swift.String
 
         package init(
             part: Swift.String = "",
@@ -42,7 +44,9 @@ extension Rule.Application.Sweep {
             chunk: Swift.Int = 25,
             chunkTimeout: Swift.Int = 2400,
             silence: Swift.Int = 900,
-            image: Swift.String = ""
+            image: Swift.String = "",
+            container: Swift.String = "",
+            seccomp: Swift.String = ""
         ) {
             self.part = part
             self.work = work
@@ -60,6 +64,8 @@ extension Rule.Application.Sweep {
             self.chunkTimeout = chunkTimeout
             self.silence = silence
             self.image = image
+            self.container = container
+            self.seccomp = seccomp
         }
     }
 }
@@ -83,8 +89,9 @@ extension Rule.Application.Sweep.Part {
                 offplatform (this platform is not one of the repository's), notbuilt (a repository it depends on does not compile) and notrun (the part ended first). The part \
                 ends at --deadline seconds after its start. A build, listing or test run that writes no output for \
                 --silence seconds is stopped; a repository whose tests hang this way is red, and its detail names \
-                the last test that started. The exit status is 0 when the results are written, 2 \
-                when the work directory could not be read.
+                the last test that started. With --container, the part runs in that Docker image (with libsqlite3-dev) at the same paths, with --image the image's \
+                digest unless given, and what it writes belongs to the user that runs the command. The exit status is 0 when the \
+                results are written, 2 when the work directory could not be read.
                 """
         )
     }
@@ -101,13 +108,13 @@ extension Rule.Application.Sweep.Part {
                 \.untested,
                 name: .long(.literal("without-tests")),
                 placeholder: "repository",
-                help: .init(abstract: "An exception of the platform: build it, and leave its tests out. Repeat it.")
+                help: .init(abstract: "An exception of the platform: build it, and leave its tests out. Repeat it, or name several separated by spaces.")
             )
             Command::Command.Option<Self, Swift.String>.Many(
                 \.untraited,
                 name: .long(.literal("without-traits")),
                 placeholder: "repository",
-                help: .init(abstract: "Turn on this repository's default traits only. Repeat it.")
+                help: .init(abstract: "Turn on this repository's default traits only. Repeat it, or name several separated by spaces.")
             )
             Command::Command.Flag(\.defaults, name: .long(.literal("default-traits")), help: .init(abstract: "Turn on each repository's default traits only."))
             Command::Command.Option(\.listing, name: .long(.literal("list-timeout")), placeholder: "seconds", help: .init(abstract: "The seconds listing the tests may take (default: 900)."))
@@ -121,20 +128,49 @@ extension Rule.Application.Sweep.Part {
                 help: .init(abstract: "Stop a build or test that writes no output for this many seconds (default: 900).")
             )
             Command::Command.Option(\.image, name: .long(.literal("image")), placeholder: "name", help: .init(abstract: "The image or machine the part runs on, for its toolchain line."))
+            Command::Command.Option(
+                \.container,
+                name: .long(.literal("container")),
+                placeholder: "image",
+                help: .init(abstract: "On Linux, run in this Docker image, with the working folder at its own path (default: here).")
+            )
+            Command::Command.Option(
+                \.seccomp,
+                name: .long(.literal("seccomp")),
+                placeholder: "file",
+                help: .init(abstract: "With --container, the seccomp profile of the container (default: Docker's).")
+            )
             Command::Command.Positional<Self, Swift.String>(\.part, name: "part", placeholder: "part", help: .init(abstract: "The id of the part, as plan.json names it."))
         }
     }
 
     package mutating func run() async throws(Rule::Rule.Error) {
+        if !container.isEmpty {
+            let container = Rule.Application.Sweep.Container(image: container, seccomp: seccomp)
+            do throws(Rule::Rule.Error) {
+                Process.Exit.normal(try await container.run(CommandLine.arguments))
+            } catch {
+                Console.Output.error("rule codes sweep part: \(error)\n")
+                Process.Exit.normal(2)
+            }
+        }
         do throws(Rule::Rule.Error) {
             guard ["debug", "release"].contains(configuration) else {
                 throw .configuration("--configuration is debug or release, not \(configuration)")
             }
+            untested = Self.names(untested)
+            untraited = Self.names(untraited)
             var run = try Rule.Application.Sweep.Part.Run(self)
             try await run.go()
         } catch {
             Console.Output.error("rule codes sweep part: \(error)\n")
             Process.Exit.normal(2)
         }
+    }
+}
+
+extension Rule.Application.Sweep.Part {
+    package static func names(_ values: [Swift.String]) -> [Swift.String] {
+        values.flatMap { $0.split(whereSeparator: \.isWhitespace).map(Swift.String.init) }
     }
 }
