@@ -14,7 +14,8 @@ extension Rule.Application.Sweep.Package {
     struct Run {
         let command: Rule.Application.Sweep.Package
         let work: Swift.String
-        let scratch: Swift.String
+        let folder: Swift.String
+        var scratch: Swift.String
         let end: Swift.ContinuousClock.Instant
         let plan: Rule::Rule.Composition.Plan.Part
         let heads: [Swift.String: Rule.Application.Sweep.Head]
@@ -29,7 +30,9 @@ extension Rule.Application.Sweep.Package {
             self.end = Swift.ContinuousClock.now.advanced(by: .seconds(command.deadline))
             let work = try Rule.Application.Sweep.Part.absolute(command.work)
             self.work = work
-            self.scratch = command.scratch.isEmpty ? "\(work)/scratch" : command.scratch
+            let folder = command.scratch.isEmpty ? "\(work)/scratch" : command.scratch
+            self.folder = folder
+            self.scratch = folder
             let plan = Rule::Rule.Composition.Plan(json: try Rule.Application.Sweep.read("\(work)/plan.json"))
             guard let part = plan.parts.first(where: { $0.id == command.part }) else {
                 throw .configuration("plan.json has no group \(command.part)")
@@ -53,15 +56,16 @@ extension Rule.Application.Sweep.Package.Run {
     ) async throws(Rule::Rule.Error) -> (detail: Swift.String, tests: Swift.Int?, seconds: Swift.Int?)? {
         try Rule.Application.Compose.make("\(root)/.swiftpm/configuration")
         try Rule.Application.Compose.write(mirrors + "\n", at: "\(root)/.swiftpm/configuration/mirrors.json")
-        Rule.Application.Sweep.remove(scratch)
+        self.scratch = try Self.clean(folder)
         let directory = File.Directory(try Rule.Application.Compose.path(root))
-        let scratch = ["--scratch-path", self.scratch]
-        var resolve = try await swiftpm(["package", "resolve"] + scratch, in: directory, log: "\(logs)/\(name).resolve.log", seconds: 1200)
-        if Self.limited(resolve.status), Swift.ContinuousClock.now.advanced(by: .seconds(60)) < end {
-            print("the resolve of \(name) reached its time limit; once more on a clean scratch folder")
-            Rule.Application.Sweep.remove(self.scratch)
-            resolve = try await swiftpm(["package", "resolve"] + scratch, in: directory, log: "\(logs)/\(name).resolve.log", seconds: 1200)
+        let log = "\(logs)/\(name).resolve.log"
+        var resolve = try await tool.swift(["package", "resolve", "--scratch-path", self.scratch], in: directory, log: log, timeout: limit(1200))
+        if Self.limited(resolve.status) || Self.crashed(resolve.status), Swift.ContinuousClock.now.advanced(by: .seconds(60)) < end {
+            print("the resolve of \(name) ended with \(resolve.status); once more on a clean scratch folder")
+            self.scratch = try Self.clean(folder)
+            resolve = try await tool.swift(["package", "resolve", "--scratch-path", self.scratch], in: directory, log: log, timeout: limit(1200))
         }
+        let scratch = ["--scratch-path", self.scratch]
         guard resolve.status == .exited(code: 0) else {
             let network = ["Failed to clone", "Could not resolve host", "no connectivity", "Failed to connect", "unable to access"]
             if network.contains(where: { resolve.text.contains($0) }) {
@@ -237,7 +241,25 @@ extension Rule.Application.Sweep.Package.Run {
     }
 
     static func crashed(_ status: Process.Status) -> Swift.Bool {
-        status == .signaled(signal: 11) || status == .signaled(signal: 4) || status == .exited(code: 139) || status == .exited(code: 132)
+        switch status {
+        case .signaled(signal: 4), .signaled(signal: 11), .exited(code: 132), .exited(code: 139): true
+        case .exited(let code): Swift.UInt32(truncatingIfNeeded: code) >> 28 == 0xC
+        default: false
+        }
+    }
+
+    static func clean(
+        _ folder: Swift.String,
+        delete: (File.Path) throws(File.System.Delete.Error) -> Void = { path throws(File.System.Delete.Error) in try File.System.Delete.delete(at: path, contents: .deleted) }
+    ) throws(Rule::Rule.Error) -> Swift.String {
+        for number in 0..<100 {
+            let place = number == 0 ? folder : "\(folder)-\(number)"
+            let path = try Rule.Application.Compose.path(place)
+            guard File.System.Stat.exists(at: path) else { return place }
+            do throws(File.System.Delete.Error) { try delete(path) } catch { print("the scratch folder \(place) could not be removed: \(error)") }
+            if !File.System.Stat.exists(at: path) { return place }
+        }
+        throw .configuration("no scratch folder at \(folder) could be removed")
     }
 
     mutating func judge(_ name: Swift.String, step: Swift.String, run: (status: Process.Status, text: Swift.String), since t0: Swift.ContinuousClock.Instant) {

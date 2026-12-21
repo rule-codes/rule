@@ -17,6 +17,29 @@ extension Rule.Application.Sweep.Package {
             #expect(Run.last(in: "Fetching a\r\nComputed swift-syntax 604.0.0\n") == "Computed swift-syntax 604.0.0")
         }
 
+        @Test(arguments: [-1_073_741_819, -1_073_741_795, 132, 139] as [Swift.Int32])
+        func `an exit code that states a crash is a crash, on Windows too`(code: Swift.Int32) {
+            #expect(Run.crashed(.exited(code: code)))
+        }
+
+        @Test(arguments: [0, 1, 124, -1] as [Swift.Int32])
+        func `an exit code the process chose is no crash`(code: Swift.Int32) {
+            #expect(!Run.crashed(.exited(code: code)))
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `a scratch folder that cannot be removed is not used again`() throws {
+            let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-package-tests", key: "", suffix: "")
+            let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-package-scratch-"))"
+            defer { Rule.Application.Sweep.remove(work) }
+            let folder = "\(work)/b"
+            #expect(try Run.clean(folder) == folder)
+            try Rule.Application.Compose.make("\(folder)/checkouts")
+            #expect(try Run.clean(folder, delete: { _ in }) == "\(folder)-1")
+            #expect(try Run.clean(folder) == folder)
+            #expect(!File.System.Stat.exists(at: try File.Path(folder)))
+        }
+
         @Test(.timeLimit(.minutes(5)))
         func `linux-default builds each package with its own default traits: one that names the trait it uses is green, one that does not is red`() async throws {
             let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-package-tests", key: "", suffix: "")
