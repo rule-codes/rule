@@ -21,19 +21,21 @@ extension Rule.Readme.Interface {
         } catch {
             throw .configuration("the interface record is not JSON: \(error)")
         }
-        guard let modules = document["modules"].array else {
-            throw .configuration("the interface record holds no modules array")
+        guard let symbols = document["symbols"].array else {
+            throw .configuration("the interface record holds no symbols array")
+        }
+        var names: [Swift.String] = []
+        var grouped: [Swift.String: [Symbol]] = [:]
+        for symbol in symbols {
+            let module = Swift.String(symbol["module"] as JSON?) ?? ""
+            if grouped[module] == nil { names.append(module) }
+            grouped[module, default: []].append(
+                Symbol(kind: Swift.String(symbol["kind"] as JSON?) ?? "", name: Swift.String(symbol["name"] as JSON?) ?? "")
+            )
         }
         self.init(
-            sha: Swift.String(document["sha"] as JSON?) ?? "",
-            modules: modules.map { module in
-                Module(
-                    name: Swift.String(module["module"] as JSON?) ?? "",
-                    symbols: (module["symbols"].array ?? []).map { symbol in
-                        Symbol(kind: Swift.String(symbol["kind"] as JSON?) ?? "", name: Swift.String(symbol["name"] as JSON?) ?? "")
-                    }
-                )
-            }
+            sha: Swift.String(document["head"] as JSON?) ?? "",
+            modules: names.map { name in Module(name: name, symbols: grouped[name] ?? []) }
         )
     }
 

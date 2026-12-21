@@ -42,11 +42,11 @@ struct `Rule.Readme Tests` {
         """
 
     static let interface = """
-        {"repository":"rule-codes/ietf-rfc-3339","sha":"ad81bb0","modules":[{"module":"IETF_RFC_3339","symbols":[
-        {"kind":"struct","name":"IETF.RFC.3339.DateTime","declaration":"struct DateTime","conformances":[]},
-        {"kind":"property","name":"IETF.RFC.3339.DateTime.year","declaration":"var year: Int","conformances":[]},
-        {"kind":"protocol","name":"ISO.`9075`.Database","declaration":"protocol Database","conformances":[]},
-        {"kind":"protocol","name":"IETF.RFC.3339.Clock","declaration":"protocol Clock","conformances":[]}]}]}
+        {"repository":"rule-codes/ietf-rfc-3339","head":"ad81bb0","platform":"linux","run":"","at":0,"symbols":[
+        {"module":"IETF_RFC_3339","kind":"struct","name":"IETF.RFC.3339.DateTime","declaration":"struct DateTime","conformances":[]},
+        {"module":"IETF_RFC_3339","kind":"property","name":"IETF.RFC.3339.DateTime.year","declaration":"var year: Int","conformances":[]},
+        {"module":"IETF_RFC_3339","kind":"protocol","name":"ISO.`9075`.Database","declaration":"protocol Database","conformances":[]},
+        {"module":"IETF_RFC_3339","kind":"protocol","name":"IETF.RFC.3339.Clock","declaration":"protocol Clock","conformances":[]}]}
         """
 
     static let row = Rule.Inventory.Row(
@@ -63,6 +63,16 @@ struct `Rule.Readme Tests` {
         #expect(manifest.platforms == ["macOS 26", "iOS 26.0"])
         #expect(manifest.supports == ["Tests/Support", "Sources/Store Test Support"])
         #expect(manifest.sources == ["Sources/IETF RFC 3339", "Tests/Support", "Sources/Store Test Support"])
+    }
+
+    @Test
+    func `the interface record served by rule.codes groups its symbols by module`() throws {
+        let interface = try Rule.Readme.Interface(json: """
+            {"head":"349b749","symbols":[{"module":"A","kind":"enum","name":"A"},{"module":"B","kind":"enum","name":"B"},{"module":"A","kind":"struct","name":"A.C"}]}
+            """)
+        #expect(interface.sha == "349b749")
+        #expect(interface.modules.map(\.name) == ["A", "B"])
+        #expect(interface.modules.first?.symbols.map(\.name) == ["A", "A.C"])
     }
 
     @Test
