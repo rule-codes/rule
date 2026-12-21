@@ -38,6 +38,7 @@ extension Rule.Application {
         case macos(Macos)
         case credential(Credential)
         case skip(Skip)
+        case expiry(Expiry)
     }
 }
 
@@ -167,7 +168,7 @@ extension Rule.Application.Sweep {
         .init(
             name: "sweep",
             abstract:
-                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential and skip."
+                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip and expiry."
         )
     }
 
@@ -348,6 +349,12 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.skip
                 )
+                Command::Command.Subcommand.Case(
+                    "expiry",
+                    help: .init(abstract: "Compare the day a secret's token expires with today, by GitHub's clock."),
+                    initial: { .init() },
+                    map: Self.expiry
+                )
             }
         }
     }
@@ -469,6 +476,10 @@ extension Rule.Application.Sweep {
         case .skip(var command):
             try await command.run()
             self = .skip(command)
+
+        case .expiry(var command):
+            try await command.run()
+            self = .expiry(command)
         }
     }
 }
