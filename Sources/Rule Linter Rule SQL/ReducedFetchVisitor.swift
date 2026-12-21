@@ -124,7 +124,8 @@ package let `reduced fetch message`: Swift::String =
     + "same module that returns the rows of a `fetch.all` counts as that `fetch.all`. The work and the memory "
     + "then grow with every stored row, and a limit on the read does not change that. Fix: ask the database for "
     + "the answer: a `where`, an `order` with a `limit`, `newest(per:by:)`, `fetch.count`, `fetch.one`, or a "
-    + "select of the columns used."
+    + "select of the columns used. Rows grouped by a key path and read only as `groups[parent.id]` put children "
+    + "under their parents and are no finding."
 
 internal struct ReducedFetchVisitor {
     var reducers: [Syntax] = []
@@ -171,7 +172,7 @@ extension ReducedFetchVisitor {
                 reductions.append(Syntax(reducer))
             } else if let filter = Lint.SQL.Read.loopFilter(over: top) {
                 reductions.append(Syntax(filter.whereKeyword))
-            } else if Self.grouped(top) {
+            } else if let grouping = Self.grouping(top), !Self.nests(grouping, in: body) {
                 reductions.append(top)
             } else {
                 whole = true
@@ -202,10 +203,25 @@ extension ReducedFetchVisitor {
         return nil
     }
 
-    private static func grouped(_ expression: Syntax) -> Swift::Bool {
+    private static func grouping(_ expression: Syntax) -> FunctionCallExprSyntax? {
         guard let argument = expression.parent?.as(LabeledExprSyntax.self), argument.label?.text == "grouping",
-            let call = argument.parent?.parent?.as(FunctionCallExprSyntax.self)
+            let call = argument.parent?.parent?.as(FunctionCallExprSyntax.self),
+            Lint.SQL.Read.isDictionary(call.calledExpression)
+        else { return nil }
+        return call
+    }
+
+    private static func nests(_ grouping: FunctionCallExprSyntax, in body: Syntax) -> Swift::Bool {
+        guard grouping.arguments.last?.label?.text == "by", grouping.arguments.last?.expression.is(KeyPathExprSyntax.self) == true,
+            grouping.trailingClosure == nil, let name = Lint.SQL.Read.bound(Syntax(grouping))
         else { return false }
-        return Lint.SQL.Read.isDictionary(call.calledExpression)
+        let references = ReferenceFinder.references(named: name, after: grouping.endPosition, in: body)
+        return !references.isEmpty
+            && references.allSatisfy { reference in
+                guard let lookup = reference.parent?.as(SubscriptCallExprSyntax.self), lookup.calledExpression.id == ExprSyntax(reference).id,
+                    let key = lookup.arguments.first, key.label == nil
+                else { return false }
+                return key.expression.as(MemberAccessExprSyntax.self)?.declName.baseName.text == "id"
+            }
     }
 }
