@@ -277,7 +277,7 @@ extension Rule.Application.Compose {
             do throws(Rule::Rule.Error) {
                 return .success(
                     try await Self.blocking { () throws(Rule::Rule.Error) in
-                        try Rule::Rule.Composition.Member(checkout: checkout, scratch: Self.scratch(of: checkout, under: directory))
+                        try Rule::Rule.Composition.Member(checkout: checkout, scratch: Self.scratch(of: checkout, under: directory), cache: Self.manifests(under: directory))
                     }
                 )
             } catch {
@@ -369,7 +369,7 @@ extension Rule.Application.Compose {
                     return .success(
                         try await Self.blocking { () throws(Rule::Rule.Error) in
                             let checkout = try Self.checkout(of: entry.name, at: entry.address, under: directory)
-                            return try Rule::Rule.Composition.Member(checkout: checkout, scratch: Self.scratch(of: checkout, under: directory))
+                            return try Rule::Rule.Composition.Member(checkout: checkout, scratch: Self.scratch(of: checkout, under: directory), cache: Self.manifests(under: directory))
                         }
                     )
                 } catch {
@@ -412,6 +412,10 @@ extension Rule.Application.Compose {
             }
         }
         return checkouts
+    }
+
+    static func manifests(under directory: File.Directory) -> File.Directory {
+        directory[directory: File.Path.Component(unchecked: "manifests")]
     }
 
     static func scratch(of checkout: File.Directory, under directory: File.Directory) -> Swift.String {

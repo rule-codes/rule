@@ -28,7 +28,7 @@ extension Rule.Composition {
 }
 
 extension Rule.Composition.Member {
-    package init(checkout: File.Directory, manager: Package.Manager = .init(), scratch: Swift.String? = nil) throws(Rule.Error) {
+    package init(checkout: File.Directory, manager: Package.Manager = .init(), scratch: Swift.String? = nil, cache: File.Directory? = nil) throws(Rule.Error) {
         let root = "\(checkout.path)"
         guard let location = Package.Manifest.Dependency.Location(root) else {
             throw .configuration("\(root) has no name to give the package")
@@ -41,7 +41,7 @@ extension Rule.Composition.Member {
         }
         let manifest: Package.Manifest.Evaluation
         do throws(Package.Manager.Error) {
-            manifest = try manager.evaluation(at: checkout, scratch: scratch)
+            manifest = try manager.evaluation(at: checkout, scratch: scratch, cache: cache)
         } catch {
             switch error {
             case .command(_, let stderr):

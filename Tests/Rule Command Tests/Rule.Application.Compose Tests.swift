@@ -138,5 +138,29 @@ extension Rule.Application.Compose {
             let member = try Rule.Composition.Member(checkout: directory, scratch: scratch)
             #expect("\(member.manifest.name)" == "gate")
         }
+
+        @Test(.timeLimit(.minutes(1))) func `a manifest that did not change is read from the manifests folder of the composition`() throws {
+            let root = "/tmp/rule-compose-cache-\(Swift.Int.random(in: 0..<1_000_000))"
+            let checkout = "\(root)/gate"
+            try Rule.Application.Allocations.create("\(checkout)/Sources/Gate")
+            let manifest = """
+                // swift-tools-version: 6.4
+
+                import PackageDescription
+
+                let package = Package(name: "gate", targets: [.target(name: "Gate")])
+
+                """
+            try Rule.Application.Rename.write(manifest, to: Rule.Application.Compose.path("\(checkout)/Package.swift"))
+            let directory = File.Directory(try Rule.Application.Compose.path(checkout))
+            let under = File.Directory(try Rule.Application.Compose.path(root))
+            let scratch = Rule.Application.Compose.scratch(of: directory, under: under)
+            let cache = Rule.Application.Compose.manifests(under: under)
+            let first = try Rule.Composition.Member(checkout: directory, scratch: scratch, cache: cache)
+            let stored = try File.Directory.Contents.list(at: cache)
+            let second = try Rule.Composition.Member(checkout: directory, scratch: scratch, cache: cache)
+            #expect(stored.count == 1)
+            #expect(first.manifest == second.manifest)
+        }
     }
 }
