@@ -31,8 +31,9 @@ extension Rule.Application.Sweep.Reason {
                 gives: the first compiler error with its file and line; the tests that failed (at most 10, and how \
                 many more); when the test process trapped or crashed, the tests that were running and the trap's \
                 message; and the log's lines around these, in at most 2,000 characters. A result whose log names \
-                none of these keeps its detail. The files are written in place. The exit status is 0 when they are \
-                written, 2 when one could not be read or written.
+                none of these keeps its detail. A <results> named with a final slash is a folder: its files named \
+                results-*.jsonl, in the order of their names; a folder that does not exist gives none. The files are \
+                written in place. The exit status is 0 when they are written, 2 when one could not be read or written.
                 """
         )
     }
@@ -44,14 +45,14 @@ extension Rule.Application.Sweep.Reason {
                 \.results,
                 name: "results",
                 placeholder: "results",
-                help: .init(abstract: "A file of results, one line of JSON for each package.")
+                help: .init(abstract: "A file of results, one line of JSON for each package, or a folder of them (a final slash).")
             )
         }
     }
 
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
-            for file in results {
+            for file in try Self.files(results) {
                 var lines: [Swift.String] = []
                 for result in try Rule.Application.Sweep.lines(file) {
                     let log = "\(logs)/\(Swift.String(result["name"])).log"
@@ -70,5 +71,21 @@ extension Rule.Application.Sweep.Reason {
             Console.Output.error("rule codes sweep reason: \(error)\n")
             Process.Exit.normal(2)
         }
+    }
+}
+
+extension Rule.Application.Sweep.Reason {
+    static func files(_ results: [Swift.String]) throws(Rule::Rule.Error) -> [Swift.String] {
+        var files: [Swift.String] = []
+        for given in results {
+            guard given.hasSuffix("/") else {
+                files.append(given)
+                continue
+            }
+            guard File(try Rule.Application.Compose.path(given)).stat.isDirectory else { continue }
+            let names = try Rule.Application.Sweep.Graph.entries(of: given)
+            files += names.filter { $0.hasPrefix("results-") && $0.hasSuffix(".jsonl") }.sorted().map { given + $0 }
+        }
+        return files
     }
 }
