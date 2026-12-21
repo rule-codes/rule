@@ -1,3 +1,4 @@
+import File_System
 import Rule
 import Testing
 
@@ -14,6 +15,17 @@ extension Rule.Application.Sweep.Build {
             #expect(plain.hasSuffix("/census\" '/o/census'"))
             let owned = build.script(package: "/s/census-server", scratch: "/tmp/build", into: "/o/census", owner: "1001:118")
             #expect(owned.hasSuffix("chown -R 1001:118 '/o/census' '/s/census-server'"))
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func `the destination makes the folder and leaves the file to the copy`() throws {
+            let root = "/tmp/rule-sweep-build-\(Swift.UInt.random(in: 0...Swift.UInt.max))"
+            defer { Rule.Application.Sweep.remove(root) }
+            let (folder, file) = try Rule.Application.Sweep.Build.destination("\(root)/out/rule")
+            #expect(folder.hasSuffix("/out"))
+            #expect(file == "\(folder)/rule")
+            #expect(File(try Rule.Application.Compose.path(folder)).stat.isDirectory)
+            #expect(!File(try Rule.Application.Compose.path(file)).stat.isDirectory)
         }
     }
 }

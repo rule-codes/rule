@@ -112,9 +112,7 @@ extension Rule.Application.Sweep.Build {
 
     private func build(checkout: Swift.String) async -> Swift.Int32 {
         do throws(Rule::Rule.Error) {
-            let file = try Rule.Application.Sweep.Part.absolute(into)
-            let folder = Swift.String(file[..<(file.lastIndex(of: "/") ?? file.startIndex)])
-            try Rule.Application.Compose.make(folder)
+            let (folder, file) = try Self.destination(into)
             let package = path.isEmpty ? checkout : "\(checkout)/\(path)"
             let program: [Swift.String]
             #if os(Linux)
@@ -136,6 +134,14 @@ extension Rule.Application.Sweep.Build {
             Console.Output.error("rule codes sweep build: \(error)\n")
             return 1
         }
+    }
+
+    static func destination(_ into: Swift.String) throws(Rule::Rule.Error) -> (folder: Swift.String, file: Swift.String) {
+        let slash = into.lastIndex(of: "/")
+        let parent = slash.map { Swift.String(into[..<$0]) } ?? "."
+        let name = slash.map { Swift.String(into[into.index(after: $0)...]) } ?? into
+        let folder = try Rule.Application.Sweep.Part.absolute(parent.isEmpty ? "/" : parent)
+        return (folder, folder.hasSuffix("/") ? folder + name : "\(folder)/\(name)")
     }
 
     package func script(package: Swift.String, scratch: Swift.String, into: Swift.String, owner: Swift.String?) -> Swift.String {
