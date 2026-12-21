@@ -94,5 +94,49 @@ extension Rule.Application.Compose {
             #expect(found.map(\.project) == ["dep", "tool kit"])
             #expect(found.first?.command == "SwiftCompile normal arm64 (in target 'B' from project 'dep')")
         }
+
+        @Test func `a manifest is read with a scratch path of its own, not the build folder of the checkout`() {
+            let scratch = Rule.Application.Compose.scratch(
+                of: File.Directory("/checkouts/atom"),
+                under: File.Directory("/composition")
+            )
+            #expect(scratch == "/composition/scratch/atom")
+        }
+
+        @Test(.timeLimit(.minutes(1))) func `checkouts that exist are returned in the order stated, with the clones side by side`() async throws {
+            let root = "/tmp/rule-compose-checkouts-\(Swift.Int.random(in: 0..<1_000_000))"
+            var stated: [Swift.String] = []
+            for name in ["c", "a", "b"] {
+                try Rule.Application.Allocations.create("\(root)/\(name)")
+                stated.append("\(root)/\(name)")
+            }
+            let found = try await Rule.Application.Compose.checkouts(of: stated, under: File.Directory(File.Path(root)))
+            #expect(found.map { "\($0.path)" } == stated)
+            #expect(Rule.Application.Compose.clones > 1)
+        }
+
+        @Test(.timeLimit(.minutes(1))) func `a manifest is read while another build holds the build folder of the checkout`() async throws {
+            let root = "/tmp/rule-compose-scratch-\(Swift.Int.random(in: 0..<1_000_000))"
+            let checkout = "\(root)/gate"
+            try Rule.Application.Allocations.create("\(checkout)/Sources/Gate")
+            let manifest = """
+                // swift-tools-version: 6.4
+
+                import PackageDescription
+
+                let package = Package(
+                    name: "gate",
+                    products: [.library(name: "Gate", targets: ["Gate"])],
+                    targets: [.target(name: "Gate")]
+                )
+
+                """
+            try Rule.Application.Rename.write(manifest, to: Rule.Application.Compose.path("\(checkout)/Package.swift"))
+            try Rule.Application.Allocations.create("\(checkout)/.build")
+            let directory = File.Directory(try Rule.Application.Compose.path(checkout))
+            let scratch = Rule.Application.Compose.scratch(of: directory, under: File.Directory(try Rule.Application.Compose.path(root)))
+            let member = try Rule.Composition.Member(checkout: directory, scratch: scratch)
+            #expect("\(member.manifest.name)" == "gate")
+        }
     }
 }

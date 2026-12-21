@@ -270,19 +270,15 @@ extension Rule.Application.Compose {
     private func compose() async throws(Rule::Rule.Error) -> Swift.Bool {
         let into = into
         let repositories = repositories
-        let (directory, checkouts) = try await Self.blocking { () throws(Rule::Rule.Error) in
-            let directory = try Self.directory(into)
-            var checkouts: [File.Directory] = []
-            for repository in repositories {
-                checkouts.append(try Self.checkout(of: repository, under: directory))
-            }
-            return (directory, checkouts)
-        }
+        let directory = try await Self.blocking { () throws(Rule::Rule.Error) in try Self.directory(into) }
+        let checkouts = try await Self.checkouts(of: repositories, under: directory)
         let read: [Swift.Result<Rule::Rule.Composition.Member, Rule::Rule.Error>] = await Async.Fanout().map(checkouts) {
             checkout in
             do throws(Rule::Rule.Error) {
                 return .success(
-                    try await Self.blocking { () throws(Rule::Rule.Error) in try Rule::Rule.Composition.Member(checkout: checkout) }
+                    try await Self.blocking { () throws(Rule::Rule.Error) in
+                        try Rule::Rule.Composition.Member(checkout: checkout, scratch: Self.scratch(of: checkout, under: directory))
+                    }
                 )
             } catch {
                 return .failure(error)
@@ -361,30 +357,66 @@ extension Rule.Application.Compose {
         while true {
             let absences = Rule::Rule.Composition.absences(among: members, organizations: Rule.organizations)
             guard !absences.isEmpty else { return members }
-            for absence in absences {
-                let users = absence.users.map { "\($0)" }.joined(separator: ", ")
-                let address = members.lazy.compactMap { $0.address(of: absence.name, in: Rule.organizations) }.first
-                var member: Rule::Rule.Composition.Member
+            let wanted: [(name: Swift.String, users: Swift.String, address: Swift.String?)] = absences.map { absence in
+                (
+                    name: absence.name,
+                    users: absence.users.map { "\($0)" }.joined(separator: ", "),
+                    address: members.lazy.compactMap { $0.address(of: absence.name, in: Rule.organizations) }.first
+                )
+            }
+            let added: [Swift.Result<Rule::Rule.Composition.Member, Rule::Rule.Error>] = await Async.Fanout(jobs: Self.clones).map(wanted) { entry in
                 do throws(Rule::Rule.Error) {
-                    member = try await Self.blocking { () throws(Rule::Rule.Error) in
-                        try Rule::Rule.Composition.Member(
-                            checkout: try Self.checkout(
-                                of: absence.name,
-                                at: address,
-                                under: directory
-                            )
-                        )
-                    }
+                    return .success(
+                        try await Self.blocking { () throws(Rule::Rule.Error) in
+                            let checkout = try Self.checkout(of: entry.name, at: entry.address, under: directory)
+                            return try Rule::Rule.Composition.Member(checkout: checkout, scratch: Self.scratch(of: checkout, under: directory))
+                        }
+                    )
                 } catch {
-                    throw .repository("cannot add \(absence.name), taken from its address by \(users): \(error)")
+                    return .failure(.repository("cannot add \(entry.name), taken from its address by \(entry.users): \(error)"))
+                }
+            }
+            for (entry, result) in zip(wanted, added) {
+                var member: Rule::Rule.Composition.Member
+                switch result {
+                case .success(let read): member = read
+                case .failure(let error): throw error
                 }
                 member.tested = Rule::Rule.Composition.Member.tested(member.name, without: untested, with: tested)
                 member.traited = !untraited.contains("\(member.name)")
                 member.launched = !unlaunched.contains("\(member.name)")
                 members.append(member)
-                print("added: \(absence.name): the list does not name it; taken from its address by \(users)")
+                print("added: \(entry.name): the list does not name it; taken from its address by \(entry.users)")
             }
         }
+    }
+
+    static let clones: Cardinal = 8
+
+    static func checkouts(
+        of repositories: [Swift.String],
+        under directory: File.Directory
+    ) async throws(Rule::Rule.Error) -> [File.Directory] {
+        let read: [Swift.Result<File.Directory, Rule::Rule.Error>] = await Async.Fanout(jobs: clones).map(repositories) { repository in
+            do throws(Rule::Rule.Error) {
+                return .success(try await blocking { () throws(Rule::Rule.Error) in try checkout(of: repository, under: directory) })
+            } catch {
+                return .failure(error)
+            }
+        }
+        var checkouts: [File.Directory] = []
+        for result in read {
+            switch result {
+            case .success(let checkout): checkouts.append(checkout)
+            case .failure(let error): throw error
+            }
+        }
+        return checkouts
+    }
+
+    static func scratch(of checkout: File.Directory, under directory: File.Directory) -> Swift.String {
+        let name = "\(checkout.path)".split(separator: "/").last.map(Swift.String.init) ?? "package"
+        return "\(directory.path)/scratch/\(name)"
     }
 
     static func blocking<Value: Sendable>(
