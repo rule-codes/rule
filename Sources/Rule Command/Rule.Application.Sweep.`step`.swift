@@ -46,7 +46,7 @@ extension Rule.Application.Sweep {
 
     static let stepWatchdog = """
         t=$1; shift
-        if command -v setsid > /dev/null; then setsid "$@" & else set -m; "$@" & fi
+        if command -v setsid > /dev/null; then setsid "$@" & else set -m; "$@" & set +m; fi
         p=$!
         trap 'kill -KILL -"$p" 2>/dev/null; exit 143' TERM INT HUP
         n=0

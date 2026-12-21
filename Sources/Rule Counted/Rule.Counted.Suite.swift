@@ -131,7 +131,7 @@ extension Rule.Counted {
             line("        /// The allocation calls `body` makes on the calling thread.")
             line("        static func count(_ body: () -> Swift.Void) -> Swift.UInt {")
             line("            #if os(macOS)")
-            line("                Apple_Darwin::Darwin.Memory.Allocation.Count.measure(body).calls.rawValue")
+            line("                Apple.Darwin.Memory.Allocation.Count.measure(body).calls.rawValue")
             line("            #else")
             line("                Linux.Memory.Allocation.Count.measure(body).calls.rawValue")
             line("            #endif")

@@ -468,24 +468,21 @@ extension Rule.Application.Compose {
     {
         let stated = try path(repository)
         if File(stated).stat.isDirectory {
-            do throws(File.System.Canonical.Error) {
-                return File.Directory(try File.System.Canonical.resolve(stated))
-            } catch {
-                throw .filesystem("cannot resolve \(repository): \(error)")
-            }
+            return File.Directory(try Rule.Application.Rename.resolved(repository))
         }
         guard !repository.contains("/"), !repository.hasPrefix(".") else {
             throw .configuration("\(repository) is neither a directory nor the name of a repository")
         }
-        let clone = try path("\(directory.path)/checkouts/\(repository)")
-        if File(clone).stat.isDirectory { return File.Directory(clone) }
+        let name = "\(directory.path)/checkouts/\(repository)"
+        let clone = try path(name)
+        if File(clone).stat.isDirectory { return File.Directory(try Rule.Application.Rename.resolved(name)) }
         let address = address ?? "https://github.com/\(Rule.organization)/\(repository)"
         do throws(Git.Client.Error) {
             try Git.Client().clone(address, depth: 1 as Cardinal, to: clone)
         } catch {
             throw .repository("cannot clone \(address): \(error)")
         }
-        return File.Directory(clone)
+        return File.Directory(try Rule.Application.Rename.resolved(name))
     }
 
     static func path(_ text: Swift.String) throws(Rule::Rule.Error) -> File.Path {
@@ -822,7 +819,7 @@ extension Rule.Application.Compose {
 
     static let watchdog = """
         s=$1; t=$2; w=$3; shift 3
-        if command -v setsid > /dev/null; then setsid "$@" >> "$0" 2>&1 & else set -m; "$@" >> "$0" 2>&1 & fi
+        if command -v setsid > /dev/null; then setsid "$@" >> "$0" 2>&1 & else set -m; "$@" >> "$0" 2>&1 & set +m; fi
         p=$!
         trap 'kill -KILL -"$p" 2>/dev/null; exit 143' TERM INT HUP
         seen=$(ls -lR "$0" ${w:+"$w"} 2>/dev/null | cksum); quiet=0; all=0; tick=0

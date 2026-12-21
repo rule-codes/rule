@@ -108,7 +108,7 @@ extension Rule.Application.Compose {
             var stated: [Swift.String] = []
             for name in ["c", "a", "b"] {
                 try Rule.Application.Allocations.create("\(root)/\(name)")
-                stated.append("\(root)/\(name)")
+                stated.append("\(try Rule.Application.Rename.resolved("\(root)/\(name)"))")
             }
             let found = try await Rule.Application.Compose.checkouts(of: stated, under: File.Directory(File.Path(root)))
             #expect(found.map { "\($0.path)" } == stated)
