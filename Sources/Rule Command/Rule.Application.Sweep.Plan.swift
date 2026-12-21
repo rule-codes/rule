@@ -12,6 +12,9 @@ extension Rule.Application.Sweep {
         package var platform: Swift.String
         package var only: [Swift.String]
         package var ids: Swift.Bool = false
+        package var tested: Swift.String = ""
+        package var into: Swift.String = ""
+        package var output: Swift.Bool = false
 
         package init(graph: Swift.String = "work/graph.json", budget: Swift.Int = 16000, platform: Swift.String = "linux", only: [Swift.String] = []) {
             self.graph = graph
@@ -31,7 +34,10 @@ extension Rule.Application.Sweep.Plan {
                 The parts of the graph --graph holds, as rule codes compose --parts splits them: each part tests \
                 some repositories of one layer group and holds every repository they depend on, within --budget \
                 Swift files. Each part's id is <platform>-<number>. --only tests the repositories it names only \
-                (repeat it); --ids prints only the parts' ids. The exit status is 0, or 2 when the graph could not be read.
+                (repeat it, or give names separated by spaces); --ids prints only the parts' ids. --tested adds the names a \
+                file holds, as rule codes sweep choose --output writes them; when neither it nor --only names one, \
+                as after a push that moved rule only, there is no part. --into writes the parts to a file, and \
+                --output writes parts=<ids> to GITHUB_OUTPUT, for a workflow's step. The exit status is 0, or 2 when the graph could not be read.
                 """
         )
     }
@@ -61,6 +67,14 @@ extension Rule.Application.Sweep.Plan {
                 name: .long(.literal("ids")),
                 help: .init(abstract: "Print only the ids of the parts, as a JSON array.")
             )
+            Command::Command.Option(
+                \.tested,
+                name: .long(.literal("tested")),
+                placeholder: "file",
+                help: .init(abstract: "Test the repositories this file names too; with none named, plan no part.")
+            )
+            Command::Command.Option(\.into, name: .long(.literal("into")), placeholder: "file", help: .init(abstract: "Write the parts to this file."))
+            Command::Command.Flag(\.output, name: .long(.literal("output")), help: .init(abstract: "Write parts=<ids> to GITHUB_OUTPUT."))
             Command::Command.Option<Self, Swift.String>.Many(
                 \.only,
                 name: .long(.literal("only")),
@@ -72,14 +86,33 @@ extension Rule.Application.Sweep.Plan {
 
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
-            let plan = Rule::Rule.Composition.Plan(
-                nodes: try Rule.Application.Sweep.graph(graph),
-                budget: budget,
-                tested: only.isEmpty ? nil : Swift.Set(only),
-                prefix: platform
-            )
-            if ids {
-                print(JSON.array(plan.parts.map { .string($0.id) }).serialize())
+            var names = only.flatMap { $0.split(whereSeparator: \.isWhitespace).map(Swift.String.init) }
+            if !tested.isEmpty {
+                names += try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(tested))
+                    .split(whereSeparator: \.isWhitespace).map(Swift.String.init)
+            }
+            let plan =
+                !tested.isEmpty && names.isEmpty
+                ? Rule::Rule.Composition.Plan(parts: [])
+                : Rule::Rule.Composition.Plan(
+                    nodes: try Rule.Application.Sweep.graph(graph),
+                    budget: budget,
+                    tested: names.isEmpty ? nil : Swift.Set(names),
+                    prefix: platform
+                )
+            let identities = JSON.array(plan.parts.map { .string($0.id) }).serialize()
+            if !into.isEmpty {
+                try Rule.Application.Compose.write(plan.json.serialize() + "\n", at: into)
+            }
+            if output {
+                try Rule.Application.Sweep.output(["parts=\(identities)"])
+            }
+            if !into.isEmpty || output {
+                for part in plan.parts {
+                    print("\(part.id): tests \(part.tested.count), members \(part.members.count), \(part.files) files")
+                }
+            } else if ids {
+                print(identities)
             } else {
                 print(plan.json.serialize())
                 for part in plan.parts {

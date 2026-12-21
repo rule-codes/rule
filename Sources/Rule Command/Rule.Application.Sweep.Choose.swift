@@ -19,6 +19,7 @@ extension Rule.Application.Sweep {
         package var hidden: Swift.Bool
         package var narrow: Swift.Bool
         package var toolchain: Swift.String
+        package var output: Swift.Bool
 
         package init(
             work: Swift.String = "work",
@@ -30,7 +31,8 @@ extension Rule.Application.Sweep {
             hops: Swift.Bool = false,
             hidden: Swift.Bool = false,
             narrow: Swift.Bool = false,
-            toolchain: Swift.String = ""
+            toolchain: Swift.String = "",
+            output: Swift.Bool = false
         ) {
             self.work = work
             self.lintID = lintID
@@ -42,6 +44,7 @@ extension Rule.Application.Sweep {
             self.hidden = hidden
             self.narrow = narrow
             self.toolchain = toolchain
+            self.output = output
         }
     }
 }
@@ -69,7 +72,10 @@ extension Rule.Application.Sweep.Choose {
                 keys the state keeps under hidden. With --narrow it prints \
                 narrow=true|false and tested=<names, separated by spaces>: the repositories whose head moved since \
                 the last sweep and every repository that depends on them, directly or not, from graph.json; \
-                narrow=false (no state, or no graph) tests the whole fleet. The checks then shard those only. The exit status is 0, or 2 when the work directory could not be read.
+                narrow=false (no state, or no graph) tests the whole fleet. The checks then shard those only. Without \
+                --lint-id it reads the id from <work>/lintid; --only also takes names separated by spaces. With \
+                --output it writes shards, checks, hops, hidden (each [] when not asked) and narrow to \
+                GITHUB_OUTPUT, and the names tested to <work>/tested.txt, for a workflow's step. The exit status is 0, or 2 when the work directory could not be read.
                 """
         )
     }
@@ -91,12 +97,19 @@ extension Rule.Application.Sweep.Choose {
             Command::Command.Flag(\.hidden, name: .long(.literal("hidden")), help: .init(abstract: "Write the shards of the hidden-dependency counts owed."))
             Command::Command.Flag(\.narrow, name: .long(.literal("narrow")), help: .init(abstract: "Print the repositories a sweep after a push tests: the moved ones and their dependents."))
             Command::Command.Option(\.toolchain, name: .long(.literal("toolchain")), placeholder: "name", help: .init(abstract: "The toolchain the hop and hidden-dependency counts build with."))
+            Command::Command.Flag(\.output, name: .long(.literal("output")), help: .init(abstract: "Write the step's outputs to GITHUB_OUTPUT and the names tested to <work>/tested.txt."))
         }
     }
 
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
+            let lintIDFile = try Rule.Application.Compose.path("\(work)/lintid")
+            if lintID.isEmpty, !unlinted, File.System.Stat.exists(at: lintIDFile) {
+                lintID = Swift.String(try Rule::Rule.Composition.text(at: lintIDFile).filter { !$0.isWhitespace })
+            }
             guard unlinted || !lintID.isEmpty else { throw .configuration("--lint-id is not given") }
+            let only = self.only.flatMap { $0.split(whereSeparator: \.isWhitespace).map(Swift.String.init) }
+            var lines: [Swift.String] = []
             let heads = try Rule.Application.Sweep.heads("\(work)/heads.json").mapValues(\.sha)
             var state: JSON = .null
             do { state = try Rule.Application.Sweep.read("\(work)/last.json") } catch {}
@@ -115,25 +128,25 @@ extension Rule.Application.Sweep.Choose {
                 relint: relint
             )
             try Rule.Application.Compose.write(choice.json.serialize() + "\n", at: "\(work)/lint.json")
-            print("moved=\(choice.moved)")
-            print("owed=\(choice.owed.count)")
-            print("started=\(Swift.String(state["started"]))")
-            print("record=\(Swift.String(state["record"]))")
-            print("shards=[\(choice.shards.indices.map { "\($0 + 1)" }.joined(separator: ","))]")
+            lines.append("moved=\(choice.moved)")
+            lines.append("owed=\(choice.owed.count)")
+            lines.append("started=\(Swift.String(state["started"]))")
+            lines.append("record=\(Swift.String(state["record"]))")
+            lines.append("shards=[\(choice.shards.indices.map { "\($0 + 1)" }.joined(separator: ","))]")
             let dependencies = Swift.Dictionary(nodes.map { ($0.name, $0.dependencies) }, uniquingKeysWith: { first, _ in first })
             let tested =
                 narrow && !nodes.isEmpty
                 ? Rule::Rule.Sweep.Choice.Tested(heads: heads, names: names, dependencies: dependencies, state: state).names
                 : nil
             if narrow {
-                print("narrow=\(tested != nil)")
-                print("tested=\((tested ?? []).joined(separator: " "))")
+                lines.append("narrow=\(tested != nil)")
+                lines.append("tested=\((tested ?? []).joined(separator: " "))")
             }
             if checks {
                 let shards = Rule::Rule.Sweep.Choice.shards(names.filter { (only.isEmpty || only.contains($0)) && (tested?.contains($0) ?? true) })
                 let json = JSON.object([("shards", .array(shards.map { .array($0.map(JSON.string)) }))])
                 try Rule.Application.Compose.write(json.serialize() + "\n", at: "\(work)/checks.json")
-                print("checks=[\(shards.indices.map { "\($0 + 1)" }.joined(separator: ","))]")
+                lines.append("checks=[\(shards.indices.map { "\($0 + 1)" }.joined(separator: ","))]")
             }
             for kind in [hops ? "hops" : nil, hidden ? "hidden" : nil].compactMap({ $0 }) {
                 let owed = Rule::Rule.Sweep.Choice.Count(
@@ -147,11 +160,34 @@ extension Rule.Application.Sweep.Choose {
                 )
                 try Rule.Application.Compose.write(owed.json.serialize() + "\n", at: "\(work)/\(kind).json")
                 let count = Rule::Rule.Sweep.Choice.shards(owed.owed).count
-                print("\(kind)=[\((0..<count).map { "\($0 + 1)" }.joined(separator: ","))]")
+                lines.append("\(kind)=[\((0..<count).map { "\($0 + 1)" }.joined(separator: ","))]")
+            }
+            for line in lines { print(line) }
+            if output {
+                try write(lines)
             }
         } catch {
             Console.Output.error("rule codes sweep choose: \(error)\n")
             Process.Exit.normal(2)
         }
+    }
+
+    private func write(_ lines: [Swift.String]) throws(Rule::Rule.Error) {
+        func value(_ key: Swift.String) -> Swift.String? {
+            lines.first { $0.hasPrefix(key + "=") }.map { Swift.String($0.dropFirst(key.count + 1)) }
+        }
+        var outputs: [Swift.String] = []
+        for key in ["shards", "checks", "hops", "hidden"] {
+            outputs.append("\(key)=\(value(key) ?? "[]")")
+        }
+        let narrow = value("narrow") ?? "false"
+        outputs.append("narrow=\(narrow)")
+        let tested = value("tested") ?? ""
+        try Rule.Application.Compose.write(tested + "\n", at: "\(work)/tested.txt")
+        print("\(value("owed") ?? "0") repositories to lint")
+        if narrow == "true" {
+            print("Narrow: tests \(tested.split(separator: " ").count) repositories: \(tested)")
+        }
+        try Rule.Application.Sweep.output(outputs)
     }
 }

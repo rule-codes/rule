@@ -218,7 +218,7 @@ extension Rule.Application.Sweep.Skip {
                 claimed: claimed
             )
             for line in result.lines { print(line) }
-            try Self.output(["whole=\(result.whole)", "skip=\(result.skip)"])
+            try Rule.Application.Sweep.output(["whole=\(result.whole)", "skip=\(result.skip)"])
         } catch {
             Console.Output.error("rule codes sweep skip: \(error)\n")
             Process.Exit.normal(2)
@@ -238,17 +238,5 @@ extension Rule.Application.Sweep.Skip {
         let tree = try await Rule.Application.Sweep.step(["git", "-C", bare, "ls-tree", "-r", "HEAD"], until: end)
         guard tree.code == 0 else { throw .process("rule's tree could not be read: \(tree.err)") }
         return Rule::Rule.Sweep.Lint.Identity.id(listing: tree.out)
-    }
-
-    static func output(_ lines: [Swift.String]) throws(Rule::Rule.Error) {
-        let text = lines.map { $0 + "\n" }.joined()
-        guard let file = Environment.read("GITHUB_OUTPUT"), !file.isEmpty else {
-            print(text, terminator: "")
-            return
-        }
-        let path = try Rule.Application.Compose.path(file)
-        let earlier = File.System.Stat.exists(at: path) ? try Rule::Rule.Composition.text(at: path) : ""
-        try Rule.Application.Compose.write(earlier + text, at: file)
-        print(text, terminator: "")
     }
 }
