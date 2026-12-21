@@ -1,5 +1,6 @@
 package import Command
 import Console
+import Environment
 import File_System
 import Git
 import JSON
@@ -10,6 +11,7 @@ import Rule_Sweep
 extension Rule.Application.Sweep {
     package struct Push: Sendable, Command::Command.`Protocol` {
         package var work: Swift.String
+        package var heads: Swift.String
         package var site: Swift.String
         package var message: Swift.String
         package var name: Swift.String
@@ -17,12 +19,14 @@ extension Rule.Application.Sweep {
 
         package init(
             work: Swift.String = "work",
+            heads: Swift.String = "",
             site: Swift.String = "https://github.com",
             message: Swift.String = "",
             name: Swift.String = "Coen ten Thije Boonkkamp",
             email: Swift.String = "coen@coenttb.com"
         ) {
             self.work = work
+            self.heads = heads
             self.site = site
             self.message = message
             self.name = name
@@ -42,8 +46,11 @@ extension Rule.Application.Sweep.Push {
                 main is read at <site>/<owner>/<repository>. When it stands at the head the change was proven on, \
                 that head is fetched, the patch is applied and committed as --name and --email, and the commit \
                 is pushed to main; a push is refused when main moved meanwhile. Otherwise the change is left, and its \
-                line says why. It writes one line for each kept change to <work>/pushed.jsonl. The exit status is 0 \
-                when the lines are written, 2 when the work directory could not be read.
+                line says why. It writes one line for each kept change to <work>/pushed.jsonl. --heads reads the \
+                heads from another file than <work>/heads.json. For each organization the harness writes to, the \
+                variable PUSH_TOKEN_<ORGANIZATION> (RULE_CODES for rule-codes) holds the token that pushes there; \
+                without it a change in that organization is left with the refusal as its reason, and a warning says \
+                so. The exit status is 0 when the lines are written, 2 when the work directory could not be read.
                 """
         )
     }
@@ -51,6 +58,12 @@ extension Rule.Application.Sweep.Push {
     package static var schema: Command::Command.Schema.Definition<Self> {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The harness's work directory (default: work)."))
+            Command::Command.Option(
+                \.heads,
+                name: .long(.literal("heads")),
+                placeholder: "file",
+                help: .init(abstract: "The heads the changes were proven on (default: <work>/heads.json).")
+            )
             Command::Command.Option(
                 \.site,
                 name: .long(.literal("site")),
@@ -74,7 +87,8 @@ extension Rule.Application.Sweep.Push {
 
     private func push() async throws(Rule::Rule.Error) {
         let work = try Rule.Application.Sweep.Part.absolute(self.work)
-        let heads = try Self.heads(in: work)
+        let heads = try Self.heads(file: self.heads.isEmpty ? "\(work)/heads.json" : self.heads)
+        await authorize()
         var kept: [JSON] = []
         for entry in try Rule.Application.Sweep.Graph.entries(of: work).sorted() where entry.hasPrefix("harness-") && entry.hasSuffix(".jsonl") {
             kept += try Rule.Application.Sweep.lines("\(work)/\(entry)").filter { Swift.String($0["verdict"]) == "kept" }
@@ -99,9 +113,48 @@ extension Rule.Application.Sweep.Push {
         for row in table { print(row) }
     }
 
-    static func heads(in work: Swift.String) throws(Rule::Rule.Error) -> [Swift.String: Rule.Application.Sweep.Head] {
-        guard File.System.Stat.exists(at: try Rule.Application.Compose.path("\(work)/heads.json")) else { return [:] }
-        return try Rule.Application.Sweep.heads("\(work)/heads.json")
+    static func heads(file: Swift.String) throws(Rule::Rule.Error) -> [Swift.String: Rule.Application.Sweep.Head] {
+        guard File.System.Stat.exists(at: try Rule.Application.Compose.path(file)) else { return [:] }
+        return try Rule.Application.Sweep.heads(file)
+    }
+
+    static let organizations = ["rule-codes", "rule-interfaces", "rule-works"]
+
+    package static func variable(_ organization: Swift.String) -> Swift.String {
+        "PUSH_TOKEN_" + organization.uppercased().replacing("-", with: "_")
+    }
+
+    private func authorize() async {
+        guard site == "https://github.com" else { return }
+        for organization in Self.organizations {
+            guard let token = Environment.read(Self.variable(organization)), !token.isEmpty else {
+                print("::warning::\(Self.variable(organization)) is not set: no kept change in \(organization) can be pushed")
+                continue
+            }
+            let base = "\(site)/\(organization)/"
+            let authorized = "https://x-access-token:\(token)@github.com/\(organization)/"
+            let code: Swift.Int32
+            do throws(Rule::Rule.Error) {
+                code = try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+                    do throws(Process.Error) {
+                        let output = try Process.Spawn.run(
+                            .init(
+                                executable: "/usr/bin/env",
+                                arguments: ["git", "config", "--global", "url.\(authorized).insteadOf", base],
+                                stdout: .pipe,
+                                stderr: .inherit
+                            )
+                        )
+                        return if case .exited(let value) = output.status { Swift.Int32(value) } else { -1 }
+                    } catch {
+                        throw .process("cannot run git: \(error)")
+                    }
+                }
+            } catch {
+                code = -1
+            }
+            if code != 0 { print("::warning::git could not take the token of \(organization)") }
+        }
     }
 
     func push(

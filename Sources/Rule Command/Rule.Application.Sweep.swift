@@ -39,6 +39,8 @@ extension Rule.Application {
         case credential(Credential)
         case skip(Skip)
         case expiry(Expiry)
+        case checkout(Checkout)
+        case build(Build)
     }
 }
 
@@ -168,7 +170,7 @@ extension Rule.Application.Sweep {
         .init(
             name: "sweep",
             abstract:
-                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip and expiry."
+                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout and build."
         )
     }
 
@@ -355,6 +357,18 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.expiry
                 )
+                Command::Command.Subcommand.Case(
+                    "checkout",
+                    help: .init(abstract: "Check out the branch that keeps the records into a worktree of the current checkout."),
+                    initial: { .init() },
+                    map: Self.checkout
+                )
+                Command::Command.Subcommand.Case(
+                    "build",
+                    help: .init(abstract: "Build one product of a repository at one commit, as a file that runs on the runner."),
+                    initial: { .init() },
+                    map: Self.build
+                )
             }
         }
     }
@@ -480,6 +494,14 @@ extension Rule.Application.Sweep {
         case .expiry(var command):
             try await command.run()
             self = .expiry(command)
+
+        case .checkout(var command):
+            try await command.run()
+            self = .checkout(command)
+
+        case .build(var command):
+            try await command.run()
+            self = .build(command)
         }
     }
 }

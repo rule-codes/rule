@@ -8,6 +8,12 @@ import Testing
 
 extension Rule.Application.Sweep.Push {
     @Suite struct Test {
+        @Test
+        func `each organization's token is read from its own variable`() {
+            #expect(Rule.Application.Sweep.Push.variable("rule-codes") == "PUSH_TOKEN_RULE_CODES")
+            #expect(Rule.Application.Sweep.Push.variable("rule-interfaces") == "PUSH_TOKEN_RULE_INTERFACES")
+        }
+
         static func git(_ arguments: [Swift.String], at directory: Swift.String) async throws -> Swift.String {
             let run = try await Rule.Application.Sweep.Lint.run(["git", "-C", directory] + arguments)
             #expect(run.code == 0, "git \(arguments.joined(separator: " ")): \(run.err)")
