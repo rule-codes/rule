@@ -55,11 +55,16 @@ extension Rule.Application.Lint {
             name: "lint",
             abstract: "Lint the package in the current directory as Quality · source does.",
             discussion: """
-                Run it in a package directory of a Git checkout. Each finding is one line: \
+                Run it in a package directory of a Git checkout. It lints the working tree and leaves out \
+                every package nested in the folder: a product's root and each leaf get a run of their own. \
+                Each finding is one line: \
                 location, severity, rule and message; errors come last, then every rule over \
                 the repository's limit, then the outcome. The exit status is the one a strict \
                 CI run would give: 0 when Quality · source would pass, 1 when it would fail \
-                (an error, or a rule over its limit), 2 when the lint could not be completed. \
+                (an error, or a rule over its limit), 2 when the lint could not be completed: UNMEASURED, never \
+                clean. A rule's limit is its number of findings at the first parent of HEAD. A repository's own CI \
+                does not lint: a public repository's lint of record is the sweep's, a private one's a local run at \
+                the pushed head. \
                 --fix first applies the repairs the linter's rules propose (a rewrite, a new file, \
                 a rename), round after round until none is left, then SwiftLint's own corrections, \
                 then what swift-format can repair (spacing, indentation, import order). A repair \

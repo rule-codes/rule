@@ -37,6 +37,15 @@ extension `Lint.Rule Tests` {
             #expect(Self.findings("@Test func f() async { await store.send(.x).value }", file: "Tests/Poller Tests/Poll Tests.swift") == 0)
         }
 
+        @Test func `Task.yield in a task with an executor preference is not a finding`() {
+            let test = "Tests/Poller Tests/Poll Tests.swift"
+            #expect(Self.findings("func f() { Task(executorPreference: e) { for _ in 0..<8 { await Task.yield() } } }", file: test) == 0)
+            #expect(Self.findings("func f() { group.addTask(executorPreference: pool) { await Task.yield() } }", file: test) == 0)
+            #expect(Self.findings("func f() { Task(executorPreference: e, operation: { await Task.yield() }) }", file: test) == 0)
+            #expect(Self.findings("func f() { Task(executorPreference: e) { Task { await Task.yield() } } }", file: test) == 1)
+            #expect(Self.findings("func f() { Task { await Task.yield() } }", file: test) == 1)
+        }
+
         @Test func `the rule's controls hold`() {
             for outcome in Lint.Rule.`task sleep`.outcomes() { #expect(outcome.holds, "\(outcome)") }
         }
