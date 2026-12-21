@@ -128,7 +128,7 @@ extension Rule.CI.Command {
         do throws(Rule.Error) {
             row = try await Rule.Inventory.obtain(value("--inventory", in: arguments))["\(repository)"]
         } catch {
-            refuse("package validate could not read rule.codes' inventory: \(error)")
+            refuse("package validate could not read rule.codes' inventory: \(error)", status: status(of: error))
         }
 
         do throws(Rule.CI.Validation.Defect) {

@@ -51,9 +51,14 @@ extension Rule.CI.Command {
         return arguments[index + 1]
     }
 
-    static func refuse(_ message: Swift.String) -> Never {
+    static func refuse(_ message: Swift.String, status: Swift.Int32 = 1) -> Never {
         Console.Output.error("rule codes ci: \(message)")
-        terminate(1)
+        terminate(status)
+    }
+
+    static func status(of error: Rule::Rule.Error) -> Swift.Int32 {
+        guard case .unmeasured = error else { return 1 }
+        return 2
     }
 
     static func run(_ verb: Verb, _ rest: [Swift.String]) async {

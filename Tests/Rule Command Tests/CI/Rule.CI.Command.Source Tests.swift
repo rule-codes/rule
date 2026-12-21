@@ -512,3 +512,10 @@ func `CI source summary says in words what an incomplete report lacks`() {
 
     #expect(lines.contains { $0.hasPrefix("unmeasured: incomplete report: ") && $0.contains("an unmeasured verdict") })
 }
+
+@Test
+func `CI ends an unmeasured check apart from a refused package`() {
+    let status = Rule.CI.Command.status(of: .unmeasured("rule.codes answered 404"))
+    #expect(status == 2)
+    #expect(Rule.CI.Command.status(of: .configuration("no placement array")) == 1)
+}
