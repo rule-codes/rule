@@ -27,6 +27,7 @@ extension Rule.Application {
         case lintID(LintID)
         case claim(Claim)
         case keep(Keep)
+        case probe(Probe)
     }
 }
 
@@ -155,7 +156,8 @@ extension Rule.Application.Sweep {
     package static var configuration: Command::Command.Configuration {
         .init(
             name: "sweep",
-            abstract: "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim and keep."
+            abstract:
+                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep and probe."
         )
     }
 
@@ -270,6 +272,12 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.keep
                 )
+                Command::Command.Subcommand.Case(
+                    "probe",
+                    help: .init(abstract: "Write the work of a probe: one part that tests one repository at a commit that does not exist."),
+                    initial: { .init() },
+                    map: Self.probe
+                )
             }
         }
     }
@@ -347,6 +355,10 @@ extension Rule.Application.Sweep {
         case .keep(var command):
             try await command.run()
             self = .keep(command)
+
+        case .probe(var command):
+            try await command.run()
+            self = .probe(command)
         }
     }
 }
