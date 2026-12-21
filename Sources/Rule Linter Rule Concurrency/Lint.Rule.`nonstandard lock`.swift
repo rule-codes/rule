@@ -42,12 +42,10 @@ extension Lint.Rule {
                 id: "nonstandard lock in tests",
                 source: "final class Probe { let state: Async.Mutex<Int> }",
                 path: "Tests/Concurrency Consumer Tests/Probe.swift",
-                expectation: .clean
+                expectation: .findings(1)
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let path = source.file.name.path
-            guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return [] }
             let locks = ConcurrencyStoredLocks(in: source.tree)
             let kinds: [(AbsolutePosition, Swift::String)] =
                 locks.stored.compactMap { stored in

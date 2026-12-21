@@ -65,13 +65,11 @@ extension `Lint.Rule Tests` {
             #expect(Self.findings("func f() { let count = Mutex(0) }", file: "Sources/Consumer Test Support/File.swift").count == 1)
         }
 
-        @Test func `a computed property, a parameter, a file lock and a test are not`() {
+        @Test func `a computed property, a parameter and a file lock are not`() {
             #expect(Self.findings("struct S { var lock: Mutex<Int> { fatalError() } }").isEmpty)
             #expect(Self.findings("func f(_ lock: borrowing Mutex<Int>) {}").isEmpty)
             #expect(Self.findings("struct S { let lock: File.Lock }").isEmpty)
             #expect(Self.findings("actor A { var n = 0 }").isEmpty)
-            #expect(Self.findings("final class C { let count = Mutex(0) }", file: "Tests/Consumer Tests/File.swift").isEmpty)
-            #expect(Self.findings("func f() { let count = Mutex(0) }", file: "Tests/Consumer Tests/File.swift").isEmpty)
         }
 
         static func sanctioned(_ source: Swift::String, file: Swift::String = "Sources/Consumer/File.swift") -> Swift::Bool {
@@ -125,6 +123,17 @@ extension `Lint.Rule Tests` {
             let line = Self.findings(source).first?.location.line
             #expect(line == 4)
             #expect(suppression.suppresses(line: Text.Line.Number(4), rule: Self.rule.id, sanctioned: Self.rule.suppression))
+        }
+
+        @Test func `a lock in a test needs a reason as well`() {
+            #expect(Self.findings("final class C { let count = Mutex(0) }", file: "Tests/Consumer Tests/File.swift").count == 1)
+            #expect(Self.findings("func f() { let count = Mutex(0) }", file: "Tests/Consumer Tests/File.swift").count == 1)
+            #expect(
+                Self.findings(
+                    "final class C {\n    // SAFETY: guards only the count.\n    let count = Mutex(0)\n}",
+                    file: "Tests/Consumer Tests/File.swift"
+                ).isEmpty
+            )
         }
 
         @Test func `the rule's controls hold`() {

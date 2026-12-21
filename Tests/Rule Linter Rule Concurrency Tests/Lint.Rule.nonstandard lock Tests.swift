@@ -47,7 +47,7 @@ extension `Lint.Rule Tests` {
             #expect(Self.findings("final class Shared<Value> { let mutex: Async.Mutex<Value> }").count == 2)
         }
 
-        @Test func `Mutex, Lock, a class with other state, a local and a test are not`() {
+        @Test func `Mutex, Lock, a class with other state and a local are not`() {
             #expect(Self.findings("final class C { let state = Lock(State())\nlet count: Mutex<Int> }").isEmpty)
             #expect(Self.findings("final class C { let count: Synchronization.Mutex<Int> }").isEmpty)
             #expect(Self.findings("final class Channel<Element> { let state: Mutex<State> }").isEmpty)
@@ -58,7 +58,7 @@ extension `Lint.Rule Tests` {
             #expect(Self.findings("struct S { let mutex: Kernel.Thread.Mutex }").isEmpty)
             #expect(Self.findings("func f() { let state = Async.Mutex(0) }").isEmpty)
             #expect(Self.findings("struct S { var state: Async.Mutex<Int> { fatalError() } }").isEmpty)
-            #expect(Self.findings("final class C { let state: Async.Mutex<Int> }", file: "Tests/Consumer Tests/File.swift").isEmpty)
+            #expect(Self.findings("final class C { let state: Async.Mutex<Int> }", file: "Tests/Consumer Tests/File.swift").count == 1)
         }
 
         @Test func `the rule's controls hold`() {

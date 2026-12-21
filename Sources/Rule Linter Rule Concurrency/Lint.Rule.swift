@@ -53,11 +53,10 @@ extension Lint.Rule {
                 id: "lock without reason in tests",
                 source: "final class Probe { let count = Mutex(0) }",
                 path: "Tests/Concurrency Consumer Tests/Probe.swift",
-                expectation: .clean
+                expectation: .findings(1)
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard concurrencyIsSourceOrTestSupportFile(source.file.name.path) else { return [] }
             let locks = ConcurrencyStoredLocks(in: source.tree, local: true)
             let lines = concurrencyLines(source.tree)
             return locks.stored.compactMap { stored in
