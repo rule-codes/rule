@@ -60,6 +60,19 @@ extension `Lint.Rule Tests` {
             )
         }
 
+        @Test func `a class declared in another file is a finding`() {
+            let leak = "func f(_ lock: borrowing Lock<Box>) -> Box { lock.withLock { $0 } }"
+            #expect(Self.findings(leak, files: ["Sources/Consumer/Box.swift": "final class Box { var n = 0 }"]) == 1)
+            #expect(
+                Self.findings(
+                    "func f(_ lock: borrowing Lock<Box<Int>>) -> Box<Int> { lock.withLock { $0 } }",
+                    files: ["Sources/Consumer/Box.swift": "final class Box<T> { var value: T }"]
+                ) == 1
+            )
+            #expect(Self.findings(leak, files: ["Sources/Consumer/Box.swift": "struct Box { var n = 0 }"]) == 0)
+            #expect(Self.findings(leak, files: ["Sources/Consumer/Box.swift": "final class Box: Sendable { let n = 0 }"]) == 0)
+        }
+
         @Test func `a value read from it, a swap and a Sendable value are not`() {
             #expect(Self.findings(Self.box + "func f(_ lock: borrowing Lock<Box>) -> Int { lock.withLock { $0.n } }") == 0)
             #expect(

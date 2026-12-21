@@ -22,6 +22,13 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "lock value escape other file",
+                source: "func leak(_ lock: borrowing Lock<Box>) -> Box { lock.withLock { $0 } }",
+                path: "Sources/Concurrency Consumer/Leak.swift",
+                expectation: .findings(1),
+                files: ["Sources/Concurrency Consumer/Box.swift": "final class Box { var n = 0 }"]
+            ),
+            .init(
                 id: "lock value escape read",
                 source: "final class Box { var n = 0 }\nfunc read(_ lock: borrowing Lock<Box>) -> Int { lock.withLock { $0.n } }",
                 path: "Sources/Concurrency Consumer/Read.swift",

@@ -35,10 +35,19 @@ extension ConcurrencyLockValueEscape {
             guard let name = concurrencyLeafName(existential.constraint) else { return false }
             return concurrencyDeclaresProtocol(name, index: index) && !concurrencyRefinesSendable(name, index: index)
         }
-        guard let identifier = type.as(IdentifierTypeSyntax.self), identifier.genericArgumentClause == nil,
-            let declaredSendable = classes[identifier.name.text]
-        else { return false }
-        return !declaredSendable && !concurrencyRefinesSendable(identifier.name.text, index: index)
+        guard let identifier = type.as(IdentifierTypeSyntax.self) else { return false }
+        let name = identifier.name.text
+        let arguments = identifier.genericArgumentClause?.arguments.count ?? 0
+        guard arguments == index.generics(of: name).count else { return false }
+        let declaredSendable: Swift::Bool
+        if let local = classes[name] {
+            declaredSendable = local
+        } else if index.kinds(of: name) == [.class] {
+            declaredSendable = false
+        } else {
+            return false
+        }
+        return !declaredSendable && !concurrencyRefinesSendable(name, index: index)
     }
 
     private static func escapes(in closure: ClosureExprSyntax) -> [AbsolutePosition] {
