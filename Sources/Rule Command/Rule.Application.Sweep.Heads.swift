@@ -7,9 +7,11 @@ package import Rule
 extension Rule.Application.Sweep {
     package struct Heads: Sendable, Command::Command.`Protocol` {
         package var into: Swift.String
+        package var at: Swift.String
 
-        package init(into: Swift.String = "work/heads.json") {
+        package init(into: Swift.String = "work/heads.json", at: Swift.String = "") {
             self.into = into
+            self.at = at
         }
     }
 }
@@ -21,7 +23,8 @@ extension Rule.Application.Sweep.Heads {
             abstract: "Write the head of main of every public repository of rule-codes, rule-interfaces and rule-works.",
             discussion: """
                 The file is [{"name", "owner", "sha"}], sorted by name, with no archived repository, no repository \
-                without a head, and no .github repository of an organization other than rule-codes. The exit status \
+                without a head, and no .github repository of an organization other than rule-codes. --at names heads \
+                in place of the pushed ones, as name@commit separated by spaces. The exit status \
                 is 0 when the file is written, 1 when a page of GitHub's answer was lost (fewer repositories were read \
                 than the organizations count), and 2 when GitHub could not be read. It reads GitHub through gh, with \
                 GH_TOKEN.
@@ -36,6 +39,12 @@ extension Rule.Application.Sweep.Heads {
                 name: .long(.literal("into")),
                 placeholder: "file",
                 help: .init(abstract: "The file to write (default: work/heads.json).")
+            )
+            Command::Command.Option(
+                \.at,
+                name: .long(.literal("at")),
+                placeholder: "name@commit ...",
+                help: .init(abstract: "Heads in place of the pushed ones, separated by spaces.")
             )
         }
     }
@@ -92,6 +101,17 @@ extension Rule.Application.Sweep.Heads {
         return quoted + "\""
     }
 
+    package static func entries(_ entries: [Entry], at: Swift.String) -> [Entry] {
+        var asked: [Swift.String: Swift.String] = [:]
+        for pair in at.split(separator: " ") {
+            guard let sign = pair.firstIndex(of: "@") else { continue }
+            asked[Swift.String(pair[..<sign])] = Swift.String(pair[pair.index(after: sign)...])
+        }
+        return entries.map { entry in
+            asked[entry.name].map { Entry(name: entry.name, owner: entry.owner, sha: $0, description: entry.description) } ?? entry
+        }
+    }
+
     package static func complete(read: Swift.Int, total: Swift.Int) -> Swift.Bool {
         read >= total - slack
     }
@@ -117,8 +137,9 @@ extension Rule.Application.Sweep.Heads {
                 total += Swift.Int(counted.split(separator: "\n").first.map(Swift.String.init) ?? "") ?? 0
             }
             try Rule.Application.Compose.make(Self.directory(of: into))
-            try Rule.Application.Compose.write(Self.text(entries), at: into)
+            try Rule.Application.Compose.write(Self.text(Self.entries(entries, at: at)), at: into)
             print("\(entries.count) public repositories")
+            for pair in at.split(separator: " ") { print(pair.split(separator: "@", maxSplits: 1).joined(separator: " at ")) }
             code = Self.complete(read: read, total: total) ? 0 : 1
             if code == 1 { Console.Output.error("read \(read) of \(total) repositories\n") }
         } catch {

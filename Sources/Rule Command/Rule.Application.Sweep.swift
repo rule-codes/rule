@@ -28,6 +28,7 @@ extension Rule.Application {
         case claim(Claim)
         case keep(Keep)
         case probe(Probe)
+        case moved(Moved)
     }
 }
 
@@ -157,7 +158,7 @@ extension Rule.Application.Sweep {
         .init(
             name: "sweep",
             abstract:
-                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep and probe."
+                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe and moved."
         )
     }
 
@@ -278,6 +279,12 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.probe
                 )
+                Command::Command.Subcommand.Case(
+                    "moved",
+                    help: .init(abstract: "Name the repositories whose pushed head differs from the head a census holds."),
+                    initial: { .init() },
+                    map: Self.moved
+                )
             }
         }
     }
@@ -359,6 +366,10 @@ extension Rule.Application.Sweep {
         case .probe(var command):
             try await command.run()
             self = .probe(command)
+
+        case .moved(var command):
+            try await command.run()
+            self = .moved(command)
         }
     }
 }

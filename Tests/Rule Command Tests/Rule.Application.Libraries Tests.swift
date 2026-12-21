@@ -63,4 +63,14 @@ import Testing
         #expect(Heads.complete(read: 95, total: 100))
         #expect(!Heads.complete(read: 94, total: 100))
     }
+
+    @Test func `a head asked for takes the place of the pushed one`() {
+        let pushed: [Heads.Entry] = [.init(name: "a", owner: "o", sha: "1", description: "A"), .init(name: "b", owner: "o", sha: "2")]
+        #expect(
+            Heads.entries(pushed, at: "a@9 c@8") == [
+                .init(name: "a", owner: "o", sha: "9", description: "A"), .init(name: "b", owner: "o", sha: "2"),
+            ]
+        )
+        #expect(Heads.entries(pushed, at: "") == pushed)
+    }
 }
