@@ -120,7 +120,7 @@ extension Lint.Rule.Bundle.Test.Unit {
 
     @Test
     func `every control yields the applicability and findings it declares`() {
-        for entry in Lint.Rule.Bundle.product where productRuleIDs.contains(entry.rule.id.underlying) {
+        for entry in Lint.Rule.Bundle.product {
             for control in entry.rule.controls {
                 let observation = entry.rule.observe(
                     Lint.Source.parsed(

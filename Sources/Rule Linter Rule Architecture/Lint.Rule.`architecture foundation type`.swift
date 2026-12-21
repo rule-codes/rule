@@ -138,13 +138,13 @@ private func architectureFoundationTypeControls(
             .init(
                 id: "architecture foundation type interface class in an interface file",
                 source: "import \(interface)\n\nfinal class Bridge: NSView {\n    var window: NSWindow?\n}",
-                path: "Sources/Architecture \(interface)/Bridge.swift",
+                path: "Sources/Architecture Platform/Bridge.swift",
                 expectation: .clean
             ),
             .init(
                 id: "architecture foundation type qualified use in an interface file",
                 source: "import \(interface)\n\npublic var payload: Foundation.Data",
-                path: "Sources/Architecture \(interface)/Payload.swift",
+                path: "Sources/Architecture Platform/Payload.swift",
                 expectation: .findings(1)
             ),
         ]
