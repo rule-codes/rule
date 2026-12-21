@@ -35,6 +35,8 @@ extension Rule.Application {
         case last(Last)
         case going(Going)
         case devices(Devices)
+        case macos(Macos)
+        case credential(Credential)
     }
 }
 
@@ -164,7 +166,7 @@ extension Rule.Application.Sweep {
         .init(
             name: "sweep",
             abstract:
-                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going and devices."
+                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos and credential."
         )
     }
 
@@ -327,6 +329,18 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.devices
                 )
+                Command::Command.Subcommand.Case(
+                    "macos",
+                    help: .init(abstract: "Run one task of the workflow macos on a package and write what it found."),
+                    initial: { .init() },
+                    map: Self.macos
+                )
+                Command::Command.Subcommand.Case(
+                    "credential",
+                    help: .init(abstract: "A git credential helper for the private repositories of rule-codes and rule-works."),
+                    initial: { .init() },
+                    map: Self.credential
+                )
             }
         }
     }
@@ -436,6 +450,14 @@ extension Rule.Application.Sweep {
         case .devices(var command):
             try await command.run()
             self = .devices(command)
+
+        case .macos(var command):
+            try await command.run()
+            self = .macos(command)
+
+        case .credential(var command):
+            try await command.run()
+            self = .credential(command)
         }
     }
 }
