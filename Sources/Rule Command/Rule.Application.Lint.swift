@@ -167,7 +167,7 @@ extension Rule.Application.Lint {
     private func outcome() async throws(Rule::Rule.Error) -> Swift.Int32 {
         do throws(Rule::Rule.Error) {
             let executable = try Rule::Rule.Source.Application.Executable.path()
-            if let line = Self.stale(built: Self.built, executable: executable, git: Git.Client()) { print(line) }
+            if let line = Self.stale(built: Rule.Application.Version.built, executable: executable, git: Git.Client()) { print(line) }
         } catch {}
         let selected = try Self.selection(rules: rules, kind: kind, fix: fix, report: report)
         let root: File.Path

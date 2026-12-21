@@ -10,7 +10,8 @@ guard arguments.count == 2 else {
 let text = """
     import Rule
 
-    extension Rule.Application.Lint {
+    extension Rule.Application.Version {
+        /// The commit of rule-codes/rule this rule was built from; empty when the build found no commit.
         static let built: Swift.String = "\(arguments[0])"
     }
 

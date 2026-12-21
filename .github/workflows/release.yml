@@ -7,6 +7,10 @@ name: Release
 # The release's notes name the commit it was built from. The build is the sweep's own (rule-codes/.github,
 # sweep.yml): a release build with the standard library inside it, on the oldest image a Linux job runs it in.
 # Before it is published the built rule lints one package, so the asset is never a linter that cannot lint.
+# rule for macOS (Apple silicon) is built on GitHub's hosted Xcode image and kept gzipped, as rule-macos-arm64.gz.
+# Each platform's asset has a list beside it, rule-<platform>.commits: the commits of main up to the one the asset
+# was built from, newest first. An installed rule reads that list to see whether it is behind, and then replaces
+# itself with the asset (`rule version` says how).
 
 on:
   push:
@@ -29,12 +33,16 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: Build rule
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           docker run --rm -v "$PWD:/w" -v "$RUNNER_TEMP/out:/out" -w /w mirror.gcr.io/library/swift:6.4-noble bash -c '
             apt-get update -qq && apt-get install -y -qq libsqlite3-dev > /dev/null
             swift --version && swift build -c release --product rule --static-swift-stdlib && cp "$(swift build -c release --show-bin-path)/rule" /out/rule-linux-x86_64'
+          # The built rule names the commit it was built from.
+          "$RUNNER_TEMP/out/rule-linux-x86_64" version | tee /dev/stderr | grep -q "^rule $GITHUB_SHA"
       # A linter that cannot lint is not published. The built rule lints one small package of the fleet (always),
       # as the sweep's lint job does (rule-codes/.github, sweep.yml: the same image, tools and command, as advisory).
       # As advisory the command exits 0 with or without findings, and 2 when the lint could not be completed. rule
@@ -70,6 +78,42 @@ jobs:
           # The compressed copy (about a sixth of the size) is what a cloud session fetches.
           xz -T0 -9 -k -c "$RUNNER_TEMP/out/rule-linux-x86_64" > "$RUNNER_TEMP/out/rule-linux-x86_64.xz"
           gh release upload build "$RUNNER_TEMP/out/rule-linux-x86_64" "$RUNNER_TEMP/out/rule-linux-x86_64.xz" --clobber
+          # The list goes up after the binary, so a rule that reads a commit in it finds that binary or a newer one.
+          git rev-list HEAD > "$RUNNER_TEMP/out/rule-linux-x86_64.commits"
+          gh release upload build "$RUNNER_TEMP/out/rule-linux-x86_64.commits" --clobber
+
+  # rule for macOS, which the Mac's installed rule follows. A release build on Xcode's toolchain; macOS holds the
+  # standard library.
+  macos:
+    if: ${{ !github.event.repository.private }}
+    name: rule for macOS
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      XCODE_VERSION: "27.3"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Xcode
+        run: sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+      - name: Build rule
+        run: |
+          test "$(uname -m)" = arm64
+          swift --version
+          swift build -c release --product rule
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$(swift build -c release --show-bin-path)/rule" "$RUNNER_TEMP/out/rule-macos-arm64"
+          "$RUNNER_TEMP/out/rule-macos-arm64" version | tee /dev/stderr | grep -q "^rule $GITHUB_SHA"
+          "$RUNNER_TEMP/out/rule-macos-arm64" codes sweep --help > /dev/null
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gzip -9 -c "$RUNNER_TEMP/out/rule-macos-arm64" > "$RUNNER_TEMP/out/rule-macos-arm64.gz"
+          gh release upload build "$RUNNER_TEMP/out/rule-macos-arm64.gz" --clobber
+          git rev-list HEAD > "$RUNNER_TEMP/out/rule-macos-arm64.commits"
+          gh release upload build "$RUNNER_TEMP/out/rule-macos-arm64.commits" --clobber
 
   # rule for Windows, for the Windows sweep (rule-codes/.github, sweep-daily.yml), which runs it on the same
   # toolchain: the standard library comes from the toolchain installed there. rule#48.

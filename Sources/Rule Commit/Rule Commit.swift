@@ -9,7 +9,7 @@ extension `Rule Commit` {
     func createBuildCommands(context: PluginContext, target: any Target) throws(Failure) -> [Command] {
         let git = Self.directory(of: context.package.directoryURL)
         let read = git.map(Self.commit(in:)) ?? (commit: "", inputs: [])
-        let output = context.pluginWorkDirectoryURL.appending(path: "Rule.Application.Lint+built.swift")
+        let output = context.pluginWorkDirectoryURL.appending(path: "Rule.Application.Version+built.swift")
         let tool: PluginContext.Tool
         do { tool = try context.tool(named: "Rule Commit Writer") } catch { throw .tool(error) }
         return [
