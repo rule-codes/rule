@@ -17,10 +17,10 @@ extension Lint.SQL.Migration {
     }
 
     internal static func lock(beside source: borrowing Lint.Source.Parsed) -> Swift::String? {
-        guard let root = Lint.Scope.File.root(of: source) else { return nil }
+        guard let root = Lint.Rule.Scope.File.root(of: source) else { return nil }
         let path = source.path.underlying
         guard let slash = path.lastIndex(of: "/") else { return nil }
-        return Lint.Scope.File.text(at: root + "/" + path[..<slash] + "/" + lock)
+        return Lint.Rule.Scope.File.text(at: root + "/" + path[..<slash] + "/" + lock)
     }
 
     private static func version(of file: Swift::String) -> Swift::Substring? {

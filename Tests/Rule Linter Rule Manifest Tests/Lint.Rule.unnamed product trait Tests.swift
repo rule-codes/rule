@@ -55,7 +55,7 @@ extension `Lint.Rule Tests`.`unnamed product trait Tests` {
             defer { Lint.Source.Fixture.remove(folder) }
             let path = root + "/Package.swift"
             let parsed = Lint.Source.parsed(
-                from: Lint.Scope.File.text(at: path) ?? "",
+                from: Lint.Rule.Scope.File.text(at: path) ?? "",
                 file: Lint.Source.Name(path),
                 path: Lint.Source.Path("Package.swift")
             )

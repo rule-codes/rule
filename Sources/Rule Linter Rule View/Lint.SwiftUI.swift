@@ -22,7 +22,7 @@ extension Lint.SwiftUI {
         message: Swift::String
     ) -> @Sendable (borrowing Lint.Source.Parsed, Diagnostic.Severity) -> Lint.Rule.Observation {
         Lint.Rule.measured { source, severity in
-            return Visitor.hits(in: source.tree, index: Lint.Scope.Index.of(source)).filter { $0.kind == kind }.map { hit in
+            return Visitor.hits(in: source.tree, index: Lint.Rule.Scope.Index.of(source)).filter { $0.kind == kind }.map { hit in
                 Lint.Scope.record(
                     at: hit.node,
                     in: source,

@@ -757,7 +757,7 @@ internal func packageTargetImportEdgeDependencyManifests(
     var unread: [Swift::String] = []
     for relative in manifest.pathDependencies {
         let candidate = root + "/" + relative + "/Package.swift"
-        if Lint.Scope.File.isFile(candidate) { paths.append(candidate) } else { unread.append(relative) }
+        if Lint.Rule.Scope.File.isFile(candidate) { paths.append(candidate) } else { unread.append(relative) }
     }
     for url in manifest.urlDependencies {
         var trimmed = url
@@ -774,7 +774,7 @@ internal func packageTargetImportEdgeDependencyManifests(
             root + "/.build/checkouts/" + name + "/Package.swift",
             root + "/.build/checkouts/" + name.lowercased() + "/Package.swift",
         ]
-        if let found = candidates.first(where: Lint.Scope.File.isFile) { paths.append(found) } else { unread.append(name) }
+        if let found = candidates.first(where: Lint.Rule.Scope.File.isFile) { paths.append(found) } else { unread.append(name) }
     }
     return (paths, unread)
 }
@@ -802,7 +802,7 @@ internal func packageTargetImportEdgeFindings(
 
     let filePath = source.file.name.path
     let root = filePath.hasSuffix("/Package.swift") ? Swift::String(filePath.dropLast("/Package.swift".count)) : ""
-    guard !root.isEmpty, Lint.Scope.File.isDirectory(root) else {
+    guard !root.isEmpty, Lint.Rule.Scope.File.isDirectory(root) else {
         return packageTargetImportEdgeIndexFindings(source: source, severity: severity)
     }
 
@@ -816,7 +816,7 @@ internal func packageTargetImportEdgeFindings(
 
     var dependencyProducts: [Swift::String: Swift::Set<Swift::String>] = [:]
     for manifestPath in dependencyManifestPaths {
-        guard let text = Lint.Scope.File.text(at: manifestPath) else { continue }
+        guard let text = Lint.Rule.Scope.File.text(at: manifestPath) else { continue }
         let tree = Parser.parse(source: text)
         let dependencyVisitor = PackageTargetImportEdgeManifestVisitor(tree: tree)
         for (product, members) in dependencyVisitor.manifest.products {
@@ -835,7 +835,7 @@ internal func packageTargetImportEdgeFindings(
             let base = target.kind == .testTarget ? "Tests" : "Sources"
             sourceDirectory = root + "/" + base + "/" + target.name
         }
-        guard Lint.Scope.File.isDirectory(sourceDirectory) else { continue }
+        guard Lint.Rule.Scope.File.isDirectory(sourceDirectory) else { continue }
 
         var allowed: Swift::Set<Swift::String> = [packageTargetImportEdgeNormalize(target.name)]
         for dependency in target.dependencies {
@@ -870,8 +870,8 @@ internal func packageTargetImportEdgeFindings(
         } catch {
             continue
         }
-        for swiftFile in Lint.Scope.File.sources(under: sources) {
-            guard let text = Lint.Scope.File.text(at: swiftFile) else { continue }
+        for swiftFile in Lint.Rule.Scope.File.sources(under: sources) {
+            guard let text = Lint.Rule.Scope.File.text(at: swiftFile) else { continue }
             let tree = Parser.parse(source: text)
             let converter = SourceLocationConverter(fileName: swiftFile, tree: tree)
             let importVisitor = PackageTargetImportEdgeImportVisitor(tree: tree, converter: converter)
@@ -1349,14 +1349,14 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            let root = Lint.Scope.File.root(of: source)
+            let root = Lint.Rule.Scope.File.root(of: source)
             return Lint.Rule.observation(manifest: source, severity: severity, identifier: "target kind") { graph in
                 guard graph.primaryProduct != nil, !graph.dependencies.contains(where: { $0.path == ".." }) else {
                     return nil
                 }
                 return manifestTargetKindFindings(graph) { target in
                     guard let root else { return false }
-                    return Lint.Scope.File.isDirectory(root + "/" + target.directory + "/include")
+                    return Lint.Rule.Scope.File.isDirectory(root + "/" + target.directory + "/include")
                 }
             }
         }
@@ -1556,8 +1556,8 @@ internal func manifestTargetTraitGate(
     let directory: File.Directory
     do { directory = try File.Directory(validating: checkout + "/" + target.directory) } catch { return [] }
     var gates: [Package.Trait.Gate] = []
-    for path in Lint.Scope.File.sources(under: directory) {
-        guard let text = Lint.Scope.File.text(at: Swift::String(path.map { $0 == "\\" ? "/" : $0 })) else { return [] }
+    for path in Lint.Rule.Scope.File.sources(under: directory) {
+        guard let text = Lint.Rule.Scope.File.text(at: Swift::String(path.map { $0 == "\\" ? "/" : $0 })) else { return [] }
         gates.append(Package.Trait.Gate(source: text))
     }
     return Package.Trait.Gate.traits(of: gates, declared: Swift::Set(graph.traits))
@@ -1572,7 +1572,7 @@ internal func manifestUnnamedProductTraitFindings(
         let checkouts =
             dependency.path.map { [root + "/" + $0] }
             ?? [root + "/../" + dependency.identity, root + "/.build/checkouts/" + dependency.identity]
-        guard let checkout = checkouts.first(where: { Lint.Scope.File.isFile($0 + "/Package.swift") }),
+        guard let checkout = checkouts.first(where: { Lint.Rule.Scope.File.isFile($0 + "/Package.swift") }),
             let upstream = ManifestPackageSources.graph(root: checkout)
         else { continue }
         var judged: Swift::Set<Swift::String> = []
@@ -1684,7 +1684,7 @@ internal func manifestUnusedPackageDependencyFindings(
 }
 
 internal func manifestPackageRoot(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
-    if let root = Lint.Scope.File.root(of: source) { return root }
+    if let root = Lint.Rule.Scope.File.root(of: source) { return root }
     let file = Swift::String(source.file.name.path.map { $0 == "\\" ? "/" : $0 })
     let relative = ManifestPackageSources.relative(source)
     guard !relative.isEmpty, file == "./" + relative else { return nil }
@@ -1863,7 +1863,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            let root = Lint.Scope.File.root(of: source)
+            let root = Lint.Rule.Scope.File.root(of: source)
             return Lint.Rule.observation(manifest: source, severity: severity, identifier: "package cycle") { graph in
                 guard Manifest.isRoot(path: source.path.underlying), let name = graph.name?.lowercased() else {
                     return nil
@@ -2039,7 +2039,7 @@ extension Lint.Rule {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let files =
-                Lint.Scope.File.root(of: source).map { fileKindFiles(under: $0, relative: "") }
+                Lint.Rule.Scope.File.root(of: source).map { fileKindFiles(under: $0, relative: "") }
                 ?? source.index.documents.sorted()
             let servers = fileKindServers(source)
             return Lint.Rule.Observation(
@@ -2095,10 +2095,10 @@ private func fileKindFiles(under root: Swift::String, relative: Swift::String) -
     let directory: File.Directory
     do { directory = try File.Directory(validating: folder) } catch { return [] }
     var files: [Swift::String] = []
-    for name in Lint.Scope.File.entries(in: directory) {
+    for name in Lint.Rule.Scope.File.entries(in: directory) {
         let path = relative.isEmpty ? name : relative + "/" + name
-        if Lint.Scope.File.isDirectory(root + "/" + path) {
-            guard !Lint.Scope.File.skipped.contains(name), !name.hasPrefix(".") else { continue }
+        if Lint.Rule.Scope.File.isDirectory(root + "/" + path) {
+            guard !Lint.Rule.Scope.File.skipped.contains(name), !name.hasPrefix(".") else { continue }
             files += fileKindFiles(under: root, relative: path)
         } else {
             files.append(path)

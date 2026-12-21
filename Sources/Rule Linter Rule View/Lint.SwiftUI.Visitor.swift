@@ -31,15 +31,15 @@ extension Lint.SwiftUI {
             "store", "self.store", "_store", "$store",
         ]
 
-        let index: Lint.Scope.Index
+        let index: Lint.Rule.Scope.Index
         private(set) var hits: [Hit] = []
         private var frames: [SyntaxIdentifier: (view: Swift::Bool, representable: Swift::Bool)] = [:]
 
-        init(index: Lint.Scope.Index) {
+        init(index: Lint.Rule.Scope.Index) {
             self.index = index
         }
 
-        public static func hits(in tree: some SyntaxProtocol, index: Lint.Scope.Index) -> [Hit] {
+        public static func hits(in tree: some SyntaxProtocol, index: Lint.Rule.Scope.Index) -> [Hit] {
             var visitor = Visitor(index: index)
             for node in Lint.Syntax.collect(Syntax.self, in: tree) {
                 visitor.visit(node)
@@ -117,11 +117,11 @@ extension Lint.SwiftUI {
         ) -> (view: Swift::Bool, representable: Swift::Bool) {
             let name = Lint.Scope.Declaration.qualified(type: Syntax(node)) ?? ""
             let isView =
-                Lint.Scope.Index.conforms(inheritance, to: Lint.Scope.Index.protocols.view)
-                || Lint.Scope.Index.matches(name, in: index.views)
+                Lint.Rule.Scope.Index.conforms(inheritance, to: Lint.Rule.Scope.Index.protocols.view)
+                || Lint.Rule.Scope.Index.matches(name, in: index.views)
             let isRepresentable =
-                Lint.Scope.Index.conforms(inheritance, to: Lint.Scope.Index.protocols.representable)
-                || (extending && Lint.Scope.Index.matches(name, in: index.representables))
+                Lint.Rule.Scope.Index.conforms(inheritance, to: Lint.Rule.Scope.Index.protocols.representable)
+                || (extending && Lint.Rule.Scope.Index.matches(name, in: index.representables))
             return (isView, isRepresentable)
         }
 
@@ -306,14 +306,14 @@ extension Lint.SwiftUI {
                         continue
                     }
                     let leaf = Lint.Scope.Declaration.name(type: annotation.type)
-                    if Lint.Scope.Index.matches(Self.unwrapped(leaf), in: index.observables) {
+                    if Lint.Rule.Scope.Index.matches(Self.unwrapped(leaf), in: index.observables) {
                         hit(binding, .viewState, "`@Observable` class property `\(name)`")
                         continue
                     }
                 }
                 if let value = binding.initializer?.value.as(FunctionCallExprSyntax.self),
                     let callee = Lint.SwiftUI.Expression.name(of: value.calledExpression),
-                    Lint.Scope.Index.matches(callee, in: index.observables)
+                    Lint.Rule.Scope.Index.matches(callee, in: index.observables)
                 {
                     hit(binding, .viewState, "`@Observable` class property `\(name)`")
                 }

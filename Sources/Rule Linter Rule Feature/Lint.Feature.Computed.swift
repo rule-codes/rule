@@ -12,7 +12,7 @@ extension Lint.Feature {
 extension Lint.Feature.Computed {
     package static func names(_ source: borrowing Lint.Source.Parsed) -> Swift::Set<Swift::String> {
         var names = names(in: source.tree)
-        if let root = Lint.Scope.File.root(of: source) { names.formUnion(cached(root: root)) }
+        if let root = Lint.Rule.Scope.File.root(of: source) { names.formUnion(cached(root: root)) }
         return names
     }
 
@@ -61,8 +61,8 @@ extension Lint.Feature.Computed {
         } catch {
             return names
         }
-        for path in Lint.Scope.File.sources(under: directory) {
-            guard let text = Lint.Scope.File.text(at: path) else { continue }
+        for path in Lint.Rule.Scope.File.sources(under: directory) {
+            guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
             names.formUnion(Self.names(in: Parser.parse(source: text)))
         }
         cache.withLock { $0[root] = names }

@@ -29,7 +29,7 @@ extension Lint.Feature {
             let everywhere = reach == .app && !Self.isTest(source.path.underlying)
             let scan = Scan(
                 tree: source.tree,
-                index: Lint.Scope.Index.of(source),
+                index: Lint.Rule.Scope.Index.of(source),
                 target: everywhere || (reach == .feature && Lint.Scope.Target.named(source.path, suffix: suffix)),
                 computed: kind == .changeOfComputed ? Lint.Feature.Computed.names(source) : []
             )

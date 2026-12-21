@@ -5,8 +5,8 @@ internal import SwiftSyntax
 
 internal func manifestParentPackageName(_ filePath: Swift::String) -> Swift::String? {
     guard let parent = manifestParentManifestPath(filePath),
-        Lint.Scope.File.isFile(parent),
-        let text = Lint.Scope.File.text(at: parent)
+        Lint.Rule.Scope.File.isFile(parent),
+        let text = Lint.Rule.Scope.File.text(at: parent)
     else { return nil }
     return manifestPackageName(in: Parser.parse(source: text))
 }

@@ -15,7 +15,7 @@ extension Lint.SQL.Module {
 
     static func of(_ source: borrowing Lint.Source.Parsed) -> Self {
         var module = Self.collect(source.tree)
-        guard let root = Lint.Scope.File.root(of: source), let target = Lint.Scope.Target.name(of: source.path) else {
+        guard let root = Lint.Rule.Scope.File.root(of: source), let target = Lint.Scope.Target.name(of: source.path) else {
             return module
         }
         module.merge(Self.cached(directory: root + "/Sources/" + target))
@@ -60,8 +60,8 @@ extension Lint.SQL.Module {
         } catch {
             return module
         }
-        for path in Lint.Scope.File.sources(under: folder) where !path.contains("Migration") {
-            guard let text = Lint.Scope.File.text(at: path) else { continue }
+        for path in Lint.Rule.Scope.File.sources(under: folder) where !path.contains("Migration") {
+            guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
             module.merge(Self.collect(Parser.parse(source: text)))
         }
         cache.withLock { $0[raw] = module }

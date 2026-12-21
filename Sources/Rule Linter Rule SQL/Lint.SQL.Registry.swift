@@ -123,7 +123,7 @@ extension Lint.SQL.Registry {
         _ source: borrowing Lint.Source.Parsed,
         severity: Diagnostic.Severity
     ) -> [Diagnostic.Record] {
-        let root = Lint.Scope.File.root(of: source)
+        let root = Lint.Rule.Scope.File.root(of: source)
         var findings: [Diagnostic.Record] = []
         var seen: Swift::Set<Swift::String> = []
         for entry in registry.exceptions.entries {
@@ -174,7 +174,7 @@ extension Lint.SQL.Registry {
                     + "Fix: remove the entry."
             )
         }
-        if let root, !Lint.Scope.File.isFile(root + "/" + entry.file) {
+        if let root, !Lint.Rule.Scope.File.isFile(root + "/" + entry.file) {
             problems.append(
                 "stale entry: the file does not exist. Fix: remove the entry or correct its path "
                     + "(relative to the package root)."

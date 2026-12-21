@@ -82,14 +82,14 @@ internal func unimportedProductFindings(
     guard runPath == "Package.swift" || runPath.hasSuffix("/Package.swift") else { return [] }
     let filePath = source.file.name.path
     let root = filePath.hasSuffix("/Package.swift") ? Swift::String(filePath.dropLast("/Package.swift".count)) : ""
-    let onDisk = !root.isEmpty && Lint.Scope.File.isDirectory(root)
+    let onDisk = !root.isEmpty && Lint.Rule.Scope.File.isDirectory(root)
 
     let manifest = PackageTargetImportEdgeManifestVisitor(tree: source.tree).manifest
     var members: [Swift::String: Swift::Set<Swift::String>] = [:]
     var macros: Swift::Set<Swift::String> = []
     let manifests = onDisk ? packageTargetImportEdgeDependencyManifests(root: root, manifest: manifest).paths : []
     for path in manifests {
-        guard let text = Lint.Scope.File.text(at: path) else { continue }
+        guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
         let dependency = PackageTargetImportEdgeManifestVisitor(tree: Parser.parse(source: text)).manifest
         for (product, targets) in dependency.products { members[product, default: []].formUnion(targets) }
         for target in dependency.targets where target.kind == .macro {
@@ -104,11 +104,11 @@ internal func unimportedProductFindings(
             let directory =
                 target.explicitPath.map { root + "/" + $0 }
                 ?? root + "/" + (target.kind == .testTarget ? "Tests/" : "Sources/") + target.name
-            guard Lint.Scope.File.isDirectory(directory), let folder = try? File.Directory(validating: directory) else {
+            guard Lint.Rule.Scope.File.isDirectory(directory), let folder = try? File.Directory(validating: directory) else {
                 continue
             }
-            for path in Lint.Scope.File.sources(under: folder) {
-                guard let text = Lint.Scope.File.text(at: path) else { continue }
+            for path in Lint.Rule.Scope.File.sources(under: folder) {
+                guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
                 let tree = Parser.parse(source: text)
                 let converter = SourceLocationConverter(fileName: path, tree: tree)
                 imported.formUnion(PackageTargetImportEdgeImportVisitor(tree: tree, converter: converter).imports.keys)

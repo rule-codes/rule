@@ -7,14 +7,14 @@ extension Lint.Feature {
 
     package struct Scan {
 
-        let index: Lint.Scope.Index
+        let index: Lint.Rule.Scope.Index
         let target: Swift::Bool
         let computed: Swift::Set<Swift::String>
         package private(set) var hits: [Hit] = []
 
         package init(
             tree: SourceFileSyntax,
-            index: Lint.Scope.Index,
+            index: Lint.Rule.Scope.Index,
             target: Swift::Bool,
             computed: Swift::Set<Swift::String> = []
         ) {
@@ -97,9 +97,9 @@ extension Lint.Feature {
             }
             let name = Lint.Scope.Declaration.qualified(type: node) ?? ""
             let state = name.hasSuffix(".State") ? Swift::String(name.dropLast(".State".count)) : nil
-            return Lint.Scope.Index.attributed(declared.attributes, ["Feature", "InterfaceFeature"])
-                || (declared.extending && Lint.Scope.Index.matches(name, in: index.features))
-                || (declared.extending && state.map { Lint.Scope.Index.matches($0, in: index.features) } == true)
+            return Lint.Rule.Scope.Index.attributed(declared.attributes, ["Feature", "InterfaceFeature"])
+                || (declared.extending && Lint.Rule.Scope.Index.matches(name, in: index.features))
+                || (declared.extending && state.map { Lint.Rule.Scope.Index.matches($0, in: index.features) } == true)
         }
 
         private mutating func visit(_ node: FunctionCallExprSyntax) {

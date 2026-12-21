@@ -55,7 +55,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            GRDBImportVisitor.sites(in: source.tree, manifest: Lint.Scope.File.isManifest(source.path)).map { site in
+            GRDBImportVisitor.sites(in: source.tree, manifest: Lint.Rule.Scope.File.isManifest(source.path)).map { site in
                 Lint.Scope.record(
                     at: site,
                     in: source,

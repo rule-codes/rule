@@ -20,7 +20,7 @@ extension Lint.Rule {
         ],
         observe: { source, severity in
             Lint.Rule.productObservation(source, severity: severity, identifier: "contract route") { place in
-                guard place.primary, place.shippedRoot, let root = Lint.Scope.File.root(of: source),
+                guard place.primary, place.shippedRoot, let root = Lint.Rule.Scope.File.root(of: source),
                     let product = Product.Remote(root: root, primary: place.target)
                 else { return nil }
                 return ProductContractVisitor.contracts(in: source.tree).filter { product.answers($0.name) }.flatMap { contract in
@@ -50,7 +50,7 @@ extension Product {
                 let remote = sources.files[primary + " Remote"], !remote.isEmpty
             else { return nil }
             func parsed(_ paths: [Swift::String]) -> [SourceFileSyntax] {
-                paths.compactMap { Lint.Scope.File.text(at: root + "/" + $0) }.map { Parser.parse(source: $0) }
+                paths.compactMap { Lint.Rule.Scope.File.text(at: root + "/" + $0) }.map { Parser.parse(source: $0) }
             }
             self.remote = parsed(remote)
             self.api = parsed(sources.files[primary + " API"] ?? [])

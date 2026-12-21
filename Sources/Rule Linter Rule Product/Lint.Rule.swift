@@ -13,7 +13,7 @@ extension Lint.Rule {
         identifier: Swift::String,
         findings: (ProductPlace) -> [(position: AbsolutePosition, message: Swift::String)]?
     ) -> Lint.Rule.Observation {
-        guard !Lint.Scope.File.isManifest(source.path), let place = ProductPlace(source), let found = findings(place)
+        guard !Lint.Rule.Scope.File.isManifest(source.path), let place = ProductPlace(source), let found = findings(place)
         else {
             return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
         }
@@ -1072,7 +1072,7 @@ private func executableTarget(_ source: borrowing Lint.Source.Parsed) -> Swift::
     let components = ManifestPackageSources.relative(source).split(separator: "/").map(Swift::String.init)
     if components.dropLast().contains("Hosts") { return "Hosts" }
     guard let anchor = components.dropLast().firstIndex(of: "Sources"), anchor + 2 < components.count,
-        let root = Lint.Scope.File.root(of: source)
+        let root = Lint.Rule.Scope.File.root(of: source)
     else { return nil }
     let folder = ([root] + components[..<anchor]).joined(separator: "/")
     let target = components[anchor + 1]
@@ -1196,7 +1196,7 @@ internal func productNestedPackageFindings(
 }
 
 private func productRepositoryRoot(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
-    if let root = Lint.Scope.File.root(of: source) { return root }
+    if let root = Lint.Rule.Scope.File.root(of: source) { return root }
     let file = Swift::String(source.file.name.path.map { $0 == "\\" ? "/" : $0 })
     let relative = ManifestPackageSources.relative(source)
     guard !relative.isEmpty, file == "./" + relative else { return nil }
@@ -1252,13 +1252,13 @@ extension Lint.Rule {
             }
             let catalogs: [(path: Swift::String, keys: [Swift::String]?)]
             var admitted: Swift::Set<Swift::String> = []
-            if let root = Lint.Scope.File.root(of: source) {
+            if let root = Lint.Rule.Scope.File.root(of: source) {
                 let files = stringCatalogFiles(under: root, relative: folder + "Sources")
                 catalogs = files.filter { $0.hasSuffix(".xcstrings") }.map { path in
-                    (path, Lint.Scope.File.text(at: root + "/" + path).map(stringCatalogKeys) ?? [])
+                    (path, Lint.Rule.Scope.File.text(at: root + "/" + path).map(stringCatalogKeys) ?? [])
                 }
                 for path in files where path.hasSuffix(".swift") {
-                    guard let text = Lint.Scope.File.text(at: root + "/" + path), text.contains("import AppIntents") else {
+                    guard let text = Lint.Rule.Scope.File.text(at: root + "/" + path), text.contains("import AppIntents") else {
                         continue
                     }
                     admitted.formUnion(stringCatalogLiterals(text))
@@ -1307,10 +1307,10 @@ private func stringCatalogFiles(under root: Swift::String, relative: Swift::Stri
     let directory: File.Directory
     do { directory = try File.Directory(validating: root + "/" + relative) } catch { return [] }
     var files: [Swift::String] = []
-    for name in Lint.Scope.File.entries(in: directory) {
+    for name in Lint.Rule.Scope.File.entries(in: directory) {
         let path = relative + "/" + name
-        if Lint.Scope.File.isDirectory(root + "/" + path) {
-            guard !Lint.Scope.File.skipped.contains(name) else { continue }
+        if Lint.Rule.Scope.File.isDirectory(root + "/" + path) {
+            guard !Lint.Rule.Scope.File.skipped.contains(name) else { continue }
             files += stringCatalogFiles(under: root, relative: path)
         } else {
             files.append(path)
@@ -1408,12 +1408,12 @@ extension Lint.Rule {
                     coverage: .measured
                 )
             }
-            guard Manifest.isRoot(path: path), let root = Lint.Scope.File.root(of: source) else {
+            guard Manifest.isRoot(path: path), let root = Lint.Rule.Scope.File.root(of: source) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             var findings: [Diagnostic.Record] = []
             for project in xcodeProjects(under: root, relative: "") {
-                guard let text = Lint.Scope.File.text(at: root + "/" + project + "/project.pbxproj") else { continue }
+                guard let text = Lint.Rule.Scope.File.text(at: root + "/" + project + "/project.pbxproj") else { continue }
                 for reference in xcodePackageReferences(text) {
                     findings.append(
                         Manifest.record(
@@ -1451,12 +1451,12 @@ private func xcodeProjects(under root: Swift::String, relative: Swift::String) -
     let directory: File.Directory
     do { directory = try File.Directory(validating: folder) } catch { return [] }
     var projects: [Swift::String] = []
-    for name in Lint.Scope.File.entries(in: directory) {
+    for name in Lint.Rule.Scope.File.entries(in: directory) {
         let path = relative.isEmpty ? name : relative + "/" + name
-        guard Lint.Scope.File.isDirectory(root + "/" + path) else { continue }
+        guard Lint.Rule.Scope.File.isDirectory(root + "/" + path) else { continue }
         if name.hasSuffix(".xcodeproj") {
             projects.append(path)
-        } else if !Lint.Scope.File.skipped.contains(name), !name.hasPrefix("."), name != "Sources", name != "Tests" {
+        } else if !Lint.Rule.Scope.File.skipped.contains(name), !name.hasPrefix("."), name != "Sources", name != "Tests" {
             projects += xcodeProjects(under: root, relative: path)
         }
     }

@@ -86,8 +86,8 @@ extension Lint.SQL.Edge {
         if let first = directories.first, exempt.contains(Swift::String(first)) { return false }
         if Lint.Scope.Target.named(source.path, suffix: " Schema") { return false }
         guard imports(source.tree) else { return false }
-        if let root = Lint.Scope.File.root(of: source), let target = Lint.Scope.Target.name(of: source.path),
-            Lint.Scope.File.isFile(root + "/Sources/" + target + "/main.swift")
+        if let root = Lint.Rule.Scope.File.root(of: source), let target = Lint.Scope.Target.name(of: source.path),
+            Lint.Rule.Scope.File.isFile(root + "/Sources/" + target + "/main.swift")
         {
             return false
         }

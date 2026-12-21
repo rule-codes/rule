@@ -33,30 +33,30 @@ extension ManifestPackageSources {
     private static let cache = Mutex<[Swift::String: ManifestPackageSources]>([:])
 
     package static func of(_ source: borrowing Lint.Source.Parsed) -> Self? {
-        if let root = Lint.Scope.File.root(of: source) { return of(root: root) }
+        if let root = Lint.Rule.Scope.File.root(of: source) { return of(root: root) }
         let file = Swift::String(source.file.name.path.map { $0 == "\\" ? "/" : $0 })
         let relative = relative(source)
         guard file.hasPrefix("./"), !relative.isEmpty, file.hasSuffix("/" + relative) else { return nil }
         let root = Swift::String(file.dropLast(relative.count + 1))
-        guard Lint.Scope.File.isFile(root + "/Package.swift") else { return nil }
+        guard Lint.Rule.Scope.File.isFile(root + "/Package.swift") else { return nil }
         return of(root: root)
     }
 
     package static func of(root: Swift::String) -> Self? {
         if let hit = cache.withLock({ $0[root] }) { return hit }
-        guard let text = Lint.Scope.File.text(at: root + "/Package.swift") else { return nil }
+        guard let text = Lint.Rule.Scope.File.text(at: root + "/Package.swift") else { return nil }
         let graph = Manifest.Graph(tree: Parser.parse(source: text))
         var files: [Swift::String: [Swift::String]] = [:]
         var facts: [Swift::String: Manifest.Facts] = [:]
         for target in graph.targets where target.kind != .test && target.kind != .other {
             let directory: File.Directory
             do { directory = try File.Directory(validating: root + "/" + target.directory) } catch { continue }
-            let paths = Lint.Scope.File.sources(under: directory).map { path in
+            let paths = Lint.Rule.Scope.File.sources(under: directory).map { path in
                 Swift::String(Swift::String(path.map { $0 == "\\" ? "/" : $0 }).dropFirst(root.count + 1))
             }
             files[target.name] = paths
             for path in paths where facts[path] == nil {
-                guard let text = Lint.Scope.File.text(at: root + "/" + path) else { continue }
+                guard let text = Lint.Rule.Scope.File.text(at: root + "/" + path) else { continue }
                 facts[path] = Manifest.Facts(tree: Parser.parse(source: text))
             }
         }
@@ -67,7 +67,7 @@ extension ManifestPackageSources {
 
     package static func graph(root: Swift::String) -> Manifest.Graph? {
         if let hit = cache.withLock({ $0[root] }) { return hit.graph }
-        return Lint.Scope.File.text(at: root + "/Package.swift").map { Manifest.Graph(tree: Parser.parse(source: $0)) }
+        return Lint.Rule.Scope.File.text(at: root + "/Package.swift").map { Manifest.Graph(tree: Parser.parse(source: $0)) }
     }
 
     package static func relative(_ source: borrowing Lint.Source.Parsed) -> Swift::String {

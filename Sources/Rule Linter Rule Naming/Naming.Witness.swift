@@ -13,7 +13,7 @@ extension Naming.Witness {
     internal static func spans(
         in source: borrowing Lint.Source.Parsed
     ) -> [(start: SourceLocation, end: SourceLocation)] {
-        var known = Lint.Scope.File.root(of: source).map(package(root:)) ?? [:]
+        var known = Lint.Rule.Scope.File.root(of: source).map(package(root:)) ?? [:]
         for (path, value) in protocols(in: source.tree) { known[path] = value }
         let conformances = Census.conformances(in: source.tree)
         guard !conformances.isEmpty else { return [] }
@@ -129,16 +129,16 @@ extension Naming.Witness {
         let directory: File.Directory?
         do { directory = try File.Directory(validating: root + "/Sources") } catch { directory = nil }
         if let directory {
-            for file in Lint.Scope.File.sources(under: directory) {
-                guard let text = Lint.Scope.File.text(at: file), text.contains("protocol") else { continue }
+            for file in Lint.Rule.Scope.File.sources(under: directory) {
+                guard let text = Lint.Rule.Scope.File.text(at: file), text.contains("protocol") else { continue }
                 for (path, value) in protocols(in: Parser.parse(source: text)) { found[path] = value }
             }
         }
         for checkout in checkouts(root: root) {
             let sources: File.Directory
             do { sources = try File.Directory(validating: checkout + "/Sources") } catch { continue }
-            for file in Lint.Scope.File.sources(under: sources) {
-                guard let text = Lint.Scope.File.text(at: file), text.contains("protocol") else { continue }
+            for file in Lint.Rule.Scope.File.sources(under: sources) {
+                guard let text = Lint.Rule.Scope.File.text(at: file), text.contains("protocol") else { continue }
                 for (path, value) in protocols(in: Parser.parse(source: text)) where found[path] == nil {
                     found[path] = value
                 }
@@ -149,10 +149,10 @@ extension Naming.Witness {
     }
 
     internal static func checkouts(root: Swift::String) -> [Swift::String] {
-        guard let text = Lint.Scope.File.text(at: root + "/Package.swift") else { return [] }
+        guard let text = Lint.Rule.Scope.File.text(at: root + "/Package.swift") else { return [] }
         let reader = Dependencies(in: Parser.parse(source: text))
         var out: [Swift::String] = []
-        for relative in reader.paths where Lint.Scope.File.isFile(root + "/" + relative + "/Package.swift") {
+        for relative in reader.paths where Lint.Rule.Scope.File.isFile(root + "/" + relative + "/Package.swift") {
             out.append(root + "/" + relative)
         }
         for url in reader.urls {
@@ -166,7 +166,7 @@ extension Naming.Witness {
                 root + "/.build/checkouts/" + name,
                 root + "/.build/checkouts/" + name.lowercased(),
             ]
-            if let found = candidates.first(where: { Lint.Scope.File.isFile($0 + "/Package.swift") }) {
+            if let found = candidates.first(where: { Lint.Rule.Scope.File.isFile($0 + "/Package.swift") }) {
                 out.append(found)
             }
         }

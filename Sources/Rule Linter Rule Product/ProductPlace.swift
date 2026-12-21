@@ -22,9 +22,9 @@ extension ProductPlace {
         else { return nil }
         self.target = components[anchor + 1]
         self.test = components[anchor] == "Tests"
-        var root = Lint.Scope.File.root(of: source)
+        var root = Lint.Rule.Scope.File.root(of: source)
         if anchor > 0, let base = root { root = base + "/" + components[..<anchor].joined(separator: "/") }
-        let manifest = root.flatMap { Lint.Scope.File.text(at: $0 + "/Package.swift") }
+        let manifest = root.flatMap { Lint.Rule.Scope.File.text(at: $0 + "/Package.swift") }
         self.leaf = anchor > 0 || (manifest?.contains("path: \"..\"") ?? false)
         self.primary = root.flatMap { ManifestPackageSources.of(root: $0) }?.graph.primaryTarget?.name == target
     }

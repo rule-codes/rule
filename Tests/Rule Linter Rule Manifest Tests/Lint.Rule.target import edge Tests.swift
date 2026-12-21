@@ -59,7 +59,7 @@ extension `Lint.Rule Tests`.`target import edge Tests`.Fixture {
 
     fileprivate func findings() throws(Failure) -> [Diagnostic.Record] {
         let manifestPath = root + "/Package.swift"
-        guard let text = Lint.Scope.File.text(at: manifestPath) else {
+        guard let text = Lint.Rule.Scope.File.text(at: manifestPath) else {
             throw Failure(reason: "unreadable manifest: \(manifestPath)")
         }
         let parsed = Lint.Source.parsed(
