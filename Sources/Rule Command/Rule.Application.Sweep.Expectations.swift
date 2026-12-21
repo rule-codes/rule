@@ -52,17 +52,7 @@ extension Rule.Application.Sweep.Expectations {
 
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
-            let directory = try Rule.Application.Compose.path(checkout)
-            guard let first = Git.Object.ID(rawValue: start) else { throw .repository("\(start) is not a commit") }
-            guard let last = Git.Object.ID(rawValue: end) else { throw .repository("\(end) is not a commit") }
-            let findings: [Rule::Rule.Sweep.Expectations.Finding]
-            do throws(Git.Client.Error) {
-                let client = Git.Client()
-                if try client.shallow(at: directory) { try client.unshallow("origin", at: directory) }
-                findings = try Rule::Rule.Sweep.Expectations.findings(in: directory, after: first, through: last, client: client)
-            } catch {
-                throw .repository("cannot read the commits of \(checkout) after \(start) through \(end): \(error)")
-            }
+            let findings = try Self.findings(in: checkout, after: start, through: end)
             let lines = findings.map { $0.json.serialize() + "\n" }.joined()
             if output.isEmpty {
                 print(lines, terminator: "")
@@ -72,6 +62,23 @@ extension Rule.Application.Sweep.Expectations {
         } catch {
             Console.Output.error("rule codes sweep expectations: \(error)\n")
             Process.Exit.normal(2)
+        }
+    }
+
+    static func findings(
+        in checkout: Swift.String,
+        after start: Swift.String,
+        through end: Swift.String
+    ) throws(Rule::Rule.Error) -> [Rule::Rule.Sweep.Expectations.Finding] {
+        let directory = try Rule.Application.Compose.path(checkout)
+        guard let first = Git.Object.ID(rawValue: start) else { throw .repository("\(start) is not a commit") }
+        guard let last = Git.Object.ID(rawValue: end) else { throw .repository("\(end) is not a commit") }
+        do throws(Git.Client.Error) {
+            let client = Git.Client()
+            if try client.shallow(at: directory) { try client.unshallow("origin", at: directory) }
+            return try Rule::Rule.Sweep.Expectations.findings(in: directory, after: first, through: last, client: client)
+        } catch {
+            throw .repository("cannot read the commits of \(checkout) after \(start) through \(end): \(error)")
         }
     }
 }

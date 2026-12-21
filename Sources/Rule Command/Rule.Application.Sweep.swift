@@ -30,6 +30,11 @@ extension Rule.Application {
         case probe(Probe)
         case moved(Moved)
         case start(Start)
+        case loosened(Loosened)
+        case harnessRecord(Harness.Record)
+        case last(Last)
+        case going(Going)
+        case devices(Devices)
     }
 }
 
@@ -159,7 +164,7 @@ extension Rule.Application.Sweep {
         .init(
             name: "sweep",
             abstract:
-                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved and start."
+                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going and devices."
         )
     }
 
@@ -292,6 +297,36 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.start
                 )
+                Command::Command.Subcommand.Case(
+                    "loosened",
+                    help: .init(abstract: "Name the test expectations removed or loosened since the last sweep, in each repository that moved."),
+                    initial: { .init() },
+                    map: Self.loosened
+                )
+                Command::Command.Subcommand.Case(
+                    "harness-record",
+                    help: .init(abstract: "Write the record of a run of the harness from its results and its pushes."),
+                    initial: { .init() },
+                    map: Self.harnessRecord
+                )
+                Command::Command.Subcommand.Case(
+                    "last",
+                    help: .init(abstract: "Write the state of a platform's last sweep, from the branch sweeps."),
+                    initial: { .init() },
+                    map: Self.last
+                )
+                Command::Command.Subcommand.Case(
+                    "going",
+                    help: .init(abstract: "Say whether a sweep that census's run started goes on: only when no earlier run of it is still going."),
+                    initial: { .init() },
+                    map: Self.going
+                )
+                Command::Command.Subcommand.Case(
+                    "devices",
+                    help: .init(abstract: "Check the input of a sweep of Apple's devices and write its platforms as a JSON array."),
+                    initial: { .init() },
+                    map: Self.devices
+                )
             }
         }
     }
@@ -381,6 +416,26 @@ extension Rule.Application.Sweep {
         case .start(var command):
             try await command.run()
             self = .start(command)
+
+        case .loosened(var command):
+            try await command.run()
+            self = .loosened(command)
+
+        case .harnessRecord(var command):
+            try await command.run()
+            self = .harnessRecord(command)
+
+        case .last(var command):
+            try await command.run()
+            self = .last(command)
+
+        case .going(var command):
+            try await command.run()
+            self = .going(command)
+
+        case .devices(var command):
+            try await command.run()
+            self = .devices(command)
         }
     }
 }
