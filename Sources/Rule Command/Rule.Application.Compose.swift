@@ -405,9 +405,16 @@ extension Rule.Application.Compose {
             }
         }
         var checkouts: [File.Directory] = []
-        for result in read {
+        var stated: [Swift.String: Swift.String] = [:]
+        for (repository, result) in zip(repositories, read) {
             switch result {
-            case .success(let checkout): checkouts.append(checkout)
+            case .success(let checkout):
+                if let first = stated["\(checkout.path)"] {
+                    throw .configuration("\(repository) is given twice: as \(first) and as \(repository), both \(checkout.path)")
+                }
+                stated["\(checkout.path)"] = repository
+                checkouts.append(checkout)
+
             case .failure(let error): throw error
             }
         }

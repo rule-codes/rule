@@ -110,6 +110,14 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "compound identifier wrapper members of a type made as a wrapper",
+                source: "extension Value { public struct Tracked<Wrapped> { public init(wrappedValue: Wrapped) {} } }\n"
+                    + "extension Value.Tracked { public var wrappedValue: Wrapped { fatalError() }; "
+                    + "public var projectedValue: Self { self } }",
+                path: "Sources/Naming Core/Value.Tracked.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "compound identifier wrapper member names outside a property wrapper",
                 source: "public struct Box<Value> { public var wrappedValue: Value; public var projectedValue: Box { self } }",
                 path: "Sources/Naming Core/Box.swift",
@@ -153,7 +161,7 @@ private let namingCompoundNotReported: Swift::String =
     "Not reported: a lone compound property, a witness of a protocol requirement, a function in an extension "
     + "of a `Swift` type that has the name of a standard library member, a name that spells a string literal of its "
     + "own body (a standard's term, such as `viewBox` for \"viewBox\" or `rowNumber` for \"row_number\"), the names in "
-    + "`namingCompoundSwiftNativeIdiomCitations` in this rule's source, the `@resultBuilder` methods, `wrappedValue` and `projectedValue` of a `@propertyWrapper` type, boolean "
+    + "`namingCompoundSwiftNativeIdiomCitations` in this rule's source, the `@resultBuilder` methods, `wrappedValue` and `projectedValue` of a `@propertyWrapper` type or of a type with `init(wrappedValue:)`, boolean "
     + "prefixes (`is`/`has`/`should`/`will`/`did`/`can`/`must`), declarations below `package` visibility, test "
     + "scaffolding, and targets the source profile declares as encoding an external standard. "
     + "Where the name must stay for a reason the rule cannot see (one overload shared across packages, a name "
@@ -323,22 +331,30 @@ private func namingCompoundIsTypeDeclaration(_ node: Syntax) -> Swift::Bool {
 }
 
 private func namingCompoundIsPropertyWrapper(_ node: Syntax, named name: Swift::String?) -> Swift::Bool {
-    let declaration: (name: Swift::String, attributes: AttributeListSyntax)? =
+    let declaration: (name: Swift::String, attributes: AttributeListSyntax, members: MemberBlockSyntax)? =
         if let decl = node.as(StructDeclSyntax.self) {
-            (decl.name.text, decl.attributes)
+            (decl.name.text, decl.attributes, decl.memberBlock)
         } else if let decl = node.as(ClassDeclSyntax.self) {
-            (decl.name.text, decl.attributes)
+            (decl.name.text, decl.attributes, decl.memberBlock)
         } else if let decl = node.as(EnumDeclSyntax.self) {
-            (decl.name.text, decl.attributes)
+            (decl.name.text, decl.attributes, decl.memberBlock)
         } else if let decl = node.as(ActorDeclSyntax.self) {
-            (decl.name.text, decl.attributes)
+            (decl.name.text, decl.attributes, decl.memberBlock)
         } else {
             nil
         }
     guard let declaration else { return false }
     if let name, declaration.name != name { return false }
-    return declaration.attributes.contains {
+    let attributed = declaration.attributes.contains {
         $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "propertyWrapper"
+    }
+    return attributed || namingCompoundInitializesWrappedValue(declaration.members)
+}
+
+private func namingCompoundInitializesWrappedValue(_ members: MemberBlockSyntax) -> Swift::Bool {
+    members.members.contains { member in
+        member.decl.as(InitializerDeclSyntax.self)?.signature.parameterClause.parameters.first?.firstName.text
+            == "wrappedValue"
     }
 }
 

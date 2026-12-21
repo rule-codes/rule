@@ -115,6 +115,22 @@ extension Rule.Application.Compose {
             #expect(Rule.Application.Compose.clones > 1)
         }
 
+        @Test(.timeLimit(.minutes(1))) func `a repository given as its folder and as its name is named as given twice`() async throws {
+            let root = "/tmp/rule-compose-twice-\(Swift.Int.random(in: 0..<1_000_000))"
+            try Rule.Application.Allocations.create("\(root)/checkouts/atom")
+            let error = await #expect(throws: Rule.Error.self) {
+                _ = try await Rule.Application.Compose.checkouts(
+                    of: ["\(root)/checkouts/atom", "atom"],
+                    under: File.Directory(File.Path(root))
+                )
+            }
+            guard case .configuration(let message) = error else {
+                Issue.record("\(error.map { "\($0)" } ?? "no error") is not a configuration error")
+                return
+            }
+            #expect(message.hasPrefix("atom is given twice: as \(root)/checkouts/atom and as atom"))
+        }
+
         @Test(.timeLimit(.minutes(1))) func `a manifest is read while another build holds the build folder of the checkout`() async throws {
             let root = "/tmp/rule-compose-scratch-\(Swift.Int.random(in: 0..<1_000_000))"
             let checkout = "\(root)/gate"

@@ -1221,6 +1221,24 @@ extension `Lint.Rule Tests`.`compound identifier Tests`.`Edge Case` {
     }
 
     @Test
+    func `wrappedValue and projectedValue of a type made as a wrapper, with init(wrappedValue:), are NOT flagged`() {
+        let source = """
+            extension Value {
+                public struct Tracked<Wrapped> {
+                    var storage: Wrapped
+                    public init(wrappedValue: Wrapped) { storage = wrappedValue }
+                }
+            }
+            extension Value.Tracked {
+                public var wrappedValue: Wrapped { storage }
+                public var projectedValue: Self { self }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`compound identifier Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
     func `wrappedValue and projectedValue outside a property wrapper are flagged`() {
         let source = """
             public struct Bound<Value> {
