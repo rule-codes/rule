@@ -142,7 +142,7 @@ extension Rule.Application.Fork.Surface {
 
     static let dump = ["dump-symbol-graph", "--minimum-access-level", "public", "--skip-synthesized-members"]
 
-    private func check(_ directory: Swift.String) async throws(Rule::Rule.Error) -> (lines: Swift.String, work: Swift.String, failed: Swift.Bool) {
+    func check(_ directory: Swift.String) async throws(Rule::Rule.Error) -> (lines: Swift.String, work: Swift.String, failed: Swift.Bool) {
         let (found, checkout) = try await Rule.Application.Fork.subject(of: directory, inventory: inventory)
         var compared = found
         if !tag.isEmpty { compared.tag = tag }

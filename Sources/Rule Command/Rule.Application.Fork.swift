@@ -15,6 +15,9 @@ extension Rule.Application {
         case oracle(Oracle)
         case own(Own)
         case surface(Surface)
+        case grew(Grew)
+        case upstreams(Upstreams)
+        case issues(Issues)
     }
 }
 
@@ -50,6 +53,24 @@ extension Rule.Application.Fork {
                     initial: { .init() },
                     map: Self.surface
                 )
+                Command::Command.Subcommand.Case(
+                    "grew",
+                    help: .init(abstract: "Name the forks whose upstream has a tag newer than the version the fork matches."),
+                    initial: { .init() },
+                    map: Self.grew
+                )
+                Command::Command.Subcommand.Case(
+                    "upstreams",
+                    help: .init(abstract: "Compare each fork that grew with its upstream's newest tag."),
+                    initial: { .init() },
+                    map: Self.upstreams
+                )
+                Command::Command.Subcommand.Case(
+                    "issues",
+                    help: .init(abstract: "Open an issue on each fork whose upstream's newer tag declares what the fork lacks."),
+                    initial: { .init() },
+                    map: Self.issues
+                )
             }
         }
     }
@@ -71,6 +92,18 @@ extension Rule.Application.Fork {
         case .surface(var command):
             try await command.run()
             self = .surface(command)
+
+        case .grew(var command):
+            try await command.run()
+            self = .grew(command)
+
+        case .upstreams(var command):
+            try await command.run()
+            self = .upstreams(command)
+
+        case .issues(var command):
+            try await command.run()
+            self = .issues(command)
         }
     }
 }
