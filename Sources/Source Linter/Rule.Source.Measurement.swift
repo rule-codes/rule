@@ -1,3 +1,4 @@
+internal import Cardinal
 internal import File_System
 package import Git
 package import Lint
@@ -143,7 +144,7 @@ extension Rule.Source.Measurement {
             case .measured:
                 let expected = control.expectation.count
                 verdict =
-                    control.actualFindings == expected
+                    Swift.Int(clamping: control.actualFindings) == expected
                     ? .clean
                     : .findings([
                         .init(
@@ -159,7 +160,7 @@ extension Rule.Source.Measurement {
                 identity: control.identity.underlying,
                 rule: .init(engine: engine, token: control.rule.underlying),
                 expectation: expectation,
-                actualFindings: control.actualFindings,
+                actualFindings: Swift.Int(clamping: control.actualFindings),
                 verdict: verdict
             )
         }

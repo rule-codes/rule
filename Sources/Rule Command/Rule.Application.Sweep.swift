@@ -37,6 +37,7 @@ extension Rule.Application {
         case devices(Devices)
         case macos(Macos)
         case credential(Credential)
+        case skip(Skip)
     }
 }
 
@@ -166,7 +167,7 @@ extension Rule.Application.Sweep {
         .init(
             name: "sweep",
             abstract:
-                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos and credential."
+                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential and skip."
         )
     }
 
@@ -341,6 +342,12 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.credential
                 )
+                Command::Command.Subcommand.Case(
+                    "skip",
+                    help: .init(abstract: "Decide whether a sweep runs, and whether it is the night's whole sweep."),
+                    initial: { .init() },
+                    map: Self.skip
+                )
             }
         }
     }
@@ -458,6 +465,10 @@ extension Rule.Application.Sweep {
         case .credential(var command):
             try await command.run()
             self = .credential(command)
+
+        case .skip(var command):
+            try await command.run()
+            self = .skip(command)
         }
     }
 }

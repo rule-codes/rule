@@ -155,6 +155,7 @@ let package = Package(
         .target(
             name: "Source Linter",
             dependencies: [
+                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Git", package: "git"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),

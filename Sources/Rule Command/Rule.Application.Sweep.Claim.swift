@@ -138,6 +138,11 @@ extension Rule.Application.Sweep.Claim {
         Process.Exit.normal(await claim(in: repository))
     }
 
+    package mutating func claimed() async -> Swift.Bool {
+        let repository = self.repository.isEmpty ? (Environment.read("GITHUB_REPOSITORY") ?? "") : self.repository
+        return await claim(in: repository) == 0
+    }
+
     private func claim(in repository: Swift.String) async -> Swift.Int32 {
         let directory = "repos/\(repository)/contents/starts/\(kind)"
         for attempt in 1...5 {
