@@ -14,7 +14,8 @@ import Testing
         return Rule.Sweep.Lint(
             report: try JSON.parse(
                 #"{"measurements": [{"engine": "swift-linter", "verdict": {"state": "findings", "findings": [\#(findings.joined(separator: ","))]}}, {"engine": "swiftlint", "verdict": \#(other)}]}"#
-            )
+            ),
+            root: "/w/fleet/a"
         )
     }
 

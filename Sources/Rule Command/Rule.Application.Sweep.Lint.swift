@@ -170,7 +170,7 @@ extension Rule.Application.Sweep.Lint {
             let seconds = Swift.Int((Swift.ContinuousClock.now - t0).components.seconds)
             var report: JSON = .null
             do { report = try JSON.parse(source.out) } catch {}
-            let lint = Rule::Rule.Sweep.Lint(report: report)
+            let lint = Rule::Rule.Sweep.Lint(report: report, root: root)
             let line = lint.line(
                 name: name,
                 owner: head.owner,

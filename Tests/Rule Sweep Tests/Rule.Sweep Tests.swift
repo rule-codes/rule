@@ -125,7 +125,7 @@ import Testing
             ]}
             """#
         )
-        let lint = Rule.Sweep.Lint(report: report)
+        let lint = Rule.Sweep.Lint(report: report, root: "/w/lintfleet/a")
         #expect(lint.findings.map(\.tool) == ["swift-linter", "swiftlint"])
         #expect(lint.findings.map(\.count) == [3, 0])
         #expect(lint.notes.map(\.count) == [1, 0])
@@ -140,6 +140,50 @@ import Testing
         #expect(line["findings"].serialize() == #"{"swift-linter":3,"swiftlint":0}"#)
         #expect(Int(line["unmeasured"]) == 1)
         #expect(String(line["first_unmeasured"]) == "swift-format: tool not found")
+    }
+
+    @Test func `the lint keeps the sites of warnings and errors in order, inside the repository, and leaves notes and suppressions out`() throws {
+        let report = try JSON.parse(
+            #"""
+            {"measurements": [
+              {"engine": "swift-linter", "verdict": {"state": "findings", "findings": [
+                {"severity": "warning", "rule": {"token": "forwarder"}, "fileID": "/w/lintfleet/a/Sources/B.swift", "line": "9", "column": "2", "message": "late"},
+                {"severity": "error", "rule": {"token": "forwarder"}, "fileID": "/w/lintfleet/a/Sources/A.swift", "line": "3", "column": "1", "message": "first"},
+                {"severity": "warning", "rule": {"token": "forwarder"}, "fileID": "/w/lintfleet/a/Sources/B.swift", "line": "10", "column": "1", "message": "later"},
+                {"severity": "note", "rule": {"token": "prose"}, "fileID": "/w/lintfleet/a/Sources/A.swift", "line": "1", "column": "1", "message": "a note"}
+              ]}, "suppressions": [
+                {"severity": "warning", "rule": {"token": "raw concept"}, "fileID": "/w/lintfleet/a/Sources/A.swift", "line": "2", "column": "1", "message": "silenced"}
+              ]},
+              {"engine": "swiftlint", "verdict": {"state": "clean"}}
+            ]}
+            """#
+        )
+        let lint = Rule.Sweep.Lint(report: report, root: "/w/lintfleet/a")
+        let sites = lint.sites.map { "\($0.severity) \($0.file):\($0.line):\($0.column) \($0.message)" }
+        #expect(sites == ["error Sources/A.swift:3:1 first", "warning Sources/B.swift:9:2 late", "warning Sources/B.swift:10:1 later"])
+        let line = lint.line(name: "a", owner: "rule-codes", sha: "0a", source: 0, package: 0, first: "", packageFirst: "", seconds: 1)
+        let first = try #require(line["sites"].array?.first)
+        #expect(first.serialize() == #"{"tool":"swift-linter","rule":"forwarder","severity":"error","file":"Sources/A.swift","line":3,"column":1,"message":"first"}"#)
+        let clean = Rule.Sweep.Lint(report: try JSON.parse(#"{"measurements": [{"engine": "swiftlint", "verdict": {"state": "clean"}}]}"#), root: "/w")
+        #expect(clean.line(name: "a", owner: "o", sha: "0a", source: 0, package: 0, first: "", packageFirst: "", seconds: 1)["sites"] == .array([]))
+        #expect(Rule.Sweep.Lint.excepted(name: "a", owner: "o", sha: "0a", detail: "x", package: 0, packageFirst: "")["sites"].isNull)
+        #expect(Rule.Sweep.Lint.unfetched(name: "a", owner: "o", sha: "0a")["sites"].isNull)
+    }
+
+    @Test func `the lint keeps at most the ceiling of sites per rule and severity, the first by file and line, and cuts a long message`() throws {
+        let findings = (1...(Rule.Sweep.Lint.Site.ceiling + 5)).reversed().map { index in
+            #"{"severity": "warning", "rule": {"token": "forwarder"}, "fileID": "/r/F.swift", "line": "\#(index)", "column": "1", "message": "\#(String(repeating: "m", count: 2_500))"}"#
+        }
+        let other = #"{"severity": "error", "rule": {"token": "forwarder"}, "fileID": "/r/F.swift", "line": "1", "column": "1", "message": "kept"}"#
+        let report = try JSON.parse(#"{"measurements": [{"engine": "swift-linter", "verdict": {"state": "findings", "findings": ["# + (findings + [other]).joined(separator: ",") + "]}}]}")
+        let lint = Rule.Sweep.Lint(report: report, root: "/r")
+        let warnings = lint.sites.filter { $0.severity == "warning" }
+        #expect(warnings.count == Rule.Sweep.Lint.Site.ceiling)
+        #expect(warnings.first?.line == 1)
+        #expect(warnings.last?.line == Rule.Sweep.Lint.Site.ceiling)
+        #expect(warnings.allSatisfy { $0.message.count == Rule.Sweep.Lint.Site.longest })
+        #expect(lint.sites.filter { $0.severity == "error" }.map(\.message) == ["kept"])
+        #expect(lint.rules.first { $0.severity == "warning" }?.findings == Rule.Sweep.Lint.Site.ceiling + 5)
     }
 
     @Test func `an excepted repository is unmeasured with why, and keeps the status of its repository rules`() {

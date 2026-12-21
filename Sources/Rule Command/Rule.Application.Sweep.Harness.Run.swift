@@ -228,7 +228,7 @@ extension Rule.Application.Sweep.Harness.Run {
         )
         var json: JSON = .null
         do { json = try Rule.Application.Sweep.read(report) } catch {}
-        return Rule::Rule.Sweep.Lint(report: json)
+        return Rule::Rule.Sweep.Lint(report: json, root: "\(fleet)/\(name)")
     }
 
     func part() async throws(Rule::Rule.Error) -> [Swift.String: JSON] {
@@ -289,7 +289,7 @@ extension Rule.Application.Sweep.Harness.Run {
         for name in plan.tested {
             let result = results[name] ?? .object([("state", .string("notrun")), ("detail", .string("the part gave no result"))])
             let state = Swift.String(result["state"])
-            let before = before[name] ?? .init(report: .null)
+            let before = before[name] ?? .init(report: .null, root: "\(fleet)/\(name)")
             let after = after[name] ?? before
             let interface = interfaces[name] ?? ""
             let verdict = Rule::Rule.Sweep.Harness.Verdict(

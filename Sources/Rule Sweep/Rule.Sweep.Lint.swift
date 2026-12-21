@@ -9,13 +9,15 @@ extension Rule.Sweep {
         package var unmeasured: [Swift.String]
         package var measurements: Swift.Int
         package var reason: Swift.String
+        package var sites: [Site]
 
-        package init(report: JSON) {
+        package init(report: JSON, root: Swift.String) {
             let measurements = report["measurements"].array ?? []
             let measured = measurements.filter { Swift.String($0["verdict"]["state"]) != "unmeasured" }
             var findings: [Swift.String: Swift.Int] = [:]
             var notes: [Swift.String: Swift.Int] = [:]
             var rules: [Count: Swift.Int] = [:]
+            var sites: [Site] = []
             for measurement in measured {
                 let tool = Swift.String(measurement["engine"])
                 findings[tool, default: 0] += 0
@@ -24,6 +26,9 @@ extension Rule.Sweep {
                     let severity = finding["severity"].isNull ? "warning" : Swift.String(finding["severity"])
                     if severity == "note" { notes[tool, default: 0] += 1 } else { findings[tool, default: 0] += 1 }
                     rules[.init(tool: tool, rule: Self.name(of: finding), severity: severity, findings: 0), default: 0] += 1
+                    if Site.kept.contains(severity), let site = Site(tool: tool, rule: Self.name(of: finding), severity: severity, finding: finding, root: root) {
+                        sites.append(site)
+                    }
                 }
                 for suppression in measurement["suppressions"].array ?? [] {
                     rules[.init(tool: tool, rule: Self.name(of: suppression), severity: "suppressed", findings: 0), default: 0] += 1
@@ -39,6 +44,7 @@ extension Rule.Sweep {
             }.sorted { ($0.tool, $0.rule, $0.severity) < ($1.tool, $1.rule, $1.severity) }
             self.unmeasured = Swift.Set(unmeasured.map { Swift.String($0["engine"]) }).sorted()
             self.measurements = measurements.count
+            self.sites = Site.ordered(sites)
             self.reason =
                 unmeasured.first.map { measurement in
                     let reason = measurement["verdict"]["reasons"].array?.first ?? .null
@@ -103,6 +109,7 @@ extension Rule.Sweep.Lint {
             ("package_status", .number(package)),
             ("package_first", .string(Swift.String(packageFirst.prefix(300)))),
             ("seconds", .number(seconds)),
+            ("sites", .array(sites.map(\.json))),
         ])
     }
 
@@ -134,6 +141,6 @@ extension Rule.Sweep.Lint {
     package static func == (lhs: Self, rhs: Self) -> Swift.Bool {
         lhs.findings.elementsEqual(rhs.findings) { $0 == $1 } && lhs.notes.elementsEqual(rhs.notes) { $0 == $1 }
             && lhs.rules == rhs.rules && lhs.unmeasured == rhs.unmeasured && lhs.measurements == rhs.measurements
-            && lhs.reason == rhs.reason
+            && lhs.reason == rhs.reason && lhs.sites == rhs.sites
     }
 }
