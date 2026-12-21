@@ -1,5 +1,6 @@
 public import Lint
 internal import Linter_Rule_Scope
+internal import Rule_Linter_Rule_Adapter
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -24,6 +25,9 @@ extension Lint.Rule {
                 guard
                     !architectureFoundationTypeIsInsideFoundationIntegrationTarget(source.file.name.path)
                 else {
+                    return []
+                }
+                guard !Lint.Framework.isGlue(at: Lint.Source.Path(source.file.name.path)) else {
                     return []
                 }
                 guard !architectureFoundationTypeIsOutsideMainTarget(source.file.name.path) else {
@@ -109,6 +113,18 @@ private func architectureFoundationTypeControls(
             source: "public var payload: Foundation.Data",
             path: "Sources/Foundation Extensions/QualifiedUse.swift",
             expectation: .clean
+        ),
+        .init(
+            id: "architecture foundation type platform glue target",
+            source: "public var payload: Foundation.Data",
+            path: "Sources/SQLite CloudKit/QualifiedUse.swift",
+            expectation: .clean
+        ),
+        .init(
+            id: "architecture foundation type non glue target",
+            source: "public var payload: Foundation.Data",
+            path: "Sources/SQLite Cloud/QualifiedUse.swift",
+            expectation: .findings(1)
         ),
         .init(
             id: "architecture foundation type extensions name is exact",

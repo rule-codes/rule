@@ -479,3 +479,24 @@ extension `Lint.Rule Tests`.`foundation import Tests`.`Foundation Integration ca
         #expect(findings.count == 1)
     }
 }
+
+extension `Lint.Rule Tests`.`foundation import Tests`.`Foundation Integration carve-out` {
+
+    @Test
+    func `Foundation import in a platform glue target is NOT flagged`() {
+        let findings = `Lint.Rule Tests`.`foundation import Tests`.findings(
+            in: "import Foundation",
+            file: "Sources/SQLite CloudKit/Sync.swift"
+        )
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `Foundation import in a target that is not platform glue is flagged`() {
+        let findings = `Lint.Rule Tests`.`foundation import Tests`.findings(
+            in: "import Foundation",
+            file: "Sources/SQLite Cloud/Sync.swift"
+        )
+        #expect(findings.count == 1)
+    }
+}

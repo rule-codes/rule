@@ -1,5 +1,6 @@
 public import Lint
 internal import Linter_Rule_Scope
+internal import Rule_Linter_Rule_Adapter
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -92,6 +93,24 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "foundation import platform glue target",
+                source: "import Foundation",
+                path: "Sources/SQLite CloudKit/FoundationImport.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "foundation import framework named target",
+                source: "import Foundation",
+                path: "Sources/CloudKit/FoundationImport.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "foundation import non glue target",
+                source: "import Foundation",
+                path: "Sources/SQLite Cloud/FoundationImport.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "foundation import package plugin",
                 source: "import Foundation\nimport PackagePlugin",
                 path: "Sources/Foundation Stamp/Stamp.swift",
@@ -100,6 +119,9 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             guard !foundationImportIsInsideFoundationIntegrationTarget(source.file.name.path) else {
+                return []
+            }
+            guard !Lint.Framework.isGlue(at: Lint.Source.Path(source.file.name.path)) else {
                 return []
             }
             guard !foundationImportIsPackagePlugin(source.tree) else {

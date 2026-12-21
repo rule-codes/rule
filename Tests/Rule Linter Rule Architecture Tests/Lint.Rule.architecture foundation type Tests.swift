@@ -117,7 +117,7 @@ extension `Lint.Rule Tests`.`architecture foundation type Tests`.`Edge Case` {
     @Test
     func `an NS class is Foundation's even in a file that imports AppKit`() {
         let source = "import AppKit\n\nfinal class Bridge: NSView {\n    var window: NSWindow?\n}"
-        #expect(`Lint.Rule Tests`.`architecture foundation type Tests`.findings(in: source, file: "Sources/Model AppKit/Bridge.swift").count == 2)
+        #expect(`Lint.Rule Tests`.`architecture foundation type Tests`.findings(in: source, file: "Sources/Model Core/Bridge.swift").count == 2)
     }
 
     @Test
@@ -135,11 +135,25 @@ extension `Lint.Rule Tests`.`architecture foundation type Tests`.`Edge Case` {
     @Test
     func `a module-qualified Foundation type is flagged even beside AppKit`() {
         let source = "import AppKit\n\npublic var payload: Foundation.Data"
-        #expect(`Lint.Rule Tests`.`architecture foundation type Tests`.findings(in: source, file: "Sources/Model AppKit/Payload.swift").count == 1)
+        #expect(`Lint.Rule Tests`.`architecture foundation type Tests`.findings(in: source, file: "Sources/Model Core/Payload.swift").count == 1)
     }
 
     @Test
     func `the rule's controls hold`() {
         for outcome in Lint.Rule.`architecture foundation type`.outcomes() { #expect(outcome.holds, "\(outcome)") }
+    }
+}
+
+extension `Lint.Rule Tests`.`architecture foundation type Tests` {
+    @Test
+    func `a Foundation type in a platform glue target is NOT flagged`() {
+        let source = "public var payload: Foundation.Data"
+        #expect(Self.findings(in: source, file: "Sources/SQLite CloudKit/Sync.swift").isEmpty)
+    }
+
+    @Test
+    func `a Foundation type in a target that is not platform glue is flagged`() {
+        let source = "public var payload: Foundation.Data"
+        #expect(Self.findings(in: source, file: "Sources/SQLite Cloud/Sync.swift").count == 1)
     }
 }

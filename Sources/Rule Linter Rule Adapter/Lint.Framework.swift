@@ -52,6 +52,14 @@ extension Lint.Framework {
         return companions[adapter]?.contains(module) ?? false
     }
 
+    package static func isGlue(at path: Lint.Source.Path) -> Swift::Bool {
+        guard let target = Lint.Framework.target(of: path) else { return false }
+        if apple.contains(target) { return true }
+        let words = target.split(separator: " ").map(Swift::String.init)
+        guard words.count > 1, let adapter = words.last else { return false }
+        return apple.contains(adapter)
+    }
+
     package static func target(of path: Lint.Source.Path) -> Swift::String? {
         let components = path.underlying.split(separator: "/", omittingEmptySubsequences: true)
         let directories = components.dropLast()
