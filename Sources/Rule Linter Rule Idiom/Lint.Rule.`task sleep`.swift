@@ -51,6 +51,24 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "task sleep yield in a task with an executor preference",
+                source: "@Test func drains() async { await Task(executorPreference: pool) { for _ in 0..<8 { await Task.yield() } }.value }",
+                path: "Tests/Idiom Consumer Tests/Pool Tests.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "task sleep yield in a group task with an executor preference",
+                source: "func fill(_ group: inout TaskGroup<Void>) { group.addTask(executorPreference: pool) { await Task.yield() } }",
+                path: "Tests/Idiom Consumer Tests/Pool Tests.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "task sleep yield in a task without an executor preference",
+                source: "@Test func drains() async { await Task { await Task.yield() }.value }",
+                path: "Tests/Idiom Consumer Tests/Pool Tests.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "task sleep awaited handle in a test",
                 source: "@Test func sends() async { await store.send(.x).value }",
                 path: "Tests/Idiom Consumer Tests/Store Tests.swift",
@@ -101,12 +119,28 @@ private func idiomTaskSleepReport(
     case "sleep" where sleeps && (base == "Task" || base == "Thread"):
         return idiomTaskSleepMessage
 
-    case "yield" where base == "Task" && !(sleeps && idiomImplementsYieldingProtocol(Syntax(node), index: index)):
+    case "yield"
+    where base == "Task" && !idiomRunsOnAPreferredExecutor(Syntax(node))
+        && !(sleeps && idiomImplementsYieldingProtocol(Syntax(node), index: index)):
         return idiomTaskYieldMessage
 
     default:
         return nil
     }
+}
+
+private func idiomRunsOnAPreferredExecutor(_ node: Syntax) -> Swift::Bool {
+    var current = node.parent
+    while let candidate = current, !candidate.is(ClosureExprSyntax.self) {
+        current = candidate.parent
+    }
+    var holder = current?.parent
+    while let candidate = holder, !candidate.is(FunctionCallExprSyntax.self) {
+        guard candidate.is(LabeledExprSyntax.self) || candidate.is(LabeledExprListSyntax.self) else { return false }
+        holder = candidate.parent
+    }
+    return holder?.as(FunctionCallExprSyntax.self)?.arguments
+        .contains { $0.label?.text == "executorPreference" } == true
 }
 
 private func idiomImplementsYieldingProtocol(_ node: Syntax, index: Lint.Source.Index) -> Swift::Bool {
