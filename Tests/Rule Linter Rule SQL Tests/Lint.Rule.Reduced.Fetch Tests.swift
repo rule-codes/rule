@@ -25,6 +25,7 @@ extension `Lint.Rule.Reduced.Fetch Tests`.Unit {
         "func f() throws { let rows = try Item.fetch.all(db); return rows.max { $0.at < $1.at } }",
         "func f() throws { let rows = try Item.fetch.all(db); for row in rows where row.isOpen { print(row) } }",
         "func f() throws { let rows = try Item.fetch.all(db); _ = Dictionary(grouping: rows, by: \\.kind) }",
+        "func f() throws { let rows = try Item.fetch.all(db); _ = Swift.Dictionary(grouping: rows, by: \\.kind) }",
         "func f() throws { let rows = try Item.fetch.all(db); let ids = rows.map(\\.id); _ = rows.filter { $0.isOpen } }",
         "func all() throws -> [Item] { try Item.fetch.all(db, maximum: 9) }\nfunc f() throws { _ = try all().filter { $0.isOpen } }",
         "func all() throws -> [Item] { return try Item.fetch.all(db, maximum: 9).map { $0 } }\nfunc f() throws { let rows = try all(); _ = rows.max { $0.at < $1.at } }",

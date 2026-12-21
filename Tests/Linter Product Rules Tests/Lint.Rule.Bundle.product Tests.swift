@@ -71,6 +71,7 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "fetch call",
     "unbounded fetch",
     "reduced fetch",
+    "shaped returning",
     "query in loop",
     "fetched keys",
     "database closure type",

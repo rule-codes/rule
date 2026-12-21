@@ -179,6 +179,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "test support dependency",
     "target kind",
     "unused package dependency",
+    "unimported product",
     "trait conditional product dependency",
     "raw html tag element",
 ]

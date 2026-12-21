@@ -13,6 +13,23 @@ extension Lint.SQL.Read {
         "dropFirst", "dropLast", "firstIndex", "lastIndex", "allSatisfy",
     ]
 
+    static let shaping: Swift::Set<Swift::String> = ["filter", "sorted", "sort", "prefix", "dropFirst"]
+
+    static func isDictionary(_ expression: ExprSyntax) -> Swift::Bool {
+        if let reference = expression.as(DeclReferenceExprSyntax.self) { return reference.baseName.text == "Dictionary" }
+        guard let member = expression.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "Dictionary",
+            let base = member.base?.as(DeclReferenceExprSyntax.self)
+        else { return false }
+        return base.baseName.text == "Swift"
+    }
+
+    static func isReturningFetchAll(_ call: FunctionCallExprSyntax) -> Swift::Bool {
+        guard let all = call.calledExpression.as(MemberAccessExprSyntax.self), all.declName.baseName.text == "all",
+            let fetch = all.base?.as(MemberAccessExprSyntax.self), fetch.declName.baseName.text == "fetch"
+        else { return false }
+        return writes(fetch.base)
+    }
+
     static func isFetchAll(_ call: FunctionCallExprSyntax) -> Swift::Bool {
         guard let all = call.calledExpression.as(MemberAccessExprSyntax.self), all.declName.baseName.text == "all",
             let fetch = all.base?.as(MemberAccessExprSyntax.self), fetch.declName.baseName.text == "fetch"
@@ -53,7 +70,7 @@ extension Lint.SQL.Read {
         }
     }
 
-    static func carried(_ expression: ExprSyntax) -> (top: Syntax, reducer: TokenSyntax?) {
+    static func carried(_ expression: ExprSyntax, shaping only: Swift::Bool = false) -> (top: Syntax, reducer: TokenSyntax?) {
         var current = Syntax(expression)
         while let parent = current.parent {
             if parent.is(TryExprSyntax.self) || parent.is(AwaitExprSyntax.self) {
@@ -65,7 +82,7 @@ extension Lint.SQL.Read {
                 current = Syntax(tuple)
             } else if let member = parent.as(MemberAccessExprSyntax.self), member.base.map(Syntax.init) == current {
                 let name = member.declName.baseName.text
-                if reducing.contains(name) { return (current, member.declName.baseName) }
+                if (only ? shaping : reducing).contains(name) { return (current, member.declName.baseName) }
                 guard keeping.contains(name) else { return (current, nil) }
                 current =
                     if let call = member.parent?.as(FunctionCallExprSyntax.self),

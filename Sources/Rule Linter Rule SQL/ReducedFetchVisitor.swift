@@ -130,9 +130,11 @@ internal struct ReducedFetchVisitor {
     var reducers: [Syntax] = []
     private var seen: Swift::Set<AbsolutePosition> = []
     let module: Lint.SQL.Module
+    let returning: Swift::Bool
 
-    init(module: Lint.SQL.Module = Lint.SQL.Module(), in tree: some SyntaxProtocol) {
+    init(module: Lint.SQL.Module = Lint.SQL.Module(), returning: Swift::Bool = false, in tree: some SyntaxProtocol) {
         self.module = module
+        self.returning = returning
         for node in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree) {
             visit(node)
         }
@@ -142,8 +144,15 @@ internal struct ReducedFetchVisitor {
 extension ReducedFetchVisitor {
 
     private mutating func visit(_ node: FunctionCallExprSyntax) {
-        guard Lint.SQL.Read.isFetchAll(node) || module.helper(node)?.returnsRows == true else { return }
-        let (top, reducer) = Lint.SQL.Read.carried(ExprSyntax(node))
+        if returning {
+            guard Lint.SQL.Read.isReturningFetchAll(node) else { return }
+        } else {
+            guard Lint.SQL.Read.isFetchAll(node) || module.helper(node)?.returnsRows == true else { return }
+        }
+        var (top, reducer) = Lint.SQL.Read.carried(ExprSyntax(node), shaping: returning)
+        while returning, reducer == nil, let call = Self.wrapper(of: top) {
+            (top, reducer) = Lint.SQL.Read.carried(ExprSyntax(call), shaping: true)
+        }
         if let reducer {
             note(Syntax(reducer))
         } else if let filter = Lint.SQL.Read.loopFilter(over: top) {
@@ -157,7 +166,7 @@ extension ReducedFetchVisitor {
         var reductions: [Syntax] = []
         var whole = false
         for reference in ReferenceFinder.references(named: name, after: position, in: body) {
-            let (top, reducer) = Lint.SQL.Read.carried(ExprSyntax(reference))
+            let (top, reducer) = Lint.SQL.Read.carried(ExprSyntax(reference), shaping: returning)
             if let reducer {
                 reductions.append(Syntax(reducer))
             } else if let filter = Lint.SQL.Read.loopFilter(over: top) {
@@ -183,10 +192,20 @@ extension ReducedFetchVisitor {
         reducers.append(node)
     }
 
+    private static func wrapper(of expression: Syntax) -> FunctionCallExprSyntax? {
+        guard let item = expression.parent?.as(CodeBlockItemSyntax.self), let list = item.parent?.as(CodeBlockItemListSyntax.self),
+            list.count == 1, let closure = list.parent?.as(ClosureExprSyntax.self)
+        else { return nil }
+        if let call = closure.parent?.as(FunctionCallExprSyntax.self), call.trailingClosure?.id == closure.id {
+            return call
+        }
+        return nil
+    }
+
     private static func grouped(_ expression: Syntax) -> Swift::Bool {
         guard let argument = expression.parent?.as(LabeledExprSyntax.self), argument.label?.text == "grouping",
             let call = argument.parent?.parent?.as(FunctionCallExprSyntax.self)
         else { return false }
-        return call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "Dictionary"
+        return Lint.SQL.Read.isDictionary(call.calledExpression)
     }
 }

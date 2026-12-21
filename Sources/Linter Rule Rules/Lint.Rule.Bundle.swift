@@ -180,6 +180,7 @@ extension Lint.Rule.Bundle {
             .enable(.`tagged unchecked with typed alternative`),
             .enable(.`trait conditional product dependency`),
             .enable(.`unused package dependency`),
+            .enable(.`unimported product`),
             .enable(.`target kind`),
             .enable(.`test support dependency`),
             .enable(.`platform framework import`),
