@@ -26,6 +26,7 @@ Thumbs.db
 !/Lint/
 !/LICENSE
 !/LICENSE.md
+!/LICENSE-COMMERCIAL.md
 !/README.md
 !/.gitignore
 !/.spi.yml
@@ -60,6 +61,7 @@ Thumbs.db
 *.md
 !README.md
 !LICENSE.md
+!LICENSE-COMMERCIAL.md
 !**/*.docc/**/*.md
 !**/[Tt]ests/**/[Ff]ixtures/**/*.md
 

@@ -15,7 +15,7 @@ extension Rule.CI.Canon.Gitignore {
             "Tests/A Tests/A.swift", "Tests/A Tests/script.py",
             "Scripts/run.sh", ".swiftlint.yml", ".swift-format",
             ".editorconfig", ".env.example", "canon/a.txt", "Makefile",
-            "README.md", "LICENSE.md", "Package.swift", ".spi.yml", ".github/FUNDING.yml",
+            "README.md", "LICENSE.md", "LICENSE-COMMERCIAL.md", "Package.swift", ".spi.yml", ".github/FUNDING.yml",
             ".github/workflows/ci.yml", ".github/dependabot.yml",
         ]
 

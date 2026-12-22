@@ -17,6 +17,7 @@ Thumbs.db
 !/.github/
 !/LICENSE
 !/LICENSE.md
+!/LICENSE-COMMERCIAL.md
 !/README.md
 !/.gitignore
 !/.swift-format
@@ -29,6 +30,7 @@ Thumbs.db
 *.md
 !README.md
 !LICENSE.md
+!LICENSE-COMMERCIAL.md
 
 # Tool state: dot-directories are denied at EVERY depth, not just the
 # root. /.github is the sole legitimate dot-directory and is
