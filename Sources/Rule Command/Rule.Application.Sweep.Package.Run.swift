@@ -97,7 +97,7 @@ extension Rule.Application.Sweep.Package.Run {
         switch command.platform {
         case "windows", Rule::Rule.Sweep.defaults:
             let traits = command.platform == "windows" ? ["--enable-all-traits"] : []
-            let build = try await swiftpm(["build"] + traits + command.flags + scratch, in: directory, log: "\(logs)/\(name).build.log", seconds: 2700)
+            let build = try await swiftpm(["build"] + traits + command.flags + scratch, in: directory, log: "\(logs)/\(name).build.log", seconds: 5400)
             guard build.status == .exited(code: 0) else {
                 judge(name, step: "build", run: build, since: t0)
                 return nil
