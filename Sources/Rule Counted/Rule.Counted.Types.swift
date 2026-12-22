@@ -32,6 +32,11 @@ extension Rule.Counted {
 
 extension Rule.Counted.Types {
 
+    func names(_ type: Swift.String) -> Swift.Bool {
+        let plain = Rule.Counted.plain(type)
+        return shapes[type] != nil || shapes[plain] != nil || aliases[plain] != nil || protocols[plain] != nil
+    }
+
     package mutating func merge(_ other: Self) {
         shapes.merge(other.shapes) { first, _ in first }
         protocols.merge(other.protocols) { first, _ in first }
