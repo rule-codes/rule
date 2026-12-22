@@ -8,7 +8,7 @@ extension Lint.Seam {
 
 extension Lint.Seam.Connection {
 
-    static let lifecycle: Swift::Set<Swift::String> = ["open", "migrate"]
+    static let lifecycle: Swift::Set<Swift::String> = ["open", "migrate", "install"]
 
     static let witnessed: Swift::Set<Swift::String> = ["FetchKeyRequest", "SQLite.FetchKeyRequest", "SQLite.Transaction"]
 

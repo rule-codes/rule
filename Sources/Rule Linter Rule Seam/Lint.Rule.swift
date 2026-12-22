@@ -235,6 +235,7 @@ extension Lint.Rule {
                     extension Desk {
                         public static func sqlite(_ database: SQLite.Database) -> Self { Self() }
                         public static func migrate(_ database: SQLite.Database) throws {}
+                        public static func install(_ values: [Int], into database: SQLite.Database) throws {}
                         func rows(_ db: SQLite.Connection) throws -> [Int] { [] }
                     }
                     """,
@@ -268,7 +269,8 @@ extension Lint.Rule {
                     identifier: "store connection seam",
                     message: "[store connection seam]: `\(site.name.text)` is public and takes a database or a "
                         + "connection, in a package whose contracts are the way in. A Store target publishes open, "
-                        + "migrate and contract adapters, the non-throwing static factories that return `Self`. Fix: "
+                        + "migrate, install and contract adapters, the non-throwing static factories that return `Self`; "
+                        + "an instance seeds its own values through the store's `install`. Fix: "
                         + "make it internal and reach it through an adapter of the contract, adding a contract method "
                         + "if none says this."
                 )
@@ -334,6 +336,16 @@ extension Lint.Rule {
                     """#,
                 path: "Package.swift",
                 expectation: .findings(2)
+            ),
+            .init(
+                id: "target role a product name that differs only in case",
+                source: #"""
+                    let package = Package(name: "law-of-the-sea", targets: [
+                        .target(name: "Law of the Sea"), .target(name: "Law of the Sea Store"),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .clean
             ),
             .init(
                 id: "target role outside the manifest",
