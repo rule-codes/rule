@@ -66,6 +66,11 @@ extension Rule.Concept {
         "Rule.Source.Repair.Evidence.ID.file",
         "Rule.Source.Repair.Proposal.Edit.path",
         "Rule.Source.Repaired.Declined.file",
+        "Source.File.path",
+        "Source.File.filePath",
+        "Source.Location.path",
+        "Source.Location.filePath",
+        "Source.Manager.filePath",
     ]
 
     package static func owner(of name: Swift::String, in concepts: [Swift::String: Swift::String] = values) -> Swift::String? {
