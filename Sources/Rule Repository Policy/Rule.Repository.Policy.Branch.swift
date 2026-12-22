@@ -1,3 +1,4 @@
+internal import Git
 public import Package_Manager
 public import Package_Manager_Model
 public import Rule
