@@ -10,7 +10,7 @@ internal func structureExtensionFileNamingRepair(
 ) -> Lint.Rule.Repair.Proposal {
     let path = source.path.underlying
     let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
-    guard filename.hasSuffix(".swift") else { return .unchanged }
+    guard filename.hasSuffix(".swift"), !structureIsEntryPointFile(source) else { return .unchanged }
     let basename = Swift::String(filename.dropLast(".swift".count))
     guard structureFileNameNestedPathMismatch(basename: filename, tree: source.tree) == nil else { return .unchanged }
     let collector = StructureExtensionFileNamingCollector(source.tree)

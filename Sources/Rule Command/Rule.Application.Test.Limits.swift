@@ -44,7 +44,7 @@ extension Rule.Application.Test.Limits {
             for runner in runners {
                 let isLive = Rule::Rule.Limits.isLive(target: runner.target)
                 let full = try await run(runner, in: directory, filter: nil)
-                if code == 0 { code = full.code }
+                if code == 0 { code = Rule::Rule.Limits.status(full.code) }
                 if full.isRunaway { findings.append(.runaway(runner.target, running: full.stream.running, after: runaway)) }
                 guard !isLive else { continue }
                 let empty = try await run(runner, in: directory, filter: Rule::Rule.Limits.nothing)

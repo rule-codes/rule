@@ -80,6 +80,7 @@ extension Lint.Rule {
                     return []
                 }
             }
+            if structureIsEntryPointFile(source) { return [] }
             guard let slashIndex = path.lastIndex(of: "/") else {
                 return structureFileNameNestedPathFindings(
                     basename: path,
@@ -101,6 +102,7 @@ extension Lint.Rule {
         repair: { source in
             let path = source.path.underlying
             let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
+            if structureIsEntryPointFile(source) { return .unchanged }
             guard let mismatch = structureFileNameNestedPathMismatch(basename: filename, tree: source.tree) else {
                 return .unchanged
             }
