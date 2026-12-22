@@ -3,6 +3,7 @@ import Console
 import File_System
 import Git
 import JSON
+import Kernel
 import Package_Manager
 import Package_Manager_Model
 import Process
@@ -27,7 +28,7 @@ extension Rule.Application.Sweep.Package {
 
         init(_ command: Rule.Application.Sweep.Package) throws(Rule::Rule.Error) {
             self.command = command
-            self.end = Swift.ContinuousClock.now.advanced(by: .seconds(command.deadline))
+            self.end = Swift.ContinuousClock.now.advanced(by: .seconds(command.left(now: Swift.Int(Time.Instant.realtime().seconds))))
             let work = try Rule.Application.Sweep.Part.absolute(command.work)
             self.work = work
             let folder = command.scratch.isEmpty ? "\(work)/scratch" : command.scratch

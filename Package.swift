@@ -1225,6 +1225,7 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Seam",
         dependencies: [
+            .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Linter Rule Scope", package: "linter-rule"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),

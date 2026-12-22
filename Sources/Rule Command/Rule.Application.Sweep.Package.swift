@@ -15,6 +15,7 @@ extension Rule.Application.Sweep {
         package var part: Swift.String
         package var work: Swift.String
         package var deadline: Swift.Int
+        package var started: Swift.Int
         package var flags: [Swift.String]
         package var scratch: Swift.String
         package var image: Swift.String
@@ -26,6 +27,7 @@ extension Rule.Application.Sweep {
             part: Swift.String = "",
             work: Swift.String = "work",
             deadline: Swift.Int = 19200,
+            started: Swift.Int = 0,
             flags: [Swift.String] = [],
             scratch: Swift.String = "",
             image: Swift.String = "",
@@ -36,6 +38,7 @@ extension Rule.Application.Sweep {
             self.part = part
             self.work = work
             self.deadline = deadline
+            self.started = started
             self.flags = flags
             self.scratch = scratch
             self.image = image
@@ -81,6 +84,12 @@ extension Rule.Application.Sweep.Package {
         .init {
             Command::Command.Option(\.work, name: .long(.literal("work")), placeholder: "directory", help: .init(abstract: "The sweep's work directory (default: work)."))
             Command::Command.Option(\.deadline, name: .long(.literal("deadline")), placeholder: "seconds", help: .init(abstract: "The seconds the group may take (default: 19200)."))
+            Command::Command.Option(
+                \.started,
+                name: .long(.literal("started")),
+                placeholder: "seconds",
+                help: .init(abstract: "When the job started, in seconds since 1970: --deadline counts from then (default: from now).")
+            )
             Command::Command.Option<Self, Swift.String>.Many(
                 \.flags,
                 name: .long(.literal("flag")),
@@ -109,6 +118,10 @@ extension Rule.Application.Sweep.Package {
             )
             Command::Command.Positional<Self, Swift.String>(\.part, name: "group", placeholder: "group", help: .init(abstract: "The id of the group, as plan.json names it."))
         }
+    }
+
+    package func left(now: Swift.Int) -> Swift.Int {
+        started > 0 ? deadline - Swift.max(0, now - started) : deadline
     }
 
     package mutating func run() async throws(Rule::Rule.Error) {

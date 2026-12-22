@@ -9,19 +9,25 @@ extension Rule.Application.Sweep {
         package var packages: [Swift.String]
         package var naming: Swift.Bool
         package var environment: [Swift.String]
+        package var network: Swift.Bool
+        package var mounts: [Swift.String]
 
         package init(
             image: Swift.String,
             seccomp: Swift.String = "",
             packages: [Swift.String] = ["libsqlite3-dev"],
             naming: Swift.Bool = true,
-            environment: [Swift.String] = []
+            environment: [Swift.String] = [],
+            network: Swift.Bool = true,
+            mounts: [Swift.String] = []
         ) {
             self.image = image
             self.seccomp = seccomp
             self.packages = packages
             self.naming = naming
             self.environment = environment
+            self.network = network
+            self.mounts = mounts
         }
     }
 }
@@ -34,15 +40,24 @@ extension Rule.Application.Sweep.Container {
     package static let reports = ["libsqlite3-dev", "uuid-dev", "libssl-dev", "zlib1g-dev", "libcurl4-openssl-dev", "git"]
 
     package func run(_ arguments: [Swift.String]) async throws(Rule::Rule.Error) -> Swift.Int32 {
+        let digest = try await pull()
+        let program = try Rule.Application.Conformances.absolute("/proc/self/exe")
+        return try await run(program, Self.inside(arguments, image: naming ? (digest.isEmpty ? image : digest) : nil))
+    }
+
+    package func run(_ program: Swift.String, _ arguments: [Swift.String]) async throws(Rule::Rule.Error) -> Swift.Int32 {
+        let folder = try Rule.Application.Conformances.absolute(".")
+        for mount in mounts {
+            try Rule.Application.Compose.make(Swift.String(mount.prefix { $0 != ":" }))
+        }
+        let owner = try await Rule.Application.Sweep.Build.owner()
+        return try await Rule.Application.Sweep.Build.spawn(docker(folder: folder, program: program, owner: owner, arguments: arguments))
+    }
+
+    package func pull() async throws(Rule::Rule.Error) -> Swift.String {
         _ = try await Rule.Application.Sweep.Build.spawn(["docker", "pull", "-q", image])
         let inspected = try await Rule.Application.Sweep.Lint.run(["docker", "image", "inspect", "--format", "{{index .RepoDigests 0}}", image])
-        let digest = inspected.code == 0 ? Rule.Application.Sweep.Build.word(inspected.out) : ""
-        let folder = try Rule.Application.Conformances.absolute(".")
-        let program = try Rule.Application.Conformances.absolute("/proc/self/exe")
-        let owner = try await Rule.Application.Sweep.Build.owner()
-        return try await Rule.Application.Sweep.Build.spawn(
-            docker(folder: folder, program: program, owner: owner, arguments: Self.inside(arguments, image: naming ? (digest.isEmpty ? image : digest) : nil))
-        )
+        return inspected.code == 0 ? Rule.Application.Sweep.Build.word(inspected.out) : ""
     }
 
     package static func inside(_ arguments: [Swift.String], image: Swift.String?) -> [Swift.String] {
@@ -68,8 +83,10 @@ extension Rule.Application.Sweep.Container {
     package func docker(folder: Swift.String, program: Swift.String, owner: Swift.String, arguments: [Swift.String]) -> [Swift.String] {
         var command = ["docker", "run", "--rm"]
         if !seccomp.isEmpty { command += ["--security-opt", "seccomp=\(seccomp)"] }
-        if !environment.isEmpty { command += ["--network", "host"] + environment.flatMap { ["-e", $0] } }
+        if network, !environment.isEmpty { command += ["--network", "host"] }
+        command += environment.flatMap { ["-e", $0] }
         command += ["-v", "\(folder):\(folder)", "-w", folder]
+        for mount in mounts { command += ["-v", mount.hasPrefix("/") ? mount : "\(folder)/\(mount)"] }
         if !program.hasPrefix("\(folder)/") { command += ["-v", "\(program):\(program):ro"] }
         let script = [
             "apt-get update -qq && apt-get install -y -qq \(packages.joined(separator: " ")) > /dev/null",
