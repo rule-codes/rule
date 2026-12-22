@@ -36,7 +36,8 @@ extension Rule.Application.Skill {
                 and kinds of file (--kind: manifest, source or test) the session will write, each any number \
                 of times. It asks \(location) with those facts, or the address that \(variable) holds, and \
                 prints the answer as markdown: the release and the repository, the facts that fit, each part \
-                under its id with the facts that made it fit, then the parts that were not sent and why. \
+                under its id with the facts that made it fit, then the parts that were not sent and why, and the parts that could not be judged because \
+                the public census states no class for the repository. \
                 When the address does not answer, it fails and says that no guidance was received.
                 """
         )
@@ -168,6 +169,16 @@ extension Rule.Application.Skill {
                 ? "None: every part that fits was sent."
                 : "\(answer.past) parts that fit: past the bound of bytes of one answer."
         )
+        let unjudged = document["unknown"].array?.compactMap { Swift.String($0 as JSON?) } ?? []
+        if !unjudged.isEmpty {
+            lines += [
+                "",
+                "## Not judged",
+                "",
+                "The public census states no class for \(repository), so these parts may fit and were not sent: "
+                    + "\(unjudged.joined(separator: ", ")). Ask the signed-in rule.codes tool guidance with the same facts.",
+            ]
+        }
         return lines.joined(separator: "\n") + "\n"
     }
 }

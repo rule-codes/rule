@@ -89,6 +89,14 @@ extension Rule.Application.Skill {
             )
         }
 
+        @Test func `parts the answer could not judge are named, never counted as none`() throws {
+            let text = #"{"release":"2026.12.22","class":null,"unknown":["rule-codes-architecture","rule-codes-forks"],"parts":[],"past":0}"#
+            let markdown = try Rule.Application.Skill.markdown(text, repository: .init(owner: "rule-works", name: "kit"))
+            #expect(markdown.contains("## Not judged"))
+            #expect(markdown.contains("The public census states no class for rule-works/kit"))
+            #expect(markdown.contains("rule-codes-architecture, rule-codes-forks"))
+        }
+
         @Test func `an address that does not answer fails, and says no guidance was received`() {
             let checkout = Rule.Checkout(repository: .init(owner: "rule-codes", name: "kit"))
             let address = "file:///tmp/rule-skill-none-\(Swift.UInt.random(in: 0...Swift.UInt.max))/guidance.json"
