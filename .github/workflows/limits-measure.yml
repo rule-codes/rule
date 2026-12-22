@@ -15,6 +15,9 @@ jobs:
   measure:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      matrix:
+        sample: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Measure
@@ -24,7 +27,7 @@ jobs:
             nproc; grep -m1 "model name" /proc/cpuinfo
             swift build --product rule 2>&1 | tail -1
             rule="$(swift build --show-bin-path)/rule"
-            for name in rule-codes/either rule-codes/ietf-rfc-4648 rule-codes/html-render rule-works/guestbook; do
+            for name in rule-codes/either rule-codes/ietf-rfc-4648 rule-codes/html-render; do
               git clone -q --depth 1 "https://github.com/$name" "/tmp/$name" && cd "/tmp/$name" || continue
               echo "== $name $(git rev-parse --short HEAD)"
               for run in 1 2 3 4 5 6 7 8 9 10; do
