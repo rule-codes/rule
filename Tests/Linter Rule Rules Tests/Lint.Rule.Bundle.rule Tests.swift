@@ -63,6 +63,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "nested library package", "fleet word", "repository name", "file kind", "package cycle",
     "no primary target",
     "product name",
+    "dependencies import",
     "stratum target",
     "empty target",
     "trait consistency",

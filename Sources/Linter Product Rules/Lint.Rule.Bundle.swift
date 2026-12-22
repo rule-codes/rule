@@ -57,7 +57,6 @@ extension Lint.Rule.Bundle {
         .enable(.`instance dependency`),
         .enable(.`host repository`),
         .enable(.`intents store`),
-        .enable(.`dependencies import`),
     ]
 
     static let adapters: [Lint.Rule.Configuration] = [
@@ -121,6 +120,7 @@ extension Lint.Rule.Bundle {
         "no primary target",
         "product name",
         "target kind",
+        "dependencies import",
         "nested library package",
         "clone-less box",
         "carrier column bound",

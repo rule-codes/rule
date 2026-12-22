@@ -993,6 +993,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Allocation"),
             .target(name: "Rule Linter Rule Platform"),
             .target(name: "Rule Linter Rule Product"),
+            .target(name: "Rule Linter Rule Seam"),
             .target(name: "Rule Linter Rule Structure"),
             .target(name: "Rule Linter Rule Testing"),
             .target(name: "Rule Linter Rule Throws"),

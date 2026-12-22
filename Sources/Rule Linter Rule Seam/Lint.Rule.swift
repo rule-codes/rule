@@ -742,9 +742,9 @@ extension Lint.Rule {
                 else { return nil }
                 let role = target.split(separator: " ").last.map(Swift::String.init) ?? target
                 guard !["Dependency", "Feature", "App", "Server"].contains(role) else { return nil }
-                return "[dependencies import] [L6]: a dependency is declared in a `Dependency` target, read in a "
-                    + "`Feature` target and set in a composition (`App`, `Server`, an executable); no other target "
-                    + "imports the dependencies library. `\(target)` imports `\(site.module)`; take what it needs as "
+                return "[dependencies import] [L6]: a library declares a dependency in a `Dependency` target, reads it in a "
+                    + "`Feature` target and sets it in a composition (`App`, `Server`, an executable); no other target "
+                    + "of a library imports the dependencies library. `\(target)` imports `\(site.module)`; take what it needs as "
                     + "a parameter."
             }
         }
