@@ -466,6 +466,12 @@ extension `Rule.Rename Tests`.Test.`Edge Case` {
         #expect(throws: Rule.Error.self) { try Rule.Rename.Map(parsing: "product Pair => Pair\n") }
     }
 
+    @Test func `an import the map does not name stays, also when its module is imported twice`() throws {
+        let map = try Rule.Rename.Map(parsing: "module: B => C\n")
+        #expect(map.source("import A\nimport B\npublic import A\n") == "import A\nimport C\npublic import A\n")
+        #expect(map.source("import B\npublic import C\n") == "public import C\n")
+    }
+
     @Test func `a text with nothing to rename stays as it is`() throws {
         let map = try Rule.Rename.Map(parsing: "module: Old_Module => New_Module\n")
         let source = "import Foundation\nimport Foundation\nlet a = [1, 1]\n"

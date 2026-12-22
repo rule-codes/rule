@@ -130,6 +130,7 @@ extension Rule.Rename.Map {
         guard !modules.isEmpty else { return text }
         let tree = Parser.parse(source: text)
         var edits: [Rule.Rename.Edit] = []
+        var taken: Swift.Set<Swift.String> = []
         for token in tree.tokens(viewMode: .sourceAccurate) {
             guard let new = modules[token.text] else { continue }
             let next = token.nextToken(viewMode: .sourceAccurate)
@@ -141,6 +142,7 @@ extension Rule.Rename.Map {
                 next?.tokenKind == .period && token.text.contains("_")
                 && token.previousToken(viewMode: .sourceAccurate)?.tokenKind != .period
             guard imported || selected || qualified else { continue }
+            if imported { taken.insert(new) }
             edits.append(
                 .init(
                     start: token.positionAfterSkippingLeadingTrivia.utf8Offset,
@@ -150,16 +152,17 @@ extension Rule.Rename.Map {
             )
         }
         guard !edits.isEmpty else { return text }
-        return Self.imports(in: Rule.Rename.Edit.applied(edits, to: text))
+        return Self.imports(in: Rule.Rename.Edit.applied(edits, to: text), of: taken)
     }
 
-    static func imports(in text: Swift.String) -> Swift.String {
+    static func imports(in text: Swift.String, of modules: Swift.Set<Swift.String>) -> Swift.String {
         let tree = Parser.parse(source: text)
         var kept: [Swift.String: CodeBlockItemSyntax] = [:]
         var edits: [Rule.Rename.Edit] = []
         for item in tree.statements {
             guard let declaration = item.item.as(ImportDeclSyntax.self), declaration.importKindSpecifier == nil else { continue }
             let module = declaration.path.trimmedDescription
+            guard modules.contains(module) else { continue }
             guard let earlier = kept[module] else {
                 kept[module] = item
                 continue
