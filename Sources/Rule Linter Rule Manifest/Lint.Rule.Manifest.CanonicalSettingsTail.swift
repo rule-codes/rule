@@ -93,6 +93,7 @@ internal func manifestUpstreamTestLoopHolds(_ loop: Swift::String) -> Swift::Boo
 }
 
 internal func manifestCanonicalSettingsTailHolds(_ tail: Swift::String?, fork: Swift::Bool) -> Swift::Bool {
+    let tail = tail.map(manifestSettingsWithoutWarningBlocks)
     guard fork else {
         return manifestCanonicalSettingsTailNormalized(tail)
             == manifestCanonicalSettingsTailNormalized(manifestCanonicalSettingsTail)
