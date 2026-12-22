@@ -1,5 +1,5 @@
 import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 internal import SwiftSyntax
 
 internal func concurrencySyncBases(in root: some SyntaxProtocol) -> Swift::Set<Swift::String> {

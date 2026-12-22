@@ -1,5 +1,5 @@
 internal import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 internal import SwiftSyntax
 
 extension `Testing Helpers` {

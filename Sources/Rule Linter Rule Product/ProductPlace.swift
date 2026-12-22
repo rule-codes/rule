@@ -1,5 +1,5 @@
 package import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 internal import Rule_Linter_Rule_Manifest
 
 package struct ProductPlace: Sendable {

@@ -1,7 +1,7 @@
 internal import Console
 internal import File_System
 public import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 internal import Package
 internal import Package_Graph_Syntax
 internal import Rule

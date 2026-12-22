@@ -1,6 +1,6 @@
 internal import File_System
 package import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 internal import SwiftParser
 internal import Synchronization
 

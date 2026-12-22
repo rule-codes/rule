@@ -1,6 +1,6 @@
 import Lint
-import Linter_Rule_Scope
-import Linter_Rule_Test_Support
+import Lint_Rule_Scope
+import Lint_Rule_Test_Support
 import Testing
 
 @testable import Rule_Linter_Rule_Manifest

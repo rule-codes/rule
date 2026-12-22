@@ -1,6 +1,6 @@
 internal import Byte
 public import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 internal import Package_Manager_Model
 internal import SwiftSyntax
 

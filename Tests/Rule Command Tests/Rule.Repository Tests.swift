@@ -1,7 +1,7 @@
 import File_System
 import Git
 import Lint
-import Linter_Rule
+import Lint_Rule
 import Linter_Rule_Rules
 import Process
 import Rule

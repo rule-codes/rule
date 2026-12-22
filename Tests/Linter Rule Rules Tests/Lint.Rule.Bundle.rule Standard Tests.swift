@@ -1,6 +1,6 @@
 import Lint
+import Lint_Rule_Test_Support
 import Linter_Rule_Rules
-import Linter_Rule_Test_Support
 import Rule
 import Rule_Linter_Rule_Manifest
 import Rule_Linter_Rule_Naming

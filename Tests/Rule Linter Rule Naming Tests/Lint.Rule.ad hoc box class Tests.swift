@@ -1,5 +1,5 @@
 import Lint
-import Linter_Rule_Test_Support
+import Lint_Rule_Test_Support
 import SwiftParser
 import SwiftSyntax
 import Testing

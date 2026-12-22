@@ -1,6 +1,6 @@
 internal import File_System
 public import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 internal import Rule_Linter_Rule_Adapter
 internal import Rule_Linter_Rule_Manifest
 internal import Rule_Linter_Rule_Seam
