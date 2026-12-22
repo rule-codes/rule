@@ -1,4 +1,4 @@
-internal import Rule
+package import Rule
 
 extension Rule.Coverage {
     package struct Function: Sendable, Hashable {
@@ -9,7 +9,7 @@ extension Rule.Coverage {
         package let line: Swift.Int
         package let column: Swift.Int
         package let count: Swift.Int
-        package var unrecordable = false
+        package var exception: Rule.Coverage.Exception?
 
         package init(
             target: Swift.String,
