@@ -54,25 +54,32 @@ extension Rule.Rename {
         }
         var edits: [Rule.Rename.Edit] = []
         let initializer = old.last == "init" && new.last == "init"
-        if !initializer, written != old.last,
+        if !initializer,
             let selector = token.nextToken(viewMode: .sourceAccurate), selector.tokenKind == .colonColon,
-            let name = selector.nextToken(viewMode: .sourceAccurate), name.text.replacing("`", with: "") == old.last,
-            new.labels == nil || new.labels == old.labels
+            let name = selector.nextToken(viewMode: .sourceAccurate)
         {
-            return .success([
-                .init(
-                    start: token.positionAfterSkippingLeadingTrivia.utf8Offset,
-                    end: name.endPositionBeforeTrailingTrivia.utf8Offset,
-                    text: new.base
-                )
-            ])
+            if name.text.replacing("`", with: "") == old.last, new.labels == nil || new.labels == old.labels {
+                return .success([
+                    .init(
+                        start: name.positionAfterSkippingLeadingTrivia.utf8Offset,
+                        end: name.endPositionBeforeTrailingTrivia.utf8Offset,
+                        text: new.base
+                    )
+                ])
+            }
+            if written == old.last, written != new.base {
+                return .failure(.init(site: site, reason: "`\(token.text)` names a module there and is not renamed"))
+            }
         }
         if !initializer {
             guard written == old.last else {
                 return .failure(.init(site: site, reason: "the token there is `\(token.text)`, not `\(old.last)`"))
             }
-            if let path = Self.path(at: token, renamedTo: new) {
-                edits.append(path)
+            if let path = Self.path(at: token, renamedTo: new, site: site) {
+                switch path {
+                case .success(let edit): edits.append(edit)
+                case .failure(let refusal): return .failure(refusal)
+                }
             } else if written != new.base {
                 edits.append(
                     .init(
@@ -154,9 +161,11 @@ extension Rule.Rename {
             guard !site.new.contains("$") else {
                 return .failure(.init(site: site, reason: "the rewrite takes arguments and no call is written there"))
             }
-            let qualified = Self.qualified(at: token, rewrittenTo: site.new)
-            let from = qualified?.positionAfterSkippingLeadingTrivia.utf8Offset ?? start
-            return .success([.init(start: from, end: token.endPositionBeforeTrailingTrivia.utf8Offset, text: site.new)])
+            let end = token.endPositionBeforeTrailingTrivia.utf8Offset
+            guard let qualified = Self.qualified(at: token, rewrittenTo: site.new) else {
+                return .success([.init(start: start, end: end, text: site.new)])
+            }
+            return Self.replacing(qualified, through: token, with: site.new, site: site).map { [$0] }
         }
         let text: Swift.String
         switch Self.filled(site.new, call: call, old: Name(site.old), site: site) {
@@ -321,8 +330,14 @@ extension Rule.Rename {
         return (Syntax(specialized), specialized.genericArgumentClause.arguments.map { $0.argument.trimmedDescription })
     }
 
-    private static func path(at token: TokenSyntax, renamedTo new: Name) -> Rule.Rename.Edit? {
-        guard new.base.contains("."), new.labels == nil, new.last.first?.isUppercase == true else { return nil }
+    private static func path(
+        at token: TokenSyntax,
+        renamedTo new: Name,
+        site: Rule.Rename.Site
+    ) -> Swift.Result<Rule.Rename.Edit, Rule.Rename.Refusal>? {
+        let hoisted = new.base.hasPrefix("__") && !new.base.contains(".") && new.base.dropFirst(2).first?.isUppercase == true
+        let nested = new.base.contains(".") && new.last.first?.isUppercase == true
+        guard new.labels == nil, hoisted || nested else { return nil }
         let qualified: Syntax? =
             if let member = token.parent?.as(MemberTypeSyntax.self), member.name.id == token.id {
                 Syntax(member)
@@ -334,12 +349,34 @@ extension Rule.Rename {
             } else {
                 nil
             }
-        let node = qualified ?? Syntax(token)
-        return .init(
-            start: node.positionAfterSkippingLeadingTrivia.utf8Offset,
-            end: node.endPositionBeforeTrailingTrivia.utf8Offset,
-            text: new.base
-        )
+        if hoisted, qualified == nil { return nil }
+        return Self.replacing(qualified ?? Syntax(token), through: token, with: new.base, site: site)
+    }
+
+    private static func replacing(
+        _ node: Syntax,
+        through token: TokenSyntax,
+        with text: Swift.String,
+        site: Rule.Rename.Site
+    ) -> Swift.Result<Rule.Rename.Edit, Rule.Rename.Refusal> {
+        var start = node.positionAfterSkippingLeadingTrivia
+        let end = token.endPositionBeforeTrailingTrivia
+        var root: TokenSyntax?
+        for found in node.tokens(viewMode: .sourceAccurate) where found.position < token.position {
+            if found.tokenKind == .leftAngle {
+                return .failure(.init(site: site, reason: "the new name \(text) drops the generic arguments of a qualifier"))
+            }
+            if found.tokenKind == .colonColon { root = found.nextToken(viewMode: .sourceAccurate) }
+        }
+        if root == nil, token.previousToken(viewMode: .sourceAccurate)?.tokenKind == .colonColon { root = token }
+        if let root {
+            let first = text.split(separator: ".").first.map { Swift.String($0).replacing("`", with: "") }
+            guard !text.contains(".") || first == root.text.replacing("`", with: "") else {
+                return .failure(.init(site: site, reason: "the module selector there cannot be kept before \(text)"))
+            }
+            start = root.positionAfterSkippingLeadingTrivia
+        }
+        return .success(.init(start: start.utf8Offset, end: end.utf8Offset, text: text))
     }
 
     private static func relabel(

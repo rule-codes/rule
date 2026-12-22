@@ -152,7 +152,7 @@ extension `Rule.Rename Tests`.Test.Unit {
         let text = "func point<Parameter: Magnitude::Scalar>(at: Parameter) {}\n"
         let site = `Rule.Rename Tests`.site("Magnitude", in: text, old: "Scalar", new: "Magnitude.Scalar")
         let outcome = Rule.Rename.apply([site], to: text)
-        #expect(outcome.text == "func point<Parameter: Magnitude.Scalar>(at: Parameter) {}\n")
+        #expect(outcome.text == "func point<Parameter: Magnitude::Magnitude.Scalar>(at: Parameter) {}\n")
         #expect(outcome.refused.isEmpty)
     }
 
@@ -396,6 +396,70 @@ extension `Rule.Rename Tests`.Test.`Edge Case` {
         let outcome = Rule.Rename.apply(Rule.Rename.Site.all(in: output), to: text)
         #expect(outcome.text == text)
         #expect(outcome.refused.count == 1)
+    }
+
+    @Test func `a renamed type keeps its generic arguments`() {
+        let text = "func a() -> some SQL.QueryExpression<Int> {}\n"
+        let site = `Rule.Rename Tests`.site("QueryExpression", in: text, old: "QueryExpression", new: "SQL.Query.Expression")
+        #expect(Rule.Rename.apply([site], to: text).text == "func a() -> some SQL.Query.Expression<Int> {}\n")
+    }
+
+    @Test func `a path that would drop a qualifier's generic arguments is refused`() {
+        let text = "let a: Outer<Int>.Entry\n"
+        let site = `Rule.Rename Tests`.site("Entry", in: text, old: "Entry", new: "Table.Entry")
+        let outcome = Rule.Rename.apply([site], to: text)
+        #expect(outcome.text == text)
+        #expect(outcome.refused.count == 1)
+    }
+
+    @Test func `a module selector is never lost`() {
+        let text = "let a: Package::Target.Name\n"
+        let atModule = `Rule.Rename Tests`.site("Package", in: text, old: "Target", new: "Package.Target")
+        #expect(Rule.Rename.apply([atModule], to: text).text == "let a: Package::Package.Target.Name\n")
+        let atName = `Rule.Rename Tests`.site("Name", in: text, old: "Name", new: "Census.Name")
+        let outcome = Rule.Rename.apply([atName], to: text)
+        #expect(outcome.text == text)
+        #expect(outcome.refused.count == 1)
+    }
+
+    @Test func `a type path is not written as a module`() {
+        let text = "let a: ModelContextProtocol::MCP.Tool\n"
+        let site = `Rule.Rename Tests`.site(
+            "ModelContextProtocol",
+            in: text,
+            old: "ModelContextProtocol",
+            new: "LinuxFoundation.ModelContextProtocol"
+        )
+        let outcome = Rule.Rename.apply([site], to: text)
+        #expect(outcome.text == text)
+        #expect(outcome.refused.count == 1)
+    }
+
+    @Test func `a type hoisted to the top level loses its qualifier`() {
+        let text = "let a: Hash.Entry<Int>\nlet b = Hash.Entry.self\n"
+        let sites = [0, 1].map { `Rule.Rename Tests`.site("Entry", in: text, old: "Entry", new: "__DictionaryEntry", skip: $0) }
+        #expect(Rule.Rename.apply(sites, to: text).text == "let a: __DictionaryEntry<Int>\nlet b = __DictionaryEntry.self\n")
+    }
+
+    @Test func `an initializer rewritten on its argument is refused`() {
+        let text = "let a: Bounded = .init(x)\n"
+        let site = `Rule.Rename Tests`.rewrite("init", in: text, old: "init(_:)", new: "$0.bounded()")
+        let outcome = Rule.Rename.apply([site], to: text)
+        #expect(outcome.text == text)
+        #expect(outcome.refused.count == 1)
+    }
+
+    @Test func `a module line is owned by the package that declares the module`() throws {
+        let map = try Rule.Rename.Map(parsing: "module: HTML_Rendering_Core => HTML_Render\n")
+        let manifest = #"let t = [Target.target(name: "HTML Rendering Core")]"#
+        #expect(map.owned(by: manifest) == ["HTML_Rendering_Core"])
+        #expect(map.owned(by: #"let t = [Target.target(name: "Other")]"#).isEmpty)
+    }
+
+    @Test func `a map line of an unknown kind is refused and the rest is read`() throws {
+        let map = try Rule.Rename.Map(parsing: "target: A => B\nproduct: C => D\n")
+        #expect(map.products == ["C": "D"])
+        #expect(map.refused == ["line 1: the kind is `product`, `module` or `trait`, not `target`"])
     }
 
     @Test func `a map line that is not a rename is an error`() {

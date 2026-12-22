@@ -249,7 +249,7 @@ custom_rules:
     #     name `Error codes …`), never a reference; `(?<!`)` exempts it.
     # Validated: the 35 unshielded FP sites across swift-linux/witnesses/
     # paths/io stop firing with NO shields added; genuine violations fire.
-    # §NOTES fix (2026-07-30, #136): a bare-`Error` REFERENCE (not
+    # §NOTES fix (2026-07-30): a bare-`Error` REFERENCE (not
     # `throws(...)`, not dot-qualified) still fires when it resolves to a
     # local NESTED error type rather than the `Swift.Error` existential —
     # e.g. `private static func f() -> Error { ... }` inside
@@ -263,8 +263,7 @@ custom_rules:
     # syntactic position (return-type, parameter type, etc.), and a
     # positive-control case (`func f() -> Error` where `Error` genuinely
     # is the stdlib existential) must keep firing. Confirmed empirically
-    # against swift-rfc-2822 RFC_2822.AddrSpec.swift:430 (fix: swift-ietf/
-    # swift-rfc-2822#136-fix, qualifying with the actual local type
+    # against swift-rfc-2822 RFC_2822.AddrSpec.swift:430 (fix: qualifying with the actual local type
     # `RFC_2822.AddrSpec.Error` rather than `Swift.Error`). The prescribed
     # fix for THIS class is: qualify with the reference's actual local
     # type path (`Outer.Inner.Error`), not `Swift.Error` — qualifying as

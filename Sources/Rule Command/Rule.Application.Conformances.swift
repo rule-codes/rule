@@ -32,7 +32,9 @@ extension Rule.Application.Conformances {
                 each library target, an enum without a case left out, and asks the compiler from a scratch package \
                 under <build>/conformances, which names this one by its path, whether each type conforms to \
                 Sendable, Equatable and Hashable, inferred conformances included; each generic parameter is given \
-                Int. A conformance that holds is declared when the type's declaration or an extension in the \
+                Int, one constrained to AnyObject a class that is Sendable and Hashable, and one constrained to a \
+                class of the target that class. A question that cannot be asked of a type with such a parameter is \
+                not judged, and the package is then not green. A conformance that holds is declared when the type's declaration or an extension in the \
                 target names it (Hashable declares Equatable), and inferred otherwise. For each that does not \
                 hold, a scratch copy of the package adds it, conditional on every generic parameter in scope, at \
                 the end of the file that declares the type, and is built: when it builds, the finding is \
@@ -197,6 +199,7 @@ extension Rule.Application.Conformances {
         }
 
         var findings = 0
+        var unjudged = 0
         var unknown = 0
         var absent = 0
         for target in targets {
@@ -224,6 +227,8 @@ extension Rule.Application.Conformances {
                     message = why
                 }
                 if finding != nil { findings += 1 }
+                let blind = answer.spelled == "unknown" && target.reading.classed(question.subject)
+                if blind { unjudged += 1 }
                 if json {
                     var fields: [(Swift.String, JSON)] = [
                         ("target", .string(target.library.target)), ("type", .string(question.subject.name)),
@@ -240,7 +245,7 @@ extension Rule.Application.Conformances {
                 } else if let finding {
                     lines.append("    \(finding)\t\(question.subject.name)\t\(question.conformance.spelled)")
                 } else if case .unknown(let why) = answer {
-                    lines.append("    unknown\t\(question.subject.name)\t\(question.conformance.spelled)\t\(why)")
+                    lines.append("    \(blind ? "not judged" : "unknown")\t\(question.subject.name)\t\(question.conformance.spelled)\t\(why)")
                 }
             }
             for entry in unasked where entry.target == target.library.target {
@@ -265,20 +270,21 @@ extension Rule.Application.Conformances {
         }
         let types = Swift.Set(questions.map(\.subject.name)).count + unasked.count
         let left = write ? unwritten.count : findings
-        let state = left > 0 ? "red" : "green"
+        let state = left > 0 || unjudged > 0 ? "red" : "green"
         let missed = possible.count
         let redundant = inferred.count
         if json {
             var fields: [(Swift.String, JSON)] = [
                 ("package", .string(package)), ("state", .string(state)), ("types", .number(types)),
                 ("possible and missing", .number(missed)), ("declared and inferred", .number(redundant)),
-                ("unknown", .number(unknown)), ("absent", .number(absent)),
+                ("unknown", .number(unknown)), ("not judged", .number(unjudged)), ("absent", .number(absent)),
             ]
             if write { fields += [("written", .number(findings - unwritten.count)), ("unwritten", .number(unwritten.count))] }
             print(JSON.object(fields).serialize())
         } else {
             let written = write ? "; \(findings - unwritten.count) written, \(unwritten.count) not written" : ""
-            print("\(state): \(types) types; \(missed) possible and missing, \(redundant) declared and inferred, \(unknown) not asked, \(absent) absent on this platform\(written)")
+            let asked = "\(unknown) not asked (\(unjudged) not judged behind a class constraint), \(absent) absent on this platform"
+            print("\(state): \(types) types; \(missed) possible and missing, \(redundant) declared and inferred, \(asked)\(written)")
         }
         return state == "red" ? 1 : 0
     }

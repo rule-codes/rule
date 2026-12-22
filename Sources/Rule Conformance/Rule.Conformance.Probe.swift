@@ -13,6 +13,11 @@ extension Rule.Conformance {
                 "func ask<T: Swift.Equatable & ~Swift.Copyable & ~Swift.Escapable>(equatable: T.Type) {}",
                 "func ask<T: Swift.Hashable & ~Swift.Copyable & ~Swift.Escapable>(hashable: T.Type) {}",
                 "",
+                "final class \(Self.object): Swift.Sendable, Swift.Hashable {",
+                "    static func == (lhs: \(Self.object), rhs: \(Self.object)) -> Swift.Bool { lhs === rhs }",
+                "    func hash(into hasher: inout Swift.Hasher) {}",
+                "}",
+                "",
                 "func probe() {",
             ]
             var lines: [Swift.Int: Question] = [:]
@@ -51,4 +56,5 @@ extension Rule.Conformance.Name {
 extension Rule.Conformance.Probe {
 
     package static let absent = "absent on this platform"
+    package static let object = "ProbeObject"
 }

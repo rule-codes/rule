@@ -4,7 +4,7 @@ internal import SwiftSyntax
 
 extension Rule.Coverage {
     package struct Unrecordable: Sendable {
-        let spans: [ClosedRange<Position>]
+        let spans: [(range: ClosedRange<Position>, exception: Exception)]
 
         package init(source: Swift.String) {
             let tree = Parser.parse(source: source)
@@ -16,8 +16,8 @@ extension Rule.Coverage {
 }
 
 extension Rule.Coverage.Unrecordable {
-    package func holds(line: Swift.Int, column: Swift.Int) -> Swift.Bool {
-        spans.contains { $0.contains(Position(line: line, column: column)) }
+    package func exception(line: Swift.Int, column: Swift.Int) -> Rule.Coverage.Exception? {
+        spans.first { $0.range.contains(Position(line: line, column: column)) }?.exception
     }
 }
 
@@ -28,17 +28,18 @@ extension Rule.Coverage.Unrecordable {
         ]
 
         let converter: SourceLocationConverter
-        var spans: [ClosedRange<Position>] = []
+        var spans: [(range: ClosedRange<Position>, exception: Rule.Coverage.Exception)] = []
 
         init(converter: SourceLocationConverter) {
             self.converter = converter
             super.init(viewMode: .sourceAccurate)
         }
 
-        private func leaveOut(_ node: some SyntaxProtocol) {
+        private func leaveOut(_ node: some SyntaxProtocol, _ exception: Rule.Coverage.Exception) {
             let start = converter.location(for: node.positionAfterSkippingLeadingTrivia)
             let end = converter.location(for: node.endPositionBeforeTrailingTrivia)
-            spans.append(Position(line: start.line, column: start.column)...Position(line: end.line, column: end.column))
+            let range = Position(line: start.line, column: start.column)...Position(line: end.line, column: end.column)
+            spans.append((range, exception))
         }
 
         private func never(_ type: TypeSyntax?) -> Swift.Bool {
@@ -55,25 +56,25 @@ extension Rule.Coverage.Unrecordable {
             if let called, let index = Self.messages[called] {
                 let arguments = Swift.Array(node.arguments)
                 if arguments.indices.contains(index), arguments[index].label == nil {
-                    leaveOut(arguments[index].expression)
+                    leaveOut(arguments[index].expression, .trapMessage)
                 }
             }
             return .visitChildren
         }
 
         override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-            if never(node.signature.returnClause?.type), let body = node.body { leaveOut(body) }
+            if never(node.signature.returnClause?.type), let body = node.body { leaveOut(body, .returnsNever) }
             return .visitChildren
         }
 
         override func visit(_ node: SubscriptDeclSyntax) -> SyntaxVisitorContinueKind {
-            if never(node.returnClause.type), let accessors = node.accessorBlock { leaveOut(accessors) }
+            if never(node.returnClause.type), let accessors = node.accessorBlock { leaveOut(accessors, .returnsNever) }
             return .visitChildren
         }
 
         override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
             for binding in node.bindings where never(binding.typeAnnotation?.type) {
-                if let accessors = binding.accessorBlock { leaveOut(accessors) }
+                if let accessors = binding.accessorBlock { leaveOut(accessors, .returnsNever) }
             }
             return .visitChildren
         }

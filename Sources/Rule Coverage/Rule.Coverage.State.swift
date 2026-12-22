@@ -18,7 +18,7 @@ extension Rule.Coverage.State {
         if functions.isEmpty {
             self = declared == 0 ? .empty : .red
         } else {
-            self = functions.contains { $0.count == 0 && !$0.unrecordable } ? .red : .green
+            self = functions.contains { $0.count == 0 && $0.exception == nil } ? .red : .green
         }
     }
 
