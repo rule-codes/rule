@@ -13,7 +13,9 @@ extension Lint.SQL.Read {
         "dropFirst", "dropLast", "firstIndex", "lastIndex", "allSatisfy",
     ]
 
-    static let shaping: Swift::Set<Swift::String> = ["filter", "sorted", "sort", "prefix", "dropFirst"]
+    static let shaping: Swift::Set<Swift::String> = ["filter", "prefix", "suffix", "dropFirst", "dropLast"]
+
+    static let ordering: Swift::Set<Swift::String> = ["sorted", "reversed"]
 
     static func isDictionary(_ expression: ExprSyntax) -> Swift::Bool {
         if let reference = expression.as(DeclReferenceExprSyntax.self) { return reference.baseName.text == "Dictionary" }
@@ -83,7 +85,7 @@ extension Lint.SQL.Read {
             } else if let member = parent.as(MemberAccessExprSyntax.self), member.base.map(Syntax.init) == current {
                 let name = member.declName.baseName.text
                 if (only ? shaping : reducing).contains(name) { return (current, member.declName.baseName) }
-                guard keeping.contains(name) else { return (current, nil) }
+                guard keeping.contains(name) || (only && ordering.contains(name)) else { return (current, nil) }
                 current =
                     if let call = member.parent?.as(FunctionCallExprSyntax.self),
                         call.calledExpression.as(MemberAccessExprSyntax.self) == member
