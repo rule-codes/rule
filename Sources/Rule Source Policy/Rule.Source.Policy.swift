@@ -234,8 +234,6 @@ extension Rule.Source.Policy {
 
     package func reports(
         warning identifier: Swift.String,
-        // swift-linter:disable:next raw concept
-        // REASON: a finding's filePath or fileID as the engine reported it, absolute, relative or a file ID, only classified by prefix against root: File.Path misdescribes a file ID and adds a parse that can fail.
         path: Swift.String,
         root: Swift.String
     ) -> Swift.Bool {
