@@ -77,6 +77,8 @@ extension Lint.Rule.Bundle {
         .enable(.`shaped returning`),
         .enable(.`query in loop`),
         .enable(.`fetched keys`),
+        .enable(.`static condition`),
+        .enable(.`offset page`),
         .enable(.`database closure type`),
         .enable(.`schema migration`),
         .enable(.`statement import`),
