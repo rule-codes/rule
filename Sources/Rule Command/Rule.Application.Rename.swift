@@ -40,7 +40,9 @@ extension Rule.Application.Rename {
                 "product: <old> => <new>" renames a product dependency in each Package.swift (a removed product \
                 maps to the one that replaces it), "module: <old> => <new>" renames a module where a source \
                 imports it, selects with it (Old::Name) or qualifies with it. "trait: <package> <old> => <new>" renames a trait \
-                in each dependency on the package of that identity. It writes the files and builds \
+                in each dependency on the package of that identity. A module line is refused in a checkout whose \
+                manifest declares the old module, a line of another kind is refused, and so is an argument that \
+                is no directory; the rest is applied. It writes the files and builds \
                 nothing. The exit status is 0 when every site was applied, 1 when one was refused, 2 when a file \
                 could not be read or written.
                 """
@@ -82,7 +84,7 @@ extension Rule.Application.Rename {
         Process.Exit.normal(code)
     }
 
-    private func outcome() throws(Rule::Rule.Error) -> Swift.Int32 {
+    func outcome() throws(Rule::Rule.Error) -> Swift.Int32 {
         var sites: [Swift.String: [Rule::Rule.Rename.Site]] = [:]
         for log in logs {
             for site in Rule::Rule.Rename.Site.all(in: try Self.text(at: try Self.resolved(log))) {
@@ -97,9 +99,31 @@ extension Rule.Application.Rename {
         var applied = 0
         var refused = 0
         var written = 0
+        for line in map?.refused ?? [] {
+            print("refused \(self.map ?? "--map"): \(line)")
+            refused += 1
+        }
         for directory in directories {
-            let root = try Self.resolved(directory)
-            for relative in try Self.tracked(in: root) {
+            guard let root = Self.directory(directory) else {
+                print("refused \(directory): not a directory")
+                refused += 1
+                continue
+            }
+            let tracked = try Self.tracked(in: root)
+            var map = map
+            if let renames = map {
+                var owned: Swift.Set<Swift.String> = []
+                for relative in tracked where relative == "Package.swift" || relative.hasSuffix("/Package.swift") {
+                    let manifest = "\(root)/\(relative)"
+                    for module in renames.owned(by: try Self.text(at: try Self.path(manifest))).subtracting(owned).sorted() {
+                        print("refused \(manifest): module: \(module) => \(renames.modules[module] ?? ""): the package declares \(module)")
+                        refused += 1
+                        owned.insert(module)
+                    }
+                }
+                for module in owned { map?.modules[module] = nil }
+            }
+            for relative in tracked {
                 let path = "\(root)/\(relative)"
                 let own = sites[path] ?? []
                 guard !own.isEmpty || map != nil else { continue }
@@ -129,6 +153,15 @@ extension Rule.Application.Rename {
             return try Git.Client().paths(at: root).filter { $0.hasSuffix(".swift") }
         } catch {
             throw .repository("cannot list the files of \(root): \(error)")
+        }
+    }
+
+    private static func directory(_ name: Swift.String) -> File.Path? {
+        do throws(Rule::Rule.Error) {
+            let path = try Self.resolved(name)
+            return File(path).stat.isDirectory ? path : nil
+        } catch {
+            return nil
         }
     }
 

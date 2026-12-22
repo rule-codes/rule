@@ -242,3 +242,49 @@ extension `Lint.Rule Tests`.`module selector spelling Tests`.`Edge Case` {
         )
     }
 }
+
+extension `Lint.Rule Tests`.`module selector spelling Tests`.`Edge Case` {
+    @Test
+    func `a member of a namespace type the package declares is left alone`() {
+        let source = Lint.Source.parsed(
+            from: "import Rule_Fixture\nlet value = Rule_Fixture.Thing()\nextension Rule_Fixture.Host {}",
+            file: "Sources/Fixture/Fixture.swift",
+            types: ["Rule_Fixture"]
+        )
+        #expect(Lint.Rule.`module selector spelling`.observe(source, .warning).findings.isEmpty)
+        #expect(Lint.Rule.`module selector spelling`.repair(source) == .unchanged)
+    }
+
+    @Test
+    func `a type nested in a same-named type elsewhere in the package shows the type`() {
+        let declaration = Lint.Source.parsed(
+            from: "extension Rule_Fixture { enum Thing {} }",
+            file: "Sources/Fixture/Rule_Fixture.Thing.swift"
+        )
+        let source = Lint.Source.parsed(
+            from: "import Rule_Fixture\nlet value = Rule_Fixture.Thing.self\nextension Rule_Fixture.Host {}",
+            file: "Sources/Fixture/Fixture.swift",
+            index: declaration.index
+        )
+        #expect(Lint.Rule.`module selector spelling`.observe(source, .warning).findings.isEmpty)
+        #expect(Lint.Rule.`module selector spelling`.repair(source) == .unchanged)
+    }
+
+    @Test
+    func `extending a member of a module does not show a same-named type`() {
+        let source = """
+            import Rule_Fixture
+            extension Rule_Fixture.Host { struct Value {} }
+            """
+        #expect(`Lint.Rule Tests`.`module selector spelling Tests`.findings(source).count == 1)
+        #expect(`Lint.Rule Tests`.`module selector spelling Tests`.Integration.repaired(source) == nil)
+    }
+
+    @Test
+    func `the module selector before the same-named type is clean`() {
+        let findings = `Lint.Rule Tests`.`module selector spelling Tests`.findings(
+            "import Rule_Codes\nlet host: Rule_Codes::Rule_Codes.Host? = nil"
+        )
+        #expect(findings.isEmpty)
+    }
+}

@@ -8,6 +8,7 @@ extension Rule.Rename {
         package var products: [Swift.String: Swift.String]
         package var modules: [Swift.String: Swift.String]
         package var traits: [Swift.String: [Swift.String: Swift.String]]
+        package private(set) var refused: [Swift.String] = []
 
         package init(
             products: [Swift.String: Swift.String] = [:],
@@ -36,7 +37,13 @@ extension Rule.Rename.Map {
             guard !old.isEmpty, !new.isEmpty else { throw .configuration("line \(index + 1) names no old or no new name") }
             switch kind {
             case "product": products[old] = new
-            case "module": modules[old] = new
+
+            case "module":
+                guard !new.contains(".") else {
+                    refused.append("line \(index + 1): `\(new)` is no module name: \(line)")
+                    continue
+                }
+                modules[old] = new
 
             case "trait":
                 let words = old.split(separator: " ", maxSplits: 1).map(Swift.String.init)
@@ -45,9 +52,24 @@ extension Rule.Rename.Map {
                 }
                 traits[words[0], default: [:]][words[1].trimmed] = new
 
-            default: throw .configuration("line \(index + 1): the kind is `product`, `module` or `trait`, not `\(kind)`")
+            default: refused.append("line \(index + 1): the kind is `product`, `module` or `trait`, not `\(kind)`")
             }
         }
+    }
+
+    package func owned(by manifest: Swift.String) -> Swift.Set<Swift.String> {
+        let kinds: Swift.Set = ["target", "executableTarget", "testTarget", "macro", "systemLibrary", "binaryTarget", "plugin"]
+        var owned: Swift.Set<Swift.String> = []
+        for call in Parser.parse(source: manifest).descendants(FunctionCallExprSyntax.self) {
+            guard let member = call.calledExpression.as(MemberAccessExprSyntax.self),
+                kinds.contains(member.declName.baseName.text),
+                let name = call.arguments.first(where: { $0.label?.text == "name" })?.expression.as(StringLiteralExprSyntax.self)?
+                    .representedLiteralValue
+            else { continue }
+            let module = Swift.String(name.map { $0.isLetter || $0.isNumber ? $0 : "_" })
+            if modules[module] != nil { owned.insert(module) }
+        }
+        return owned
     }
 
     package func manifest(_ text: Swift.String) -> Swift.String {

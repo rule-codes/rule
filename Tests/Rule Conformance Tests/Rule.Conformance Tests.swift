@@ -303,4 +303,21 @@ extension `Rule.Conformance Tests` {
         #expect(tried.count == 5)
         #expect(await Rule.Conformance.Change.settled(changes) { _ async -> String? in nil }.kept == changes)
     }
+
+    @Test
+    func `a parameter constrained to a class is given a class`() throws {
+        let reading = Rule.Conformance.reading(
+            """
+            public final class Base {}
+            public struct Weak<Value: AnyObject> {}
+            public struct Held<Value> where Value: Base {}
+            public struct Plain<Value: Sendable> {}
+            """,
+            file: "Sources/Kit/Kit.swift"
+        )
+        let subjects = reading.resolved
+        #expect(subjects.map { reading.expression(of: $0, module: "Kit") } == ["Kit::Weak<ProbeObject>", "Kit::Held<Base>", "Kit::Plain<Swift.Int>"])
+        #expect(subjects.map(reading.classed) == [true, true, false])
+        #expect(Rule.Conformance.Probe(imports: ["Kit"], questions: []).text.contains("final class ProbeObject: Swift.Sendable, Swift.Hashable"))
+    }
 }

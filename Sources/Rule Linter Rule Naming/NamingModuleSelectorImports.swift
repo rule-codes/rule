@@ -15,10 +15,22 @@ extension NamingModuleSelectorImports {
         return names
     }
 
+    static func modules(
+        among names: Swift::Set<Swift::String>,
+        types: Swift::Set<Swift::String>,
+        index: Lint.Source.Index
+    ) -> Swift::Set<Swift::String> {
+        let namespaces = index.kinds.keys.compactMap { key -> Swift::String? in
+            let components = key.split(separator: ".")
+            return components.count == 2 ? Swift::String(components[0]) : nil
+        }
+        return names.subtracting(types).subtracting(namespaces)
+    }
+
     static func shown(_ modules: Swift::Set<Swift::String>, in text: Swift::String) -> Swift::Set<Swift::String> {
         modules.filter { module in
             text.contains("\(module)::\(module).")
-                || text.contains("extension \(module) ") || text.contains("extension \(module).")
+                || text.contains("extension \(module) ")
                 || text.contains("extension \(module)::\(module)")
         }
     }
