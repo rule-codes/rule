@@ -41,6 +41,7 @@ private final class Reader: SyntaxVisitor {
     var reading = Rule.Conformance.Reading()
     var scopes: [Scope] = []
     var conditions: [Swift.String] = []
+    var traited = false
 
     init(file: Swift.String, viewMode: SyntaxTreeViewMode) {
         self.file = file
@@ -139,7 +140,7 @@ private final class Reader: SyntaxVisitor {
         if node.inheritanceClause != nil {
             let (protocols, sendable) = Rule.Conformance.protocols(node.inheritanceClause)
             reading.extensions.append(
-                .init(type: Rule.Conformance.key(extended), protocols: protocols, sendableWritten: sendable && node.genericWhereClause == nil)
+                .init(type: Rule.Conformance.key(extended), protocols: protocols, sendableWritten: sendable && node.genericWhereClause == nil && !traited)
             )
         }
         scopes.append(
@@ -158,11 +159,14 @@ private final class Reader: SyntaxVisitor {
     override func visit(_ node: IfConfigDeclSyntax) -> SyntaxVisitorContinueKind {
         var earlier: [Swift.String] = []
         var embeddedOnly = false
+        let outer = traited
+        defer { traited = outer }
         for clause in node.clauses {
             let written = clause.condition.map { $0.trimmedDescription.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
             let compact = written.map { $0.filter { !$0.isWhitespace } }
             let platform = written.flatMap { Rule.Counted.Declaration.isPlatform($0) ? $0 : nil }
             defer { if let platform { earlier.append("!(\(platform))") } }
+            if let compact, platform == nil, !compact.contains("hasFeature(") { traited = true }
             if compact == "hasFeature(Embedded)" { continue }
             if !embeddedOnly {
                 let saved = conditions

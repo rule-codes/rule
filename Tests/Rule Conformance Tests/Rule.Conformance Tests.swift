@@ -71,6 +71,26 @@ struct `Rule.Conformance Tests` {
     }
 
     @Test
+    func `Sendable under a trait's clause is a declaration, and not one that is written without a condition`() throws {
+        let source = """
+            @frozen public struct Coded: Hashable { public let raw: Int }
+            @frozen public struct Plain: Hashable { public let raw: Int }
+            @frozen public struct Hosted: Hashable { public let raw: Int }
+            #if Coder
+                extension Coded: Sendable {}
+            #endif
+            extension Plain: Sendable {}
+            #if os(Linux)
+                extension Hosted: Sendable {}
+            #endif
+            """
+        let subjects = Rule.Conformance.reading(source, file: "Sources/Kit/Kit.swift").resolved
+        #expect(subjects.map(\.name) == ["Coded", "Plain", "Hosted"])
+        #expect(subjects.allSatisfy { $0.declares(.sendable) })
+        #expect(subjects.map(\.sendableWritten) == [false, true, true])
+    }
+
+    @Test
     func `a type under a platform clause keeps its condition`() throws {
         let shown = try #require(Self.reading.resolved.first { $0.name == "Shown" })
         #expect(shown.condition == "(canImport(SwiftUI))")
