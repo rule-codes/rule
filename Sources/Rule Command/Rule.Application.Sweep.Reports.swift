@@ -1,5 +1,6 @@
 package import Command
 import Console
+import Environment
 import File_System
 import JSON
 import Package_Manager
@@ -57,7 +58,8 @@ extension Rule.Application.Sweep.Reports {
                 and, with census report, the coverage and conformance records to <work>/reports/coverage and \
                 <work>/reports/conformances. A repository it reaches after --deadline seconds is notrun. With --container, the shard runs in that Docker \
                 image (with the libraries the checks build against) at the same paths, and what it writes belongs to the \
-                user that runs the command. The exit \
+                user that runs the command; when a POSTGRES_HOST, _PORT, _USER, _PASSWORD or _DB variable is set, the \
+                container gets it and the host's network, so the tests reach that server. The exit \
                 status is 0 when the lines are written, 2 when the work directory could not be read.
                 """
         )
@@ -88,7 +90,12 @@ extension Rule.Application.Sweep.Reports {
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             if !container.isEmpty {
-                let container = Rule.Application.Sweep.Container(image: container, packages: Rule.Application.Sweep.Container.reports, naming: false)
+                let container = Rule.Application.Sweep.Container(
+                    image: container,
+                    packages: Rule.Application.Sweep.Container.reports,
+                    naming: false,
+                    environment: Rule.Application.Sweep.Container.database.filter { Environment.read($0) != nil }
+                )
                 Process.Exit.normal(try await container.run(CommandLine.arguments))
             }
             try await report()

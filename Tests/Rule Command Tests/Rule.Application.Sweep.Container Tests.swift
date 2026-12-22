@@ -15,6 +15,15 @@ extension Rule.Application.Sweep.Container {
         }
 
         @Test
+        func `a database's variables go into the container, which then has the host's network`() {
+            let database = Rule.Application.Sweep.Container(image: "swift:6.4", environment: ["POSTGRES_HOST", "POSTGRES_DB"])
+            let command = database.docker(folder: "/w", program: "/w/rule", owner: "0:0", arguments: [])
+            #expect(command[3..<9] == ["--network", "host", "-e", "POSTGRES_HOST", "-e", "POSTGRES_DB"])
+            let none = Rule.Application.Sweep.Container(image: "swift:6.4").docker(folder: "/w", program: "/w/rule", owner: "0:0", arguments: [])
+            #expect(!none.contains("--network"))
+        }
+
+        @Test
         func `the container mounts the folder and the program at their own paths and gives the files back`() {
             let container = Rule.Application.Sweep.Container(image: "swift:6.4", seccomp: ".github/docker/seccomp.json")
             let command = container.docker(folder: "/w", program: "/t/rule", owner: "1001:118", arguments: ["codes", "sweep"])

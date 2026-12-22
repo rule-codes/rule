@@ -8,18 +8,28 @@ extension Rule.Application.Sweep {
         package var seccomp: Swift.String
         package var packages: [Swift.String]
         package var naming: Swift.Bool
+        package var environment: [Swift.String]
 
-        package init(image: Swift.String, seccomp: Swift.String = "", packages: [Swift.String] = ["libsqlite3-dev"], naming: Swift.Bool = true) {
+        package init(
+            image: Swift.String,
+            seccomp: Swift.String = "",
+            packages: [Swift.String] = ["libsqlite3-dev"],
+            naming: Swift.Bool = true,
+            environment: [Swift.String] = []
+        ) {
             self.image = image
             self.seccomp = seccomp
             self.packages = packages
             self.naming = naming
+            self.environment = environment
         }
     }
 }
 
 extension Rule.Application.Sweep.Container {
     package static let options = ["--container", "--seccomp"]
+
+    package static let database = ["POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"]
 
     package static let reports = ["libsqlite3-dev", "uuid-dev", "libssl-dev", "zlib1g-dev", "libcurl4-openssl-dev", "git"]
 
@@ -58,6 +68,7 @@ extension Rule.Application.Sweep.Container {
     package func docker(folder: Swift.String, program: Swift.String, owner: Swift.String, arguments: [Swift.String]) -> [Swift.String] {
         var command = ["docker", "run", "--rm"]
         if !seccomp.isEmpty { command += ["--security-opt", "seccomp=\(seccomp)"] }
+        if !environment.isEmpty { command += ["--network", "host"] + environment.flatMap { ["-e", $0] } }
         command += ["-v", "\(folder):\(folder)", "-w", folder]
         if !program.hasPrefix("\(folder)/") { command += ["-v", "\(program):\(program):ro"] }
         let script = [

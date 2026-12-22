@@ -85,6 +85,47 @@ struct `Rule.Coverage Tests` {
         #expect(Rule.Coverage.State.notbuilt.spelled == "notbuilt")
     }
 
+    static func export(used: Swift.Int, read: Swift.Int) -> Swift.String {
+        """
+        {"data":[{"files":[{"filename":"/p/Sources/Kit/Kit.swift","summary":{"lines":{"count":2,"covered":1}},
+          "segments":[[1,1,\(used),true,true,false],[1,9,0,false,false,false],[2,1,\(read),true,true,false],[2,9,0,false,false,false]]}],
+          "functions":[
+          {"name":"$s3Kit4usedSiyF","count":\(used),"filenames":["/p/Sources/Kit/Kit.swift"],"regions":[[1,1,1,9,\(used),0,0,0]]},
+          {"name":"$s3Kit4readSiyF","count":\(read),"filenames":["/p/Sources/Kit/Kit.swift"],"regions":[[2,1,2,9,\(read),0,0,0]]}
+        ]}],"type":"llvm.coverage.json.export","version":"2.0.1"}
+        """
+    }
+
+    @Test
+    func `a function and a line that either package's tests ran have run`() throws {
+        let export = Rule.Coverage.Export([try JSON.parse(Self.export(used: 1, read: 0)), try JSON.parse(Self.export(used: 0, read: 2))])
+        let functions = export.functions(root: "/p", libraries: Self.libraries)
+        #expect(functions.map(\.count) == [1, 2])
+        let lines = export.lines(root: "/p", libraries: Self.libraries)
+        #expect(lines["Kit"]?.count == 2)
+        #expect(lines["Kit"]?.covered == 2)
+    }
+
+    static let generatedExport = """
+        {"data":[{"files":[
+          {"filename":"/p/Sources/Kit/Kit.swift","summary":{"lines":{"count":1,"covered":1}}},
+          {"filename":"/p/Sources/Kit/Generated/Zones.swift","summary":{"lines":{"count":9,"covered":0}}}
+        ],"functions":[
+          {"name":"$s3Kit4usedSiyF","count":1,"filenames":["/p/Sources/Kit/Kit.swift"],"regions":[[1,1,1,9,1,0,0,0]]},
+          {"name":"$s3Kit5zonesSiyF","count":0,"filenames":["/p/Sources/Kit/Generated/Zones.swift"],"regions":[[1,1,9,9,0,0,0,0]]}
+        ]}],"type":"llvm.coverage.json.export","version":"2.0.1"}
+        """
+
+    @Test
+    func `a function under a folder named Generated is read and is not judged`() throws {
+        let export = Rule.Coverage.Export(try JSON.parse(Self.generatedExport))
+        let functions = export.functions(root: "/p", libraries: Self.libraries)
+        #expect(functions.map(\.generated) == [true, false])
+        #expect(Rule.Coverage.State(functions: functions.filter { !$0.generated }, declared: ["Kit": 1]) == .green)
+        #expect(export.lines(root: "/p", libraries: Self.libraries)["Kit"]?.count == 1)
+        #expect(!Rule.Coverage.Function.generated("Sources/Kit/Generated"))
+    }
+
     @Test
     func `the names swift demangle prints are read`() {
         let names = Rule.Coverage.Export.demangled("$s3Kit4usedSiyF ---> used()\n$s3Kit5PlainV7doubledSivg ---> Plain.doubled.getter\n")

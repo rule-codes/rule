@@ -26,12 +26,15 @@ extension Rule.Application.Coverage {
             name: "coverage",
             abstract: "Say which functions of the package's library targets its tests executed.",
             discussion: """
-                Run it in a package directory. It runs `swift test --enable-code-coverage` in a debug build and \
+                Run it in a package directory. It runs `swift test --enable-code-coverage` in a debug build, and \
+                again for the package of tests at Tests/Package.swift when it is there (a function ran when either \
+                ran it), and \
                 reads the export of llvm-cov that SwiftPM writes (rule-codes/Issues#134), with every trait of the \
                 package enabled, so that code under a trait is measured. For each library target \
                 it prints every function with a coverage record, its file and line, and how often the tests ran \
                 it; a function with no record is not shown (a protocol requirement, a stored property, code the \
-                compiler did not emit). A public declaration under `#if os(...)` or `#if canImport(...)` whose \
+                compiler did not emit). A function in a file under a folder named Generated is printed with --json \
+                and is in neither the verdict nor the totals. A public declaration under `#if os(...)` or `#if canImport(...)` whose \
                 condition does not hold where it runs does not exist there: it is printed as an exception, absent \
                 on this platform, and asked of the compiler with `swiftc -typecheck`. The state is green when every \
                 function with a record ran, red when one never ran, when a library target that declares functions \
@@ -80,15 +83,15 @@ extension Rule.Application.Coverage {
         } catch {
             throw .filesystem("cannot resolve the current directory: \(error)")
         }
-        let manifest = Rule::Rule.Counted.Manifest(
-            try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
-        )
+        let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
+        let manifest = Rule::Rule.Counted.Manifest(text)
         guard let package = manifest.name else { throw .configuration("Package.swift names no package") }
         let libraries = manifest.libraries
         let traits = Swift.Set(manifest.traits)
         var declarations: [Swift.String: [Rule::Rule.Counted.Declaration]] = [:]
         for library in libraries {
-            for file in try Rule.Application.Allocations.swiftFiles(under: library.path.description) {
+            for file in try Rule.Application.Allocations.swiftFiles(under: library.path.description)
+            where !Rule::Rule.Coverage.Function.generated(file) {
                 let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
                 declarations[library.target, default: []] += Rule::Rule.Counted.declarations(in: text, traits: traits)
             }
@@ -99,18 +102,26 @@ extension Rule.Application.Coverage {
             let gone = Swift.Set(absent[target] ?? [])
             declared[target] = found.count { $0.kind != .enumCase && !$0.stored && !gone.contains($0.spelled) }
         }
-        let located = try await Rule.Application.Sweep.Lint.run([
-            "swift", "test", "--show-codecov-path", "--enable-all-traits", "--scratch-path", build,
-        ])
-        let path = located.out.split(separator: "\n").last.map(Swift.String.init) ?? ""
-        if !path.isEmpty { Rule.Application.Sweep.remove(path) }
-        let test = try await Rule.Application.Sweep.Lint.run([
-            "swift", "test", "--enable-code-coverage", "--enable-all-traits", "--scratch-path", build,
-        ])
+        let nested = File.System.Stat.exists(at: try Rule.Application.Compose.path("Tests/Package.swift"))
+        var exports: [JSON] = []
+        var failed = 0
+        var output = ""
+        for suite in Self.suites(manifest: text, nested: nested, build: build.hasPrefix("/") ? build : "\(root)/\(build)") {
+            let flags = suite.arguments + ["--enable-all-traits"]
+            let located = try await Rule.Application.Sweep.Lint.run(["swift", "test", "--show-codecov-path"] + flags)
+            let path = located.out.split(separator: "\n").last.map(Swift.String.init) ?? ""
+            if !path.isEmpty { Rule.Application.Sweep.remove(path) }
+            let test = try await Rule.Application.Sweep.Lint.run(["swift", "test", "--enable-code-coverage"] + flags)
+            if failed == 0 { failed = test.code }
+            if test.code != 0 { output += test.err + "\n" + test.out + "\n" }
+            if !path.isEmpty, File(try Rule.Application.Compose.path(path)).stat.isFile {
+                exports.append(try Self.parse(path))
+            }
+        }
         var functions: [Rule::Rule.Coverage.Function]?
         var lines: [Swift.String: (count: Swift.Int, covered: Swift.Int)] = [:]
-        if !path.isEmpty, File(try Rule.Application.Compose.path(path)).stat.isFile {
-            let export = Rule::Rule.Coverage.Export(try Self.parse(path))
+        if !exports.isEmpty {
+            let export = Rule::Rule.Coverage.Export(exports)
             let directories = try libraries.map { library throws(Rule::Rule.Error) in
                 (target: library.target, directory: "\(root)/\(library.path)")
             }
@@ -120,14 +131,15 @@ extension Rule.Application.Coverage {
             for index in read.indices { read[index].name = names[read[index].mangled] ?? read[index].mangled }
             functions = read
         }
-        let broken = functions == nil && test.code != 0 ? Rule::Rule.Coverage.State.broken(test.err + "\n" + test.out, root: root) : []
+        let broken = functions == nil && failed != 0 ? Rule::Rule.Coverage.State.broken(output, root: root) : []
+        let judged = functions?.filter { !$0.generated }
         var state = Rule::Rule.Coverage.State(
-            functions: functions,
+            functions: judged,
             declared: declared,
             broken: broken
         )
-        if test.code != 0, state == .green { state = .red }
-        let never = functions?.count { $0.count == 0 } ?? 0
+        if failed != 0, state == .green { state = .red }
+        let never = judged?.count { $0.count == 0 } ?? 0
         let byTarget = Dictionary(grouping: functions ?? [], by: \.target)
         for library in libraries {
             let own = byTarget[library.target] ?? []
@@ -150,8 +162,10 @@ extension Rule.Application.Coverage {
                 }
             } else {
                 let line = lines[library.target] ?? (0, 0)
+                let skipped = own.count { $0.generated }
+                let own = own.filter { !$0.generated }
                 print(
-                    "\(library.target): \(own.count { $0.count > 0 }) of \(own.count) functions executed, \(line.covered) of \(line.count) lines; \(gone.count) public declarations not on this platform"
+                    "\(library.target): \(own.count { $0.count > 0 }) of \(own.count) functions executed, \(line.covered) of \(line.count) lines; \(gone.count) public declarations not on this platform; \(skipped) generated functions not judged"
                 )
                 for function in own where function.count == 0 {
                     print("    never executed\t\(function.name)\t\(function.file):\(function.line)")
@@ -159,23 +173,23 @@ extension Rule.Application.Coverage {
                 for declaration in gone { print("    absent\t\(declaration)") }
             }
         }
-        let total = functions?.count ?? 0
+        let total = judged?.count ?? 0
         let covered = lines.values.reduce(0) { $0 + $1.covered }
         let count = lines.values.reduce(0) { $0 + $1.count }
         let excused = absent.values.joined().count
-        if test.code != 0 {
+        if failed != 0 {
             if !broken.isEmpty { Console.Output.error("it depends on \(broken.joined(separator: ", ")), which does not compile\n") }
             Console.Output.error(
-                functions == nil ? "the tests gave no coverage record (swift test ended with \(test.code))\n" : "the tests failed (swift test ended with \(test.code))\n"
+                functions == nil ? "the tests gave no coverage record (swift test ended with \(failed))\n" : "the tests failed (swift test ended with \(failed))\n"
             )
-            for line in (test.err + "\n" + test.out).split(separator: "\n").suffix(20) { Console.Output.error(line + "\n") }
+            for line in output.split(separator: "\n").suffix(20) { Console.Output.error(line + "\n") }
         }
         if json {
             print(
                 JSON.object([
                     ("package", .string(package)), ("state", .string(state.spelled)), ("functions", .number(total)),
                     ("executed", .number(total - never)), ("never executed", .number(never)), ("absent", .number(excused)),
-                    ("lines", .number(count)), ("lines executed", .number(covered)), ("tests passed", .bool(test.code == 0)),
+                    ("lines", .number(count)), ("lines executed", .number(covered)), ("tests passed", .bool(failed == 0)),
                 ]).serialize()
             )
         } else {
@@ -191,15 +205,30 @@ extension Rule.Application.Coverage {
 
             case .red:
                 let unmeasured = libraries.filter { library in
-                    (declared[library.target] ?? 0) > 0 && !(functions ?? []).contains { $0.target == library.target }
+                    (declared[library.target] ?? 0) > 0 && !(judged ?? []).contains { $0.target == library.target }
                 }
                 let none = unmeasured.isEmpty ? "" : "; nothing measured in \(unmeasured.map(\.target).joined(separator: ", "))"
                 print(
-                    "red: \(never) of \(total) functions never executed; \(covered) of \(count) lines\(none)\(test.code != 0 ? "; the tests failed" : "")"
+                    "red: \(never) of \(total) functions never executed; \(covered) of \(count) lines\(none)\(failed != 0 ? "; the tests failed" : "")"
                 )
             }
         }
         return state == .red || state == .notbuilt ? 1 : 0
+    }
+
+    package static func suites(
+        manifest: Swift.String,
+        nested: Swift.Bool,
+        build: Swift.String
+    ) -> [(package: Swift.String, arguments: [Swift.String])] {
+        var suites: [(package: Swift.String, arguments: [Swift.String])] = []
+        if !nested || manifest.contains("testTarget") {
+            suites.append((".", ["--scratch-path", build]))
+        }
+        if nested {
+            suites.append(("Tests", ["--package-path", "Tests", "--scratch-path", "\(build)/tests"]))
+        }
+        return suites
     }
 
     static func absent(

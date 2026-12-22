@@ -19,3 +19,11 @@ extension Rule.Coverage {
         }
     }
 }
+
+extension Rule.Coverage.Function {
+    package static func generated(_ file: Swift.String) -> Swift.Bool {
+        file.split(separator: "/").dropLast().contains("Generated")
+    }
+
+    package var generated: Swift.Bool { Self.generated(file) }
+}
