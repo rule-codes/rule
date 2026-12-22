@@ -115,6 +115,7 @@ extension Lint.Rule {
                     return []
                 }
             }
+            if structureIsEntryPointFile(source) { return [] }
             return structureExtensionFileNamingFindings(
                 path: path,
                 source: source.file,

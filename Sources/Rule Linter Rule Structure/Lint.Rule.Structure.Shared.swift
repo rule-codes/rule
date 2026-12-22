@@ -1,4 +1,5 @@
 internal import Lint
+internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
 internal func structureIsProtocolSentinelName(_ name: Swift::String) -> Swift::Bool {
@@ -151,6 +152,26 @@ internal func structureRename(
     let target = directory + basename + ".swift"
     guard target != path, structurePathIsFree(target, besides: path, in: source.index) else { return .unchanged }
     return .edits([.move(from: source.path, to: Lint.Source.Path(target))])
+}
+
+internal func structureIsEntryPointFile(_ source: borrowing Lint.Source.Parsed) -> Swift::Bool {
+    let path = ManifestPackageSources.relative(source)
+    guard path.split(separator: "/").last == "main.swift", structureHasTopLevelCode(source.tree) else { return false }
+    guard let target = ManifestPackageSources.of(source)?.target(containing: path) else { return true }
+    return target.kind == .executable
+}
+
+private func structureHasTopLevelCode(_ tree: SourceFileSyntax) -> Swift::Bool {
+    Lint.Syntax.Conditional.statements(tree.statements).contains { statement in
+        switch statement.item {
+        case .stmt, .expr:
+            return true
+
+        case .decl(let declaration):
+            if declaration.is(MacroExpansionDeclSyntax.self) { return true }
+            return declaration.as(VariableDeclSyntax.self)?.bindings.contains { $0.initializer != nil } ?? false
+        }
+    }
 }
 
 internal func structurePathNamesFile(_ dotted: Swift::String) -> Swift::Bool {
