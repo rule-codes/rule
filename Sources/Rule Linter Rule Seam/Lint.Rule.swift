@@ -515,27 +515,37 @@ extension Lint.Rule {
                 expectation: .findings(3)
             ),
             .init(
-                id: "product edge another product's words, view, api and adapter",
+                id: "product edge another product's words, view and adapter",
                 source: #"""
                     let package = Package(name: "orchard", dependencies: [.package(url: "https://github.com/acme/dossier.git", branch: "main")], targets: [
                         .target(name: "Orchard", dependencies: [
                             .product(name: "Dossier Words", package: "dossier"), .product(name: "Dossier View", package: "dossier"),
-                            .product(name: "Dossier API", package: "dossier"), .product(name: "Dossier Mail", package: "dossier"),
+                            .product(name: "Dossier Mail", package: "dossier"),
                         ]),
                     ])
                     """#,
                 path: "Package.swift",
-                expectation: .findings(4)
+                expectation: .findings(3)
             ),
             .init(
-                id: "product edge another product's core and remote, its fixtures in tests, a rule.codes library and the leaf's root",
+                id: "product edge another product's remote",
+                source: #"""
+                    let package = Package(name: "orchard", dependencies: [.package(url: "https://github.com/acme/dossier.git", branch: "main")], targets: [
+                        .target(name: "Orchard", dependencies: [.product(name: "Dossier Remote", package: "dossier")]),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "product edge another product's contract and api, its fixtures in tests, a rule.codes library and the leaf's root",
                 source: #"""
                     let package = Package(name: "orchard-server", dependencies: [
                         .package(url: "https://github.com/acme/dossier.git", branch: "main"),
                         .package(name: "orchard", path: ".."),
                     ], targets: [
                         .target(name: "Orchard Server", dependencies: [
-                            .product(name: "Dossier", package: "dossier"), .product(name: "Dossier Remote", package: "dossier"),
+                            .product(name: "Dossier", package: "dossier"), .product(name: "Dossier API", package: "dossier"),
                             .product(name: "Orchard Store", package: "orchard"), .product(name: "SQL Test Support", package: "swift-sql"),
                         ]),
                         .testTarget(name: "Orchard Server Tests", dependencies: [.product(name: "Dossier Test Support", package: "dossier")]),
@@ -591,14 +601,15 @@ extension Lint.Rule {
                         guard let package = dependency.package, !own.contains(package), !Lint.Seam.Role.isLibrary(package, in: manifest)
                         else { return nil }
                         let primary = Lint.Seam.Role.words(of: package).joined(separator: " ")
-                        guard dependency.name != primary, dependency.name != primary + " Remote" else { return nil }
+                        guard dependency.name != primary, dependency.name != primary + " API" else { return nil }
                         let role = Lint.Seam.Role.role(of: dependency.name, product: primary).map { "`\($0)`" } ?? "product"
                         return .init(
                             node: dependency.node,
-                            message: "[product edge] [R13]: `\(target)` uses `\(dependency.name)`, another product's \(role). A "
-                                + "product uses another product's root only for its core and its `Remote`, and its Test "
-                                + "Support only in a test target. Fix: go through its "
-                                + "client contracts, or move what both need into a library of its own."
+                            message: "[product edge] [R13]: `\(target)` uses `\(dependency.name)`, another product's \(role). Another "
+                                + "product takes only its contract target `\(primary)` and its `\(primary) API`, as a "
+                                + "client, and its Test Support only in a test target; a host repository mounts its "
+                                + "`Store` and `Site`. Fix: go through its client contracts, or move what both need into "
+                                + "a library of its own."
                         )
                     }
                 }
