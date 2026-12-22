@@ -12,11 +12,6 @@ extension Rule.Sweep.Expectations {
 }
 
 extension Rule.Sweep.Expectations.Check {
-    struct Key: Sendable, Hashable {
-        var relation: Rule.Sweep.Expectations.Relation
-        var subject: [Rule.Sweep.Expectations.Word]
-        var expected: [Rule.Sweep.Expectations.Word]
-    }
 
     var words: [Rule.Sweep.Expectations.Word] { subject + expected }
 

@@ -129,7 +129,7 @@ import Time
         let old = "@Test(arguments: [(\"fo\", \"Zm8=\")]) func `one`(text: String, code: String) { #expect(encode(text) == code) }"
         let new = "@Test(arguments: [(\"fo\", \"Zm8=\", \"Zm8\")]) func `one`(text: String, code: String, bare: String) { #expect(encode(text) == code); #expect(encode(text, padded: false) == bare) }"
         #expect(found(old, new) == [])
-        #expect(found(new, old) == ["expectation one", "expectation one"])
+        #expect(found(new, old) == ["expectation one"])
     }
 
     @Test func `a removed argument is found, an argument moved to another line is not`() {
