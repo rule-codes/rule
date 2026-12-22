@@ -34,7 +34,7 @@ extension `Lint.Rule.Query.In.Loop Tests`.Unit {
 
     @Test(arguments: [
         "func f() throws { for item in try Item.limit(5).fetch.all(db) { print(item) } }",
-        "func f() throws { try SQL.Batch.forEach(items) { try Item.insert { $0 }.execute(db) } }",
+        "func f() throws { try items.forEach(maximum: SQL.Batch.maximum) { try Item.insert { $0 }.execute(db) } }",
         "func f() throws { let rows = try Item.limit(5).fetch.all(db); for row in rows { print(row) } }",
         "func f() { for task in tasks { task.execute() } }",
         "func f() throws { for statement in Schema.statements { _ = try connection.execute(statement.query) } }",

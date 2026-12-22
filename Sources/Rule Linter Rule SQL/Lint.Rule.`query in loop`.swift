@@ -44,7 +44,7 @@ extension Lint.Rule {
                 id: "query in loop batch",
                 source: """
                     func save(_ db: borrowing SQLite.Connection, _ items: [Item]) throws {
-                      try SQL.Batch.forEach(items) { chunk in try Item.insert { chunk }.execute(db) }
+                      try items.forEach(maximum: SQL.Batch.maximum) { chunk in try Item.insert { chunk }.execute(db) }
                     }
                     """,
                 path: "Sources/Controls Store/Save.swift",
@@ -209,7 +209,7 @@ extension QueryInLoopVisitor {
     private mutating func visit(_ node: FunctionCallExprSyntax) {
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
             Self.iterating.contains(member.declName.baseName.text),
-            member.base?.trimmedDescription.hasSuffix("Batch") != true,
+            node.arguments.first?.label?.text != "maximum",
             !Self.defaulted(node),
             !(member.base.map(Self.fixed) ?? false)
         else { return }
