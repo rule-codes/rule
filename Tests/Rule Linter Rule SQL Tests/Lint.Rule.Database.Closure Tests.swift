@@ -8,7 +8,6 @@ import Testing
 struct `Lint.Rule.Database.Closure Tests` {
     @Suite struct Unit {}
     @Suite struct `Edge Case` {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.Database.Closure Tests` {
@@ -200,7 +199,7 @@ extension `Lint.Rule.Database.Closure Tests`.`Edge Case` {
     }
 
     @Test
-    func `message states what it checks and the fix`() {
+    func `message states the rule and the fix`() {
         let message =
             `Lint.Rule.Database.Closure Tests`.findings(
                 """
@@ -210,17 +209,7 @@ extension `Lint.Rule.Database.Closure Tests`.`Edge Case` {
                 }
                 """
             ).first?.message ?? ""
-        #expect(message.contains("checks every closure passed to `read`"))
+        #expect(message.contains("states its result type"))
         #expect(message.contains("Fix:"))
-    }
-}
-
-extension `Lint.Rule.Database.Closure Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`database closure type`.outcomes()
-        #expect(!outcomes.isEmpty)
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

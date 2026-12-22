@@ -7,7 +7,6 @@ import Testing
 @Suite
 struct `Lint.Rule.Fetch.Call Tests` {
     @Suite struct Unit {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.Fetch.Call Tests` {
@@ -41,14 +40,5 @@ extension `Lint.Rule.Fetch.Call Tests`.Unit {
     func `a test file is not checked`() {
         let source = "let rows = try connection.fetchAll(statement.query) { row in SQLite.Row(row) }"
         #expect(`Lint.Rule.Fetch.Call Tests`.findings(source, file: "Tests/Controls Tests/Store Tests.swift").isEmpty)
-    }
-}
-
-extension `Lint.Rule.Fetch.Call Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`fetch call`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

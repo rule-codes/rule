@@ -1,78 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-
-    public static let `unbounded fetch` = Lint.Rule(
-        id: "unbounded fetch",
-        default: .warning,
-        controls: [
-            .init(
-                id: "unbounded fetch without a limit",
-                source: """
-                    func items(_ db: borrowing SQLite.Connection) throws -> [Item] {
-                      try Item.order(by: \\.id).fetch.all(db)
-                    }
-                    """,
-                path: "Sources/Controls Store/Items.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unbounded fetch after a limit",
-                source: """
-                    func items(_ db: borrowing SQLite.Connection) throws -> [Item] {
-                      try Item.order(by: \\.id).limit(50).fetch.all(db)
-                    }
-                    """,
-                path: "Sources/Controls Store/Page.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unbounded fetch with a stated maximum",
-                source: """
-                    func kinds(_ db: borrowing SQLite.Connection) throws -> [Kind] {
-                      try Kind.order(by: \\.id).fetch.all(db, maximum: 16)
-                    }
-                    """,
-                path: "Sources/Controls Store/Kinds.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unbounded fetch in a test file",
-                source: """
-                    let items = try Item.fetch.all(db)
-                    """,
-                path: "Tests/Controls Store Tests/Items Tests.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
-        observe: { source, severity in
-            guard !Lint.Scope.Target.isTest(source.path) else {
-                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-            }
-            let findings = UnboundedFetchVisitor.names(in: source.tree).map { name in
-                Lint.Scope.record(
-                    at: name,
-                    in: source,
-                    severity: severity,
-                    identifier: "unbounded fetch",
-                    message: `unbounded fetch message`
-                )
-            }
-            return Lint.Rule.Observation(findings: findings, coverage: .measured)
-        }
-    )
+    public static let `unbounded fetch` = Lint.Rule(.`unbounded fetch`) { source in
+        UnboundedFetchVisitor.names(in: source.tree).map { Site($0) }
+    }
 }
-
-package let `unbounded fetch message`: Swift::String =
-    "[unbounded fetch]: checks every `fetch.all` outside `Tests/` whose receiver holds no `.limit(` in its chain and that states "
-    + "no `maximum:`; "
-    + "it has no exemption list. Such a read loads every matching row into memory, and the number of rows can "
-    + "grow without end. Fix: bound the statement in the same chain, `statement.limit(n).fetch.all(connection)`; "
-    + "state the bound of a read that is small by nature, `fetch.all(connection, maximum: n)`, which throws when "
-    + "the database returns more; or page through it."
 
 internal enum UnboundedFetchVisitor {
 }

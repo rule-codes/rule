@@ -7,7 +7,6 @@ import Testing
 @Suite
 struct `Lint.Rule.Offset.Page Tests` {
     @Suite struct Unit {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.Offset.Page Tests` {
@@ -37,14 +36,5 @@ extension `Lint.Rule.Offset.Page Tests`.Unit {
     ])
     func `CLEANOffset.Page`(source: Swift::String) {
         #expect(`Lint.Rule.Offset.Page Tests`.findings(source).isEmpty)
-    }
-}
-
-extension `Lint.Rule.Offset.Page Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`offset page`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

@@ -7,7 +7,6 @@ import Testing
 @Suite
 struct `Lint.Rule.Static.Condition Tests` {
     @Suite struct Unit {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.Static.Condition Tests` {
@@ -36,14 +35,5 @@ extension `Lint.Rule.Static.Condition Tests`.Unit {
     ])
     func `CLEANStatic.Condition`(source: Swift::String) {
         #expect(`Lint.Rule.Static.Condition Tests`.findings(source).isEmpty)
-    }
-}
-
-extension `Lint.Rule.Static.Condition Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`static condition`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

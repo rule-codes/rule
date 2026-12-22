@@ -2,6 +2,7 @@ import Lint
 import Linter_Rule_Rules
 import Rule
 import Rule_Linter_Rule_Naming
+import Rule_Linter_Rule_SQL
 import Testing
 
 @testable import Rule_Linter_Catalog
@@ -244,5 +245,15 @@ extension Rule.Catalog.Test.`Edge Case` {
         sentence: Swift::String
     ) {
         #expect(Rule.Catalog.Entry.sentence(text) == sentence)
+    }
+}
+
+extension Rule.Catalog.Test.Integration {
+    @Test
+    func `a rule with a definition is listed with its statement and what its detector sees, also behind a wrapper`() {
+        let rule = Lint.Rule.`reduced fetch`
+        let catalog = Rule.Catalog([.enable(rule)].`skipping deprecated`)
+        #expect(catalog.entries.map(\.statement) == [rule.definition?.statement])
+        #expect(catalog.lines().contains("  seen: " + (rule.definition?.check.sees ?? "nothing")))
     }
 }

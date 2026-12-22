@@ -7,7 +7,6 @@ import Testing
 @Suite
 struct `Lint.Rule.SQL.Fragment Tests` {
     @Suite struct Unit {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.SQL.Fragment Tests` {
@@ -91,14 +90,5 @@ extension `Lint.Rule.SQL.Fragment Tests`.Unit {
     func `near miss: every other path fires, a bare filename too`(file: Swift::String) {
         let findings = `Lint.Rule.SQL.Fragment Tests`.findings(#"let v = #sql("DELETE FROM \(Item.self)")"#, file: file)
         #expect(findings.count == 1, "\(file)")
-    }
-}
-
-extension `Lint.Rule.SQL.Fragment Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`sql fragment`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

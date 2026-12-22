@@ -1,75 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-
-    public static let `database closure type` = Lint.Rule(
-        id: "database closure type",
-        default: .warning,
-        controls: [
-            .init(
-                id: "untyped multi-statement read",
-                source: """
-                    func keys() throws -> [Int] {
-                      try database.read { db in
-                        if let pattern { return try Text.keys(matching: pattern).fetch.all(db) }
-                        return try Text.keys.fetch.all(db)
-                      }
-                    }
-                    """,
-                path: "Controls/DatabaseClosureType.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "single return statement read",
-                source: """
-                    func count() throws -> Int? {
-                      try database.read { db in
-                        return try Text.count.fetch.one(db)
-                      }
-                    }
-                    """,
-                path: "Controls/DatabaseClosureTypeReturn.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "typed multi-statement read",
-                source: """
-                    func keys() throws -> [Int] {
-                      try database.read { (db: SQLite.Connection) throws -> [Int] in
-                        if let pattern { return try Text.keys(matching: pattern).fetch.all(db) }
-                        return try Text.keys.fetch.all(db)
-                      }
-                    }
-                    """,
-                path: "Controls/DatabaseClosureTypeTyped.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: { source, severity in
-            let findings = DatabaseClosureVisitor.closures(in: source.tree).map { closure in
-                Lint.Scope.record(
-                    at: closure.leftBrace,
-                    in: source,
-                    severity: severity,
-                    identifier: "database closure type",
-                    message: `database closure type message`
-                )
-            }
-            return Lint.Rule.Observation(findings: findings, coverage: .measured)
-        }
-    )
+    public static let `database closure type` = Lint.Rule(.`database closure type`) { source in
+        DatabaseClosureVisitor.closures(in: source.tree).map { Site($0.leftBrace) }
+    }
 }
-
-package let `database closure type message`: Swift::String =
-    "[database closure type]: checks every closure passed to `read`, `write`, `writeWithoutTransaction`, "
-    + "`withRollback` or `observe` that has more than one statement and returns a value: it must state its "
-    + "result type. Inferring the result from several `return`s is where the compiler hung, for 27 to 37 "
-    + "minutes, on a name that did not resolve inside such a closure, instead of reporting it. "
-    + "Fix: write the closure's signature, `{ (db: SQLite.Connection) throws "
-    + "-> Value in … }`, or make its body one expression. The rule checks that the type is written, not "
-    + "that the body is otherwise easy to type-check."
 
 internal enum DatabaseClosureVisitor {}
 

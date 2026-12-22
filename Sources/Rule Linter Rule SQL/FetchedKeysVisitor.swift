@@ -1,93 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-
-    public static let `fetched keys` = Lint.Rule(
-        id: "fetched keys",
-        default: .warning,
-        controls: [
-            .init(
-                id: "fetched keys bound into the next statement",
-                source: """
-                    func pages(_ db: borrowing SQLite.Connection) throws -> [Page] {
-                      let ids = try Document.mine.select { $0.id }.fetch.all(db)
-                      return try Page.where { $0.document.in(ids) }.fetch.all(db)
-                    }
-                    """,
-                path: "Sources/Controls Store/Pages.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "fetched keys taken from fetched rows",
-                source: """
-                    func details(_ db: borrowing SQLite.Connection) throws -> [Detail] {
-                      let documents = try Document.mine.fetch.all(db)
-                      let ids = Set(documents.map(\\.id))
-                      return Detail.all(documents, try Page.among(ids).fetch.all(db))
-                    }
-                    """,
-                path: "Sources/Controls Store/Details.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "fetched keys left as a query",
-                source: """
-                    func details(_ db: borrowing SQLite.Connection) throws -> [Detail] {
-                      let documents = Document.mine
-                      let pages = try Page.where { $0.document.in(documents.select { $0.id }) }.fetch.all(db)
-                      return Detail.all(try documents.fetch.all(db), pages)
-                    }
-                    """,
-                path: "Sources/Controls Store/Queries.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "fetched keys of a write",
-                source: """
-                    func take(_ db: borrowing SQLite.Connection) throws -> [Page] {
-                      let ids = try Document.update { $0.lease = 1 }.returning { $0.id }.fetch.all(db)
-                      return try Page.where { $0.document.in(ids) }.fetch.all(db)
-                    }
-                    """,
-                path: "Sources/Controls Store/Take.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "fetched keys in a test file",
-                source: """
-                    let ids = try Document.fetch.all(db)
-                    let pages = try Page.among(ids).fetch.all(db)
-                    """,
-                path: "Tests/Controls Store Tests/Pages Tests.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
-        observe: { source, severity in
-            guard !Lint.Scope.Target.isTest(source.path) else {
-                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-            }
-            let findings = FetchedKeysVisitor(in: source.tree).uses.map { use in
-                Lint.Scope.record(
-                    at: use,
-                    in: source,
-                    severity: severity,
-                    identifier: "fetched keys",
-                    message: `fetched keys message`
-                )
-            }
-            return Lint.Rule.Observation(findings: findings, coverage: .measured)
-        }
-    )
+    public static let `fetched keys` = Lint.Rule(.`fetched keys`) { source in
+        FetchedKeysVisitor(in: source.tree).uses.map { Site($0) }
+    }
 }
-
-package let `fetched keys message`: Swift::String =
-    "[fetched keys]: rows that `fetch.all` read go back to the database as values of the next statement. They cross "
-    + "twice, each is a bound value of its own, and an engine allows a limited number of those. Fix: keep the first "
-    + "statement a query and give it to the second, `Page.where { $0.document.in(documents.select { $0.id }) }`, or join "
-    + "the two. The rows a write returned are not read: that write has run."
 
 internal struct FetchedKeysVisitor {
     var uses: [Syntax] = []

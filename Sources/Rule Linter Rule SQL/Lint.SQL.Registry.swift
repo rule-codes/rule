@@ -16,50 +16,13 @@ extension Lint.SQL {
 
 extension Lint.SQL.Registry {
 
-    package static let identifier: Swift::String = "sql registry"
-
-    package static let schema: Swift::String = " Schema"
-
-    package static let scope: Swift::String =
-        "This rule checks that every `#sql` site outside a `… Schema` target is listed in "
-        + "`Lint.SQL.Exceptions` with a one-line reason, and that a reason saying \"missing\" or "
-        + "\"lacks\" carries a `rule-codes/sql#<n>` link; it does not check that the "
-        + "reason is sound."
-
-    package func observe(
-        _ source: borrowing Lint.Source.Parsed,
-        severity: Diagnostic.Severity
-    ) -> Lint.Rule.Observation {
-        Self.observe(self, source, severity: severity)
+    package func sites(in source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site] {
+        (source.path.underlying == "Package.swift" ? registry(in: source) : []) + unlisted(in: source)
     }
 
-    package static func observe(
-        _ registry: Self,
-        _ source: borrowing Lint.Source.Parsed,
-        severity: Diagnostic.Severity
-    ) -> Lint.Rule.Observation {
-        var findings: [Diagnostic.Record] = []
-        if source.path.underlying == "Package.swift" {
-            findings += Self.registry(registry, source, severity: severity)
-        }
-        guard !Lint.Scope.Target.named(source.path, suffix: Self.schema), !Lint.Scope.Target.isTest(source.path) else {
-            return Lint.Rule.Observation(
-                findings: findings,
-                coverage: .measured,
-                applicability: findings.isEmpty ? .inapplicable : .applicable
-            )
-        }
-        findings += Self.sites(registry, source, severity: severity)
-        return Lint.Rule.Observation(findings: findings, coverage: .measured)
-    }
-
-    static func sites(
-        _ registry: Self,
-        _ source: borrowing Lint.Source.Parsed,
-        severity: Diagnostic.Severity
-    ) -> [Diagnostic.Record] {
+    func unlisted(in source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site] {
         let file = source.path.underlying
-        let listed = registry.exceptions.entries(in: file)
+        let listed = exceptions.entries(in: file)
         var order: [Swift::String] = []
         var groups: [Swift::String: [Syntax]] = [:]
         for site in Visitor.sites(in: source.tree) {
@@ -67,117 +30,94 @@ extension Lint.SQL.Registry {
             if groups[declaration] == nil { order.append(declaration) }
             groups[declaration, default: []].append(site)
         }
-        var findings: [Diagnostic.Record] = []
+        var sites: [Lint.Rule.Site] = []
         let entries = Swift::Dictionary(listed.map { ($0.declaration, $0) }, uniquingKeysWith: { first, _ in first })
         for declaration in order {
             let group = groups[declaration] ?? []
             guard let entry = entries[declaration] else {
-                for site in group {
-                    findings.append(
-                        Lint.Scope.record(
-                            at: site,
-                            in: source,
-                            severity: severity,
-                            identifier: Self.identifier,
-                            message: "[sql registry]: `#sql` in `\(declaration)` of `\(file)` is not listed in "
-                                + "`Lint.SQL.Exceptions`. \(Self.scope) Fix: express it with swift-sql, move it "
-                                + "into the `… Schema` target, or list it as `.init(file: \"\(file)\", "
-                                + "declaration: \"\(declaration)\", reason: \"…\")`."
-                        )
+                sites += group.map { site in
+                    Lint.Rule.Site(
+                        site,
+                        found: "`#sql` in `\(declaration)` of `\(file)` is not listed.",
+                        fix: "express it with the query builders, move it into the `… Schema` target, or list it as "
+                            + "`.init(file: \"\(file)\", declaration: \"\(declaration)\", reason: \"…\")`."
                     )
                 }
                 continue
             }
             if entry.sites != Swift::UInt(group.count), let first = group.first {
-                findings.append(
-                    Lint.Scope.record(
-                        at: first,
-                        in: source,
-                        severity: severity,
-                        identifier: Self.identifier,
-                        message: "[sql registry]: \(entry.label) is listed with \(entry.sites) `#sql` "
-                            + "site(s) but has \(group.count). \(Self.scope) Fix: set `sites: \(group.count)` "
-                            + "after checking each site's reason, or remove the extra sites."
+                sites.append(
+                    Lint.Rule.Site(
+                        first,
+                        found: "\(entry.label) is listed with \(entry.sites) `#sql` site(s) but has \(group.count).",
+                        fix: "set `sites: \(group.count)` after checking each site's reason, or remove the extra sites."
                     )
                 )
             }
         }
         for entry in listed where groups[entry.declaration] == nil {
-            findings.append(
-                Lint.Scope.record(
-                    at: source.tree,
-                    in: source,
-                    severity: severity,
-                    identifier: Self.identifier,
-                    message: "[sql registry]: stale entry: \(entry.label) is listed in `Lint.SQL.Exceptions` "
-                        + "but that declaration has no `#sql` site in this file. \(Self.scope) Fix: remove the "
-                        + "entry, or correct its declaration to the identity this rule reports."
+            sites.append(
+                Lint.Rule.Site(
+                    source.tree,
+                    found: "stale entry: \(entry.label) is listed, but that declaration has no `#sql` in this file.",
+                    fix: "remove the entry, or correct its declaration to the identity this rule reports."
                 )
             )
         }
-        return findings
+        return sites
     }
 
-    static func registry(
-        _ registry: Self,
-        _ source: borrowing Lint.Source.Parsed,
-        severity: Diagnostic.Severity
-    ) -> [Diagnostic.Record] {
+    func registry(in source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site] {
         let root = Lint.Rule.Scope.File.root(of: source)
-        var findings: [Diagnostic.Record] = []
+        var sites: [Lint.Rule.Site] = []
         var seen: Swift::Set<Swift::String> = []
-        for entry in registry.exceptions.entries {
+        for entry in exceptions.entries {
             for problem in Self.problems(of: entry, root: root, seen: &seen) {
-                findings.append(
-                    Lint.Scope.record(
-                        at: source.tree,
-                        in: source,
-                        severity: severity,
-                        identifier: Self.identifier,
-                        message: "[sql registry]: \(entry.label): \(problem) \(Self.scope)"
-                    )
-                )
+                sites.append(Lint.Rule.Site(source.tree, found: "\(entry.label): \(problem.found)", fix: problem.fix))
             }
         }
-        return findings
+        return sites
     }
 
     package static func problems(
         of entry: Lint.SQL.Exception,
         root: Swift::String?,
         seen: inout Swift::Set<Swift::String>
-    ) -> [Swift::String] {
-        var problems: [Swift::String] = []
+    ) -> [(found: Swift::String, fix: Swift::String)] {
+        var problems: [(found: Swift::String, fix: Swift::String)] = []
         let key = entry.file + "\u{0}" + entry.declaration
         if !seen.insert(key).inserted {
-            problems.append("listed more than once. Fix: keep one entry and set `sites:`.")
+            problems.append(("listed more than once.", "keep one entry and set `sites:`."))
         }
         let reason = Self.trimmed(entry.reason)
         if reason.isEmpty {
-            problems.append("the reason is empty. Fix: say in one line why swift-sql cannot express it.")
+            problems.append(("the reason is empty.", "say in one line why the query builders cannot express it."))
         }
         if entry.reason.contains(where: { $0.isNewline }) {
-            problems.append("the reason spans more than one line. Fix: state it in one line.")
+            problems.append(("the reason spans more than one line.", "state it in one line."))
         }
         if Self.missing(reason), !Self.linked(reason) {
             problems.append(
-                "the reason names a missing API but carries no `rule-codes/sql#<n>` "
-                    + "reference. Fix: file or find the swift-sql issue and cite it in the reason."
+                (
+                    "the reason names a missing API but carries no `rule-codes/sql#<n>` reference.",
+                    "file or find the issue in rule-codes/sql and cite it in the reason."
+                )
             )
         }
         if entry.sites < 1 {
-            problems.append("`sites` is \(entry.sites). Fix: list the number of `#sql` sites (at least 1).")
+            problems.append(("`sites` is \(entry.sites).", "list the number of `#sql` sites (at least 1)."))
         }
-        if Lint.Scope.Target.named(Lint.Source.Path(entry.file), suffix: schema) {
+        if Lint.Scope.Target.named(Lint.Source.Path(entry.file), suffix: " Schema") {
             problems.append(
-                "stale entry: the file is in a `… Schema` target, where `#sql` needs no listing. "
-                    + "Fix: remove the entry."
+                ("stale entry: the file is in a `… Schema` target, where `#sql` needs no listing.", "remove the entry.")
             )
         }
         if let root, !Lint.Rule.Scope.File.isFile(root + "/" + entry.file) {
             problems.append(
-                "stale entry: the file does not exist. Fix: remove the entry or correct its path "
-                    + "(relative to the package root)."
+                (
+                    "stale entry: the file does not exist.",
+                    "remove the entry or correct its path (relative to the package root)."
+                )
             )
         }
         return problems
