@@ -58,6 +58,19 @@ extension `Lint.Rule Tests`.`macro expansion short name Tests`.`Edge Case` {
     }
 
     @Test
+    func `adjacent interpolations are not a type name`() {
+        let source = #"""
+            struct ValueMacro: ExtensionMacro {
+                static func expansion() -> [ExtensionDeclSyntax] {
+                    ["extension \(type.trimmed)\(raw: conformance) {}"]
+                }
+            }
+            """#
+        let findings = `Lint.Rule Tests`.`macro expansion short name Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
     func `a short name repeated in one literal is one finding`() {
         let source = """
             struct ValueMacro: ExtensionMacro {

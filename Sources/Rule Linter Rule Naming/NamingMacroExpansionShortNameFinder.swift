@@ -39,7 +39,7 @@ private func namingMacroExpansionShortNameGeneratedSource(
             )
 
         case .expressionSegment:
-            source += "__macro_interpolation__"
+            if !source.hasSuffix("__macro_interpolation__") { source += "__macro_interpolation__" }
         }
     }
     return source
