@@ -10,18 +10,16 @@ extension Rule.Counted {
 }
 
 extension Rule.Counted.State {
-    package init(counted: Swift.Int, over: Swift.Int, hand: Swift.Int, failed: Swift.Int, absent: Swift.Int) {
+    package init(counted: Swift.Int, over: Swift.Int, failed: Swift.Int) {
         self =
-            if over > 0 || hand > 0 {
+            if over > 0 {
                 .red
             } else if failed > 0 {
                 .notrun
             } else if counted > 0 {
                 .green
-            } else if absent > 0 {
-                .empty
             } else {
-                .red
+                .empty
             }
     }
 }

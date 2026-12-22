@@ -28,23 +28,22 @@ extension Rule.Sweep.Checks {
         let counted = Swift.Int(package["counted"]) ?? 0
         let over = Swift.Int(package["over"]) ?? 0
         let absent = Swift.Int(package["absent"]) ?? 0
-        let state = said == "red" && over == 0 && causes.hand.isEmpty && causes.failed > 0 ? "notrun" : said
         let summary =
             "\(counted) calls counted, \(over) over, \(causes.hand.count) to count by hand, \(causes.failed) the tool failed on"
             + (absent > 0 ? ", \(absent) not on the platform of the count" : "")
         var detail: Swift.String
-        switch (state, absent) {
+        switch (said, absent) {
+        case ("empty", _) where !causes.hand.isEmpty: detail = "no public call the tool can count; " + summary
         case ("empty", 0): detail = "no public call"
         case ("empty", _): detail = "no public call on the platform of the count, \(absent) on others"
         case ("notbuilt", _): detail = first(error)
         case ("notrun", _) where causes.failed > 0: detail = "the tool failed on \(causes.failed) declarations (\(causes.text)); " + summary
         case ("notrun", _): detail = first(error).isEmpty ? summary : first(error)
-        case ("red", _) where over == 0 && !causes.hand.isEmpty: detail = summary + "; to count by hand: " + causes.hand.joined(separator: ", ")
         default: detail = summary
         }
-        if state == "red", over > 0, !first(error).isEmpty { detail += "; \(first(error))" }
+        if (said == "red" && over > 0) || (said == "notrun" && causes.failed > 0), !first(error).isEmpty { detail += "; \(first(error))" }
         let counts: [(Swift.String, JSON)] = [("over", .number(over)), ("to count", .number(causes.hand.count)), ("failed", .number(causes.failed))]
-        return line(name: name, sha: sha, state: state, detail: detail, lines: lines, counts: counts)
+        return line(name: name, sha: sha, state: said, detail: detail, lines: lines, counts: counts)
     }
 
     package static func offplatform(name: Swift.String, sha: Swift.String, platforms: [Swift.String], os: Swift.String) -> JSON? {
