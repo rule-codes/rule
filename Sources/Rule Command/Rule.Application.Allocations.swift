@@ -93,11 +93,10 @@ extension Rule.Application.Allocations {
                 hand-written call printed no count, tool failed when the compiler refused the tool's call, its run \
                 stopped or it printed no count; count by hand when its call timed out, as one that blocks until another thread stops it does), and last the package's state with its totals; each line names the \
                 counted commit, and with --path whether the checkout has uncommitted changes. The totals: calls over, \
-                declarations to count by hand and declarations the tool failed on. The state is red when a call is \
-                over or a declaration is left to count by hand, notrun when the tool failed on declarations or its \
-                scratch package does not build, empty when the package has no public call, or none on the \
-                platform of the count, green when every public call that exists on this platform was counted and \
-                every count held, and red otherwise. A declaration under `#if os(...)`, `#if canImport(...)` or a custom compilation condition, or under a trait's \
+                declarations to count by hand and declarations the tool failed on. The state judges only \
+                the calls that were counted: red when a call is over, else notrun when the tool failed on declarations, its \
+                scratch package does not build or a hand-written call stopped the run, else green when a call was \
+                counted, and empty when none was. A declaration to count by hand is listed and changes no state. A declaration under `#if os(...)`, `#if canImport(...)` or a custom compilation condition, or under a trait's \
                 condition, which reads every trait as enabled, exists here when the compiler that builds the \
                 scratch package says its condition holds; the package's line counts the \
                 ones that do not as `absent`. The exit status is 0 when green or empty, 1 when red or \

@@ -265,9 +265,9 @@ extension `Rule.Sweep Tests` {
             {"target":"Kit","call":"Kit.c()","count":1,"expected":1,"verdict":"held","written":"generated"}
             {"target":"Kit","declaration":"Kit.d()","reason":"its call printed no count"}
             {"target":"Kit","declaration":"Kit.e()","reason":"its call printed no count"}
-            {"package":"kit","state":"red","counted":3,"over":0,"not counted":2}
+            {"package":"kit","state":"notrun","counted":3,"over":0,"not counted":2}
             """
-        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 1, output: output, error: "")
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 2, output: output, error: "")
         #expect(Swift.String(checked["state"]) == "notrun")
         #expect(Swift.String(checked["detail"]).hasPrefix("the tool failed on 2 declarations (its call printed no count 2)"))
         #expect(Swift.Int(checked["over"]) == 0)
@@ -288,17 +288,30 @@ extension `Rule.Sweep Tests` {
         #expect(Swift.Int(checked["failed"]) == 1)
     }
 
-    @Test func `a count with no call over and a declaration to count by hand is red and names it`() {
+    @Test func `a count with no call over and a declaration to count by hand is green and keeps its line`() {
         let output = """
             {"target":"Kit","call":"Kit.a()","count":0,"expected":0,"verdict":"held","written":"generated"}
             {"target":"Kit","declaration":"Kit.run(_:)","reason":"no value for a parameter of type Kit.Handle","cause":"count by hand"}
-            {"package":"kit","state":"red","counted":1,"over":0,"not counted":1,"to count":1,"failed":0}
+            {"package":"kit","state":"green","counted":1,"over":0,"not counted":1,"to count":1,"failed":0}
             """
-        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 1, output: output, error: "")
-        #expect(Swift.String(checked["state"]) != "green")
-        #expect(Swift.String(checked["state"]) != "notrun")
-        #expect(Swift.String(checked["detail"]).hasSuffix("; to count by hand: Kit.run(_:)"))
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 0, output: output, error: "")
+        #expect(Swift.String(checked["state"]) == "green")
+        #expect(Swift.String(checked["detail"]) == "1 calls counted, 0 over, 1 to count by hand, 0 the tool failed on")
         #expect(Swift.Int(checked["to count"]) == 1)
+        #expect(checked["lines"].array?.count == 2)
+    }
+
+    @Test func `a count of only declarations to count by hand is empty and says so`() {
+        let output = """
+            {"target":"Kit","declaration":"Kit.run(_:)","reason":"no value for a parameter of type Kit.Handle","cause":"count by hand"}
+            {"package":"kit","state":"empty","counted":0,"over":0,"not counted":1,"to count":1,"failed":0}
+            """
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 0, output: output, error: "")
+        #expect(Swift.String(checked["state"]) == "empty")
+        #expect(
+            Swift.String(checked["detail"])
+                == "no public call the tool can count; 0 calls counted, 0 over, 1 to count by hand, 0 the tool failed on"
+        )
     }
 
     @Test func `a scratch package that does not build is notrun with the compiler's message`() {

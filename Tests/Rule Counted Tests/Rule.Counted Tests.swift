@@ -1185,11 +1185,10 @@ struct `Rule.Counted.State Tests` {
         #expect(Rule.Counted.Refusal.Cause(reason: "no value for a parameter of type Kit.Handle") == .hand)
     }
 
-    @Test func `calls over are red, then declarations to count by hand, and the tool's failures alone are notrun`() {
-        #expect(Rule.Counted.State(counted: 3, over: 0, hand: 0, failed: 2, absent: 0) == .notrun)
-        #expect(Rule.Counted.State(counted: 3, over: 1, hand: 0, failed: 2, absent: 0) == .red)
-        #expect(Rule.Counted.State(counted: 3, over: 0, hand: 1, failed: 2, absent: 0) == .red)
-        #expect(Rule.Counted.State(counted: 3, over: 0, hand: 0, failed: 0, absent: 0) == .green)
-        #expect(Rule.Counted.State(counted: 0, over: 0, hand: 0, failed: 0, absent: 4) == .empty)
+    @Test func `a call over is red, then a tool's failure is notrun, and a count with neither is green, or empty without a call`() {
+        #expect(Rule.Counted.State(counted: 3, over: 0, failed: 2) == .notrun)
+        #expect(Rule.Counted.State(counted: 3, over: 1, failed: 2) == .red)
+        #expect(Rule.Counted.State(counted: 3, over: 0, failed: 0) == .green)
+        #expect(Rule.Counted.State(counted: 0, over: 0, failed: 0) == .empty)
     }
 }

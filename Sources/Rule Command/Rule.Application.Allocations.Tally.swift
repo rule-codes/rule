@@ -17,9 +17,9 @@ extension Rule.Application.Allocations.Tally {
     func verdict(_ settled: Rule.Application.Allocations.Settled) -> Swift.String {
         switch settled {
         case .failed: "notrun"
-        case .stopped: "red"
+        case .stopped: over > 0 ? "red" : "notrun"
         case .notbuilt: "notbuilt"
-        case .ran: "\(Rule::Rule.Counted.State(counted: counted, over: over, hand: hand, failed: toolFailed, absent: absent))"
+        case .ran: "\(Rule::Rule.Counted.State(counted: counted, over: over, failed: toolFailed))"
         }
     }
 
@@ -34,7 +34,7 @@ extension Rule.Application.Allocations.Tally {
             line = "notrun: the scratch package does not build or run; the compiler's messages are above"
 
         case .stopped(let reason):
-            line = "red: \(reason)"
+            line = "\(verdict(settled)): \(reason)"
 
         case .notbuilt(let broken, _):
             line = "notbuilt: \(package) depends on \(broken.joined(separator: ", ")), which does not compile"
@@ -42,10 +42,10 @@ extension Rule.Application.Allocations.Tally {
         case .ran:
             switch verdict(settled) {
             case "green":
-                line = "green: \(counted) calls counted in a release build, every count held; \(absent) public declarations are not on this platform"
+                line = "green: \(counted) calls counted in a release build, every count held; \(hand) public declarations are to count by hand, \(absent) are not on this platform"
 
             case "empty":
-                line = "empty: \(package) has no public call on this platform; \(absent) public declarations are on others"
+                line = "empty: no public call of \(package) was counted; \(hand) public declarations are to count by hand, \(absent) are not on this platform"
 
             case "notrun":
                 let reasons = failed.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")

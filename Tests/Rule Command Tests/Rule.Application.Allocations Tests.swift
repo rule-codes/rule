@@ -56,6 +56,19 @@ struct `Rule.Application.Allocations Tests` {
     }
 
     @Test
+    func `a count is red only with a call over, and declarations to count by hand change no state`() {
+        var tally = Rule.Application.Allocations.Tally()
+        tally.hand = 2
+        #expect(tally.verdict(.ran) == "empty")
+        tally.counted = 3
+        #expect(tally.verdict(.ran) == "green")
+        #expect(tally.verdict(.stopped("the hand-written counted call \"a\" stopped the run")) == "notrun")
+        tally.over = 1
+        #expect(tally.verdict(.ran) == "red")
+        #expect(tally.verdict(.stopped("the hand-written counted call \"a\" stopped the run")) == "red")
+    }
+
+    @Test
     func `the summary line of a count holds the counted commit`() {
         var tally = Rule.Application.Allocations.Tally()
         tally.counted = 3
