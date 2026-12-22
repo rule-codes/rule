@@ -27,7 +27,8 @@ extension Rule.Application.Sweep.Loosened {
                 commit}}). A repository moved when last.json holds a head for it and that head differs; a \
                 repository with no earlier head is not read. Each moved repository is fetched into --fleet, and its \
                 commits after the earlier head up to its head are read as `rule codes sweep expectations` reads \
-                them. Each finding is written as one line of JSON, with name and owner first, to \
+                them; an expectation that another moved repository gained has moved, and is no finding. Each \
+                finding is written as one line of JSON, with name and owner first, to \
                 <work>/expectations-<name>.jsonl. The exit status is 0 when the lines are written, also when some \
                 repositories could not be read (they are counted), and 2 when the work directory could not be read.
                 """
@@ -62,17 +63,20 @@ extension Rule.Application.Sweep.Loosened {
             let moves = Self.moves(heads: heads, last: try Rule.Application.Sweep.read("\(work)/last.json"))
             print("\(moves.count) repositories moved since the last sweep")
             var failed = 0
+            var readings: [(move: Move, reading: Rule::Rule.Sweep.Expectations.Reading)] = []
             for move in moves {
                 do throws(Rule::Rule.Error) {
                     try await Rule.Application.Sweep.fetch(move.name, at: .init(sha: move.sha, owner: move.owner), into: fleet)
-                    let findings = try Rule.Application.Sweep.Expectations.findings(in: "\(fleet)/\(move.name)", after: move.was, through: move.sha)
-                    let lines = findings.map { Self.line($0.json, of: move).serialize() + "\n" }.joined()
-                    try Rule.Application.Compose.write(lines, at: "\(work)/expectations-\(move.name).jsonl")
-                    if !findings.isEmpty { print("\(move.name): \(findings.count) loosened") }
+                    readings.append((move, try Rule.Application.Sweep.Expectations.reading(in: "\(fleet)/\(move.name)", after: move.was, through: move.sha)))
                 } catch {
                     failed += 1
                     Console.Output.error("\(move.name): \(error)\n")
                 }
+            }
+            for (move, findings) in zip(readings.map(\.move), Rule::Rule.Sweep.Expectations.Reading.findings(of: readings.map(\.reading))) {
+                let lines = findings.map { Self.line($0.json, of: move).serialize() + "\n" }.joined()
+                try Rule.Application.Compose.write(lines, at: "\(work)/expectations-\(move.name).jsonl")
+                if !findings.isEmpty { print("\(move.name): \(findings.count) loosened") }
             }
             print("\(failed) repositories could not be read")
         } catch {

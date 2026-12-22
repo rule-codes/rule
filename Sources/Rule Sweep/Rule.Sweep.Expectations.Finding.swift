@@ -1,3 +1,4 @@
+import Git
 package import JSON
 package import Rule
 
@@ -22,6 +23,18 @@ extension Rule.Sweep.Expectations {
 }
 
 extension Rule.Sweep.Expectations.Finding {
+    init(_ loss: Rule.Sweep.Expectations.Loss, of commit: Git.Commit) {
+        let message = commit.message.lowercased()
+        self.init(
+            commit: commit.id.description,
+            file: loss.file,
+            line: loss.line,
+            kind: loss.kind,
+            test: loss.test,
+            named: Rule.Sweep.Expectations.Name.candidates(file: loss.file, test: loss.test).contains { message.contains($0.lowercased()) }
+        )
+    }
+
     package var json: JSON {
         .object([
             ("commit", .string(commit)), ("file", .string(file)), ("line", .number(line)),
