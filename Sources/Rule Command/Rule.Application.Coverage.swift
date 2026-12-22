@@ -38,7 +38,9 @@ extension Rule.Application.Coverage {
                 reason and in neither the verdict nor the totals: a function, property or closure that returns Never, \
                 a function or closure with a Never parameter, what is written inside either, and the message of \
                 precondition, preconditionFailure, fatalError, assert and assertionFailure. Their condition, and \
-                every other autoclosure, is judged. A public declaration under `#if os(...)` or `#if canImport(...)` whose \
+                every other autoclosure, is judged. On Linux the tests are linked with a handler that writes the \
+                counters of a process that a trap ends, so what an exit test ran has run, the lines before the trap \
+                included; elsewhere those counters are lost. A public declaration under `#if os(...)` or `#if canImport(...)` whose \
                 condition does not hold where it runs does not exist there: it is printed as an exception, absent \
                 on this platform, and asked of the compiler with `swiftc -typecheck`. The state is green when every \
                 function with a record ran, red when one never ran, when a library target that declares functions \
@@ -109,22 +111,7 @@ extension Rule.Application.Coverage {
             let gone = Swift.Set(absent[target] ?? [])
             declared[target] = found.count { $0.kind != .enumCase && !$0.stored && !gone.contains($0.spelled) }
         }
-        let nested = File.System.Stat.exists(at: try Rule.Application.Compose.path("Tests/Package.swift"))
-        var exports: [JSON] = []
-        var failed = 0
-        var output = ""
-        for suite in Self.suites(manifest: text, nested: nested, build: build.hasPrefix("/") ? build : "\(root)/\(build)") {
-            let flags = suite.arguments + ["--enable-all-traits"]
-            let located = try await Rule.Application.Sweep.Lint.run(["swift", "test", "--show-codecov-path"] + flags)
-            let path = located.out.split(separator: "\n").last.map(Swift.String.init) ?? ""
-            if !path.isEmpty { Rule.Application.Sweep.remove(path) }
-            let test = try await Rule.Application.Sweep.Lint.run(["swift", "test", "--enable-code-coverage"] + flags)
-            if failed == 0 { failed = test.code }
-            if test.code != 0 { output += test.err + "\n" + test.out + "\n" }
-            if !path.isEmpty, File(try Rule.Application.Compose.path(path)).stat.isFile {
-                exports.append(try Self.parse(path))
-            }
-        }
+        let (exports, failed, output, _) = try await Self.exports(manifest: text, root: root, build: build)
         var functions: [Rule::Rule.Coverage.Function]?
         var lines: [Swift.String: (count: Swift.Int, covered: Swift.Int)] = [:]
         if !exports.isEmpty {
@@ -258,6 +245,49 @@ extension Rule.Application.Coverage {
             suites.append(("Tests", ["--package-path", "Tests", "--scratch-path", "\(build)/tests"]))
         }
         return suites
+    }
+
+    static func exports(
+        manifest: Swift.String,
+        root: Swift.String,
+        build: Swift.String
+    ) async throws(Rule::Rule.Error) -> (exports: [JSON], failed: Swift.Int, output: Swift.String, processor: Swift.Duration) {
+        let nested = File.System.Stat.exists(at: try Rule.Application.Compose.path("\(root)/Tests/Package.swift"))
+        let scratch = build.hasPrefix("/") ? build : "\(root)/\(build)"
+        let handler = try await Self.handler(in: scratch)
+        var exports: [JSON] = []
+        var failed = 0
+        var output = ""
+        var processor = Swift.Duration.zero
+        for suite in Self.suites(manifest: manifest, nested: nested, build: scratch) {
+            let test = ["env", "-C", root, "swift", "test"] + suite.arguments + ["--enable-all-traits"]
+            let located = try await Rule.Application.Sweep.Lint.run(test + ["--show-codecov-path"])
+            let path = located.out.split(separator: "\n").last.map(Swift.String.init) ?? ""
+            if !path.isEmpty { Rule.Application.Sweep.remove(path) }
+            let ended = try await Rule.Application.Break.Timed.run(
+                test + ["--enable-code-coverage"] + handler,
+                times: "\(scratch)/coverage/times"
+            )
+            processor += ended.processor
+            if failed == 0 { failed = ended.code }
+            if ended.code != 0 { output += ended.output + "\n" }
+            if !path.isEmpty, File(try Rule.Application.Compose.path(path)).stat.isFile {
+                exports.append(try Self.parse(path))
+            }
+        }
+        return (exports, failed, output, processor)
+    }
+
+    static func handler(in build: Swift.String) async throws(Rule::Rule.Error) -> [Swift.String] {
+        try Rule.Application.Compose.make("\(build)/coverage")
+        #if os(Linux)
+            let (source, object) = ("\(build)/coverage/trap.c", "\(build)/coverage/trap.o")
+            try Rule.Application.Compose.write(Rule::Rule.Coverage.Trap.source, at: source)
+            let compiled = try await Rule.Application.Sweep.Lint.run(["clang", "-c", "-fPIC", source, "-o", object])
+            if compiled.code == 0 { return ["-Xlinker", object] }
+            Console.Output.error("no handler for traps, so what only an exit test runs reads as never executed: \(compiled.err.prefix(400))\n")
+        #endif
+        return []
     }
 
     static func absent(

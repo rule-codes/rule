@@ -72,6 +72,8 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "shaped returning",
     "query in loop",
     "fetched keys",
+    "static condition",
+    "offset page",
     "database closure type",
     "user defaults",
     "feature with animation",

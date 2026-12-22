@@ -1,0 +1,264 @@
+import Async_Fanout
+import Console
+import File_System
+import JSON
+import Rule
+import Rule_Break
+import Rule_Counted
+import Rule_Coverage
+import Rule_Limits
+
+extension Rule.Application.Break {
+    struct Trial {
+        let root: Swift.String
+        let build: Swift.String
+        let bodies: Swift.Bool
+        let manifest: Swift.String
+        let sources: [Swift.String: Swift.String]
+        let libraries: [Rule::Rule.Coverage.Export.Library]
+    }
+}
+
+extension Rule.Application.Break.Trial {
+    typealias Regions = (all: [Rule::Rule.Coverage.Region], unrun: [Rule::Rule.Coverage.Region], processor: Swift.Duration)
+    typealias Runner = (path: Swift.String, place: Swift.String)
+
+    init(root: Swift.String, build: Swift.String, bodies: Swift.Bool) throws(Rule::Rule.Error) {
+        let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(root)/Package.swift"))
+        let targets = Rule::Rule.Counted.Manifest(text).libraries
+        var sources: [Swift.String: Swift.String] = [:]
+        for target in targets {
+            for file in try Rule.Application.Allocations.swiftFiles(under: "\(root)/\(target.path)") {
+                let relative = Swift.String(file.dropFirst(root.count + 1))
+                guard !Rule::Rule.Coverage.Function.generated(relative) else { continue }
+                sources[relative] = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
+            }
+        }
+        self.init(
+            root: root,
+            build: build,
+            bodies: bodies,
+            manifest: text,
+            sources: sources,
+            libraries: targets.map { (target: $0.target, directory: "\(root)/\($0.path)") }
+        )
+    }
+
+    func regions() async throws(Rule::Rule.Error) -> Regions {
+        let (exports, failed, output, processor) = try await Rule.Application.Coverage.exports(manifest: manifest, root: root, build: build)
+        guard failed == 0 else { throw .unmeasured("the tests fail before anything is broken:\n\(Self.tail(output))") }
+        guard !exports.isEmpty else { throw .unmeasured("the tests gave no coverage record") }
+        let export = Rule::Rule.Coverage.Export(exports)
+        let mangled = export.functions(root: root, libraries: libraries).map(\.mangled)
+        let excepted = Rule::Rule.Coverage.Demangling.exceptions(try await Rule.Application.Coverage.demangled(mangled, ["--expand"]))
+        let all = export.regions(root: root, libraries: libraries, excepting: Swift.Set(excepted.keys))
+        let unrecordable = sources.mapValues { Rule::Rule.Coverage.Unrecordable(source: $0) }
+        let judged = all.filter { region in
+            unrecordable[region.file].map { $0.exception(line: region.start.line, column: region.start.column) == nil } ?? false
+        }
+        return (judged, judged.filter { $0.count == 0 }, processor)
+    }
+
+    func tried(_ regions: [Rule::Rule.Coverage.Region]) async throws(Rule::Rule.Error) -> Rule.Application.Break.Outcome {
+        let copy = "\(build)/break/\(root.split(separator: "/").last ?? "package")"
+        let read = sources.sorted { $0.key < $1.key }.map { (file: $0.key, source: Rule::Rule.Break.Source($0.value, file: $0.key)) }
+        let found = read.flatMap(\.source.breaks).filter { ($0.kind == .body) == bodies }
+        var left = Swift.Dictionary(uniqueKeysWithValues: Rule::Rule.Break.chosen(found, in: regions).enumerated().map { ($0.offset, $0.element) })
+        var outcome = Rule.Application.Break.Outcome()
+        try await prepare(copy)
+        while true {
+            let byFile = Dictionary(grouping: left, by: \.value.file)
+            for (file, source) in read {
+                let own = Swift.Dictionary(uniqueKeysWithValues: (byFile[file] ?? []).map { ($0.key, $0.value) })
+                try Rule.Application.Compose.write(source.written(own), at: "\(copy)/\(file)")
+            }
+            let built = try await compile(copy)
+            outcome.builds += 1
+            outcome.building += built.processor
+            if built.code == 0 { break }
+            let refused = Rule::Rule.Break.refused(built.output, root: copy, breaks: left)
+            guard !refused.isEmpty else { throw .unmeasured("the broken copy does not build, and no break is the cause:\n\(Self.tail(built.output))") }
+            outcome.refused += refused.sorted().compactMap { left.removeValue(forKey: $0) }
+        }
+        return try await judged(left, in: copy, runners: try runners(in: copy), outcome)
+    }
+
+    private func prepare(_ copy: Swift.String) async throws(Rule::Rule.Error) {
+        try Rule.Application.Compose.make(copy)
+        let script = """
+            find "$2" -mindepth 1 -maxdepth 1 ! -name .build -exec rm -rf {} + &&
+            tar -C "$1" --exclude=.build --exclude=.git -cf - . | tar -C "$2" -xf -
+            """
+        let copied = try await Rule.Application.Sweep.Lint.run(["bash", "-o", "pipefail", "-c", script, "bash", root, copy])
+        guard copied.code == 0 else { throw .filesystem("cannot copy the package to \(copy): \(copied.err)") }
+        try Rule.Application.Compose.write(Rule::Rule.Break.Switch.manifest(manifest), at: "\(copy)/Package.swift")
+        for library in libraries {
+            let directory = library.directory.dropFirst(root.count)
+            try Rule.Application.Compose.write(Rule::Rule.Break.Switch.source, at: "\(copy)\(directory)/\(Rule::Rule.Break.Switch.file)")
+        }
+    }
+
+    private var directories: [Swift.String] {
+        get throws(Rule::Rule.Error) {
+            let nested = File.System.Stat.exists(at: try Rule.Application.Compose.path("\(root)/Tests/Package.swift"))
+            return Rule.Application.Coverage.suites(manifest: manifest, nested: nested, build: "").map(\.package)
+        }
+    }
+
+    private func compile(_ copy: Swift.String) async throws(Rule::Rule.Error) -> (code: Swift.Int, output: Swift.String, processor: Swift.Duration) {
+        var processor = Swift.Duration.zero
+        for directory in try directories {
+            let command = ["swift"] + Rule.Application.Test.Limits.build + ["--package-path", "\(copy)/\(directory)"]
+            let built = try await Rule.Application.Break.Timed.run(command, times: "\(copy)/times")
+            processor += built.processor
+            guard built.code == 0 else { return (built.code, built.output, processor) }
+        }
+        return (0, "", processor)
+    }
+
+    private func runners(in copy: Swift.String) throws(Rule::Rule.Error) -> [Runner] {
+        var runners: [Runner] = []
+        for directory in try directories {
+            let limits = Rule.Application.Test.Limits(root: copy, json: false, runaway: 0)
+            runners += try limits.runners(in: directory).map { ($0.path, "\(copy)/\(directory)") }
+        }
+        guard !runners.isEmpty else { throw .unmeasured("the build wrote no test runner; breaks are tried on Linux") }
+        return runners
+    }
+
+    private func judged(
+        _ breaks: [Swift.Int: Rule::Rule.Break],
+        in copy: Swift.String,
+        runners: [Runner],
+        _ built: Rule.Application.Break.Outcome
+    ) async throws(Rule::Rule.Error) -> Rule.Application.Break.Outcome {
+        var outcome = built
+        let start = Swift.ContinuousClock.now
+        let whole = try await Self.run(nil, runners, seconds: Rule::Rule.Limits.runaway, clock: 600, times: "\(copy)/times")
+        guard whole.verdict == .unnoticed else { throw .unmeasured("the tests fail in the copy with every break switched off") }
+        outcome.running += whole.processor
+        let seconds = 2 + 5 * Swift.Int(whole.processor.components.seconds + 1)
+        let clock = 20 + 20 * Swift.Int((Swift.ContinuousClock.now - start).components.seconds + 1)
+        let ordered = breaks.sorted { $0.key < $1.key }
+        let runs: [Swift.Result<Run, Rule::Rule.Error>] = await Async.Fanout(jobs: 4).map(ordered) { entry in
+            do throws(Rule::Rule.Error) {
+                return .success(try await Self.run(entry.key, runners, seconds: seconds, clock: clock, times: "\(copy)/times-\(entry.key)"))
+            } catch {
+                return .failure(error)
+            }
+        }
+        for (entry, result) in zip(ordered, runs) {
+            let run: Run
+            switch result {
+            case .success(let value): run = value
+            case .failure(let error): throw error
+            }
+            outcome.running += run.processor
+            switch run.verdict {
+            case .unnoticed: outcome.unnoticed.append(entry.value)
+            case .noticed: outcome.noticed += 1
+            case .stopped: outcome.stopped += 1
+            }
+        }
+        return outcome
+    }
+
+    typealias Run = (verdict: Rule.Application.Break.Verdict, processor: Swift.Duration)
+
+    private static func run(
+        _ number: Swift.Int?,
+        _ runners: [Runner],
+        seconds: Swift.Int,
+        clock: Swift.Int,
+        times: Swift.String
+    ) async throws(Rule::Rule.Error) -> Run {
+        defer { Rule.Application.Sweep.remove(times) }
+        var processor = Swift.Duration.zero
+        for runner in runners {
+            let program =
+                ["env", "-C", runner.place, "\(Rule::Rule.Break.Switch.variable)=\(number.map { "\($0)" } ?? "")", "timeout", "-k", "1", "\(clock)"]
+                + [runner.path, "--testing-library", "swift-testing", "--no-parallel"]
+            let ended = try await Rule.Application.Break.Timed.run(
+                program,
+                script: Rule.Application.Test.Limits.script(shown: false),
+                limits: ["\(seconds)"],
+                times: times
+            )
+            processor += ended.processor
+            let verdict = Rule.Application.Break.Verdict(code: ended.code)
+            if verdict != .unnoticed { return (verdict, processor) }
+        }
+        return (.unnoticed, processor)
+    }
+
+    static func tail(_ output: Swift.String) -> Swift.String {
+        let lines = output.split(separator: "\n")
+        let errors = lines.filter { $0.contains("error:") }
+        return (errors.isEmpty ? lines.suffix(20) : errors.prefix(20)).joined(separator: "\n")
+    }
+}
+
+extension Rule.Application.Break.Trial {
+    func show(_ regions: Regions, json: Swift.Bool) {
+        let shown = Rule::Rule.Coverage.Region.outermost(regions.unrun)
+        for region in shown {
+            let text = sources[region.file].map(region.text) ?? ""
+            if json {
+                print(
+                    JSON.object([
+                        ("state", .string("unrun")), ("file", .string(region.file)), ("line", .number(region.start.line)),
+                        ("column", .number(region.start.column)), ("last line", .number(region.end.line)),
+                        ("last column", .number(region.end.column)), ("text", .string(text)),
+                    ]).serialize()
+                )
+            } else {
+                let place = "\(region.file):\(region.start.line):\(region.start.column)-\(region.end.line):\(region.end.column)"
+                print("unrun\t\(place)\t\(text.prefix(80))")
+            }
+        }
+        if json {
+            print(
+                JSON.object([
+                    ("stretches", .number(regions.all.count)), ("unrun", .number(regions.unrun.count)), ("outermost", .number(shown.count)),
+                    ("coverage processor", .number(regions.processor.milliseconds)),
+                ]).serialize()
+            )
+        } else {
+            print(
+                "\(regions.unrun.count) of \(regions.all.count) stretches never ran, \(shown.count) of them not inside another; the build and run with coverage used \(Rule::Rule.Limits.spelled(regions.processor)) of processor time"
+            )
+        }
+    }
+
+    func show(_ outcome: Rule.Application.Break.Outcome, json: Swift.Bool) {
+        for (state, breaks) in [("unnoticed", outcome.unnoticed), ("refused", json ? outcome.refused : [])] {
+            for found in breaks {
+                if json {
+                    print(
+                        JSON.object([
+                            ("state", .string(state)), ("kind", .string(found.kind.spelled)), ("file", .string(found.file)),
+                            ("line", .number(found.position.line)), ("change", .string(found.change)),
+                        ]).serialize()
+                    )
+                } else {
+                    print("\(state)\t\(found.file):\(found.position.line)\t\(found.change)")
+                }
+            }
+        }
+        let tried = outcome.unnoticed.count + outcome.noticed + outcome.stopped
+        if json {
+            print(
+                JSON.object([
+                    ("breaks", .number(tried + outcome.refused.count)), ("refused", .number(outcome.refused.count)), ("tried", .number(tried)),
+                    ("noticed", .number(outcome.noticed)), ("stopped", .number(outcome.stopped)), ("unnoticed", .number(outcome.unnoticed.count)),
+                    ("builds", .number(outcome.builds)), ("build processor", .number(outcome.building.milliseconds)),
+                    ("run processor", .number(outcome.running.milliseconds)),
+                ]).serialize()
+            )
+        } else {
+            print(
+                "\(tried + outcome.refused.count) breaks: \(outcome.refused.count) refused by the compiler, \(outcome.noticed) noticed, \(outcome.stopped) stopped by a limit, \(outcome.unnoticed.count) unnoticed; \(outcome.builds) builds used \(Rule::Rule.Limits.spelled(outcome.building)) of processor time, the runs \(Rule::Rule.Limits.spelled(outcome.running))"
+            )
+        }
+    }
+}

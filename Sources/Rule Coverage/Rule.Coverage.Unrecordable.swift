@@ -4,7 +4,7 @@ internal import SwiftSyntax
 
 extension Rule.Coverage {
     package struct Unrecordable: Sendable {
-        let spans: [(range: ClosedRange<Position>, exception: Exception)]
+        let spans: [(range: ClosedRange<Rule.Coverage.Position>, exception: Exception)]
 
         package init(source: Swift.String) {
             let tree = Parser.parse(source: source)
@@ -17,7 +17,7 @@ extension Rule.Coverage {
 
 extension Rule.Coverage.Unrecordable {
     package func exception(line: Swift.Int, column: Swift.Int) -> Rule.Coverage.Exception? {
-        spans.first { $0.range.contains(Position(line: line, column: column)) }?.exception
+        spans.first { $0.range.contains(Rule.Coverage.Position(line: line, column: column)) }?.exception
     }
 }
 
@@ -28,7 +28,7 @@ extension Rule.Coverage.Unrecordable {
         ]
 
         let converter: SourceLocationConverter
-        var spans: [(range: ClosedRange<Position>, exception: Rule.Coverage.Exception)] = []
+        var spans: [(range: ClosedRange<Rule.Coverage.Position>, exception: Rule.Coverage.Exception)] = []
 
         init(converter: SourceLocationConverter) {
             self.converter = converter
@@ -38,8 +38,8 @@ extension Rule.Coverage.Unrecordable {
         private func leaveOut(_ node: some SyntaxProtocol, _ exception: Rule.Coverage.Exception) {
             let start = converter.location(for: node.positionAfterSkippingLeadingTrivia)
             let end = converter.location(for: node.endPositionBeforeTrailingTrivia)
-            let range = Position(line: start.line, column: start.column)...Position(line: end.line, column: end.column)
-            spans.append((range, exception))
+            let (first, last) = (Rule.Coverage.Position(line: start.line, column: start.column), Rule.Coverage.Position(line: end.line, column: end.column))
+            spans.append((first...last, exception))
         }
 
         private func never(_ type: TypeSyntax?) -> Swift.Bool {

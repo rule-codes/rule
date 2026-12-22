@@ -177,6 +177,42 @@ extension `Rule.Coverage Tests` {
 }
 
 extension `Rule.Coverage Tests` {
+    static let stretches = """
+        {"data":[{"files":[],"functions":[
+          {"name":"$sOne","count":4,"filenames":["/p/Sources/Kit/Kit.swift"],
+           "regions":[[1,1,9,2,4,0,0,0],[2,1,6,2,0,0,0,0],[3,1,4,2,0,0,0,0],[7,1,7,9,0,0,0,3]]},
+          {"name":"$sOne","count":0,"filenames":["/p/Sources/Kit/Kit.swift"],"regions":[[1,1,9,2,0,0,0,0]]},
+          {"name":"$sTwo","count":0,"filenames":["/p/Tests/Kit Tests/T.swift"],"regions":[[1,1,2,2,0,0,0,0]]}
+        ]}],"type":"llvm.coverage.json.export","version":"2.0.1"}
+        """
+
+    @Test
+    func `the stretches of the libraries are read once each, with the highest count, and gaps are left out`() throws {
+        let regions = Rule.Coverage.Export(try JSON.parse(Self.stretches)).regions(root: "/p", libraries: Self.libraries)
+        #expect(regions.map(\.start.line) == [1, 2, 3])
+        #expect(regions.map(\.count) == [4, 0, 0])
+        #expect(Rule.Coverage.Region.outermost(regions.filter { $0.count == 0 }).map(\.start.line) == [2])
+    }
+
+    @Test
+    func `the innermost stretch says whether a place ran`() throws {
+        let regions = Rule.Coverage.Export(try JSON.parse(Self.stretches)).regions(root: "/p", libraries: Self.libraries)
+        #expect(Rule.Coverage.Region.ran(.init(line: 1, column: 5), in: regions))
+        #expect(!Rule.Coverage.Region.ran(.init(line: 5, column: 5), in: regions))
+        #expect(Rule.Coverage.Region.ran(.init(line: 8, column: 1), in: regions))
+        #expect(!Rule.Coverage.Region.ran(.init(line: 12, column: 1), in: regions))
+    }
+
+    @Test
+    func `the text of a stretch is on one line`() {
+        let source = "func run() {\n    guard ready else {\n        return nil\n    }\n}\n"
+        let region = Rule.Coverage.Region(file: "Kit.swift", start: .init(line: 2, column: 22), end: .init(line: 4, column: 6), count: 0)
+        #expect(region.text(in: source) == "{ return nil }")
+        #expect(region.text(in: "short").isEmpty)
+    }
+}
+
+extension `Rule.Coverage Tests` {
     static let signatures = """
         Demangling for $sDies
         kind=Global
