@@ -204,6 +204,43 @@ import Time
         #expect(found(near.replacing("0.01", with: "0.1"), near) == [])
     }
 
+    @Test func `a removed test that still stands in a file the commit does not touch is no finding`() {
+        let one = "@Test func `one`() { let text = \"12\"; #expect(parse(text).amount == 12); #expect(parse(text).rest == \"\") }"
+        let copy = "Tests/B Tests/B.swift"
+        #expect(found(["Tests/A Tests/A.swift": one, copy: one], ["Tests/A Tests/A.swift": "", copy: one], untouched: [copy]) == [])
+        let other = one.replacing("12", with: "13")
+        #expect(found(["Tests/A Tests/A.swift": one, copy: other], ["Tests/A Tests/A.swift": "", copy: other], untouched: [copy]) == ["test one"])
+    }
+
+    @Test func `a removed overload takes its test along, another overload does not`() {
+        let old = "@Test func `one`() { #expect(day(from: 1) == 1) }\n@Test func `two`() { #expect(day(to: 1) == 0) }"
+        let new = "@Test func `two`() { #expect(day(to: 1) == 0) }"
+        let to = "func day(to n: Int) -> Int { n - 1 }"
+        #expect(found(old, new, source: "func day(from n: Int) -> Int { n }\n" + to, to) == [])
+        #expect(found(old, new, source: "func day(from n: Int) -> Int { n }\n" + to, "func day(from n: Int) -> Int { n }") == ["test one"])
+    }
+
+    @Test func `a removed source file takes along the test file of its name`() {
+        let one = "@Test func `one`() { #expect(Set([1]).isOdd) }"
+        let old = ["Tests/A Tests/Set.Odd Tests.swift": one, "Sources/A/Set.Odd.swift": "extension Set: Odd {}"]
+        #expect(found(old, [:]) == [])
+        #expect(found(old, old.merging(["Tests/A Tests/Set.Odd Tests.swift": ""]) { $1 }) == ["test one"])
+    }
+
+    @Test func `an expectation another one takes the place of in its test is no finding, one that just goes is`() {
+        let old = test("var isDone = false\n#expect(run() == 1)\n#expect(isDone)")
+        #expect(found(old, test("let at = clock()\n#expect(run() == 1)\n#expect(at.seconds == 30)")) == [])
+        #expect(found(old, test("var isDone = false\n#expect(run() == 1)")) == ["expectation one"])
+    }
+
+    @Test func `a test rewritten over the same declarations is no finding, one over others is`() {
+        let source = "func parse(_ text: String) -> Int { 1 }\nfunc write(_ n: Int) -> String { \"\" }"
+        let old = "@Test func `one`() { #expect(parse(\"12\") == 12) }"
+        let new = "@Test(arguments: [(\"7\", 7), (\"-1\", -1)]) func `reads what it wrote`(text: String, n: Int) { let read = parse(text); #expect(read == n); #expect(write(read) == text) }"
+        #expect(found(old, new, source: source) == [])
+        #expect(found(old, "@Test func `writes`() { #expect(write(7) == \"7\") }", source: source) == ["test one"])
+    }
+
     @Test func `a changed reference is found while the tested declaration stands, a moved one is not`() {
         let tests = "Tests/A Tests/A.swift"
         let reference = "Tests/A Tests/__Snapshots__/A/one.1.txt"
@@ -224,8 +261,8 @@ import Time
         )
     }
 
-    private func found(_ old: [String: String], _ new: [String: String]) -> [String] {
-        let files = Set(old.keys).union(new.keys).sorted()
+    private func found(_ old: [String: String], _ new: [String: String], untouched: Set<String> = []) -> [String] {
+        let files = Set(old.keys).union(new.keys).subtracting(untouched).sorted()
         let commit = Git.Commit(
             id: Git.Object.ID(rawValue: String(repeating: "a", count: 40))!,
             message: "Change",
@@ -233,7 +270,7 @@ import Time
             time: Time.Instant(secondsSinceUnixEpoch: 0)
         )
         let patch = files.map { "diff --git a/\($0) b/\($0)\n" }.joined()
-        return Rule.Sweep.Expectations.findings(of: commit, patch: patch, before: { old[$0] }, after: { new[$0] })
+        return Rule.Sweep.Expectations.findings(of: commit, patch: patch, before: { old[$0] }, after: { new[$0] }, standing: { new.keys.sorted() })
             .map { "\($0.kind.rawValue) \($0.test)" }
     }
 }

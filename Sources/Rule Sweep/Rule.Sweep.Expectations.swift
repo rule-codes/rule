@@ -20,6 +20,12 @@ extension Rule.Sweep.Expectations {
                 return nil
             }
         }
+        func listing(under folder: Swift.String, at commit: Git.Object.ID) -> [Swift.String] {
+            entries(contents(folder, at: commit) ?? "").flatMap { line -> [Swift.String] in
+                if line.hasSuffix("/") { return listing(under: folder + "/" + line.dropLast(), at: commit) }
+                return line.hasSuffix(".swift") ? [folder + "/" + line] : []
+            }
+        }
         var losses: [(commit: Git.Commit, loss: Loss)] = []
         var files: Swift.Set<Swift.String> = []
         for commit in try client.commits(after: start, through: end, at: directory) {
@@ -27,7 +33,15 @@ extension Rule.Sweep.Expectations {
             let patch = Swift.String(decoding: try client.patch(of: commit.id, at: directory), as: UTF8.self)
             let changes = Change.parse(patch)
             files.formUnion(changes.lazy.filter(\.isTest).map(\.path))
-            losses += Self.losses(of: changes, before: { contents($0, at: parent) }, after: { contents($0, at: commit.id) }).map { (commit, $0) }
+            losses += Self.losses(
+                of: changes,
+                before: { contents($0, at: parent) },
+                after: { contents($0, at: commit.id) },
+                standing: { listing(under: "Tests", at: commit.id) },
+                sources: { listing(under: "Sources", at: commit.id) },
+                folders: { Self.entries(contents("Sources", at: commit.id) ?? "") }
+            )
+            .map { (commit, $0) }
         }
         func counts(at commit: Git.Object.ID) -> [Check.Key: Swift.Int] {
             files.reduce(into: [:]) { counts, file in
@@ -50,15 +64,21 @@ extension Rule.Sweep.Expectations {
         of commit: Git.Commit,
         patch: Swift.String,
         before: (Swift.String) -> Swift.String?,
-        after: (Swift.String) -> Swift.String?
+        after: (Swift.String) -> Swift.String?,
+        standing: () -> [Swift.String] = { [] },
+        sources: () -> [Swift.String] = { [] },
+        folders: () -> [Swift.String] = { [] }
     ) -> [Rule.Sweep.Expectations.Finding] {
-        losses(of: Change.parse(patch), before: before, after: after).map { Finding($0, of: commit) }
+        losses(of: Change.parse(patch), before: before, after: after, standing: standing, sources: sources, folders: folders).map { Finding($0, of: commit) }
     }
 
     static func losses(
         of changes: [Change],
         before: (Swift.String) -> Swift.String?,
-        after: (Swift.String) -> Swift.String?
+        after: (Swift.String) -> Swift.String?,
+        standing files: () -> [Swift.String] = { [] },
+        sources: () -> [Swift.String] = { [] },
+        folders: () -> [Swift.String] = { [] }
     ) -> [Loss] {
         guard changes.contains(where: { $0.isTest || $0.isReference }) else { return [] }
         var old: [Test] = []
@@ -74,8 +94,31 @@ extension Rule.Sweep.Expectations {
                 later.merge(Declared(after(change.path) ?? ""))
             }
         }
-        let comparison = Comparison(before: old, after: new, earlier: earlier, later: later)
+        var standing = Standing()
+        var comparison = Comparison(before: old, after: new, earlier: earlier, later: later, standing: standing)
+        if !comparison.losses().isEmpty {
+            let touched = Swift.Set(changes.map(\.path))
+            for path in files() where !touched.contains(path) && Change(path: path).isTest {
+                standing.tests += tests(in: after(path) ?? "", file: path)
+            }
+            for path in sources() where !touched.contains(path) { standing.declare(after(path) ?? "") }
+            standing.untouched = standing.declared
+            for change in changes where change.isSource { standing.declare((before(change.path) ?? "") + "\n" + (after(change.path) ?? "")) }
+            let sources = changes.filter(\.isSource)
+            let kept = Swift.Set(sources.filter { after($0.path) != nil }.map(\.name))
+            standing.gone = Swift.Set(sources.filter { after($0.path) == nil }.map(\.name)).subtracting(kept)
+            let folders = Swift.Set(folders().filter { $0.hasSuffix("/") }.map { Swift.String($0.dropLast()) })
+            standing.gone.formUnion(
+                sources.lazy.compactMap(\.target).filter { !folders.isEmpty && !folders.contains($0) }
+                    .map { Swift.String($0.map { $0.isLetter || $0.isNumber ? $0 : "_" }) }
+            )
+            comparison = Comparison(before: old, after: new, earlier: earlier, later: later, standing: standing)
+        }
         return comparison.losses() + references(of: changes, changed: comparison.changed, before: before, after: after)
+    }
+
+    private static func entries(_ listing: Swift.String) -> [Swift.String] {
+        listing.split(separator: "\n").dropFirst().map(Swift.String.init)
     }
 
     private static func references(
