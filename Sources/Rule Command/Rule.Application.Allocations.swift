@@ -74,7 +74,7 @@ extension Rule.Application.Allocations {
                 that extends `Allocations` with tests calling `Self.record("Owner.name(label:)", expected: 0) { \
                 Benchmark.consume(...) }`, and a call it names counts for that declaration. A record names a \
                 declaration by its labels, or by its signature, `Owner.name(label: Int)`, which an overload needs, \
-                with or without backticks; each overload is its own entry, named by its signature. The scratch package \
+                with or without backticks; each overload is its own entry, named by its signature, and overloads whose signatures read the same are named with what their where clauses require, `Owner.name(label: E) where S == T`, as the list of declarations not counted prints it. The scratch package \
                 names this one by its GitHub URL, so it counts the pushed head; with --path <checkout> it reads \
                 that checkout and builds it in edit mode from there, so it counts the checkout as it is, committed or not. \
                 It enables every trait the package declares, and each scratch test target takes the Swift settings of its library target \
@@ -97,7 +97,7 @@ extension Rule.Application.Allocations {
                 over or a declaration is left to count by hand, notrun when the tool failed on declarations or its \
                 scratch package does not build, empty when the package has no public call, or none on the \
                 platform of the count, green when every public call that exists on this platform was counted and \
-                every count held, and red otherwise. A declaration under `#if os(...)` or `#if canImport(...)`, or under a trait's \
+                every count held, and red otherwise. A declaration under `#if os(...)`, `#if canImport(...)` or a custom compilation condition, or under a trait's \
                 condition, which reads every trait as enabled, exists here when the compiler that builds the \
                 scratch package says its condition holds; the package's line counts the \
                 ones that do not as `absent`. The exit status is 0 when green or empty, 1 when red or \
@@ -551,6 +551,7 @@ extension Rule.Application.Allocations {
                 countings[index].stopped += countings[index].plan.calls.filter { $0.test == crashed }.map(\.declaration)
                 countings[index].plan = countings[index].plan.removing(values: [], calls: [crashed])
             }
+            for index in countings.indices where countings[index].take(stopped: crashed) { found = true }
             guard found else { return .stopped("the hand-written counted call \"\(crashed)\" stopped the run") }
         }
     }
@@ -706,7 +707,7 @@ extension Rule.Application.Allocations {
             var imports: Swift.Set<Swift.String> = []
             var guarded: Swift.Set<Swift.String> = []
             for text in texts[library.target] ?? [] {
-                declarations += Rule::Rule.Counted.declarations(in: text, traits: Swift.Set(traits))
+                declarations += Rule::Rule.Counted.declarations(in: text, traits: Swift.Set(traits), flags: true)
                 types.merge(Rule::Rule.Counted.types(in: text))
                 imports.formUnion(Rule::Rule.Counted.imports(in: text))
                 guarded.formUnion(Rule::Rule.Counted.guarded(in: text))

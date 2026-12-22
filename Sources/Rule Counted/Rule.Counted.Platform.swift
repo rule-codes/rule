@@ -59,8 +59,8 @@ extension Rule.Counted.Platform {
     }
 
     package static func absent(entries declarations: [Rule.Counted.Declaration], decided: [Swift.String: Swift.Bool]) -> Swift.Set<Swift.String> {
-        let overloaded = Rule.Counted.overloaded(declarations)
-        return absent(declarations, decided: decided) { overloaded.contains($0.spelled) ? $0.signature : $0.spelled }
+        let names = Rule.Counted.Names(declarations)
+        return absent(declarations, decided: decided) { names.name(of: $0) }
     }
 
     private static func absent(

@@ -17,8 +17,10 @@ extension Rule.Counted {
             var lines: [Swift.String] = []
             var owners: [Swift.Int: Swift.String] = [:]
             func line(_ text: Swift.String, owner: Swift.String? = nil) {
-                lines.append(text)
-                if let owner { owners[lines.count] = owner }
+                for part in text.split(separator: "\n", omittingEmptySubsequences: false) {
+                    lines.append(Swift.String(part))
+                    if let owner { owners[lines.count] = owner }
+                }
             }
             line("#if (os(macOS) || os(Linux)) && !DEBUG")
             line("    @_spi(ExperimentalCustomExecutors) import _Concurrency")

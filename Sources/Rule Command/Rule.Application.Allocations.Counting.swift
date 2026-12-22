@@ -135,6 +135,14 @@ extension Rule.Application.Allocations.Counting {
 }
 
 extension Rule.Application.Allocations.Counting {
+    mutating func take(stopped test: Swift.String) -> Swift.Bool {
+        let growth = plan.growth.filter { $0.test == test }
+        guard !growth.isEmpty else { return false }
+        unmeasured += growth.map { ($0.declaration, Rule::Rule.Counted.Refusal.stopped) }
+        plan = plan.removing(values: [], calls: [test])
+        return true
+    }
+
     mutating func take(timedOut tests: Swift.Set<Swift.String>) -> [Swift.String] {
         guard !tests.isEmpty else { return [] }
         let calls = plan.calls.filter { tests.contains($0.test) }

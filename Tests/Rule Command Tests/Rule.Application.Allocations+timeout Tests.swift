@@ -48,6 +48,33 @@ struct `Rule.Application.Allocations+timeout Tests` {
         #expect(counting.uncounted.contains { $0.declaration == "Gate.run()" && $0.reason == Rule.Counted.Refusal.timedOut })
     }
 
+    @Test
+    func `a growth test that stopped the run is taken out and not measured, as stopped`() {
+        let source = """
+            public enum Kit {
+                public static func sum(_ values: [Int]) -> Int { 0 }
+            }
+            """
+        var counting = Rule.Application.Allocations.Counting(
+            library: .init(product: "Kit", target: "Kit", path: "Sources/Kit"),
+            declarations: Rule.Counted.declarations(in: source),
+            types: Rule.Counted.types(in: source),
+            written: [],
+            recorded: []
+        )
+        guard let grown = counting.plan.growth.first else {
+            Issue.record("no growth test of Kit.sum(_:)")
+            return
+        }
+        let unknown = counting.take(stopped: "a hand-written call")
+        let taken = counting.take(stopped: grown.test)
+        #expect(!unknown)
+        #expect(taken)
+        #expect(counting.plan.growth.isEmpty)
+        #expect(counting.plan.calls.count == 1)
+        #expect(counting.unmeasured.map(\.reason) == [Rule.Counted.Refusal.stopped])
+    }
+
     @Test(.timeLimit(.minutes(30)))
     func `a count run of a package with a call that blocks until stopped ends, and reports that call as timed out`() async throws {
         let root = "/tmp/rule-allocations-timeout-\(Swift.UInt.random(in: 0...Swift.UInt.max))"

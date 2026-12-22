@@ -3,9 +3,14 @@ import SwiftParser
 import SwiftSyntax
 
 extension Rule.Counted {
-    package static func declarations(in text: Swift.String, traits: Swift.Set<Swift.String> = []) -> [Declaration] {
+    package static func declarations(
+        in text: Swift.String,
+        traits: Swift.Set<Swift.String> = [],
+        flags: Swift.Bool = false
+    ) -> [Declaration] {
         let reader = Reader(viewMode: .sourceAccurate)
         reader.traits = traits
+        reader.flags = flags
         reader.walk(Parser.parse(source: text))
         return reader.found
     }
@@ -84,28 +89,16 @@ extension Rule.Counted {
         return names
     }
 
-    package static func overloaded(_ declarations: [Declaration]) -> Swift.Set<Swift.String> {
-        var seen: Swift.Set<Swift.String> = []
-        var twice: Swift.Set<Swift.String> = []
-        for declaration in declarations where declaration.kind != .enumCase && !declaration.stored {
-            if !seen.insert(declaration.spelled).inserted { twice.insert(declaration.spelled) }
-        }
-        return twice
-    }
-
     package static func entries(recorded: Swift.Set<Swift.String>, in declarations: [Declaration]) -> [Swift.String: Swift.String] {
-        let countable = declarations.filter { $0.kind != .enumCase && !$0.stored }
-        let overloaded = overloaded(countable)
+        let countable = declarations.filter { $0.kind != .enumCase && !$0.stored && !$0.isExcluded }
+        let names = Names(declarations)
         var entries: [Swift.String: Swift.String] = [:]
         let byRecord = Dictionary(
-            countable.flatMap { declaration in
-                declaration.records(unique: !overloaded.contains(declaration.spelled)).map { ($0, declaration) }
-            },
+            countable.flatMap { declaration in names.records(of: declaration).map { ($0, declaration) } },
             uniquingKeysWith: { first, _ in first }
         )
         for record in recorded {
-            let named = byRecord[Declaration.compared(record)]
-            entries[record] = named.map { overloaded.contains($0.spelled) ? $0.signature : $0.spelled } ?? record
+            entries[record] = byRecord[Declaration.compared(record)].map(names.name(of:)) ?? record
         }
         return entries
     }
@@ -149,6 +142,7 @@ private final class Reader: SyntaxVisitor {
 
     var scopes: [Scope] = []
     var traits: Swift.Set<Swift.String> = []
+    var flags = false
     var found: [Rule.Counted.Declaration] = []
     var shapes: [Swift.String: Rule.Counted.Shape] = [:]
     var protocols: [Swift.String: [Swift.String]] = [:]
@@ -255,7 +249,7 @@ private final class Reader: SyntaxVisitor {
             let enabled = clause.condition.map { traits.isEmpty ? $0 : Enabled(traits).rewrite($0).cast(ExprSyntax.self) }
             let written = enabled.map { $0.trimmedDescription.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
             let condition = written.map { $0.filter { !$0.isWhitespace } }
-            let platform = written.flatMap { Rule.Counted.Declaration.isPlatform($0, literals: !traits.isEmpty) ? $0 : nil }
+            let platform = written.flatMap { Rule.Counted.Declaration.isPlatform($0, literals: !traits.isEmpty, flags: flags) ? $0 : nil }
             defer { if let platform { earlier.append("!(\(platform))") } }
             if condition == "hasFeature(Embedded)" {
                 continue

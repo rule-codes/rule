@@ -474,7 +474,8 @@ struct `Rule.Counted Tests` {
         let collection = plan.calls.first { $0.declaration == "Swift.Collection.trimmed(_:)" }
         let receiver = collection?.uses.first.flatMap { name in plan.values.first { $0.name == name } }
         #expect(receiver?.type == "Set<Int>")
-        let refused = plan.refusals.filter { $0.declaration == "Either.other" }
+        let refused = plan.refusals.filter { $0.declaration.hasPrefix("Either.other") }
+        #expect(refused.map(\.declaration) == ["Either.other where Left: Copyable"])
         #expect(refused.map(\.reason) == ["its call is the same as another declaration's, and no standard type tells them apart"])
         #expect(refused.map(\.detail) == ["Either.other"])
     }
@@ -806,6 +807,101 @@ struct `Rule.Counted Tests` {
         #expect(conditions["Kit.coded()"] == .some(nil))
         #expect(conditions["Kit.linux()"] == "(os(Linux))")
         #expect(conditions["Kit.everywhere()"] == .some(nil))
+    }
+
+    @Test
+    func `a record names a declaration whose twin is under a disabled trait`() {
+        let source = """
+            #if Tagged
+                extension Kit {
+                    public typealias Index = Tagged
+                    public func distance(from start: Index) -> Int { 0 }
+                }
+            #endif
+            #if !Tagged
+                extension Kit {
+                    public typealias Index = Ordinal
+                    public func distance(from start: Index) -> Int { 0 }
+                    public func only() -> Int { 0 }
+                }
+            #endif
+            """
+        let declarations = Rule.Counted.declarations(in: source, traits: ["Tagged"], flags: true)
+        #expect(Rule.Counted.entries(recorded: ["Kit.distance(from:)"], in: declarations) == ["Kit.distance(from:)": "Kit.distance(from:)"])
+        let plan = Rule.Counted.plan(declarations)
+        #expect(plan.calls.map(\.declaration) + plan.refusals.map(\.declaration) == ["Kit.distance(from:)"])
+        #expect(
+            Rule.Counted.Platform.absent(entries: declarations, decided: ["(true)": true, "(!true)": false])
+                == ["Kit.only()"]
+        )
+    }
+
+    @Test
+    func `a declaration under a custom compilation condition is absent when the compiler says it does not hold`() {
+        let source = """
+            extension Kit {
+                #if SHADER
+                    public func shaded() -> Int { 0 }
+                #endif
+                public func everywhere() -> Int { 0 }
+            }
+            """
+        let declarations = Rule.Counted.declarations(in: source, flags: true)
+        #expect(declarations.first?.condition == "(SHADER)")
+        #expect(Rule.Counted.Platform.absent(entries: declarations, decided: ["(SHADER)": false]) == ["Kit.shaded()"])
+    }
+
+    @Test
+    func `overloads that differ only by their where clause are named and recorded with it`() {
+        let source = """
+            extension Kit where S: ~Copyable {
+                public func drop(_ count: Int) where S == Ring {}
+                public func drop(_ count: Int) where S == Ring.Bounded {}
+                public func take() -> Int { 0 }
+            }
+            """
+        let declarations = Rule.Counted.declarations(in: source)
+        let names = Rule.Counted.Names(declarations)
+        #expect(
+            declarations.map(names.name(of:))
+                == ["Kit.drop(_: Int) where S == Ring", "Kit.drop(_: Int) where S == Ring.Bounded", "Kit.take()"]
+        )
+        #expect(
+            Rule.Counted.entries(recorded: ["Kit.drop(_: Int) where S == Ring.Bounded", "Kit.drop(_:)", "Kit.take()"], in: declarations)
+                == [
+                    "Kit.drop(_: Int) where S == Ring.Bounded": "Kit.drop(_: Int) where S == Ring.Bounded",
+                    "Kit.drop(_:)": "Kit.drop(_:)",
+                    "Kit.take()": "Kit.take()",
+                ]
+        )
+    }
+
+    @Test
+    func `a condition a compiler decides is not held or excluded without one`() {
+        #expect(Rule.Counted.Declaration.holds("(!(true))") == false)
+        #expect(Rule.Counted.Declaration.holds("(true) && (os(Linux))") == nil)
+        #expect(Rule.Counted.Declaration.holds("(false || SHADER) && !(true)") == false)
+        #expect(Rule.Counted.Declaration.holds("(true) || canImport(SwiftUI)") == true)
+    }
+
+    @Test
+    func `a call written over several lines keeps every later line with its own call`() {
+        let source = """
+            extension Kit {
+                public static func first(_ token: Token) -> Int { 0 }
+                public static func second() -> Int { 0 }
+            }
+            """
+        let plan = Rule.Counted.plan(
+            Rule.Counted.declarations(in: source),
+            types: .init(values: ["Token": "Token(\n1,\n2\n)"])
+        )
+        let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
+        let lines = suite.text.split(separator: "\n", omittingEmptySubsequences: false)
+        let place = lines.firstIndex { $0.contains("consume(Kit.second())") }.map { $0 + 1 }
+        #expect(plan.calls.count == 2)
+        #expect(suite.text.contains("Token(\n1,"))
+        #expect(place.flatMap { suite.owners[$0] } == plan.calls.last?.test)
     }
 
     @Test

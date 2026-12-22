@@ -13,22 +13,23 @@ private struct Planner {
     let sources: [Swift.String: [Rule.Counted.Declaration]]
     var conforming: [Rule.Counted.Standard.Candidate]?
     let given: [Swift.String: (type: Swift.String, expression: Swift.String)]
-    let overloaded: Swift.Set<Swift.String>
+    let names: Rule.Counted.Names
     var size: Swift.Int?
     var sizedParameters = 0
     var unsizable: Swift.String?
 
-    init(declarations: [Rule.Counted.Declaration], types: Rule.Counted.Types) {
+    init(declarations all: [Rule.Counted.Declaration], types: Rule.Counted.Types) {
+        let declarations = all.filter { !$0.isExcluded }
         self.declarations = declarations
         self.shapes = types.shapes
         self.types = types
         self.owners = Swift.Set(declarations.compactMap { $0.owner.map { Planner.key(of: $0) } })
         self.known = Swift.Set(types.declarations.compactMap { $0.owner.map { Planner.key(of: $0) } }).subtracting(owners)
-        self.sources = Swift.Dictionary(grouping: declarations + types.declarations) { $0.owner.map(Planner.key(of:)) ?? "" }
+        self.sources = Swift.Dictionary(grouping: declarations + types.declarations.filter { !$0.isExcluded }) { $0.owner.map(Planner.key(of:)) ?? "" }
         var given: [Swift.String: (type: Swift.String, expression: Swift.String)] = [:]
         for (type, expression) in types.values { given[Rule.Counted.plain(type)] = (type, expression) }
         self.given = given
-        self.overloaded = Rule.Counted.overloaded(declarations)
+        self.names = .init(declarations)
     }
 }
 
@@ -1037,7 +1038,7 @@ extension Written {
 extension Planner {
 
     func entry(_ declaration: Rule.Counted.Declaration) -> Swift.String {
-        overloaded.contains(declaration.spelled) ? declaration.signature : declaration.spelled
+        names.name(of: declaration)
     }
 }
 

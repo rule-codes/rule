@@ -57,7 +57,60 @@ extension Rule.Counted.Declaration {
         isPlatform(condition, literals: false)
     }
 
-    static func isPlatform(_ condition: Swift.String, literals: Swift.Bool) -> Swift.Bool {
+    package static func holds(_ condition: Swift.String) -> Swift.Bool? {
+        var rest = Swift.Substring(condition.filter { !$0.isWhitespace })
+
+        func or() -> Swift.Bool? {
+            var value = and()
+            while rest.hasPrefix("||") {
+                rest = rest.dropFirst(2)
+                let next = and()
+                value = value == true || next == true ? true : value == false && next == false ? false : nil
+            }
+            return value
+        }
+
+        func and() -> Swift.Bool? {
+            var value = unary()
+            while rest.hasPrefix("&&") {
+                rest = rest.dropFirst(2)
+                let next = unary()
+                value = value == false || next == false ? false : value == true && next == true ? true : nil
+            }
+            return value
+        }
+
+        func unary() -> Swift.Bool? {
+            if rest.first == "!" {
+                rest = rest.dropFirst()
+                return unary().map { !$0 }
+            }
+            if rest.first == "(" {
+                rest = rest.dropFirst()
+                let value = or()
+                rest = rest.dropFirst()
+                return value
+            }
+            let word = rest.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+            rest = rest.dropFirst(word.count)
+            if rest.first == "(" {
+                var depth = 0
+                repeat {
+                    if rest.first == "(" { depth += 1 }
+                    if rest.first == ")" { depth -= 1 }
+                    rest = rest.dropFirst()
+                } while depth > 0 && !rest.isEmpty
+                return nil
+            }
+            return word == "true" ? true : word == "false" ? false : nil
+        }
+
+        return or()
+    }
+
+    package var isExcluded: Swift.Bool { condition.flatMap(Self.holds) == false }
+
+    static func isPlatform(_ condition: Swift.String, literals: Swift.Bool, flags: Swift.Bool = false) -> Swift.Bool {
         var rest = Swift.Substring(condition)
         var tests = 0
         while let character = rest.first {
@@ -72,7 +125,13 @@ extension Rule.Counted.Declaration {
                 tests += 1
                 continue
             }
-            guard let test = ["os(", "canImport(", "arch(", "targetEnvironment(", "hasFeature("].first(where: rest.hasPrefix) else { return false }
+            guard let test = ["os(", "canImport(", "arch(", "targetEnvironment(", "hasFeature("].first(where: rest.hasPrefix) else {
+                let word = rest.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+                guard flags, !word.isEmpty, rest.dropFirst(word.count).first != "(" else { return false }
+                rest = rest.dropFirst(word.count)
+                tests += 1
+                continue
+            }
             rest = rest.dropFirst(test.count)
             guard let close = rest.firstIndex(of: ")"), rest[..<close].allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else {
                 return false
@@ -124,8 +183,14 @@ extension Rule.Counted.Declaration {
         }
     }
 
-    package func records(unique: Swift.Bool) -> [Swift.String] {
-        unique ? [Self.compared(signature), Self.compared(spelled)] : [Self.compared(signature)]
+    package var constrained: Swift.String {
+        let required = requirements.compactMap { requirement in
+            if let same = requirement.same { return "\(requirement.subject) == \(same)" }
+            guard !requirement.protocols.isEmpty else { return nil }
+            return "\(requirement.subject): \(requirement.protocols.joined(separator: " & "))"
+        }
+        guard !required.isEmpty else { return signature }
+        return signature + " where " + Swift.Set(required).sorted().joined(separator: ", ")
     }
 
     static func compared(_ text: Swift.String) -> Swift.String {
