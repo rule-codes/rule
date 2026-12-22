@@ -63,7 +63,7 @@ extension Rule.Source.Application {
                 findings: [],
                 suppressions: [Self.finding("swift-linter", "xctest import", line: 3)]
             )
-            let kept = [Self.finding("swiftlint", "no_xctest_import", line: 4), Self.finding("swiftlint", "no_xctestcase_subclass", line: 3)]
+            let kept = [Self.finding("swiftlint", "no_xctest_import", line: 4), Self.finding("swiftlint", "force_try", line: 3)]
             let swiftLint = Self.measurement("swiftlint", findings: kept)
             let followed = Rule.Source.Application.following([linter, swiftLint], root: Self.root)
             #expect(Self.findings(followed[1]) == kept)

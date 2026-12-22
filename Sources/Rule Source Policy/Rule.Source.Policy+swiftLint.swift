@@ -185,16 +185,13 @@ custom_rules:
   no_xctest_import:
     name: "No XCTest Import ([TEST-001])"
     regex: '^[ \t]*(?:@[a-zA-Z_]+[ \t]+)*(?:public[ \t]+|package[ \t]+|internal[ \t]+|fileprivate[ \t]+|private[ \t]+)?(?:@testable[ \t]+)?import[ \t]+XCTest\b'
+    excluded_match_kinds: [string, comment, comment.mark, comment.url, doccomment, doccomment.field]
     message: "Tests must use 'import Testing' (Apple Swift Testing framework), not 'import XCTest' ([TEST-001])."
-    severity: error
-  no_xctestcase_subclass:
-    name: "No XCTestCase Subclass ([TEST-001])"
-    regex: '\bclass\s+\w+\s*:\s*XCTestCase\b'
-    message: "Tests must use Swift Testing @Suite, not XCTestCase subclasses ([TEST-001])."
     severity: error
   exports_swift_strict_shape:
     name: "exports.swift Strict @_exported public Shape ([TEST-020])"
     regex: '^[ \t]*(?:public[ \t]+|package[ \t]+|internal[ \t]+|fileprivate[ \t]+|private[ \t]+)?import[ \t]+\w+'
+    excluded_match_kinds: [string, comment, comment.mark, comment.url, doccomment, doccomment.field]
     message: "exports.swift files must use '@_exported public import' shape; plain 'import' or non-canonical access modifiers are forbidden ([TEST-020])."
     severity: error
     included:
@@ -291,12 +288,13 @@ custom_rules:
   no_existential_throws:
     name: "No Existential Throws ([API-ERR-006])"
     regex: '\bthrows\(\s*any\s+Error\s*\)'
-    excluded_match_kinds: [string]
+    excluded_match_kinds: [string, comment, comment.mark, comment.url, doccomment, doccomment.field]
     message: "Existential 'throws(any Error)' is forbidden. [API-ERR-001] requires typed throws and is non-negotiable. Make the containing type generic over the error type ([API-ERR-006])."
     severity: error
   no_tag_suffix_phantom:
     name: "No *Tag Suffix in Tagged Phantom Types ([API-NAME-010])"
     regex: 'Tagged<\s*\w+Tag\b'
+    excluded_match_kinds: [string, comment, comment.mark, comment.url, doccomment, doccomment.field]
     message: "Phantom-type tags use the bare concept name. The *Tag suffix adds nothing — the tag IS the concept ([API-NAME-010])."
     severity: warning
   options_not_flags:
@@ -305,28 +303,31 @@ custom_rules:
     # exception per [API-NAME-003]: types whose `Flags` is the spec's
     # literal term may opt out via // swiftlint:disable:next options_not_flags.
     regex: '\b(struct|enum)\s+\w+Flags\b'
-    excluded_match_kinds: [string]
+    excluded_match_kinds: [string, comment, comment.mark, comment.url, doccomment, doccomment.field]
     message: "OptionSet types use .Options suffix, not .Flags (C-flag idiom). The Swift API layer models the concept, not the C naming ([API-NAME-011])."
     severity: warning
   no_impl_obj_inst_bindings:
     name: "No impl/obj/inst Local Binding Abbreviations ([API-NAME-012])"
     regex: '\b(let|var)\s+(impl|obj|inst|instance)\s*='
-    excluded_match_kinds: [string]
+    excluded_match_kinds: [string, comment, comment.mark, comment.url, doccomment, doccomment.field]
     message: "Local bindings use the type's own name or a domain-qualified word, not impl/obj/inst/instance ([API-NAME-012])."
     severity: warning
   no_unsafe_block_form:
     name: "unsafe Is Expression Keyword, Not Block ([MEM-UNSAFE-004])"
     regex: '\bunsafe\s*\{'
+    excluded_match_kinds: [string, comment, comment.mark, comment.url, doccomment, doccomment.field]
     message: "unsafe wraps an expression, not a block. Move 'unsafe' to the leftmost position of the expression ([MEM-UNSAFE-004])."
     severity: error
   no_typed_catch_let_error_where:
     name: "Use Implicit error Binding in Typed catch ([PATTERN-009])"
     regex: '\bcatch\s+let\s+error\s+where\b'
+    excluded_match_kinds: [string, comment, comment.mark, comment.url, doccomment, doccomment.field]
     message: "In typed-throws catch blocks, use the implicit 'error' binding with 'catch where ...', not 'catch let error where' ([PATTERN-009])."
     severity: warning
   no_macros_test_support_legacy:
     name: "Use SwiftSyntaxMacrosGenericTestSupport ([SWIFT-TEST-016])"
     regex: '^[ \t]*import[ \t]+SwiftSyntaxMacrosTestSupport\b'
+    excluded_match_kinds: [string, comment, comment.mark, comment.url, doccomment, doccomment.field]
     message: "Macro tests use SwiftSyntaxMacrosGenericTestSupport, not SwiftSyntaxMacrosTestSupport ([SWIFT-TEST-016])."
     severity: error
   workaround_marker_present:
@@ -366,6 +367,7 @@ custom_rules:
     # excluded. True division (`/` not opening a comment) still matches;
     # `+`, `-`, `*` are unambiguous and unchanged.
     regex: 'Int\(bitPattern:\s*\w+(\.\w+)*\)\s*(?:[+\-*]|/(?![/*]))'
+    excluded_match_kinds: [string, comment, comment.mark, comment.url, doccomment, doccomment.field]
     message: "Arithmetic on Int(bitPattern:) defeats type safety. Use typed operators on the fleet's typed values; convert at the boundary, not in the middle of expressions ([CONV-010], [IMPL-010])."
     severity: warning
     excluded:

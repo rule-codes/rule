@@ -551,7 +551,6 @@ extension Rule.Source.Policy {
         "void_return",
         "xctfail_message",
         "no_xctest_import",
-        "no_xctestcase_subclass",
         "exports_swift_strict_shape",
         "swift_error_qualification",
         "no_existential_throws",

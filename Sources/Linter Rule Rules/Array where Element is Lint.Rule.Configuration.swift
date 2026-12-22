@@ -42,6 +42,7 @@ extension Array where Element == Lint.Rule.Configuration {
             located[Lint.Rule.`comment in source`.id] = .`comment in source in fork`
             located[Lint.Rule.`package policy revision 1`.id] = .`package policy revision 1 in fork`
             located[Lint.Rule.`xctest import`.id] = .`xctest import in fork`
+            located[Lint.Rule.`xctest case`.id] = .`xctest case in fork`
             located[Lint.Rule.`default trait`.id] = .`default trait`(upstream: standing.defaults)
             located[Lint.Rule.`canonical settings tail`.id] = .`canonical settings tail in fork`
         }

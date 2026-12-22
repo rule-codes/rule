@@ -22,7 +22,7 @@ extension Rule.Source.Policy {
             #expect("\(policy.format.repair.path)" == ".swift-format-repair")
             #expect(!policy.lint.document.contents.isEmpty)
             #expect("\(policy.lint.document.path)" == ".swiftlint.yml")
-            #expect(policy.lint.rules.count == 112)
+            #expect(policy.lint.rules.count == 111)
             #expect(policy.lint.rules.contains { $0.token == "no_existential_throws" })
             #expect(!policy.lint.rules.contains { $0.token == "custom_rules" })
             #expect(policy.bundles == [.rule, .product])

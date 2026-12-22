@@ -177,6 +177,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "wrapper backing exposed",
     "forwarder",
     "hoisted name underscore",
+    "xctest case",
     "xctest import",
     "xcuitest reference",
     "zero or one literal",
@@ -352,6 +353,7 @@ extension Lint.Rule.Bundle.Test.Unit {
         "wrapper backing exposed",
         "agpl license",
         "xctest import",
+        "xctest case",
     ])
     func `rules graduated after two clean fleet measurements are errors`(id: Swift::String) {
         #expect(Lint.Rule.Bundle.Test.effectiveSeverity(of: id) == .error)
