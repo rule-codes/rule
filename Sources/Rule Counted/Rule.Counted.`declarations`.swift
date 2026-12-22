@@ -178,7 +178,7 @@ private final class Reader: SyntaxVisitor {
         let outer = owner
         scopes.append(scope)
         if let owner {
-            shapes[Rule.Counted.unqualified(owner)] = .init(parameters: parameters, requirements: requirements)
+            shapes[Rule.Counted.unqualified(owner)] = .init(parameters: parameters, requirements: requirements, isClass: isClass || isActor)
             let protocols = inherited.flatMap(Self.protocols)
             if !protocols.isEmpty { conformances.append(.init(type: Rule.Counted.unqualified(owner), protocols: protocols, scope: outer)) }
         }

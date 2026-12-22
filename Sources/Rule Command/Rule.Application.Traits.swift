@@ -117,7 +117,7 @@ extension Rule.Application.Traits {
         } catch {
             throw .configuration("census's traits are not JSON: \(error)")
         }
-        guard let rows = document["traits"].array else {
+        guard let rows = document.rows(named: "traits") else {
             throw .configuration("census's traits hold no traits array")
         }
         var dependencies: [Rule_Linter_Rule_Manifest::Manifest.Traits.Dependency] = []

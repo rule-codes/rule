@@ -532,6 +532,24 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Rule Break",
+            dependencies: [
+                .target(name: "Rule"),
+                .target(name: "Rule Coverage"),
+                .product(name: "SwiftOperators", package: "swift-syntax"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Break Tests",
+            dependencies: [
+                .target(name: "Rule Break"),
+                .target(name: "Rule Coverage"),
+                .target(name: "Rule"),
+            ]
+        ),
+        .target(
             name: "Rule Readme",
             dependencies: [
                 .product(name: "Git", package: "git"),
@@ -669,6 +687,7 @@ let package = Package(
                 .product(name: "Either", package: "either"),
                 .product(name: "Diagnostic", package: "diagnostic"),
                 .target(name: "Rule Readme"),
+                .target(name: "Rule Break"),
                 .target(name: "Rule Checkout"),
                 .product(name: "Guidance", package: "guidance"),
                 .target(name: "Rule Linter Rule Naming"),
@@ -752,7 +771,9 @@ let package = Package(
         .testTarget(
             name: "Rule Command Tests",
             dependencies: [
+                .target(name: "Rule Break"),
                 .target(name: "Rule Checkout"),
+                .target(name: "Rule Coverage"),
                 .product(name: "Guidance", package: "guidance"),
                 .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Rule Source"),

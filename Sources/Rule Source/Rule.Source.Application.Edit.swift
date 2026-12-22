@@ -52,6 +52,7 @@ extension Rule.Source.Application {
         if let reason = Self.staleness(of: preparation) {
             throw .configuration("source preparation is stale: \(reason.code): \(reason.detail)")
         }
+        let changed = only
         let paths = paths.map(\.description)
         let only = only.map { Swift.Set($0.map(\.description)) }
         let policy = Rule.Source.Policy.current
@@ -142,6 +143,14 @@ extension Rule.Source.Application {
         var round = 0
         var governed: [Swift.String] = []
         var repairs: [Rule.Source.Repaired.Repair] = []
+        var narrow: Rule::Rule.Source.Execution?
+        if let changed {
+            do throws(Rule::Rule.Source.Execution.Error) {
+                narrow = try .init(drivers: [self.linter(only: changed)])
+            } catch {
+                throw .configuration("cannot register the swift-linter engine: \(error)")
+            }
+        }
         while true {
             let copy = try Rule.Source.Workspace.subject(
                 identity: subject.identity,
@@ -149,7 +158,7 @@ extension Rule.Source.Application {
                 paths: state.keys.sorted()
             )
             governed = copy.governed.paths(of: .swift).map(\.description)
-            let measurements = await execution.measure(copy, profile: profile, engines: [linter])
+            let measurements = await (narrow ?? execution).measure(copy, profile: profile, engines: [linter])
             guard let measurement = measurements.first(where: { $0.engine == linter }) else {
                 throw .process("swift-linter returned no measurement of the staged repair")
             }
@@ -173,6 +182,20 @@ extension Rule.Source.Application {
             for finding in measurement.suppressions {
                 guard let file = finding.diagnostic.location.file.path, file.hasPrefix(prefix) else { continue }
                 excused.insert(Self.key(finding.rule, Swift.String(file.dropFirst(prefix.count))))
+            }
+
+            if narrow != nil {
+                let repairable = measurement.repairs.contains { evidence in
+                    guard case .edits = evidence.disposition, evidence.file.hasPrefix(prefix),
+                        wanted.isEmpty ? !Rule.Source.Bundle.asked.contains(evidence.rule.token) : wanted.contains(evidence.rule.token)
+                    else { return false }
+                    let file = Swift.String(evidence.file.dropFirst(prefix.count))
+                    let key = Self.key(evidence.rule, file)
+                    return selected(file) && (counts[key] ?? 0) > 0
+                }
+                guard repairable else { break }
+                narrow = nil
+                continue
             }
 
             var reverted = false

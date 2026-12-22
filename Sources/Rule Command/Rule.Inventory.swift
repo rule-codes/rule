@@ -33,13 +33,13 @@ extension Rule.Inventory {
         }
     }
 
-    static func attempt(_ location: Swift.String) throws(Rule.Error) -> (text: Swift.String?, said: Swift.String, again: Swift.Bool) {
+    static func attempt(_ location: Swift.String, writing trailer: Swift.String? = nil) throws(Rule.Error) -> (text: Swift.String?, said: Swift.String, again: Swift.Bool) {
         let output: Process.Output
         do throws(Process.Error) {
             output = try Process.Spawn.run(
                 .init(
                     executable: "curl",
-                    arguments: ["--fail", "--silent", "--show-error", "--location", "--max-time", "60", location],
+                    arguments: ["--fail", "--silent", "--show-error", "--location", "--max-time", "60"] + (trailer.map { ["--write-out", $0] } ?? []) + [location],
                     stdout: .pipe,
                     stderr: .pipe
                 )

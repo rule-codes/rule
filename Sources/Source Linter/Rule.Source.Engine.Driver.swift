@@ -52,7 +52,7 @@ extension Rule.Source.Engine.Driver {
                 do throws(File.Path.Error) { rootPath = try File.Path(subject.root) } catch {
                     return unmeasured("\(error)")
                 }
-                let listed = Swift.Set(subject.paths(of: .swift).map(\.description))
+                let listed = Swift.Set(subject.linted(generated: generated(subject)).map(\.description))
                 let outcome: Lint.Run.Outcome
                 do throws(Lint.Run.Error) {
                     outcome = try Lint.Run.run(

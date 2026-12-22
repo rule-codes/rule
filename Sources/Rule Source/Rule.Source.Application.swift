@@ -25,19 +25,23 @@ extension Rule.Source {
 
         package let linter: Rule::Rule.Source.Engine.Driver
 
+        let narrows: Swift.Bool
+
         init(
             process: Rule::Rule.Source.Engine.Process,
             standing: Rule::Rule.Repository.Standing? = nil,
-            linter: Rule::Rule.Source.Engine.Driver = Self.baked
+            linter: Rule::Rule.Source.Engine.Driver? = nil
         ) {
             self.process = process
             self.standing = standing
-            self.linter = linter
+            self.linter = linter ?? Self.baked
+            self.narrows = linter == nil
         }
 
         package init(timeout: Swift.Duration = .seconds(300), standing: Rule::Rule.Repository.Standing? = nil) {
             self.standing = standing
             self.linter = Self.baked
+            self.narrows = true
             self.process = .init { executable, arguments, directory, environment in
                 let workingDirectory: File.Path
                 do throws(File.Path.Error) {
@@ -706,6 +710,23 @@ extension Rule.Source.Application {
     static var baked: Rule::Rule.Source.Engine.Driver {
         .linter(bundles: Rule.Source.Bundle.bundles, generated: { Self.generated(in: $0) })
     }
+
+    func linter(only: Swift.Set<Git.Path>?) -> Rule::Rule.Source.Engine.Driver {
+        guard narrows, let only else { return linter }
+        return .linter(
+            bundles: Rule.Source.Bundle.bundles,
+            generated: { Self.generated(in: $0).union(Self.unlinted(in: $0, only: only)) }
+        )
+    }
+
+    package static func unlinted(in subject: Rule::Rule.Source.Subject, only: Swift.Set<Git.Path>) -> Swift.Set<Git.Path> {
+        Swift.Set(
+            subject.governed.paths(of: .swift).filter { path in
+                let name = path.components.last ?? ""
+                return !only.contains(path) && !(name.hasPrefix("Package") && name.hasSuffix(".swift"))
+            }
+        )
+    }
 }
 
 extension Rule.Source.Application {
@@ -747,6 +768,7 @@ extension Rule.Source.Application {
         bundle: Rule.Source.Bundle,
         engines: Set<Rule::Rule.Source.Engine.ID>? = nil,
         jobs: Swift.Int? = nil,
+        only: Swift.Set<Git.Path>? = nil,
         preparation: Rule.Source.Preparation
     ) async throws(Rule.Error) -> Rule::Rule.Source.Report {
         let scope: Rule::Rule.Source.Report.Scope = engines == nil ? .workspace : .partial
@@ -762,6 +784,7 @@ extension Rule.Source.Application {
             engines: engines,
             jobs: jobs,
             references: [],
+            only: only,
             preparation: preparation
         )
     }
@@ -772,6 +795,7 @@ extension Rule.Source.Application {
         engines: Set<Rule::Rule.Source.Engine.ID>?,
         jobs: Swift.Int?,
         references: [Rule::Rule.Source.Reason],
+        only: Swift.Set<Git.Path>? = nil,
         preparation: Rule.Source.Preparation
     ) async throws(Rule.Error) -> Rule::Rule.Source.Report {
         let policy = Rule.Source.Policy.current
@@ -781,7 +805,7 @@ extension Rule.Source.Application {
 
         let execution: Rule::Rule.Source.Execution
         do throws(Rule::Rule.Source.Execution.Error) {
-            execution = try .init(process: process, linter: linter)
+            execution = try .init(process: process, linter: linter(only: only))
         } catch {
             throw .configuration("cannot register source engines: \(error)")
         }
@@ -792,7 +816,8 @@ extension Rule.Source.Application {
         for entry in entries {
             let bundle = entry.bundle
             let artifacts = entry.subject.governed.paths(of: .swift)
-            let linted = entry.subject.governed.linted(generated: Self.generated(in: entry.subject))
+            let skipped = only.map { Self.unlinted(in: entry.subject, only: $0) } ?? []
+            let linted = entry.subject.governed.linted(generated: Self.generated(in: entry.subject).union(skipped))
             for engine in policy.requiredEngines where engines?.contains(engine) ?? true {
                 let rules: [Rule::Rule.Source.Check.ID]
                 switch engine.token {
