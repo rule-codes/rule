@@ -12,7 +12,7 @@ extension Lint.Rule {
             observe: { (source: borrowing Lint.Source.Parsed, severity) in
                 let observation = self.observe(source, severity)
                 guard !observation.findings.isEmpty else { return observation }
-                let message = Naming.Claim.fileMessage(of: claim, path: source.file.name.path)
+                let message = Naming.Claim.fileMessage(of: claim, path: source.file.name.id)
                 let kept = observation.findings.filter { finding in
                     finding.identifier != "path name grammar" || finding.message != message
                 }

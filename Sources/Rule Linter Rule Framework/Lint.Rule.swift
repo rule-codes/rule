@@ -278,7 +278,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard frameworkXCUITestIsUITestTarget(source.file.name.path) else { return [] }
+            guard frameworkXCUITestIsUITestTarget(source.file.name.id) else { return [] }
             var matches: [Diagnostic.Record] = []
             for node in Lint.Syntax.collect(
                 ImportDeclSyntax.self,

@@ -110,7 +110,7 @@ private func driver(
                     repeating: Rule.Source.Finding(
                         rule: suffix,
                         diagnostic: .init(
-                            location: .init(fileID: file, filePath: file, line: 5, column: 1),
+                            location: .init(fileID: file, filePath: "\(file)", line: 5, column: 1),
                             severity: .error,
                             identifier: "test file suffix",
                             message: "fixture"

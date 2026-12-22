@@ -157,7 +157,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard !Rule::Rule.Concept.isLeaf(source.file.name.path) else { return [] }
+            guard !Rule::Rule.Concept.isLeaf(source.file.name.id) else { return [] }
             var sites: [(node: Syntax, name: Swift::String, type: TypeSyntax, others: [Swift::String])] = []
             Lint.Syntax.walk(in: source.tree) { node in
                 if let function = node.as(FunctionDeclSyntax.self) {

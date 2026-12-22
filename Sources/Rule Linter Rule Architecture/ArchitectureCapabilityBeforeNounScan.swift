@@ -14,7 +14,7 @@ extension Lint.Rule {
             suppression: .both,
             controls: architectureCapabilityBeforeNounControls(in: repository),
             observe: { source, severity in
-                guard let target = Manifest.target(ofPath: source.file.name.path),
+                guard let target = Manifest.target(ofPath: source.file.name.id),
                     !target.hasSuffix("Test Support"),
                     !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
                 else {

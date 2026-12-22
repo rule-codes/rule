@@ -181,7 +181,7 @@ private struct Mended {
         func finding(_ rule: Lint.Rule.ID, _ file: Swift.String) -> Lint.Finding {
             .init(
                 record: .init(
-                    location: .init(fileID: file, filePath: file, line: 1, column: 1),
+                    location: .init(fileID: file, filePath: "\(file)", line: 1, column: 1),
                     severity: .warning,
                     identifier: rule.underlying,
                     message: "found"

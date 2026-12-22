@@ -235,7 +235,7 @@ func `a measurement of the staged copy is reported at the subject's own paths`()
             .init(
                 rule: rule,
                 diagnostic: .init(
-                    location: .init(fileID: staged, filePath: staged, line: 3, column: 5),
+                    location: .init(fileID: staged, filePath: "\(staged)", line: 3, column: 5),
                     severity: .error,
                     identifier: "Spacing",
                     message: "remove 1 space"
@@ -256,7 +256,7 @@ func `a measurement of the staged copy is reported at the subject's own paths`()
         Issue.record("the relocated measurement lost its finding")
         return
     }
-    #expect(finding.diagnostic.location.file.path == own)
+    #expect(finding.diagnostic.location.file.path?.string == own)
     #expect(finding.diagnostic.location.file.id == own)
     #expect(finding.diagnostic.message == "remove 1 space")
     #expect(finding.repair == .unavailable(.init(code: "unavailable", detail: own)))

@@ -52,7 +52,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let path = source.file.name.path
+            let path = source.file.name.id
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return [] }
             return MemoryUnsafePointerInPublicSignatureVisitor.found(in: source.tree).map { position in
                 let location = source.converter.location(for: position)

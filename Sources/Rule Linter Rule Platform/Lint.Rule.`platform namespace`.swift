@@ -12,7 +12,7 @@ extension Lint.Rule {
             default: .error,
             controls: platform ? platformNamespacePlatformControls : platformNamespaceControls,
             observe: { source, severity in
-                guard !platform, !platformNamespaceIsPackageManifest(source.file.name.path) else {
+                guard !platform, !platformNamespaceIsPackageManifest(source.file.name.id) else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
                 let matches = PlatformNamespace.matches(

@@ -47,7 +47,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard concurrencyIsSourceFile(source.file.name.path),
+            guard concurrencyIsSourceFile(source.file.name.id),
                 !concurrencyIsExecutable(source.path.underlying, tree: source.tree, index: source.index)
             else { return [] }
             return ConcurrencyDiscardedTask.findings(in: source.tree).map { finding in
