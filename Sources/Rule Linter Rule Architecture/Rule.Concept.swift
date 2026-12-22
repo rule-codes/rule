@@ -56,6 +56,12 @@ extension Rule.Concept {
         "exitcode": "Process.Status",
     ]
 
+    package static let text: Swift::Set<Swift::String> = [
+        "Diagnostic.File.filename",
+        "WHATWG.HTML.Download.Attribute.filename",
+        "MCP.Server.version",
+    ]
+
     package static func owner(of name: Swift::String, in concepts: [Swift::String: Swift::String] = values) -> Swift::String? {
         let words = Self.words(of: name)
         for start in words.indices {

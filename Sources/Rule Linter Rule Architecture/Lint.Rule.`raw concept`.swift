@@ -84,6 +84,21 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "raw concept free text by its declaration",
+                source: "extension Diagnostic {\n    public struct File {\n        public let filename: String?\n"
+                    + "        public init(filename: String? = nil) {}\n    }\n}\n"
+                    + "extension WHATWG.HTML.Download {\n    public struct Attribute {\n        public init(_ filename: String) {}\n    }\n}\n"
+                    + "extension MCP.Server {\n    public init(version: String) {}\n}",
+                path: "Sources/Ledger/Free.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "raw concept a free text name on another declaration",
+                source: "extension Ledger {\n    public struct File {\n        public let filename: String?\n    }\n}",
+                path: "Sources/Ledger/Other.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "raw concept call-site default",
                 source: "public func expect(filePath: String = #filePath) {}",
                 path: "Sources/Ledger/Expect.swift",
@@ -109,7 +124,8 @@ extension Lint.Rule {
                 return .visitChildren
             }
             return sites.compactMap { site in
-                rawConceptOwner(name: site.name, type: site.type).map { owner in
+                guard !Rule::Rule.Concept.text.contains("\(rawConceptDeclaration(around: site.node)).\(site.name)") else { return nil }
+                return rawConceptOwner(name: site.name, type: site.type).map { owner in
                     source.record(
                         at: site.node,
                         severity: severity,
@@ -132,6 +148,26 @@ private func rawConceptParameters(
         guard parameter.defaultValue?.value.is(MacroExpansionExprSyntax.self) != true else { return nil }
         return (Syntax(parameter), (parameter.secondName ?? parameter.firstName).text, parameter.type)
     }
+}
+
+private func rawConceptDeclaration(around node: Syntax) -> Swift::String {
+    var names: [Swift::String] = []
+    var current = node.parent
+    while let node = current {
+        if let decl = node.as(ExtensionDeclSyntax.self) {
+            names.append(decl.extendedType.trimmedDescription)
+        } else if let decl = node.as(StructDeclSyntax.self) {
+            names.append(decl.name.text)
+        } else if let decl = node.as(ClassDeclSyntax.self) {
+            names.append(decl.name.text)
+        } else if let decl = node.as(EnumDeclSyntax.self) {
+            names.append(decl.name.text)
+        } else if let decl = node.as(ActorDeclSyntax.self) {
+            names.append(decl.name.text)
+        }
+        current = node.parent
+    }
+    return names.reversed().joined(separator: ".")
 }
 
 private func rawConceptOwner(name: Swift::String, type: TypeSyntax) -> Swift::String? {
