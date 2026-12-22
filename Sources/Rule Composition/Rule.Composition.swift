@@ -18,6 +18,10 @@ extension Rule {
                 )
             }
             var departures: [Departure] = []
+            for member in ordered where member.manifest.targets.isEmpty {
+                departures.append(.init(member: member.name, state: .empty, detail: "it declares no target"))
+            }
+            ordered.removeAll { $0.manifest.targets.isEmpty }
             while let (kept, folded, target) = Self.clash(in: ordered) {
                 departures.append(
                     .init(

@@ -30,7 +30,7 @@ extension Rule.Sweep.Harness {
                     ("discarded", "the public interface \(interface)")
                 } else if interface.hasPrefix("not compared") {
                     ("discarded", "the public interface was \(interface)")
-                } else if !["green", "excepted", "offplatform"].contains(state) {
+                } else if !["green", "excepted", "empty", "offplatform"].contains(state) {
                     ("discarded", "\(state): \(detail.prefix(300))")
                 } else if !rose.isEmpty {
                     ("discarded", "a rule rose: \(rose.joined(separator: ", "))")

@@ -67,6 +67,17 @@ extension Rule.Application.Sweep.Package.Run {
             resolve = try await tool.swift(["package", "resolve", "--scratch-path", self.scratch], in: directory, log: log, timeout: limit(1200))
         }
         let scratch = ["--scratch-path", self.scratch]
+        if resolve.status == .exited(code: 0), !File(try Rule.Application.Compose.path("\(root)/Sources")).stat.isDirectory {
+            let dump = try await tool.swift(["package", "dump-package"] + scratch, in: directory, log: "\(logs)/\(name).dump.log", timeout: limit(600))
+            guard dump.status == .exited(code: 0) else {
+                judge(name, step: "dump-package", run: dump, since: t0)
+                return nil
+            }
+            if Self.targetless(dump.text) {
+                say(name, "empty", "it declares no target", since: t0)
+                return nil
+            }
+        }
         guard resolve.status == .exited(code: 0) else {
             let network = ["Failed to clone", "Could not resolve host", "no connectivity", "Failed to connect", "unable to access"]
             if network.contains(where: { resolve.text.contains($0) }) {
@@ -239,6 +250,14 @@ extension Rule.Application.Sweep.Package.Run {
 
     static func last(in text: Swift.String) -> Swift.String {
         Rule::Rule.Composition.Log.plain(text).split(whereSeparator: \.isNewline).last.map { Swift.String($0.prefix(300)) } ?? ""
+    }
+
+    static func targetless(_ dump: Swift.String) -> Swift.Bool {
+        do throws(JSON.Error) {
+            return try JSON.parse(Swift.String(dump.drop { $0 != "{" }))["targets"].array?.isEmpty == true
+        } catch {
+            return false
+        }
     }
 
     static func crashed(_ status: Process.Status) -> Swift.Bool {

@@ -67,7 +67,7 @@ extension Lint.Rule {
                 source: source.file,
                 severity: severity,
                 converter: source.converter,
-                modules: names.subtracting(source.types),
+                modules: NamingModuleSelectorImports.modules(among: names, types: source.types, index: source.index),
                 shown: NamingModuleSelectorImports.shown(names, in: source.tree.description),
                 tree: source.tree
             )
@@ -79,7 +79,7 @@ extension Lint.Rule {
                 source: source.file,
                 severity: .warning,
                 converter: source.converter,
-                modules: names.subtracting(source.types),
+                modules: NamingModuleSelectorImports.modules(among: names, types: source.types, index: source.index),
                 shown: NamingModuleSelectorImports.shown(names, in: source.tree.description),
                 tree: source.tree
             )

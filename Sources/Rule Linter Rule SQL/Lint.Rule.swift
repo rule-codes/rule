@@ -75,6 +75,16 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "sql edge HTTP client execute in a file that imports a SQL module",
+                source: """
+                    import AsyncHTTPClient
+                    import SQLite
+                    func send(_ request: Request) async throws { _ = try await HTTPClient.shared.execute(request, timeout: .seconds(1)) }
+                    """,
+                path: "Sources/Controls Network/Fetch.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "sql edge execute in a file that imports no SQL module",
                 source: """
                     import AsyncHTTPClient

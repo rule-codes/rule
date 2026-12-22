@@ -69,6 +69,19 @@ extension `Rule.Composition Tests` {
 }
 
 extension `Rule.Composition Tests`.Test.Unit {
+    @Test func `a member with no target leaves the composition as empty`() throws {
+        let retired = Rule.Composition.Member(
+            name: "retired",
+            checkout: File.Directory("/checkouts/retired"),
+            entries: ["Package.swift"],
+            manifest: .init(name: "retired", toolsVersion: .init(major: 6, minor: 4, patch: 0))
+        )
+        let composition = try Rule.Composition([retired, `Rule.Composition Tests`.prisms()])
+        #expect(composition.members.map(\.name) == ["prisms"])
+        #expect(composition.departures == [.init(member: "retired", state: .empty, detail: "it declares no target")])
+        #expect(!Rule.Composition.Result.State.empty.failed)
+    }
+
     @Test func `the tests kept, none left out, and the macro that needs a twin`() {
         let member = `Rule.Composition Tests`.optics()
         #expect(member.hasSources)
@@ -221,7 +234,7 @@ extension `Rule.Composition Tests`.Test.Unit {
         #expect(Rule.Composition.Log.plain(text) == "error: see here.")
     }
 
-    @Test func `red, not built and not run fail a run; green and excepted do not`() {
+    @Test func `red, not built and not run fail a run; green, excepted and empty do not`() {
         let failing = Rule.Composition.Result.State.allCases.filter(\.failed)
         #expect(failing == [.red, .notbuilt, .notrun])
     }

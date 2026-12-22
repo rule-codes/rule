@@ -34,7 +34,8 @@ extension Lint.SQL.Edge {
         "This rule checks every call of swift-sql's fetch.all, fetch.one, fetch.count or fetch.page, and of fetchAll, "
         + "fetchOne, fetchCount, fetchSet, fetchCursor or execute, whose first argument is an unlabelled name and whose receiver is rooted in a type "
         + "(`Letter.all.execute(db)`) or whose argument is `db`, `database` or `connection` "
-        + "(`statement.execute(db)`): it must sit lexically inside a closure passed to a database's "
+        + "(`statement.execute(db)`), where an execute takes that one argument and no other, as swift-sql's does, so "
+        + "an HTTP client's `execute(request, timeout:)` is none: it must sit lexically inside a closure passed to a database's "
         + "read, write, writeWithoutTransaction, withRollback or observe, inside the fetch(_:) of a "
         + "FetchKeyRequest or the run(_:) of a type conforming to something named Transaction (matched by "
         + "that last name only); and the statement it runs must be named, not built there with where, "
@@ -155,7 +156,12 @@ extension Lint.SQL.Edge {
             let argument = first.expression.as(DeclReferenceExprSyntax.self)
         else { return nil }
         guard isTypeRooted(base) || connections.contains(argument.baseName.text) else { return nil }
+        guard member.declName.baseName.text != "execute" || takesOnlyItsFirstArgument(node) else { return nil }
         return member
+    }
+
+    static func takesOnlyItsFirstArgument(_ node: FunctionCallExprSyntax) -> Swift::Bool {
+        node.arguments.count == 1 && node.trailingClosure == nil
     }
 
     static func isTypeRooted(_ expression: ExprSyntax) -> Swift::Bool {
