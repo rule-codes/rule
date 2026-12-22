@@ -7,6 +7,7 @@ extension Rule.Application {
         case ci(Rule::Rule.CI.Command)
         case shader(Rule::Rule.Application.Shader)
         case compose(Rule::Rule.Application.Compose)
+        case workspace(Rule::Rule.Application.Workspace)
         case rename(Rule::Rule.Application.Rename)
         case retire(Rule::Rule.Application.Retire)
         case allocations(Rule::Rule.Application.Allocations)
@@ -65,6 +66,12 @@ extension Rule.Application.CLI {
                     help: .init(abstract: "Write one package that builds and tests a list of repositories."),
                     initial: { .init() },
                     map: Self.compose
+                )
+                Command::Command.Subcommand.Case(
+                    "workspace",
+                    help: .init(abstract: "Write an Xcode workspace's members and its one scheme from the checkouts beside it."),
+                    initial: { .init() },
+                    map: Self.workspace
                 )
                 Command::Command.Subcommand.Case(
                     "rename",
@@ -207,6 +214,10 @@ extension Rule.Application.CLI {
         case .compose(var command):
             try await command.run()
             self = .compose(command)
+
+        case .workspace(var command):
+            try await command.run()
+            self = .workspace(command)
 
         case .rename(var command):
             try await command.run()

@@ -434,6 +434,7 @@ let package = Package(
                 .target(name: "Rule"),
                 .product(name: "File System", package: "file-system"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "JSON Macros", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
                 .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
@@ -586,6 +587,7 @@ let package = Package(
                 .target(name: "Rule Index"),
                 .product(name: "Compiler", package: "compiler"),
                 .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
+                .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Text", package: "text"),
@@ -937,6 +939,7 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Structure",
         dependencies: [
+            .target(name: "Rule"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Lint Rule Scope", package: "lint"),
             .target(name: "Rule Linter Rule Manifest"),
@@ -1373,10 +1376,12 @@ let linterRuleTargets: [Target] = [
     .testTarget(
         name: "Rule Linter Rule Product Tests",
         dependencies: [
+            .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Text", package: "text"),
             .target(name: "Rule Linter Rule Product"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Lint Rule Test Support", package: "lint"),
+            .product(name: "Lint Rule", package: "lint"),
         ]
     ),
     .target(
