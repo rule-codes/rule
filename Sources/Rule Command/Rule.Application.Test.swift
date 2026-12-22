@@ -94,7 +94,7 @@ extension Rule.Application.Test {
         let tests = File.System.Stat.exists(at: try Rule.Application.Compose.path("Tests/Package.swift"))
         for step in Self.steps(manifest: manifest, tests: tests, limits: limits) {
             if step.arguments == Limits.build {
-                let found = try await Errors.Found(in: step.directory)
+                let found = try await Rule.Application.Errors.Found(in: step.directory)
                 found.show()
                 if !found.isClean { Process.Exit.normal(1) }
                 continue
