@@ -66,7 +66,7 @@ private final class Reader: SyntaxVisitor {
                 clause.parameters.contains { $0.specifier != nil } ? nil : clause.parameters.map(\.name.text)
             } ?? []
         reading.shapes[Rule.Conformance.key(full)] = parameters
-        reading.arguments[Rule.Conformance.key(full)] = Self.arguments(generics, where: clause)
+        reading.requirements[Rule.Conformance.key(full)] = Self.requirements(generics, where: clause)
         let enclosing = scopes.last
         let marked = Self.has(modifiers, ["public", "open"])
         let visible =
@@ -121,8 +121,9 @@ private final class Reader: SyntaxVisitor {
     override func visitPost(_ node: EnumDeclSyntax) { scopes.removeLast() }
 
     override func visit(_ node: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        reading.shapes[Rule.Conformance.key((scopes.isEmpty ? "" : path + ".") + node.name.text)] =
-            node.genericParameterClause.map { $0.parameters.map(\.name.text) } ?? []
+        let full = (scopes.isEmpty ? "" : path + ".") + node.name.text
+        reading.shapes[Rule.Conformance.key(full)] = node.genericParameterClause.map { $0.parameters.map(\.name.text) } ?? []
+        if node.genericParameterClause == nil { reading.classes[Rule.Conformance.key(full)] = full }
         return .skipChildren
     }
 
@@ -179,7 +180,7 @@ private final class Reader: SyntaxVisitor {
         return .skipChildren
     }
 
-    static func arguments(_ generics: GenericParameterClauseSyntax?, where clause: GenericWhereClauseSyntax?) -> [Swift.String] {
+    static func requirements(_ generics: GenericParameterClauseSyntax?, where clause: GenericWhereClauseSyntax?) -> [Swift.String] {
         guard let generics else { return [] }
         return generics.parameters.map { parameter in
             var required = parameter.inheritedType?.trimmedDescription ?? ""
@@ -190,7 +191,7 @@ private final class Reader: SyntaxVisitor {
                     required += " & " + conformance.rightType.trimmedDescription
                 }
             }
-            return Rule.Conformance.argument(meeting: required)
+            return required
         }
     }
 

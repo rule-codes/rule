@@ -5,18 +5,21 @@ extension Rule.Conformance {
         package var subjects: [Subject]
         package var shapes: [Swift.String: [Swift.String]?]
         package var extensions: [Extension]
-        package var arguments: [Swift.String: [Swift.String]]
+        package var requirements: [Swift.String: [Swift.String]]
+        package var classes: [Swift.String: Swift.String]
 
         package init(
             subjects: [Subject] = [],
             shapes: [Swift.String: [Swift.String]?] = [:],
             extensions: [Extension] = [],
-            arguments: [Swift.String: [Swift.String]] = [:]
+            requirements: [Swift.String: [Swift.String]] = [:],
+            classes: [Swift.String: Swift.String] = [:]
         ) {
             self.subjects = subjects
             self.shapes = shapes
             self.extensions = extensions
-            self.arguments = arguments
+            self.requirements = requirements
+            self.classes = classes
         }
     }
 }
@@ -26,7 +29,8 @@ extension Rule.Conformance.Reading {
         subjects += other.subjects
         shapes.merge(other.shapes) { first, _ in first }
         extensions += other.extensions
-        arguments.merge(other.arguments) { first, _ in first }
+        requirements.merge(other.requirements) { first, _ in first }
+        classes.merge(other.classes) { first, _ in first }
     }
 
     package var resolved: [Rule.Conformance.Subject] {
@@ -48,7 +52,7 @@ extension Rule.Conformance.Reading {
             let given: [Swift.String]
             if let shape = shapes[key] {
                 guard let shape else { return nil }
-                given = arguments[key] ?? shape.map { _ in "Swift.Int" }
+                given = requirements[key]?.map(argument(meeting:)) ?? shape.map { _ in "Swift.Int" }
             } else if part.contains("<") {
                 given = []
             } else {
@@ -59,6 +63,29 @@ extension Rule.Conformance.Reading {
         let first = parts.first.map(Rule.Conformance.key) ?? ""
         let qualified = shapes[first] != nil && first != module ? "\(module)::" : ""
         return qualified + written.joined(separator: ".")
+    }
+
+    package func argument(meeting required: Swift.String) -> Swift.String {
+        let names = required.split(separator: "&").map { Rule.Conformance.key(Swift.String($0)) }
+        if let found = names.compactMap(classNamed).first { return found }
+        if names.contains("AnyObject") { return Rule.Conformance.Probe.object }
+        return Rule.Conformance.argument(meeting: required)
+    }
+
+    package func classed(_ subject: Rule.Conformance.Subject) -> Swift.Bool {
+        let parts = Rule.Conformance.parts(subject.name)
+        return parts.indices.contains { index in
+            let key = Rule.Conformance.key(parts[...index].joined(separator: "."))
+            return (requirements[key] ?? []).contains { required in
+                required.split(separator: "&").map { Rule.Conformance.key(Swift.String($0)) }
+                    .contains { $0 == "AnyObject" || classNamed($0) != nil }
+            }
+        }
+    }
+
+    private func classNamed(_ name: Swift.String) -> Swift.String? {
+        if let exact = classes[name] { return exact }
+        return classes.keys.sorted().first { $0.hasSuffix(".\(name)") }.flatMap { classes[$0] }
     }
 
     package func parameters(of subject: Rule.Conformance.Subject) -> [Swift.String]? {
