@@ -64,6 +64,7 @@ extension Rule.CI.Canon.Gitignore {
             "Sources/A Schema/Migrations.lock", "Sources/A Schema/Search.sqlite.lock", "Sources/A/Migrations.lock",
             "Sources/A Test Support/Fixtures/day.xml", "Sources/A Guidance/Texts/a/SKILL.md",
             "Sources/A Guidance/Texts/a/references/b.md", "Tests/A Tests/Migrations.lock", "rule-a-server/Package.swift",
+            ".gitattributes", "a-release/Package.swift", "a-release/Sources/a-release/main.swift",
         ]
 
         @Test(.timeLimit(.minutes(1)))
@@ -79,7 +80,7 @@ extension Rule.CI.Canon.Gitignore {
             for path in Self.product {
                 #expect(try Self.git(["check-ignore", "-q", "--no-index", path], in: directory) == 1, "\(path)")
             }
-            for path in ["Sources/A/a.lock", "Sources/A/day.xml", "Sources/A Test Support/day.xml", "Sources/A/Texts/a.md"] {
+            for path in ["Sources/A/a.lock", "Sources/A/day.xml", "Sources/A Test Support/day.xml", "Sources/A/Texts/a.md", "a-release/Package.resolved"] {
                 #expect(try Self.git(["check-ignore", "-q", "--no-index", path], in: directory) == 0, "\(path)")
             }
         }

@@ -25,7 +25,7 @@ extension Rule.Application.Tag.Swept {
         } catch {
             throw .configuration("census's checks are not JSON: \(error)")
         }
-        guard let checks = document["checks"].array else {
+        guard let checks = document.rows(named: "checks") else {
             throw .configuration("census's checks hold no checks array")
         }
         self.init()

@@ -65,7 +65,9 @@ extension Rule.Application.Lint {
                 the repository's limit, then the outcome. The exit status is the one a strict \
                 CI run would give: 0 when Quality · source would pass, 1 when it would fail \
                 (an error, or a rule over its limit), 2 when the lint could not be completed: UNMEASURED, never \
-                clean. A rule's limit is its number of findings at the first parent of HEAD. A repository's own CI \
+                clean. The message of every commit that is not yet on the remote is read too, merges aside: a first \
+                line over 72 characters, a second line that is not empty, or a body over five lines is an error. \
+                A rule's limit is its number of findings at the first parent of HEAD. A repository's own CI \
                 does not lint: a public repository's lint of record is the sweep's, a private one's a local run at \
                 the pushed head. \
                 --fix first applies the repairs the linter's rules propose (a rewrite, a new file, \
@@ -213,12 +215,14 @@ extension Rule.Application.Lint {
         }
         let uncommitted = !statusEntries.isEmpty
         let origin = try Rule::Rule.Repository.origin(remote)
+        let messages = rules ? [] : Message.unpushed(at: root, git: git)
         var only: Swift.Set<Git.Path>?
         if changed {
             let comparison = try Comparison(at: root, git: git)
             if comparison.files.isEmpty {
-                print(comparison.empty(subject: "\(origin)@\(revision.prefix(12))"))
-                return 0
+                for line in messages { print(line) }
+                print(comparison.empty(subject: "\(origin)@\(revision.prefix(12))", messages: messages.count))
+                return messages.isEmpty ? 0 : 1
             }
             only = Swift.Set(comparison.files.compactMap(Git.Path.init(rawValue:)))
         }
@@ -369,7 +373,7 @@ extension Rule.Application.Lint {
         let code = Self.code(
             Rule::Rule.CI.Command.Source.Policy.strict.code(
                 status: Rule::Rule.Source.Report.Status(parsed, expected: parsed.commitment),
-                errors: Self.errors(in: parsed, root: "\(root)", only: only) || !overruns.isEmpty
+                errors: Self.errors(in: parsed, root: "\(root)", only: only) || !overruns.isEmpty || !messages.isEmpty
             ),
             unread: unread
         )
@@ -378,6 +382,7 @@ extension Rule.Application.Lint {
             root: "\(root)",
             only: only,
             overruns: overruns,
+            messages: messages,
             subject: "\(repository)@\(revision.prefix(12))" + (uncommitted || fix ? ", working tree" : "")
                 + (changed ? ", changed files" : ""),
             exitCode: code
@@ -522,12 +527,14 @@ extension Rule.Application.Lint {
         root: Swift.String,
         only: Swift.Set<Git.Path>? = nil,
         overruns: [Swift.String],
+        messages: [Swift.String] = [],
         subject: Swift.String,
         exitCode: Swift.Int32
     ) -> [Swift.String] {
         let status = Rule::Rule.Source.Report.Status(report, expected: report.commitment)
         if case .unmeasured = status {
-            return Rule::Rule.CI.Command.Source.summary(report, exitCode: exitCode, limit: .max)
+            return messages
+                + Rule::Rule.CI.Command.Source.summary(report, exitCode: exitCode, limit: .max)
                 .map { $0.replacing("rule codes ci source:", with: "rule codes lint: \(subject):", maxReplacements: 1) }
         }
         let prefix = root.hasSuffix("/") ? root : root + "/"
@@ -576,6 +583,8 @@ extension Rule.Application.Lint {
             counts.errors += reasons.count
             lines += reasons.map { "control \(evidence.identity): error: \($0.code): \($0.detail)" }
         }
+        counts.errors += messages.count
+        lines += messages
         lines += overruns
         let total = counts.errors + counts.warnings + counts.notes
         let outcome =

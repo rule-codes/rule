@@ -34,10 +34,11 @@ extension Rule.Application.Coverage {
                 it prints every function with a coverage record, its file and line, and how often the tests ran \
                 it; a function with no record is not shown (a protocol requirement, a stored property, code the \
                 compiler did not emit). A function in a file under a folder named Generated is printed with --json \
-                and is in neither the verdict nor the totals. So is what no test can record, because the counters of \
-                a process that a trap ends are lost: the message of precondition, preconditionFailure, fatalError, \
-                assert and assertionFailure, and the body of a declaration that returns Never. Their condition, \
-                and every other autoclosure, is judged. A public declaration under `#if os(...)` or `#if canImport(...)` whose \
+                and is in neither the verdict nor the totals. What no test can run is an exception, printed with its \
+                reason and in neither the verdict nor the totals: a function, property or closure that returns Never, \
+                a function or closure with a Never parameter, what is written inside either, and the message of \
+                precondition, preconditionFailure, fatalError, assert and assertionFailure. Their condition, and \
+                every other autoclosure, is judged. A public declaration under `#if os(...)` or `#if canImport(...)` whose \
                 condition does not hold where it runs does not exist there: it is printed as an exception, absent \
                 on this platform, and asked of the compiler with `swiftc -typecheck`. The state is green when every \
                 function with a record ran, red when one never ran, when a library target that declares functions \
@@ -45,7 +46,8 @@ extension Rule.Application.Coverage {
                 no record while the libraries declare package functions, notbuilt when the tests gave no record \
                 because a package it depends on does not compile, and empty when they declare none. --json prints instead one \
                 JSON object per function (target, function, file, line, count, state executed or never executed), \
-                one per declaration absent on this platform (target, declaration, state absent), and last the \
+                one per exception (target, function, file, line, reason, state exception), one per declaration \
+                absent on this platform (target, declaration, state absent), and last the \
                 package's state with its totals. The exit status is 0 when green or empty, 1 when red or notbuilt, and 2 \
                 when it could not run.
                 """
@@ -63,7 +65,7 @@ extension Rule.Application.Coverage {
             Command::Command.Flag(
                 \.json,
                 name: .long(.literal("json")),
-                help: .init(abstract: "Print one JSON object per function, per absent declaration, and for the package.")
+                help: .init(abstract: "Print one JSON object per function, per exception, per absent declaration, and for the package.")
             )
         }
     }
@@ -133,15 +135,19 @@ extension Rule.Application.Coverage {
             var read = export.functions(root: root, libraries: directories)
             lines = export.lines(root: root, libraries: directories)
             let names = try await Self.demangle(read.map(\.mangled))
+            let signatures = Rule::Rule.Coverage.Demangling.exceptions(try await Self.demangled(read.map(\.mangled), ["--expand"]))
             for index in read.indices {
-                read[index].name = names[read[index].mangled] ?? read[index].mangled
-                read[index].unrecordable = unrecordable[read[index].file]?.holds(line: read[index].line, column: read[index].column) ?? false
+                let function = read[index]
+                read[index].name = names[function.mangled] ?? function.mangled
+                read[index].exception =
+                    unrecordable[function.file]?.exception(line: function.line, column: function.column) ?? signatures[function.mangled]
             }
             functions = read
         }
         let broken = functions == nil && failed != 0 ? Rule::Rule.Coverage.State.broken(output, root: root) : []
         let written = functions?.filter { !$0.generated }
-        let judged = written?.filter { !$0.unrecordable }
+        let judged = written?.filter { $0.exception == nil }
+        let exceptions = written?.count { $0.exception != nil } ?? 0
         var state = Rule::Rule.Coverage.State(
             functions: written,
             declared: declared,
@@ -155,6 +161,15 @@ extension Rule.Application.Coverage {
             let gone = absent[library.target] ?? []
             if json {
                 for function in own {
+                    if let exception = function.exception, !function.generated {
+                        print(
+                            JSON.object([
+                                ("target", .string(function.target)), ("function", .string(function.name)), ("file", .string(function.file)),
+                                ("line", .number(function.line)), ("reason", .string(exception.spelled)), ("state", .string("exception")),
+                            ]).serialize()
+                        )
+                        continue
+                    }
                     print(
                         JSON.object([
                             ("target", .string(function.target)), ("function", .string(function.name)), ("file", .string(function.file)),
@@ -172,13 +187,16 @@ extension Rule.Application.Coverage {
             } else {
                 let line = lines[library.target] ?? (0, 0)
                 let skipped = own.count { $0.generated }
-                let dying = own.count { !$0.generated && $0.unrecordable }
-                let own = own.filter { !$0.generated && !$0.unrecordable }
+                let excepted = own.filter { !$0.generated && $0.exception != nil }
+                let own = own.filter { !$0.generated && $0.exception == nil }
                 print(
-                    "\(library.target): \(own.count { $0.count > 0 }) of \(own.count) functions executed, \(line.covered) of \(line.count) lines; \(gone.count) public declarations not on this platform; \(skipped) generated functions, \(dying) trap messages and Never functions not judged"
+                    "\(library.target): \(own.count { $0.count > 0 }) of \(own.count) functions executed, \(line.covered) of \(line.count) lines; \(gone.count) public declarations not on this platform; \(skipped) generated functions not judged, \(excepted.count) exceptions"
                 )
                 for function in own where function.count == 0 {
                     print("    never executed\t\(function.name)\t\(function.file):\(function.line)")
+                }
+                for function in excepted {
+                    print("    exception\t\(function.name)\t\(function.file):\(function.line)\t\(function.exception?.spelled ?? "")")
                 }
                 for declaration in gone { print("    absent\t\(declaration)") }
             }
@@ -199,13 +217,14 @@ extension Rule.Application.Coverage {
                 JSON.object([
                     ("package", .string(package)), ("state", .string(state.spelled)), ("functions", .number(total)),
                     ("executed", .number(total - never)), ("never executed", .number(never)), ("absent", .number(excused)),
+                    ("exceptions", .number(exceptions)),
                     ("lines", .number(count)), ("lines executed", .number(covered)), ("tests passed", .bool(failed == 0)),
                 ]).serialize()
             )
         } else {
             switch state {
             case .green:
-                print("green: \(total) functions, every one executed; \(covered) of \(count) lines; \(excused) public declarations are not on this platform")
+                print("green: \(total) functions, every one executed; \(covered) of \(count) lines; \(exceptions) exceptions; \(excused) public declarations are not on this platform")
 
             case .empty:
                 print("empty: \(package) declares no function")
@@ -271,14 +290,18 @@ extension Rule.Application.Coverage {
     }
 
     static func demangle(_ mangled: [Swift.String]) async throws(Rule::Rule.Error) -> [Swift.String: Swift.String] {
-        var names: [Swift.String: Swift.String] = [:]
+        Rule::Rule.Coverage.Export.demangled(try await demangled(mangled, []))
+    }
+
+    static func demangled(_ mangled: [Swift.String], _ flags: [Swift.String]) async throws(Rule::Rule.Error) -> Swift.String {
+        var output = ""
         var start = 0
         while start < mangled.count {
             let chunk = Swift.Array(mangled[start..<Swift.min(start + 200, mangled.count)])
             start += chunk.count
-            let output = try await Rule.Application.Sweep.Lint.run(["swift", "demangle", "--simplified"] + chunk)
-            names.merge(Rule::Rule.Coverage.Export.demangled(output.out)) { first, _ in first }
+            let read = try await Rule.Application.Sweep.Lint.run(["swift", "demangle", "--simplified"] + flags + chunk)
+            output += read.out + "\n"
         }
-        return names
+        return output
     }
 }

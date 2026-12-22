@@ -23,6 +23,7 @@ extension Rule.Application {
         case traits(Rule::Rule.Application.Traits)
         case libraries(Rule::Rule.Application.Libraries)
         case skill(Rule::Rule.Application.Skill)
+        case answers(Rule::Rule.Application.Answers)
         case test(Rule::Rule.Application.Test)
     }
 }
@@ -160,6 +161,12 @@ extension Rule.Application.CLI {
                     map: Self.skill
                 )
                 Command::Command.Subcommand.Case(
+                    "answers",
+                    help: .init(abstract: "Say whether each answer of rule.codes and the lint are there, and how old each is."),
+                    initial: { .init() },
+                    map: Self.answers
+                )
+                Command::Command.Subcommand.Case(
                     "test",
                     help: .init(abstract: "Build and test the package in the current directory as each repository's CI does."),
                     initial: { .init() },
@@ -250,6 +257,10 @@ extension Rule.Application.CLI {
         case .skill(var command):
             try await command.run()
             self = .skill(command)
+
+        case .answers(var command):
+            try await command.run()
+            self = .answers(command)
 
         case .test(var command):
             try await command.run()

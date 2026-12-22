@@ -23,15 +23,16 @@ extension Rule.Application.Tag.Readiness {
         } catch {
             throw .configuration("census's readiness is not JSON: \(error)")
         }
-        guard let ready = document["ready"].array else {
+        guard let ready = document.rows(named: "ready") else {
             throw .configuration("census's readiness holds no ready array")
         }
         self.init()
         for row in ready {
             guard let repository = Swift.String(row["repository"] as JSON?)?.lowercased() else { continue }
             if let head = Swift.String(row["head"] as JSON?) { heads[repository] = head }
-            var lacks = (row["missing"].array ?? []).compactMap { Swift.String($0 as JSON?) }
-            if lacks.isEmpty, Swift.Bool(row["ready"]) != true { lacks = ["not ready"] }
+            let stated = row["missing"].array
+            var lacks = (stated ?? []).compactMap { Swift.String($0 as JSON?) }
+            if lacks.isEmpty, stated == nil || Swift.Bool(row["ready"]) == false { lacks = ["not ready"] }
             missing[repository] = lacks
         }
     }

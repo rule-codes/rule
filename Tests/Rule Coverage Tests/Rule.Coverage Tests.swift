@@ -157,21 +157,223 @@ extension `Rule.Coverage Tests` {
     @Test(arguments: ["\"negative", "value > 4 ?", "\"no body\"", "{ preconditionFailure", "\"dies\""])
     func `a trap's message and a function that returns Never are not judged`(text: Swift.String) throws {
         let position = try Self.position(of: text)
-        #expect(Rule.Coverage.Unrecordable(source: Self.trapping).holds(line: position.line, column: position.column))
+        #expect(Rule.Coverage.Unrecordable(source: Self.trapping).exception(line: position.line, column: position.column) != nil)
     }
 
     @Test(arguments: ["value >= 0", "value > 0 &&", "value < 9", "String(repeating", "return value"])
     func `a trap's condition and every other autoclosure stay judged`(text: Swift.String) throws {
         let position = try Self.position(of: text)
-        #expect(!Rule.Coverage.Unrecordable(source: Self.trapping).holds(line: position.line, column: position.column))
+        #expect(Rule.Coverage.Unrecordable(source: Self.trapping).exception(line: position.line, column: position.column) == nil)
     }
 
     @Test
     func `a function no test can record does not turn the state red, and another one does`() {
         var dying = Rule.Coverage.Function(target: "Kit", mangled: "$sDie", file: "Kit.swift", line: 1, count: 0)
-        dying.unrecordable = true
+        dying.exception = .returnsNever
         let unrun = Rule.Coverage.Function(target: "Kit", mangled: "$sUnrun", file: "Kit.swift", line: 2, count: 0)
         #expect(Rule.Coverage.State(functions: [dying], declared: ["Kit": 1]) == .green)
         #expect(Rule.Coverage.State(functions: [dying, unrun], declared: ["Kit": 1]) == .red)
+    }
+}
+
+extension `Rule.Coverage Tests` {
+    static let signatures = """
+        Demangling for $sDies
+        kind=Global
+          kind=Function
+            kind=Module, text="Kit"
+            kind=Identifier, text="f"
+            kind=Type
+              kind=FunctionType
+                kind=ArgumentTuple
+                  kind=Type
+                    kind=Tuple
+                kind=ReturnType
+                  kind=Type
+                    kind=Enum
+                      kind=Module, text="Swift"
+                      kind=Identifier, text="Never"
+        $sDies ---> x
+        Demangling for $sTaken
+        kind=Global
+          kind=Function
+            kind=Module, text="Kit"
+            kind=Identifier, text="f"
+            kind=Type
+              kind=FunctionType
+                kind=ArgumentTuple
+                  kind=Type
+                    kind=Enum
+                      kind=Module, text="Swift"
+                      kind=Identifier, text="Never"
+                kind=ReturnType
+                  kind=Type
+                    kind=Enum
+                      kind=Module, text="Swift"
+                      kind=Identifier, text="Int"
+        $sTaken ---> x
+        Demangling for $sClosure
+        kind=Global
+          kind=ExplicitClosure
+            kind=Function
+              kind=Module, text="Kit"
+              kind=Identifier, text="f"
+              kind=Type
+                kind=FunctionType
+                  kind=ArgumentTuple
+                    kind=Type
+                      kind=Enum
+                        kind=Module, text="Swift"
+                        kind=Identifier, text="Int"
+                  kind=ReturnType
+                    kind=Type
+                      kind=Enum
+                        kind=Module, text="Swift"
+                        kind=Identifier, text="Int"
+            kind=Number, index=0
+            kind=Type
+              kind=FunctionType
+                kind=ArgumentTuple
+                  kind=Type
+                    kind=Enum
+                      kind=Module, text="Swift"
+                      kind=Identifier, text="Never"
+                kind=ReturnType
+                  kind=Type
+                    kind=Enum
+                      kind=Module, text="Swift"
+                      kind=Identifier, text="Int"
+        $sClosure ---> x
+        Demangling for $sInDies
+        kind=Global
+          kind=ExplicitClosure
+            kind=Function
+              kind=Module, text="Kit"
+              kind=Identifier, text="f"
+              kind=Type
+                kind=FunctionType
+                  kind=ArgumentTuple
+                    kind=Type
+                      kind=Tuple
+                  kind=ReturnType
+                    kind=Type
+                      kind=Enum
+                        kind=Module, text="Swift"
+                        kind=Identifier, text="Never"
+            kind=Number, index=0
+            kind=Type
+              kind=FunctionType
+                kind=ArgumentTuple
+                  kind=Type
+                    kind=Tuple
+                kind=ReturnType
+                  kind=Type
+                    kind=Enum
+                      kind=Module, text="Swift"
+                      kind=Identifier, text="Int"
+        $sInDies ---> x
+        Demangling for $sInTaken
+        kind=Global
+          kind=ExplicitClosure
+            kind=Function
+              kind=Module, text="Kit"
+              kind=Identifier, text="f"
+              kind=Type
+                kind=FunctionType
+                  kind=ArgumentTuple
+                    kind=Type
+                      kind=Enum
+                        kind=Module, text="Swift"
+                        kind=Identifier, text="Never"
+                  kind=ReturnType
+                    kind=Type
+                      kind=Enum
+                        kind=Module, text="Swift"
+                        kind=Identifier, text="Int"
+            kind=Number, index=0
+            kind=Type
+              kind=FunctionType
+                kind=ArgumentTuple
+                  kind=Type
+                    kind=Tuple
+                kind=ReturnType
+                  kind=Type
+                    kind=Enum
+                      kind=Module, text="Swift"
+                      kind=Identifier, text="Int"
+        $sInTaken ---> x
+        Demangling for $sProperty
+        kind=Global
+          kind=Getter
+            kind=Variable
+              kind=Type
+                kind=Enum
+                  kind=Module, text="Swift"
+                  kind=Identifier, text="Never"
+        $sProperty ---> x
+        Demangling for $sOrdinary
+        kind=Global
+          kind=Function
+            kind=Module, text="Kit"
+            kind=Identifier, text="f"
+            kind=Type
+              kind=FunctionType
+                kind=ArgumentTuple
+                  kind=Type
+                    kind=Enum
+                      kind=Module, text="Swift"
+                      kind=Identifier, text="Int"
+                kind=ReturnType
+                  kind=Type
+                    kind=Enum
+                      kind=Module, text="Swift"
+                      kind=Identifier, text="Int"
+        $sOrdinary ---> x
+        Demangling for $sReturnsClosure
+        kind=Global
+          kind=Function
+            kind=Module, text="Kit"
+            kind=Identifier, text="f"
+            kind=Type
+              kind=FunctionType
+                kind=ArgumentTuple
+                  kind=Type
+                    kind=Tuple
+                kind=ReturnType
+                  kind=Type
+                    kind=FunctionType
+                      kind=ArgumentTuple
+                        kind=Type
+                          kind=Enum
+                            kind=Module, text="Swift"
+                            kind=Identifier, text="Never"
+                      kind=ReturnType
+                        kind=Type
+                          kind=Enum
+                            kind=Module, text="Swift"
+                            kind=Identifier, text="Int"
+        $sReturnsClosure ---> x
+        """
+
+    @Test(arguments: ["$sDies", "$sProperty", "$sInDies"])
+    func `what returns Never, and what is written inside it, is an exception`(symbol: Swift.String) {
+        #expect(Rule.Coverage.Demangling.exceptions(Self.signatures)[symbol] == .returnsNever)
+    }
+
+    @Test(arguments: ["$sTaken", "$sClosure", "$sInTaken"])
+    func `what has a Never parameter, and what is written inside it, is an exception`(symbol: Swift.String) {
+        #expect(Rule.Coverage.Demangling.exceptions(Self.signatures)[symbol] == .takesNever)
+    }
+
+    @Test(arguments: ["$sOrdinary", "$sReturnsClosure"])
+    func `an ordinary function beside them is still judged`(symbol: Swift.String) {
+        #expect(Rule.Coverage.Demangling.exceptions(Self.signatures)[symbol] == nil)
+    }
+
+    @Test
+    func `a trap's message is an exception of its own`() throws {
+        let position = try Self.position(of: "\"negative")
+        let source = Rule.Coverage.Unrecordable(source: Self.trapping)
+        #expect(source.exception(line: position.line, column: position.column) == .trapMessage)
     }
 }
