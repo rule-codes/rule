@@ -134,6 +134,36 @@ extension Lint.Rule {
                 expectation: .findings(2)
             ),
             .init(
+                id: "raw concept a path of keys or names, as a list",
+                source: "static func path(_ key: String, _ path: [String]) -> [String] { [key] + path }",
+                path: "Sources/Ledger/Error.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "raw concept a declaration's path in its module",
+                source: "extension Interfaces {\n    mutating func emitted(module: String, path: String) -> Bool { true }\n"
+                    + "    static func split(_ path: String) -> String.Index? { nil }\n}",
+                path: "Sources/Ledger/Interfaces.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "raw concept a declaration path and a JSON path by their names",
+                source: "public struct Entry {\n    public var symbolPath: String\n    public var jsonPath: String?\n}\n"
+                    + "extension JSON {\n    public struct Path {\n        public init(_ path: String) {}\n    }\n}\n"
+                    + "public struct Symbol {\n    public let path: String\n}",
+                path: "Sources/Ledger/Entry.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "raw concept file paths beside a JSON or symbol type",
+                source: "extension JSON.File {\n    public init(path: String) {}\n}\n"
+                    + "extension Symbol.Graph {\n    public init(path: String) {}\n    public func add(files: Int, paths: [String]) {}\n}\n"
+                    + "extension Glob.Error {\n    init(from error: Directory.Error, path: String) {}\n}\n"
+                    + "public struct List {\n    public var directory: [String]\n    public var filePath: [String]\n}",
+                path: "Sources/Ledger/File.swift",
+                expectation: .findings(5)
+            ),
+            .init(
                 id: "raw concept call-site default",
                 source: "public func expect(filePath: String = #filePath) {}",
                 path: "Sources/Ledger/Expect.swift",
@@ -142,7 +172,7 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             guard !Rule::Rule.Concept.isLeaf(source.file.name.path) else { return [] }
-            var sites: [(node: Syntax, name: Swift::String, type: TypeSyntax)] = []
+            var sites: [(node: Syntax, name: Swift::String, type: TypeSyntax, others: [Swift::String])] = []
             Lint.Syntax.walk(in: source.tree) { node in
                 if let function = node.as(FunctionDeclSyntax.self) {
                     sites += rawConceptParameters(function.signature.parameterClause)
@@ -153,15 +183,18 @@ extension Lint.Rule {
                         guard let name = binding.pattern.as(IdentifierPatternSyntax.self)?.identifier.text,
                             let type = binding.typeAnnotation?.type
                         else { continue }
-                        sites.append((Syntax(binding), name, type))
+                        sites.append((Syntax(binding), name, type, []))
                     }
                 }
                 return .visitChildren
             }
+            let interfaces = Swift::Set(
+                sites.filter { $0.name == "path" && $0.others.contains("module") }.map { rawConceptDeclaration(around: $0.node) }
+            )
             return sites.compactMap { site in
                 let declaration = rawConceptDeclaration(around: site.node)
                 guard !Rule::Rule.Concept.text.contains("\(declaration).\(site.name)") else { return nil }
-                return rawConceptOwner(name: site.name, type: site.type, in: declaration).map { owner in
+                return rawConceptOwner(name: site.name, type: site.type, in: declaration, besideModule: interfaces.contains(declaration)).map { owner in
                     source.record(
                         at: site.node,
                         severity: severity,
@@ -179,10 +212,11 @@ extension Lint.Rule {
 
 private func rawConceptParameters(
     _ clause: FunctionParameterClauseSyntax
-) -> [(node: Syntax, name: Swift::String, type: TypeSyntax)] {
-    clause.parameters.compactMap { parameter in
+) -> [(node: Syntax, name: Swift::String, type: TypeSyntax, others: [Swift::String])] {
+    let names = clause.parameters.map { ($0.secondName ?? $0.firstName).text }
+    return zip(clause.parameters, names).compactMap { parameter, name in
         guard parameter.defaultValue?.value.is(MacroExpansionExprSyntax.self) != true else { return nil }
-        return (Syntax(parameter), (parameter.secondName ?? parameter.firstName).text, parameter.type)
+        return (Syntax(parameter), name, parameter.type, names)
     }
 }
 
@@ -206,8 +240,14 @@ private func rawConceptDeclaration(around node: Syntax) -> Swift::String {
     return names.reversed().joined(separator: ".")
 }
 
-private func rawConceptOwner(name: Swift::String, type: TypeSyntax, in declaration: Swift::String) -> Swift::String? {
+private func rawConceptOwner(
+    name: Swift::String,
+    type: TypeSyntax,
+    in declaration: Swift::String,
+    besideModule: Swift::Bool
+) -> Swift::String? {
     if rawConceptIsRaw(type) {
+        if Rule::Rule.Concept.isNamePath(name, isList: rawConceptIsList(type), in: declaration, besideModule: besideModule) { return nil }
         let owner = Rule::Rule.Concept.owner(of: name)
         if owner == Rule::Rule.Concept.values["language"], Rule::Rule.Concept.isCodeBlock(declaration) { return nil }
         return owner
@@ -220,6 +260,11 @@ private func rawConceptIsNumber(_ type: TypeSyntax) -> Swift::Bool {
     if let optional = type.as(OptionalTypeSyntax.self) { return rawConceptIsNumber(optional.wrappedType) }
     return ["Int", "Swift.Int", "Swift::Int", "Int32", "Swift.Int32", "Swift::Int32", "UInt16", "Swift.UInt16", "Swift::UInt16"]
         .contains(type.trimmedDescription)
+}
+
+private func rawConceptIsList(_ type: TypeSyntax) -> Swift::Bool {
+    if let optional = type.as(OptionalTypeSyntax.self) { return rawConceptIsList(optional.wrappedType) }
+    return type.is(ArrayTypeSyntax.self)
 }
 
 private func rawConceptIsRaw(_ type: TypeSyntax) -> Swift::Bool {

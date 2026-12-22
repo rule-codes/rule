@@ -1,6 +1,6 @@
 package import Package
 
-private let manifestDomainEndings: Swift::Set<Swift::String> = ["com", "org", "net", "io", "co", "dev", "ai", "app", "me"]
+private let manifestDomainEndings: Swift::Set<Swift::String> = ["com", "org", "io", "co", "me"]
 
 package struct ManifestVendor: Sendable {
     package let publisher: Swift::String

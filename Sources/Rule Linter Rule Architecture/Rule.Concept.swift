@@ -86,6 +86,23 @@ extension Rule.Concept {
         return zip(words, words.dropFirst()).contains { $0 == ("code", "block") }
     }
 
+    package static func isNamePath(
+        _ name: Swift::String,
+        isList: Swift::Bool,
+        in declaration: Swift::String,
+        besideModule: Swift::Bool
+    ) -> Swift::Bool {
+        let words = Self.words(of: name)
+        guard words.last == "path" else { return false }
+        if let kind = words.dropLast().last { return Self.named.contains(kind) }
+        if isList || besideModule { return true }
+        let owner = declaration.split(separator: ".").flatMap { Self.words(of: Swift::String($0)) }
+        return owner.last.map { ["declaration", "symbol"].contains($0) } == true
+            || owner.suffix(2) == ["json", "path"] || owner.suffix(2) == ["json", "pointer"]
+    }
+
+    private static let named: Swift::Set<Swift::String> = ["coding", "declaration", "json", "key", "member", "symbol"]
+
     package static func words(of name: Swift::String) -> [Swift::String] {
         Lint.Syntax.Identifier.words(of: name)
     }
