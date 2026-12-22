@@ -220,7 +220,8 @@ extension Rule.Application.Sweep.Part.Run {
         default:
             let last = Rule::Rule.Composition.Log.plain(run.text).split(separator: "\n").last.map { Swift.String($0.prefix(400)) } ?? ""
             let first =
-                Rule::Rule.Composition.Log.failure(in: run.text).map(Rule.Application.Sweep.Part.shortened)
+                Rule::Rule.Sweep.Reason(log: run.text).text
+                ?? Rule::Rule.Composition.Log.failure(in: run.text).map(Rule.Application.Sweep.Part.shortened)
                 ?? "swift test ended with \(run.status): \(last)"
             say(name, "red", "a test fails: \(first)", tests: count, seconds: seconds)
         }

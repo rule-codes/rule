@@ -12,6 +12,7 @@ import Package_Manager_Model
 import Process
 package import Rule
 import Rule_Composition
+import Rule_Sweep
 import Thread
 
 extension Rule.Application {
@@ -606,7 +607,8 @@ extension Rule.Application.Compose {
                 say(member, .red, "its tests did not end within \(seconds) s", tests: count)
 
             default:
-                let failure = Rule::Rule.Composition.Log.failure(in: run.text) ?? "swift test ended with \(run.status)"
+                let failure =
+                    Rule::Rule.Sweep.Reason(log: run.text).text ?? Rule::Rule.Composition.Log.failure(in: run.text) ?? "swift test ended with \(run.status)"
                 say(member, .red, "a test fails: \(failure)", tests: count)
             }
         }

@@ -111,6 +111,39 @@ import Testing
 }
 
 extension `Rule.Sweep.Reason Tests` {
+    @Test func `every failed test keeps its issue line in full, past the limit of the excerpt`() throws {
+        let message = Swift.String(repeating: "x", count: 700)
+        let issues = (1...12).map { "✘ Test `case \($0)`() recorded an issue at Parser Tests.swift:\($0):9: Expectation failed: \(message) \($0)" }
+        let log = issues.joined(separator: "\n")
+        let reason = Rule.Sweep.Reason(log: log)
+        #expect(reason.issues == issues)
+        let text = try #require(reason.text)
+        for issue in issues { #expect(text.contains(issue)) }
+    }
+
+    @Test func `XCTest issue lines are kept`() throws {
+        let log = """
+            Test Case 'Parser.testNumber' started at 2026-12-22 07:00:00.000
+            /w/work/fleet/parser/Tests/Parser Tests/Parser.swift:12: error: Parser.testNumber : XCTAssertEqual failed: ("12") is not equal to ("13")
+            Test Case 'Parser.testNumber' failed (0.001 seconds)
+            """
+        let reason = Rule.Sweep.Reason(log: log)
+        #expect(reason.issues == [#"fleet/parser/Tests/Parser Tests/Parser.swift:12: error: Parser.testNumber : XCTAssertEqual failed: ("12") is not equal to ("13")"#])
+    }
+
+    @Test func `a log with Windows line ends is read line by line`() throws {
+        let log = [
+            "◇ Test run started.",
+            "✘ Test `a number parses`() recorded an issue at Parser Tests.swift:18:9: Expectation failed: false",
+            "✘ Test `a number parses`() failed after 0.002 seconds with 1 issue.",
+            "C:\\w\\fleet\\clock\\Sources\\Clock.swift:33:25: error: expression uses unsafe constructs",
+        ].joined(separator: "\r\n")
+        let reason = Rule.Sweep.Reason(log: log)
+        #expect(reason.failed == ["`a number parses`()"])
+        #expect(reason.issues.count == 1)
+        #expect(reason.error == "fleet/clock\\Sources\\Clock.swift:33:25: error: expression uses unsafe constructs")
+    }
+
     @Test func `a red result takes the reason as its detail, and other results stay as they are`() throws {
         let log = "Sources/A/A.swift:3:5: error: cannot find 'b' in scope"
         let red = try JSON.parse(#"{"name":"a","state":"red","detail":"build exited with status 1","part":"g1"}"#)

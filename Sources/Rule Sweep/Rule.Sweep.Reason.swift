@@ -7,6 +7,8 @@ extension Rule.Sweep {
         package var error: Swift.String?
         package var failed: [Swift.String]
         package var failures: Swift.Int
+        package var issues: [Swift.String]
+        package var unshown: Swift.Int
         package var running: [Swift.String]
         package var trap: Swift.String?
         package var lines: [Swift.String]
@@ -15,10 +17,23 @@ extension Rule.Sweep {
 
 extension Rule.Sweep.Reason {
     package init(log: Swift.String) {
-        let lines = Rule.Composition.Log.plain(log).replacing("\r", with: "").split(separator: "\n", omittingEmptySubsequences: false).map(Swift.String.init)
+        let lines = Rule.Composition.Log.plain(log).split(separator: "\n", omittingEmptySubsequences: false).map(Swift.String.init)
         var error: (index: Swift.Int, line: Swift.String)?
         var failed: [Swift.String] = []
-        var issues: [Swift.ClosedRange<Swift.Int>] = []
+        var around: [Swift.ClosedRange<Swift.Int>] = []
+        var issues: [Swift.String] = []
+        var counted: [Swift.String: Swift.Int] = [:]
+        var unshown = 0
+        func keep(_ line: Swift.String, of name: Swift.String) {
+            let issue = Self.shortened(line.trimmed)
+            guard !issues.contains(issue) else { return }
+            guard counted[name, default: 0] < Self.most else {
+                unshown += 1
+                return
+            }
+            counted[name, default: 0] += 1
+            issues.append(issue)
+        }
         var started: [Swift.String] = []
         var trap: (index: Swift.Int, line: Swift.String, running: [Swift.String])?
         for (index, line) in lines.enumerated() {
@@ -36,12 +51,16 @@ extension Rule.Sweep.Reason {
                 case .failed:
                     started.removeAll { $0 == test.name }
                     if !failed.contains(test.name) { failed.append(test.name) }
-                    if issues.count < Self.most { issues.append(index - 2...index) }
+                    if around.count < Self.most { around.append(index - 2...index) }
 
                 case .issue:
                     if !failed.contains(test.name) { failed.append(test.name) }
-                    if issues.count < Self.most { issues.append(index...index + 1) }
+                    if around.count < Self.most { around.append(index...index + 1) }
+                    keep(line, of: test.name)
                 }
+            }
+            if let name = Self.expectation(line) {
+                keep(line, of: name)
             }
             if trap == nil, Self.trapped(line) {
                 trap = (index, Self.shortened(line.trimmed), started)
@@ -50,11 +69,13 @@ extension Rule.Sweep.Reason {
         self.error = error?.line
         self.failed = Swift.Array(failed.prefix(Self.most))
         self.failures = failed.count
+        self.issues = issues
+        self.unshown = unshown
         self.running = Swift.Array((trap?.running ?? []).suffix(Self.most))
         self.trap = trap?.line
         var ranges: [Swift.ClosedRange<Swift.Int>] = []
         if let error { ranges.append(error.index...error.index + 4) }
-        ranges += issues
+        ranges += around
         if let trap { ranges.append(trap.index - 3...trap.index + 2) }
         self.lines = Self.excerpt(lines, around: ranges)
     }
@@ -70,17 +91,25 @@ extension Rule.Sweep.Reason {
             let running = running.isEmpty ? "" : " while \(running.map { Self.cut($0, 120) }.joined(separator: ", ")) ran"
             head.append("trapped\(running): \(Self.cut(trap, 300))")
         }
-        guard !head.isEmpty else { return nil }
-        var text = head.joined(separator: "\n")
-        guard text.count < Self.limit else { return Swift.String(text.prefix(Self.limit)) }
-        guard !lines.isEmpty else { return text }
-        text += "\nlog:"
-        for line in lines {
-            let next = "\n" + Self.cut(line, 300)
-            guard text.count + next.count <= Self.limit else { break }
-            text += next
+        guard !head.isEmpty || !issues.isEmpty else { return nil }
+        var text = Swift.String(head.joined(separator: "\n").prefix(Self.limit))
+        var excerpt = ""
+        var room = Self.limit - text.count
+        if !lines.isEmpty, room > 0 {
+            excerpt = "\nlog:"
+            room -= excerpt.count
+            for line in lines {
+                let next = "\n" + Self.cut(line, 300)
+                guard next.count <= room else { break }
+                excerpt += next
+                room -= next.count
+            }
         }
-        return text
+        if !issues.isEmpty {
+            let more = unshown > 0 ? "\nand \(unshown) more issues" : ""
+            text += (text.isEmpty ? "" : "\n") + "issues:\n" + issues.joined(separator: "\n") + more
+        }
+        return text + excerpt
     }
 }
 
@@ -121,6 +150,13 @@ extension Rule.Sweep.Reason {
             return (Swift.String(name), event)
         }
         return nil
+    }
+
+    static func expectation(_ line: Swift.String) -> Swift.String? {
+        guard !compiler(line), let range = line.firstRange(of: ": error: ") else { return nil }
+        let rest = line[range.upperBound...]
+        guard let colon = rest.firstRange(of: " : ") else { return nil }
+        return Swift.String(rest[..<colon.lowerBound])
     }
 
     package static func compiler(_ line: some Swift.StringProtocol) -> Swift.Bool {
