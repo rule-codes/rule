@@ -43,6 +43,7 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "string catalog",
     "preconcurrency import",
     "xcode package reference",
+    "live adapter in tests",
     "schema migration",
     "statement import",
     "test support sql",
