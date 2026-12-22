@@ -79,7 +79,9 @@ extension Rule.Application.Readme {
                 and not affiliated with the vendor. Where the statement names other software that declares the \
                 module of the first library product (clash), the README says under the install lines that the two \
                 cannot be linked into one app. --check prints \
-                README-GENERATED when README.md is not the generated text, and README-NOTICE when README.md has \
+                README-GENERATED when README.md is not the generated text, README-INTERFACE-STALE in its place when \
+                Sources or Package.swift changed since the commit of rule.codes' interface record (without --check \
+                the command then stops and writes nothing), and README-NOTICE when README.md has \
                 no Notice section but an earlier commit of it had one. --check --json prints instead one JSON \
                 object, as coverage and conformances print theirs: package, state (green or red), the count of \
                 each finding under its code, and the counts of law functions and law bullets. The exit status is 0 when it printed the README or \
@@ -181,6 +183,12 @@ extension Rule.Application.Readme {
             let record = try await Self.record(of: repository, at: self.interface)
             interface = try record.map { text throws(Rule::Rule.Error) in try Rule::Rule.Readme.Interface(json: text) }
         }
+        let stale = local ? false : try Self.stale(interface)
+        if stale, !check {
+            throw .configuration(
+                "the interface record is of \(interface?.sha ?? ""), and Sources or Package.swift changed since; wait for the next sweep"
+            )
+        }
         var sources: [Swift.String] = []
         for directory in manifest.supports {
             for file in try Rule.Application.Allocations.swiftFiles(under: directory) {
@@ -216,7 +224,7 @@ extension Rule.Application.Readme {
             print(generated, terminator: "")
             return 0
         }
-        let findings = Rule::Rule.Readme.findings(existing: existing, generated: generated, earlier: earlier)
+        let findings = Rule::Rule.Readme.findings(existing: existing, generated: generated, earlier: earlier, stale: stale)
         if json {
             func count(_ code: Swift.String) -> JSON { .number(findings.count { $0.code == code }) }
             print(
@@ -224,6 +232,7 @@ extension Rule.Application.Readme {
                     ("package", .string(repository)),
                     ("state", .string(findings.isEmpty ? "green" : "red")),
                     ("README-GENERATED", count("README-GENERATED")),
+                    ("README-INTERFACE-STALE", count("README-INTERFACE-STALE")),
                     ("README-NOTICE", count("README-NOTICE")),
                     ("law functions", .number(laws.functions.count)),
                     ("law bullets", .number(Rule::Rule.Readme.bullets(in: existing ?? "").count)),
@@ -243,6 +252,21 @@ extension Rule.Application.Readme {
             if Rule::Rule.Readme.notice(in: text) != nil { return text }
         }
         return nil
+    }
+
+    static func stale(_ interface: Rule::Rule.Readme.Interface?, in folder: Swift.String = ".") throws(Rule::Rule.Error) -> Swift.Bool {
+        guard let sha = interface?.sha, !sha.isEmpty else { return false }
+        let commit = "\(sha)^{commit}"
+        if git(["-C", folder, "cat-file", "-e", commit]) == nil {
+            _ = git(["-C", folder, "fetch", "--quiet", "origin", sha])
+            guard git(["-C", folder, "cat-file", "-e", commit]) != nil else {
+                throw .process("the interface record is of \(sha), a commit this checkout and its origin do not have")
+            }
+        }
+        guard let changed = git(["-C", folder, "diff", "--name-only", sha, "HEAD", "--", "Sources", "Package.swift"]) else {
+            throw .process("git cannot compare \(sha) with HEAD")
+        }
+        return !changed.isEmpty
     }
 
     private static func git(_ arguments: [Swift.String]) -> Swift.String? {

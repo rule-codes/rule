@@ -78,9 +78,13 @@ extension Rule.Readme {
 }
 
 extension Rule.Readme {
-    package static func findings(existing: Swift.String?, generated: Swift.String, earlier: Swift.String? = nil) -> [Finding] {
+    package static func findings(existing: Swift.String?, generated: Swift.String, earlier: Swift.String? = nil, stale: Swift.Bool = false) -> [Finding] {
         var findings: [Finding] = []
-        if existing != generated { findings.append(.differs) }
+        if stale {
+            findings.append(.interfaceStale)
+        } else if existing != generated {
+            findings.append(.differs)
+        }
         if notice(in: existing) == nil, notice(in: earlier) != nil { findings.append(.noticeLost) }
         return findings
     }
@@ -88,7 +92,9 @@ extension Rule.Readme {
     package static func bullets(in text: Swift.String) -> [Swift.String] {
         var bullets: [Swift.String] = []
         var inside = false
+        var fence = Fence()
         for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            if fence.holds(line) { continue }
             if line.hasPrefix("## ") {
                 inside = line.trimmingSuffix(while: { $0 == " " }) == "## Laws"
                 continue
@@ -108,8 +114,9 @@ extension Rule.Readme {
     package static func notice(in text: Swift.String?) -> Swift.String? {
         var kept: [Substring] = []
         var inside = false
+        var fence = Fence()
         for line in (text ?? "").split(separator: "\n", omittingEmptySubsequences: false) {
-            if line.hasPrefix("## ") { inside = line.trimmingSuffix(while: { $0 == " " }) == heading }
+            if !fence.holds(line), line.hasPrefix("## ") { inside = line.trimmingSuffix(while: { $0 == " " }) == heading }
             if inside { kept.append(line) }
         }
         while kept.last?.allSatisfy({ $0 == " " }) == true { kept.removeLast() }

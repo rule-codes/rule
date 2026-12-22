@@ -67,9 +67,11 @@ struct `Rule.Readme Tests` {
 
     @Test
     func `the interface record served by rule.codes groups its symbols by module`() throws {
-        let interface = try Rule.Readme.Interface(json: """
-            {"head":"349b749","symbols":[{"module":"A","kind":"enum","name":"A"},{"module":"B","kind":"enum","name":"B"},{"module":"A","kind":"struct","name":"A.C"}]}
-            """)
+        let interface = try Rule.Readme.Interface(
+            json: """
+                {"head":"349b749","symbols":[{"module":"A","kind":"enum","name":"A"},{"module":"B","kind":"enum","name":"B"},{"module":"A","kind":"struct","name":"A.C"}]}
+                """
+        )
         #expect(interface.sha == "349b749")
         #expect(interface.modules.map(\.name) == ["A", "B"])
         #expect(interface.modules.first?.symbols.map(\.name) == ["A", "A.C"])
@@ -610,5 +612,36 @@ struct `Rule.Readme Tests` {
             earlier: earlier
         )
         #expect(Rule.Readme.notice(in: restored) == Self.notice)
+    }
+
+    static let fenced = """
+        ## Notice
+
+        ```text
+        ## COPYRIGHT HOLDERS
+        Copyright (c) 1998
+        ```
+
+        ~~~~
+        ```
+        ## Laws
+        ~~~
+        ~~~~
+
+        The end.
+        """
+
+    @Test
+    func `a line inside a fenced block is no heading`() {
+        let text = "# iso-8824\n\n" + Self.fenced + "\n\n## Laws\n\n```\n- no law\n## Notice\n```\n\n- `a law`\n"
+        #expect(Rule.Readme.notice(in: text) == Self.fenced)
+        #expect(Rule.Readme.bullets(in: text) == ["`a law`"])
+    }
+
+    @Test
+    func `a stale interface record is reported in place of a difference`() {
+        let findings = Rule.Readme.findings(existing: "a", generated: "b", stale: true)
+        #expect(findings.map(\.code) == ["README-INTERFACE-STALE"])
+        #expect(Rule.Readme.findings(existing: "a", generated: "a", stale: true) == [.interfaceStale])
     }
 }

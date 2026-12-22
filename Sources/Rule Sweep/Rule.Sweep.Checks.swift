@@ -133,7 +133,7 @@ extension Rule.Sweep.Checks {
             let why = first(error).isEmpty ? "rule codes readme --check ended with \(status)" : first(error)
             return .object([("name", .string(name)), ("sha", .string(sha)), ("state", .string("notrun")), ("detail", .string(why))])
         }
-        let codes = ["README-GENERATED"]
+        let codes = ["README-GENERATED", "README-INTERFACE-STALE", "README-NOTICE"]
         let parts = codes.compactMap { code in Swift.Int(checked[code]).flatMap { $0 > 0 ? "\(code) \($0)" : nil } }
         return .object(
             [
