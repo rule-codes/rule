@@ -15,6 +15,7 @@ internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Platform
 internal import Rule_Linter_Rule_Product
 internal import Rule_Linter_Rule_Raw_Value
+internal import Rule_Linter_Rule_Seam
 internal import Rule_Linter_Rule_Structure
 internal import Rule_Linter_Rule_Testing
 internal import Rule_Linter_Rule_Throws
@@ -193,6 +194,7 @@ extension Lint.Rule.Bundle {
             .enable(.`unused package dependency`),
             .enable(.`unimported product`),
             .enable(.`target kind`),
+            .enable(.`dependencies import`),
             .enable(.`test support dependency`),
             .enable(.`platform framework import`),
             .enable(.`transform then reduce`),
@@ -272,6 +274,7 @@ extension Lint.Rule.Bundle {
         Lint.Rule.`associated type shadows namespace`.id,
         Lint.Rule.`compound identifier`.id,
         Lint.Rule.`compound type name`.id,
+        Lint.Rule.`dependencies import`.id,
         Lint.Rule.`exported import`.id,
         Lint.Rule.`exported target`.id,
         Lint.Rule.`fleet word`.id,

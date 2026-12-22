@@ -39,7 +39,8 @@ extension `Contract Home`.Places {
 
     func answers(in node: ExtensionDeclSyntax) -> [`Contract Home`.Answer] {
         let type = node.extendedType.trimmedDescription
-        guard let root = type.split(separator: ".").first.map({ $0.lowercased() }),
+        let path = type.split(separator: ".")
+        guard path.count > 1, let root = path.first.map({ $0.lowercased() }),
             let contract = contracts[root], vendors[root] == nil
         else { return [] }
         return node.memberBlock.members.compactMap { member in
