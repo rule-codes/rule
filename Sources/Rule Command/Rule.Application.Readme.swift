@@ -7,6 +7,7 @@ import Git
 import JSON
 import Process
 package import Rule
+import Rule_CI_Validation
 import Rule_Counted
 import Rule_Readme
 
@@ -83,7 +84,12 @@ extension Rule.Application.Readme {
                 object, as coverage and conformances print theirs: package, state (green or red), the count of \
                 each finding under its code, and the counts of law functions and law bullets. The exit status is 0 when it printed the README or \
                 found nothing, 1 when it found something, and 2 when it could not run.
-                """
+
+                The family of a README says which checks `rule codes ci -- package validate` holds it to. It is stated \
+                per repository in rule.codes' inventory, as the field readme of the signed-in tool census_state; a \
+                repository with none stated gets the finding README-family-unset. The families:
+
+                """ + Rule.CI.Validation.Readme.Family.help
         )
     }
 

@@ -28,14 +28,8 @@ extension Rule.CI.Validation {
 }
 
 extension Rule.CI.Validation.Readme {
-    static func family(_ stated: String?) -> String? {
-        guard let stated else { return nil }
-        if exemptions.contains(stated) { return "exempt" }
-        return families.contains(stated) ? stated : nil
-    }
-
-    static func readmePath(family: String, repository: Rule::Rule.Repository.Slug) -> String {
-        guard family == "G" else { return "README.md" }
+    static func readmePath(family: Family, repository: Rule::Rule.Repository.Slug) -> String {
+        guard family == .profile else { return "README.md" }
         let lastComponent = repository.description.split(separator: "/").last.map(String.init) ?? repository.description
         return lastComponent == ".github"
             ? "profile/README.md"
@@ -299,10 +293,6 @@ extension Rule.CI.Validation.Readme {
 }
 
 extension Rule.CI.Validation.Readme {
-    package static let exemptions: Set<String> = ["vendored-upstream"]
-
-    package static let families: Set<String> = ["A", "C", "E", "F", "G"]
-
     static let statusValues: Set<String> = [
         "Pre-implementation", "Namespace-reservation", "Unnecessary", "Archived",
     ]
@@ -324,17 +314,17 @@ extension Rule.CI.Validation.Readme {
     static let statusLine = Rule.CI.Validation.Pattern(#">\s*\*\*Status:\s*([^*]+?)\*\*"#)
 
     package func findings(in subject: Rule.CI.Validation.Subject) throws(Rule.CI.Validation.Defect) -> [Rule.CI.Validation.Finding] {
-        guard let family = Self.family(family) else {
+        guard let family = family.flatMap(Family.init(rawValue:)) else {
             return [
                 Rule.CI.Validation.Finding(
                     repository: subject.repository,
                     rule: "README-family-unset",
                     message: "rule.codes' inventory states no readme family for the repository; "
-                        + "cannot apply per-family rules"
+                        + "cannot apply per-family rules; `rule codes readme --help` lists the families"
                 )
             ]
         }
-        if family == "exempt" {
+        if family.isExempt {
             return []
         }
 
@@ -352,7 +342,7 @@ extension Rule.CI.Validation.Readme {
             ]
         }
         guard let content else {
-            if family == "F" {
+            if family == .placeholder {
                 return []
             }
             return [
@@ -368,19 +358,19 @@ extension Rule.CI.Validation.Readme {
         let name = relative.finalPathComponent
         var findings = Self.universal(subject.repository, name: name, content: content)
         switch family {
-        case "E":
+        case .package:
             findings += Self.familyE(subject, name: name, content: content)
 
-        case "C":
+        case .process:
             findings += Self.familyC(subject.repository, name: name, content: content)
 
-        case "F":
+        case .placeholder:
             findings += Self.familyF(subject.repository, name: name, content: content)
 
-        case "G":
+        case .profile:
             findings += Self.familyG(subject.repository, name: name, content: content)
 
-        default:
+        case .free, .vendored:
             break
         }
         return findings
