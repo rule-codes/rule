@@ -244,6 +244,14 @@ extension Lint.Rule.Bundle.Test.`standard Tests` {
         #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 0)
     }
 
+    @Test func `a repository named by an abbreviation that ends in s is no plural`() {
+        for name in ["tls", "dtls", "dns"] {
+            let source = "let package = Package(name: \"\(name)\")"
+            #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source) == 0)
+            #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 0)
+        }
+    }
+
     @Test func `a standards body named by its domain is spelled without the domain ending`() {
         let primary = "let package = Package(name: \"dwarfstd-org-dwarf\", targets: [.target(name: \"Dwarfstd Dwarf\")])"
         #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, primary) == 0)
