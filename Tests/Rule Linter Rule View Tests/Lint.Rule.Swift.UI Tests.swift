@@ -13,6 +13,7 @@ struct `SwiftUI Tests` {
 extension `SwiftUI Tests` {
     static let rules: [Lint.Rule] = [
         .`with animation`, .`animation modifier`, .`state identity`, .`view state`, .`view logic`,
+        .`unanimated binding`,
     ]
 
     static func findings(
@@ -423,6 +424,88 @@ extension `SwiftUI Tests`.Unit {
             struct Screen: View { var body: some View { Text("A").onAppear { } } }
             """
         #expect(`SwiftUI Tests`.findings(.`view logic`, source).count == 1)
+    }
+}
+
+extension `SwiftUI Tests`.Unit {
+    @Test
+    func `an extension of a type that shares its last name with a nested view is not the view`() {
+        let source = """
+            struct Reading {}
+            extension Reading { static var live: [Int] { [1].map { $0 } } }
+            enum Organizer { enum View { struct Reading: SwiftUI.View { var body: some SwiftUI.View { Text("A") } } } }
+            """
+        #expect(`SwiftUI Tests`.findings(.`view logic`, source).isEmpty)
+    }
+
+    @Test
+    func `an extension of a nested view by its full path is the view`() {
+        let source = """
+            enum Organizer { struct Reading: View { var body: some View { Text("A") } } }
+            extension Organizer.Reading { var rows: [Int] { [1].map { $0 } } }
+            """
+        #expect(`SwiftUI Tests`.findings(.`view logic`, source).count == 1)
+    }
+
+    static func browser(_ body: Swift::String, declaration: Swift::String = "@Bindable var browser: StoreOf<Browser>") -> Swift::String {
+        """
+        struct Screen: View {
+          \(declaration)
+          var body: some View {
+            \(body)
+          }
+        }
+        """
+    }
+
+    @Test(arguments: [
+        "@Bindable var browser: StoreOf<Browser>",
+        "@Bindable var browser: Model",
+        "let browser: Store<Browser.State, Browser.Action>",
+    ])
+    func `a binding of another feature store is a store binding`(declaration: Swift::String) {
+        let animated = Self.browser(
+            """
+            Toggle("A", isOn: $browser.navigation.open.animation())
+                Toggle("B", isOn: $browser[id: 1].animation(.snappy))
+                Toggle("C", isOn: self.$browser.flag.animation())
+            """,
+            declaration: declaration
+        )
+        #expect(`SwiftUI Tests`.findings(.`animation modifier`, animated).isEmpty)
+        #expect(`SwiftUI Tests`.findings(.`unanimated binding`, animated).isEmpty)
+        let bare = Self.browser("TextField(\"A\", text: $browser.query)", declaration: declaration)
+        #expect(`SwiftUI Tests`.findings(.`unanimated binding`, bare).count == 1)
+    }
+
+    @Test
+    func `a local bindable store and a store declared beside an extension are store bindings`() {
+        let local = `SwiftUI Tests`.view("@Bindable var browser = browser\n    Toggle(\"A\", isOn: $browser.flag.animation())")
+        #expect(`SwiftUI Tests`.findings(.`animation modifier`, local).isEmpty)
+        let split = """
+            struct Screen: View { let browser: StoreOf<Browser> }
+            extension Screen { var body: some View { Toggle("A", isOn: $browser.flag.animation()) } }
+            """
+        #expect(`SwiftUI Tests`.findings(.`animation modifier`, split).isEmpty)
+    }
+
+    @Test
+    func `near miss: a property that is neither a store nor bindable`() {
+        let source = Self.browser("Toggle(\"A\", isOn: $browser.flag.animation())", declaration: "@State var browser: Bool")
+        #expect(`SwiftUI Tests`.findings(.`animation modifier`, source).count == 1)
+    }
+
+    @Test(arguments: ["$store.x.animation()[id]", "$store.x[id].animation()", "$store.x.animation()[id].y"])
+    func `animation before or after a subscript counts the same`(binding: Swift::String) {
+        let source = `SwiftUI Tests`.view("Toggle(\"A\", isOn: \(binding))")
+        #expect(`SwiftUI Tests`.findings(.`unanimated binding`, source).isEmpty)
+        #expect(`SwiftUI Tests`.findings(.`animation modifier`, source).isEmpty)
+    }
+
+    @Test(arguments: ["$store.x[id]", "$store.x[id].y"])
+    func `a subscripted store binding without animation is found once`(binding: Swift::String) {
+        let source = `SwiftUI Tests`.view("Toggle(\"A\", isOn: \(binding))")
+        #expect(`SwiftUI Tests`.findings(.`unanimated binding`, source).count == 1)
     }
 }
 

@@ -1,4 +1,5 @@
 public import Lint
+internal import Lint_Rule_Scope
 public import SwiftSyntax
 
 extension Lint.SwiftUI {
@@ -47,23 +48,103 @@ extension Lint.SwiftUI.Expression {
     }
 
     public static func isOutermostStoreBinding(_ member: MemberAccessExprSyntax) -> Swift::Bool {
-        if let parent = member.parent?.as(MemberAccessExprSyntax.self), parent.base?.id == member.id { return false }
-        var current: ExprSyntax? = member.base
-        while let inner = current?.as(MemberAccessExprSyntax.self) { current = inner.base }
-        guard current?.as(DeclReferenceExprSyntax.self)?.baseName.text == "$store" else { return false }
-        if let call = member.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == member.id { return false }
-        return true
+        var outer = ExprSyntax(member)
+        while let parent = outer.parent?.as(ExprSyntax.self) {
+            if let next = parent.as(MemberAccessExprSyntax.self), next.base?.id == outer.id { return false }
+            if let call = parent.as(FunctionCallExprSyntax.self), call.calledExpression.id == outer.id {
+                if outer.id == member.id { return false }
+            } else if receiver(of: parent)?.id != outer.id {
+                break
+            }
+            outer = parent
+        }
+        var current = member.base
+        while let inner = current {
+            if inner.is(FunctionCallExprSyntax.self) { return false }
+            guard let next = receiver(of: inner) else { break }
+            current = next
+        }
+        return isStoreBinding(member.base)
     }
 
     public static func isStoreBinding(_ expression: ExprSyntax?) -> Swift::Bool {
         var current = expression
-        while let member = current?.as(MemberAccessExprSyntax.self) {
-            if member.declName.baseName.text == "$store" {
-                return member.base?.trimmedDescription == "self"
+        while let node = current {
+            if let reference = node.as(DeclReferenceExprSyntax.self) {
+                return isStoreProjection(reference.baseName.text, from: Syntax(node))
             }
-            current = member.base
+            if let member = node.as(MemberAccessExprSyntax.self), member.declName.baseName.text.hasPrefix("$") {
+                return member.base?.trimmedDescription == "self"
+                    && isStoreProjection(member.declName.baseName.text, from: Syntax(node))
+            }
+            current = receiver(of: node)
         }
-        return current?.as(DeclReferenceExprSyntax.self)?.baseName.text == "$store"
+        return false
+    }
+
+    static func receiver(of expression: ExprSyntax) -> ExprSyntax? {
+        if let member = expression.as(MemberAccessExprSyntax.self) { return member.base }
+        if let element = expression.as(SubscriptCallExprSyntax.self) { return element.calledExpression }
+        if let call = expression.as(FunctionCallExprSyntax.self) { return call.calledExpression }
+        if let forced = expression.as(ForceUnwrapExprSyntax.self) { return forced.expression }
+        if let optional = expression.as(OptionalChainingExprSyntax.self) { return optional.expression }
+        return nil
+    }
+
+    static func isStoreProjection(_ projection: Swift::String, from node: Syntax) -> Swift::Bool {
+        guard projection.hasPrefix("$") else { return false }
+        let name = Swift::String(projection.dropFirst())
+        return name == "store" || declaration(of: name, from: node).map { isStore($0.variable, $0.binding) } == true
+    }
+
+    static func declaration(
+        of name: Swift::String,
+        from node: Syntax
+    ) -> (variable: VariableDeclSyntax, binding: PatternBindingSyntax)? {
+        var current = node
+        while let parent = current.parent {
+            if let statements = parent.as(CodeBlockItemListSyntax.self) {
+                let earlier = statements.prefix { $0.id != current.id }.compactMap { $0.item.as(VariableDeclSyntax.self) }
+                if let found = declaration(of: name, in: earlier.reversed()) { return found }
+            }
+            if let block = parent.as(MemberBlockSyntax.self) {
+                if let found = declaration(of: name, in: block.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }) {
+                    return found
+                }
+                if let owner = block.parent, let type = Lint.Scope.Declaration.qualified(type: owner) {
+                    let others = Lint.Syntax.collect(MemberBlockSyntax.self, in: owner.root)
+                        .filter { $0.parent.flatMap { Lint.Scope.Declaration.qualified(type: $0) } == type }
+                        .flatMap { $0.members.compactMap { $0.decl.as(VariableDeclSyntax.self) } }
+                    if let found = declaration(of: name, in: others) { return found }
+                }
+            }
+            current = parent
+        }
+        return nil
+    }
+
+    static func declaration(
+        of name: Swift::String,
+        in variables: some Swift::Sequence<VariableDeclSyntax>
+    ) -> (variable: VariableDeclSyntax, binding: PatternBindingSyntax)? {
+        for variable in variables {
+            for binding in variable.bindings where binding.pattern.trimmedDescription == name {
+                return (variable, binding)
+            }
+        }
+        return nil
+    }
+
+    static func isStore(_ variable: VariableDeclSyntax, _ binding: PatternBindingSyntax) -> Swift::Bool {
+        if Lint.Rule.Scope.Index.attributed(variable.attributes, ["Bindable"]) { return true }
+        let types: Swift::Set<Swift::String> = ["Store", "StoreOf"]
+        if let annotation = binding.typeAnnotation {
+            return types.contains(Lint.Scope.Declaration.leaf(annotation.type))
+        }
+        guard let value = binding.initializer?.value.as(FunctionCallExprSyntax.self),
+            let callee = name(of: value.calledExpression)
+        else { return false }
+        return types.contains(callee)
     }
 
     public static func name(of callee: ExprSyntax) -> Swift::String? {
@@ -89,6 +170,10 @@ extension Lint.SwiftUI.Expression {
             }
             if let call = node.as(FunctionCallExprSyntax.self) {
                 current = call.calledExpression
+                continue
+            }
+            if let element = node.as(SubscriptCallExprSyntax.self) {
+                current = element.calledExpression
                 continue
             }
             if let forced = node.as(ForceUnwrapExprSyntax.self) {
