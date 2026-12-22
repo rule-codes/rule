@@ -4,14 +4,16 @@ import Testing
 @testable import Rule_Command
 
 @Suite struct `Rule.Application.Test Tests` {
-    @Test func `a package with a test target is tested, one without is built, and the tests package is tested`() {
+    @Test func `a package with a test target is built once and then tested, one without is built, and the tests package is tested`() {
         let tested = Rule.Application.Test.steps(manifest: ".testTarget(name: \"A Tests\")", tests: true)
-        #expect(tested.map(\.directory) == [".", ".", "Tests"])
+        #expect(tested.map(\.directory) == [".", ".", ".", "Tests", "Tests"])
         #expect(
             tested.map(\.arguments) == [
                 ["--version"],
-                ["test", "-c", "release", "--enable-all-traits"],
-                ["test", "-c", "release", "--enable-all-traits"],
+                Rule.Application.Test.Limits.build,
+                ["test", "-c", "release", "--enable-all-traits", "--skip-build"],
+                Rule.Application.Test.Limits.build,
+                ["test", "-c", "release", "--enable-all-traits", "--skip-build"],
             ]
         )
         let built = Rule.Application.Test.steps(manifest: ".target(name: \"A\")", tests: false)

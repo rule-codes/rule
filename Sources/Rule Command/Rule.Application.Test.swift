@@ -26,8 +26,10 @@ extension Rule.Application.Test {
             name: "test",
             abstract: "Build and test the package in the current directory as each repository's CI does.",
             discussion: """
-                In release, with every trait on: swift test when Package.swift declares a test target, else swift \
-                build; then swift test of the second package of tests when Tests/Package.swift is there. Each step \
+                In release, with every trait on: when Package.swift declares a test target it first builds the sources \
+                and the tests as rule codes errors does, which names every compile error at once, and stops there when \
+                there is one; then swift test runs what was built. Without a test target it is swift build. The \
+                second package of tests follows when Tests/Package.swift is there. Each step \
                 writes its output line by line, so a test that hangs leaves a line that names it. The exit status is \
                 that of the first step that fails, or 0.
 
@@ -81,9 +83,9 @@ extension Rule.Application.Test {
     ) -> [(directory: Swift.String, arguments: [Swift.String])] {
         let release = ["-c", "release", "--enable-all-traits"]
         var steps: [(directory: Swift.String, arguments: [Swift.String])] = [(".", ["--version"])]
-        let test = limits ? Limits.build : ["test"] + release
-        steps.append((".", manifest.contains("testTarget") ? test : ["build"] + release))
-        if tests { steps.append(("Tests", test)) }
+        let test = limits ? [Limits.build] : [Limits.build, ["test"] + release + ["--skip-build"]]
+        steps += (manifest.contains("testTarget") ? test : [["build"] + release]).map { (".", $0) }
+        if tests { steps += test.map { ("Tests", $0) } }
         return steps
     }
 
@@ -91,6 +93,12 @@ extension Rule.Application.Test {
         let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("Package.swift"))
         let tests = File.System.Stat.exists(at: try Rule.Application.Compose.path("Tests/Package.swift"))
         for step in Self.steps(manifest: manifest, tests: tests, limits: limits) {
+            if step.arguments == Limits.build {
+                let found = try await Errors.Found(in: step.directory)
+                found.show()
+                if !found.isClean { Process.Exit.normal(1) }
+                continue
+            }
             let shown = (["swift"] + step.arguments).joined(separator: " ")
             Console.Output.error("rule codes test: \(shown) in \(step.directory)\n")
             let code = try await Self.swift(step.arguments, in: step.directory)
