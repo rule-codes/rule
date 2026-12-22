@@ -872,9 +872,11 @@ let linterRuleTargets: [Target] = [
     .target(
         name: "Rule Linter Rule Testing",
         dependencies: [
+            .product(name: "File System", package: "file-system"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Linter Rule Scope", package: "linter-rule"),
             .target(name: "Rule Linter Rule Manifest"),
+            .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -936,6 +938,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Concurrency"),
             .target(name: "Rule Linter Rule Allocation"),
             .target(name: "Rule Linter Rule Platform"),
+            .target(name: "Rule Linter Rule Product"),
             .target(name: "Rule Linter Rule Structure"),
             .target(name: "Rule Linter Rule Testing"),
             .target(name: "Rule Linter Rule Throws"),

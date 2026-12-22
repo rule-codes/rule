@@ -13,6 +13,7 @@ internal import Rule_Linter_Rule_Manifest
 internal import Rule_Linter_Rule_Memory
 internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Platform
+internal import Rule_Linter_Rule_Product
 internal import Rule_Linter_Rule_Raw_Value
 internal import Rule_Linter_Rule_Structure
 internal import Rule_Linter_Rule_Testing
@@ -160,6 +161,14 @@ extension Lint.Rule.Bundle {
             .enable(.`test display name string`),
             .enable(.`unchecked test`),
             .enable(.`untimed test`),
+            .enable(.`suite per file`),
+            .enable(.`test file source`),
+            .enable(.`testable import`),
+            .enable(.`unfailing test`),
+            .enable(.`ambient input in tests`),
+            .enable(.`test run trait`),
+            .enable(.`recorded reference`),
+            .enable(.`partial rendering`),
             .enable(.`closure typed throws annotation`),
             .enable(.`do throws for typed catch`),
             .enable(.`do throws for typed catch with throw`),
@@ -203,6 +212,11 @@ extension Lint.Rule.Bundle {
                 severity: configuration.severity
             )
         }.`skipping deprecated`
+
+    public static let asked: Swift::Set<Lint.Rule.ID> = [
+        Lint.Rule.`suite per file`.id,
+        Lint.Rule.`test run trait`.id,
+    ]
 
     public static let signature: Swift::Set<Lint.Rule.ID> = [
         Lint.Rule.`ad hoc box class`.id,

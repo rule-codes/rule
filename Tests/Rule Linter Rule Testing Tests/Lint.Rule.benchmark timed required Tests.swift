@@ -6,8 +6,6 @@ import Testing
 
 @testable import Rule_Linter_Rule_Testing
 
-enum `Lint.Rule Tests` {}
-
 extension `Lint.Rule Tests` {
     @Suite
     struct `benchmark timed required Tests` {

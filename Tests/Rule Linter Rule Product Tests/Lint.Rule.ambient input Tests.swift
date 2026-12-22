@@ -21,9 +21,12 @@ extension `Lint.Rule Tests` {
         }
 
         @Test
-        func `tests are not judged`() {
-            let observation = Lint.Rule.`ambient input`.observation("let now = Date()", at: "Tests/Census Tests/T.swift")
-            #expect(observation.applicability == .inapplicable)
+        func `a test's own input is counted as a note, in a product and in a library`() {
+            for rule in [Lint.Rule.`ambient input`, .`ambient input in tests`] {
+                let findings = rule.observation("let now = Date()", at: "Tests/Census Tests/T.swift").findings
+                #expect(findings.map(\.severity) == [.note])
+                #expect(findings.map(\.identifier) == ["ambient input"])
+            }
         }
     }
 }

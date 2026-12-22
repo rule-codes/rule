@@ -13,7 +13,6 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "nested package",
     "client contract",
     "word outside words",
-    "ambient input",
     "layer import",
     "main actor in root",
     "product isolation",

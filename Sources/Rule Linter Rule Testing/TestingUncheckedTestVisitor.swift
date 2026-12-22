@@ -9,8 +9,22 @@ internal struct TestingUncheckedTestVisitor {
 
 extension TestingUncheckedTestVisitor {
 
-    func found(in tree: some SyntaxProtocol) -> [(position: AbsolutePosition, message: Swift::String)] {
-        var found: [(position: AbsolutePosition, message: Swift::String)] = []
+    func found(in tree: some SyntaxProtocol) -> [(position: AbsolutePosition, message: Swift::String, isCounted: Swift::Bool)] {
+        var found: [(position: AbsolutePosition, message: Swift::String, isCounted: Swift::Bool)] = []
+        for call in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree) {
+            guard call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "withKnownIssue",
+                !Self.linksIssue(call.arguments.trimmedDescription), !testNamesIssue(Syntax(call)), !suitesNameIssue(Syntax(call))
+            else { continue }
+            found.append(
+                (
+                    call.positionAfterSkippingLeadingTrivia,
+                    "[unchecked test]: `withKnownIssue` hides a failure without the issue that ends it. Give it the "
+                        + "issue's link, `withKnownIssue(\"https://github.com/<owner>/<name>/issues/<number>\")`, or "
+                        + "mend the fault.",
+                    true
+                )
+            )
+        }
         Lint.Syntax.walk(in: tree) { node in
             if let function = node.as(FunctionDeclSyntax.self) {
                 found += self.function(function)
@@ -28,9 +42,9 @@ extension TestingUncheckedTestVisitor {
         return found
     }
 
-    private func function(_ node: FunctionDeclSyntax) -> [(position: AbsolutePosition, message: Swift::String)] {
+    private func function(_ node: FunctionDeclSyntax) -> [(position: AbsolutePosition, message: Swift::String, isCounted: Swift::Bool)] {
         guard Self.isTest(node) else { return [] }
-        var found: [(position: AbsolutePosition, message: Swift::String)] = []
+        var found: [(position: AbsolutePosition, message: Swift::String, isCounted: Swift::Bool)] = []
         let name = Self.plain(node.name)
         if let conditions = unmet(Syntax(node)) {
             found.append(
@@ -39,7 +53,8 @@ extension TestingUncheckedTestVisitor {
                     "[unchecked test]: no checked build compiles the test `\(name)`: it is under "
                         + conditions + ", which none of the checked builds meets (Linux, macOS and Windows with "
                         + "every trait on, and Linux with the default traits only). Move the test out of the "
-                        + "condition, or make the condition one that a checked build meets."
+                        + "condition, or make the condition one that a checked build meets.",
+                    false
                 )
             )
         }
@@ -51,7 +66,8 @@ extension TestingUncheckedTestVisitor {
                     node.name.positionAfterSkippingLeadingTrivia,
                     "[unchecked test]: the test `\(name)` is disabled without the issue that ends it. Name the "
                         + "issue with `.bug(\"https://github.com/<owner>/<name>/issues/<number>\")` beside the "
-                        + "condition that disables it, or remove the test."
+                        + "condition that disables it, or remove the test.",
+                    Self.files(attribute)
                 )
             )
         }
@@ -61,7 +77,7 @@ extension TestingUncheckedTestVisitor {
     private func suite(
         _ attributes: AttributeListSyntax,
         name: TokenSyntax
-    ) -> (position: AbsolutePosition, message: Swift::String)? {
+    ) -> (position: AbsolutePosition, message: Swift::String, isCounted: Swift::Bool)? {
         guard let attribute = Self.attribute(attributes, named: "Suite"), Self.disables(attribute), !Self.names(attribute),
             !suitesNameIssue(Syntax(attribute))
         else { return nil }
@@ -69,7 +85,8 @@ extension TestingUncheckedTestVisitor {
             name.positionAfterSkippingLeadingTrivia,
             "[unchecked test]: the suite `\(Self.plain(name))` is disabled without the issue that ends it, and none of "
                 + "its tests runs. Name the issue with `.bug(\"https://github.com/<owner>/<name>/issues/<number>\")` "
-                + "beside the condition that disables it, or remove the suite."
+                + "beside the condition that disables it, or remove the suite.",
+            Self.files(attribute)
         )
     }
 
@@ -108,6 +125,19 @@ extension TestingUncheckedTestVisitor {
             guard clause.condition == nil || !earlier.isEmpty else { return own }
             return own + " after " + earlier.map { "`\($0.trimmedDescription)`" }.joined(separator: ", ")
         }.joined(separator: " in ")
+    }
+
+    private func testNamesIssue(_ node: Syntax) -> Swift::Bool {
+        var current = node.parent
+        while let candidate = current {
+            if let function = candidate.as(FunctionDeclSyntax.self),
+                let attribute = Self.attribute(function.attributes, named: "Test")
+            {
+                return Self.names(attribute)
+            }
+            current = candidate.parent
+        }
+        return false
     }
 
     private func suitesNameIssue(_ node: Syntax) -> Swift::Bool {
@@ -174,7 +204,17 @@ extension TestingUncheckedTestVisitor {
     }
 
     static func names(_ attribute: AttributeSyntax) -> Swift::Bool {
+        traits(of: attribute).contains { name, arguments in
+            ["bug", "disabled"].contains(name) && arguments.map { linksIssue($0.trimmedDescription) } ?? false
+        }
+    }
+
+    private static func files(_ attribute: AttributeSyntax) -> Swift::Bool {
         traits(of: attribute).contains { name, _ in name == "bug" }
+    }
+
+    static func linksIssue(_ text: Swift::String) -> Swift::Bool {
+        text.contains(/https:\/\/[^\s"]+\/issues\/[0-9]+/)
     }
 
     static func traits(of attribute: AttributeSyntax) -> [(name: Swift::String, arguments: LabeledExprListSyntax?)] {

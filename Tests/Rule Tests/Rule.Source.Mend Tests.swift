@@ -87,6 +87,7 @@ private struct Mended {
 
     func mend(
         only: Swift.Set<Git.Path>? = nil,
+        rules: Swift.Set<Swift.String> = [],
         rounds: Swift.Int = 24
     ) async throws(Rule.Error) -> Rule.Source.Repaired {
         try await Rule.Source.Application(process: process, linter: linter).mend(
@@ -94,6 +95,7 @@ private struct Mended {
             bundle: .rule,
             paths: paths.compactMap(Git.Path.init(rawValue:)),
             only: only,
+            rules: rules,
             preparation: preparation,
             rounds: rounds
         )
@@ -219,6 +221,12 @@ private struct Mended {
                 repairs.append(
                     .init(file: located, rule: first, proposal: .edits([.rewrite(path: .init(path), contents: fixed)]))
                 )
+            }
+            if text.contains("CATEGORY") {
+                let asked = Lint.Rule.ID("suite per file")
+                findings.append(finding(asked, file))
+                let fixed = Fixture.replacingAll("CATEGORY", with: "SUITE", in: text)
+                repairs.append(.init(file: located, rule: asked, proposal: .edits([.rewrite(path: .init(path), contents: fixed)])))
             }
             if lines.contains("BREAK") {
                 findings.append(finding(first, file))
@@ -659,4 +667,40 @@ func `the lines of a repair are those of the file before it that it changed or r
     #expect(lines("a\nb\n", nil) == [1, 2])
     #expect(lines(nil, "a\n") == [])
     #expect(Rule.Source.Repaired.Repair(rule: "r", file: "f", lines: [7, 3, 8, 9]).spans == "3, 7-9")
+}
+
+@Test(.timeLimit(.minutes(1)))
+func `mend without a named rule leaves an old test file alone, whole package or changed files`() async throws {
+    let old = "let suite = \"CATEGORY\"\n"
+    let package = try Mended(files: ["Tests/T Tests/A Tests.swift": old, "Sources/A.swift": "let a = \"BAD\"\n"])
+
+    let changed = try await package.mend(only: ["Tests/T Tests/A Tests.swift"])
+    #expect(!changed.changed)
+
+    let whole = try await package.mend()
+    #expect(whole.rewritten == ["Sources/A.swift"])
+    #expect(package.text("Tests/T Tests/A Tests.swift") == old)
+    package.remove()
+}
+
+@Test(.timeLimit(.minutes(1)))
+func `mend with a named rule runs that rule's repair and no other`() async throws {
+    let package = try Mended(files: [
+        "Tests/T Tests/A Tests.swift": "let suite = \"CATEGORY\"\n",
+        "Sources/A.swift": "let a = \"BAD\"\n",
+        "Sources/L.swift": "let l = \"LOOSE\"\n",
+    ])
+
+    let repaired = try await package.mend(rules: ["suite per file"])
+
+    #expect(repaired.rewritten == ["Tests/T Tests/A Tests.swift"])
+    #expect(package.text("Tests/T Tests/A Tests.swift") == "let suite = \"SUITE\"\n")
+    package.remove()
+}
+
+@Test(.timeLimit(.minutes(1)))
+func `mend refuses a name that is no rule`() async throws {
+    let package = try Mended(files: ["Sources/A.swift": "let a = 1\n"])
+    await #expect(throws: Rule.Error.self) { try await package.mend(rules: ["suite per fil"]) }
+    package.remove()
 }

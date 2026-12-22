@@ -21,6 +21,12 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "try optional in an expectation",
+                source: "@Test func `loads`() { #expect((try? load()) == nil) }",
+                path: "Tests/Try Consumer Tests/Load Tests.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "try optional propagating try",
                 source: "let value = try load()",
                 path: "Sources/Try Consumer/PropagatingTry.swift",

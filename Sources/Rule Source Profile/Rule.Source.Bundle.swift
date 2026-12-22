@@ -14,6 +14,10 @@ extension Rule::Rule.Source.Bundle {
         }
     }
 
+    package static var asked: Swift.Set<Swift.String> {
+        Swift.Set(Lint.Rule.Bundle.asked.map(\.underlying))
+    }
+
     package static func bundles(
         environment: [Swift.String: Swift.String]
     ) -> [Lint.Rule.Bundle.Baked: [Lint.Rule.Configuration]] {

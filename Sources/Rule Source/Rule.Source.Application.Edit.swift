@@ -38,9 +38,14 @@ extension Rule.Source.Application {
         bundle: Rule.Source.Bundle,
         paths: [Git.Path],
         only: Swift.Set<Git.Path>? = nil,
+        rules wanted: Swift.Set<Swift.String> = [],
         preparation: Rule.Source.Preparation,
         rounds: Swift.Int = 24
     ) async throws(Rule.Error) -> Rule.Source.Repaired {
+        let unknown = wanted.subtracting(bundle.rules.map(\.token)).sorted()
+        guard unknown.isEmpty else {
+            throw .configuration("no rule of the \(bundle.token) bundle is named \(unknown.joined(separator: ", "))")
+        }
         guard preparation.binding == .package(subject.binding) else {
             throw .configuration("source preparation is for another subject than \(subject.identity)")
         }
@@ -209,7 +214,10 @@ extension Rule.Source.Application {
             round += 1
 
             var touched: Swift.Set<Swift.String> = []
-            let proposals = measurement.repairs.sorted { ($0.file, $0.rule.token) < ($1.file, $1.rule.token) }
+            let proposals = measurement.repairs.filter { evidence in
+                wanted.isEmpty ? !Rule.Source.Bundle.asked.contains(evidence.rule.token) : wanted.contains(evidence.rule.token)
+            }
+            .sorted { ($0.file, $0.rule.token) < ($1.file, $1.rule.token) }
             for evidence in proposals {
                 guard case .edits(let edits) = evidence.disposition, evidence.file.hasPrefix(prefix) else {
                     continue
@@ -267,7 +275,7 @@ extension Rule.Source.Application {
         }
 
         governed = governed.filter(selected)
-        if let engine = profile.engines.first(where: { $0.id == swiftLint }), !governed.isEmpty {
+        if wanted.isEmpty, let engine = profile.engines.first(where: { $0.id == swiftLint }), !governed.isEmpty {
             let correctable = engine.rules.filter { policy.lint.correctable.contains($0) }
             let found = await process.run(
                 engine.executable,

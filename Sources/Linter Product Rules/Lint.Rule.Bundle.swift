@@ -19,7 +19,6 @@ extension Lint.Rule.Bundle {
             .enable(.`nested package`),
             .enable(.`client contract`),
             .enable(.`word outside words`),
-            .enable(.`ambient input`),
             .enable(.`layer import`),
             .enable(.`main actor in root`),
             .enable(.`product isolation`),
@@ -132,6 +131,7 @@ extension Lint.Rule.Bundle {
 
     static func apple(_ configuration: Lint.Rule.Configuration) -> Lint.Rule.Configuration {
         let rules: [Lint.Rule.ID: Lint.Rule] = [
+            Lint.Rule.`ambient input`.id: .`ambient input`,
             Lint.Rule.`compound type name`.id: .`compound type name`(words: words),
             Lint.Rule.`path name grammar`.id: .`path name grammar`(words: words),
             Lint.Rule.`manifest naming grammar`.id: .`manifest naming grammar`(words: words, separators: ["."]),

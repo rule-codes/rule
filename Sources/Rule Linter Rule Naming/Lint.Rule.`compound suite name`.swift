@@ -106,6 +106,12 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "compound suite name top-level suite named like its file",
+                source: "@Suite struct `Array where Element is Byte Tests` {}",
+                path: "Tests/Naming Tests/Array where Element is Byte Tests.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "compound suite name narrative suite",
                 source: "@Suite struct `Memory Buffer Tests` {}",
                 path: "Sources/Naming Core/NarrativeSuite.swift",
@@ -113,8 +119,11 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
+            let file = source.path.underlying.split(separator: "/").last?.dropLast(".swift".count).filter { $0 != "`" }
+            return Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
                 guard let name = compoundSuiteUnlawfulName(declaration) else { return nil }
+                let isMember = declaration.parent?.is(MemberBlockItemSyntax.self) == true
+                if !isMember, file?.hasSuffix(" Tests") == true, Lint.Syntax.Identifier.unescaped(name.text) == file { return nil }
                 return Lint.Scope.record(
                     at: name,
                     in: source,
@@ -132,7 +141,8 @@ extension Lint.Rule {
 internal let namingCompoundSuiteMessage: Swift::String =
     "[compound suite name] [SWIFT-TEST-002]: a test suite is a subdomain of the source "
     + "type it covers, `extension Foo { @Suite struct <Subdomain> { ... } }`, holding "
-    + "only the categories Unit, Edge Case, Integration and Performance. No compound "
+    + "only the categories Unit, Edge Case, Integration and Performance, or the one top-level suite of its file, "
+    + "named like the file: `@Suite struct \\`Foo Tests\\`` in `Foo Tests.swift`. No compound "
     + "`FooTests` name; a category sits only inside its suite. Where the extension "
     + "cannot compile (a generic host), a top-level single-word suite such as "
     + "`@Suite struct \\`Index Tests\\``."

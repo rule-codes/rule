@@ -83,7 +83,8 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            Lint.Rule.productObservation(source, severity: severity, identifier: "ambient input") { place in
+            if let test = Lint.Rule.ambientInputs(ofTest: source) { return test }
+            return Lint.Rule.productObservation(source, severity: severity, identifier: "ambient input") { place in
                 guard place.shippedRoot else { return nil }
                 return ProductAmbientInputVisitor.found(in: source.tree).map { found in
                     (

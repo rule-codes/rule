@@ -16,10 +16,20 @@ extension `Lint.Rule Tests` {
             #expect(Self.findings("func f() { Thread.sleep(forTimeInterval: 1) }") == 1)
         }
 
-        @Test func `a clock passed in, a test, and an unrelated sleep are not`() {
+        @Test func `a clock passed in and an unrelated sleep are not`() {
             #expect(Self.findings("func f<C: Clock<Duration>>(clock: C) async throws { try await clock.sleep(for: .seconds(1)) }") == 0)
-            #expect(Self.findings("func f() async throws { try await Task.sleep(for: .seconds(1)) }", file: "Tests/Poller Tests/Poll.swift") == 0)
             #expect(Self.findings("func f() async throws { try await other.Task.sleep(for: .seconds(1)) }") == 0)
+        }
+
+        @Test func `a wait on real time in a test is counted as a note, and allowed in an owner's live tests`() {
+            func severities(_ source: Swift.String, _ file: Swift.String) -> [Diagnostic.Severity] {
+                Lint.Rule.`task sleep`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings.map(\.severity)
+            }
+            let sleep = "func f() async throws { try await Task.sleep(for: .seconds(1)) }"
+            #expect(severities(sleep, "Tests/Poller Tests/Poll.swift") == [.note])
+            #expect(severities("func f() { usleep(5); queue.wait(timeout: .now()) }", "Tests/Poller Tests/Poll.swift") == [.note, .note])
+            #expect(severities(sleep, "Tests/Poller Live Tests/Poll.swift") == [])
+            #expect(severities(sleep, "Sources/Poller/Poll.swift") == [.warning])
         }
 
         @Test func `Task.yield in a test and in plain sources is a finding`() {

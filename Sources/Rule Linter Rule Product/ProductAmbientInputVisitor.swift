@@ -57,4 +57,22 @@ extension ProductAmbientInputVisitor {
         }
         return found
     }
+
+    static func read(in tree: some SyntaxProtocol) -> [(position: AbsolutePosition, text: Swift::String)] {
+        var found: [(position: AbsolutePosition, text: Swift::String)] = []
+        Lint.Syntax.walk(in: tree) { node in
+            if let call = node.as(FunctionCallExprSyntax.self) {
+                let callee = call.calledExpression.trimmedDescription
+                if ["getenv", "Environment.read"].contains(callee) {
+                    found.append((node.positionAfterSkippingLeadingTrivia, callee + "(…)"))
+                }
+            } else if let member = node.as(MemberAccessExprSyntax.self), member.declName.baseName.text == "environment",
+                member.base?.trimmedDescription.hasSuffix("ProcessInfo.processInfo") == true
+            {
+                found.append((node.positionAfterSkippingLeadingTrivia, member.trimmedDescription))
+            }
+            return .visitChildren
+        }
+        return found
+    }
 }

@@ -20,6 +20,7 @@ extension Rule.Application {
     package struct Lint: Sendable, Command::Command.`Protocol` {
         package var fix: Swift.Bool
         package var changed: Swift.Bool
+        package var rule: Swift.String
         package var report: Swift.String
         package var rules: Swift.Bool
         package var kind: Swift.String
@@ -30,6 +31,7 @@ extension Rule.Application {
         package init(
             fix: Swift.Bool = false,
             changed: Swift.Bool = false,
+            rule: Swift.String = "",
             report: Swift.String = "",
             rules: Swift.Bool = false,
             kind: Swift.String = "",
@@ -39,6 +41,7 @@ extension Rule.Application {
         ) {
             self.fix = fix
             self.changed = changed
+            self.rule = rule
             self.report = report
             self.rules = rules
             self.kind = kind
@@ -69,6 +72,9 @@ extension Rule.Application.Lint {
                 a rename), round after round until none is left, then SwiftLint's own corrections, \
                 then what swift-format can repair (spacing, indentation, import order). A repair \
                 that clears no finding is taken back; what no repair decides is still reported. \
+                A repair that rewrites whole test files runs only when --rule names its rule; --fix alone never \
+                runs it. With --rule, only the repairs of the named rules run, then swift-format's: \
+                --fix --rule "suite per file, test run trait". \
                 --report also writes the JSON report CI keeps as quality-report. \
                 --rules lints nothing: it prints every rule of the package's bundle, as the pinned \
                 swift-linter states it, with the rule's id, its statement in one sentence and one \
@@ -103,6 +109,12 @@ extension Rule.Application.Lint {
                 \.changed,
                 name: .long(.literal("changed")),
                 help: .init(abstract: "Lint the package whole; report, and with --fix repair, only the Swift files changed in the working tree.")
+            )
+            Command::Command.Option(
+                \.rule,
+                name: .long(.literal("rule")),
+                placeholder: "rules",
+                help: .init(abstract: "With --fix, run only the repairs of these rules, separated by commas.")
             )
             Command::Command.Option(
                 \.report,
@@ -175,6 +187,7 @@ extension Rule.Application.Lint {
             if let line = Self.stale(built: Rule.Application.Version.built, executable: executable, git: Git.Client()) { print(line) }
         } catch {}
         let selected = try Self.selection(rules: rules, kind: kind, fix: fix, report: report)
+        let named = try Self.named(rule, fix: fix, rules: rules)
         let root: File.Path
         do throws(File.System.Canonical.Error) {
             root = try File.System.Canonical.resolve(".")
@@ -271,6 +284,7 @@ extension Rule.Application.Lint {
                 bundle: bundle,
                 paths: paths.compactMap(Git.Path.init(rawValue:)),
                 only: only,
+                rules: named,
                 preparation: preparation
             )
             lines += Self.lines(mended)
@@ -455,6 +469,20 @@ extension Rule.Application.Lint {
             || report.controls.contains { evidence in
                 if case .findings = evidence.verdict { true } else { false }
             }
+    }
+
+    static func named(
+        _ rule: Swift.String,
+        fix: Swift.Bool,
+        rules: Swift.Bool
+    ) throws(Rule::Rule.Error) -> Swift.Set<Swift.String> {
+        guard !rule.isEmpty else { return [] }
+        guard fix, !rules else { throw .configuration("--rule goes with --fix") }
+        return Swift.Set(
+            rule.split(separator: ",").map { name in
+                Swift.String(name.drop(while: \.isWhitespace).reversed().drop(while: \.isWhitespace).reversed())
+            }
+        )
     }
 
     static func selection(
