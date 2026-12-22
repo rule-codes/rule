@@ -2158,12 +2158,14 @@ extension Lint.Rule {
 }
 
 extension Lint.Rule {
-    public static let `repository name` = repositoryNameRule(standards: false)
+    public static let `repository name` = repositoryNameRule()
 
     public static let `repository name of a standards package` = repositoryNameRule(standards: true)
+
+    public static let `repository name of a product` = repositoryNameRule(product: true)
 }
 
-private func repositoryNameRule(standards: Swift::Bool) -> Lint.Rule {
+private func repositoryNameRule(standards: Swift::Bool = false, product: Swift::Bool = false) -> Lint.Rule {
     Lint.Rule(
         id: "repository name",
         default: .warning,
@@ -2172,7 +2174,19 @@ private func repositoryNameRule(standards: Swift::Bool) -> Lint.Rule {
                 id: "repository name plural and a language",
                 source: "let package = Package(name: \"swift-sockets\")",
                 path: "Package.swift",
-                expectation: .findings(2)
+                expectation: .findings(product ? 1 : 2)
+            ),
+            .init(
+                id: "repository name plural",
+                source: "let package = Package(name: \"sockets\")",
+                path: "Package.swift",
+                expectation: standards || product ? .clean : .findings(1)
+            ),
+            .init(
+                id: "repository name a publication's own plural name",
+                source: "let package = Package(name: \"meta-threads\")",
+                path: "Package.swift",
+                expectation: .clean
             ),
             .init(
                 id: "repository name singular",
@@ -2212,10 +2226,13 @@ private func repositoryNameRule(standards: Swift::Bool) -> Lint.Rule {
                 else { return nil }
                 let statement =
                     "[repository name]: a repository is named for its concept in the singular, and names no "
-                    + "programming language."
+                    + "programming language; a product in rule-works may keep a plural name, and so may an interface "
+                    + "whose publisher names its product in the plural (`meta-threads`)."
                 let words = name.lowercased().split(separator: "-").map(Swift::String.init)
                 var findings: [(position: AbsolutePosition, message: Swift::String)] = []
-                let own = standards && (words.count == 1 || standardNameHasPrimary(graph, named: name))
+                let own =
+                    product || repositoryNamePublications.contains(name)
+                    || standards && (words.count == 1 || standardNameHasPrimary(graph, named: name))
                 if let last = words.last, !own, repositoryNameIsPlural(last), !(last == "extensions" && words.count > 1) {
                     findings.append((position, statement + " `\(name)` ends in the plural `\(last)`; name the one thing."))
                 }
@@ -2253,6 +2270,8 @@ private let repositoryNameStandardsControls: [Lint.Rule.Control] = [
 private let repositoryNameLanguages: Swift::Set<Swift::String> = [
     "swift", "c", "cpp", "objc", "js", "javascript", "typescript", "python", "rust", "go", "kotlin", "java",
 ]
+
+private let repositoryNamePublications: Swift::Set<Swift::String> = ["meta-threads"]
 
 private let repositoryNameSingularWords: Swift::Set<Swift::String> = ["windows", "dns", "dtls", "tls"]
 

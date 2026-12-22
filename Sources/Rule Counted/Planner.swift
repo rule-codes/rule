@@ -374,8 +374,8 @@ extension Planner {
         case .enumCase:
             return .failure(.init(declaration: entry(declaration), reason: "a case"))
         }
-        if !declaration.generics.isEmpty, let result, result != "Void", result != "()" {
-            let result = Rule.Counted.qualified(result)
+        if !declaration.generics.isEmpty, let written = declaration.result, let result, result != "Void", result != "()" {
+            let result = Rule.Counted.qualified(rewrite(reachable(written, declaration: declaration, binding: binding)))
             expression = declaration.throwing ? "((\(expression)) as \(result)?)" : "(\(expression) as \(result))"
         }
         return .success(.init(expression: expression, uses: uses, expected: expected, setup: setup))
@@ -702,6 +702,21 @@ extension Planner {
         }
     }
 
+    func reachable(_ type: Swift.String, declaration: Rule.Counted.Declaration, binding: Binding) -> Swift.String {
+        guard !binding.isProtocol, let owner = binding.owner ?? declaration.owner else { return type }
+        let components = Planner.components(of: owner)
+        return Planner.substitute(type, bases: true) { path in
+            guard !path.contains("::"), let first = path.split(separator: ".", omittingEmptySubsequences: false).first,
+                !first.isEmpty, binding.types[Swift.String(first)] == nil
+            else { return nil }
+            for count in (1...components.count).reversed() {
+                let scope = components.prefix(count).joined(separator: ".")
+                if types.names("\(Planner.key(of: scope)).\(first)") { return "\(scope).\(path)" }
+            }
+            return nil
+        }
+    }
+
     static func rewrite(_ type: Swift.String, declaration: Rule.Counted.Declaration, binding: Binding) -> Swift.String {
         let owner = declaration.owner.map(Rule.Counted.unqualified)
         return substitute(type) { path in
@@ -1000,7 +1015,7 @@ extension Planner {
         return parts
     }
 
-    static func substitute(_ type: Swift.String, _ replace: (Swift.String) -> Swift.String?) -> Swift.String {
+    static func substitute(_ type: Swift.String, bases: Swift.Bool = false, _ replace: (Swift.String) -> Swift.String?) -> Swift.String {
         let characters = Swift.Array(type) + [" "]
         var result = ""
         var path = ""
@@ -1014,7 +1029,7 @@ extension Planner {
                 continue
             }
             if !path.isEmpty {
-                result += character == "<" ? path : replace(path) ?? path
+                result += character == "<" && !bases ? path : replace(path) ?? path
                 path = ""
             }
             result.append(character)

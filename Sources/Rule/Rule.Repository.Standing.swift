@@ -36,6 +36,8 @@ extension Rule.Repository.Standing {
 
     public var fork: Swift.Bool { kind == "fork" }
 
+    public var product: Swift.Bool { kind == "product" }
+
     public init(
         _ row: Rule.Inventory.Row?,
         stated: Swift.String = "",

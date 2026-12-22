@@ -284,6 +284,35 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a generic result named inside its owner is written with its owner`() {
+        let source = """
+            public enum Kit {
+                public typealias Value<Scalar> = Tagged<Kit, Scalar>
+                public struct Item { public init() {} }
+                public static func value<Scalar>(_ scalar: Scalar) -> Value<Scalar> { fatalError() }
+                public static func item<Scalar>(_ scalar: Scalar) -> Item? { nil }
+                public static func whole<Scalar>(_ scalar: Scalar) -> Kit.Value<Scalar> { fatalError() }
+                public static func same<Item>(_ item: Item) -> Item { item }
+                public enum Inner {
+                    public static func value<Scalar>(_ scalar: Scalar) -> [Value<Scalar>] { [] }
+                }
+            }
+            public struct Box<Element> {
+                public struct Index { public init() {} }
+                public static func index<Key>(_ key: Key) -> Index { Index() }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expression) })
+        #expect(calls["Kit.value(_:)"]?.hasSuffix(" as Kit.Value<Swift.Int>)") == true)
+        #expect(calls["Kit.item(_:)"]?.hasSuffix(" as Kit.Item?)") == true)
+        #expect(calls["Kit.whole(_:)"]?.hasSuffix(" as Kit.Value<Swift.Int>)") == true)
+        #expect(calls["Kit.same(_:)"]?.hasSuffix(" as Swift.Int)") == true)
+        #expect(calls["Kit.Inner.value(_:)"]?.hasSuffix(" as [Kit.Value<Swift.Int>])") == true)
+        #expect(calls["Box.index(_:)"]?.hasSuffix(" as Box<Swift.Int>.Index)") == true)
+    }
+
+    @Test
     func `values of the standard library's types are built from literals`() {
         let source = """
             public func take(

@@ -30,6 +30,7 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`split then pick`.id: .`split then pick`(in: repository),
             Lint.Rule.`actor call in loop`.id: .`actor call in loop`(in: repository),
             Lint.Rule.`platform namespace`.id: .`platform namespace`(in: standing),
+            Lint.Rule.`c library selection`.id: .`c library selection`(in: standing),
             Lint.Rule.`platform one system`.id: .`platform one system`(in: standing),
             Lint.Rule.`platform standard name`.id: .`platform standard name`(in: repository, standing: standing),
             Lint.Rule.`standard type path`.id: .`standard type path`(in: repository, standing: standing),
@@ -43,6 +44,9 @@ extension Array where Element == Lint.Rule.Configuration {
             located[Lint.Rule.`xctest import`.id] = .`xctest import in fork`
             located[Lint.Rule.`default trait`.id] = .`default trait`(upstream: standing.defaults)
             located[Lint.Rule.`canonical settings tail`.id] = .`canonical settings tail in fork`
+        }
+        if standing.product {
+            located[Lint.Rule.`repository name`.id] = .`repository name of a product`
         }
         let claimed: Swift.Set<Lint.Rule.ID> = [Lint.Rule.`path name grammar`.id]
         let standard = standing.kind == Rule.Kind.standard.name

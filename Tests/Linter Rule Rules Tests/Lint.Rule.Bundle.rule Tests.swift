@@ -33,6 +33,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "bool public parameter",
     "bounded index static capacity",
     "byte conforms to arithmetic protocol",
+    "c library selection",
     "c type in public api",
     "callback result over throws thunk",
     "canimport conditional",

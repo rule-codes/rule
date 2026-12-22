@@ -141,6 +141,7 @@ extension Lint.Rule.Bundle {
             .enable(.`platform namespace`, severity: .error),
             .enable(.`platform one system`, severity: .error),
             .enable(.`platform standard name`, severity: .error),
+            .enable(.`c library selection`),
             .enable(.`standard type path`),
             .enable(.`canimport conditional`),
             .enable(.`swift protocol qualification`),
