@@ -21,9 +21,11 @@ on:
 permissions:
   contents: write
 
+# A build takes about half an hour and pushes come more often: a push that stopped the running build would let no
+# build end. So a running build ends, and only the newest push waits.
 concurrency:
   group: release
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   linux:

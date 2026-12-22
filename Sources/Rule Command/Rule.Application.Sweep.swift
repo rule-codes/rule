@@ -44,6 +44,7 @@ extension Rule.Application {
         case within(Within)
         case failures(Failures)
         case database(Database)
+        case server(Server)
     }
 }
 
@@ -173,7 +174,7 @@ extension Rule.Application.Sweep {
         .init(
             name: "sweep",
             abstract:
-                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures and database."
+                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database and server."
         )
     }
 
@@ -390,6 +391,12 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.database
                 )
+                Command::Command.Subcommand.Case(
+                    "server",
+                    help: .init(abstract: "Build a server for static Linux at the newest head of every package it uses, and name the packages that fail."),
+                    initial: { .init() },
+                    map: Self.server
+                )
             }
         }
     }
@@ -535,6 +542,10 @@ extension Rule.Application.Sweep {
         case .database(var command):
             try await command.run()
             self = .database(command)
+
+        case .server(var command):
+            try await command.run()
+            self = .server(command)
         }
     }
 }
