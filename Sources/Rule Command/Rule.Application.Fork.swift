@@ -12,6 +12,7 @@ import Rule_Source_Workspace
 extension Rule.Application {
     package enum Fork: Sendable, Command::Command.`Protocol` {
         case closure(Closure)
+        case eval(Eval)
         case oracle(Oracle)
         case own(Own)
         case surface(Surface)
@@ -34,6 +35,12 @@ extension Rule.Application.Fork {
                     help: .init(abstract: "Print the upstream packages that must be forked before an upstream, bottom-up."),
                     initial: { .init() },
                     map: Self.closure
+                )
+                Command::Command.Subcommand.Case(
+                    "eval",
+                    help: .init(abstract: "Build, test and time a fork at one revision, and print one JSON report."),
+                    initial: { .init() },
+                    map: Self.eval
                 )
                 Command::Command.Subcommand.Case(
                     "oracle",
@@ -80,6 +87,10 @@ extension Rule.Application.Fork {
         case .closure(var command):
             try await command.run()
             self = .closure(command)
+
+        case .eval(var command):
+            try await command.run()
+            self = .eval(command)
 
         case .oracle(var command):
             try await command.run()
