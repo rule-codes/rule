@@ -40,7 +40,10 @@ internal func structureExtensionFileNamingStaticName(_ decl: DeclSyntax) -> Swif
 }
 
 internal func structureExtensionFileNamingBaseKey(_ type: TypeSyntax) -> Swift::String {
-    structureDottedName(of: type) ?? type.trimmedDescription
+    if type.is(OptionalTypeSyntax.self) { return "Optional" }
+    if type.is(ArrayTypeSyntax.self) { return "Array" }
+    if type.is(DictionaryTypeSyntax.self) { return "Dictionary" }
+    return structureDottedName(of: type) ?? type.trimmedDescription
 }
 
 extension StructureExtensionFileNamingCollector {

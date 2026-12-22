@@ -6,6 +6,7 @@ extension Rule.Repository {
         public let platform: Swift.Bool
         public let layer: Rule.Repository.Layer?
         public let namespaces: Swift.Set<Swift.String>?
+        public let neighbours: Swift.Set<Swift.String>
 
         public init(
             kind: Swift.String = "",
@@ -13,7 +14,8 @@ extension Rule.Repository {
             defaults: Swift.Set<Swift.String>? = nil,
             platform: Swift.Bool = false,
             layer: Rule.Repository.Layer? = nil,
-            namespaces: Swift.Set<Swift.String>? = nil
+            namespaces: Swift.Set<Swift.String>? = nil,
+            neighbours: Swift.Set<Swift.String> = []
         ) {
             self.kind = kind
             self.published = published
@@ -21,6 +23,7 @@ extension Rule.Repository {
             self.platform = platform
             self.layer = layer
             self.namespaces = namespaces
+            self.neighbours = neighbours
         }
     }
 }
@@ -32,6 +35,7 @@ extension Rule.Repository.Standing {
     internal static let platformVariable: Swift.String = "RULE_PLATFORM"
     internal static let layerVariable: Swift.String = "RULE_LAYER"
     internal static let namespacesVariable: Swift.String = "RULE_NAMESPACES"
+    internal static let neighboursVariable: Swift.String = "RULE_NEIGHBOURS"
     public static let kernelRole: Swift.String = "kernel"
 
     public var fork: Swift.Bool { kind == "fork" }
@@ -56,7 +60,8 @@ extension Rule.Repository.Standing {
             published: row.published,
             platform: row.platform || row.layer != nil || kernel == true,
             layer: row.layer ?? (kernel == true ? .kernel : nil),
-            namespaces: inventory.map { $0.namespaces(of: row.repository.name) }
+            namespaces: inventory.map { $0.namespaces(of: row.repository.name) },
+            neighbours: row.kind == Rule.Kind.standard.name ? inventory?.neighbours(of: row.repository.name) ?? [] : []
         )
     }
 
@@ -71,12 +76,21 @@ extension Rule.Repository.Standing {
             layer: read(Self.layerVariable).flatMap(Rule.Repository.Layer.init(rawValue:)),
             namespaces: read(Self.namespacesVariable).map { listed in
                 Swift.Set(listed.split(separator: ",").map(Swift.String.init))
-            }
+            },
+            neighbours: Swift.Set((read(Self.neighboursVariable) ?? "").split(separator: ",").map(Swift.String.init))
         )
     }
 
     public func with(defaults: Swift.Set<Swift.String>?) -> Self {
-        Self(kind: kind, published: published, defaults: defaults, platform: platform, layer: layer, namespaces: namespaces)
+        Self(
+            kind: kind,
+            published: published,
+            defaults: defaults,
+            platform: platform,
+            layer: layer,
+            namespaces: namespaces,
+            neighbours: neighbours
+        )
     }
 
     public var environment: [Swift.String: Swift.String] {
@@ -85,6 +99,7 @@ extension Rule.Repository.Standing {
         if platform { variables[Self.platformVariable] = "true" }
         if let layer { variables[Self.layerVariable] = layer.rawValue }
         if let namespaces { variables[Self.namespacesVariable] = namespaces.sorted().joined(separator: ",") }
+        if !neighbours.isEmpty { variables[Self.neighboursVariable] = neighbours.sorted().joined(separator: ",") }
         return variables
     }
 }

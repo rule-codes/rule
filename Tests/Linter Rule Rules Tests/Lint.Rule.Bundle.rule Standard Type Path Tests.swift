@@ -13,7 +13,7 @@ extension Lint.Rule.Bundle.Test {
 extension Lint.Rule.Bundle.Test.`standard type path Tests` {
     static let fleet: Swift::Set<Swift::String> = [
         "nist", "nist-sp", "nist-sp-800", "nist-sp-800-38d", "ietf-rfc", "google", "google-robots-meta-tag", "w3c",
-        "w3c-referrer-policy",
+        "w3c-referrer-policy", "iso", "iso-8824", "iso-8825", "ietf", "ietf-rfc-4122", "ietf-rfc-9562", "nist-fips",
     ]
 
     static func findings(
@@ -28,7 +28,8 @@ extension Lint.Rule.Bundle.Test.`standard type path Tests` {
             in: Rule.Repository.Coordinate(name: repository, kind: .standard),
             standing: Rule.Repository.Standing(
                 kind: kind,
-                namespaces: namespaces ?? inventory.namespaces(of: repository)
+                namespaces: namespaces ?? inventory.namespaces(of: repository),
+                neighbours: inventory.neighbours(of: repository)
             )
         )
         let rule = bundle.first { $0.rule.id == Lint.Rule.`standard type path`.id }?.rule
@@ -102,6 +103,41 @@ extension Lint.Rule.Bundle.Test.`standard type path Tests` {
         )
         let rule = unknown.first { $0.rule.id == Lint.Rule.`standard type path`.id }?.rule
         #expect(rule?.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file)), .warning).findings.isEmpty == true)
+    }
+
+    @Test(arguments: [
+        ("iso-8825", "extension ISO.`8824`.Null: ISO.`8825`.DER.ImplicitlyTaggable {}", "Sources/ISO 8825/ISO.8824.Null+ISO.8825.swift"),
+        ("ietf-rfc-9562", "extension IETF.RFC.`4122`.Random { static let sha256 = 1 }", "Sources/IETF RFC 9562/IETF.RFC.4122.Random.swift"),
+    ])
+    func `an extension of another repository's type declares no path of the standard`(
+        repository: Swift::String,
+        source: Swift::String,
+        file: Swift::String
+    ) {
+        #expect(Self.findings(in: repository, source, file: file).isEmpty)
+    }
+
+    @Test func `a type declared at another repository's path is still a finding`() {
+        let findings = Self.findings(in: "iso-8825", "extension ISO { public enum `8824` {} }", file: "Sources/ISO 8825/ISO.8824.swift")
+        #expect(findings.count == 1)
+    }
+
+    @Test(arguments: [
+        ("iso-9613-1", "ISO 9613-1", "ISO", "9613-1"), ("incits-4-1986", "INCITS 4-1986", "INCITS", "4-1986"),
+        ("nist-fips-180-4", "NIST FIPS 180-4", "NIST.FIPS", "180-4"),
+    ])
+    func `the numbers of a document's number join with a hyphen`(
+        repository: Swift::String,
+        target: Swift::String,
+        namespace: Swift::String,
+        number: Swift::String
+    ) {
+        let namespaces: Swift::Set<Swift::String> = ["iso", "incits", "nist", "nist-fips"]
+        let file = "Sources/\(target)/\(namespace).\(number).swift"
+        let source = "extension \(namespace) { public enum `\(number)` {} }"
+        #expect(Self.findings(in: repository, source, file: file, namespaces: namespaces).isEmpty)
+        let joined = "extension \(namespace) { public enum `\(number.filter { $0 != "-" })` {} }"
+        #expect(Self.findings(in: repository, joined, file: file, namespaces: namespaces).count == 1)
     }
 
     @Test func `a file outside the primary target is not judged`() {

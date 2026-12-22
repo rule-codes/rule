@@ -72,6 +72,16 @@ extension Rule.Inventory {
         return held
     }
 
+    public func neighbours(of name: Swift.String) -> Swift.Set<Swift.String> {
+        let own = name.lowercased()
+        guard let authority = own.split(separator: "-").first else { return [] }
+        return Swift.Set(
+            rows.values.map { $0.repository.name.lowercased() }.filter { other in
+                other.hasPrefix("\(authority)-") && other != own && !own.hasPrefix("\(other)-")
+            }
+        )
+    }
+
     public func holders(of name: Swift.String) -> [Rule.Repository.Slug] {
         let wanted = name.lowercased()
         return rows.values.map(\.repository)

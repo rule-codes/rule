@@ -271,7 +271,7 @@ internal func structureExtensionFileNamingMessage(
 
     case .ownFile(let base):
         return lead + "names no type that it declares or extends; name it '\(base).swift' for the type "
-            + "it holds (a generic specialisation keeps its arguments, e.g. 'Binding<Reminder>.swift'), "
+            + "it holds, "
             + "or, to split it further, for the first static member it declares in backticks"
     }
 }

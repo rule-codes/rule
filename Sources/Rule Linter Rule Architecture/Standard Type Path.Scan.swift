@@ -11,10 +11,12 @@ extension `Standard Type Path` {
         }
 
         let expected: [Swift::String]
+        let neighbours: Swift::Set<Swift::String>
         private(set) var findings: [Finding] = []
 
-        init(expected: [Swift::String]) {
+        init(expected: [Swift::String], neighbours: Swift::Set<Swift::String> = []) {
             self.expected = expected
+            self.neighbours = neighbours
         }
 
         mutating func scan(_ tree: SourceFileSyntax) {
@@ -31,6 +33,11 @@ extension `Standard Type Path` {
                             scan(members.map(\.decl), in: parent)
                         }
                     }
+                    continue
+                }
+                if parent.isEmpty, let node = decl.as(ExtensionDeclSyntax.self), let path = standardTypePathOf(node.extendedType),
+                    extendsNeighbour(path)
+                {
                     continue
                 }
                 let declared: (path: [Swift::String], anchor: Syntax, members: MemberBlockSyntax)? =
@@ -52,6 +59,12 @@ extension `Standard Type Path` {
                 if check(path, at: declared.anchor) {
                     scan(declared.members.members.map(\.decl), in: path)
                 }
+            }
+        }
+
+        private func extendsNeighbour(_ path: [Swift::String]) -> Swift::Bool {
+            path.indices.contains { end in
+                neighbours.contains(path[...end].joined().lowercased().filter { $0 != "-" })
             }
         }
 

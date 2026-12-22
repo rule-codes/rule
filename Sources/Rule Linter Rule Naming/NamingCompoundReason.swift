@@ -103,6 +103,18 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "compound identifier standard library term on a conforming type",
+                source: "public final class Pool: TaskExecutor { public func checkIsolated() {} }",
+                path: "Sources/Naming Core/Pool.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "compound identifier standard library term on a type that conforms to nothing",
+                source: "public final class Pool: Sendable { public func checkIsolated() {} }",
+                path: "Sources/Naming Core/Pool.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "compound identifier property wrapper members",
                 source: "@propertyWrapper public struct Box<Value> { public var wrappedValue: Value; "
                     + "public var projectedValue: Box { self } }",
@@ -197,7 +209,8 @@ extension Lint.Rule {
 private let namingCompoundNotReported: Swift::String =
     "Not reported: a lone compound property, a property whose only family is `not` or a boolean sibling, a brand's own "
     + "spelling (`wordPress`), a witness of a protocol requirement, a function in an extension "
-    + "of a `Swift` type that has the name of a standard library member, a name that spells a string literal of its "
+    + "of a `Swift` type that has the name of a standard library member, a function of that name on a type that conforms to a "
+    + "protocol of the standard library or of Swift Concurrency that has requirements of its own, a name that spells a string literal of its "
     + "own body (a standard's term, such as `viewBox` for \"viewBox\" or `rowNumber` for \"row_number\"), the names in "
     + "`namingCompoundSwiftNativeIdiomCitations` in this rule's source, the `@resultBuilder` methods, `wrappedValue` and `projectedValue` of a `@propertyWrapper` type or of a type with `init(wrappedValue:)`, boolean "
     + "prefixes (`is`/`has`/`should`/`will`/`did`/`can`/`must`), declarations below `package` visibility, test "
@@ -538,7 +551,7 @@ extension NamingCompoundVisitor {
         if isWitness(name, Syntax(node)) {
             return
         }
-        if Naming.Standard.functions.contains(name), extendsSwiftType(Syntax(node)) {
+        if Naming.Standard.functions.contains(name), extendsSwiftType(Syntax(node)) || conformsToStandard(Syntax(node)) {
             return
         }
         if let body = node.body, namingCompoundSpellsLiteral(name, in: Syntax(body)) {
@@ -613,6 +626,13 @@ extension NamingCompoundVisitor {
             current = candidate.parent
         }
         return false
+    }
+
+    private func conformsToStandard(_ node: Syntax) -> Swift::Bool {
+        guard let owner = Lint.Source.Index.owner(of: node) else { return false }
+        return index.protocols(reachableFrom: owner).contains {
+            Naming.Witness.standard[$0] != nil && !namingCompoundUnnamedRequirementProtocols.contains($0)
+        }
     }
 
     private func extendsSwiftType(_ node: Syntax) -> Swift::Bool {

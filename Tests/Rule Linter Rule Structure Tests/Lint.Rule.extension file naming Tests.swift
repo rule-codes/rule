@@ -271,6 +271,16 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
         )
     }
 
+    @Test(arguments: [("Bool?", "Optional"), ("[(Bool?, Bool?)]", "Array"), ("[Int: Bool?]", "Dictionary")])
+    func `an extension of a type spelled with sugar gets a file name that Windows admits`(type: String, name: String) {
+        let source = "extension \(type) { func shown() {} }"
+        let findings = `Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/Wrong.swift")
+        #expect(findings.count == 1)
+        #expect(findings.first?.message.contains("'\(name).swift'") == true)
+        #expect(windowsPathNameRefusal("Sources/X/\(name).swift") == nil)
+        #expect(`Lint.Rule Tests`.`extension file naming Tests`.findings(in: source, file: "Sources/X/\(name).swift").isEmpty)
+    }
+
     @Test
     func `a conversion after a plus sign is a finding`() {
         let source = """

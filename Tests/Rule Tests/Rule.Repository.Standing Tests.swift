@@ -56,6 +56,8 @@ extension Rule.Repository.Standing {
             let environment = standing.environment
             #expect(Rule.Repository.Standing(environment: { environment[$0] }) == standing)
             #expect(Rule.Repository.Standing(rows[3]).namespaces == nil)
+            #expect(standing.neighbours.isEmpty)
+            #expect(inventory.neighbours(of: "nist-sp-800-90a") == ["nist-sp-800-38d"])
         }
 
         @Test func `a row's layer is the standing's, and the holder of the role kernel is of the layer kernel`() {

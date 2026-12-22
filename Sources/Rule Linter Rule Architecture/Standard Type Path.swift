@@ -12,7 +12,7 @@ extension Lint.Rule {
     ) -> Lint.Rule {
         let path = repository.flatMap { repository in
             standing.kind == Rule::Rule.Kind.standard.name
-                ? standing.namespaces.map { `Standard Type Path`(package: repository.name, namespaces: $0) }
+                ? standing.namespaces.map { `Standard Type Path`(package: repository.name, namespaces: $0, neighbours: standing.neighbours) }
                 : nil
         }
         return Lint.Rule(
@@ -25,7 +25,7 @@ extension Lint.Rule {
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
-                var scan = `Standard Type Path`.Scan(expected: expected)
+                var scan = `Standard Type Path`.Scan(expected: expected, neighbours: path.neighbours)
                 scan.scan(source.tree)
                 let spelled = standardTypePathSpelled(expected)
                 let findings = scan.findings.map { finding in
@@ -35,7 +35,7 @@ extension Lint.Rule {
                         identifier: "standard type path",
                         message: "[standard type path]: a standard's type path follows its package name. A word nests only "
                             + "where the words up to it name a repository of the fleet; the words after the last such point "
-                            + "join into one name. `\(path.package)` declares `\(standardTypePathSpelled(finding.path))`, but "
+                            + "join into one name, two numbers with a hyphen between them. `\(path.package)` declares `\(standardTypePathSpelled(finding.path))`, but "
                             + "its path is `\(spelled)`; declare the standard's types under `\(spelled)`."
                     )
                 }
@@ -49,14 +49,16 @@ internal struct `Standard Type Path`: Swift.Sendable {
     let package: Swift::String
     let words: [Swift::String]
     let namespaces: Swift::Set<Swift::String>
+    let neighbours: Swift::Set<Swift::String>
 
-    init(package: Swift::String, namespaces: Swift::Set<Swift::String>) {
+    init(package: Swift::String, namespaces: Swift::Set<Swift::String>, neighbours: Swift::Set<Swift::String> = []) {
         let name = package.lowercased()
         self.package = package
         self.words = (name.hasPrefix("swift-") ? Swift::String(name.dropFirst(6)) : name)
             .split(separator: "-")
             .map(Swift::String.init)
         self.namespaces = Swift::Set(namespaces.map { $0.lowercased() })
+        self.neighbours = Swift::Set(neighbours.map { $0.lowercased().filter { $0 != "-" } })
     }
 }
 
@@ -128,6 +130,7 @@ extension `Standard Type Path` {
         var segments: [Swift::String] = []
         var current = ""
         for (index, word) in spelled.enumerated() {
+            if current.last?.isNumber == true, word.first?.isNumber == true { current += "-" }
             current += word
             if index != spelled.indices.last, namespaces.contains(words.prefix(index + 1).joined(separator: "-")) {
                 segments.append(current)
