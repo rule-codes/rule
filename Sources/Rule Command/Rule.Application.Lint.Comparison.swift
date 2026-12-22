@@ -11,7 +11,13 @@ extension Rule.Application.Lint {
 }
 
 extension Rule.Application.Lint.Comparison {
-    package init(at root: File.Path, git: Git.Client) throws(Rule::Rule.Error) {
+    package init(at given: File.Path, git: Git.Client) throws(Rule::Rule.Error) {
+        let root: File.Path
+        do throws(File.System.Canonical.Error) {
+            root = try File.System.Canonical.resolve(given)
+        } catch {
+            throw .filesystem("cannot resolve \(given): \(error)")
+        }
         let head: Git.Object.ID
         let upstream: Git.Object.ID
         do throws(Git.Client.Error) {
