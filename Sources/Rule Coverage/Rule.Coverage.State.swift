@@ -53,7 +53,7 @@ extension Rule.Coverage.State {
         return found.sorted()
     }
 
-    static func plain(_ text: Swift.String) -> Swift.String {
+    package static func plain(_ text: Swift.String) -> Swift.String {
         guard text.contains("\u{1B}") else { return text }
         var result = ""
         var escaping = false

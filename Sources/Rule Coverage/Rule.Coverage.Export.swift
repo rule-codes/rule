@@ -28,6 +28,11 @@ extension Rule.Coverage.Export {
         return nil
     }
 
+    static func mangled(_ function: JSON) -> Swift.String {
+        let written = Swift.String(function["name"])
+        return written.firstRange(of: "$s").map { Swift.String(written[$0.lowerBound...]) } ?? written
+    }
+
     package func functions(root: Swift.String, libraries: [Library]) -> [Rule.Coverage.Function] {
         var found: [Swift.String: Rule.Coverage.Function] = [:]
         for data in documents.flatMap({ $0["data"].array ?? [] }) {
@@ -35,8 +40,7 @@ extension Rule.Coverage.Export {
                 guard let file = (function["filenames"].array ?? []).first.map({ Swift.String($0) }),
                     let place = Self.place(of: file, root: root, libraries: libraries)
                 else { continue }
-                let written = Swift.String(function["name"])
-                let mangled = written.firstRange(of: "$s").map { Swift.String(written[$0.lowerBound...]) } ?? written
+                let mangled = Self.mangled(function)
                 let line = Swift.Int(function["regions"][0][0]) ?? 0
                 let column = Swift.Int(function["regions"][0][1]) ?? 0
                 let count = Swift.Int(function["count"]) ?? 0
@@ -45,6 +49,31 @@ extension Rule.Coverage.Export {
             }
         }
         return found.values.sorted { ($0.file, $0.line, $0.mangled) < ($1.file, $1.line, $1.mangled) }
+    }
+
+    package func regions(root: Swift.String, libraries: [Library], excepting: Swift.Set<Swift.String> = []) -> [Rule.Coverage.Region] {
+        var counts: [Rule.Coverage.Region: Swift.Int] = [:]
+        for data in documents.flatMap({ $0["data"].array ?? [] }) {
+            for function in data["functions"].array ?? [] {
+                guard !excepting.contains(Self.mangled(function)) else { continue }
+                let files = (function["filenames"].array ?? []).map { Self.place(of: Swift.String($0), root: root, libraries: libraries)?.file }
+                for region in function["regions"].array ?? [] {
+                    let values = (region.array ?? []).map { Swift.Int($0) ?? 0 }
+                    guard values.count >= 8, values[7] == 0, files.indices.contains(values[5]), let file = files[values[5]],
+                        !Rule.Coverage.Function.generated(file)
+                    else { continue }
+                    let read = Rule.Coverage.Region(
+                        file: file,
+                        start: .init(line: values[0], column: values[1]),
+                        end: .init(line: values[2], column: values[3]),
+                        count: 0
+                    )
+                    counts[read] = Swift.max(counts[read] ?? 0, values[4])
+                }
+            }
+        }
+        return counts.map { .init(file: $0.key.file, start: $0.key.start, end: $0.key.end, count: $0.value) }
+            .sorted { ($0.file, $0.start, $1.end) < ($1.file, $1.start, $0.end) }
     }
 
     package func lines(root: Swift.String, libraries: [Library]) -> [Swift.String: (count: Swift.Int, covered: Swift.Int)] {
