@@ -463,6 +463,8 @@ let package = Package(
                 .product(name: "Git", package: "git"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Path", package: "path"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
             ]
         ),
         .testTarget(
