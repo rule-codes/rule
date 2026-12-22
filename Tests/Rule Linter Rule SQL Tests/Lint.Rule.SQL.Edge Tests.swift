@@ -335,3 +335,38 @@ extension `Lint.Rule.SQL.Edge Tests`.`Edge Case` {
         }
     }
 }
+
+extension `Lint.Rule.SQL.Edge Tests`.`Edge Case` {
+    @Test(arguments: [
+        "_ = try await HTTPClient.shared.execute(request, timeout: .seconds(1))",
+        "_ = try await HTTPClient.shared.execute(request, deadline: deadline, logger: logger)",
+        "Transport.client.execute(request) { response in handle(response) }",
+    ])
+    func `an HTTP client's execute in a file that also imports a SQL module does not fire`(call: Swift::String) {
+        let source = "import AsyncHTTPClient; func send(_ request: Request) async throws { \(call) }"
+        #expect(`Lint.Rule.SQL.Edge Tests`.findings(source).isEmpty)
+    }
+}
+
+extension `Lint.Rule.SQL.Edge Tests`.Integration {
+    @Test
+    func `a disable next comment does not silence a finding`() throws {
+        let fixture = try Lint.Source.Fixture(files: [
+            "Sources/Almanac SQLite/Run.swift": """
+            import SQL
+            func run(_ db: C) throws {
+              // swift-linter:disable:next sql edge
+              try T.all.execute(db)
+            }
+            """
+        ])
+        let observation = Lint.Rule.`sql edge`.observe(fixture.parsed("Sources/Almanac SQLite/Run.swift"), .warning)
+        let finding = try #require(observation.findings.first)
+        let parsed = fixture.parsed("Sources/Almanac SQLite/Run.swift")
+        let suppression = Lint.Suppression.scan(tree: parsed.tree, converter: parsed.converter)
+        #expect(suppression.suppresses(line: finding.location.line, rule: "sql edge"))
+        #expect(
+            !suppression.suppresses(line: finding.location.line, rule: "sql edge", sanctioned: Lint.Rule.`sql edge`.suppression)
+        )
+    }
+}
