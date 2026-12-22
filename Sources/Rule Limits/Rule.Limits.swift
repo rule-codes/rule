@@ -15,6 +15,10 @@ extension Rule.Limits {
 
     package static let nothing: Swift.String = "^NoSuchTestAnywhere$"
 
+    package static let untested: Swift.Int32 = 69
+
+    package static func status(_ code: Swift.Int32) -> Swift.Int32 { code == untested ? 0 : code }
+
     package static func isLive(target: Swift.String) -> Swift.Bool { target.hasSuffix(" Live Tests") }
 
     package static func spelled(_ duration: Swift.Duration) -> Swift.String {
