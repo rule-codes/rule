@@ -394,3 +394,30 @@ extension `Lint.Rule.Seam Tests`.Unit {
         #expect(Lint.Seam.Role.admits(role, used) == admitted, "\(role) → \(used)")
     }
 }
+
+extension `Lint.Rule.Seam Tests`.`Edge Case` {
+    @Test
+    func `a target that differs from the title-cased name only in case opens with the product's name`() {
+        let manifest = #"let package = Package(name: "law-of-the-sea", targets: [.target(name: "Law of the Sea"), .target(name: "Law of the Sea Store")])"#
+        #expect(`Lint.Rule.Seam Tests`.findings(.`target role`, manifest: manifest, files: [:]).isEmpty)
+    }
+
+    @Test
+    func `an instance keeps its code in upper case`() {
+        #expect(Lint.Seam.Role.role(of: "Nl Acme Books", product: "NL Acme Books") == nil)
+        #expect(Lint.Seam.Role.role(of: "NL acme books Words", product: "NL Acme Books") == "Words")
+    }
+
+    @Test
+    func `a store's install is a lifecycle seam`() {
+        let manifest = `Lint.Rule.Seam Tests`.family
+        let source = "public func install(_ values: [Int], into database: SQLite.Database) throws {}"
+        let files = ["Sources/Dossier Store/Install.swift": source, "Sources/Dossier/File.swift": "public protocol Interface {}"]
+        var index = Lint.Source.Index.collect(from: Parser.parse(source: manifest), path: "Package.swift")
+        for (path, text) in files {
+            index.merge(.collect(from: Parser.parse(source: text), path: Lint.Source.Path(path)))
+        }
+        let parsed = Lint.Source.parsed(from: source, file: "Sources/Dossier Store/Install.swift", index: index)
+        #expect(Lint.Rule.`store connection seam`.observe(parsed, .warning).findings.isEmpty)
+    }
+}

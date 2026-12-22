@@ -70,9 +70,14 @@ extension Lint.Seam.Role {
     }
 
     package static func role(of target: Swift::String, product: Swift::String) -> Swift::String? {
-        if target == product { return "" }
-        guard target.hasPrefix(product + " ") else { return nil }
-        return Swift::String(target.dropFirst(product.count + 1))
+        let head = target.prefix(product.count)
+        let code = product.prefix { $0 != " " }
+        guard head.lowercased() == product.lowercased(), !code.allSatisfy(\.isUppercase) || head.hasPrefix(code)
+        else { return nil }
+        let rest = target.dropFirst(product.count)
+        if rest.isEmpty { return "" }
+        guard rest.first == " " else { return nil }
+        return Swift::String(rest.dropFirst())
     }
 
     package static func isFeature(_ role: Swift::String) -> Swift::Bool { role == "Feature" || role.hasSuffix(" Feature") }
