@@ -11,6 +11,7 @@ extension Rule.Application.Sweep {
         package var at: Swift.String
         package var held: Swift.String
         package var output: Swift.Bool = false
+        package var forks: Swift.Bool = false
         package var pins: [Swift.String] = []
 
         package init(into: Swift.String = "work/heads.json", at: Swift.String = "", held: Swift.String = "") {
@@ -29,7 +30,8 @@ extension Rule.Application.Sweep.Heads {
             discussion: """
                 The file is [{"name", "owner", "sha"}], sorted by name, with no archived repository, no repository \
                 without a head, and no .github repository of an organization other than rule-codes. --at names heads \
-                in place of the pushed ones, as name@commit separated by spaces. --held is what a census answers when \
+                in place of the pushed ones, as name@commit separated by spaces. --forks reads rule-forks too: a sweep \
+                builds the forks, the harness, which pushes what it changes, does not. --held is what a census answers when \
                 asked what it holds; with it, the organizations read are those the answer names under "owners", when \
                 it names any. --output writes started=<now, UTC> to \
                 GITHUB_OUTPUT, and for each --pin name the pushed head of that repository as name=<commit>; \
@@ -61,6 +63,7 @@ extension Rule.Application.Sweep.Heads {
                 placeholder: "file",
                 help: .init(abstract: "What a census holds: read the organizations it names, rule-forks among them.")
             )
+            Command::Command.Flag(\.forks, name: .long(.literal("forks")), help: .init(abstract: "Read the public repositories of rule-forks too."))
             Command::Command.Flag(\.output, name: .long(.literal("output")), help: .init(abstract: "Write started=<now> and the pinned heads to GITHUB_OUTPUT."))
             Command::Command.Option<Self, Swift.String>.Many(
                 \.pins,
@@ -72,6 +75,10 @@ extension Rule.Application.Sweep.Heads {
     }
 
     package static let organizations: [Swift.String] = ["rule-codes", "rule-interfaces", "rule-works"]
+
+    static func organizations(_ named: [Swift.String], forks: Swift.Bool) -> [Swift.String] {
+        forks && !named.contains(Rule.forks) ? named + [Rule.forks] : named
+    }
 
     static func organizations(held: JSON) -> [Swift.String] {
         let owners = (held["owners"].array ?? []).map { Swift.String($0) }.filter { !$0.isEmpty }
@@ -149,7 +156,8 @@ extension Rule.Application.Sweep.Heads {
             var entries: [Rule.Application.Sweep.Heads.Entry] = []
             var total = 0
             var read = 0
-            let organizations = held.isEmpty ? Self.organizations : Self.organizations(held: try Rule.Application.Sweep.read(held))
+            let named = held.isEmpty ? Self.organizations : Self.organizations(held: try Rule.Application.Sweep.read(held))
+            let organizations = Self.organizations(named, forks: forks)
             for organization in organizations {
                 let nodes = try await Self.gh([
                     "api", "graphql", "--paginate", "-f", "org=\(organization)", "-f", "query=\(Self.query)",

@@ -1,4 +1,5 @@
 import File_System
+import Package_Manager_Model
 import Rule
 import Testing
 
@@ -129,6 +130,24 @@ extension `Rule.Composition.Case Tests`.Test.`Edge Case` {
 }
 
 extension `Rule.Composition.Case Tests`.Test.Integration {
+    @Test func `the files a test target excludes declare no case`() throws {
+        let root = try `Rule.Composition Tests`.Test.Integration.root()
+        defer { try? root.delete.recursive() }
+        let tests = File.Path("\(root.path)/prisms/Tests/Shared Tests")
+        try File.Directory(File.Path("\(tests)/Apple")).create.recursive()
+        try File(File.Path("\(tests)/PrismTests.swift")).write.atomic("final class PrismTests: \(`Rule.Composition.Case Tests`.root) { func testPrism() {} }\n")
+        try File(File.Path("\(tests)/Apple/LensTests.swift")).write.atomic("final class LensTests: \(`Rule.Composition.Case Tests`.root) { func testLens() {} }\n")
+        var prisms = `Rule.Composition Tests`.prisms()
+        prisms.checkout = File.Directory(File.Path("\(root.path)/prisms"))
+        prisms.manifest = .init(
+            name: "prisms",
+            toolsVersion: prisms.manifest.toolsVersion,
+            targets: [.init(name: "Shared Tests", kind: .test, exclude: ["Apple"])]
+        )
+        let found = try Rule.Composition([prisms]).cases(of: prisms)
+        #expect(found.flatMap(\.cases).map(\.name) == ["PrismTests"])
+    }
+
     @Test func `the composition's test target for a member runs the XCTest cases of its test target's files`() throws {
         let root = try `Rule.Composition Tests`.Test.Integration.root()
         defer { try? root.delete.recursive() }

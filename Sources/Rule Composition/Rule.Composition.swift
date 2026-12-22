@@ -174,6 +174,18 @@ extension Rule.Composition {
         .sorted()
     }
 
+    static func built(_ file: File.Path, of target: Package.Manifest.Target, at directory: File.Directory) -> Swift.Bool {
+        let relative = Swift.String("\(file)".dropFirst("\(directory.path)".count).drop { $0 == "/" })
+        func covers(_ paths: [Swift.String]) -> Swift.Bool {
+            paths.contains { path in
+                let path = Swift.String(path.reversed().drop { $0 == "/" }.reversed())
+                return relative == path || relative.hasPrefix(path + "/")
+            }
+        }
+        guard !covers(target.exclude) else { return false }
+        return target.sources.map(covers) ?? true
+    }
+
     package func cases(of member: Member) throws(Rule.Error) -> [(module: Swift.String, cases: [Case])] {
         let renamed = Swift.Set(renamed(in: member))
         var found: [(module: Swift.String, cases: [Case])] = []
@@ -190,6 +202,7 @@ extension Rule.Composition {
             }
             for entry in files where entry.type == .file && Swift.String(lossy: entry.name).hasSuffix(".swift") {
                 guard let path = entry.validPath else { continue }
+                guard Self.built(path, of: test, at: directory) else { continue }
                 texts.append(try Self.text(at: path))
             }
             found.append((module, Case.cases(in: texts)))
