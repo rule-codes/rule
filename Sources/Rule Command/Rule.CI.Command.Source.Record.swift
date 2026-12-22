@@ -16,7 +16,7 @@ extension Rule.CI.Command.Source.Record {
         measurer: Swift.String
     ) -> Swift.String {
         let text = ["\(repository)", revision, measurer].joined(separator: "\u{0}")
-        return NIST.FIPS.`180`.`4`.SHA256.digest(Swift.Array(text.utf8).map(Byte.init(_:))).hex
+        return NIST.FIPS.`180-4`.SHA256.digest(Swift.Array(text.utf8).map(Byte.init(_:))).hex
     }
 
     static func counts(

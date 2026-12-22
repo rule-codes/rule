@@ -16,7 +16,7 @@ extension Rule.Source.Profile {
 
     package var digest: Digest {
         let bytes = Self.serialize(self).serialize(keys: true ? .sorted : .preserved).utf8.map(Byte.init(_:))
-        return Digest(NIST.FIPS.`180`.`4`.SHA256.digest(bytes).hex)
+        return Digest(NIST.FIPS.`180-4`.SHA256.digest(bytes).hex)
     }
 }
 

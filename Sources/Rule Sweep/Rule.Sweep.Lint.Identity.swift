@@ -23,6 +23,6 @@ extension Rule.Sweep.Lint.Identity {
         var text = "rule lint rules 1"
         for line in lines { text += "\n" + line }
         let bytes = text.utf8.map(Byte.init(_:))
-        return "lint:" + NIST.FIPS.`180`.`4`.SHA256.digest(bytes).hex
+        return "lint:" + NIST.FIPS.`180-4`.SHA256.digest(bytes).hex
     }
 }

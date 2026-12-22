@@ -471,7 +471,7 @@ extension Rule.Source.Application {
     }
 
     private static func digest(_ contents: [Swift.UInt8]) -> Swift.String {
-        NIST.FIPS.`180`.`4`.SHA256.digest(contents.map(Byte.init(_:))).hex
+        NIST.FIPS.`180-4`.SHA256.digest(contents.map(Byte.init(_:))).hex
     }
 
     private static func digest(of state: [Swift.String: [Swift.UInt8]]) -> Swift.String {

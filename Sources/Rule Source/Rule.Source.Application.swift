@@ -309,7 +309,7 @@ extension Rule.Source.Application {
                     purpose: artifact.purpose,
                     provenance: artifact.provenance,
                     digest: .init(
-                        NIST.FIPS.`180`.`4`.SHA256.digest((contents[artifact.path] ?? []).map(Byte.init(_:))).hex
+                        NIST.FIPS.`180-4`.SHA256.digest((contents[artifact.path] ?? []).map(Byte.init(_:))).hex
                     )
                 )
             }
@@ -962,7 +962,7 @@ extension Rule.Source.Application {
         let profileBytes = preparation.profiles.keys.sorted()
             .compactMap { preparation.profiles[$0]?.hex }
             .joined(separator: ":").utf8.map(Byte.init(_:))
-        let digest = Rule::Rule.Source.Profile.Digest(NIST.FIPS.`180`.`4`.SHA256.digest(profileBytes).hex)
+        let digest = Rule::Rule.Source.Profile.Digest(NIST.FIPS.`180-4`.SHA256.digest(profileBytes).hex)
         return .init(
             scope: scope,
             profile: digest,
@@ -1090,7 +1090,7 @@ extension Rule.Source.Application {
             bundle.rawValue,
             policy.linter(bundle: bundle, rules: rules).digest.hex,
         ].joined(separator: "\u{0}")
-        return NIST.FIPS.`180`.`4`.SHA256.digest(Swift.Array(text.utf8).map(Byte.init(_:))).hex
+        return NIST.FIPS.`180-4`.SHA256.digest(Swift.Array(text.utf8).map(Byte.init(_:))).hex
     }
 }
 
