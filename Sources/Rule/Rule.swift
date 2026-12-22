@@ -7,5 +7,7 @@ extension Rule {
 
     public static let forks: Swift.String = "rule-forks"
 
-    public static let organizations: [Swift.String] = [organization, interfaces, "rule-works", forks, "rule-law"]
+    public static let products: Swift.String = "rule-works"
+
+    public static let organizations: [Swift.String] = [organization, interfaces, products, forks, "rule-law"]
 }

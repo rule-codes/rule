@@ -128,8 +128,8 @@ extension Rule.Application.Unused {
         }
     }
 
-    static func graphs(build: Swift.String) async throws(Rule::Rule.Error) -> [Compiler.Symbol.Graph] {
-        let dump = ["dump-symbol-graph", "--skip-synthesized-members", "--minimum-access-level", "public"]
+    static func graphs(build: Swift.String, access: Swift.String = "public") async throws(Rule::Rule.Error) -> [Compiler.Symbol.Graph] {
+        let dump = ["dump-symbol-graph", "--skip-synthesized-members", "--minimum-access-level", access]
         var output = try await Rule.Application.Sweep.Lint.run(["swift", "package", "--scratch-path", build, "--enable-all-traits"] + dump)
         if output.code != 0 {
             output = try await Rule.Application.Sweep.Lint.run(["swift", "package", "--scratch-path", build] + dump)
@@ -141,7 +141,10 @@ extension Rule.Application.Unused {
         guard let line = output.out.split(separator: "\n").first(where: { $0.hasPrefix(marker) }) else {
             throw .process("swift package dump-symbol-graph named no directory")
         }
-        let directory = Swift.String(line.dropFirst(marker.count)).filter { $0 != "\r" }
+        return try graphs(in: Swift.String(line.dropFirst(marker.count)).filter { $0 != "\r" })
+    }
+
+    static func graphs(in directory: Swift.String) throws(Rule::Rule.Error) -> [Compiler.Symbol.Graph] {
         var graphs: [Compiler.Symbol.Graph] = []
         for entry in try Rule.Application.Sweep.Graph.entries(of: directory).sorted() where entry.hasSuffix(".symbols.json") {
             let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("\(directory)/\(entry)"))

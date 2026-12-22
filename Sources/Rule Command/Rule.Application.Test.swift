@@ -7,7 +7,13 @@ import Rule_Composition
 
 extension Rule.Application {
     package struct Test: Sendable, Command::Command.`Protocol` {
-        package init() {}
+        package var required: Swift.Bool
+        package var json: Swift.Bool
+
+        package init(required: Swift.Bool = false, json: Swift.Bool = false) {
+            self.required = required
+            self.json = json
+        }
     }
 }
 
@@ -21,12 +27,32 @@ extension Rule.Application.Test {
                 build; then swift test of the second package of tests when Tests/Package.swift is there. Each step \
                 writes its output line by line, so a test that hangs leaves a line that names it. The exit status is \
                 that of the first step that fails, or 0.
+
+                --required then compares the tests with the tests the package must have (rule-codes/Issues#270). It \
+                reads the public declarations from the symbol graph, which hand-written member satisfies which \
+                protocol, and what each test refers to, from the compiler's index, and prints one line for each \
+                declaration that owes a test: met, elsewhere (a test in another file meets it) or unmet, with the \
+                kind it owes (example, law, round trip, refusal, snapshot) and the file to write it in. A test that \
+                refers to nothing its own source file declares is printed as stray. In a product, package \
+                declarations count too. It counts only: the exit status stays 0. --json prints one JSON object per \
+                line instead.
                 """
         )
     }
 
     package static var schema: Command::Command.Schema.Definition<Self> {
-        .init {}
+        .init {
+            Command::Command.Flag(
+                \.required,
+                name: .long(.literal("required")),
+                help: .init(abstract: "Compare the tests with the tests the package must have; counts only.")
+            )
+            Command::Command.Flag(
+                \.json,
+                name: .long(.literal("json")),
+                help: .init(abstract: "With --required, print one JSON object per line.")
+            )
+        }
     }
 
     package static func steps(manifest: Swift.String, tests: Swift.Bool) -> [(directory: Swift.String, arguments: [Swift.String])] {
@@ -48,6 +74,12 @@ extension Rule.Application.Test {
                 Console.Output.error("rule codes test: \(shown) in \(step.directory) exited with \(code)\n")
                 Process.Exit.normal(code)
             }
+        }
+        guard required else { return }
+        do throws(Rule::Rule.Error) {
+            try await Required.here(json: json).report()
+        } catch {
+            Console.Output.error("rule codes test --required: not counted: \(error)\n")
         }
     }
 
