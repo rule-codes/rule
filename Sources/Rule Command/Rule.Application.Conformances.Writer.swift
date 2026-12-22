@@ -42,11 +42,11 @@ extension Rule.Application.Conformances.Writer {
 
     func proof(_ changes: [Rule::Rule.Conformance.Change]) async throws(Rule::Rule.Error) -> Swift.String? {
         try await apply(changes)
-        let test = try await Rule.Application.Sweep.Lint.run(["swift", "test", "--package-path", root])
+        let test = try await Rule.Application.Sweep.Lint.run(["swift", "test", "--package-path", root, "--enable-all-traits"])
         if test.code == 0 { return nil }
         let output = test.out + "\n" + test.err
         if output.contains("no tests found") {
-            let build = try await Rule.Application.Sweep.Lint.run(["swift", "build", "--package-path", root])
+            let build = try await Rule.Application.Sweep.Lint.run(["swift", "build", "--package-path", root, "--enable-all-traits"])
             return build.code == 0 ? nil : "it does not build: " + Rule.Application.Conformances.tail(build.err + build.out)
         }
         let errors = Rule::Rule.Conformance.Diagnostic.all(in: output).filter(\.error)

@@ -301,7 +301,8 @@ extension Rule.Application.Conformances {
         let directory = "\(probe)/Sources/ConformanceProbe"
         try Rule.Application.Allocations.create(directory)
         Rule.Application.Sweep.remove("\(probe)/Package.resolved")
-        try Rule.Application.Rename.write(Self.manifest(dependency: dependency, products: products), to: Rule.Application.Compose.path("\(probe)/Package.swift"))
+        let traits = try await Self.traits(of: dependency)
+        try Rule.Application.Rename.write(Self.manifest(dependency: dependency, products: products, traits: traits), to: Rule.Application.Compose.path("\(probe)/Package.swift"))
         var answers: [Rule::Rule.Conformance.Question: Rule::Rule.Conformance.Answer] = [:]
         var remaining = questions
         for _ in 0..<8 {
@@ -369,7 +370,7 @@ extension Rule.Application.Conformances {
                 placed[file] = written.lines
                 try Rule.Application.Rename.write(written.text, to: Rule.Application.Compose.path("\(copy)/\(file)"))
             }
-            let build = try await Rule.Application.Sweep.Lint.run(["swift", "build", "--package-path", copy])
+            let build = try await Rule.Application.Sweep.Lint.run(["swift", "build", "--package-path", copy, "--enable-all-traits"])
             var attributed = false
             var unattributed: [Rule::Rule.Conformance.Diagnostic] = []
             for diagnostic in Rule::Rule.Conformance.Diagnostic.all(in: build.out + "\n" + build.err) {
@@ -448,8 +449,23 @@ extension Rule.Application.Conformances {
         return []
     }
 
-    static func manifest(dependency: Swift.String, products: [Swift.String]) -> Swift.String {
+    static func traits(of package: Swift.String) async throws(Rule::Rule.Error) -> [Swift.String] {
+        let dump = try await Rule.Application.Sweep.Lint.run(["swift", "package", "--package-path", package, "dump-package"])
+        guard dump.code == 0 else { throw .process("the manifest of \(package) does not evaluate: " + Self.tail(dump.err)) }
+        return try Self.traits(dumped: dump.out)
+    }
+
+    static func traits(dumped text: Swift.String) throws(Rule::Rule.Error) -> [Swift.String] {
+        do throws(JSON.Error) {
+            return (try JSON.parse(text)["traits"].array ?? []).compactMap { Swift.String($0["name"] as JSON?) }.filter { $0 != "default" }.sorted()
+        } catch {
+            throw .configuration("the evaluated manifest is not JSON: \(error)")
+        }
+    }
+
+    static func manifest(dependency: Swift.String, products: [Swift.String], traits: [Swift.String] = []) -> Swift.String {
         let identity = dependency.split(separator: "/").last.map(Swift.String.init) ?? dependency
+        let enabled = traits.isEmpty ? "" : ", traits: [\(traits.map { "\"\($0)\"" }.joined(separator: ", "))]"
         let named = Swift.Array(Swift.Set(products)).sorted().map { "                .product(name: \"\($0)\", package: \"\(identity)\")," }
         return """
             // swift-tools-version: 6.4
@@ -460,7 +476,7 @@ extension Rule.Application.Conformances {
                 name: "conformance-probe",
                 platforms: [.macOS(.v27), .iOS(.v27), .tvOS(.v27), .watchOS(.v27), .visionOS(.v27)],
                 dependencies: [
-                    .package(path: "\(dependency)"),
+                    .package(path: "\(dependency)"\(enabled)),
                 ],
                 targets: [
                     .target(
