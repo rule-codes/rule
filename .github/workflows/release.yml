@@ -21,16 +21,17 @@ on:
 permissions:
   contents: write
 
-# A build takes about half an hour and pushes come more often: a push that stopped the running build would let no
-# build end. So a running build ends, and only the newest push waits.
-concurrency:
-  group: release
-  cancel-in-progress: false
+# Pushes come more often than a build takes: a push that stopped the running build would let no build end. So a running
+# build ends, and only the newest push waits. Each platform waits only for its own build: Linux does not wait for
+# Windows, which takes three times as long. No job reads what another job of the same run published.
 
 jobs:
   linux:
     if: ${{ !github.event.repository.private }}
     name: rule for Linux
+    concurrency:
+      group: release-linux
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -89,6 +90,9 @@ jobs:
   macos:
     if: ${{ !github.event.repository.private }}
     name: rule for macOS
+    concurrency:
+      group: release-macos
+      cancel-in-progress: false
     runs-on: xcode-27
     timeout-minutes: 90
     env:
@@ -122,6 +126,9 @@ jobs:
   windows:
     if: ${{ !github.event.repository.private }}
     name: rule for Windows
+    concurrency:
+      group: release-windows
+      cancel-in-progress: false
     runs-on: windows-latest
     timeout-minutes: 150
     defaults:
