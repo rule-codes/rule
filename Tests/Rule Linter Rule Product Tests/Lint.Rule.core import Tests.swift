@@ -17,6 +17,14 @@ extension `Lint.Rule Tests` {
         }
 
         @Test
+        func `Foundation in a Words target names unicode-cldr`() {
+            let findings = Lint.Rule.`core import`.findings("import Foundation", at: "Sources/Census Words/Words.swift")
+            #expect(findings.map(\.location.line) == [1])
+            #expect(findings.first?.message.contains("formatted through unicode-cldr") == true)
+            #expect(Lint.Rule.`core import`.findings("import Unicode_CLDR", at: "Sources/Census Words/Words.swift").isEmpty)
+        }
+
+        @Test
         func `an implementation target and a leaf may import Foundation`() {
             #expect(Lint.Rule.`core import`.findings("import Foundation", at: "Sources/Census Store/Store.swift").isEmpty)
             #expect(

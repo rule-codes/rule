@@ -184,6 +184,12 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "core import unicode cldr in words",
+                source: "import Unicode_CLDR\npublic enum Words {}",
+                path: "Sources/Census Words/Words.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "core import dependencies in the api",
                 source: "import HTTP_Router\nimport Dependencies",
                 path: "Sources/Census API/API.swift",
@@ -216,6 +222,14 @@ extension Lint.Rule {
                 return source.tree.statements.flatMap { productImports($0.item) }.compactMap { node in
                     let module = node.path.map(\.name.text).joined(separator: ".")
                     guard let kind = productCoreForbidden(module) else { return nil }
+                    if kind == "Foundation", place.role == "Words" {
+                        return (
+                            node.positionAfterSkippingLeadingTrivia,
+                            "[core import] [R2]: a `Words` target imports no Foundation. `\(place.target)` imports "
+                                + "`\(module)`; its texts are `String` values and functions of typed domain values, and "
+                                + "amounts, dates and lists are formatted through unicode-cldr."
+                        )
+                    }
                     return (
                         node.positionAfterSkippingLeadingTrivia,
                         "[core import] [R2]: a core target imports rule.codes packages only. `\(place.target)` "
