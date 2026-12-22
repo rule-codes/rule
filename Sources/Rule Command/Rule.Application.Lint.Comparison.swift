@@ -1,0 +1,99 @@
+package import File_System
+package import Git
+package import Rule
+
+extension Rule.Application.Lint {
+    package struct Comparison: Sendable, Equatable {
+        package let base: Git.Object.ID
+        package let files: [Swift.String]
+        package let removed: Swift.Bool
+    }
+}
+
+extension Rule.Application.Lint.Comparison {
+    package init(at root: File.Path, git: Git.Client) throws(Rule::Rule.Error) {
+        let head: Git.Object.ID
+        let upstream: Git.Object.ID
+        do throws(Git.Client.Error) {
+            head = try git.head(at: root)
+            upstream = try git.head("refs/remotes/origin/main", at: root)
+        } catch {
+            throw .unmeasured(
+                "the Git checkout at \(root) has no origin/main to compare with, so what a push brings is not known; "
+                    + "fetch it"
+            )
+        }
+        let found: Git.Object.ID?
+        let shallow: Swift.Bool
+        do throws(Git.Client.Error) {
+            found = try git.base(of: head, and: upstream, at: root)
+            shallow = try git.shallow(at: root)
+        } catch {
+            throw .unmeasured("cannot find where the Git checkout at \(root) left origin/main: \(error)")
+        }
+        guard let base = found else {
+            let cause =
+                shallow
+                ? "the clone is shallow and does not reach that point; run `git fetch --unshallow origin`"
+                : "they share no history"
+            throw .unmeasured("cannot find where the Git checkout at \(root) left origin/main: \(cause)")
+        }
+        let tracked: [Swift.String]
+        let untracked: [Swift.String]
+        let paths: [Swift.String]
+        let top: Swift.String
+        do throws(Git.Client.Error) {
+            tracked = try git.changes(since: base, at: root)
+            untracked = try git.status(at: root)
+                .filter { $0.index == .untracked }
+                .map { Swift.String(decoding: $0.path, as: Swift.UTF8.self) }
+            paths = try git.paths(at: root)
+            top = try git.top(at: root)
+        } catch {
+            throw .unmeasured("cannot compare the Git checkout at \(root) with origin/main: \(error)")
+        }
+        let package = Rule.Application.Lint.folder(of: "\(root)", in: top)
+        func present(_ relative: Swift.String) -> Swift.Bool {
+            do throws(File.Path.Error) {
+                return File(root / (try File.Path(relative))).stat.isFile
+            } catch {
+                return false
+            }
+        }
+        self.base = base
+        self.files = Rule.Application.Lint.changed(tracked + untracked, among: paths, package: package)
+            .filter(present)
+        self.removed = tracked.contains { entry in
+            entry.hasPrefix(package) && entry.hasSuffix(".swift")
+                && !present(Swift.String(entry.dropFirst(package.count)))
+        }
+    }
+}
+
+extension Rule.Application.Lint.Comparison {
+    package func empty(subject: Swift.String) -> Swift.String {
+        let commit = "\(base)".prefix(12)
+        let selection =
+            removed
+            ? "no Swift file that differs from origin/main at \(commit) is left to lint"
+            : "no Swift file differs from origin/main at \(commit)"
+        return "rule codes lint: \(subject), changed files: \(selection); nothing was linted (exit 0)"
+    }
+
+    static func pending(
+        _ after: [Git.Status.Entry],
+        before: [Git.Status.Entry],
+        package: Swift.String
+    ) -> [Swift.String] {
+        let dirty = Swift.Set(before.map(\.path))
+        return
+            after
+            .filter { $0.index != .untracked && !dirty.contains($0.path) }
+            .map { entry in
+                let path = Swift.String(decoding: entry.path, as: Swift.UTF8.self)
+                let file = path.hasPrefix(package) ? Swift.String(path.dropFirst(package.count)) : path
+                return "rule codes lint: \(file) was committed and the repair changed it: "
+                    + "a new change that still has to be committed"
+            }
+    }
+}
