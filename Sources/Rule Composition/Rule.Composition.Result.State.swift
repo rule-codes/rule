@@ -5,6 +5,7 @@ extension Rule.Composition.Result {
         case green
         case red
         case excepted
+        case empty
         case notbuilt
         case notrun
     }
@@ -14,7 +15,7 @@ extension Rule.Composition.Result.State {
 
     package var failed: Swift.Bool {
         switch self {
-        case .green, .excepted: false
+        case .green, .excepted, .empty: false
         case .red, .notbuilt, .notrun: true
         }
     }

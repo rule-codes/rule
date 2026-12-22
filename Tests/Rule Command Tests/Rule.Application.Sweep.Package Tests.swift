@@ -17,6 +17,13 @@ extension Rule.Application.Sweep.Package {
             #expect(Run.last(in: "Fetching a\r\nComputed swift-syntax 604.0.0\n") == "Computed swift-syntax 604.0.0")
         }
 
+        @Test
+        func `only a manifest dump with no target is targetless`() {
+            #expect(Run.targetless("warning: x\n{\"targets\":[]}"))
+            #expect(!Run.targetless("{\"targets\":[{\"name\":\"A\"}]}"))
+            #expect(!Run.targetless("error: no manifest"))
+        }
+
         @Test(arguments: [-1_073_741_819, -1_073_741_795, 132, 139] as [Swift.Int32])
         func `an exit code that states a crash is a crash, on Windows too`(code: Swift.Int32) {
             #expect(Run.crashed(.exited(code: code)))
