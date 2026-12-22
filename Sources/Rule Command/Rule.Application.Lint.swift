@@ -109,8 +109,8 @@ extension Rule.Application.Lint {
                 \.changed,
                 name: .long(.literal("changed")),
                 help: .init(
-                    abstract: "Lint the package whole; report, and with --fix repair, only the Swift files that differ "
-                        + "from where the branch left origin/main: committed, staged, unstaged and new."
+                    abstract: "Lint only the Swift files that differ from where the branch left origin/main (committed, "
+                        + "staged, unstaged and new) and the manifests, with the facts of the whole package; --report measures all."
                 )
             )
             Command::Command.Option(
@@ -311,6 +311,7 @@ extension Rule.Application.Lint {
         let measured = try await application.measure(
             subject: subject,
             bundle: bundle,
+            only: report.isEmpty ? only : nil,
             preparation: preparation
         )
         let bytes = Swift.type(of: measured).serialize(measured).serialize(keys: true ? .sorted : .preserved)

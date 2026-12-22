@@ -704,3 +704,14 @@ func `mend refuses a name that is no rule`() async throws {
     await #expect(throws: Rule.Error.self) { try await package.mend(rules: ["suite per fil"]) }
     package.remove()
 }
+
+@Suite
+struct `Rule.Source.Application.unlinted Tests` {
+    @Test
+    func `the changed files and the manifests are linted, every other file is not`() throws {
+        let fixture = try Mended(files: ["Package.swift": "", "Sources/A.swift": "", "Sources/B.swift": ""])
+        let changed = try #require(Git.Path(rawValue: "Sources/A.swift"))
+        let unchanged = try #require(Git.Path(rawValue: "Sources/B.swift"))
+        #expect(Rule.Source.Application.unlinted(in: fixture.subject, only: [changed]) == [unchanged])
+    }
+}
