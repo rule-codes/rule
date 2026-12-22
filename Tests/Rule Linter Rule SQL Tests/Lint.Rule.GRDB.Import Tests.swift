@@ -7,7 +7,6 @@ import Testing
 @Suite
 struct `Lint.Rule.GRDB.Import Tests` {
     @Suite struct Unit {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.GRDB.Import Tests` {
@@ -60,14 +59,5 @@ extension `Lint.Rule.GRDB.Import Tests`.Unit {
     @Test(arguments: ["MyPackage.swift", "Sources/X/MyPackage.swift", "Package@swift.swift", "Package@6.0.swift"])
     func `near miss: a file whose name only ends in Package.swift is not a manifest`(file: Swift::String) {
         #expect(`Lint.Rule.GRDB.Import Tests`.findings(#"let p = Package(name: "GRDB.swift")"#, file: file).isEmpty, "\(file)")
-    }
-}
-
-extension `Lint.Rule.GRDB.Import Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`grdb import`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

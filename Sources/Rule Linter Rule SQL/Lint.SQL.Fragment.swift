@@ -9,34 +9,12 @@ extension Lint.SQL {
 
 extension Lint.SQL.Fragment {
 
-    package static let identifier: Swift::String = "sql fragment"
-
-    package static let scope: Swift::String =
-        "This rule checks every `#sql` outside a `… Schema` target and `Tests/`: it must be a fragment the "
-        + "builder cannot express, not a whole statement (an upper-case SELECT … FROM, INSERT INTO, UPDATE … "
-        + "SET, DELETE FROM, WITH … SELECT, CREATE, ALTER or DROP of a table, PRAGMA, REPLACE INTO or BEGIN "
-        + "TRANSACTION first), must name no table or column by a quoted identifier, "
-        + "and must interpolate at least one column, table or value. It does not check that the builder "
-        + "really cannot express it; `sql registry` asks for that reason."
-
-    package static func observe(
-        _ source: borrowing Lint.Source.Parsed,
-        severity: Diagnostic.Severity
-    ) -> Lint.Rule.Observation {
-        guard !Lint.Scope.Target.named(source.path, suffix: " Schema"), !Lint.Scope.Target.isTest(source.path) else {
-            return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-        }
-        let findings = Visitor.sites(in: source.tree).compactMap { site -> Diagnostic.Record? in
+    package static func sites(in source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site] {
+        Visitor.sites(in: source.tree).compactMap { site in
             guard let problem = problem(of: site.literal) else { return nil }
-            return Lint.Scope.record(
-                at: site.macro,
-                in: source,
-                severity: severity,
-                identifier: identifier,
-                message: "[sql fragment]: \(message(problem)) \(scope)"
-            )
+            let (found, fix) = message(problem)
+            return Lint.Rule.Site(site.macro, found: found, fix: fix)
         }
-        return Lint.Rule.Observation(findings: findings, coverage: .measured)
     }
 
     package static func problem(of literal: StringLiteralExprSyntax) -> Problem? {
@@ -46,19 +24,26 @@ extension Lint.SQL.Fragment {
         return nil
     }
 
-    package static func message(_ problem: Problem) -> Swift::String {
+    static func message(_ problem: Problem) -> (found: Swift::String, fix: Swift::String) {
         switch problem {
         case .statement:
-            "this `#sql` is a whole statement. Fix: build it with swift-sql (`@Table` and `@Selection`, "
-                + "`With` for a common table expression), or move schema into the `… Schema` target."
+            (
+                "This `#sql` is a whole statement.",
+                "build it with `@Table` and `@Selection`, `With` for a common table expression, or move schema into "
+                    + "the `… Schema` target."
+            )
 
         case .quoted:
-            "this `#sql` names a table or column by a quoted identifier, which the schema does not check. "
-                + "Fix: interpolate the column (`\\(Table.columns.name)`) or the table (`\\(Table.self)`)."
+            (
+                "This `#sql` names a table or column by a quoted identifier.",
+                "interpolate the column (`\\(Table.columns.name)`) or the table (`\\(Table.self)`)."
+            )
 
         case .literal:
-            "this `#sql` interpolates nothing, so it is SQL text the builder could state. Fix: use the "
-                + "builder (`true`, a column, an operator) or interpolate the columns it reads."
+            (
+                "This `#sql` interpolates nothing, so it is text the builders could state.",
+                "use the builders (`true`, a column, an operator) or interpolate the columns it reads."
+            )
         }
     }
 
@@ -72,8 +57,4 @@ extension Lint.SQL.Fragment {
         }
         return false
     }
-}
-
-extension Lint.SQL.Fragment {
-
 }

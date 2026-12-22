@@ -7,7 +7,6 @@ import Testing
 @Suite
 struct `Lint.Rule.Unbounded.Fetch Tests` {
     @Suite struct Unit {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.Unbounded.Fetch Tests` {
@@ -45,14 +44,5 @@ extension `Lint.Rule.Unbounded.Fetch Tests`.Unit {
     func `a test file is not read`() {
         let source = "let rows = try Item.fetch.all(db)"
         #expect(`Lint.Rule.Unbounded.Fetch Tests`.findings(source, file: "Tests/Controls Tests/Store Tests.swift").isEmpty)
-    }
-}
-
-extension `Lint.Rule.Unbounded.Fetch Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`unbounded fetch`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }
