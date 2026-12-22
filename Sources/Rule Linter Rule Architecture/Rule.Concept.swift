@@ -15,8 +15,8 @@ extension Rule.Concept {
         "iban": "ISO_13616.IBAN",
         "url": "RFC_3986.URI",
         "href": "RFC_3986.URI",
-        "digest": "NIST.FIPS.`180`.`4`.Digest",
-        "sha256": "NIST.FIPS.`180`.`4`.Digest",
+        "digest": "NIST.FIPS.`180-4`.Digest",
+        "sha256": "NIST.FIPS.`180-4`.Digest",
         "email": "EmailAddress",
         "uuid": "RFC_4122.UUID",
         "language": "IETF.RFC.`5646`.Tag",
@@ -34,7 +34,7 @@ extension Rule.Concept {
         "link": "RFC_3986.URI",
         "file": "Path",
         "filename": "Path.Component",
-        "checksum": "NIST.FIPS.`180`.`4`.Digest",
+        "checksum": "NIST.FIPS.`180-4`.Digest",
         "created": "RFC_3339.DateTime",
         "createdat": "RFC_3339.DateTime",
         "modified": "RFC_3339.DateTime",
@@ -66,11 +66,6 @@ extension Rule.Concept {
         "Rule.Source.Repair.Evidence.ID.file",
         "Rule.Source.Repair.Proposal.Edit.path",
         "Rule.Source.Repaired.Declined.file",
-        "Source.File.path",
-        "Source.File.filePath",
-        "Source.Location.path",
-        "Source.Location.filePath",
-        "Source.Manager.filePath",
     ]
 
     package static func owner(of name: Swift::String, in concepts: [Swift::String: Swift::String] = values) -> Swift::String? {
