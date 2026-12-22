@@ -158,6 +158,9 @@ extension ReducedFetchVisitor {
             note(Syntax(reducer))
         } else if let filter = Lint.SQL.Read.loopFilter(over: top) {
             note(Syntax(filter.whereKeyword))
+        } else if returning, let grouping = Self.grouping(top) {
+            if let body = Lint.SQL.Read.body(around: top), Self.nests(grouping, in: body) { return }
+            note(top)
         } else if let name = Lint.SQL.Read.bound(top), let body = Lint.SQL.Read.body(around: top) {
             uses(of: name, in: body, after: top.endPosition)
         }
@@ -176,6 +179,7 @@ extension ReducedFetchVisitor {
                 reductions.append(top)
             } else {
                 whole = true
+                if returning, let next = Lint.SQL.Read.bound(top) { uses(of: next, in: body, after: top.endPosition) }
             }
         }
         for reduction in reductions where !(whole && Self.looks(reduction)) { note(reduction) }

@@ -17,6 +17,51 @@ extension Lint.Rule {
                     }
                     """,
                 path: "Sources/Controls Store/Lease.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "shaped returning filtered after the statement",
+                source: """
+                    func lease(_ db: borrowing SQLite.Connection) throws -> [Item] {
+                      let leased = try Item.where { $0.isFree }.update { $0.owner = 1 }.returning { $0 }.fetch.all(db)
+                      return leased.filter { $0.isOpen }
+                    }
+                    """,
+                path: "Sources/Controls Store/Lease.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "shaped returning filtered in a for where",
+                source: """
+                    func lease(_ db: borrowing SQLite.Connection) throws {
+                      let leased = try Item.update { $0.owner = 1 }.returning { $0 }.fetch.all(db)
+                      for item in leased where item.isOpen { print(item) }
+                    }
+                    """,
+                path: "Sources/Controls Store/Lease.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "shaped returning cut after the statement",
+                source: """
+                    func lease(_ db: borrowing SQLite.Connection) throws -> [Item] {
+                      let leased = try Item.where { $0.isFree }.update { $0.owner = 1 }.returning { $0 }.fetch.all(db)
+                      return Swift.Array(leased.prefix(3))
+                    }
+                    """,
+                path: "Sources/Controls Store/Lease.swift",
+                expectation: .findings(1)
+            ),
+            .init(
+                id: "shaped returning sorted and then cut",
+                source: """
+                    func lease(_ db: borrowing SQLite.Connection) throws -> [Item] {
+                      let leased = try Item.where { $0.isFree }.update { $0.owner = 1 }.returning { $0 }.fetch.all(db)
+                      let ordered = leased.sorted { $0.due < $1.due }
+                      return Swift.Array(ordered.prefix(3))
+                    }
+                    """,
+                path: "Sources/Controls Store/Lease.swift",
                 expectation: .findings(1)
             ),
             .init(
@@ -70,8 +115,10 @@ extension Lint.Rule {
 }
 
 package let `shaped returning message`: Swift::String =
-    "[shaped returning]: the rows of a statement with `returning` are sorted, filtered, cut or grouped in Swift, "
-    + "in the same chain, in a `for … where`, or through the `let` they were read into. A statement with `returning` "
-    + "has no order of its own. Fix: put the rows in order with the statement that selects them (an `order` and a "
-    + "`limit` in the sub-select that the update reads), or keep the rows as the database returned them, and "
-    + "group them with the statement that reads them afterwards."
+    "[shaped returning]: the rows of a statement with `returning` are filtered, cut or grouped in Swift, which is work "
+    + "for the database. It is seen in the same chain, in a `for … where`, and through the `let` they were read into, "
+    + "also where the rows are sorted first. Fix: put the condition in the `where` of the statement, if it should change "
+    + "only those rows. Otherwise filter, cut or group with a select in the same transaction, which for a `delete` "
+    + "comes before it. Rows of `returning` have no defined order: sort them in Swift where an order is needed; the "
+    + "sort is no finding. An `order` and a `limit` in the sub-select that the statement reads choose which rows are "
+    + "changed, not the order in which they come back."
