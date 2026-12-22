@@ -64,6 +64,12 @@ import Testing
         #expect(!Heads.complete(read: 94, total: 100))
     }
 
+    @Test func `a sweep that asks for the forks reads rule-forks once`() {
+        #expect(Heads.organizations(["rule-codes"], forks: true) == ["rule-codes", "rule-forks"])
+        #expect(Heads.organizations(["rule-codes", "rule-forks"], forks: true) == ["rule-codes", "rule-forks"])
+        #expect(Heads.organizations(["rule-codes"], forks: false) == ["rule-codes"])
+    }
+
     @Test func `the organizations read are those a census names, and the three when it names none`() throws {
         let named = try JSON.parse(#"{"reader":16,"owners":["rule-codes","rule-forks"],"heads":{}}"#)
         #expect(Heads.organizations(held: named) == ["rule-codes", "rule-forks"])
