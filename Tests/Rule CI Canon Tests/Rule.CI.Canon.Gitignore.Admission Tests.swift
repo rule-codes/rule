@@ -60,6 +60,30 @@ extension Rule.CI.Canon.Gitignore {
             }
         }
 
+        static let product = [
+            "Sources/A Schema/Migrations.lock", "Sources/A Schema/Search.sqlite.lock", "Sources/A/Migrations.lock",
+            "Sources/A Test Support/Fixtures/day.xml", "Sources/A Guidance/Texts/a/SKILL.md",
+            "Sources/A Guidance/Texts/a/references/b.md", "Tests/A Tests/Migrations.lock", "rule-a-server/Package.swift",
+        ]
+
+        @Test(.timeLimit(.minutes(1)))
+        func `the product canon tracks the data its Swift reads and no other file`() throws {
+            let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            let text = try String(contentsOf: root.appendingPathComponent(Class.product.canonPath.description), encoding: .utf8)
+            let rendered = try Rule.CI.Canon.Gitignore.Render(canon: .init(text))(over: nil)
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            try rendered.write(to: directory.appendingPathComponent(".gitignore"), atomically: true, encoding: .utf8)
+            try Self.git(["init", "-q"], in: directory)
+            for path in Self.product {
+                #expect(try Self.git(["check-ignore", "-q", "--no-index", path], in: directory) == 1, "\(path)")
+            }
+            for path in ["Sources/A/a.lock", "Sources/A/day.xml", "Sources/A Test Support/day.xml", "Sources/A/Texts/a.md"] {
+                #expect(try Self.git(["check-ignore", "-q", "--no-index", path], in: directory) == 0, "\(path)")
+            }
+        }
+
         @discardableResult
         static func git(_ arguments: [String], in directory: URL) throws -> Int32 {
             let process = Process()

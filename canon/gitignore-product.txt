@@ -44,8 +44,11 @@ Thumbs.db
 !/*-cli/
 
 # Sources and Tests hold Swift, and the data that Swift reads: fixtures,
-# snapshots and the Migrations.lock. C, headers and module maps only in a
-# target named ... Shims. A directory is always kept, so a file is the unit.
+# snapshots and the Migrations.lock. A migration lock sits beside the
+# migrations it locks, and a target named ... Schema keeps its other locks
+# there too. A target named ... Test Support keeps its fixtures in a folder
+# named Fixtures. C, headers and module maps only in a target named ...
+# Shims. A directory is always kept, so a file is the unit.
 /Sources/**/*
 !/Sources/**/
 !/Sources/**/*.swift
@@ -53,6 +56,9 @@ Thumbs.db
 !/Sources/* Shims/**/*.h
 !/Sources/* Shims/**/*.modulemap
 !/Sources/**/*.docc/**
+!/Sources/**/Migrations.lock
+!/Sources/* Schema/**/*.lock
+!/Sources/* Test Support/**/[Ff]ixtures/**
 /Tests/**/*
 !/Tests/**/
 !/Tests/**/*.swift
@@ -68,6 +74,8 @@ Thumbs.db
 !LICENSE-COMMERCIAL.md
 !**/*.docc/**/*.md
 !**/[Tt]ests/**/[Ff]ixtures/**/*.md
+# A target named ... Guidance holds in Texts the Markdown it serves.
+!/Sources/* Guidance/Texts/**/*.md
 
 *.pdf
 
