@@ -1,0 +1,37 @@
+name: Measure the test limits
+
+# Temporary, for rule-codes/Issues#270: ten runs of `rule codes test --limits` on ubuntu-latest. The branch is
+# deleted after the numbers are read.
+
+on:
+  push:
+    branches:
+      - limits-measure
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Measure
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w mirror.gcr.io/library/swift:6.4-noble bash -c '
+            apt-get update -qq && apt-get install -y -qq libsqlite3-dev git > /dev/null
+            nproc; grep -m1 "model name" /proc/cpuinfo
+            swift build --product rule 2>&1 | tail -1
+            rule="$(swift build --show-bin-path)/rule"
+            for name in rule-codes/either rule-codes/ietf-rfc-4648 rule-codes/html-render rule-works/guestbook; do
+              git clone -q --depth 1 "https://github.com/$name" "/tmp/$name" && cd "/tmp/$name" || continue
+              echo "== $name $(git rev-parse --short HEAD)"
+              for run in 1 2 3 4 5 6 7 8 9 10; do
+                echo "-- run $run"
+                "$rule" codes test --limits 2>/tmp/err; echo "exit $?"
+                grep "^rule codes test --limits" /tmp/err || grep -m3 "error:" /tmp/err
+                [ -d .build/out/Products ] || break
+              done
+              cd /w
+            done'
