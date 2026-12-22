@@ -166,6 +166,39 @@ extension `Rule.Coverage Tests` {
         #expect(Rule.Coverage.Unrecordable(source: Self.trapping).exception(line: position.line, column: position.column) == nil)
     }
 
+    @Test(arguments: ["value < 9", "String(repeating"])
+    func `the closure the compiler makes for the right-hand side of an operator is no function`(text: Swift.String) throws {
+        let position = try Self.position(of: text)
+        let made = Rule.Coverage.Function(
+            target: "Kit",
+            mangled: "$sMade",
+            name: "implicit closure #1 in fallback(_:)",
+            file: "Kit.swift",
+            line: position.line,
+            column: position.column,
+            count: 0
+        )
+        #expect(Rule.Coverage.Unrecordable(source: Self.trapping).exception(of: made) == .operand)
+    }
+
+    @Test(arguments: [
+        ("closure #1 in fallback(_:)", "String(repeating"), ("closure #1 in implicit closure #1 in fallback(_:)", "String(repeating"),
+        ("implicit closure #1 in checked(_:)", "value >= 0"),
+    ])
+    func `a closure a person wrote, and every other autoclosure, is a function`(name: Swift.String, text: Swift.String) throws {
+        let position = try Self.position(of: text)
+        let written = Rule.Coverage.Function(
+            target: "Kit",
+            mangled: "$sWritten",
+            name: name,
+            file: "Kit.swift",
+            line: position.line,
+            column: position.column,
+            count: 0
+        )
+        #expect(Rule.Coverage.Unrecordable(source: Self.trapping).exception(of: written) == nil)
+    }
+
     @Test
     func `a function no test can record does not turn the state red, and another one does`() {
         var dying = Rule.Coverage.Function(target: "Kit", mangled: "$sDie", file: "Kit.swift", line: 1, count: 0)

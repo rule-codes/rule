@@ -5,12 +5,14 @@ internal import SwiftSyntax
 extension Rule.Coverage {
     package struct Unrecordable: Sendable {
         let spans: [(range: ClosedRange<Rule.Coverage.Position>, exception: Exception)]
+        let operands: Swift.Set<Rule.Coverage.Position>
 
         package init(source: Swift.String) {
             let tree = Parser.parse(source: source)
             let visitor = Visitor(converter: SourceLocationConverter(fileName: "", tree: tree))
             visitor.walk(tree)
             spans = visitor.spans
+            operands = visitor.operands
         }
     }
 }
@@ -18,6 +20,15 @@ extension Rule.Coverage {
 extension Rule.Coverage.Unrecordable {
     package func exception(line: Swift.Int, column: Swift.Int) -> Rule.Coverage.Exception? {
         spans.first { $0.range.contains(Rule.Coverage.Position(line: line, column: column)) }?.exception
+    }
+
+    package func exception(of function: Rule.Coverage.Function) -> Rule.Coverage.Exception? {
+        if function.name.hasPrefix("implicit closure "),
+            operands.contains(Rule.Coverage.Position(line: function.line, column: function.column))
+        {
+            return .operand
+        }
+        return exception(line: function.line, column: function.column)
     }
 }
 
@@ -29,6 +40,7 @@ extension Rule.Coverage.Unrecordable {
 
         let converter: SourceLocationConverter
         var spans: [(range: ClosedRange<Rule.Coverage.Position>, exception: Rule.Coverage.Exception)] = []
+        var operands: Swift.Set<Rule.Coverage.Position> = []
 
         init(converter: SourceLocationConverter) {
             self.converter = converter
@@ -58,6 +70,14 @@ extension Rule.Coverage.Unrecordable {
                 if arguments.indices.contains(index), arguments[index].label == nil {
                     leaveOut(arguments[index].expression, .trapMessage)
                 }
+            }
+            return .visitChildren
+        }
+
+        override func visit(_ node: BinaryOperatorExprSyntax) -> SyntaxVisitorContinueKind {
+            if ["||", "&&", "??"].contains(node.operator.text), let next = node.operator.nextToken(viewMode: .sourceAccurate) {
+                let start = converter.location(for: next.positionAfterSkippingLeadingTrivia)
+                operands.insert(Rule.Coverage.Position(line: start.line, column: start.column))
             }
             return .visitChildren
         }

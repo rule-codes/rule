@@ -35,7 +35,8 @@ extension Rule.Application.Coverage {
                 it; a function with no record is not shown (a protocol requirement, a stored property, code the \
                 compiler did not emit). A function in a file under a folder named Generated is printed with --json \
                 and is in neither the verdict nor the totals. What no test can run is an exception, printed with its \
-                reason and in neither the verdict nor the totals: a function, property or closure that returns Never, \
+                reason and in neither the verdict nor the totals; so is the closure the compiler makes for the \
+                right-hand side of ||, && and ??, which is part of the function that holds it. The others are a function, property or closure that returns Never, \
                 a function or closure with a Never parameter, what is written inside either, and the message of \
                 precondition, preconditionFailure, fatalError, assert and assertionFailure. Their condition, and \
                 every other autoclosure, is judged. On Linux the tests are linked with a handler that writes the \
@@ -127,7 +128,7 @@ extension Rule.Application.Coverage {
                 let function = read[index]
                 read[index].name = names[function.mangled] ?? function.mangled
                 read[index].exception =
-                    unrecordable[function.file]?.exception(line: function.line, column: function.column) ?? signatures[function.mangled]
+                    unrecordable[function.file]?.exception(of: read[index]) ?? signatures[function.mangled]
             }
             functions = read
         }

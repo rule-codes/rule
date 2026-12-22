@@ -24,6 +24,17 @@ extension Rule.Application.Sweep.Container {
         }
 
         @Test
+        func `the container gets the database's variables and GITHUB_ACTIONS, each only when the sweep has it`() {
+            let hosted = Rule.Application.Sweep.Container.passed { ["POSTGRES_HOST", "GITHUB_ACTIONS", "HOME"].contains($0) }
+            #expect(hosted == ["POSTGRES_HOST", "GITHUB_ACTIONS"])
+            #expect(Rule.Application.Sweep.Container.passed { _ in false }.isEmpty)
+            let container = Rule.Application.Sweep.Container(image: "swift:6.4", environment: ["GITHUB_ACTIONS"])
+            let command = container.docker(folder: "/w", program: "/w/rule", owner: "0:0", arguments: [])
+            #expect(command[3..<5] == ["-e", "GITHUB_ACTIONS"])
+            #expect(!command.contains("--network"))
+        }
+
+        @Test
         func `the container mounts the folder and the program at their own paths and gives the files back`() {
             let container = Rule.Application.Sweep.Container(image: "swift:6.4", seccomp: ".github/docker/seccomp.json")
             let command = container.docker(folder: "/w", program: "/t/rule", owner: "1001:118", arguments: ["codes", "sweep"])

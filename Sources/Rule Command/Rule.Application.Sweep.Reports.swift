@@ -94,7 +94,7 @@ extension Rule.Application.Sweep.Reports {
                     image: container,
                     packages: Rule.Application.Sweep.Container.reports,
                     naming: false,
-                    environment: Rule.Application.Sweep.Container.database.filter { Environment.read($0) != nil }
+                    environment: Rule.Application.Sweep.Container.passed { Environment.read($0) != nil }
                 )
                 Process.Exit.normal(try await container.run(CommandLine.arguments))
             }

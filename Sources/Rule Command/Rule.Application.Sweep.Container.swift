@@ -37,6 +37,12 @@ extension Rule.Application.Sweep.Container {
 
     package static let database = ["POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"]
 
+    package static let hosted = "GITHUB_ACTIONS"
+
+    package static func passed(_ given: (Swift.String) -> Swift.Bool) -> [Swift.String] {
+        (database + [hosted]).filter(given)
+    }
+
     package static let reports = ["libsqlite3-dev", "uuid-dev", "libssl-dev", "zlib1g-dev", "libcurl4-openssl-dev", "git"]
 
     package func run(_ arguments: [Swift.String]) async throws(Rule::Rule.Error) -> Swift.Int32 {
@@ -83,7 +89,7 @@ extension Rule.Application.Sweep.Container {
     package func docker(folder: Swift.String, program: Swift.String, owner: Swift.String, arguments: [Swift.String]) -> [Swift.String] {
         var command = ["docker", "run", "--rm"]
         if !seccomp.isEmpty { command += ["--security-opt", "seccomp=\(seccomp)"] }
-        if network, !environment.isEmpty { command += ["--network", "host"] }
+        if network, environment.contains(where: Self.database.contains) { command += ["--network", "host"] }
         command += environment.flatMap { ["-e", $0] }
         command += ["-v", "\(folder):\(folder)", "-w", folder]
         for mount in mounts { command += ["-v", mount.hasPrefix("/") ? mount : "\(folder)/\(mount)"] }
