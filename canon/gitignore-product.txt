@@ -25,6 +25,7 @@ Thumbs.db
 !/LICENSE-COMMERCIAL.md
 !/README.md
 !/.gitignore
+!/.gitattributes
 !/.spi.yml
 
 # A product ships something built (product class only): its release
@@ -42,6 +43,11 @@ Thumbs.db
 !/*-server/
 !/*-film/
 !/*-cli/
+
+# The release of a leaf that has a package of its own, so that starting it
+# resolves only rule-codes/release. It keeps no resolution in git.
+!/*-release/
+/*-release/Package.resolved
 
 # Sources and Tests hold Swift, and the data that Swift reads: fixtures,
 # snapshots and the Migrations.lock. A migration lock sits beside the

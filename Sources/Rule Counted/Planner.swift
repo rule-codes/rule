@@ -323,7 +323,8 @@ extension Planner {
         let owner = binding.owner ?? declaration.owner ?? ""
         let attempt = (declaration.throwing ? "try? " : "") + (declaration.isAsync ? "await " : "")
         let result = declaration.kind == .initializer ? owner : declaration.result.map(rewrite)
-        let expected = Rule.Counted.expected(kind: declaration.kind, isOfClass: declaration.isOfClass, result: result)
+        let isOfClass = declaration.isOfClass || declaration.owner.flatMap { shapes[Planner.key(of: $0)]?.isClass } == true
+        let expected = Rule.Counted.expected(kind: declaration.kind, isOfClass: isOfClass, result: result)
         var uses = made.uses
         var setup = made.setup
         var expression: Swift.String

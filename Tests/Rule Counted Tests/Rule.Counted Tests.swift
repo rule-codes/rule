@@ -119,6 +119,38 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a suite throws once before any counted call`() {
+        let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: Rule.Counted.plan([]))
+        #expect(suite.text.contains("_ = Self.firstThrow\n            let watch"))
+    }
+
+    @Test
+    func `an initializer of a class expects one allocation, in its body or in an extension`() {
+        let source = """
+            public final class Box {
+                public init() {}
+            }
+            extension Box {
+                public convenience init(a: Int) { self.init() }
+            }
+            public struct Value {
+                public init() {}
+            }
+            extension Value {
+                public init(a: Int) {}
+            }
+            """
+        var types = Rule.Counted.types(in: source)
+        types.declarations = []
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        let expected = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0.expected) })
+        #expect(expected["Box.init()"] == 1)
+        #expect(expected["Box.init(a:)"] == 1)
+        #expect(expected["Value.init()"] == 0)
+        #expect(expected["Value.init(a:)"] == 0)
+    }
+
+    @Test
     func `a value the compiler refuses takes the calls that use it`() {
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
         let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
@@ -1168,8 +1200,9 @@ struct `Rule.Counted Tests` {
         #expect(suite.text.contains("let count = Self.calls(call, { scheduled = Driver.run(body) }, idle: { _ = Driver.run {} })"))
         #expect(suite.text.contains("count: count > scheduled ? count - scheduled : 0)"))
         #expect(suite.text.contains("@inline(never)\n            static func run(_ body: () async -> Swift.Void) -> Swift.UInt {"))
-        #expect(suite.text.contains("if job.kind != .task { scheduled.add(1, ordering: .relaxed) }"))
-        #expect(suite.text.contains("    @_spi(ExperimentalCustomExecutors) import _Concurrency\n"))
+        #expect(suite.text.contains("if kind(of: job) != 0 { scheduled.add(1, ordering: .relaxed) }"))
+        #expect(suite.text.contains("@_silgen_name(\"$ss11ExecutorJobV4kindAB4KindVvg\")"))
+        #expect(!suite.text.contains("@_spi"))
         #expect(suite.text.contains("final class Driver: TaskExecutor {"))
         #expect(suite.text.contains("    import Synchronization\n"))
     }
