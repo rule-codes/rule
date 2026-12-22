@@ -93,6 +93,28 @@ extension Lint.Rule {
                 expectation: .clean
             ),
             .init(
+                id: "raw concept a file as an engine names it",
+                source: "extension Rule.Source.Repair {\n    package struct Evidence {\n        package let file: Swift.String\n"
+                    + "        package init(file: Swift.String) {}\n    }\n}\n"
+                    + "extension Rule.Source.Repair.Proposal {\n    package struct Edit {\n        package let path: Swift.String\n    }\n}",
+                path: "Sources/Ledger/Evidence.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "raw concept the compiler's own text for a source file",
+                source: "extension Source {\n    public struct Location {\n        internal let path: String?\n"
+                    + "        public init(fileID: String, filePath: String? = nil) {}\n    }\n}\n"
+                    + "extension Source.Manager {\n    public mutating func register(fileID: String, filePath: String) {}\n}",
+                path: "Sources/Ledger/Location.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "raw concept a source file's path on another declaration",
+                source: "extension Ledger {\n    public struct Location {\n        public init(filePath: String) {}\n    }\n}",
+                path: "Sources/Ledger/Location.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "raw concept a free text name on another declaration",
                 source: "extension Ledger {\n    public struct File {\n        public let filename: String?\n    }\n}",
                 path: "Sources/Ledger/Other.swift",

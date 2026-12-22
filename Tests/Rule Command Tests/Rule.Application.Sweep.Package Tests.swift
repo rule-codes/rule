@@ -152,6 +152,13 @@ extension Rule.Application.Sweep.Package {
             #expect(run.results.map { Swift.String($0["detail"]) } == ["the group's deadline came during resolve"])
         }
 
+        @Test
+        func `a deadline counts from the job's start when it is given`() {
+            #expect(Rule.Application.Sweep.Package(deadline: 4200).left(now: 5000) == 4200)
+            #expect(Rule.Application.Sweep.Package(deadline: 4200, started: 1000).left(now: 1600) == 3600)
+            #expect(Rule.Application.Sweep.Package(deadline: 4200, started: 1000).left(now: 900) == 4200)
+        }
+
         static func git(_ arguments: [Swift.String], at directory: File.Path) throws {
             let output = try Process.Spawn.run(
                 .init(executable: Git.Client.installed, arguments: ["-C", "\(directory)"] + arguments, stdout: .pipe, stderr: .pipe)

@@ -120,8 +120,8 @@ extension Rule.Application.Sweep.Harness.Run {
         let directory = "\(work)/uses"
         guard File.System.Stat.exists(at: try Rule.Application.Compose.path(directory)) else { return [] }
         var lines: [Swift.String] = []
-        for entry in try Rule.Application.Sweep.Graph.entries(of: directory) where entry.hasSuffix(".txt") {
-            let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(directory)/\(entry)"))
+        for file in try Rule.Application.Sweep.Failures.files(in: directory) where file.hasSuffix(".txt") {
+            let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))
             lines += text.split(separator: "\n").map { "\(fleet)/\($0)" }
         }
         return lines

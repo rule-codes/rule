@@ -253,23 +253,10 @@ extension ManifestFoundationIntegrationLeafnessVisitor {
         if calleeName == "library" || calleeName == "executable" {
             recordLeafProduct(node)
         } else if manifestFoundationIntegrationTargetFactories.contains(calleeName),
-            !isNestedInsideDependenciesArgument(Syntax(node))
+            !Manifest.Reader.isDependency(node)
         {
             recordTargetDecl(node)
         }
-    }
-
-    private func isNestedInsideDependenciesArgument(_ node: Syntax) -> Swift::Bool {
-        var current: Syntax? = node.parent
-        while let candidate = current {
-            if let labeled = candidate.as(LabeledExprSyntax.self),
-                labeled.label?.text == "dependencies"
-            {
-                return true
-            }
-            current = candidate.parent
-        }
-        return false
     }
 
     private func recordLeafProduct(_ node: FunctionCallExprSyntax) {

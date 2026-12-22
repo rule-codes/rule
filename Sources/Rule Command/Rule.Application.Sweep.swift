@@ -41,6 +41,10 @@ extension Rule.Application {
         case expiry(Expiry)
         case checkout(Checkout)
         case build(Build)
+        case within(Within)
+        case failures(Failures)
+        case database(Database)
+        case server(Server)
     }
 }
 
@@ -170,7 +174,7 @@ extension Rule.Application.Sweep {
         .init(
             name: "sweep",
             abstract:
-                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout and build."
+                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database and server."
         )
     }
 
@@ -369,6 +373,30 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.build
                 )
+                Command::Command.Subcommand.Case(
+                    "within",
+                    help: .init(abstract: "Run a program of the working folder in a Docker image, and give what it writes back to the caller."),
+                    initial: { .init() },
+                    map: Self.within
+                )
+                Command::Command.Subcommand.Case(
+                    "failures",
+                    help: .init(abstract: "Print the lines of the logs that name a failed test, so that the job's log shows them."),
+                    initial: { .init() },
+                    map: Self.failures
+                )
+                Command::Command.Subcommand.Case(
+                    "database",
+                    help: .init(abstract: "Start a PostgreSQL server in Docker on the runner's network, and wait until it answers."),
+                    initial: { .init() },
+                    map: Self.database
+                )
+                Command::Command.Subcommand.Case(
+                    "server",
+                    help: .init(abstract: "Build a server for static Linux at the newest head of every package it uses, and name the packages that fail."),
+                    initial: { .init() },
+                    map: Self.server
+                )
             }
         }
     }
@@ -502,6 +530,22 @@ extension Rule.Application.Sweep {
         case .build(var command):
             try await command.run()
             self = .build(command)
+
+        case .within(var command):
+            try await command.run()
+            self = .within(command)
+
+        case .failures(var command):
+            try await command.run()
+            self = .failures(command)
+
+        case .database(var command):
+            try await command.run()
+            self = .database(command)
+
+        case .server(var command):
+            try await command.run()
+            self = .server(command)
         }
     }
 }

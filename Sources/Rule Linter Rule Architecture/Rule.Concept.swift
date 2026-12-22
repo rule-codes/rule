@@ -60,6 +60,17 @@ extension Rule.Concept {
         "Diagnostic.File.filename",
         "WHATWG.HTML.Download.Attribute.filename",
         "MCP.Server.version",
+        "Rule.Source.Check.Observation.file",
+        "Rule.Source.Policy.path",
+        "Rule.Source.Repair.Evidence.file",
+        "Rule.Source.Repair.Evidence.ID.file",
+        "Rule.Source.Repair.Proposal.Edit.path",
+        "Rule.Source.Repaired.Declined.file",
+        "Source.File.path",
+        "Source.File.filePath",
+        "Source.Location.path",
+        "Source.Location.filePath",
+        "Source.Manager.filePath",
     ]
 
     package static func owner(of name: Swift::String, in concepts: [Swift::String: Swift::String] = values) -> Swift::String? {

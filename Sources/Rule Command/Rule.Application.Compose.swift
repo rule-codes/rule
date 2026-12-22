@@ -803,7 +803,8 @@ extension Rule.Application.Compose {
                             executable: "/bin/sh",
                             arguments: arguments,
                             directory: path,
-                            timeout: limit
+                            timeout: limit,
+                            grace: .zero
                         )
                     ).status
                 } catch {

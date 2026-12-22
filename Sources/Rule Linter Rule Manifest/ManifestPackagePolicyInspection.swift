@@ -94,7 +94,7 @@ extension ManifestPackagePolicyInspection {
         }
         let name = member.declName.baseName.text
         if (fork ? ["target", "executableTarget"] : ["target", "testTarget", "executableTarget"]).contains(name),
-            !isNestedInsideDependenciesArgument(Syntax(node))
+            !Manifest.Reader.isDependency(node)
         {
             ordinaryTargetCount += 1
         }
@@ -161,19 +161,6 @@ extension ManifestPackagePolicyInspection {
                 wrongApplePlatforms.insert(name)
             }
         }
-    }
-
-    private func isNestedInsideDependenciesArgument(_ node: Syntax) -> Swift::Bool {
-        var current = node.parent
-        while let candidate = current {
-            if let labeled = candidate.as(LabeledExprSyntax.self),
-                labeled.label?.text == "dependencies"
-            {
-                return true
-            }
-            current = candidate.parent
-        }
-        return false
     }
 
     private static let nonSourceTargetTypes: Swift::Set<Swift::String> = ["system", "binary", "plugin", "macro"]
