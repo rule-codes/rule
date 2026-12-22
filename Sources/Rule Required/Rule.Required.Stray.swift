@@ -11,3 +11,7 @@ extension Rule.Required {
         }
     }
 }
+
+extension Rule.Required.Stray {
+    package static let broken = "J2"
+}

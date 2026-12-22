@@ -39,7 +39,7 @@ final class Reader: SyntaxVisitor {
 
     func line(_ position: AbsolutePosition) -> Swift.Int { converter.location(for: position).line }
 
-    func record(_ node: some SyntaxProtocol, name: TokenSyntax, called: Swift.String? = nil, attributes: AttributeListSyntax) {
+    func record(_ node: some SyntaxProtocol, name: TokenSyntax, called: Swift.String? = nil, attributes: AttributeListSyntax, body: CodeBlockSyntax? = nil) {
         let isTest = attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription.split(separator: ".").last == "Test" }
         let signs = Signs(viewMode: .sourceAccurate)
         signs.walk(node)
@@ -52,7 +52,8 @@ final class Reader: SyntaxVisitor {
                 role: isTest ? .test : signs.tests ? .suite : .helper,
                 expects: signs.expects,
                 refuses: signs.refuses,
-                compares: signs.compares
+                compares: signs.compares,
+                body: isTest ? body.flatMap(Rule.Required.Body.init) : nil
             )
         )
     }
@@ -90,7 +91,7 @@ final class Reader: SyntaxVisitor {
     }
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
-        record(node, name: node.name, attributes: node.attributes)
+        record(node, name: node.name, attributes: node.attributes, body: node.body)
         add(node.name, node.body.map { $0.statements.isEmpty ? .stored : .written } ?? .absent)
         return .skipChildren
     }

@@ -69,7 +69,8 @@ extension Rule.Required {
                         words: words,
                         expects: expects,
                         refuses: refuses,
-                        compares: compares
+                        compares: compares,
+                        body: span.body
                     )
                 )
             }

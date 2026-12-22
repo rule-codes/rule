@@ -185,6 +185,7 @@ extension Rule.Application.Test.Required {
                 print(
                     JSON.object([
                         ("declaration", .string(obligation.declaration)), ("kind", .string(obligation.kind.spelled)), ("state", .string(state)),
+                        ("rule", obligation.broken.map { .string($0) } ?? .null),
                         ("file", .string(obligation.file)), ("line", .number(obligation.line)), ("place", .string(obligation.place)),
                         ("test", test.map { .string("\($0.file):\($0.line) \($0.name)") } ?? .null),
                     ]).serialize()
@@ -203,6 +204,7 @@ extension Rule.Application.Test.Required {
                 print(
                     JSON.object([
                         ("test", .string("\(stray.test.file):\(stray.test.line) \(stray.test.name)")), ("state", .string("stray")),
+                        ("rule", .string(Rule::Rule.Required.Stray.broken)),
                         ("source", stray.source.map { .string($0) } ?? .null),
                     ]).serialize()
                 )
@@ -210,6 +212,17 @@ extension Rule.Application.Test.Required {
             }
             let reason = stray.source.map { "refers to nothing that \"\($0)\" declares" } ?? "no source file has this test file's name and folder"
             print("stray\ttest\t\(stray.test.name)\t\(stray.test.file):\(stray.test.line)\t\(reason)")
+        }
+        if json {
+            for test in report.tests {
+                guard let body = test.body else { continue }
+                print(
+                    JSON.object([
+                        ("state", .string("body")), ("name", .string(test.name)), ("file", .string(test.file)), ("line", .number(test.line)),
+                        ("body", .string(body.digest)),
+                    ]).serialize()
+                )
+            }
         }
         let count = report.declarations
         if json {

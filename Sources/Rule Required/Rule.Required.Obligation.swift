@@ -41,3 +41,10 @@ extension Rule.Required.Obligation {
         }
     }
 }
+
+extension Rule.Required.Obligation {
+    package var broken: Swift.String? {
+        if case .met = state { return nil }
+        return kind == .snapshot ? "J3" : "J1"
+    }
+}

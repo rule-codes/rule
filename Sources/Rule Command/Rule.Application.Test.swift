@@ -51,7 +51,9 @@ extension Rule.Application.Test {
                 process start, also behind an alias. A target whose name ends in Live Tests is held to T3 only. A finding does not \
                 change the exit status; a failed test or a stopped runner does.
 
-                --json prints one JSON object per line of either list instead.
+                --json prints one JSON object per line of either list instead; a line that is not met names its rule \
+                (J1, J2 or J3), and each test whose body has 40 or more characters gets a line with the SHA-256 of that \
+                body's tokens, one space between them, without layout, comments and trailing commas (J4).
                 """
         )
     }

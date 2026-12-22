@@ -1,4 +1,4 @@
-internal import Rule
+package import Rule
 
 extension Rule.Required {
     package struct Test: Hashable, Sendable {
@@ -11,6 +11,7 @@ extension Rule.Required {
         package let expects: Swift.Bool
         package let refuses: Swift.Bool
         package let compares: Swift.Bool
+        package let body: Body?
 
         package init(
             name: Swift.String,
@@ -21,7 +22,8 @@ extension Rule.Required {
             words: Swift.Set<Swift.String> = [],
             expects: Swift.Bool = true,
             refuses: Swift.Bool = false,
-            compares: Swift.Bool = false
+            compares: Swift.Bool = false,
+            body: Body? = nil
         ) {
             self.name = name
             self.file = file
@@ -32,6 +34,7 @@ extension Rule.Required {
             self.expects = expects
             self.refuses = refuses
             self.compares = compares
+            self.body = body
         }
     }
 }
