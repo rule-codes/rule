@@ -13,7 +13,7 @@ extension Rule.Source.Bundle {
             let policy = Rule.Source.Policy.current
             let expected: [(Rule.Source.Bundle, Swift.Int, Swift.String)] = [
                 (.rule, 200, "497aabf34129b0049b9588dd2c50d8d9b62ce8016dcde5244934382cf90052da"),
-                (.product, 276, "e29ce57c7e19f9e4704e0d30a0861a05df59a6875929ec32005ca0f03f75023a"),
+                (.product, 278, "def59b6a700db3ac0725051619e8a855a9fd313579c81c3ff51bcaa455157896"),
             ]
             for (bundle, count, digest) in expected {
                 let rules = bundle.rules
