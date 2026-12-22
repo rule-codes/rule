@@ -1,5 +1,6 @@
 package import Command
 import Console
+import Environment
 import Process
 package import Rule
 
@@ -15,6 +16,7 @@ extension Rule.Application.Sweep {
         package var untraited: [Swift.String]
         package var defaults: Swift.Bool
         package var map: Swift.String
+        package var uses: [Swift.String]
 
         package init(
             part: Swift.String = "",
@@ -26,7 +28,8 @@ extension Rule.Application.Sweep {
             untested: [Swift.String] = [],
             untraited: [Swift.String] = [],
             defaults: Swift.Bool = false,
-            map: Swift.String = ""
+            map: Swift.String = "",
+            uses: [Swift.String] = []
         ) {
             self.part = part
             self.tool = tool
@@ -38,6 +41,7 @@ extension Rule.Application.Sweep {
             self.untraited = untraited
             self.defaults = defaults
             self.map = map
+            self.uses = uses
         }
     }
 }
@@ -98,7 +102,15 @@ extension Rule.Application.Sweep.Harness {
                 \.map,
                 name: .long(.literal("map")),
                 placeholder: "file",
-                help: .init(abstract: "For rename: a file of exact renames, one `<kind>: <old> => <new>` a line, as rule codes rename --map reads it.")
+                help: .init(
+                    abstract: "For rename: a file of exact renames, one `<kind>: <old> => <new>` a line, as rule codes rename --map reads it; or the lines themselves, separated by semicolons."
+                )
+            )
+            Command::Command.Option<Self, Swift.String>.Many(
+                \.uses,
+                name: .long(.literal("uses")),
+                placeholder: "runs",
+                help: .init(abstract: "For retire: the workflow runs (ids, separated by spaces) of the tool uses whose artifacts gh downloads into <work>/uses, from GITHUB_REPOSITORY.")
             )
             Command::Command.Flag(\.defaults, name: .long(.literal("default-traits")), help: .init(abstract: "Turn on each repository's default traits only."))
             Command::Command.Positional<Self, Swift.String>(\.part, name: "part", placeholder: "part", help: .init(abstract: "The id of the part, as plan.json names it."))
@@ -116,11 +128,35 @@ extension Rule.Application.Sweep.Harness {
             guard ["debug", "release"].contains(configuration) else {
                 throw .configuration("--configuration is debug or release, not \(configuration)")
             }
+            if let lines = Self.renames(map) {
+                try Rule.Application.Compose.write(lines, at: "\(work)/map.txt")
+                map = "\(work)/map.txt"
+            }
+            try await download()
             var run = try Run(self)
             try await run.go()
         } catch {
             Console.Output.error("rule codes sweep harness: \(error)\n")
             Process.Exit.normal(2)
+        }
+    }
+}
+
+extension Rule.Application.Sweep.Harness {
+    package static func renames(_ map: Swift.String) -> Swift.String? {
+        guard map.contains("=>") else { return nil }
+        return map.split(separator: ";").map { $0.drop(while: \.isWhitespace) + "\n" }.joined()
+    }
+
+    private func download() async throws(Rule::Rule.Error) {
+        let runs = uses.flatMap { $0.split(separator: " ").map(Swift.String.init) }
+        guard !runs.isEmpty else { return }
+        guard let repository = Environment.read("GITHUB_REPOSITORY") else { throw .configuration("--uses needs GITHUB_REPOSITORY") }
+        for run in runs {
+            let folder = "\(work)/uses/\(run)"
+            try Rule.Application.Compose.make(folder)
+            let code = try await Rule.Application.Sweep.Build.spawn(["gh", "run", "download", run, "-R", repository, "-p", "uses-*", "-D", folder])
+            guard code == 0 else { throw .process("gh cannot download the uses of run \(run)") }
         }
     }
 }
