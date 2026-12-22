@@ -757,11 +757,22 @@ extension Lint.Rule {
                     "Sources/acme-books/main.swift": "import Dependency",
                 ]
             ),
+            .init(
+                id: "dependencies import in the package of the library",
+                source: #"""
+                    let package = Package(name: "dependency", targets: [
+                        .target(name: "Dependency"), .target(name: "Dependency Test Support", path: "Tests/Support"),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .clean,
+                files: ["Tests/Support/Trait.swift": "public import Dependency"]
+            ),
         ],
         observe: { source, severity in
             Lint.Seam.observation(of: source, severity: severity, identifier: "dependencies import") { site in
                 guard ["Dependency", "Dependencies", "DependenciesMacros"].contains(site.module), let target = site.target,
-                    !site.manifest.executables.contains(target)
+                    !site.manifest.executables.contains(target), !site.manifest.libraries.contains(site.module)
                 else { return nil }
                 let role = target.split(separator: " ").last.map(Swift::String.init) ?? target
                 guard !["Dependency", "Feature", "App", "Server"].contains(role) else { return nil }

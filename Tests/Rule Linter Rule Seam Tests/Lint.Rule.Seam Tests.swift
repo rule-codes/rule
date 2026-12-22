@@ -316,7 +316,7 @@ extension `Lint.Rule.Seam Tests`.`Edge Case` {
 extension `Lint.Rule.Seam Tests`.Integration {
     @Test(arguments: [
         Lint.Rule.`core seam`, .`sql seam`, .`presentation seam`, .`server seam`, .`store connection seam`, .`target role`,
-        .`host boundary`, .`product edge`,
+        .`host boundary`, .`product edge`, .`dependencies import`,
     ])
     func `controls fire and stay quiet`(rule: Lint.Rule) {
         let outcomes = rule.outcomes()
