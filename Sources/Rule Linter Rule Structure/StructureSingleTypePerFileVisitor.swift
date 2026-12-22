@@ -1,6 +1,6 @@
 internal import Cardinal
 public import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 internal import SwiftSyntax
 
 extension Lint.Rule {

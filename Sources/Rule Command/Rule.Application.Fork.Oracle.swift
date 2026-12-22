@@ -49,7 +49,7 @@ extension Rule.Application.Fork.Oracle {
                 compiler's error is set aside and the rest is built again, round after round, until what is left \
                 compiles. Then it runs the tests in parallel, so that XCTest writes its report too, and counts \
                 the upstream's tests and the fork's own that ran. When tests fail, it runs the upstream's tests at its tag \
-                the same way; a test that fails there too is named in the output and is no gap. A gap is a test target of the upstream that the \
+                the same way, in a fresh clone; a test that fails there too is named in the output and is no gap. A gap is a test target of the upstream that the \
                 fork's manifest does not declare, a compiler's error in a test file, a test case that fails, or a run that does \
                 not end. A file set aside in one round can break the files that use it, so a gap of a later round \
                 may follow from an earlier one; each gap says its round. The gaps are written as JSON Lines to \
@@ -143,18 +143,8 @@ extension Rule.Application.Fork.Oracle {
             }
             try Rule.Application.Compose.make(package)
             try Rule.Application.Compose.make(logs)
-            try Rule.Application.Fork.clone(upstream, at: matches, to: clone)
-            let theirs = try Self.tests(of: clone)
+            let theirs = try Self.lay(upstream, at: matches, to: clone)
             let ours = try Self.tests(of: "\(checkout)")
-            for target in theirs {
-                guard target.directory.hasPrefix("Tests/") else {
-                    throw .configuration("the upstream's test target \(target.name) is in \(target.directory), not in Tests")
-                }
-                try Rule.Application.Compose.write(
-                    "// rule codes fork oracle: this file keeps the target when every other file is set aside.\n",
-                    at: "\(clone)/\(target.directory)/RuleForkOracle.swift"
-                )
-            }
             for entry in try Rule.Application.Sweep.Graph.entries(of: "\(checkout)") where !Self.left.contains(entry) {
                 if entry.hasPrefix("Package"), entry.hasSuffix(".swift") {
                     let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(entry)"))
@@ -164,7 +154,7 @@ extension Rule.Application.Fork.Oracle {
                 }
             }
             try Rule::Rule.Composition.link(at: "\(package)/Tests", to: "\(clone)/Tests")
-            return (theirs: theirs.map(\.name), ours: ours.map(\.name))
+            return (theirs: theirs, ours: ours.map(\.name))
         }
         var gaps = Rule::Rule.Fork.Oracle.gaps(targets: targets.theirs, declared: targets.ours)
         let tool = Rule.Application.Compose()
@@ -207,7 +197,14 @@ extension Rule.Application.Fork.Oracle {
             do { reports.append(try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(file))) } catch {}
         }
         let failures = Rule::Rule.Sweep.XUnit.failures(in: reports)
-        let theirs = failures.isEmpty ? [] : try await Self.failures(of: clone, report: "\(work)/upstream-xunit.xml", log: "\(logs)/upstream-test.log")
+        var theirs: [Rule::Rule.Sweep.XUnit.Failure] = []
+        if !failures.isEmpty {
+            let removed = aside
+            try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+                _ = try Self.lay(upstream, at: matches, to: clone, without: removed)
+            }
+            theirs = try await Self.failures(of: clone, report: "\(work)/upstream-xunit.xml", log: "\(logs)/upstream-test.log")
+        }
         let split = Rule::Rule.Fork.Oracle.gaps(failures: failures, upstream: theirs)
         gaps += split.fork
         for shared in split.upstream {
@@ -238,6 +235,27 @@ extension Rule.Application.Fork.Oracle {
         )
         let written = gaps.map { $0.json(of: subject, in: review).serialize() + "\n" }.joined()
         return (written + readme, work, !review.unlisted.isEmpty || !review.stale.isEmpty)
+    }
+
+    static func lay(
+        _ upstream: Swift.String,
+        at version: Swift.String,
+        to clone: Swift.String,
+        without aside: [Swift.String] = []
+    ) throws(Rule::Rule.Error) -> [Swift.String] {
+        try Rule.Application.Fork.clone(upstream, at: version, to: clone)
+        let targets = try Self.tests(of: clone)
+        for target in targets {
+            guard target.directory.hasPrefix("Tests/") else {
+                throw .configuration("the upstream's test target \(target.name) is in \(target.directory), not in Tests")
+            }
+            try Rule.Application.Compose.write(
+                "// rule codes fork oracle: this file keeps the target when every other file is set aside.\n",
+                at: "\(clone)/\(target.directory)/RuleForkOracle.swift"
+            )
+        }
+        for file in aside { Rule.Application.Sweep.remove("\(clone)/\(file)") }
+        return targets.map(\.name)
     }
 
     private static func failures(

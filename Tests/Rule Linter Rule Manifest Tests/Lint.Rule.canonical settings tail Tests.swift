@@ -1,5 +1,5 @@
 import Lint
-import Linter_Rule_Test_Support
+import Lint_Rule_Test_Support
 import Testing
 
 @testable import Rule_Linter_Rule_Manifest
@@ -163,6 +163,64 @@ extension `Lint.Rule Tests`.`canonical settings tail Tests`.Integration {
         guard case .edits = proposal else {
             Issue.record("expected edits, got \(proposal)")
             return
+        }
+    }
+}
+
+extension `Lint.Rule Tests`.`canonical settings tail Tests`.`Edge Case` {
+    static let warning: Swift::String = """
+        // rule-codes/toolchain-issues#104: an import is reported as unused.
+        for target in package.targets where ["A B", "C"].contains(target.name) {
+            target.swiftSettings =
+                (target.swiftSettings ?? []) + [.treatWarning("UnusedImportAccess", as: .warning)]
+        }
+
+        """
+
+    static func manifest(_ block: Swift::String) -> Swift::String {
+        "let package = Package(name: \"Fixture\")\n\n" + manifestCanonicalSettingsTail + "\n" + block
+    }
+
+    @Test
+    func `warning blocks that name their issues are clean`() {
+        let observation = `Lint.Rule Tests`.`canonical settings tail Tests`.observation(
+            Self.manifest(Self.warning + "\n" + Self.warning.replacing("#104", with: "#105"))
+        )
+        #expect(observation.findings.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("// rule-codes/toolchain-issues#104: an import is reported as unused.\n", ""),
+        ("#104", "#"),
+        (".contains(target.name)", ".contains(target.type)"),
+        ("as: .warning", "as: .error"),
+        ("target.swiftSettings =\n", "target.cSettings = []\n        target.swiftSettings =\n"),
+    ])
+    func `any other block after the tail is drift`(part: Swift::String, replacement: Swift::String) {
+        let block = Self.warning.replacing(part, with: replacement)
+        #expect(block != Self.warning)
+        let observation = `Lint.Rule Tests`.`canonical settings tail Tests`.observation(Self.manifest(block))
+        #expect(observation.findings.count == 1)
+    }
+
+    @Test
+    func `code after a warning block is drift`() {
+        let observation = `Lint.Rule Tests`.`canonical settings tail Tests`.observation(
+            Self.manifest(Self.warning + "let extra = 1\n")
+        )
+        #expect(observation.findings.count == 1)
+    }
+
+    @Test
+    func `repair does not drop a warning block`() {
+        let drifted = Self.manifest(Self.warning)
+            .replacing("        .treatAllWarnings(as: .error),\n", with: "")
+        for source in [drifted, "let package = Package(name: \"Fixture\")\n\n" + Self.warning] {
+            let proposal = `Lint.Rule Tests`.`canonical settings tail Tests`.Integration.repair(source)
+            guard case .refused = proposal else {
+                Issue.record("expected a refusal, got \(proposal)")
+                return
+            }
         }
     }
 }

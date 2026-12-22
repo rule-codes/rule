@@ -108,7 +108,10 @@ extension Rule.Application.Lint {
             Command::Command.Flag(
                 \.changed,
                 name: .long(.literal("changed")),
-                help: .init(abstract: "Lint the package whole; report, and with --fix repair, only the Swift files changed in the working tree.")
+                help: .init(
+                    abstract: "Lint the package whole; report, and with --fix repair, only the Swift files that differ "
+                        + "from where the branch left origin/main: committed, staged, unstaged and new."
+                )
             )
             Command::Command.Option(
                 \.rule,
@@ -212,31 +215,12 @@ extension Rule.Application.Lint {
         let origin = try Rule::Rule.Repository.origin(remote)
         var only: Swift.Set<Git.Path>?
         if changed {
-            let paths: [Swift.String]
-            do throws(Git.Client.Error) { paths = try git.paths(at: root) } catch {
-                throw .repository("cannot list the files of the Git checkout at \(root): \(error)")
-            }
-            let top: Swift.String
-            do throws(Git.Client.Error) { top = try git.top(at: root) } catch {
-                throw .repository("cannot find the root of the Git checkout at \(root): \(error)")
-            }
-            let selected = Self.changed(
-                statusEntries.map { Swift.String(decoding: $0.path, as: Swift.UTF8.self) },
-                among: paths,
-                package: Self.folder(of: "\(root)", in: top)
-            )
-            .filter { relative in
-                do throws(File.Path.Error) {
-                    return File(root / (try File.Path(relative))).stat.isFile
-                } catch {
-                    return false
-                }
-            }
-            if selected.isEmpty {
-                print("rule codes lint: \(origin)@\(revision.prefix(12)), changed files: clean; Quality · source would pass (exit 0)")
+            let comparison = try Comparison(at: root, git: git)
+            if comparison.files.isEmpty {
+                print(comparison.empty(subject: "\(origin)@\(revision.prefix(12))"))
                 return 0
             }
-            only = Swift.Set(selected.compactMap(Git.Path.init(rawValue:)))
+            only = Swift.Set(comparison.files.compactMap(Git.Path.init(rawValue:)))
         }
         let held = try await Rule::Rule.Inventory.obtain(inventory)
         let (repository, moved) = try Rule::Rule.Repository.present(origin, in: held)
@@ -311,6 +295,17 @@ extension Rule.Application.Lint {
             if repaired.changed {
                 subject = try Rule.Source.Workspace.subject(identity: identity, root: "\(root)", using: git)
                 preparation = try await application.prepare(subject: subject, tools: tools, linter: linter)
+            }
+            if changed {
+                do throws(Git.Client.Error) {
+                    lines += Comparison.pending(
+                        try git.status(at: root),
+                        before: statusEntries,
+                        package: Self.folder(of: "\(root)", in: try git.top(at: root))
+                    )
+                } catch {
+                    throw .repository("cannot read the Git checkout at \(root) after the repair: \(error)")
+                }
             }
         }
         let measured = try await application.measure(

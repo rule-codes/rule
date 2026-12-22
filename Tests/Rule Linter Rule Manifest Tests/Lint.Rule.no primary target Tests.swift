@@ -1,5 +1,5 @@
 import Lint
-import Linter_Rule_Test_Support
+import Lint_Rule_Test_Support
 import Testing
 
 @testable import Rule_Linter_Rule_Manifest
@@ -31,6 +31,23 @@ extension `Lint.Rule Tests`.`no primary target Tests`.Unit {
             """
         )
         #expect(messages.isEmpty)
+    }
+
+    @Test
+    func `a publication whose own name begins with app is no domain`() {
+        func findings(_ target: Swift::String) -> [Swift::String] {
+            `Lint.Rule Tests`.`no primary target Tests`.findings(
+                """
+                let package = Package(
+                    name: "apple-app-store-connect",
+                    products: [.library(name: "\(target)", targets: ["\(target)"])],
+                    targets: [.target(name: "\(target)")]
+                )
+                """
+            )
+        }
+        #expect(findings("Apple App Store Connect").isEmpty)
+        #expect(findings("Apple Store Connect").count == 1)
     }
 
     @Test

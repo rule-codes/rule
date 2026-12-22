@@ -1,7 +1,7 @@
 internal import Console
 internal import File_System
 public import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 internal import Package
 internal import Package_Graph_Syntax
 internal import Rule
@@ -1130,6 +1130,7 @@ extension Lint.Rule {
             default: .warning,
             controls: fork
                 ? manifestCanonicalSettingsTailForkControls
+                    + manifestCanonicalSettingsTailWarningControls(after: manifestCanonicalSettingsTailFork)
                 : [
                     .init(
                         id: "canonical settings tail canonical",
@@ -1152,7 +1153,7 @@ extension Lint.Rule {
                         path: "Package.swift",
                         expectation: .findings(1)
                     ),
-                ],
+                ] + manifestCanonicalSettingsTailWarningControls(after: manifestCanonicalSettingsTail),
             observe: { source, severity in
                 guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
                     return Lint.Rule.Observation(
@@ -1200,6 +1201,8 @@ extension Lint.Rule {
                     if manifestCanonicalSettingsTailHolds(tail, fork: fork)
                 {
                     .unchanged
+                } else if let tail, tail.contains(".treatWarning(") {
+                    .refused(.ambiguousRepair("the tail keeps a diagnostic a warning, which a rewrite can drop"))
                 } else if let own, let dropped = manifestCanonicalSettingsTailDropped(own) {
                     .refused(.ambiguousRepair("the tail holds \(dropped), which the canonical tail drops; it can change what the package's code is"))
                 } else if let contents = fork ? manifestCanonicalSettingsTailForkRewrite(text) : manifestCanonicalSettingsTailRewrite(text) {

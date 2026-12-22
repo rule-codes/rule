@@ -1,5 +1,5 @@
 public import Lint
-internal import Linter_Rule
+internal import Lint_Rule
 internal import Rule_Linter_Rule_Allocation
 internal import Rule_Linter_Rule_Architecture
 internal import Rule_Linter_Rule_Byte

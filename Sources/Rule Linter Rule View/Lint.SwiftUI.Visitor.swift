@@ -1,5 +1,5 @@
 public import Lint
-public import Linter_Rule_Scope
+public import Lint_Rule_Scope
 public import SwiftSyntax
 
 extension Lint.SwiftUI {

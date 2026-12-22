@@ -162,7 +162,7 @@ private func architectureTopLevelTypeOwnerAllows(
     let owner = Manifest.concept(of: Package.Name(_unchecked: package))
     let key = Package.Concept(type: [name])
     if key == owner { return true }
-    if let vendor = ManifestVendor(Package.Name(_unchecked: package)), vendor.isNamespace(name) { return true }
+    if ManifestVendor.isNamespace(name, of: Package.Name(_unchecked: package)) { return true }
     guard isProtocol else { return false }
     for suffix in ["ing", "able"] where key.text.hasSuffix(suffix) {
         let stem = key.text.dropLast(suffix.count)

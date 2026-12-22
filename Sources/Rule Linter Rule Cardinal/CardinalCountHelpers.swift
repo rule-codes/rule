@@ -1,5 +1,5 @@
 public import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 internal import SwiftOperators
 internal import SwiftSyntax
 

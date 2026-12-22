@@ -1,5 +1,5 @@
 import Lint
-import Linter_Rule_Test_Support
+import Lint_Rule_Test_Support
 import Rule
 import Testing
 
@@ -271,6 +271,18 @@ extension `Lint.Rule Tests`.`top level type owner Tests`.Unit {
             #expect(outcome.holds, "\(vendor.name): \(outcome)")
         }
     }
+
+    @Test
+    func `a package named for a publisher's domain alone declares the publisher's namespace`() {
+        let publisher = Rule.Repository.Coordinate(name: "schema-org", kind: .standard)
+        let file = "/workspace/schema-org/Sources/Schema Org/Schema.swift"
+        let rule = Lint.Rule.`top level type owner`(in: publisher)
+        #expect(rule.observe(Lint.Source.parsed(from: "public enum Schema {}", file: Lint.Source.Name(file)), .warning).findings.isEmpty)
+        #expect(rule.observe(Lint.Source.parsed(from: "public enum Org {}", file: Lint.Source.Name(file)), .warning).findings.count == 1)
+        for outcome in rule.outcomes() {
+            #expect(outcome.holds, "\(publisher.name): \(outcome)")
+        }
+    }
 }
 
 extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
@@ -288,6 +300,8 @@ extension `Lint.Rule Tests`.`claimed path owner Tests`.Unit {
             ),
             (.init(name: "lettermint-co-api", kind: .standard), "extension Lettermint {\n    public enum API {}\n}", true),
             (.init(name: "openai-com-chat-completions", kind: .standard), "public enum Zebra {}", false),
+            (.init(name: "schema-org", kind: .standard), "extension Schema {\n    public enum Org {}\n}", true),
+            (.init(name: "schema-org", kind: .standard), "public enum Schema {}", false),
             (.init(name: "yaml-org-yaml", kind: .standard), "public enum YAML {}", true),
             (.init(name: "jsonfeed-org-json-feed", kind: .standard), "public enum JSONFeed {}", true),
             (.init(name: "jsonfeed-org-json-feed", kind: .standard), "extension Jsonfeed {\n    public enum JSONFeed {}\n}", false),

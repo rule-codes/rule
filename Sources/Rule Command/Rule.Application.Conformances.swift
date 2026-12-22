@@ -38,7 +38,8 @@ extension Rule.Application.Conformances {
                 the end of the file that declares the type, and is built: when it builds, the finding is \
                 \"possible and missing\". For each type that writes Sendable without a condition, a second copy \
                 takes that out and the compiler is asked again: when the type is still Sendable, the finding is \
-                \"declared and inferred\". A type under `#if os(...)` or `#if canImport(...)` whose condition does \
+                \"declared and inferred\". A Sendable written under another `#if`, such as a trait's, has a condition \
+                and is not asked: the trait's code may need it. A type under `#if os(...)` or `#if canImport(...)` whose condition does \
                 not hold here is absent and not asked. Nothing is written into this package. It prints, per \
                 target, each finding and each conformance that could not be asked, and a last line with the \
                 state: green when there is no finding, red when there is one, empty when the libraries have no \

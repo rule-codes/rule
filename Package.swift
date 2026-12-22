@@ -68,7 +68,6 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/tagged", branch: "main"),
         .package(url: "https://github.com/rule-codes/shader-compiler", branch: "main"),
         .package(url: "https://github.com/rule-codes/linter", branch: "main"),
-        .package(url: "https://github.com/rule-codes/linter-rule", branch: "main"),
         .package(url: "https://github.com/rule-codes/compiler", branch: "main"),
         .package(url: "https://github.com/rule-codes/compiler-symbol-graph", branch: "main"),
         .package(url: "https://github.com/swiftlang/swift-syntax.git", "604.0.0"..<"605.0.0"),
@@ -79,7 +78,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/async", branch: "main"),
         .package(url: "https://github.com/rule-codes/either", branch: "main"),
         .package(url: "https://github.com/rule-codes/diagnostic", branch: "main"),
-        .package(url: "https://github.com/rule-codes/lint", branch: "main"),
+        .package(url: "https://github.com/rule-codes/lint", branch: "main", traits: ["Rule"]),
         .package(url: "https://github.com/rule-codes/source", branch: "main"),
         .package(url: "https://github.com/rule-codes/iso-8601", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
@@ -572,6 +571,21 @@ let package = Package(
                 .product(name: "Text", package: "text"),
             ]
         ),
+        .target(
+            name: "Rule Limits",
+            dependencies: [
+                .target(name: "Rule"),
+                .product(name: "JSON", package: "json"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Limits Tests",
+            dependencies: [
+                .target(name: "Rule Limits"),
+                .target(name: "Rule"),
+                .product(name: "JSON", package: "json"),
+            ]
+        ),
         .testTarget(
             name: "Rule Required Tests",
             dependencies: [
@@ -666,6 +680,7 @@ let package = Package(
                 .target(name: "Rule Coverage"),
                 .target(name: "Rule Fork"),
                 .target(name: "Rule Index"),
+                .target(name: "Rule Limits"),
                 .target(name: "Rule Required"),
                 .target(name: "Rule Usage"),
                 .product(name: "Compiler", package: "compiler"),
@@ -742,6 +757,7 @@ let package = Package(
                 .target(name: "Rule Linter Rule Manifest"),
                 .target(name: "Rule Composition"),
                 .target(name: "Rule Index"),
+                .target(name: "Rule Limits"),
                 .target(name: "Rule Required"),
                 .product(name: "Git", package: "git"),
                 .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4"),
@@ -758,7 +774,7 @@ let package = Package(
                 .target(name: "Source Report"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Lint", package: "lint"),
-                .product(name: "Linter Rule", package: "linter-rule"),
+                .product(name: "Lint Rule", package: "lint"),
                 .product(name: "Command", package: "command"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
@@ -781,7 +797,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule"),
             .product(name: "Cardinal", package: "cardinal"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Package", package: "package"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -794,7 +810,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Package", package: "package"),
             .product(name: "File System", package: "file-system"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
@@ -804,7 +820,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .target(name: "Rule Linter Rule Adapter"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -812,7 +828,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Framework",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -820,7 +836,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Byte",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -828,7 +844,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Closure",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -836,7 +852,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Idiom",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
@@ -849,7 +865,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Console", package: "console"),
             .product(name: "File System", package: "file-system"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "Package", package: "package"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -862,7 +878,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Memory",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -870,7 +886,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Concurrency",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -879,7 +895,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .target(name: "Rule"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
@@ -891,7 +907,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Manifest"),
             .target(name: "Rule Linter Rule Naming"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -899,9 +915,9 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Structure",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .target(name: "Rule Linter Rule Manifest"),
-            .product(name: "Linter Rule Structure", package: "linter-rule"),
+            .product(name: "Lint Rule Structure", package: "lint"),
             .product(name: "Byte", package: "byte"),
             .product(name: "Cardinal", package: "cardinal"),
             .product(name: "File System", package: "file-system"),
@@ -914,7 +930,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .product(name: "File System", package: "file-system"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
@@ -924,7 +940,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Throws",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -932,7 +948,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Try",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -940,7 +956,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Unchecked",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -948,7 +964,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Raw Value",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -956,7 +972,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule Cardinal",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftOperators", package: "swift-syntax"),
         ]
@@ -986,7 +1002,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Unchecked"),
             .target(name: "Rule Linter Rule Raw Value"),
             .target(name: "Rule Linter Rule Cardinal"),
-            .product(name: "Linter Rule", package: "linter-rule"),
+            .product(name: "Lint Rule", package: "lint"),
             .product(name: "Package", package: "package"),
         ]
     ),
@@ -997,7 +1013,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Architecture"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "Package", package: "package"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
@@ -1009,7 +1025,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Naming"),
             .product(name: "Linter", package: "linter"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "Package", package: "package"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "Text", package: "text"),
@@ -1021,7 +1037,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Foundation"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1031,8 +1047,8 @@ let linterRuleTargets: [Target] = [
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Framework"),
-            .product(name: "Linter Rule Testing", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Testing", package: "lint"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1042,7 +1058,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Byte"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1052,7 +1068,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Closure"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1063,8 +1079,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Idiom"),
             .product(name: "Linter", package: "linter"),
-            .product(name: "Linter Rule Testing", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "Text", package: "text"),
         ]
@@ -1078,8 +1093,8 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule"),
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Linter", package: "linter"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1089,7 +1104,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Memory"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1099,7 +1114,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Concurrency"),
             .product(name: "Linter", package: "linter"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Text", package: "text"),
@@ -1113,8 +1128,8 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Platform"),
-            .product(name: "Linter Rule Testing", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Testing", package: "lint"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1124,7 +1139,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Allocation"),
             .target(name: "Rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1134,9 +1149,9 @@ let linterRuleTargets: [Target] = [
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Structure"),
-            .product(name: "Linter Rule Structure", package: "linter-rule"),
-            .product(name: "Linter Rule Testing", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Structure", package: "lint"),
+            .product(name: "Lint Rule Testing", package: "lint"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1146,8 +1161,8 @@ let linterRuleTargets: [Target] = [
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Testing"),
-            .product(name: "Linter Rule Testing", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Testing", package: "lint"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "Text", package: "text"),
         ]
@@ -1160,7 +1175,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .product(name: "Linter", package: "linter"),
             .target(name: "Rule Linter Rule Throws"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1173,7 +1188,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Try"),
             .product(name: "Linter", package: "linter"),
             .product(name: "Byte", package: "byte"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1183,7 +1198,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Unchecked"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1193,7 +1208,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Raw Value"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1203,7 +1218,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Cardinal"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1220,8 +1235,8 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Raw Value"),
             .target(name: "Rule Linter Rule Structure"),
             .target(name: "Rule Linter Rule Testing"),
-            .product(name: "Linter Rule", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule", package: "lint"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
         ]
     ),
     .target(
@@ -1229,7 +1244,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -1238,7 +1253,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .target(name: "Rule Linter Rule Seam"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1247,7 +1262,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .target(name: "Rule Linter Rule Seam"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -1256,8 +1271,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Adapter"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1266,7 +1280,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .product(name: "File System", package: "file-system"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
@@ -1276,8 +1290,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule SQL"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1285,7 +1298,7 @@ let linterRuleTargets: [Target] = [
         name: "Rule Linter Rule View",
         dependencies: [
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -1294,8 +1307,8 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule View"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -1306,7 +1319,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule View"),
             .product(name: "File System", package: "file-system"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
@@ -1316,8 +1329,7 @@ let linterRuleTargets: [Target] = [
         dependencies: [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Feature"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
@@ -1329,7 +1341,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Manifest"),
             .target(name: "Rule Linter Rule Seam"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Scope", package: "linter-rule"),
+            .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
@@ -1340,7 +1352,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Text", package: "text"),
             .target(name: "Rule Linter Rule Product"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
         ]
     ),
     .target(
@@ -1357,7 +1369,6 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule View"),
             .target(name: "Linter Rule Rules"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule", package: "linter-rule"),
         ]
     ),
     .testTarget(
@@ -1366,8 +1377,8 @@ let linterRuleTargets: [Target] = [
             .target(name: "Linter Product Rules"),
             .target(name: "Linter Rule Rules"),
             .product(name: "Lint", package: "lint"),
-            .product(name: "Linter Rule", package: "linter-rule"),
-            .product(name: "Linter Rule Test Support", package: "linter-rule"),
+            .product(name: "Lint Rule", package: "lint"),
+            .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),

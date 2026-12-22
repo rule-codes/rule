@@ -1,6 +1,6 @@
 internal import File_System
 public import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
 

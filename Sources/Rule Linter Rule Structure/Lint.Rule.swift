@@ -1,7 +1,7 @@
 internal import Cardinal
 internal import File_System
 public import Lint
-internal import Linter_Rule_Structure
+internal import Lint_Rule_Structure
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 

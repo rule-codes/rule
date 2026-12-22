@@ -1,5 +1,5 @@
 package import Lint
-internal import Linter_Rule_Scope
+internal import Lint_Rule_Scope
 
 extension Manifest {
     package struct Test: Sendable {
