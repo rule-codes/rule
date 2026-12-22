@@ -99,6 +99,19 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "raw concept a code block's programming language",
+                source: "extension Code.Block {\n    public struct Input {\n        public let language: String?\n"
+                    + "        public init(language: String?) {}\n    }\n}",
+                path: "Sources/Ledger/Input.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "raw concept a human language",
+                source: "public struct Entry {\n    public let language: String?\n    public init(language: String?) {}\n}",
+                path: "Sources/Ledger/Entry.swift",
+                expectation: .findings(2)
+            ),
+            .init(
                 id: "raw concept call-site default",
                 source: "public func expect(filePath: String = #filePath) {}",
                 path: "Sources/Ledger/Expect.swift",
@@ -124,8 +137,9 @@ extension Lint.Rule {
                 return .visitChildren
             }
             return sites.compactMap { site in
-                guard !Rule::Rule.Concept.text.contains("\(rawConceptDeclaration(around: site.node)).\(site.name)") else { return nil }
-                return rawConceptOwner(name: site.name, type: site.type).map { owner in
+                let declaration = rawConceptDeclaration(around: site.node)
+                guard !Rule::Rule.Concept.text.contains("\(declaration).\(site.name)") else { return nil }
+                return rawConceptOwner(name: site.name, type: site.type, in: declaration).map { owner in
                     source.record(
                         at: site.node,
                         severity: severity,
@@ -170,8 +184,12 @@ private func rawConceptDeclaration(around node: Syntax) -> Swift::String {
     return names.reversed().joined(separator: ".")
 }
 
-private func rawConceptOwner(name: Swift::String, type: TypeSyntax) -> Swift::String? {
-    if rawConceptIsRaw(type) { return Rule::Rule.Concept.owner(of: name) }
+private func rawConceptOwner(name: Swift::String, type: TypeSyntax, in declaration: Swift::String) -> Swift::String? {
+    if rawConceptIsRaw(type) {
+        let owner = Rule::Rule.Concept.owner(of: name)
+        if owner == Rule::Rule.Concept.values["language"], Rule::Rule.Concept.isCodeBlock(declaration) { return nil }
+        return owner
+    }
     if rawConceptIsNumber(type) { return Rule::Rule.Concept.owner(of: name, in: Rule::Rule.Concept.numbers) }
     return nil
 }

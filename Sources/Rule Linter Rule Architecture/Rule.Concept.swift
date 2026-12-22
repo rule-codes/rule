@@ -70,6 +70,11 @@ extension Rule.Concept {
         return nil
     }
 
+    package static func isCodeBlock(_ declaration: Swift::String) -> Swift::Bool {
+        let words = declaration.split(separator: ".").flatMap { Self.words(of: Swift::String($0)) }
+        return zip(words, words.dropFirst()).contains { $0 == ("code", "block") }
+    }
+
     package static func words(of name: Swift::String) -> [Swift::String] {
         Lint.Syntax.Identifier.words(of: name)
     }
