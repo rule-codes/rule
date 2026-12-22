@@ -39,6 +39,7 @@ extension Lint.Rule.Bundle {
         .enable(.`ui test target`),
         .enable(.`contract shadow`),
         .enable(.`contract by hand`),
+        .enable(.`words value file`),
         .enable(.`contract route`),
         .enable(.`shell store`),
         .enable(.`string catalog`),
