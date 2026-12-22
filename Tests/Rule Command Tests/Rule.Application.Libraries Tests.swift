@@ -64,6 +64,13 @@ import Testing
         #expect(!Heads.complete(read: 94, total: 100))
     }
 
+    @Test func `the organizations read are those a census names, and the three when it names none`() throws {
+        let named = try JSON.parse(#"{"reader":16,"owners":["rule-codes","rule-forks"],"heads":{}}"#)
+        #expect(Heads.organizations(held: named) == ["rule-codes", "rule-forks"])
+        #expect(Heads.organizations(held: try JSON.parse(#"{"reader":16,"heads":{}}"#)) == Heads.organizations)
+        #expect(Heads.organizations(held: try JSON.parse(#"{"reader":16,"owners":[],"heads":{}}"#)) == Heads.organizations)
+    }
+
     @Test func `a pin names the pushed head, or the commit given in its place`() throws {
         let pushed: [Heads.Entry] = [.init(name: "census", owner: "o", sha: "1"), .init(name: "rule", owner: "o", sha: "2")]
         let pinned = try Heads.pinned(["census", "rule=", "rule=9"], entries: pushed)
