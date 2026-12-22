@@ -36,6 +36,30 @@ extension Rule.CI.Canon.Gitignore {
             }
         }
 
+        static let forked = [
+            "LICENSE", "LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "Fork Tests/A.swift",
+            "Sources/A/A.cpp", "Sources/A/A.swift.gyb", "Sources/A/Documentation.docc/A.md",
+            "Tests/A Tests/__Fixtures__/a.png", "utils/gyb.py", ".editorconfig",
+        ]
+
+        @Test(.timeLimit(.minutes(1)))
+        func `the fork canon tracks what a fork holds and no build output`() throws {
+            let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            let text = try String(contentsOf: root.appendingPathComponent(Class.fork.canonPath.description), encoding: .utf8)
+            let rendered = try Rule.CI.Canon.Gitignore.Render(canon: .init(text))(over: nil)
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            try rendered.write(to: directory.appendingPathComponent(".gitignore"), atomically: true, encoding: .utf8)
+            try Self.git(["init", "-q"], in: directory)
+            for path in Self.forked {
+                #expect(try Self.git(["check-ignore", "-q", "--no-index", path], in: directory) == 1, "\(path)")
+            }
+            for path in [".build/a", ".swiftpm/a", "Package.resolved", ".DS_Store"] {
+                #expect(try Self.git(["check-ignore", "-q", "--no-index", path], in: directory) == 0, "\(path)")
+            }
+        }
+
         @discardableResult
         static func git(_ arguments: [String], in directory: URL) throws -> Int32 {
             let process = Process()

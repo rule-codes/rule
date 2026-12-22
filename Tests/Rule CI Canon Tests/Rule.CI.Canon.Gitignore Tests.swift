@@ -81,6 +81,7 @@ extension Rule.CI.Canon.Gitignore {
             #expect(Class.of(repository: .init(owner: "rule-codes", name: "rule"), manifest: nil) == .rule)
             #expect(Class.of(repository: .init(owner: "rule-codes", name: "x"), manifest: "…") == .package)
             #expect(Class.of(repository: .init(owner: "rule-codes", name: "x"), manifest: nil) == .scaffold)
+            #expect(Class.of(repository: .init(owner: "rule-forks", name: "x"), manifest: "…") == .fork)
             #expect(
                 Class.of(
                     repository: .init(owner: "rule-codes", name: "x"),
