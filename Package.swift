@@ -518,6 +518,8 @@ let package = Package(
             dependencies: [
                 .target(name: "Rule"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
             ]
         ),
         .testTarget(
