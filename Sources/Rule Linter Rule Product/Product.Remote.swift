@@ -23,7 +23,11 @@ extension Lint.Rule {
                 guard place.primary, place.shippedRoot, let root = Lint.Rule.Scope.File.root(of: source),
                     let product = Product.Remote(root: root, primary: place.target)
                 else { return nil }
-                return ProductContractVisitor.contracts(in: source.tree).filter { product.answers($0.name) }.flatMap { contract in
+                let derived = ContractByHandVisitor.derived(root: root)
+                return ProductContractVisitor.contracts(in: source.tree).filter { product.answers($0.name) }.flatMap { contract -> [(position: AbsolutePosition, message: Swift::String)] in
+                    guard !derived.contains(where: { $0 == contract.name || $0.hasSuffix("." + contract.name) }) else {
+                        return []
+                    }
                     let routed = product.routes(of: contract.name)
                     return contract.operations.filter { !routed.contains($0.name) }.map { operation in
                         (

@@ -81,6 +81,16 @@ extension `Lint.Rule Tests`.`contract route Tests` {
     }
 
     @Test
+    func `a contract whose router is derived needs no route case`() throws {
+        let findings = try Self.findings(files: [
+            "Package.swift": Self.manifest,
+            "Sources/Census API/Census.Directory+HTTP.Interface.swift": "extension Census.Directory: HTTP.Interface {}",
+            "Sources/Census Remote/Census.Directory.swift": Self.remote,
+        ])
+        #expect(findings.isEmpty)
+    }
+
+    @Test
     func `a contract the remote does not answer is not flagged`() throws {
         let findings = try Self.findings(files: [
             "Package.swift": Self.manifest,

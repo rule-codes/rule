@@ -13,36 +13,38 @@ internal import Rule_Linter_Rule_View
 extension Lint.Rule.Bundle {
     public static let product: [Lint.Rule.Configuration] =
         (Lint.Rule.Bundle.rule.filter { !library.contains($0.rule.id.underlying) }.map(Self.apple)
-        + [
-            .enable(.`heavy dependency`),
-            .enable(.`core import`),
-            .enable(.`nested package`),
-            .enable(.`client contract`),
-            .enable(.`word outside words`),
-            .enable(.`layer import`),
-            .enable(.`main actor in root`),
-            .enable(.`product isolation`),
-            .enable(.`notification center`),
-            .enable(.`markup as text`),
-            .enable(.`address as text`),
-            .enable(.`route as text`),
-            .enable(.`markdown file`),
-            .enable(.`product root type`),
-            .enable(.`package readme`),
-            .enable(.`package name affix`),
-            .enable(.`executable declaration`),
-            .enable(.`stored task`),
-            .enable(.`concurrent requirement`),
-            .enable(.`capital type name`),
-            .enable(.`ui test target`),
-            .enable(.`contract shadow`),
-            .enable(.`contract route`),
-            .enable(.`shell store`),
-            .enable(.`string catalog`),
-            .enable(.`preconcurrency import`),
-            .enable(.`xcode package reference`),
-        ]
-        + seams + adapters + sql + features + views).`skipping deprecated`
+        + shape + seams + adapters + sql + features + views).`skipping deprecated`
+
+    static let shape: [Lint.Rule.Configuration] = [
+        .enable(.`heavy dependency`),
+        .enable(.`core import`),
+        .enable(.`nested package`),
+        .enable(.`client contract`),
+        .enable(.`word outside words`),
+        .enable(.`layer import`),
+        .enable(.`main actor in root`),
+        .enable(.`product isolation`),
+        .enable(.`notification center`),
+        .enable(.`markup as text`),
+        .enable(.`address as text`),
+        .enable(.`route as text`),
+        .enable(.`markdown file`),
+        .enable(.`product root type`),
+        .enable(.`package readme`),
+        .enable(.`package name affix`),
+        .enable(.`executable declaration`),
+        .enable(.`stored task`),
+        .enable(.`concurrent requirement`),
+        .enable(.`capital type name`),
+        .enable(.`ui test target`),
+        .enable(.`contract shadow`),
+        .enable(.`contract by hand`),
+        .enable(.`contract route`),
+        .enable(.`shell store`),
+        .enable(.`string catalog`),
+        .enable(.`preconcurrency import`),
+        .enable(.`xcode package reference`),
+    ]
 
     static let seams: [Lint.Rule.Configuration] = [
         .enable(.`core seam`),

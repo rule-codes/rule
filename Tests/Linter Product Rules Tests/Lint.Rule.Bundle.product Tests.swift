@@ -38,6 +38,7 @@ private let productRuleIDs: Swift::Set<Swift::String> = [
     "row identity",
     "ui test target",
     "contract shadow",
+    "contract by hand",
     "string catalog",
     "preconcurrency import",
     "xcode package reference",
