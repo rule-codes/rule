@@ -2212,6 +2212,12 @@ private func repositoryNameRule(standards: Swift::Bool = false, product: Swift::
                 path: "Package.swift",
                 expectation: .clean
             ),
+            .init(
+                id: "repository name an abbreviation that ends in s",
+                source: "let package = Package(name: \"tls\")",
+                path: "Package.swift",
+                expectation: .clean
+            ),
         ],
         observe: { source, severity in
             Lint.Rule.observation(manifest: source, severity: severity, identifier: "repository name") { graph in
@@ -2267,9 +2273,9 @@ private let repositoryNameLanguages: Swift::Set<Swift::String> = [
 
 private let repositoryNamePublications: Swift::Set<Swift::String> = ["meta-threads"]
 
-private let repositoryNameProperNames: Swift::Set<Swift::String> = ["windows"]
+private let repositoryNameSingularWords: Swift::Set<Swift::String> = ["windows", "dns", "dtls", "tls"]
 
 private func repositoryNameIsPlural(_ word: Swift::String) -> Swift::Bool {
-    guard word.count > 2, word.hasSuffix("s"), !repositoryNameProperNames.contains(word) else { return false }
+    guard word.count > 2, word.hasSuffix("s"), !repositoryNameSingularWords.contains(word) else { return false }
     return !["ss", "us", "is", "ics", "ys", "ous"].contains { word.hasSuffix($0) }
 }

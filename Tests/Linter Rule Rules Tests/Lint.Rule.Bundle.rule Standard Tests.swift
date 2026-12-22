@@ -244,6 +244,14 @@ extension Lint.Rule.Bundle.Test.`standard Tests` {
         #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 0)
     }
 
+    @Test func `a repository named by an abbreviation that ends in s is no plural`() {
+        for name in ["tls", "dtls", "dns"] {
+            let source = "let package = Package(name: \"\(name)\")"
+            #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source) == 0)
+            #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 0)
+        }
+    }
+
     @Test func `a product keeps a plural name and still names no language`() {
         let product = Lint.Rule.Bundle.rule.located(in: nil, standing: Rule.Repository.Standing(kind: "product"))
         let id = Lint.Rule.`repository name`.id
