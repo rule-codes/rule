@@ -119,6 +119,21 @@ extension `Lint.Rule Tests`.`contract home Tests`.Unit {
 
 extension `Lint.Rule Tests`.`contract home Tests`.`Edge Case` {
     @Test
+    func `an initializer of a package's root value over a vendor's value is clean`() throws {
+        let fixture = try Lint.Source.Fixture(files: [
+            "Package.swift": `Lint.Rule Tests`.`contract home Tests`.manifest(
+                name: "rule-codes-product",
+                target: "Census Inventory",
+                dependencies: ".product(name: \"Licensing\", package: \"licensing\"), .product(name: \"Stripe\", package: \"stripe\")"
+            ),
+            "Sources/Census Inventory/JSON.swift": "extension Licensing {\n    public init(stripe client: Stripe.Client) {}\n}",
+        ])
+        let findings = Lint.Rule.`contract home`.observe(fixture.parsed("Sources/Census Inventory/JSON.swift"), .warning)
+            .findings
+        #expect(findings.isEmpty)
+    }
+
+    @Test
     func `an initializer of a rule-codes contract that names no vendor is clean`() throws {
         let fixture = try Lint.Source.Fixture(files: [
             "Package.swift": `Lint.Rule Tests`.`contract home Tests`.manifest(

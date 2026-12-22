@@ -38,9 +38,10 @@ extension Rule.Coverage.Export {
                 let written = Swift.String(function["name"])
                 let mangled = written.firstRange(of: "$s").map { Swift.String(written[$0.lowerBound...]) } ?? written
                 let line = Swift.Int(function["regions"][0][0]) ?? 0
+                let column = Swift.Int(function["regions"][0][1]) ?? 0
                 let count = Swift.Int(function["count"]) ?? 0
                 if let earlier = found[mangled], earlier.count >= count { continue }
-                found[mangled] = .init(target: place.target, mangled: mangled, file: place.file, line: line, count: count)
+                found[mangled] = .init(target: place.target, mangled: mangled, file: place.file, line: line, column: column, count: count)
             }
         }
         return found.values.sorted { ($0.file, $0.line, $0.mangled) < ($1.file, $1.line, $1.mangled) }

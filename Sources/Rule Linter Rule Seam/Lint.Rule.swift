@@ -235,6 +235,7 @@ extension Lint.Rule {
                     extension Desk {
                         public static func sqlite(_ database: SQLite.Database) -> Self { Self() }
                         public static func migrate(_ database: SQLite.Database) throws {}
+                        public static func install(_ values: [Int], into database: SQLite.Database) throws {}
                         func rows(_ db: SQLite.Connection) throws -> [Int] { [] }
                     }
                     """,
@@ -268,7 +269,8 @@ extension Lint.Rule {
                     identifier: "store connection seam",
                     message: "[store connection seam]: `\(site.name.text)` is public and takes a database or a "
                         + "connection, in a package whose contracts are the way in. A Store target publishes open, "
-                        + "migrate and contract adapters, the non-throwing static factories that return `Self`. Fix: "
+                        + "migrate, install and contract adapters, the non-throwing static factories that return `Self`; "
+                        + "an instance seeds its own values through the store's `install`. Fix: "
                         + "make it internal and reach it through an adapter of the contract, adding a contract method "
                         + "if none says this."
                 )
@@ -334,6 +336,16 @@ extension Lint.Rule {
                     """#,
                 path: "Package.swift",
                 expectation: .findings(2)
+            ),
+            .init(
+                id: "target role a product name that differs only in case",
+                source: #"""
+                    let package = Package(name: "law-of-the-sea", targets: [
+                        .target(name: "Law of the Sea"), .target(name: "Law of the Sea Store"),
+                    ])
+                    """#,
+                path: "Package.swift",
+                expectation: .clean
             ),
             .init(
                 id: "target role outside the manifest",
@@ -742,9 +754,9 @@ extension Lint.Rule {
                 else { return nil }
                 let role = target.split(separator: " ").last.map(Swift::String.init) ?? target
                 guard !["Dependency", "Feature", "App", "Server"].contains(role) else { return nil }
-                return "[dependencies import] [L6]: a dependency is declared in a `Dependency` target, read in a "
-                    + "`Feature` target and set in a composition (`App`, `Server`, an executable); no other target "
-                    + "imports the dependencies library. `\(target)` imports `\(site.module)`; take what it needs as "
+                return "[dependencies import] [L6]: a library declares a dependency in a `Dependency` target, reads it in a "
+                    + "`Feature` target and sets it in a composition (`App`, `Server`, an executable); no other target "
+                    + "of a library imports the dependencies library. `\(target)` imports `\(site.module)`; take what it needs as "
                     + "a parameter."
             }
         }

@@ -34,7 +34,10 @@ extension Rule.Application.Coverage {
                 it prints every function with a coverage record, its file and line, and how often the tests ran \
                 it; a function with no record is not shown (a protocol requirement, a stored property, code the \
                 compiler did not emit). A function in a file under a folder named Generated is printed with --json \
-                and is in neither the verdict nor the totals. A public declaration under `#if os(...)` or `#if canImport(...)` whose \
+                and is in neither the verdict nor the totals. So is what no test can record, because the counters of \
+                a process that a trap ends are lost: the message of precondition, preconditionFailure, fatalError, \
+                assert and assertionFailure, and the body of a declaration that returns Never. Their condition, \
+                and every other autoclosure, is judged. A public declaration under `#if os(...)` or `#if canImport(...)` whose \
                 condition does not hold where it runs does not exist there: it is printed as an exception, absent \
                 on this platform, and asked of the compiler with `swiftc -typecheck`. The state is green when every \
                 function with a record ran, red when one never ran, when a library target that declares functions \
@@ -89,11 +92,13 @@ extension Rule.Application.Coverage {
         let libraries = manifest.libraries
         let traits = Swift.Set(manifest.traits)
         var declarations: [Swift.String: [Rule::Rule.Counted.Declaration]] = [:]
+        var unrecordable: [Swift.String: Rule::Rule.Coverage.Unrecordable] = [:]
         for library in libraries {
             for file in try Rule.Application.Allocations.swiftFiles(under: library.path.description)
             where !Rule::Rule.Coverage.Function.generated(file) {
                 let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
                 declarations[library.target, default: []] += Rule::Rule.Counted.declarations(in: text, traits: traits)
+                unrecordable[file.hasPrefix("\(root)/") ? Swift.String(file.dropFirst(root.count + 1)) : file] = .init(source: text)
             }
         }
         let absent = try await Self.absent(declarations, scratch: "\(build)/coverage")
@@ -128,13 +133,17 @@ extension Rule.Application.Coverage {
             var read = export.functions(root: root, libraries: directories)
             lines = export.lines(root: root, libraries: directories)
             let names = try await Self.demangle(read.map(\.mangled))
-            for index in read.indices { read[index].name = names[read[index].mangled] ?? read[index].mangled }
+            for index in read.indices {
+                read[index].name = names[read[index].mangled] ?? read[index].mangled
+                read[index].unrecordable = unrecordable[read[index].file]?.holds(line: read[index].line, column: read[index].column) ?? false
+            }
             functions = read
         }
         let broken = functions == nil && failed != 0 ? Rule::Rule.Coverage.State.broken(output, root: root) : []
-        let judged = functions?.filter { !$0.generated }
+        let written = functions?.filter { !$0.generated }
+        let judged = written?.filter { !$0.unrecordable }
         var state = Rule::Rule.Coverage.State(
-            functions: judged,
+            functions: written,
             declared: declared,
             broken: broken
         )
@@ -163,9 +172,10 @@ extension Rule.Application.Coverage {
             } else {
                 let line = lines[library.target] ?? (0, 0)
                 let skipped = own.count { $0.generated }
-                let own = own.filter { !$0.generated }
+                let dying = own.count { !$0.generated && $0.unrecordable }
+                let own = own.filter { !$0.generated && !$0.unrecordable }
                 print(
-                    "\(library.target): \(own.count { $0.count > 0 }) of \(own.count) functions executed, \(line.covered) of \(line.count) lines; \(gone.count) public declarations not on this platform; \(skipped) generated functions not judged"
+                    "\(library.target): \(own.count { $0.count > 0 }) of \(own.count) functions executed, \(line.covered) of \(line.count) lines; \(gone.count) public declarations not on this platform; \(skipped) generated functions, \(dying) trap messages and Never functions not judged"
                 )
                 for function in own where function.count == 0 {
                     print("    never executed\t\(function.name)\t\(function.file):\(function.line)")
@@ -205,7 +215,7 @@ extension Rule.Application.Coverage {
 
             case .red:
                 let unmeasured = libraries.filter { library in
-                    (declared[library.target] ?? 0) > 0 && !(judged ?? []).contains { $0.target == library.target }
+                    (declared[library.target] ?? 0) > 0 && !(written ?? []).contains { $0.target == library.target }
                 }
                 let none = unmeasured.isEmpty ? "" : "; nothing measured in \(unmeasured.map(\.target).joined(separator: ", "))"
                 print(

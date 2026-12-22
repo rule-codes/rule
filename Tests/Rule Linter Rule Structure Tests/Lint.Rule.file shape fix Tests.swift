@@ -60,6 +60,52 @@ extension `Lint.Rule Tests`.`file shape fix Tests` {
 }
 
 extension `Lint.Rule Tests`.`file shape fix Tests`.Unit {
+    @Test(arguments: [
+        "final class Runs {}\nlet runs = Runs()",
+        "extension Runs { var value: Int { 0 } }\nawait report()",
+    ])
+    func `main swift with top-level code of an executable target keeps its name`(source: String) throws {
+        let file = "Sources/Tool/main.swift"
+        let root = try `Lint.Rule Tests`.`file shape fix Tests`.package([
+            "Package.swift": #"let package = Package(name: "tool", targets: [.executableTarget(name: "Tool")])"#,
+            file: source,
+        ])
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        for rule in [Lint.Rule.`file name nested path`, .`extension file naming`] {
+            let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(rule, source, file: file, root: root)
+            #expect(proposal == .unchanged)
+            let parsed = Lint.Source.parsed(
+                from: source,
+                file: Lint.Source.Name(root + "/" + file),
+                path: Lint.Source.Path(file)
+            )
+            #expect(rule.observe(parsed, .warning).findings.isEmpty)
+        }
+    }
+
+    @Test(arguments: [
+        ("executableTarget", "final class Runs {}"),
+        ("target", "final class Runs {}\nlet runs = Runs()"),
+    ])
+    func `main swift without top-level code or in a library target is renamed as before`(
+        factory: String,
+        source: String
+    ) throws {
+        let file = "Sources/Tool/main.swift"
+        let root = try `Lint.Rule Tests`.`file shape fix Tests`.package([
+            "Package.swift": "let package = Package(name: \"tool\", targets: [.\(factory)(name: \"Tool\")])",
+            file: source,
+        ])
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
+            .`file name nested path`,
+            source,
+            file: file,
+            root: root
+        )
+        #expect(proposal == .edits([.move(from: "Sources/Tool/main.swift", to: "Sources/Tool/Runs.swift")]))
+    }
+
     @Test
     func `a file is renamed to the dotted path of the type it declares`() {
         let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(

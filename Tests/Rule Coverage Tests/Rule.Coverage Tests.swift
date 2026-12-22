@@ -132,3 +132,46 @@ struct `Rule.Coverage Tests` {
         #expect(names == ["$s3Kit4usedSiyF": "used()", "$s3Kit5PlainV7doubledSivg": "Plain.doubled.getter"])
     }
 }
+
+extension `Rule.Coverage Tests` {
+    static let trapping = """
+        func checked(_ value: Int) -> Int {
+            precondition(value >= 0, "negative \\(value)")
+            assert(value > 0 && value < 9, value > 4 ? "high" : "low")
+            return value
+        }
+        var unrendered: Never {
+            fatalError("no body")
+        }
+        func die() -> Never { preconditionFailure("dies") }
+        func fallback(_ value: String?) -> String { value ?? String(repeating: "x", count: 1) }
+        """
+
+    static func position(of text: Swift.String) throws -> (line: Swift.Int, column: Swift.Int) {
+        let lines = Self.trapping.split(separator: "\n", omittingEmptySubsequences: false)
+        let line = try #require(lines.firstIndex { $0.contains(text) })
+        let range = try #require(lines[line].firstRange(of: text))
+        return (line + 1, lines[line][..<range.lowerBound].utf8.count + 1)
+    }
+
+    @Test(arguments: ["\"negative", "value > 4 ?", "\"no body\"", "{ preconditionFailure", "\"dies\""])
+    func `a trap's message and a function that returns Never are not judged`(text: Swift.String) throws {
+        let position = try Self.position(of: text)
+        #expect(Rule.Coverage.Unrecordable(source: Self.trapping).holds(line: position.line, column: position.column))
+    }
+
+    @Test(arguments: ["value >= 0", "value > 0 &&", "value < 9", "String(repeating", "return value"])
+    func `a trap's condition and every other autoclosure stay judged`(text: Swift.String) throws {
+        let position = try Self.position(of: text)
+        #expect(!Rule.Coverage.Unrecordable(source: Self.trapping).holds(line: position.line, column: position.column))
+    }
+
+    @Test
+    func `a function no test can record does not turn the state red, and another one does`() {
+        var dying = Rule.Coverage.Function(target: "Kit", mangled: "$sDie", file: "Kit.swift", line: 1, count: 0)
+        dying.unrecordable = true
+        let unrun = Rule.Coverage.Function(target: "Kit", mangled: "$sUnrun", file: "Kit.swift", line: 2, count: 0)
+        #expect(Rule.Coverage.State(functions: [dying], declared: ["Kit": 1]) == .green)
+        #expect(Rule.Coverage.State(functions: [dying, unrun], declared: ["Kit": 1]) == .red)
+    }
+}
