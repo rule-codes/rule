@@ -244,6 +244,27 @@ extension Lint.Rule.Bundle.Test.`standard Tests` {
         #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: Lint.Rule.Bundle.Test.`standard Tests`.composition) == 0)
     }
 
+    @Test func `a product keeps a plural name and still names no language`() {
+        let product = Lint.Rule.Bundle.rule.located(in: nil, standing: Rule.Repository.Standing(kind: "product"))
+        let id = Lint.Rule.`repository name`.id
+        #expect(Self.manifestFindings(id, "let package = Package(name: \"tours\")", in: product) == 0)
+        #expect(Self.manifestFindings(id, "let package = Package(name: \"swift-tours\")", in: product) == 1)
+    }
+
+    @Test func `an interface keeps the plural name its publisher gives the product`() {
+        let bundle = Lint.Rule.Bundle.rule.located(in: nil, standing: Rule.Repository.Standing(kind: "composition"))
+        let id = Lint.Rule.`repository name`.id
+        #expect(Self.manifestFindings(id, "let package = Package(name: \"meta-threads\")", in: bundle) == 0)
+        #expect(Self.manifestFindings(id, "let package = Package(name: \"meta-posts\")", in: bundle) == 1)
+    }
+
+    @Test(arguments: ["tours", "threads", "sockets", "worker-threads"])
+    func `a plural name of any other repository is found`(name: Swift::String) {
+        let source = "let package = Package(name: \"\(name)\")"
+        let composition = Lint.Rule.Bundle.Test.`standard Tests`.composition
+        #expect(Self.manifestFindings(Lint.Rule.`repository name`.id, source, in: composition) == 1)
+    }
+
     @Test func `a standards body named by its domain is spelled without the domain ending`() {
         let primary = "let package = Package(name: \"dwarfstd-org-dwarf\", targets: [.target(name: \"Dwarfstd Dwarf\")])"
         #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, primary) == 0)

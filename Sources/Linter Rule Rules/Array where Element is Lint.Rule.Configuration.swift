@@ -44,6 +44,9 @@ extension Array where Element == Lint.Rule.Configuration {
             located[Lint.Rule.`default trait`.id] = .`default trait`(upstream: standing.defaults)
             located[Lint.Rule.`canonical settings tail`.id] = .`canonical settings tail in fork`
         }
+        if standing.product {
+            located[Lint.Rule.`repository name`.id] = .`repository name of a product`
+        }
         let claimed: Swift.Set<Lint.Rule.ID> = [Lint.Rule.`path name grammar`.id]
         let standard = standing.kind == Rule.Kind.standard.name
         return map { configuration in
