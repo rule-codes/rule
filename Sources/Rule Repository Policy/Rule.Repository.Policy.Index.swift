@@ -20,6 +20,9 @@ extension Rule.Repository.Policy.Index {
         let kinds = Rule.Repository.Policy.Tracked.findings(in: tracked, class: `class`).map { path in
             Finding(code: "FILE-KIND-001", message: Rule.Repository.Policy.Tracked.message(path, class: `class`), refuses: true)
         }
-        return tooling + prose + kinds
+        let names = Rule.Repository.Policy.Name.messages(in: tracked).map { message in
+            Finding(code: "FILE-NAME-001", message: message, refuses: true)
+        }
+        return tooling + prose + kinds + names
     }
 }

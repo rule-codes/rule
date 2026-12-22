@@ -2,6 +2,7 @@ internal import Cardinal
 internal import File_System
 public import Lint
 internal import Lint_Rule_Structure
+internal import Rule
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
@@ -558,27 +559,10 @@ internal func windowsPathNameRefusal(_ path: Swift::String) -> Swift::String? {
     let components = path.split(separator: "/", omittingEmptySubsequences: true)
     guard let root = components.firstIndex(where: { $0 == "Sources" || $0 == "Tests" }) else { return nil }
     for component in components[root...] {
-        if let refusal = windowsComponentRefusal(component) { return refusal }
+        if let refusal = Rule::Rule.Repository.Name.refusal(component) { return refusal }
     }
     return nil
 }
-
-private func windowsComponentRefusal(_ component: Swift::Substring) -> Swift::String? {
-    if let character = component.first(where: { "<>:\"|?*".contains($0) }) {
-        return "`\(component)` has `\(character)`"
-    }
-    if component.hasSuffix(" ") { return "`\(component)` ends in a space" }
-    if component.hasSuffix(".") { return "`\(component)` ends in a dot" }
-    let stem = component.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)[0].uppercased()
-    if windowsDeviceNames.contains(stem) {
-        return "`\(component)` is the reserved device name \(stem)"
-    }
-    return nil
-}
-
-private let windowsDeviceNames: Swift::Set<Swift::String> = Swift::Set(
-    ["CON", "PRN", "AUX", "NUL"] + (1...9).flatMap { ["COM\($0)", "LPT\($0)"] }
-)
 
 extension Lint.Rule {
     public static let `empty source file` = Lint.Rule(
