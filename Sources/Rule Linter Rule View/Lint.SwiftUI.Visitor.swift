@@ -118,10 +118,10 @@ extension Lint.SwiftUI {
             let name = Lint.Scope.Declaration.qualified(type: Syntax(node)) ?? ""
             let isView =
                 Lint.Rule.Scope.Index.conforms(inheritance, to: Lint.Rule.Scope.Index.protocols.view)
-                || Lint.Rule.Scope.Index.matches(name, in: index.views)
+                || index.views.contains(name)
             let isRepresentable =
                 Lint.Rule.Scope.Index.conforms(inheritance, to: Lint.Rule.Scope.Index.protocols.representable)
-                || (extending && Lint.Rule.Scope.Index.matches(name, in: index.representables))
+                || (extending && index.representables.contains(name))
             return (isView, isRepresentable)
         }
 
@@ -173,7 +173,7 @@ extension Lint.SwiftUI {
             if name == "animation" {
                 if Lint.SwiftUI.Expression.isBinding(member.base), arguments.count <= 1, !closure {
                     if !Lint.SwiftUI.Expression.isStoreBinding(member.base) {
-                        hit(node, .animationModifier, "`Binding.animation(_:)` on a binding not rooted at `$store`")
+                        hit(node, .animationModifier, "`Binding.animation(_:)` on a binding that is no store binding")
                     }
                 } else if !closure, arguments.count == 1, arguments[0].label == nil {
                     hit(node, .animationModifier, "`.animation(_:)`")

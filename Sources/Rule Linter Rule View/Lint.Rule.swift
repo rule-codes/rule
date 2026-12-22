@@ -131,9 +131,10 @@ extension Lint.Rule {
             identifier: "animation modifier",
             citation: "A4",
             statement:
-                "A view animates where a change happens: no `.animation(_:)`, `.animation(_:value:)` or `.animation(_:body:)`, and no `Binding.animation(_:)` on a binding not rooted at `$store`.",
+                "A view animates where a change happens: no `.animation(_:)`, `.animation(_:value:)` or `.animation(_:body:)`, and no `Binding.animation(_:)` on a binding that is no store binding.",
             message: "This rule checks for `.animation(_:)`, `.animation(_:value:)`, `.animation(_:body:)` and "
-                + "`Binding.animation(_:)` on a binding not rooted at `$store` \(Lint.SwiftUI.scope). An animation "
+                + "`Binding.animation(_:)` on a binding that is no store binding (one rooted at `$store`, or at the projected "
+                + "value of a `Store` or a `@Bindable` property) \(Lint.SwiftUI.scope). An animation "
                 + "scoped to a subtree cannot animate a change outside it, such as a panel's size, and animates "
                 + "its value whichever path changed it. Fix: animate where the "
                 + "change happens: `withAnimation { store.send(...) }` for a gesture, `$store.x.animation()` for "
@@ -429,9 +430,10 @@ extension Lint.Rule {
         observe: Lint.SwiftUI.observe(
             .unanimatedBinding,
             identifier: "unanimated binding",
-            statement: "A binding rooted at `$store` is handed on with `.animation()`.",
-            message: "This rule checks for a binding rooted at `$store` handed on without `.animation()` "
-                + "\(Lint.SwiftUI.scope). Fix: `$store.x.animation()`."
+            statement: "A store binding is handed on with `.animation()`.",
+            message: "This rule checks for a store binding (one rooted at `$store`, or at the projected value of a `Store` "
+                + "or a `@Bindable` property) handed on without `.animation()` \(Lint.SwiftUI.scope). Fix: "
+                + "`$store.x.animation()`."
         )
     )
 
