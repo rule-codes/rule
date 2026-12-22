@@ -6,8 +6,12 @@ extension Rule.Application.Lint {
     package struct Comparison: Sendable, Equatable {
         package let base: Git.Object.ID
         package let files: [Swift.String]
-        package let removed: Swift.Bool
+        package let deleted: [Swift.String]
     }
+}
+
+extension Rule.Application.Lint.Comparison {
+    package var removed: Swift.Bool { !deleted.isEmpty }
 }
 
 extension Rule.Application.Lint.Comparison {
@@ -69,9 +73,10 @@ extension Rule.Application.Lint.Comparison {
         self.base = base
         self.files = Rule.Application.Lint.changed(tracked + untracked, among: paths, package: package)
             .filter(present)
-        self.removed = tracked.contains { entry in
-            entry.hasPrefix(package) && entry.hasSuffix(".swift")
-                && !present(Swift.String(entry.dropFirst(package.count)))
+        self.deleted = tracked.compactMap { entry in
+            guard entry.hasPrefix(package), entry.hasSuffix(".swift") else { return nil }
+            let local = Swift.String(entry.dropFirst(package.count))
+            return present(local) ? nil : local
         }
     }
 }

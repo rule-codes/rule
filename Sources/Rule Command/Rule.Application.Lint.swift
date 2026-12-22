@@ -95,7 +95,15 @@ extension Rule.Application.Lint {
                 error finding of that rule at the file, and its message names the cause. \
                 In a fork, a line before the outcome measures the fork's own code: its declarations under \
                 `Sources` that are not a typealias, a re-export or a one-call forwarder, and their lines, as \
-                `rule codes fork own` counts them. It is a measure, not a finding, and changes no exit status.
+                `rule codes fork own` counts them. It is a measure, not a finding, and changes no exit status. \
+                Target growth is judged too, with --changed and without: the non-blank lines of Swift in each \
+                target under `Sources`, test support aside, against where the branch left origin/main. A target \
+                that grew by more than \(Growth.Allowance.push.lines) lines is an error in rule-works and in \
+                rule, and a note elsewhere, when a commit that grew it names no open issue as owner/name#number, \
+                or when the growth is not committed yet; an issue that cannot be read passes, and a line says so. \
+                \(Growth.Allowance.push.lines) lines because \(Growth.Allowance.push.reason). It does not see \
+                growth of \(Growth.Allowance.push.lines) lines or less at a time, misplaced code that takes the \
+                place of as much code, or growth in a new or renamed target.
                 """
         )
     }
@@ -370,10 +378,14 @@ extension Rule.Application.Lint {
             lines += ratchet.notes
             unread = ratchet.unread
         }
+        let growth = await Growth.measure(at: root, of: repository, git: git)
+        lines += growth.notes
+        unread = unread || growth.unread
+        let faults = messages + growth.failing
         let code = Self.code(
             Rule::Rule.CI.Command.Source.Policy.strict.code(
                 status: Rule::Rule.Source.Report.Status(parsed, expected: parsed.commitment),
-                errors: Self.errors(in: parsed, root: "\(root)", only: only) || !overruns.isEmpty || !messages.isEmpty
+                errors: Self.errors(in: parsed, root: "\(root)", only: only) || !overruns.isEmpty || !faults.isEmpty
             ),
             unread: unread
         )
@@ -382,7 +394,7 @@ extension Rule.Application.Lint {
             root: "\(root)",
             only: only,
             overruns: overruns,
-            messages: messages,
+            messages: faults,
             subject: "\(repository)@\(revision.prefix(12))" + (uncommitted || fix ? ", working tree" : "")
                 + (changed ? ", changed files" : ""),
             exitCode: code
