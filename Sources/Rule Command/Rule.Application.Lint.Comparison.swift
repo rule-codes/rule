@@ -71,13 +71,14 @@ extension Rule.Application.Lint.Comparison {
 }
 
 extension Rule.Application.Lint.Comparison {
-    package func empty(subject: Swift.String) -> Swift.String {
+    package func empty(subject: Swift.String, messages: Swift.Int = 0) -> Swift.String {
         let commit = "\(base)".prefix(12)
         let selection =
             removed
             ? "no Swift file that differs from origin/main at \(commit) is left to lint"
             : "no Swift file differs from origin/main at \(commit)"
-        return "rule codes lint: \(subject), changed files: \(selection); nothing was linted (exit 0)"
+        let outcome = messages == 0 ? "(exit 0)" : "\(messages) errors in commit messages (exit 1)"
+        return "rule codes lint: \(subject), changed files: \(selection); nothing was linted \(outcome)"
     }
 
     static func pending(
