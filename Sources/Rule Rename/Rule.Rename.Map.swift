@@ -171,7 +171,11 @@ extension Rule.Rename.Map {
             let earlierStated = earlier.item.as(ImportDeclSyntax.self)?.modifiers.isEmpty == false
             let removed = stated && !earlierStated ? earlier : item
             if removed.id == earlier.id { kept[module] = item }
-            edits.append(.init(start: removed.position.utf8Offset, end: removed.endPosition.utf8Offset, text: ""))
+            let first = removed.position.utf8Offset == 0
+            let start = first ? removed.positionAfterSkippingLeadingTrivia : removed.position
+            var end = removed.endPosition.utf8Offset
+            if first, text.utf8.dropFirst(end).first == Swift.UInt8(ascii: "\n") { end += 1 }
+            edits.append(.init(start: start.utf8Offset, end: end, text: ""))
         }
         return Rule.Rename.Edit.applied(edits, to: text)
     }
