@@ -546,6 +546,38 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Rule Index",
+            dependencies: [
+                .target(name: "Rule")
+            ]
+        ),
+        .testTarget(
+            name: "Rule Index Tests",
+            dependencies: [
+                .target(name: "Rule Index"),
+                .target(name: "Rule"),
+            ]
+        ),
+        .target(
+            name: "Rule Required",
+            dependencies: [
+                .target(name: "Rule"),
+                .target(name: "Rule Index"),
+                .product(name: "Compiler", package: "compiler"),
+                .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Text", package: "text"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Required Tests",
+            dependencies: [
+                .target(name: "Rule Required"),
+                .target(name: "Rule"),
+            ]
+        ),
+        .target(
             name: "Rule Usage",
             dependencies: [
                 .target(name: "Rule"),
@@ -631,6 +663,8 @@ let package = Package(
                 .target(name: "Rule Counted"),
                 .target(name: "Rule Coverage"),
                 .target(name: "Rule Fork"),
+                .target(name: "Rule Index"),
+                .target(name: "Rule Required"),
                 .target(name: "Rule Usage"),
                 .product(name: "Compiler", package: "compiler"),
                 .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
@@ -705,6 +739,8 @@ let package = Package(
                 .target(name: "Rule Source"),
                 .target(name: "Rule Linter Rule Manifest"),
                 .target(name: "Rule Composition"),
+                .target(name: "Rule Index"),
+                .target(name: "Rule Required"),
                 .product(name: "Git", package: "git"),
                 .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4"),
                 .product(name: "ISO 8601", package: "iso-8601"),
@@ -726,6 +762,8 @@ let package = Package(
                 .product(name: "Package Manager", package: "package-manager"),
                 .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "Process", package: "process"),
+                .product(name: "Compiler", package: "compiler"),
+                .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
             ],
             resources: [.process("Repository/Fixtures")]
         ),
