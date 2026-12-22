@@ -569,6 +569,21 @@ let package = Package(
                 .product(name: "Text", package: "text"),
             ]
         ),
+        .target(
+            name: "Rule Limits",
+            dependencies: [
+                .target(name: "Rule"),
+                .product(name: "JSON", package: "json"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Limits Tests",
+            dependencies: [
+                .target(name: "Rule Limits"),
+                .target(name: "Rule"),
+                .product(name: "JSON", package: "json"),
+            ]
+        ),
         .testTarget(
             name: "Rule Required Tests",
             dependencies: [
@@ -663,6 +678,7 @@ let package = Package(
                 .target(name: "Rule Coverage"),
                 .target(name: "Rule Fork"),
                 .target(name: "Rule Index"),
+                .target(name: "Rule Limits"),
                 .target(name: "Rule Required"),
                 .target(name: "Rule Usage"),
                 .product(name: "Compiler", package: "compiler"),
@@ -739,6 +755,7 @@ let package = Package(
                 .target(name: "Rule Linter Rule Manifest"),
                 .target(name: "Rule Composition"),
                 .target(name: "Rule Index"),
+                .target(name: "Rule Limits"),
                 .target(name: "Rule Required"),
                 .product(name: "Git", package: "git"),
                 .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4"),

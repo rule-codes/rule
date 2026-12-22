@@ -4,14 +4,17 @@ import File_System
 import Process
 package import Rule
 import Rule_Composition
+import Rule_Limits
 
 extension Rule.Application {
     package struct Test: Sendable, Command::Command.`Protocol` {
         package var required: Swift.Bool
+        package var limits: Swift.Bool
         package var json: Swift.Bool
 
-        package init(required: Swift.Bool = false, json: Swift.Bool = false) {
+        package init(required: Swift.Bool = false, limits: Swift.Bool = false, json: Swift.Bool = false) {
             self.required = required
+            self.limits = limits
             self.json = json
         }
     }
@@ -34,8 +37,19 @@ extension Rule.Application.Test {
                 declaration that owes a test: met, elsewhere (a test in another file meets it) or unmet, with the \
                 kind it owes (example, law, round trip, refusal, snapshot) and the file to write it in. A test that \
                 refers to nothing its own source file declares is printed as stray. In a product, package \
-                declarations count too. It counts only: the exit status stays 0. --json prints one JSON object per \
-                line instead.
+                declarations count too. It counts only: the exit status stays 0.
+
+                --limits builds the tests and then calls their runners itself, on Linux, one test at a time, and \
+                prints one line for each finding: the rule, what it is about, the file and line where known, and \
+                what to do. T1: the tests of the package use more than \(Rule::Rule.Limits.spelled(Rule::Rule.Limits.package)) of \
+                processor time, less a run without tests. T2: a test that takes \(Rule::Rule.Limits.spelled(Rule::Rule.Limits.test)) or more by the clock is run \
+                alone, up to \(Rule::Rule.Limits.reruns) times; it is slow when its lowest processor time is over that limit, and it waits when \
+                that time is under half of it. T3: a runner that uses \(Rule::Rule.Limits.runaway) s of processor time is stopped. S1: the \
+                compiled tests import a sleep, the real clock, the date, unseeded random numbers, a socket or a \
+                process start, also behind an alias. A target whose name ends in Live Tests is held to T3 only. A finding does not \
+                change the exit status; a failed test or a stopped runner does.
+
+                --json prints one JSON object per line of either list instead.
                 """
         )
     }
@@ -48,25 +62,35 @@ extension Rule.Application.Test {
                 help: .init(abstract: "Compare the tests with the tests the package must have; counts only.")
             )
             Command::Command.Flag(
+                \.limits,
+                name: .long(.literal("limits")),
+                help: .init(abstract: "Measure the tests against the limits of rule-codes/Issues#270; reports only.")
+            )
+            Command::Command.Flag(
                 \.json,
                 name: .long(.literal("json")),
-                help: .init(abstract: "With --required, print one JSON object per line.")
+                help: .init(abstract: "With --required or --limits, print one JSON object per line.")
             )
         }
     }
 
-    package static func steps(manifest: Swift.String, tests: Swift.Bool) -> [(directory: Swift.String, arguments: [Swift.String])] {
+    package static func steps(
+        manifest: Swift.String,
+        tests: Swift.Bool,
+        limits: Swift.Bool = false
+    ) -> [(directory: Swift.String, arguments: [Swift.String])] {
         let release = ["-c", "release", "--enable-all-traits"]
         var steps: [(directory: Swift.String, arguments: [Swift.String])] = [(".", ["--version"])]
-        steps.append((".", (manifest.contains("testTarget") ? ["test"] : ["build"]) + release))
-        if tests { steps.append(("Tests", ["test"] + release)) }
+        let test = limits ? Limits.build : ["test"] + release
+        steps.append((".", manifest.contains("testTarget") ? test : ["build"] + release))
+        if tests { steps.append(("Tests", test)) }
         return steps
     }
 
     package mutating func run() async throws(Rule::Rule.Error) {
         let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("Package.swift"))
         let tests = File.System.Stat.exists(at: try Rule.Application.Compose.path("Tests/Package.swift"))
-        for step in Self.steps(manifest: manifest, tests: tests) {
+        for step in Self.steps(manifest: manifest, tests: tests, limits: limits) {
             let shown = (["swift"] + step.arguments).joined(separator: " ")
             Console.Output.error("rule codes test: \(shown) in \(step.directory)\n")
             let code = try await Self.swift(step.arguments, in: step.directory)
@@ -75,12 +99,27 @@ extension Rule.Application.Test {
                 Process.Exit.normal(code)
             }
         }
+        if limits { try await measure(directories: (manifest.contains("testTarget") ? ["."] : []) + (tests ? ["Tests"] : [])) }
         guard required else { return }
         do throws(Rule::Rule.Error) {
             try await Required.here(json: json).report()
         } catch {
             Console.Output.error("rule codes test --required: not counted: \(error)\n")
         }
+    }
+
+    private func measure(directories: [Swift.String]) async throws(Rule::Rule.Error) {
+        var code: Swift.Int32 = 0
+        do throws(Rule::Rule.Error) {
+            let limits = try Limits.here(json: json)
+            let package = limits.root.split(separator: "/").last.map(Swift.String.init) ?? limits.root
+            let measured = try await limits.measured(package: package, directories: directories)
+            limits.show(measured.findings)
+            code = measured.code
+        } catch {
+            Console.Output.error("rule codes test --limits: not measured: \(error)\n")
+        }
+        guard code == 0 else { Process.Exit.normal(code) }
     }
 
     static func swift(_ arguments: [Swift.String], in directory: Swift.String) async throws(Rule::Rule.Error) -> Swift.Int32 {
