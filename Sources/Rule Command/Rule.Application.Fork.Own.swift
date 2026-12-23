@@ -112,8 +112,11 @@ extension Rule.Application.Fork.Own {
         }
     }
 
-    static func sources(of checkout: Swift.String) throws(Rule::Rule.Error) -> [(path: Swift.String, text: Swift.String)] {
-        let root = try Rule.Application.Compose.path("\(checkout)/Sources")
+    static func sources(
+        of checkout: Swift.String,
+        under directory: Swift.String = "Sources"
+    ) throws(Rule::Rule.Error) -> [(path: Swift.String, text: Swift.String)] {
+        let root = try Rule.Application.Compose.path(directory.isEmpty ? checkout : "\(checkout)/\(directory)")
         guard File(root).stat.isDirectory else { return [] }
         var paths: [Swift.String] = []
         do throws(File.Directory.Walk.Error) {
@@ -129,7 +132,7 @@ extension Rule.Application.Fork.Own {
         var files: [(path: Swift.String, text: Swift.String)] = []
         for path in paths.sorted() {
             let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path(path))
-            let relative = path.hasPrefix(prefix) ? "Sources/" + path.dropFirst(prefix.count) : path
+            let relative = path.hasPrefix(prefix) ? (directory.isEmpty ? "" : directory + "/") + path.dropFirst(prefix.count) : path
             files.append((path: relative, text: text))
         }
         return files

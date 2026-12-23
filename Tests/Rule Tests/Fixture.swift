@@ -1,5 +1,6 @@
 import Foundation
 import Git
+import Git_Client
 
 enum Fixture {
     static func uniqueName() -> Swift.String { UUID().uuidString }

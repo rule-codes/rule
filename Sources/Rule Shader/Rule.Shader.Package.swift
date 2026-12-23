@@ -1,6 +1,7 @@
 import Byte
 package import File_System
 import Git
+import Git_Client
 import Process
 import Product_Macro
 package import Rule

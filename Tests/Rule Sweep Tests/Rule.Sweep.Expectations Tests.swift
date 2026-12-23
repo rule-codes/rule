@@ -1,5 +1,6 @@
 import Foundation
 import Git
+import Git_Client
 import Path
 import Rule
 import Testing

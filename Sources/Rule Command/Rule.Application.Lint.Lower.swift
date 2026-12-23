@@ -1,5 +1,6 @@
 package import File_System
 package import Git
+package import Git_Client
 package import Rule
 import Rule_Compare
 

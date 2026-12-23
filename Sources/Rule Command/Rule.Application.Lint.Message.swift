@@ -1,5 +1,6 @@
 package import File_System
 package import Git
+package import Git_Client
 import Rule
 
 extension Rule.Application.Lint {

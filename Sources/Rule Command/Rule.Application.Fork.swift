@@ -2,6 +2,7 @@ package import Command
 import Environment
 import File_System
 import Git
+import Git_Client
 import JSON
 package import Rule
 import Rule_Composition

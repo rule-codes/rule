@@ -18,51 +18,32 @@ extension Rule.Fork.Closure {
         "swift-docc-plugin": "a tool, coupled to the toolchain's swift-docc",
     ]
 
+    package static func reason(_ upstream: Upstream) -> Swift.String? { replaced[upstream.name.lowercased()] }
+
     package init(
         upstream: Upstream,
-        manifest: (Upstream) -> Swift.String?,
-        fork: (Upstream) -> Swift.String?
+        noticed: Swift.Set<Upstream> = [],
+        package: @escaping (Upstream) -> Package?,
+        fork: @escaping (Upstream) -> Swift.String?
     ) {
-        var edges: [Upstream: [Edge]] = [:]
-        var read: Swift.Set<Upstream> = []
-        func edgesOf(_ node: Upstream) -> [Edge] {
-            if let known = edges[node] { return known }
-            let text = manifest(node)
-            if text != nil { read.insert(node) }
-            let found = text.map { Self.edges(in: $0) } ?? []
-            edges[node] = found
-            return found
-        }
-        var order: [Upstream] = []
-        var visited: Swift.Set<Upstream> = [upstream]
-        func visit(_ node: Upstream) {
-            guard Self.replaced[node.name.lowercased()] == nil else { return }
-            for edge in edgesOf(node) where visited.insert(edge.upstream).inserted {
-                visit(edge.upstream)
-                order.append(edge.upstream)
-            }
-        }
-        visit(upstream)
-        var library: Swift.Set<Upstream> = []
-        var queue = [upstream]
-        while let node = queue.popLast() {
-            guard Self.replaced[node.name.lowercased()] == nil else { continue }
-            for edge in edges[node] ?? [] where edge.need == .library && library.insert(edge.upstream).inserted {
-                queue.append(edge.upstream)
-            }
-        }
-        let entries = order.map { node in
-            let standing: Standing =
-                if let reason = Self.replaced[node.name.lowercased()] {
-                    .replaced(reason)
-                } else if let repository = fork(node) {
-                    .forked(repository)
-                } else if !read.contains(node) {
-                    .unread
-                } else {
-                    .wanted
+        var search = Search(root: upstream, stated: noticed, package: package, fork: fork)
+        search.settle(upstream)
+        var entries: [Entry] = []
+        for node in search.order {
+            guard let use = search.uses[node] else { continue }
+            let standing: Standing
+            if let reason = Self.reason(node) {
+                standing = .replaced(reason)
+            } else if search.read(node) == nil {
+                standing = .unread
+            } else {
+                switch use {
+                case .inner: standing = .removed
+                case .tests: standing = fork(node).map(Standing.forked) ?? .original
+                case .noticed, .tested: standing = fork(node).map(Standing.forked) ?? .wanted
                 }
-            return Entry(upstream: node, need: library.contains(node) ? .library : .tests, standing: standing)
+            }
+            entries.append(Entry(upstream: node, use: use, standing: standing))
         }
         self.init(upstream: upstream, entries: entries)
     }
@@ -76,21 +57,24 @@ extension Rule.Fork.Closure {
         for (index, entry) in entries.enumerated() {
             lines.append("\(index + 1). \(entry.line)")
         }
-        let forked = entries.filter { if case .forked = $0.standing { true } else { false } }.count
-        let replaced = entries.filter { if case .replaced = $0.standing { true } else { false } }.count
+        func count(_ holds: (Standing) -> Swift.Bool) -> Swift.Int { entries.count { holds($0.standing) } }
         lines.append(
-            "rule codes fork closure: \(entries.count) packages beneath \(upstream.repository): \(wanted.count) to fork, "
-                + "\(forked) forked, \(replaced) not forked"
+            "rule codes fork closure: \(entries.count) packages beneath \(upstream.repository): "
+                + "\(count { $0 == .wanted }) to fork, "
+                + "\(count { if case .forked = $0 { true } else { false } }) forked, "
+                + "\(count { $0 == .removed }) to take out, "
+                + "\(count { $0 == .original }) original in tests, "
+                + "\(count { if case .replaced = $0 { true } else { false } }) not forked, "
+                + "\(count { $0 == .unread }) not judged"
         )
         return lines.joined(separator: "\n")
     }
 }
 
 extension Rule.Fork.Closure {
-    package static func edges(in manifest: Swift.String) -> [Edge] {
+    static func calls(in manifest: Swift.String) -> [(name: Swift.String, arguments: Swift.ArraySlice<Swift.Character>)] {
         let text = Swift.Array(Self.uncommented(manifest))
-        var dependencies: [(upstream: Upstream, names: Swift.Set<Swift.String>)] = []
-        var named: [Swift.String: Swift.Bool] = [:]
+        var found: [(name: Swift.String, arguments: Swift.ArraySlice<Swift.Character>)] = []
         var index = 0
         while index < text.count {
             guard let call = Self.calls.first(where: { Self.starts(text, at: index, with: $0) }),
@@ -99,7 +83,16 @@ extension Rule.Fork.Closure {
                 index += 1
                 continue
             }
-            let arguments = text[(index + call.count)..<end]
+            found.append((call, text[(index + call.count)..<end]))
+            index = end + 1
+        }
+        return found
+    }
+
+    package static func edges(in manifest: Swift.String) -> [Edge] {
+        var dependencies: [(upstream: Upstream, names: Swift.Set<Swift.String>)] = []
+        var named: [Swift.String: Swift.Bool] = [:]
+        for (call, arguments) in Self.calls(in: manifest) {
             if call == ".package(" {
                 if let address = Self.literal(after: "url:", in: arguments).first, let upstream = Upstream(address) {
                     var names: Swift.Set<Swift.String> = [upstream.name.lowercased()]
@@ -114,7 +107,6 @@ extension Rule.Fork.Closure {
                     named[name.lowercased(), default: false] = named[name.lowercased(), default: false] || !test
                 }
             }
-            index = end + 1
         }
         return dependencies.map { dependency in
             let library = dependency.names.contains { named[$0] == true }
@@ -122,7 +114,9 @@ extension Rule.Fork.Closure {
         }
     }
 
-    static let calls = [".package(", ".testTarget(", ".target(", ".executableTarget(", ".macro(", ".plugin("]
+    static let calls = [
+        ".package(", ".testTarget(", ".target(", ".executableTarget(", ".macro(", ".plugin(", ".systemLibrary(", ".binaryTarget(",
+    ]
 
     static func starts(_ text: [Swift.Character], at index: Swift.Int, with prefix: Swift.String) -> Swift.Bool {
         var position = index

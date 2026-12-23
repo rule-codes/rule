@@ -1,5 +1,6 @@
 import File_System
 import Git
+import Git_Client
 import Rule
 import Testing
 

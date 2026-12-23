@@ -3,6 +3,7 @@ import Console
 import Environment
 import File_System
 import Git
+import Git_Client
 import JSON
 import Process
 package import Rule

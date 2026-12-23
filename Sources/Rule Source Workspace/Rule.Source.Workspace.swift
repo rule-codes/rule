@@ -1,6 +1,7 @@
 internal import Byte
 package import File_System
 package import Git
+package import Git_Client
 internal import NIST_FIPS_180_4
 internal import Package_Manager_Model
 package import Rule

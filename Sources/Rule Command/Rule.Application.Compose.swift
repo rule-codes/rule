@@ -5,6 +5,7 @@ import Console
 import Either
 import File_System
 import Git
+import Git_Client
 import JSON
 import Kernel
 import Package_Manager
