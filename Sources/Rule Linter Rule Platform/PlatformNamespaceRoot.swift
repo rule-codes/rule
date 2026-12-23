@@ -1,49 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `compound platform namespace root` = Lint.Rule(
-        id: "compound platform namespace root",
-        default: .warning,
-        controls: [
-            .init(
-                id: "compound platform namespace root top level",
-                source: "public enum LinuxKernel {}",
-                path: "Sources/Platform Core/LinuxKernel.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "compound platform namespace root shared namespace",
-                source: "public enum Kernel {}",
-                path: "Sources/Platform Core/Kernel.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound platform namespace root nested boundary",
-                source: "public enum Outer { public enum LinuxKernel {} }",
-                path: "Sources/Platform Core/NestedLinuxKernel.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            PlatformNamespaceRoot.matches(
-                in: source.tree,
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-        }
-    )
+    public static let `compound platform namespace root` = Lint.Rule(.`compound platform namespace root`) { source in
+        PlatformNamespaceRoot.found(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let platformNamespaceRootMessage: Swift::String =
-    "[compound platform namespace root] [PLAT-ARCH-003]: top-level "
-    + "compound platform-prefix type (e.g., `LinuxKernel`, "
-    + "`KqueueEventNotification`) fragments the kernel namespace. Extend "
-    + "the shared `Kernel` namespace via `extension Kernel { ... }` so the "
-    + "platform discriminator lives in the import, not the type name."
 
 internal let platformNamespaceRootKernelKeywords: [Swift::String] = [
     "Kernel", "Kqueue", "Epoll", "IOCP", "IoUring", "EventNotification",
@@ -73,31 +37,13 @@ internal func platformNamespaceRootIsCompoundPlatformName(_ name: Swift::String)
 internal enum PlatformNamespaceRoot {}
 
 extension PlatformNamespaceRoot {
-    internal static func matches(
-        in tree: SourceFileSyntax,
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
-    ) -> [Diagnostic.Record] {
-        var matches: [Diagnostic.Record] = []
+    internal static func found(in tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+        var matches: [Lint.Rule.Site] = []
         Lint.Syntax.walk(in: tree) { node in
             guard let name = typeName(node), Lint.Syntax.Scope.isTopLevel(node),
                 platformNamespaceRootIsCompoundPlatformName(name.text)
             else { return .visitChildren }
-            let location = converter.location(for: name.positionAfterSkippingLeadingTrivia)
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "compound platform namespace root",
-                    message: platformNamespaceRootMessage
-                )
-            )
+            matches.append(Lint.Rule.Site(name))
             return .visitChildren
         }
         return matches

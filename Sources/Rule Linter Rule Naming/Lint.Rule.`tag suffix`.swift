@@ -1,47 +1,17 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `tag suffix` = Lint.Rule(
-        id: "tag suffix",
-        default: .warning,
-        controls: [
-            .init(
-                id: "tag suffix phantom type",
-                source: "struct CardinalTag {}",
-                path: "Sources/Naming Core/PhantomTag.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "tag suffix concept name",
-                source: "struct Cardinal {}",
-                path: "Sources/Naming Core/ConceptName.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "tag suffix data type",
-                source: "struct XMLTag { let name: String }",
-                path: "Sources/Naming Core/DataType.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            namingTagRecords(source, severity)
-        }
-    )
+    public static let `tag suffix` = Lint.Rule(.`tag suffix`) { source in
+        namingTagSites(in: source.tree)
+    }
 }
 
-private let namingTagMessage: Swift::String =
-    "[tag suffix] [API-NAME-010]: phantom-type tags MUST use the concept name "
-    + "directly (`enum Cardinal {}`, `struct Millimeter {}`), never a `Tag` suffix."
-
-internal func namingTagRecords(
-    _ source: borrowing Lint.Source.Parsed,
-    _ severity: Diagnostic.Severity
-) -> [Diagnostic.Record] {
-    var matches: [Diagnostic.Record] = []
-    Lint.Syntax.walk(in: source.tree) { node in
+internal func namingTagSites(in tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+    var matches: [Lint.Rule.Site] = []
+    Lint.Syntax.walk(in: tree) { node in
         let name: TokenSyntax? =
             if let decl = node.as(StructDeclSyntax.self), !namingHasStoredInstanceProperty(decl.memberBlock) {
                 decl.name
@@ -51,14 +21,7 @@ internal func namingTagRecords(
                 nil
             }
         if let name, name.text.hasSuffix("Tag"), name.text != "Tag" {
-            matches.append(
-                source.record(
-                    at: name.positionAfterSkippingLeadingTrivia,
-                    severity: severity,
-                    identifier: "tag suffix",
-                    message: namingTagMessage
-                )
-            )
+            matches.append(Lint.Rule.Site(name))
         }
         return .visitChildren
     }

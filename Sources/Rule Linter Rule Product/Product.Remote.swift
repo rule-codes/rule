@@ -1,47 +1,33 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftParser
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `contract route` = Lint.Rule(
-        id: "contract route",
-        default: .warning,
-        controls: [
-            .init(
-                id: "contract route a contract outside a product with a remote",
-                source: "@Interface\npublic struct Directory: Directory.Interface {\n    public protocol Interface {\n"
-                    + "        func home() async throws(Absence) -> Home\n    }\n}",
-                path: "census-app/Sources/Census App/Directory.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            )
-        ],
-        observe: { source, severity in
-            Lint.Rule.productObservation(source, severity: severity, identifier: "contract route") { place in
-                guard place.primary, place.shippedRoot, let root = Lint.Rule.Scope.File.root(of: source),
-                    let product = Product.Remote(root: root, primary: place.target)
-                else { return nil }
-                let derived = ContractByHandVisitor.derived(root: root)
-                return ProductContractVisitor.contracts(in: source.tree).filter { product.answers($0.name) }.flatMap { contract -> [(position: AbsolutePosition, message: Swift::String)] in
-                    guard !derived.contains(where: { $0 == contract.name || $0.hasSuffix("." + contract.name) }) else {
-                        return []
-                    }
-                    let routed = product.routes(of: contract.name)
-                    return contract.operations.filter { !routed.contains($0.name) }.map { operation in
-                        (
-                            operation.position,
-                            "[contract route] [C4]: a client call has one HTTP form, in `API`; the server and "
-                                + "`Remote` read the same definition. `\(contract.name).\(operation.name)` has no "
-                                + "route in `\(place.target) API`, so `\(place.target) Remote` cannot send it; add its "
-                                + "case to the router of `\(contract.name)`."
-                        )
-                    }
+    public static let `contract route` = Lint.Rule(.`contract route`) { source in
+        Lint.Rule.productSites(source) { place in
+            guard place.primary, place.shippedRoot, let root = Lint.Rule.Scope.File.root(of: source),
+                let product = Product.Remote(root: root, primary: place.target)
+            else { return nil }
+            let derived = ContractByHandVisitor.derived(root: root)
+            return ProductContractVisitor.contracts(in: source.tree).filter { product.answers($0.name) }.flatMap {
+                contract -> [Lint.Rule.Site] in
+                guard !derived.contains(where: { $0 == contract.name || $0.hasSuffix("." + contract.name) }) else {
+                    return []
+                }
+                let routed = product.routes(of: contract.name)
+                return contract.operations.filter { !routed.contains($0.name) }.map { operation in
+                    Lint.Rule.Site(
+                        at: operation.position,
+                        here: "`\(contract.name).\(operation.name)` has no route in `\(place.target) API`, so "
+                            + "`\(place.target) Remote` cannot send it; add its case to the router of `\(contract.name)`."
+                    )
                 }
             }
         }
-    )
+    }
 }
 
 extension Product {

@@ -1,63 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
-public import Rule
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `transform then reduce` = Lint.Rule.`transform then reduce`(in: nil)
-
-    public static func `transform then reduce`(
-        in repository: Rule::Rule.Repository.Coordinate?
-    ) -> Lint.Rule {
-        .allocation(
-            id: "transform then reduce",
-            in: repository,
-            controls: { root in
-                [
-                    .init(
-                        id: "transform then reduce filter count",
-                        source: "func f(_ xs: [Int]) -> Int { xs.filter { $0 > 1 }.count }",
-                        path: "\(root)/Sources/Kernel/Count.swift",
-                        expectation: .findings(1)
-                    ),
-                    .init(
-                        id: "transform then reduce key path contains",
-                        source: "func f(_ xs: [P]) -> Bool { xs.map(\\.id).contains(3) }",
-                        path: "\(root)/Sources/Kernel/Contains.swift",
-                        expectation: .findings(1)
-                    ),
-                    .init(
-                        id: "transform then reduce lazy",
-                        source: "func f(_ xs: [Int]) -> Int? { xs.lazy.map { $0 * 2 }.first }",
-                        path: "\(root)/Sources/Kernel/Lazy.swift",
-                        expectation: .clean
-                    ),
-                    .init(
-                        id: "transform then reduce lazy chain",
-                        source: "func f(_ xs: [Int]) -> Int? { xs.lazy.filter { $0 > 1 }.map { $0 * 2 }.first }",
-                        path: "\(root)/Sources/Kernel/LazyChain.swift",
-                        expectation: .clean
-                    ),
-                    .init(
-                        id: "transform then reduce kept",
-                        source: "func f(_ xs: [Int]) -> [Int] { xs.map { $0 * 2 } }",
-                        path: "\(root)/Sources/Kernel/Kept.swift",
-                        expectation: .clean
-                    ),
-                ]
-            },
-            message: allocationTransformThenReduceMessage,
-            positions: allocationTransformThenReductions
-        )
+    public static let `transform then reduce` = Lint.Rule(.`transform then reduce`, default: .note) { source in
+        allocationSites(in: source, at: allocationTransformThenReductions)
     }
 }
-
-@usableFromInline
-internal let allocationTransformThenReduceMessage: Swift::String =
-    "[transform then reduce] [rule-codes/Issues#106]: the transform builds an array that is only reduced "
-    + "at once, and the array is an allocation. Use `count(where:)`, `first(where:)`, "
-    + "`contains(where:)`, `allSatisfy`, `min(by:)` or `max(by:)` on the source, or put `.lazy` before "
-    + "the transform."
 
 private let allocationTransforms: Swift::Set<Swift::String> = ["map", "filter", "compactMap", "flatMap"]
 private let allocationReductions: Swift::Set<Swift::String> = [

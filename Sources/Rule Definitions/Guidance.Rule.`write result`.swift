@@ -2,12 +2,18 @@ public import Lint_Place
 
 extension Guidance.Rule<Lint.Place> {
     public static var `write result`: Self {
-        Self(
+        let statement = "A `write { }` closure throws to roll back; it returns no `Result` and catches nothing."
+        let reason = "The closure is one transaction, and only an error that leaves it undoes what it wrote."
+        return Self(
             "write result",
-            statement: "A `write { }` closure throws to roll back; it returns no `Result` and catches nothing.",
-            reason: "The closure is one transaction, and only an error that leaves it undoes what it wrote.",
+            statement: statement,
+            reason: reason,
             basis: .judgement("Q9"),
             fix: "let the error leave the closure, and return the value.",
+            cases: [
+                .init("catches", "This `do` catches. \(statement) \(reason) Fix: let the error leave the closure."),
+                .init("returns a result", "This returns a `Result`. \(statement) \(reason) Fix: return the value, and throw the error."),
+            ],
             applies: .always,
             check: .detector(
                 sees: "a `do` with a `catch`, and a returned `Result`, directly in the closure of a `write`",

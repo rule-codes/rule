@@ -1,110 +1,22 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `path dependency` = Lint.Rule(
-        id: "path dependency",
-        default: .warning,
-        controls: [
-            .init(
-                id: "path dependency local package",
-                source: "let package = Package(name: \"Fixture\", "
-                    + "dependencies: [.package(path: \"../swift-owner\")])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "path dependency named local package",
-                source: "let dependency = Package.Dependency.package(name: \"swift-owner\", path: \"../swift-owner\")",
-                path: "Package@swift-6.4.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "path dependency by URL",
-                source: "let package = Package(name: \"Fixture\", dependencies: ["
-                    + ".package(url: \"https://github.com/rule-codes/owner\", branch: \"main\")])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "path dependency nested test manifest parent",
-                source: "let package = Package(name: \"testing\", "
-                    + "dependencies: [.package(path: \"..\")])",
-                path: "Tests/Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "path dependency nested test manifest sibling",
-                source: "let package = Package(name: \"testing\", "
-                    + "dependencies: [.package(path: \"..\"), .package(path: \"../../swift-owner\")])",
-                path: "Tests/Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "path dependency named parent without a parent manifest",
-                source: "let package = Package(name: \"fixture-server\", "
-                    + "dependencies: [.package(name: \"fixture\", path: \"..\")])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "path dependency film leaf without a parent manifest",
-                source: "let package = Package(name: \"fixture-film\", "
-                    + "dependencies: [.package(name: \"fixture-app\", path: \"../fixture-app\")])",
-                path: "fixture-film/Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "path dependency url",
-                source: "let package = Package(name: \"Fixture\", dependencies: ["
-                    + ".package(url: \"https://github.com/rule-codes/owner\", branch: \"main\")])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "path dependency target path",
-                source: "let target = Target.target(name: \"Fixture\", path: \"Sources/Fixture\")",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "path dependency outside manifest",
-                source: "let dependency = Package.Dependency.package(path: \"../swift-owner\")",
-                path: "Sources/Fixture/Fixture.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
-        observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
-                return Lint.Rule.Observation(
-                    findings: [],
-                    coverage: .measured,
-                    applicability: .inapplicable
-                )
-            }
-            let parentPackageName = manifestParentPackageName(source.file.name.id)
-            let visitor = ManifestPathDependencyVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                nestedTestManifest: manifestIsNestedTestManifest(source.file.name.id),
-                parentPackageName: parentPackageName,
-                filmSiblingName: manifestFilmSiblingName(tree: source.tree, parentPackageName: parentPackageName)
-            )
-            return Lint.Rule.Observation(findings: visitor.matches(in: source.tree), coverage: .measured)
+    public static let `path dependency` = Lint.Rule(.`path dependency`) { source in
+        guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+            return nil
         }
-    )
+        let parentPackageName = manifestParentPackageName(source.file.name.id)
+        let visitor = ManifestPathDependencyVisitor(
+            nestedTestManifest: manifestIsNestedTestManifest(source.file.name.id),
+            parentPackageName: parentPackageName,
+            filmSiblingName: manifestFilmSiblingName(tree: source.tree, parentPackageName: parentPackageName)
+        )
+        return visitor.sites(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let manifestPathDependencyMessage: Swift::String =
-    "[path dependency] [PACKAGE-PATH-DEPENDENCY]: a package dependency is declared by URL, or by path in one of "
-    + "three forms: the nested test manifest `Tests/Package.swift` naming its parent as `.package(path: \"..\")`; "
-    + "a leaf naming its parent as `.package(name: \"<the parent's package name>\", path: \"..\")`; and a film "
-    + "leaf `<parent>-film` naming its sibling app leaf as `.package(name: \"<parent>-app\", path: "
-    + "\"../<parent>-app\")`. Local checkouts are provided by the workspace, not by the manifest."
 
 internal func manifestFilmSiblingName(tree: SourceFileSyntax, parentPackageName: Swift::String?) -> Swift::String? {
     guard let parentPackageName else { return nil }
@@ -119,9 +31,6 @@ internal func manifestIsNestedTestManifest(_ filePath: Swift::String) -> Swift::
 }
 
 internal struct ManifestPathDependencyVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
     let nestedTestManifest: Swift::Bool
     let parentPackageName: Swift::String?
     let filmSiblingName: Swift::String?
@@ -129,21 +38,8 @@ internal struct ManifestPathDependencyVisitor {
 
 extension ManifestPathDependencyVisitor {
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
-        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree, where: isPathDependency).map { node in
-            let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-            return Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "path dependency",
-                message: manifestPathDependencyMessage
-            )
-        }
+    func sites(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree, where: isPathDependency).map { Lint.Rule.Site($0) }
     }
 
     private func isPathDependency(_ node: FunctionCallExprSyntax) -> Swift::Bool {

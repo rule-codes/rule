@@ -1,49 +1,18 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `unchecked try outside tests` = Lint.Rule(
-        id: "unchecked try outside tests",
-        default: .warning,
-        controls: [
-            .init(
-                id: "unchecked try outside tests source",
-                source: "let value = try! load()",
-                path: "Sources/Try Consumer/ForcedTry.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unchecked try outside tests propagating",
-                source: "let value = try load()",
-                path: "Sources/Try Consumer/PropagatingTry.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unchecked try outside tests test",
-                source: "let value = try! load()",
-                path: "Tests/Try Consumer Tests/ForcedTry.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let path = source.file.name.id
-            guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
-                return []
-            }
-            return source.records(
-                for: TryExprSyntax.self,
-                where: { $0.questionOrExclamationMark?.tokenKind == .exclamationMark },
-                severity: severity,
-                identifier: "unchecked try outside tests",
-                message: tryUncheckedOutsideTestsMessage
-            )
+    public static let `unchecked try outside tests` = Lint.Rule(.`unchecked try outside tests`) { source in
+        let path = source.file.name.id
+        guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
+            return []
         }
-    )
+        return Lint.Syntax.collect(
+            TryExprSyntax.self,
+            in: source.tree,
+            where: { $0.questionOrExclamationMark?.tokenKind == .exclamationMark }
+        ).map { Lint.Rule.Site($0) }
+    }
 }
-
-@usableFromInline
-internal let tryUncheckedOutsideTestsMessage: Swift::String =
-    "[unchecked try outside tests] [SOURCE-UNCHECKED-TRY]: `try!` traps on any "
-    + "thrown error; library and executable sources propagate the typed error "
-    + "instead. `try!` is admitted only in tests and fixtures."

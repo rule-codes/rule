@@ -1,49 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `redundant prefix` = Lint.Rule(
-        id: "redundant prefix",
-        default: .warning,
-        controls: [
-            .init(
-                id: "redundant prefix nested name",
-                source: "enum Walk { struct WalkOptions {} }",
-                path: "Sources/Naming Core/NestedPrefix.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "redundant prefix nested leaf",
-                source: "enum Walk { struct Options {} }",
-                path: "Sources/Naming Core/NestedLeaf.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "redundant prefix top level",
-                source: "struct WalkOptions {}",
-                path: "Sources/Naming Core/TopLevel.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            namingRedundantPrefixNames(in: source.tree).map { name in
-                Lint.Scope.record(
-                    at: name,
-                    in: source,
-                    severity: severity,
-                    identifier: "redundant prefix",
-                    message: namingRedundantPrefixMessage
-                )
-            }
-        }
-    )
+    public static let `redundant prefix` = Lint.Rule(.`redundant prefix`) { source in
+        namingRedundantPrefixNames(in: source.tree).map { Lint.Rule.Site($0) }
+    }
 }
-
-private let namingRedundantPrefixMessage: Swift::String =
-    "[redundant prefix] [API-NAME-013]: nested declaration name has a "
-    + "redundant prefix that matches the enclosing namespace. Drop the "
-    + "prefix — the containing type already supplies the context."
 
 private func namingRedundantPrefixScopeName(_ node: Syntax) -> Swift::String? {
     if let extensionDecl = node.as(ExtensionDeclSyntax.self) {

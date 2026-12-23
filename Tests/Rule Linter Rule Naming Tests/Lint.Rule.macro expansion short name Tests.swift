@@ -14,6 +14,11 @@ extension `Lint.Rule Tests` {
 }
 
 extension `Lint.Rule Tests`.`macro expansion short name Tests` {
+    static func message(_ name: Swift::String) -> Swift::String {
+        "[macro expansion short name]: macro-generated source refers to the type `\(name)` by a "
+            + "short or unqualified name; spell the full type name."
+    }
+
     static func findings(in source: Swift::String) -> [Diagnostic.Record] {
         let parsed = Lint.Source.parsed(from: source, file: "Sources/Value Macros/ValueMacro.swift")
         return Lint.Rule.`macro expansion short name`.observe(parsed, .warning).findings
@@ -36,7 +41,7 @@ extension `Lint.Rule Tests`.`macro expansion short name Tests`.Unit {
         if count == 1 {
             #expect(findings[0].identifier == "macro expansion short name")
             #expect(findings[0].severity == .warning)
-            #expect(findings[0].message == namingMacroExpansionShortNameMessage("Value"))
+            #expect(findings[0].message == `Lint.Rule Tests`.`macro expansion short name Tests`.message("Value"))
         }
     }
 }
@@ -81,7 +86,7 @@ extension `Lint.Rule Tests`.`macro expansion short name Tests`.`Edge Case` {
             """
         let findings = `Lint.Rule Tests`.`macro expansion short name Tests`.findings(in: source)
         #expect(findings.map(\.message).count == Swift::Set(findings.map(\.message)).count)
-        #expect(findings.contains { $0.message == namingMacroExpansionShortNameMessage("Sendable") })
+        #expect(findings.contains { $0.message == `Lint.Rule Tests`.`macro expansion short name Tests`.message("Sendable") })
     }
 
     @Test
@@ -110,7 +115,7 @@ extension `Lint.Rule Tests`.`macro expansion short name Tests`.`Edge Case` {
         let count = findings.count
         #expect(count == 1)
         if count == 1 {
-            #expect(findings[0].message == namingMacroExpansionShortNameMessage("Sendable"))
+            #expect(findings[0].message == `Lint.Rule Tests`.`macro expansion short name Tests`.message("Sendable"))
         }
     }
 
@@ -128,7 +133,7 @@ extension `Lint.Rule Tests`.`macro expansion short name Tests`.`Edge Case` {
             }
             """#
         let findings = `Lint.Rule Tests`.`macro expansion short name Tests`.findings(in: source)
-        #expect(findings.map(\.message) == [namingMacroExpansionShortNameMessage("Other")])
+        #expect(findings.map(\.message) == [`Lint.Rule Tests`.`macro expansion short name Tests`.message("Other")])
     }
 
     @Test
@@ -173,6 +178,6 @@ extension `Lint.Rule Tests`.`macro expansion short name Tests`.`Edge Case` {
             }
             """
         let findings = `Lint.Rule Tests`.`macro expansion short name Tests`.findings(in: source)
-        #expect(findings.map(\.message) == [namingMacroExpansionShortNameMessage("Wrapper")])
+        #expect(findings.map(\.message) == [`Lint.Rule Tests`.`macro expansion short name Tests`.message("Wrapper")])
     }
 }

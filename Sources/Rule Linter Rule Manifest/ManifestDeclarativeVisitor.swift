@@ -1,76 +1,21 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `declarative manifest` = Lint.Rule(
-        id: "declarative manifest",
-        default: .warning,
-        controls: [
-            .init(
-                id: "declarative manifest literal",
-                source: "let package = Package(name: \"Fixture\", products: [.library(name: \"A\", targets: [\"A\"])])\n\n"
-                    + manifestCanonicalSettingsTail,
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "declarative manifest mapped products",
-                source: "let package = Package(name: \"Fixture\")\n"
-                    + "package.products += [\"A\"].map { .library(name: $0, targets: [$0]) }\n",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "declarative manifest dependency accessor",
-                source: "extension Target.Dependency {\n    static var owner: Self { .product(name: \"Owner\", package: \"swift-owner\") }\n}\n\n"
-                    + "let package = Package(name: \"Fixture\", targets: [.target(name: \"A\", dependencies: [.owner])])\n",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "declarative manifest name constant",
-                source: "extension String {\n    static let owner: Self = \"Owner\"\n}\n\n"
-                    + "let package = Package(name: \"Fixture\", targets: [.target(name: .owner)])\n",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "declarative manifest literal names",
-                source: "let package = Package(name: \"Fixture\", targets: [.target(name: \"A\", dependencies: "
-                    + "[.product(name: \"Owner\", package: \"swift-owner\"), .target(name: \"B\")]), .target(name: \"B\")])\n",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "declarative manifest loop",
-                source: "let package = Package(name: \"Fixture\")\nfor target in extra {\n    target.swiftSettings = []\n}\n",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-        ],
-        observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
-                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-            }
-            let visitor = ManifestDeclarativeVisitor(source: source.file, severity: severity, converter: source.converter)
-            visitor.scan(source.tree.statements)
-            return Lint.Rule.Observation(findings: visitor.matches, coverage: .measured)
+    public static let `declarative manifest` = Lint.Rule(.`declarative manifest`) { source in
+        guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+            return nil
         }
-    )
+        let visitor = ManifestDeclarativeVisitor()
+        visitor.scan(source.tree.statements)
+        return visitor.sites
+    }
 }
 
 internal final class ManifestDeclarativeVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-    private(set) var matches: [Diagnostic.Record] = []
-
-    init(source: Source.File, severity: Diagnostic.Severity, converter: SourceLocationConverter) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-    }
+    private(set) var sites: [Lint.Rule.Site] = []
 }
 
 private func manifestDeclarativeIsSettingsTail(_ loop: ForStmtSyntax) -> Swift::Bool {
@@ -109,26 +54,20 @@ private func manifestDeclarativeIsPackageProperty(_ expression: ExprSyntax?) -> 
     return base.baseName.text == "package"
 }
 
-private func manifestDeclarativeKind(_ item: CodeBlockItemSyntax.Item) -> Swift::String {
+private func manifestDeclarativeKind(_ item: CodeBlockItemSyntax.Item) -> (name: Swift::String, construct: Swift::String?) {
     if item.is(ForStmtSyntax.self) || item.is(WhileStmtSyntax.self) || item.is(RepeatStmtSyntax.self) {
-        return "a loop other than the settings tail"
+        return ("program", "a loop other than the settings tail")
     }
-    if item.is(FunctionDeclSyntax.self) { return "a function" }
+    if item.is(FunctionDeclSyntax.self) { return ("program", "a function") }
     if let extensionDecl = item.as(ExtensionDeclSyntax.self) {
         switch extensionDecl.extendedType.trimmedDescription {
-        case "Target.Dependency", "PackageDescription.Target.Dependency":
-            return "an `extension Target.Dependency` whose members stand in for dependencies (write each one out as "
-                + "`.product(name: \"…\", package: \"…\")` or `.target(name: \"…\")`)"
-
-        case "String", "Swift.String":
-            return "an `extension String` whose constants stand in for names (write each name as a string literal)"
-
-        default:
-            return "an extension"
+        case "Target.Dependency", "PackageDescription.Target.Dependency": return ("target dependency extension", nil)
+        case "String", "Swift.String": return ("string extension", nil)
+        default: return ("program", "an extension")
         }
     }
-    if item.is(DeclSyntax.self) { return "a declaration other than `let`" }
-    return "top-level control flow or a computed statement"
+    if item.is(DeclSyntax.self) { return ("program", "a declaration other than `let`") }
+    return ("program", "top-level control flow or a computed statement")
 }
 
 extension ManifestDeclarativeVisitor {
@@ -139,7 +78,7 @@ extension ManifestDeclarativeVisitor {
             if item.is(ImportDeclSyntax.self) { continue }
             if let declaration = item.as(VariableDeclSyntax.self) {
                 guard declaration.bindingSpecifier.tokenKind == .keyword(.let) else {
-                    record(Syntax(declaration), "a `var`")
+                    record(Syntax(declaration), "program", construct: "a `var`")
                     continue
                 }
                 recordClosures(in: declaration)
@@ -156,36 +95,20 @@ extension ManifestDeclarativeVisitor {
                 recordClosures(in: expression)
                 continue
             }
-            record(Syntax(item), manifestDeclarativeKind(item))
+            let kind = manifestDeclarativeKind(item)
+            record(Syntax(item), kind.name, construct: kind.construct)
         }
     }
 
     private func recordClosures(in node: some SyntaxProtocol) {
         Lint.Syntax.walk(in: node) { node in
             guard node.is(ClosureExprSyntax.self) else { return .visitChildren }
-            record(node, "a closure")
+            record(node, "program", construct: "a closure")
             return .skipChildren
         }
     }
 
-    private func record(_ node: Syntax, _ construct: Swift::String) {
-        let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "declarative manifest",
-                message: "[declarative manifest]: \(construct) makes Package.swift a program, which neither SwiftPM's "
-                    + "declarative manifest parser nor rule.codes' manifest rules can read. Write the package out: "
-                    + "literal Package(...) arguments, `let` constants, package.<property>.append(...) or += at top "
-                    + "level, and #if; one .library per product instead of a map over names. The canonical settings "
-                    + "tail is the one sanctioned loop."
-            )
-        )
+    private func record(_ node: Syntax, _ name: Swift::String, construct: Swift::String? = nil) {
+        sites.append(Lint.Rule.Site(node, case: name, construct.map { ["construct": $0] } ?? [:]))
     }
 }

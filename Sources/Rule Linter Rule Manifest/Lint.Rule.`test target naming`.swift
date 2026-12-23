@@ -1,47 +1,23 @@
 public import Lint
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `test target naming` = Lint.Rule(
-        id: "test target naming",
-        default: .warning,
-        controls: [
-            .init(
-                id: "test target naming matching",
-                source: "let package = Package(name: \"Fixture\", targets: ["
-                    + ".target(name: \"Fixture Core\"), .testTarget(name: \"Fixture Core Tests\")])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "test target naming missing suffix",
-                source: "let package = Package(name: \"Fixture\", targets: ["
-                    + ".target(name: \"Fixture Core\"), .testTarget(name: \"FixtureCoreTests\")])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "test target naming cross-target integration",
-                source: "let package = Package(name: \"Fixture\", targets: ["
-                    + ".target(name: \"Fixture Core\"), .testTarget(name: \"Fixture Core Integration Tests\")])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "test target naming no subject",
-                source: "let package = Package(name: \"Fixture\", targets: ["
-                    + ".target(name: \"Fixture Core\"), .testTarget(name: \"Fixture Tests\")])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "test target naming outside manifest",
-                source: "let target = Target.testTarget(name: \"FixtureTests\")",
-                path: "Sources/Fixture/Fixture.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
+        .`test target naming`,
+        repair: { source in
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+                return .unchanged
+            }
+            let visitor = ManifestTestTargetNamingVisitor(tree: source.tree)
+            let rewriter = ManifestTestTargetNamingRewriter(
+                subjects: visitor.targets.map(\.name),
+                tests: Swift::Set(visitor.testTargets.map(\.name))
+            )
+            let rewritten = rewriter.visit(source.tree)
+            guard rewriter.changed else { return .unchanged }
+            return .edits([.rewrite(path: source.path, contents: rewritten.description)])
+        },
         observe: { source, severity in
             guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(
@@ -55,25 +31,25 @@ extension Lint.Rule {
             var seen: Swift::Set<Swift::String> = []
             var findings: [Diagnostic.Record] = []
             for test in visitor.testTargets {
-                let reason: Swift::String? =
+                let broken: Swift::String? =
                     if !test.name.hasSuffix(" Tests") {
-                        "`\(test.name)` must be named `<Target> Tests`."
+                        "suffix"
                     } else if !subjects.contains(Swift::String(test.name.dropLast(" Tests".count))),
                         !manifestTestTargetIsCrossTarget(test.name, subjects: subjects)
                     {
-                        "`\(test.name)` names no target of this package; a test target tests exactly one target."
+                        "unknown target"
                     } else if !seen.insert(test.name).inserted {
-                        "`\(test.name)` is declared twice; one test target per target."
+                        "declared twice"
                     } else {
                         nil
                     }
-                guard let reason else { continue }
+                guard let broken else { continue }
                 findings.append(
                     source.record(
                         at: test.position,
                         severity: severity,
                         identifier: "test target naming",
-                        message: "[test target naming] [PACKAGE-TEST-TARGET-NAMING]: \(reason)"
+                        message: Guidance.Rule<Lint.Place>.`test target naming`.message(case: broken, ["test": test.name])
                     )
                 )
             }
@@ -82,19 +58,6 @@ extension Lint.Rule {
                 ? .unmeasured(.unsupportedSourceShape("target name is not a string literal"))
                 : .measured
             return Lint.Rule.Observation(findings: findings, coverage: coverage)
-        },
-        repair: { source in
-            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
-                return .unchanged
-            }
-            let visitor = ManifestTestTargetNamingVisitor(tree: source.tree)
-            let rewriter = ManifestTestTargetNamingRewriter(
-                subjects: visitor.targets.map(\.name),
-                tests: Swift::Set(visitor.testTargets.map(\.name))
-            )
-            let rewritten = rewriter.visit(source.tree)
-            guard rewriter.changed else { return .unchanged }
-            return .edits([.rewrite(path: source.path, contents: rewritten.description)])
         }
     )
 }

@@ -1,223 +1,20 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `compound identifier` = Lint.Rule(
-        id: "compound identifier",
-        default: .warning,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "compound identifier standard library witness",
-                source: "public enum Mode { case a }\nextension Mode: CaseIterable { public static let allCases: [Mode] = [.a] }\n"
-                    + "public actor Worker { public nonisolated var unownedExecutor: UnownedSerialExecutor { e.asUnownedSerialExecutor() } }",
-                path: "Sources/Naming Core/Witness.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier public compound",
-                source: "public func openWrite() {}",
-                path: "Sources/Naming Core/Compound.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "compound identifier single token",
-                source: "public func open() {}",
-                path: "Sources/Naming Core/SingleToken.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier dependency key witness",
-                source: "extension Balance: @retroactive Dependency.Key { public static var liveValue: Client { .live }; public static let testValue: Client = liveValue }",
-                path: "Sources/Naming Core/Balance.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier dependency key name without conformance",
-                source: "extension Balance { public static var liveValue: Client { .live }; public static var testValue: Client { .live } }",
-                path: "Sources/Naming Core/Balance.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "compound identifier transferable witness",
-                source: "extension Note: Transferable { public static var transferRepresentation: some TransferRepresentation { "
-                    + "CodableRepresentation(contentType: .json) } }",
-                path: "Sources/Naming Core/Note.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier transferable name without conformance",
-                source: "extension Note { public static var transferRepresentation: Int { 0 }; public static var transferSize: Int { 0 } }",
-                path: "Sources/Naming Core/Note.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "compound identifier conformance extension witness",
-                source: "extension Ratio: FloatingPoint { public static var ulpOfOne: Ratio { .one } }",
-                path: "Sources/Naming Core/Ratio.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier marker conformance extension",
-                source: "extension Ratio: Sendable { public static var ulpOfOne: Ratio { .one }; public static var ulpOfTwo: Ratio { .one } }",
-                path: "Sources/Naming Core/Ratio.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "compound identifier package protocol requirement",
-                source: "public protocol Layout { static var maxExponent: Int { get }; static var maxMantissa: Int { get } }\n"
-                    + "public struct Wide {}\nextension Wide: Layout {}\n"
-                    + "extension Wide { public static var maxExponent: Int { 6 } }",
-                path: "Sources/Naming Core/Layout.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "compound identifier lone property",
-                source: "public struct Shape { public var boundingBox: Int { 0 } }",
-                path: "Sources/Naming Core/Shape.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier property family",
-                source: "public struct Cursor { public var readerIndex: Int { 0 }; public var writerIndex: Int { 0 } }",
-                path: "Sources/Naming Core/Cursor.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "compound identifier property repeats its type",
-                source: "public struct Plist { public var plistString: Int { 0 } }",
-                path: "Sources/Naming Core/Plist.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "compound identifier standard library name on a Swift type",
-                source: "extension Swift::Collection { public func dropFirst(_ count: Cardinal) -> SubSequence { fatalError() } }",
-                path: "Sources/Naming Core/Swift.Collection.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier standard library name on a package type",
-                source: "extension Ring { public func dropFirst(_ count: Cardinal) {} }",
-                path: "Sources/Naming Core/Ring.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "compound identifier standard library term on a conforming type",
-                source: "public final class Pool: TaskExecutor { public func checkIsolated() {} }",
-                path: "Sources/Naming Core/Pool.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier standard library term on a type that conforms to nothing",
-                source: "public final class Pool: Sendable { public func checkIsolated() {} }",
-                path: "Sources/Naming Core/Pool.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "compound identifier property wrapper members",
-                source: "@propertyWrapper public struct Box<Value> { public var wrappedValue: Value; "
-                    + "public var projectedValue: Box { self } }",
-                path: "Sources/Naming Core/Box.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier wrapper members of a type made as a wrapper",
-                source: "extension Value { public struct Tracked<Wrapped> { public init(wrappedValue: Wrapped) {} } }\n"
-                    + "extension Value.Tracked { public var wrappedValue: Wrapped { fatalError() }; "
-                    + "public var projectedValue: Self { self } }",
-                path: "Sources/Naming Core/Value.Tracked.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier wrapper member names outside a property wrapper",
-                source: "public struct Box<Value> { public var wrappedValue: Value; public var projectedValue: Box { self } }",
-                path: "Sources/Naming Core/Box.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "compound identifier spells a literal of its body",
-                source: "extension View { public func viewBox(_ value: Box?) -> Self { attribute(\"viewBox\", value) } }\n"
-                    + "extension Window { public static func rowNumber() -> Function { Function(\"row_number\") } }\n"
-                    + "extension Selector { public static var nthLastChild: Selector { Selector(\":nth-last-child(\") } }",
-                path: "Sources/Naming Core/View.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier brand spelling",
-                source: "extension Source { public static func wordPress(_ profile: Profile) -> Source { fatalError() } }",
-                path: "Sources/Naming Core/Source.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier brand spelling with a further word",
-                source: "extension Source { public static func wordPressClient(_ profile: Profile) -> Source { fatalError() } }",
-                path: "Sources/Naming Core/Source.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "compound identifier negation names no family",
-                source: "extension Code { public static var notFound: Code { .a }; public static var notSupported: Code { .b } }",
-                path: "Sources/Naming Core/Code.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier boolean sibling names no family",
-                source: "public struct Check { public var isRoleAddress: Bool; public var rootAddress: Int }",
-                path: "Sources/Naming Core/Check.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier requirement of the call-level interface",
-                source: "public struct Counting<Base: ISO.`9075`.Database>: ISO.`9075`.Database {}\n"
-                    + "extension Counting { public func withRollback(_ body: () -> Void) {} }",
-                path: "Sources/Naming Core/Counting.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "compound identifier call-level interface name without conformance",
-                source: "public struct Counting {}\nextension Counting { public func withRollback(_ body: () -> Void) {} }",
-                path: "Sources/Naming Core/Counting.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "compound identifier literal in prose",
-                source: "public func openWrite() { log(\"open write failed\") }",
-                path: "Sources/Naming Core/Open.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "compound identifier boolean prefix",
-                source: "public var isEmpty: Bool { false }",
-                path: "Sources/Naming Core/BooleanPrefix.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            guard !namingIsPackageManifest(source.file.name.id) else { return [] }
-            return NamingCompoundVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                index: source.index,
-                tree: source.tree
-            ).matches
+        .`compound identifier`,
+        suppression: .next
+    ) { source in
+        guard !namingIsPackageManifest(source.file.name.id) else { return [] }
+        return NamingCompoundVisitor(index: source.index, tree: source.tree).matches.map { match in
+            let (name, values) = match.reason.message
+            return Lint.Rule.Site(at: match.position, case: name, values)
         }
-    )
+    }
 }
-
-private let namingCompoundNotReported: Swift::String =
-    "Not reported: a lone compound property, a property whose only family is `not` or a boolean sibling, a brand's own "
-    + "spelling (`wordPress`), a witness of a protocol requirement, a function in an extension "
-    + "of a `Swift` type that has the name of a standard library member, a function of that name on a type that conforms to a "
-    + "protocol of the standard library or of Swift Concurrency that has requirements of its own, a name that spells a string literal of its "
-    + "own body (a standard's term, such as `viewBox` for \"viewBox\" or `rowNumber` for \"row_number\"), the names in "
-    + "`namingCompoundSwiftNativeIdiomCitations` in this rule's source, the `@resultBuilder` methods, `wrappedValue` and `projectedValue` of a `@propertyWrapper` type or of a type with `init(wrappedValue:)`, boolean "
-    + "prefixes (`is`/`has`/`should`/`will`/`did`/`can`/`must`), declarations below `package` visibility, test "
-    + "scaffolding, and targets the source profile declares as encoding an external standard. "
-    + "Where the name must stay for a reason the rule cannot see (one overload shared across packages, a name "
-    + "fixed by a cited outside source), suppress that one site with "
-    + "`// swift-linter:disable:next compound identifier` and a `// REASON:`."
 
 internal func namingCompoundWords(_ text: Swift::Substring) -> [Swift::String] {
     var words: [Swift::String] = []
@@ -257,7 +54,7 @@ internal func namingCompoundSpellsLiteral(_ name: Swift::String, in node: Syntax
     return false
 }
 
-private enum NamingCompoundReason {
+internal enum NamingCompoundReason {
     case function(Swift::String)
     case leading(Swift::String, word: Swift::String, sibling: Swift::String)
     case trailing(Swift::String, word: Swift::String, sibling: Swift::String)
@@ -420,22 +217,10 @@ private let namingCompoundUnnamedRequirementProtocols: Swift::Set<Swift::String>
 ]
 
 internal struct NamingCompoundVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
     let index: Lint.Source.Index
-    var matches: [Diagnostic.Record] = []
+    var matches: [(position: AbsolutePosition, reason: NamingCompoundReason)] = []
 
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        index: Lint.Source.Index,
-        tree: SourceFileSyntax
-    ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
+    init(index: Lint.Source.Index, tree: SourceFileSyntax) {
         self.index = index
         Lint.Syntax.walk(in: tree) { node in
             if let function = node.as(FunctionDeclSyntax.self) {
@@ -450,28 +235,13 @@ internal struct NamingCompoundVisitor {
 
 extension NamingCompoundReason {
 
-    var message: Swift::String {
-        let finding: Swift::String =
-            switch self {
-            case .function(let name):
-                "function `\(name)` has a compound name. Move the words after the first into an argument label "
-                    + "or a nested accessor: `parse(whole:)` not `parseWhole(_:)`, `remove(from: .front)` not "
-                    + "`removeFront()`, `walk.files()` not `walkFiles()`. "
-
-            case .leading(let name, let word, let sibling):
-                "property `\(name)` shares its leading word `\(word)` with `\(sibling)` of the same type. Group the "
-                    + "family under that word: a nested accessor (`rejection.first`, `rejection.second` not "
-                    + "`rejectFirst`, `rejectSecond`) or one member with an argument. "
-
-            case .trailing(let name, let word, let sibling):
-                "property `\(name)` shares its trailing word `\(word)` with `\(sibling)` of the same type. Group the "
-                    + "family under that word: a nested accessor (`failure.first`, `failure.second` not "
-                    + "`firstFailure`, `secondFailure`) or one member with an argument. "
-
-            case .repeats(let name, let word, let owner):
-                "property `\(name)` repeats `\(word)`, a word of its type `\(owner)`. Drop the repeated word. "
-            }
-        return "[compound identifier] [API-NAME-002]: " + finding + namingCompoundNotReported
+    var message: (name: Swift::String, values: [Swift::String: Swift::String]) {
+        switch self {
+        case .function(let name): ("function", ["name": name])
+        case .leading(let name, let word, let sibling): ("leading", ["name": name, "word": word, "sibling": sibling])
+        case .trailing(let name, let word, let sibling): ("trailing", ["name": name, "word": word, "sibling": sibling])
+        case .repeats(let name, let word, let owner): ("repeats", ["name": name, "word": word, "owner": owner])
+        }
     }
 }
 
@@ -735,19 +505,6 @@ extension NamingCompoundVisitor {
     }
 
     private mutating func emit(_ reason: NamingCompoundReason, at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "compound identifier",
-                message: reason.message
-            )
-        )
+        matches.append((position, reason))
     }
 }

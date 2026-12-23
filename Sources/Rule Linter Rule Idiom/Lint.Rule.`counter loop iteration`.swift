@@ -1,76 +1,22 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `counter loop iteration` = Lint.Rule(
-        id: "counter loop iteration",
-        default: .warning,
+        .`counter loop iteration`,
         suppression: .next,
-        controls: [
-            .init(
-                id: "counter loop iteration range",
-                source: "func scan(items: [Int]) { for index in 0..<items.count { use(items[index]) } }",
-                path: "Sources/Idiom Core/CounterLoop.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "counter loop iteration indices",
-                source: "func scan(items: [Int]) { for index in items.indices { use(items[index]) } }",
-                path: "Sources/Idiom Core/IndicesIteration.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "counter loop iteration elements",
-                source: "func scan(items: [Int]) { for item in items { use(item) } }",
-                path: "Sources/Idiom Core/ElementIteration.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "counter loop iteration plain range",
-                source: "func scan(count: Int) { for layer in 0..<count { use(layer) } }",
-                path: "Sources/Idiom Core/PlainRange.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "counter loop iteration run count",
-                source: "func run(config: Config) { for _ in 0..<config.iteration.count { measure() } }",
-                path: "Sources/Idiom Core/RunCount.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "counter loop iteration reversed",
-                source: "func scan(items: [Int]) { for index in (0..<items.count).reversed() { use(items[index]) } }",
-                path: "Sources/Idiom Core/ReversedLoop.swift",
-                expectation: .findings(1)
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            source.records(
-                for: ForStmtSyntax.self,
-                where: { idiomCountedLoop($0) != nil },
-                severity: severity,
-                identifier: "counter loop iteration",
-                message: idiomIterationIntentMessage
-            )
-        },
         repair: { source in
             let rewriter = IdiomIterationIntentRewriter(arrays: idiomArrayBindings(source.tree))
             let rewritten = rewriter.visit(source.tree)
             guard rewriter.changed else { return .unchanged }
             return .edits([.rewrite(path: source.path, contents: rewritten.description)])
         }
-    )
+    ) { source in
+        Lint.Syntax.collect(ForStmtSyntax.self, in: source.tree, where: { idiomCountedLoop($0) != nil }).map { Lint.Rule.Site($0) }
+    }
 }
-
-@usableFromInline
-internal let idiomIterationIntentMessage: Swift::String =
-    "[counter loop iteration] [IMPL-033]: `for <name> in 0..<items.count` "
-    + "(or `.reversed()` of it) spells by hand the range that `items.indices` "
-    + "names. Write `for index in items.indices` when the index is needed, "
-    + "and `for item in items` when only the element is. A range that stands "
-    + "for no collection (`0..<count`, `first...last`), or whose loop does not "
-    + "subscript `items` with its counter, is not reported."
 
 internal func idiomCountedLoop(_ node: ForStmtSyntax) -> (collection: ExprSyntax, reversed: Swift::Bool)? {
     guard let counted = idiomCountedCollection(node.sequence),

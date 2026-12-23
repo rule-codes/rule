@@ -1,78 +1,19 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `unsafe pointer in public signature` = Lint.Rule(
-        id: "unsafe pointer in public signature",
+        .`unsafe pointer in public signature`,
         default: .error,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "unsafe pointer in public signature closure parameter",
-                source: "extension Buffer {\n    public func withBytes<R>(_ body: (UnsafeRawBufferPointer) -> R) -> R { fatalError() }\n}",
-                path: "Sources/Memory Core/Buffer.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unsafe pointer in public signature property and initializer",
-                source: "public struct Buffer {\n    public init(start: UnsafeMutablePointer<UInt8>) {}\n"
-                    + "    public var base: Swift.UnsafeRawPointer? { nil }\n}",
-                path: "Sources/Memory Core/Buffer.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "unsafe pointer in public signature span",
-                source: "public struct Buffer {\n    public var bytes: RawSpan { fatalError() }\n"
-                    + "    func withBytes<R>(_ body: (UnsafeRawBufferPointer) -> R) -> R { fatalError() }\n"
-                    + "    private let base: UnsafeRawPointer\n}",
-                path: "Sources/Memory Core/Buffer.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unsafe pointer in public signature body",
-                source: "public func sum(_ values: [Int]) -> Int {\n"
-                    + "    values.withUnsafeBufferPointer { (pointer: UnsafeBufferPointer<Int>) in pointer.reduce(0, +) }\n}",
-                path: "Sources/Memory Core/Sum.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unsafe pointer in public signature declared contract",
-                source: "public enum Kernel {\n    @unsafe public static func read(_ buffer: UnsafeMutableRawPointer) {}\n"
-                    + "    @_spi(Syscall) public static func open(_ path: UnsafePointer<CChar>) {}\n}\n"
-                    + "extension UnsafeRawPointer {\n    public func advanced(by size: Size) -> UnsafeRawPointer { self }\n}",
-                path: "Sources/Kernel Core/Kernel.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unsafe pointer in public signature test",
-                source: "public func fixture(_ pointer: UnsafeRawPointer) {}",
-                path: "Tests/Memory Core Tests/Fixture.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let path = source.file.name.id
-            guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return [] }
-            return MemoryUnsafePointerInPublicSignatureVisitor.found(in: source.tree).map { position in
-                return source.record(
-                    at: position,
-                    severity: severity,
-                    identifier: "unsafe pointer in public signature",
-                    message: memoryUnsafePointerInPublicSignatureMessage
-                )
-            }
-        }
-    )
+        suppression: .next
+    ) { source in
+        let path = source.file.name.id
+        guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return [] }
+        return MemoryUnsafePointerInPublicSignatureVisitor.found(in: source.tree).map { Lint.Rule.Site(at: $0) }
+    }
 }
-
-@usableFromInline
-internal let memoryUnsafePointerInPublicSignatureMessage: Swift::String =
-    "[unsafe pointer in public signature]: a public declaration names no `Unsafe…Pointer` in its "
-    + "signature, closures it takes included. Give a `Span`, `MutableSpan`, `RawSpan` or `MutableRawSpan` "
-    + "instead. Where a pointer is the point of the declaration, mark it `@unsafe`: the caller then states "
-    + "`unsafe` at each use. Not reported: `@unsafe` and `@_spi` declarations and the members of an "
-    + "extension of an `Unsafe…Pointer` type."
 
 internal func memoryNamesUnsafePointer(_ node: some SyntaxProtocol) -> Swift::Bool {
     for token in node.tokens(viewMode: .sourceAccurate) {

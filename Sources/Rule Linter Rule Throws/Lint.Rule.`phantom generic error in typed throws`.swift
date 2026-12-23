@@ -1,77 +1,15 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `phantom generic error in typed throws` = Lint.Rule(
-        id: "phantom generic error in typed throws",
-        default: .warning,
-        controls: [
-            .init(
-                id: "phantom generic error declaration site",
-                source: "public struct Parser<Input> { "
-                    + "public enum Error: Swift.Error { case invalid } }",
-                path: "Sources/Throws Consumer/PhantomErrorDeclaration.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "phantom generic error use site",
-                source: "public struct Parser<Input> { "
-                    + "public typealias Failure = Parser<Input>.Error }",
-                path: "Sources/Throws Consumer/PhantomErrorUse.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "phantom generic error substantive parameter",
-                source: "public struct Parser<Input> { "
-                    + "public enum Error: Swift.Error { case invalid(Input) } }",
-                path: "Sources/Throws Consumer/GenericErrorDeclaration.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "phantom generic error nongeneric owner",
-                source: "public struct Parser { public enum Error: Swift.Error { case invalid } }",
-                path: "Sources/Throws Consumer/NongenericErrorDeclaration.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            ThrowsPhantomGenericErrorVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            ).matches(in: source.tree)
-        }
-    )
+        .`phantom generic error in typed throws`
+    ) { source in
+        ThrowsPhantomGenericErrorVisitor().sites(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let throwsPhantomGenericErrorMessage: Swift::String =
-    "[phantom generic error in typed throws] [API-ERR-009]: error type is nested "
-    + "in a generic type but never uses its parameter — an accidentally-generic "
-    + "`@error` SIL result that can trip `FunctionSignatureOpts` under "
-    + "`-O -enable-default-cmo` (`SILArgument.cpp:40`, swiftlang/swift#89617), "
-    + "aborting release builds of this package AND of every consumer. Hoist the "
-    + "enum to non-generic module scope (`__<Domain>Error`) and keep a "
-    + "`public typealias Error` on the generic type so the old spelling still "
-    + "resolves — behaviour-preserving, since the cases never used the parameter. "
-    + "This shape is necessary but NOT sufficient for the crash (it also needs an "
-    + "eliminable argument, which is invisible here): confirm with a release build "
-    + "rather than assuming either way."
-
-@usableFromInline
-internal let throwsPhantomGenericErrorUseSiteMessage: Swift::String =
-    "[phantom generic error in typed throws] [API-ERR-009]: typed-throws position "
-    + "names an error type spelled with the enclosing type's generic arguments "
-    + "(`Owner<Param>.Error`). If the error enum is NOT yet hoisted, this is the "
-    + "`FunctionSignatureOpts` release-build ICE shape "
-    + "(`SILArgument.cpp:40`, swiftlang/swift#89617): hoist the enum to non-generic "
-    + "module scope and keep a `public typealias Error` for the old spelling. If it "
-    + "IS already hoisted, the type is fine and only the spelling is stale — name "
-    + "the hoisted type directly (`typealias Failure = __<Domain>Error`) so the "
-    + "signature no longer reads as parameterised. Either way, confirm with a "
-    + "release build rather than assuming: this shape is necessary but not "
-    + "sufficient for the crash."
 
 private let throwsPhantomGenericErrorNames: Set<Swift::String> = ["Error", "Failure"]
 
@@ -143,38 +81,34 @@ private func throwsPhantomUsesParameterSubstantively(
     }
 }
 
-internal struct ThrowsPhantomGenericErrorVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-}
+internal struct ThrowsPhantomGenericErrorVisitor {}
 
 extension ThrowsPhantomGenericErrorVisitor {
 
-    private struct Site {
+    private struct Match {
         let position: AbsolutePosition
         let owner: Swift::String
-        let message: Swift::String
+        let name: Swift::String
     }
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+    func sites(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         let fileGenerics: [Swift::String: [Swift::String]] =
             if tree.is(SourceFileSyntax.self) { throwsPhantomFileGenerics(in: tree) } else { [:] }
         var reported: Set<Swift::String> = []
-        var matches: [Diagnostic.Record] = []
+        var sites: [Lint.Rule.Site] = []
         for node in Lint.Syntax.collect(Syntax.self, in: tree) {
-            guard let site = site(at: node, fileGenerics: fileGenerics),
-                reported.insert(throwsPhantomDedupKey(site.owner)).inserted
+            guard let match = site(at: node, fileGenerics: fileGenerics),
+                reported.insert(throwsPhantomDedupKey(match.owner)).inserted
             else { continue }
-            matches.append(record(site))
+            sites.append(Lint.Rule.Site(at: match.position, case: match.name))
         }
-        return matches
+        return sites
     }
 
     private func site(
         at node: Syntax,
         fileGenerics: [Swift::String: [Swift::String]]
-    ) -> Site? {
+    ) -> Match? {
         if let declaration = node.as(EnumDeclSyntax.self) {
             return declarationSite(declaration, fileGenerics: fileGenerics)
         }
@@ -191,7 +125,7 @@ extension ThrowsPhantomGenericErrorVisitor {
     private func declarationSite(
         _ node: EnumDeclSyntax,
         fileGenerics: [Swift::String: [Swift::String]]
-    ) -> Site? {
+    ) -> Match? {
         guard throwsPhantomGenericErrorNames.contains(node.name.text) else { return nil }
         guard throwsPhantomGenericParameterNames(node.genericParameterClause).isEmpty else {
             return nil
@@ -207,17 +141,17 @@ extension ThrowsPhantomGenericErrorVisitor {
         ) {
             return nil
         }
-        return Site(
+        return Match(
             position: node.name.positionAfterSkippingLeadingTrivia,
             owner: owner,
-            message: throwsPhantomGenericErrorMessage
+            name: "declaration"
         )
     }
 
     private func checkUseSite(
         _ type: TypeSyntax,
         fileGenerics: [Swift::String: [Swift::String]]
-    ) -> Site? {
+    ) -> Match? {
         guard let leaf = throwsPhantomLeafName(of: type),
             throwsPhantomGenericErrorNames.contains(leaf)
         else { return nil }
@@ -228,10 +162,10 @@ extension ThrowsPhantomGenericErrorVisitor {
             return nil
         }
         guard let member = type.as(MemberTypeSyntax.self) else { return nil }
-        return Site(
+        return Match(
             position: type.positionAfterSkippingLeadingTrivia,
             owner: member.baseType.trimmedDescription,
-            message: throwsPhantomGenericErrorUseSiteMessage
+            name: "use site"
         )
     }
 
@@ -304,20 +238,5 @@ extension ThrowsPhantomGenericErrorVisitor {
             current = parent.parent
         }
         return names
-    }
-
-    private func record(_ site: Site) -> Diagnostic.Record {
-        let location = converter.location(for: site.position)
-        return Diagnostic.Record(
-            location: Source.Location(
-                fileID: source.name.id,
-                filePath: source.name.path,
-                line: Text.Line.Number(UInt(location.line)),
-                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-            ),
-            severity: severity,
-            identifier: "phantom generic error in typed throws",
-            message: site.message
-        )
     }
 }

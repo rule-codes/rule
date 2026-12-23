@@ -1,55 +1,15 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `intermediate binding then return` = Lint.Rule(
-        id: "intermediate binding then return",
-        default: .warning,
-        controls: [
-            .init(
-                id: "intermediate binding then return redundant",
-                source: "func value() -> Int { let result = compute(); return result }",
-                path: "Sources/Idiom Core/IntermediateReturn.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "intermediate binding then return annotated",
-                source: "func value() -> Int { let result: Int = compute(); return result }",
-                path: "Sources/Idiom Core/AnnotatedReturn.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "intermediate binding then return direct",
-                source: "func value() -> Int { return compute() }",
-                path: "Sources/Idiom Core/DirectReturn.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            Lint.Syntax.collect(CodeBlockItemListSyntax.self, in: source.tree).flatMap { node in
-                idiomIntermediateBindings(in: node).map { varDecl in
-                    source.record(
-                        at: varDecl.bindingSpecifier,
-                        severity: severity,
-                        identifier: "intermediate binding then return",
-                        message: idiomIntermediateBindingThenReturnMessage
-                    )
-                }
-            }
+    public static let `intermediate binding then return` = Lint.Rule(.`intermediate binding then return`) { source in
+        Lint.Syntax.collect(CodeBlockItemListSyntax.self, in: source.tree).flatMap { node in
+            idiomIntermediateBindings(in: node).map { Lint.Rule.Site($0.bindingSpecifier) }
         }
-    )
+    }
 }
-
-@usableFromInline
-internal let idiomIntermediateBindingThenReturnMessage: Swift::String =
-    "[intermediate binding then return] [IMPL-EXPR-001]: `let <name> = "
-    + "<expr>; return <name>` adds mechanism. Return the expression "
-    + "directly: `return <expr>`. The binding is justified only when the "
-    + "name communicates domain knowledge the expression doesn't, or when "
-    + "the value is consumed more than once — neither applies here. "
-    + "(An explicitly-typed binding, `let <name>: T = <expr>`, is exempt "
-    + "— the annotation itself is a domain/intent signal.)"
 
 private func idiomIntermediateBindings(in node: CodeBlockItemListSyntax) -> [VariableDeclSyntax] {
     let items = Array(node)

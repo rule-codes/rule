@@ -1,53 +1,14 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `feature suite isolation` = Lint.Rule(
-        id: "feature suite isolation",
-        default: .warning,
-        controls: [
-            .init(
-                id: "feature suite isolation main actor and serialized",
-                source: "import Testing\n@MainActor @Suite(.serialized) struct `Shelf Tests` {\n"
-                    + "  @Test func `adds a book`() async {}\n}",
-                path: "Tests/Census Feature Tests/Shelf Tests.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "feature suite isolation parallel",
-                source: "import Testing\n@Suite struct `Shelf Tests` {\n  @Test func `adds a book`() async {}\n}",
-                path: "Tests/Census Feature Tests/Shelf Tests.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "feature suite isolation a view test in a leaf",
-                source: "import Testing\n@MainActor @Suite struct `Shelf Tests` {}",
-                path: "census-app/Tests/Census SwiftUI Tests/Shelf Tests.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
-        observe: { source, severity in
-            let components = source.path.underlying.split(separator: "/").filter { $0 != "." }
-            guard components.count >= 3, components[0] == "Tests", components[1].hasSuffix(" Feature Tests") else {
-                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-            }
-            return Lint.Rule.Observation(
-                findings: featureSuiteIsolationFound(in: source.tree).map { found in
-                    Lint.Scope.record(
-                        at: found.node,
-                        in: source,
-                        severity: severity,
-                        identifier: "feature suite isolation",
-                        message: "[feature suite isolation] [IS2]: a feature's tests run in parallel and off the main "
-                            + "actor, as the feature does. `\(found.suite)` carries `\(found.text)`; take it off."
-                    )
-                },
-                coverage: .measured
-            )
+    public static let `feature suite isolation` = Lint.Rule(.`feature suite isolation`) { source in
+        featureSuiteIsolationFound(in: source.tree).map { found in
+            Lint.Rule.Site(found.node, here: "`\(found.suite)` carries `\(found.text)`; take it off.")
         }
-    )
+    }
 }
 
 private func featureSuiteIsolationFound(

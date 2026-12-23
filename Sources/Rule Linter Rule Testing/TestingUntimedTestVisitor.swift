@@ -30,7 +30,7 @@ internal struct TestingUntimedTestVisitor {
 
 extension TestingUntimedTestVisitor {
 
-    func untimed() -> [(position: AbsolutePosition, message: Swift::String)] {
+    func untimed() -> [Lint.Rule.Site] {
         tests.compactMap { node, context in
             if let attribute = TestingUncheckedTestVisitor.attribute(node.attributes, named: "Test"), Self.limits(attribute) {
                 return nil
@@ -41,12 +41,7 @@ extension TestingUntimedTestVisitor {
             let awaits = node.signature.effectSpecifiers?.asyncSpecifier != nil
             guard let signal = signal(of: node) ?? (awaits ? "is `async`" : nil) else { return nil }
             let name = TestingUncheckedTestVisitor.plain(node.name)
-            return (
-                node.name.positionAfterSkippingLeadingTrivia,
-                "[untimed test]: the test `\(name)` \(signal) and has no time limit, so a deadlock in it, or an "
-                    + "awaited task that never finishes, hangs the run until the runner stops it. Add "
-                    + "`.timeLimit(.minutes(1))` to its `@Test`, or to an enclosing `@Suite` in this file."
-            )
+            return Lint.Rule.Site(node.name, case: "no time limit", ["name": name, "signal": signal])
         }
     }
 

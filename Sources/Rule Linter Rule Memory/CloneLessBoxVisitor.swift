@@ -1,69 +1,16 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
 
-    public static let `clone-less box` = Lint.Rule(
-        id: "clone-less box",
-        default: .warning,
-        controls: [
-            .init(
-                id: "clone-less box suppressed replacement",
-                source: """
-                    extension Dictionary where S: ~Copyable {
-                        public mutating func removeAll<K: Swift.Hashable & ~Copyable, V: ~Copyable>()
-                        where S == Shared<Hash.Entry<K, V>, Engine<K, V>> {
-                            self.store = Shared(Engine<K, V>())
-                        }
-                    }
-                    """,
-                path: "Controls/CloneLessBox.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "clone-less box pinned pair",
-                source: """
-                    extension Dictionary where S: ~Copyable {
-                        public mutating func removeAll<K: Swift.Hashable, V>()
-                        where S == Shared<Hash.Entry<K, V>, Engine<K, V>> {
-                            self.store = Shared(Engine<K, V>())
-                        }
-
-                        public mutating func removeAll<K: Swift.Hashable & ~Copyable, V: ~Copyable>()
-                        where S == Shared<Hash.Entry<K, V>, Engine<K, V>> {
-                            self.store = Shared(Engine<K, V>())
-                        }
-                    }
-                    """,
-                path: "Controls/CloneLessBoxPinnedPair.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let visitor = CloneLessBoxVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            return visitor.matches(in: source.tree)
-        }
-    )
+    public static let `clone-less box` = Lint.Rule(.`clone-less box`) { source in
+        CloneLessBoxVisitor.found(in: source.tree)
+    }
 }
 
-private let cloneLessBoxMessage: Swift::String =
-    "[clone-less box] [MEM-COPY-019]: this overload replaces a Shared box under "
-    + "~Copyable element bounds with no implicitly-Copyable same-name twin in this "
-    + "file. Overload resolution statically selects the strategy-less Shared init, so "
-    + "the replacement box carries NO clone strategy even for concretely Copyable "
-    + "elements — it works while unique and traps on the first post-fork mutation. "
-    + "Split per the [MEM-COPY-017] pinned pair: add the Copyable-element twin "
-    + "(suppression-free parameters) that rebuilds through the strategy-carrying init."
-
-internal struct CloneLessBoxVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
+internal enum CloneLessBoxVisitor {
 }
 
 extension CloneLessBoxVisitor {
@@ -75,7 +22,7 @@ extension CloneLessBoxVisitor {
         let token: TokenSyntax
     }
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+    static func found(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         var candidates: [Candidate] = []
         Lint.Syntax.walk(in: tree) { node in
             if let function = node.as(FunctionDeclSyntax.self) {
@@ -104,25 +51,10 @@ extension CloneLessBoxVisitor {
         return
             candidates
             .filter { $0.suppressed && $0.assignsBox && !twinNames.contains($0.name) }
-            .map { candidate in
-                let location = converter.location(
-                    for: candidate.token.positionAfterSkippingLeadingTrivia
-                )
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "clone-less box",
-                    message: cloneLessBoxMessage
-                )
-            }
+            .map { Lint.Rule.Site($0.token) }
     }
 
-    private func candidate(
+    private static func candidate(
         name: Swift::String,
         token: TokenSyntax,
         genericParameters: GenericParameterClauseSyntax?,
@@ -140,7 +72,7 @@ extension CloneLessBoxVisitor {
         ]
     }
 
-    private func suppressesOwnParameter(
+    private static func suppressesOwnParameter(
         _ genericParameters: GenericParameterClauseSyntax?,
         _ whereClause: GenericWhereClauseSyntax?
     ) -> Swift::Bool {
@@ -164,7 +96,7 @@ extension CloneLessBoxVisitor {
         return false
     }
 
-    private func containsSuppressedCopyable(_ type: TypeSyntax) -> Swift::Bool {
+    private static func containsSuppressedCopyable(_ type: TypeSyntax) -> Swift::Bool {
         if let suppressed = type.as(SuppressedTypeSyntax.self) {
             return suppressed.type.trimmedDescription == "Copyable"
         }
@@ -176,7 +108,7 @@ extension CloneLessBoxVisitor {
         return false
     }
 
-    private func assignsSharedBox(_ body: CodeBlockSyntax) -> Swift::Bool {
+    private static func assignsSharedBox(_ body: CodeBlockSyntax) -> Swift::Bool {
         SharedBoxAssignmentFinder.found(in: body)
     }
 }

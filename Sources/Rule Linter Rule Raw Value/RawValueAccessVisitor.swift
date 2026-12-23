@@ -1,126 +1,22 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `raw value access` = Lint.Rule(
-        id: "raw value access",
-        default: .error,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "raw value access consumer",
-                source: "func value(_ tag: Tag) -> Int { tag.rawValue }",
-                path: "Sources/Raw Value Core/Consumer.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "raw value access consumer in tests",
-                source: "func value(_ tag: Tag) -> Int { tag.rawValue }",
-                path: "Tests/Raw Value Tests/Consumer.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "raw value access initializer boundary",
-                source: "struct Wrapper { init(_ tag: Tag) { _ = tag.rawValue } }",
-                path: "Sources/Raw Value Core/Wrapper.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "raw value access enclosing self",
-                source: "struct Tag { func value() -> Int { self.rawValue } }",
-                path: "Sources/Raw Value Core/Tag.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "raw value access raw-valued enum of the package",
-                source: "public enum Restart: String { case always }\n"
-                    + "func attribute(_ timing: Timing) -> String? { timing.restart?.rawValue }\n"
-                    + "func role(_ role: Accessibility.Role) -> String { role.rawValue }\n"
-                    + "public enum Role: String { case img }",
-                path: "Sources/Raw Value Core/Attribute.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "raw value access brand of the package",
-                source: "public struct Restart: RawRepresentable { public var rawValue: Int }\n"
-                    + "func attribute(_ timing: Timing) -> Int? { timing.restart?.rawValue }",
-                path: "Sources/Raw Value Core/Attribute.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "raw value access local binding in an implementation",
-                source: "extension Cardinal {\n"
-                    + "    func sum() -> Int { let first = Self.zero; let next: Cardinal = make(); "
-                    + "return first.rawValue + next.rawValue }\n"
-                    + "}",
-                path: "Sources/Raw Value Core/Sum.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "raw value access typealias parameter",
-                source: "extension Cardinal {\n    typealias Count = Cardinal\n"
-                    + "    func adding(_ other: Count) -> Int { other.rawValue }\n}",
-                path: "Sources/Raw Value Core/Count.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "raw value access local binding of a foreign brand",
-                source: "struct Holder {\n    var tag: Tag\n"
-                    + "    func value(_ ordinal: Ordinal) -> Int { let tag = self.tag; let raw: Ordinal = ordinal; "
-                    + "return tag.rawValue + raw.rawValue }\n}",
-                path: "Sources/Raw Value Core/Holder.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "raw value access C enum constant",
-                source: "#if canImport(Glibc)\nimport Glibc\n#endif\nfunc kind() -> Int32 { Int32(SOCK_STREAM.rawValue) }",
-                path: "Sources/Raw Value Core/Socket.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            if source.file.name.id.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
-                return []
-            }
-            if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            return RawValueAccessVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                importsCModule: rawValueImportsCModule(Syntax(source.tree)),
-                index: source.index,
-                aliases: rawValueTypeAliases(Syntax(source.tree))
-            )
-            .matches(in: source.tree)
+    public static let `raw value access` = Lint.Rule(.`raw value access`, default: .error, suppression: .next) { source in
+        if source.file.name.id.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
+            return []
         }
-    )
+        if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
+        return RawValueAccessVisitor(
+            importsCModule: rawValueImportsCModule(Syntax(source.tree)),
+            index: source.index,
+            aliases: rawValueTypeAliases(Syntax(source.tree))
+        )
+        .matches(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let rawValueAccessMessage: Swift::String =
-    "[raw value access] [PATTERN-017]: `.rawValue` at a "
-    + "consumer call site bypasses the typed-conversion ladder. These "
-    + "accessors are reserved for the brand-newtype's own initializers — "
-    + "the typed-conversion boundary the ladder terminates in — and "
-    + "same-package implementations. Only the directly enclosing "
-    + "initializer counts; a closure or nested function inside an "
-    + "initializer is ordinary consumer code and still fires. Prefer the "
-    + "typed operation. Same-package implementation sites do NOT fire when "
-    + "the receiver is the enclosing type's own instance — `self.rawValue`, "
-    + "or a parameter written `Self` / the enclosing type's own name (the "
-    + "brand's own operators and serializers). A stored member of `self` "
-    + "(`self.tag.rawValue`) is a foreign brand and still fires. "
-    + "In a same-package implementation the rule reports only a receiver that is provably another type: a "
-    + "local binding is judged by its written type or, without one, by what it is bound from, and a parameter "
-    + "written as a typealias of the enclosing type is that type. "
-    + "A C enum constant imported from a C system module (`SOCK_STREAM` "
-    + "from Glibc, written in C's upper-case spelling) does NOT fire: its "
-    + "raw value is the C integer itself, with no typed conversion above it. "
-    + "An enum of the package with a raw type (`enum Role: String`) does NOT fire when the "
-    + "receiver is a parameter of that type, or is named for it (`timing.restart` for `Restart`): its "
-    + "raw value is the enum's spelling in the format it models, not a bypassed brand. "
-    + "The code changes: call the typed operation, or move the conversion into the brand's own initializer."
 
 internal let rawValueCSystemModules: Swift::Set<Swift::String> = [
     "Glibc", "Musl", "Darwin", "WinSDK", "ucrt", "Android", "Bionic", "WASILibc",
@@ -255,28 +151,9 @@ internal func rawValueReceiverIsRawValuedEnum(
 }
 
 internal struct RawValueAccessVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
     let importsCModule: Swift::Bool
     let index: Lint.Source.Index
     let aliases: [Swift::String: Swift::String]
-
-    init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        importsCModule: Swift::Bool,
-        index: Lint.Source.Index,
-        aliases: [Swift::String: Swift::String] = [:]
-    ) {
-        self.importsCModule = importsCModule
-        self.index = index
-        self.aliases = aliases
-        self.source = source
-        self.severity = severity
-        self.converter = converter
-    }
 }
 
 internal func rawValueTypeAliases(_ tree: Syntax) -> [Swift::String: Swift::String] {
@@ -365,23 +242,9 @@ private func rawValueIsShorthandGetterAccessorBlock(_ node: Syntax) -> Swift::Bo
 
 extension RawValueAccessVisitor {
 
-    func matches(in tree: SourceFileSyntax) -> [Diagnostic.Record] {
-        Lint.Syntax.collect(MemberAccessExprSyntax.self, in: tree, where: isFlagged).map { node in
-            let location = converter.location(
-                for: node.declName.baseName.positionAfterSkippingLeadingTrivia
-            )
-            return Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "raw value access",
-                message: rawValueAccessMessage
-            )
-        }
+    func matches(in tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+        Lint.Syntax.collect(MemberAccessExprSyntax.self, in: tree, where: isFlagged)
+            .map { Lint.Rule.Site($0.declName.baseName) }
     }
 
     private func isInsideBody(_ node: Syntax) -> Swift::Bool {

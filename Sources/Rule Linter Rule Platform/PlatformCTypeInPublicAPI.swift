@@ -1,50 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `c type in public api` = Lint.Rule(
-        id: "c type in public api",
-        default: .warning,
-        controls: [
-            .init(
-                id: "c type in public api exposed kevent",
-                source: "public func register(events: [kevent]) {}",
-                path: "Sources/Platform Core/ExposedKevent.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "c type in public api ecosystem wrapper",
-                source: "public func register(events: [Kernel.Kqueue.Event]) {}",
-                path: "Sources/Platform Core/WrappedEvent.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "c type in public api internal boundary",
-                source: "internal func register(event: kevent) {}",
-                path: "Sources/Platform Core/InternalKevent.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            PlatformCTypeInPublicAPI.matches(
-                in: source.tree,
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-        }
-    )
+    public static let `c type in public api` = Lint.Rule(.`c type in public api`) { source in
+        PlatformCTypeInPublicAPI.found(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let platformCTypeInPublicAPIMessage: Swift::String =
-    "[c type in public api] [PLAT-ARCH-005a]: platform C type appears in "
-    + "public API signature. Public APIs in the platform stack MUST wrap "
-    + "every C type in an ecosystem type at L1 so consumers never need to "
-    + "import the platform C module. The flagged identifier is one of the "
-    + "canonical leak patterns (`kevent`, `epoll_event`, `OVERLAPPED`, "
-    + "`sockaddr`, `HANDLE`, etc.)."
 
 internal let platformCTypeInPublicAPIFlaggedCTypes: Swift::Set<Swift::String> = [
     "kevent", "epoll_event", "OVERLAPPED", "sockaddr", "iovec",
@@ -129,13 +92,8 @@ internal func platformCTypeInPublicAPIContainsCType(_ type: TypeSyntax) -> Swift
 internal enum PlatformCTypeInPublicAPI {}
 
 extension PlatformCTypeInPublicAPI {
-    internal static func matches(
-        in tree: SourceFileSyntax,
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
-    ) -> [Diagnostic.Record] {
-        var matches: [Diagnostic.Record] = []
+    internal static func found(in tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+        var matches: [Lint.Rule.Site] = []
         Lint.Syntax.walk(in: tree) { node in
             let position: AbsolutePosition?
             if let function = node.as(FunctionDeclSyntax.self) {
@@ -150,20 +108,7 @@ extension PlatformCTypeInPublicAPI {
                 position = nil
             }
             if let position {
-                let location = converter.location(for: position)
-                matches.append(
-                    Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.name.id,
-                            filePath: source.name.path,
-                            line: Text.Line.Number(UInt(location.line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                        ),
-                        severity: severity,
-                        identifier: "c type in public api",
-                        message: platformCTypeInPublicAPIMessage
-                    )
-                )
+                matches.append(Lint.Rule.Site(at: position))
             }
             return .visitChildren
         }

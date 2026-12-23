@@ -1,85 +1,22 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `do throws for typed catch` = Lint.Rule(
-        id: "do throws for typed catch",
-        default: .warning,
+        .`do throws for typed catch`,
         suppression: .next,
-        controls: [
-            .init(
-                id: "do throws for typed catch bare do try",
-                source: "do { try load() } catch { handle(error) }",
-                path: "Sources/Throws Consumer/BareDoTry.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "do throws for typed catch typed do",
-                source: "do throws(Read.Error) { try load() } catch { handle(error) }",
-                path: "Sources/Throws Consumer/TypedDoTry.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "do throws for typed catch optional try",
-                source: "do { _ = try? load() } catch { handle(error) }",
-                path: "Sources/Throws Consumer/OptionalDoTry.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "do throws for typed catch error unused",
-                source: "do { try load() } catch { fallback() }",
-                path: "Sources/Throws Consumer/UnusedErrorDoTry.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "do throws for typed catch cast pattern",
-                source: "do { try load() } catch let failure as Read.Error { handle(failure) } catch { log(error) }",
-                path: "Sources/Throws Consumer/CastPatternDoTry.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "do throws for typed catch rethrown as the caller's typed error",
-                source: "func run() throws(Server.Error) { do { try app.run() } catch { throw .run(error) } }",
-                path: "Sources/Throws Consumer/RethrowDoTry.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "do throws for typed catch rethrown from a callee typed in the file",
-                source: "func load() throws(Read.Error) {}\n"
-                    + "func run() throws(Server.Error) { do { try load() } catch { throw .read(error) } }",
-                path: "Sources/Throws Consumer/RethrowTypedDoTry.swift",
-                expectation: .findings(1)
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let typed = throwsTypedFunctionNames(in: source.tree)
-            return source.records(
-                for: DoStmtSyntax.self,
-                where: { throwsDoCatchIsReported($0, typed: typed) },
-                severity: severity,
-                identifier: "do throws for typed catch",
-                message: throwsDoCatchTypedMessage
-            )
-        },
         repair: { source in
             guard let contents = throwsDoCatchTypedFixed(source) else { return .unchanged }
             return .edits([.rewrite(path: source.path, contents: contents)])
         }
-    )
+    ) { source in
+        let typed = throwsTypedFunctionNames(in: source.tree)
+        return Lint.Syntax.collect(DoStmtSyntax.self, in: source.tree, where: { throwsDoCatchIsReported($0, typed: typed) })
+            .map { Lint.Rule.Site($0) }
+    }
 }
-
-@usableFromInline
-internal let throwsDoCatchTypedMessage: Swift::String =
-    "[do throws for typed catch] [IMPL-075]: bare `do { try ... } catch { }` "
-    + "erases the concrete error type. Use `do throws(E) { try ... } catch { }` "
-    + "to preserve `E` in the catch binding."
-    + " If the callee throws UNTYPED (cross-module APIs such as a server's run "
-    + "loop or `try await task.value`) there is no `E` to name: rethrow it as the "
-    + "caller's typed error instead — a bare `do` with one `catch { throw ... }` "
-    + "inside a function declared `throws(E)` is not reported, unless the file "
-    + "itself declares a callee of the `do` with a typed `throws(...)`. A catch "
-    + "that discards the failure without reading `error` is not reported either."
 
 internal func throwsDoCatchIsReported(_ node: DoStmtSyntax, typed: Swift::Set<Swift::String>) -> Swift::Bool {
     if node.throwsClause != nil { return false }

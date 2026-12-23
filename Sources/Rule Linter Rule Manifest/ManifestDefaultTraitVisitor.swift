@@ -1,100 +1,33 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftParser
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `default trait` = Lint.Rule(
-        id: "default trait",
-        default: .warning,
-        controls: [
-            .init(
-                id: "default trait declared",
-                source: "let package = Package(name: \"Fixture\", traits: ["
-                    + ".trait(name: \"Parser\"), .default(enabledTraits: [\"Parser\"])])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "default trait none",
-                source: "let package = Package(name: \"Fixture\", traits: [.trait(name: \"Parser\")])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "default trait dependency request",
-                source: "let package = Package(name: \"Fixture\", dependencies: ["
-                    + ".package(url: \"https://github.com/rule-codes/manifest\", "
-                    + "branch: \"main\", traits: [.defaults, \"Parser\"])])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "default trait outside manifest",
-                source: "let trait = Trait.default(enabledTraits: [\"Parser\"])",
-                path: "Sources/Fixture/Fixture.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
-        observe: { source, severity in manifestDefaultTraitObservation(source, severity, upstream: nil) }
-    )
+    public static let `default trait` = Lint.Rule(.`default trait`) { source in
+        manifestDefaultTraitSites(source, upstream: nil)
+    }
 
     public static func `default trait`(upstream: Swift::Set<Swift::String>?) -> Lint.Rule {
         guard let upstream else { return .`default trait` }
-        let listed = upstream.sorted().map { "\"\($0)\"" }.joined(separator: ", ")
-        let declared = upstream.sorted().map { ".trait(name: \"\($0)\"), " }.joined()
-        return Lint.Rule(
-            id: Lint.Rule.`default trait`.id,
-            default: Lint.Rule.`default trait`.severity.default,
-            controls: [
-                .init(
-                    id: "default trait as upstream",
-                    source: "let package = Package(name: \"Fixture\", traits: [\(declared).default(enabledTraits: [\(listed)])])",
-                    path: "Package.swift",
-                    expectation: .clean
-                ),
-                .init(
-                    id: "default trait beyond upstream",
-                    source: "let package = Package(name: \"Fixture\", traits: [\(declared).trait(name: \"Beyond Upstream\"), "
-                        + ".default(enabledTraits: [\(listed.isEmpty ? "" : listed + ", ")\"Beyond Upstream\"])])",
-                    path: "Package.swift",
-                    expectation: .findings(1)
-                ),
-            ],
-            observe: { source, severity in manifestDefaultTraitObservation(source, severity, upstream: upstream) }
-        )
+        return Lint.Rule(.`default trait`(upstream: upstream)) { source in
+            manifestDefaultTraitSites(source, upstream: upstream)
+        }
     }
 }
 
-@usableFromInline
-internal let manifestDefaultTraitMessage: Swift::String =
-    "[default trait] [PACKAGE-DEFAULT-TRAIT]: a package must not declare default "
-    + "traits; every consumer requests the traits it uses explicitly."
-
-private func manifestDefaultTraitObservation(
+private func manifestDefaultTraitSites(
     _ source: borrowing Lint.Source.Parsed,
-    _ severity: Diagnostic.Severity,
     upstream: Swift::Set<Swift::String>?
-) -> Lint.Rule.Observation {
-    guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
-        return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-    }
+) -> [Lint.Rule.Site]? {
+    guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else { return nil }
     let visitor = ManifestDefaultTraitVisitor(tree: source.tree)
-    let message =
-        upstream.map { traits in
-            manifestDefaultTraitMessage + " A fork may declare only its upstream's default traits: ["
-                + traits.sorted().map { "\"\($0)\"" }.joined(separator: ", ") + "]."
-        } ?? manifestDefaultTraitMessage
-    let findings = visitor.defaults.filter { upstream == nil || $0.traits != upstream }.map { declared in
-        return source.record(
-            at: declared.position,
-            severity: severity,
-            identifier: "default trait",
-            message: message
-        )
+    let traits = upstream.map { $0.sorted().map { "\"\($0)\"" }.joined(separator: ", ") }
+    return visitor.defaults.filter { upstream == nil || $0.traits != upstream }.map { declared in
+        guard let traits else { return Lint.Rule.Site(at: declared.position) }
+        return Lint.Rule.Site(at: declared.position, case: "fork", ["traits": traits])
     }
-    return Lint.Rule.Observation(findings: findings, coverage: .measured)
 }
 
 internal struct ManifestDefaultTraitVisitor {

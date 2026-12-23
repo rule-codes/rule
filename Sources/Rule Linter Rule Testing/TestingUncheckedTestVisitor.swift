@@ -9,21 +9,13 @@ internal struct TestingUncheckedTestVisitor {
 
 extension TestingUncheckedTestVisitor {
 
-    func found(in tree: some SyntaxProtocol) -> [(position: AbsolutePosition, message: Swift::String, isCounted: Swift::Bool)] {
-        var found: [(position: AbsolutePosition, message: Swift::String, isCounted: Swift::Bool)] = []
+    func found(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
+        var found: [Lint.Rule.Site] = []
         for call in Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree) {
             guard call.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text == "withKnownIssue",
                 !Self.linksIssue(call.arguments.trimmedDescription), !testNamesIssue(Syntax(call)), !suitesNameIssue(Syntax(call))
             else { continue }
-            found.append(
-                (
-                    call.positionAfterSkippingLeadingTrivia,
-                    "[unchecked test]: `withKnownIssue` hides a failure without the issue that ends it. Give it the "
-                        + "issue's link, `withKnownIssue(\"https://github.com/<owner>/<name>/issues/<number>\")`, or "
-                        + "mend the fault.",
-                    true
-                )
-            )
+            found.append(Lint.Rule.Site(call, case: "known issue", severity: .note))
         }
         Lint.Syntax.walk(in: tree) { node in
             if let function = node.as(FunctionDeclSyntax.self) {
@@ -42,51 +34,32 @@ extension TestingUncheckedTestVisitor {
         return found
     }
 
-    private func function(_ node: FunctionDeclSyntax) -> [(position: AbsolutePosition, message: Swift::String, isCounted: Swift::Bool)] {
+    private func function(_ node: FunctionDeclSyntax) -> [Lint.Rule.Site] {
         guard Self.isTest(node) else { return [] }
-        var found: [(position: AbsolutePosition, message: Swift::String, isCounted: Swift::Bool)] = []
+        var found: [Lint.Rule.Site] = []
         let name = Self.plain(node.name)
         if let conditions = unmet(Syntax(node)) {
-            found.append(
-                (
-                    node.name.positionAfterSkippingLeadingTrivia,
-                    "[unchecked test]: no checked build compiles the test `\(name)`: it is under "
-                        + conditions + ", which none of the checked builds meets (Linux, macOS and Windows with "
-                        + "every trait on, and Linux with the default traits only). Move the test out of the "
-                        + "condition, or make the condition one that a checked build meets.",
-                    false
-                )
-            )
+            found.append(Lint.Rule.Site(node.name, case: "uncompiled", ["name": name, "conditions": conditions]))
         }
         if let attribute = Self.attribute(node.attributes, named: "Test"), Self.disables(attribute),
             !Self.names(attribute), !suitesNameIssue(Syntax(node))
         {
             found.append(
-                (
-                    node.name.positionAfterSkippingLeadingTrivia,
-                    "[unchecked test]: the test `\(name)` is disabled without the issue that ends it. Name the "
-                        + "issue with `.bug(\"https://github.com/<owner>/<name>/issues/<number>\")` beside the "
-                        + "condition that disables it, or remove the test.",
-                    Self.files(attribute)
-                )
+                Lint.Rule.Site(node.name, case: "disabled test", ["name": name], severity: Self.files(attribute) ? .note : nil)
             )
         }
         return found
     }
 
-    private func suite(
-        _ attributes: AttributeListSyntax,
-        name: TokenSyntax
-    ) -> (position: AbsolutePosition, message: Swift::String, isCounted: Swift::Bool)? {
+    private func suite(_ attributes: AttributeListSyntax, name: TokenSyntax) -> Lint.Rule.Site? {
         guard let attribute = Self.attribute(attributes, named: "Suite"), Self.disables(attribute), !Self.names(attribute),
             !suitesNameIssue(Syntax(attribute))
         else { return nil }
-        return (
-            name.positionAfterSkippingLeadingTrivia,
-            "[unchecked test]: the suite `\(Self.plain(name))` is disabled without the issue that ends it, and none of "
-                + "its tests runs. Name the issue with `.bug(\"https://github.com/<owner>/<name>/issues/<number>\")` "
-                + "beside the condition that disables it, or remove the suite.",
-            Self.files(attribute)
+        return Lint.Rule.Site(
+            name,
+            case: "disabled suite",
+            ["name": Self.plain(name)],
+            severity: Self.files(attribute) ? .note : nil
         )
     }
 

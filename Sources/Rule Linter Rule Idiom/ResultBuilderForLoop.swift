@@ -1,5 +1,6 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -11,52 +12,14 @@ extension Lint.Rule {
     public static func `for loop in result builder`(
         allowlist: Set<Swift::String>
     ) -> Lint.Rule {
-        Lint.Rule(
-            id: "for loop in result builder",
-            default: .warning,
-            suppression: .next,
-            controls: [
-                .init(
-                    id: "for loop in result builder array",
-                    source: """
-                        let values = Array<Int> {
-                          for value in 0..<100 {
-                            value
-                          }
-                        }
-                        """,
-                    path: "Controls/ForLoopInResultBuilder.swift",
-                    expectation: .findings(1)
-                ),
-                .init(
-                    id: "for loop in result builder in tests",
-                    source: """
-                        let values = Array<Int> {
-                          for value in 0..<100 {
-                            value
-                          }
-                        }
-                        """,
-                    path: "Tests/Builder Tests/ForLoop.swift",
-                    expectation: .clean
-                ),
-            ],
-            observe: Lint.Rule.measured { source, severity in
-                if source.file.name.id.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
-                    return []
-                }
-                return Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree).flatMap { node in
-                    resultBuilderForLoopBraces(in: node, allowlist: allowlist).map { position in
-                        source.record(
-                            at: position,
-                            severity: severity,
-                            identifier: "for loop in result builder",
-                            message: `result builder for loop message`
-                        )
-                    }
-                }
+        Lint.Rule(.`for loop in result builder`, suppression: .next) { source in
+            if source.file.name.id.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
+                return []
             }
-        )
+            return Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree).flatMap { node in
+                resultBuilderForLoopBraces(in: node, allowlist: allowlist).map { Lint.Rule.Site(at: $0) }
+            }
+        }
     }
 }
 
@@ -87,17 +50,6 @@ public let `result builder for loop default allowlist`: Set<Swift::String> = [
     "Tree.Unbounded",
     "Tree.N",
 ]
-
-@usableFromInline
-internal let `result builder for loop message`: Swift::String =
-    "[for loop in result builder] [PATTERN-063]: "
-    + "`for`-loop in result-builder body materializes a fresh [Element] per "
-    + "iteration (12-44x slower than imperative under SE-0289). Write the sequence "
-    + "directly: `Builder { 0..<N }` instead of `Builder { for i in 0..<N { i } }`. "
-    + "If iteration is genuinely required, escalate to "
-    + "supervisor and apply "
-    + "`// swift-linter:disable:next for loop in result builder` with a "
-    + "`// REASON: <citation>` continuation."
 
 internal func resultBuilderForLoopBraces(
     in node: FunctionCallExprSyntax,

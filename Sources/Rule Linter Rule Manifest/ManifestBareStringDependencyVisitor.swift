@@ -2,6 +2,7 @@ internal import Byte
 internal import Lint
 internal import Lint_Rule_Scope
 internal import Package_Manager_Model
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 internal final class ManifestBareStringDependencyVisitor {
@@ -148,7 +149,7 @@ extension ManifestBareStringDependencyVisitor {
                 ),
                 severity: severity,
                 identifier: "bare string dependency",
-                message: manifestBareStringDependencyMessage
+                message: Guidance.Rule<Lint.Place>.`bare string dependency`.message()
             )
         )
     }

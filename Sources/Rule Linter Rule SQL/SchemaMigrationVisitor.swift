@@ -26,18 +26,12 @@ extension SchemaMigrationVisitor {
                 if name == "execute", let argument = call.arguments.first,
                     argument.expression.is(StringLiteralExprSyntax.self)
                 {
-                    found.append(Lint.Rule.Site(node, found: "This runs a string.", fix: "write it as `#sql(…)`."))
+                    found.append(Lint.Rule.Site(node, case: "string"))
                 }
             } else if let macro = node.as(MacroExpansionExprSyntax.self), macro.macroName.text == "sql" {
                 let text = macro.arguments.trimmedDescription.uppercased()
                 if text.contains("ADD COLUMN"), text.contains("NOT NULL"), !text.contains("ON CONFLICT REPLACE DEFAULT") {
-                    found.append(
-                        Lint.Rule.Site(
-                            node,
-                            found: "This adds a `NOT NULL` column and gives the rows that exist no value.",
-                            fix: "add `ON CONFLICT REPLACE DEFAULT …`."
-                        )
-                    )
+                    found.append(Lint.Rule.Site(node, case: "not null column"))
                 }
             }
             return .visitChildren

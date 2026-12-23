@@ -7,12 +7,8 @@ internal let manifestStratumWords: [Swift::String] = ["Primitive", "Core", "Shar
 internal func manifestStratumTargetFindings(
     _ graph: Manifest.Graph,
     types: [Package.Concept: [Swift::String]]
-) -> [(position: AbsolutePosition, message: Swift::String)] {
-    let statement =
-        "[stratum target]: a target named `<X> Primitive`, `<X> Core`, `<X> Shared`, `<X> Protocol` or `<X> Namespace`, "
-        + "where `<X>` claims the package, another of its targets or a public type it declares, is a stratum, and a "
-        + "stratum is never a target."
-    var findings: [(position: AbsolutePosition, message: Swift::String)] = []
+) -> [(position: AbsolutePosition, here: Swift::String)] {
+    var findings: [(position: AbsolutePosition, here: Swift::String)] = []
     let byConcept = Swift::Dictionary(grouping: graph.targets) { Package.Concept(type: [$0.name]) }
     for target in graph.targets where target.kind == .regular {
         guard let word = manifestStratumWords.first(where: { target.name.hasSuffix(" " + $0) }) else { continue }
@@ -34,13 +30,13 @@ internal func manifestStratumTargetFindings(
         let macros = graph.macros(implementedBy: target.name)
         let action: Swift::String =
             if let macro = macros.first {
-                " `\(target.name)` is the implementation of the macro target `\(macro)`; fold it into `\(macro)`, "
+                "`\(target.name)` is the implementation of the macro target `\(macro)`; fold it into `\(macro)`, "
                     + "not into the target that declares the macros."
             } else {
-                " `\(target.name)` is the `\(word)` stratum of `\(stem)`; fold it into \(into), also when a product "
+                "`\(target.name)` is the `\(word)` stratum of `\(stem)`; fold it into \(into), also when a product "
                     + "exposes it."
             }
-        findings.append((target.position, statement + action))
+        findings.append((target.position, action))
     }
     return findings
 }

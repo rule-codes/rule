@@ -1,53 +1,25 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftParser
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `standard sequence forEach` = Lint.Rule(
-        id: "standard sequence forEach",
-        default: .warning,
-        controls: [
-            .init(
-                id: "standard sequence forEach range",
-                source: "func scan(count: Int) { (0..<count).forEach { use($0) } }",
-                path: "Sources/Idiom Core/RangeForEach.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "standard sequence forEach zip",
-                source: "func scan(a: [Int], b: [Int]) { zip(a, b).forEach { x, y in use(x, y) } }",
-                path: "Sources/Idiom Core/ZipForEach.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "standard sequence forEach own container",
-                source: "func scan(header: Header) { header.bitmap.ones.forEach { use($0) } }",
-                path: "Sources/Idiom Core/OwnForEach.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "standard sequence forEach loop",
-                source: "func scan(count: Int) { for index in 0..<count { use(index) } }",
-                path: "Sources/Idiom Core/RangeLoop.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            idiomSequenceForEachRecords(source, severity)
-        },
+        .`standard sequence forEach`,
         repair: { source in
             guard let rewritten = Idiom.ForEach.rewritten(source.tree.description) else { return .unchanged }
             return .edits([.rewrite(path: source.path, contents: rewritten)])
         }
-    )
+    ) { source in
+        Lint.Syntax.collect(CodeBlockItemSyntax.self, in: source.tree).compactMap { node in
+            guard case .expr(let expression) = node.item, Idiom.ForEach.loop(for: expression) != nil else {
+                return nil
+            }
+            return Lint.Rule.Site(expression)
+        }
+    }
 }
-
-@usableFromInline
-internal let idiomSequenceForEachMessage: Swift::String =
-    "[standard sequence forEach]: `forEach` over a sequence of the standard library (a range, a literal, `zip`, "
-    + "`stride`, `enumerated()` and their chains) is a `for` loop: write `for element in sequence { … }`. A call "
-    + "to a `forEach` the fleet declares, on a borrowed, noncopyable or non-escapable container, is not reported."
 
 internal func idiomStandardSequence(_ expression: ExprSyntax) -> Swift::Bool {
     if let tuple = expression.as(TupleExprSyntax.self), tuple.elements.count == 1,

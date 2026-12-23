@@ -1,6 +1,7 @@
 public import Lint
 internal import Package
 public import Rule
+internal import Rule_Definitions
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
@@ -8,31 +9,17 @@ extension Lint.Rule {
     public static let `capability before noun` = Lint.Rule.`capability before noun`(in: nil)
 
     public static func `capability before noun`(in repository: Rule::Rule.Repository.Coordinate?) -> Lint.Rule {
-        Lint.Rule(
-            id: "capability before noun",
-            default: .warning,
-            suppression: .both,
-            controls: architectureCapabilityBeforeNounControls(in: repository),
-            observe: { source, severity in
-                guard let target = Manifest.target(ofPath: source.file.name.id),
-                    !target.hasSuffix("Test Support"),
-                    !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
-                else {
-                    return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-                }
-                var scan = ArchitectureCapabilityBeforeNounScan(repository: repository, packageRoots: source.index.roots)
-                scan.scan(source.tree)
-                let findings = scan.findings.map { finding in
-                    source.record(
-                        at: finding.position,
-                        severity: severity,
-                        identifier: "capability before noun",
-                        message: finding.message
-                    )
-                }
-                return Lint.Rule.Observation(findings: findings, coverage: .measured)
-            }
-        )
+        let name = repository?.name ?? "swift-radix"
+        let formatter = Package.Concept(Package.Name(_unchecked: name)) == Package.Concept(type: ["Formatter"])
+        return Lint.Rule(.`capability before noun`(package: name, ownsFormatter: formatter), suppression: .both) { source in
+            guard let target = Manifest.target(ofPath: source.file.name.id),
+                !target.hasSuffix("Test Support"),
+                !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
+            else { return nil }
+            var scan = ArchitectureCapabilityBeforeNounScan(repository: repository, packageRoots: source.index.roots)
+            scan.scan(source.tree)
+            return scan.findings
+        }
     }
 }
 
@@ -60,51 +47,10 @@ private let architectureCapabilitySupportNames: Swift::Set<Swift::String> = [
     "CodingKeys",
 ]
 
-private func architectureCapabilityBeforeNounControls(
-    in repository: Rule::Rule.Repository.Coordinate?
-) -> [Lint.Rule.Control] {
-    let name = repository?.name ?? "swift-radix"
-    let root = "/workspace/\(name)"
-    let isFormatterOwner = Package.Concept(Package.Name(_unchecked: name)) == Package.Concept(type: ["Formatter"])
-    return [
-        .init(
-            id: "capability before noun inverted extension",
-            source: "extension Formatter {\n    public struct Radix {}\n}",
-            path: "\(root)/Sources/Radix/Formatter.Radix.swift",
-            expectation: isFormatterOwner ? .clean : .findings(1)
-        ),
-        .init(
-            id: "capability before noun noun then capability",
-            source: "extension Radix {\n    public struct Formatter {}\n}",
-            path: "\(root)/Sources/Radix/Radix.Formatter.swift",
-            expectation: .clean
-        ),
-        .init(
-            id: "capability before noun support type under capability",
-            source: "extension Formatter {\n    public enum Error: Swift.Error {}\n}",
-            path: "\(root)/Sources/Radix/Formatter.Error.swift",
-            expectation: .clean
-        ),
-        .init(
-            id: "capability before noun repeated capability nesting",
-            source: "extension Machine.Parser {\n    public struct Parser {}\n}",
-            path: "\(root)/Sources/Radix/Machine.Parser.Parser.swift",
-            expectation: .findings(1)
-        ),
-        .init(
-            id: "capability before noun tests exempt",
-            source: "extension Formatter {\n    public struct Radix {}\n}",
-            path: "\(root)/Tests/Radix Tests/Formatter.Radix.swift",
-            expectation: .clean,
-            applicability: .inapplicable
-        ),
-    ]
-}
-
 internal struct ArchitectureCapabilityBeforeNounScan {
     let repository: Rule::Rule.Repository.Coordinate?
     var ownedTopLevelTypes: Swift::Set<Swift::String> = []
-    private(set) var findings: [(position: AbsolutePosition, message: Swift::String)] = []
+    private(set) var findings: [Lint.Rule.Site] = []
 
     init(repository: Rule::Rule.Repository.Coordinate?, packageRoots: Swift::Set<Swift::String>) {
         self.repository = repository
@@ -191,12 +137,7 @@ extension ArchitectureCapabilityBeforeNounScan {
             path.dropLast().contains(where: { architectureCapabilityCatalog.contains($0) }),
             path.dropLast().last == leaf
         {
-            emit(
-                position: position,
-                message: "[capability before noun] [ARCH-PHRASE-003]: `\(full)` nests capability `\(leaf)` "
-                    + "inside itself. Capabilities belong once at the end of the noun chain "
-                    + "(`Noun.Capability`), with only support types (`.Error`, `.Options`, `.Context`) beneath them."
-            )
+            findings.append(Lint.Rule.Site(at: position, case: "nested in itself", ["full": full, "leaf": leaf]))
             return
         }
 
@@ -214,16 +155,9 @@ extension ArchitectureCapabilityBeforeNounScan {
                 return
             }
         }
-        emit(
-            position: position,
-            message: "[capability before noun] [ARCH-PHRASE-003]: `\(full)` nests `\(leaf)` under "
-                + "capability root `\(root)`. Invert ownership by extending the noun with the capability at the end "
-                + "(`\(leaf).\(root)`), keeping only support types beneath the capability."
+        findings.append(
+            Lint.Rule.Site(at: position, case: "under a capability root", ["full": full, "leaf": leaf, "root": root])
         )
-    }
-
-    private mutating func emit(position: AbsolutePosition, message: Swift::String) {
-        findings.append((position, message))
     }
 
     private func typeSegments(of type: TypeSyntax) -> [Swift::String] {

@@ -1,47 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `hoisted protocol alias` = Lint.Rule(
-        id: "hoisted protocol alias",
-        default: .warning,
-        controls: [
-            .init(
-                id: "hoisted protocol alias self conformance",
-                source: "extension Parser.Error.Located: Parser.Error.Located.Protocol {}",
-                path: "Sources/Structure Core/Located.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "hoisted protocol alias hoisted name",
-                source: "extension Parser.Error.Located: _LocatedErrorProtocol {}",
-                path: "Sources/Structure Core/Located.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "hoisted protocol alias consumer conformance",
-                source: "extension MyError: Parser.Error.Located.Protocol {}",
-                path: "Sources/Structure Core/MyError.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            StructureHoistedProtocolAliasVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            .matches(in: source.tree)
-        }
-    )
+    public static let `hoisted protocol alias` = Lint.Rule(.`hoisted protocol alias`) { source in
+        StructureHoistedProtocolAliasVisitor().matches(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let structureHoistedProtocolAliasMessage: Swift::String =
-    "[hoisted protocol alias] [API-IMPL-009]: declare the protocol hoisted as "
-    + "`_XProtocol` and expose it as `X.Protocol`; the declaring module conforms "
-    + "through `_XProtocol`, never through the `X.Protocol` path."
 
 internal func structureHoistedProtocolAliasIsSelfProtocolConformance(
     extendedName: Swift::String,
@@ -50,20 +16,16 @@ internal func structureHoistedProtocolAliasIsSelfProtocolConformance(
     return inheritedName == "\(extendedName).Protocol"
 }
 
-internal struct StructureHoistedProtocolAliasVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-}
+internal struct StructureHoistedProtocolAliasVisitor {}
 
 extension StructureHoistedProtocolAliasVisitor {
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+    func matches(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         Lint.Syntax.collect(ExtensionDeclSyntax.self, in: tree).flatMap(records)
     }
 
-    private func records(_ node: ExtensionDeclSyntax) -> [Diagnostic.Record] {
-        var matches: [Diagnostic.Record] = []
+    private func records(_ node: ExtensionDeclSyntax) -> [Lint.Rule.Site] {
+        var matches: [Lint.Rule.Site] = []
         guard
             let extendedName = structureDottedName(
                 of: node.extendedType
@@ -86,22 +48,7 @@ extension StructureHoistedProtocolAliasVisitor {
                     inheritedName: inheritedName
                 )
             else { continue }
-            let location = converter.location(
-                for: inherited.type.positionAfterSkippingLeadingTrivia
-            )
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "hoisted protocol alias",
-                    message: structureHoistedProtocolAliasMessage
-                )
-            )
+            matches.append(Lint.Rule.Site(inherited.type))
         }
         return matches
     }

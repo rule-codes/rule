@@ -2,16 +2,13 @@ internal import Lint
 internal import Lint_Rule_Scope
 internal import SwiftSyntax
 
-internal struct MemoryUncheckedSendableRevalidationAnchorVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
+internal enum MemoryUncheckedSendableRevalidationAnchorVisitor {
 }
 
 extension MemoryUncheckedSendableRevalidationAnchorVisitor {
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
-        var matches: [Diagnostic.Record] = []
+    static func found(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
+        var matches: [Lint.Rule.Site] = []
         Lint.Syntax.walk(in: tree) { node in
             if let decl = node.as(StructDeclSyntax.self) {
                 matches += check(declaration: decl, inheritanceClause: decl.inheritanceClause)
@@ -29,7 +26,7 @@ extension MemoryUncheckedSendableRevalidationAnchorVisitor {
         return matches
     }
 
-    private func hasUncheckedAttribute(_ inherited: InheritedTypeSyntax) -> Bool {
+    private static func hasUncheckedAttribute(_ inherited: InheritedTypeSyntax) -> Bool {
         if let attributed = inherited.type.as(AttributedTypeSyntax.self) {
             for attribute in attributed.attributes {
                 guard let attr = attribute.as(AttributeSyntax.self) else { continue }
@@ -41,7 +38,7 @@ extension MemoryUncheckedSendableRevalidationAnchorVisitor {
         return false
     }
 
-    private func isSendableInherited(_ inherited: InheritedTypeSyntax) -> Bool {
+    private static func isSendableInherited(_ inherited: InheritedTypeSyntax) -> Bool {
         var current = inherited.type
         while let attributed = current.as(AttributedTypeSyntax.self) {
             current = attributed.baseType
@@ -55,7 +52,7 @@ extension MemoryUncheckedSendableRevalidationAnchorVisitor {
         return false
     }
 
-    private func collectCommentText(_ trivia: Trivia) -> Swift::String {
+    private static func collectCommentText(_ trivia: Trivia) -> Swift::String {
         var collected: Swift::String = ""
         for piece in trivia {
             switch piece {
@@ -73,7 +70,7 @@ extension MemoryUncheckedSendableRevalidationAnchorVisitor {
         return collected
     }
 
-    private func hasCompilerLimitationIndicator(_ text: Swift::String) -> Bool {
+    private static func hasCompilerLimitationIndicator(_ text: Swift::String) -> Bool {
         let lower = text.lowercased()
 
         if lower.contains("compiler") {
@@ -107,7 +104,7 @@ extension MemoryUncheckedSendableRevalidationAnchorVisitor {
         var tracking: Bool = false
     }
 
-    private func anchorPresence(_ text: Swift::String) -> AnchorPresence {
+    private static func anchorPresence(_ text: Swift::String) -> AnchorPresence {
         let lower = text.lowercased()
         return AnchorPresence(
             why: lower.contains("why:"),
@@ -116,31 +113,17 @@ extension MemoryUncheckedSendableRevalidationAnchorVisitor {
         )
     }
 
-    private func record(at inherited: InheritedTypeSyntax, missing: [Swift::String]) -> Diagnostic.Record {
-        let location = converter.location(for: inherited.positionAfterSkippingLeadingTrivia)
-        let missingList: Swift::String
-        if missing.isEmpty {
-            missingList = ""
-        } else {
-            missingList = " Missing: " + missing.joined(separator: ", ") + "."
-        }
-        return Diagnostic.Record(
-            location: Source.Location(
-                fileID: source.name.id,
-                filePath: source.name.path,
-                line: Text.Line.Number(UInt(location.line)),
-                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-            ),
-            severity: severity,
-            identifier: "unchecked sendable revalidation anchor",
-            message: memoryUncheckedSendableRevalidationAnchorMessage + missingList
+    private static func site(at inherited: InheritedTypeSyntax, missing: [Swift::String]) -> Lint.Rule.Site {
+        Lint.Rule.Site(
+            inherited,
+            here: missing.isEmpty ? nil : "Missing: " + missing.joined(separator: ", ") + "."
         )
     }
 
-    private func check(
+    private static func check(
         declaration: some DeclSyntaxProtocol,
         inheritanceClause: InheritanceClauseSyntax?
-    ) -> [Diagnostic.Record] {
+    ) -> [Lint.Rule.Site] {
         guard let inheritanceClause else { return [] }
 
         var triggers: [InheritedTypeSyntax] = []
@@ -160,7 +143,7 @@ extension MemoryUncheckedSendableRevalidationAnchorVisitor {
         guard !presence.isComplete else { return [] }
 
         return triggers.map { trigger in
-            record(at: trigger, missing: presence.missingMarkers)
+            site(at: trigger, missing: presence.missingMarkers)
         }
     }
 }

@@ -35,7 +35,11 @@ extension `Lint.Rule Tests`.`xcuitest reference Tests`.Unit {
         #expect(findings.count == 3)
         #expect(findings.allSatisfy { $0.identifier == "xcuitest reference" })
         #expect(findings.allSatisfy { $0.severity == .warning })
-        #expect(findings.allSatisfy { $0.message == frameworkXCUITestMessage })
+        let message =
+            "[xcuitest reference] [TEST-XCUITEST]: in a test target whose directory name ends in ` UI Tests`, do not "
+            + "import `XCTest` or use an identifier exactly equal to `XCUIApplication`, `XCUIElement`, or "
+            + "`XCUIElementQuery`; UI tests use only Swift Testing's `@Test` and `@Suite`."
+        #expect(findings.allSatisfy { $0.message == message })
     }
 
     @Test

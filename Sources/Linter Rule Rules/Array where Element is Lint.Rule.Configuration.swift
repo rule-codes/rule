@@ -1,7 +1,6 @@
 public import Lint
 internal import Package
 public import Rule
-internal import Rule_Linter_Rule_Allocation
 internal import Rule_Linter_Rule_Architecture
 internal import Rule_Linter_Rule_Framework
 internal import Rule_Linter_Rule_Manifest
@@ -21,14 +20,6 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`top level type owner`.id: .`top level type owner`(in: repository),
             Lint.Rule.`claimed path owner`.id: .`claimed path owner`(in: repository),
             Lint.Rule.`capability before noun`.id: .`capability before noun`(in: repository),
-            Lint.Rule.`transform then reduce`.id: .`transform then reduce`(in: repository),
-            Lint.Rule.`sort then extreme`.id: .`sort then extreme`(in: repository),
-            Lint.Rule.`array of literal count`.id: .`array of literal count`(in: repository),
-            Lint.Rule.`array of utf8 view`.id: .`array of utf8 view`(in: repository),
-            Lint.Rule.`transform then join`.id: .`transform then join`(in: repository),
-            Lint.Rule.`append loop without reserve`.id: .`append loop without reserve`(in: repository),
-            Lint.Rule.`split then pick`.id: .`split then pick`(in: repository),
-            Lint.Rule.`actor call in loop`.id: .`actor call in loop`(in: repository),
             Lint.Rule.`platform namespace`.id: .`platform namespace`(in: standing),
             Lint.Rule.`c library selection`.id: .`c library selection`(in: standing),
             Lint.Rule.`platform one system`.id: .`platform one system`(in: standing),
@@ -63,19 +54,9 @@ extension Array where Element == Lint.Rule.Configuration {
                     severity: configuration.severity
                 )
             }
-            if let place, configuration.rule.definition != nil {
-                return Lint.Rule.Configuration(
-                    rule: configuration.rule.located(in: place),
-                    mode: configuration.mode,
-                    severity: configuration.severity
-                )
-            }
-            guard let rule = located[configuration.rule.id] else { return configuration }
-            return Lint.Rule.Configuration(
-                rule: rule.`skipping deprecated`,
-                mode: configuration.mode,
-                severity: configuration.severity
-            )
+            var rule = located[configuration.rule.id]?.`skipping deprecated` ?? configuration.rule
+            if let place, rule.definition != nil { rule = rule.located(in: place) }
+            return Lint.Rule.Configuration(rule: rule, mode: configuration.mode, severity: configuration.severity)
         }
     }
 }

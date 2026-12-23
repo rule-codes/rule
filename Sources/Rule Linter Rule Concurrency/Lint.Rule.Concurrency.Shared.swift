@@ -11,21 +11,6 @@ internal func concurrencyIsTestFile(_ path: Swift::String) -> Swift::Bool {
         || path.split(separator: "/").contains { $0.hasSuffix("Test Support") }
 }
 
-internal func concurrencyRecord(
-    _ position: AbsolutePosition,
-    in source: borrowing Lint.Source.Parsed,
-    severity: Diagnostic.Severity,
-    identifier: Swift::String,
-    message: Swift::String
-) -> Diagnostic.Record {
-    return source.record(
-        at: position,
-        severity: severity,
-        identifier: identifier,
-        message: message
-    )
-}
-
 internal func concurrencyRefinesSendable(_ name: Swift::String, index: Lint.Source.Index) -> Swift::Bool {
     var pending = [name]
     var seen: Swift::Set<Swift::String> = []

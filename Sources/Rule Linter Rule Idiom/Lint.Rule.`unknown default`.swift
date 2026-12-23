@@ -1,62 +1,21 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `unknown default` = Lint.Rule(
-        id: "unknown default",
-        default: .warning,
-        controls: [
-            .init(
-                id: "unknown default annotated",
-                source: "enum Value { case byte, other }\nfunc classify(value: Value) { switch value { case .byte: break; @unknown default: break } }",
-                path: "Sources/Idiom Core/UnknownDefault.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unknown default over a foreign enum",
-                source: "func classify(value: FloatingPointClassification) { switch value { case .signalingNaN: break; @unknown default: break } }",
-                path: "Sources/Idiom Core/ForeignUnknownDefault.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unknown default explicit cases",
-                source: "func classify(value: Value) { switch value { case .byte: break; case .other: break } }",
-                path: "Sources/Idiom Core/ExplicitCases.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unknown default plain",
-                source: "func classify(value: Value) { switch value { case .byte: break; default: break } }",
-                path: "Sources/Idiom Core/PlainDefault.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let caseNames = Swift::Set(Lint.Syntax.collect(EnumCaseElementSyntax.self, in: source.tree).map(\.name.text))
-            return Lint.Syntax.collect(SwitchCaseSyntax.self, in: source.tree).compactMap { node in
-                guard let attribute = node.attribute,
-                    attribute.attributeName.trimmedDescription == "unknown",
-                    idiomIsDefaultLikeLabel(node.label),
-                    idiomSwitchesOverLocalEnum(node, caseNames: caseNames)
-                else { return nil }
-                return source.record(
-                    at: attribute,
-                    severity: severity,
-                    identifier: "unknown default",
-                    message: idiomUnknownDefaultMessage
-                )
-            }
+    public static let `unknown default` = Lint.Rule(.`unknown default`) { source in
+        let caseNames = Swift::Set(Lint.Syntax.collect(EnumCaseElementSyntax.self, in: source.tree).map(\.name.text))
+        return Lint.Syntax.collect(SwitchCaseSyntax.self, in: source.tree).compactMap { node in
+            guard let attribute = node.attribute,
+                attribute.attributeName.trimmedDescription == "unknown",
+                idiomIsDefaultLikeLabel(node.label),
+                idiomSwitchesOverLocalEnum(node, caseNames: caseNames)
+            else { return nil }
+            return Lint.Rule.Site(attribute)
         }
-    )
+    }
 }
-
-@usableFromInline
-internal let idiomUnknownDefaultMessage: Swift::String =
-    "[unknown default]: handle new enum cases explicitly instead of "
-    + "adding `@unknown default` — the compile-time missed-case signal is "
-    + "the asset, and `@unknown default` trades it for a runtime "
-    + "fallthrough."
 
 private func idiomIsWildcard(_ pattern: PatternSyntax) -> Swift::Bool {
     if pattern.is(WildcardPatternSyntax.self) { return true }

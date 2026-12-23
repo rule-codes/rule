@@ -47,55 +47,6 @@ internal func architectureClaimWords(of name: Package.Name) -> [Swift::String] {
     return vendor.claim
 }
 
-internal func architectureClaimedPathOwnerControls(
-    in repository: Rule.Repository.Coordinate?
-) -> [Lint.Rule.Control] {
-    let name = repository?.name ?? "swift-package"
-    let root = "/workspace/\(name)"
-    let words = architectureClaimWords(of: Package.Name(_unchecked: name))
-    let owner = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
-    let target = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
-    guard let repository, (repository.kind ?? .control) != .control else {
-        return [
-            .init(
-                id: "claimed path owner outside the layers",
-                source: "public enum Zebra {}",
-                path: "\(root)/Sources/\(target)/Zebra.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            )
-        ]
-    }
-    let zebra = Manifest.concept(of: Package.Name(_unchecked: repository.name)).text == "zebra"
-    return [
-        .init(
-            id: "claimed path owner none at the claimed path",
-            source: "public enum Zebra {}",
-            path: "\(root)/Sources/\(target)/Zebra.swift",
-            expectation: zebra ? .clean : .findings(1)
-        ),
-        .init(
-            id: "claimed path owner owns its path",
-            source: "public enum \(owner) {}\npublic enum Zebra {}",
-            path: "\(root)/Sources/\(target)/\(owner).swift",
-            expectation: .clean
-        ),
-        .init(
-            id: "claimed path owner no public declaration",
-            source: "enum Zebra {}",
-            path: "\(root)/Sources/\(target)/Zebra.swift",
-            expectation: .clean
-        ),
-        .init(
-            id: "claimed path owner tests",
-            source: "public enum Zebra {}",
-            path: "\(root)/Tests/\(target) Tests/Zebra.swift",
-            expectation: .clean,
-            applicability: .inapplicable
-        ),
-    ]
-}
-
 internal func architecturePackageWords(of name: Package.Name) -> [Swift::String] {
     let words = name.underlying.split(separator: "-").map { Package.Concept(type: [$0]).text }
     return words.joined() == Package.Concept(name).text ? words : Swift::Array(words.dropFirst())

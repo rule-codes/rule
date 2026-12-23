@@ -2,45 +2,24 @@ internal import Lint
 internal import Lint_Rule_Scope
 internal import SwiftSyntax
 
-internal struct MemoryUnsafeAssignmentGranularityVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
+internal enum MemoryUnsafeAssignmentGranularityVisitor {
 }
 
 extension MemoryUnsafeAssignmentGranularityVisitor {
-
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
-        Lint.Syntax.collect(SequenceExprSyntax.self, in: tree).flatMap(records(in:))
+    static func sites(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
+        Lint.Syntax.collect(SequenceExprSyntax.self, in: tree).flatMap(sites(of:))
     }
 
-    private func records(in node: SequenceExprSyntax) -> [Diagnostic.Record] {
+    private static func sites(of node: SequenceExprSyntax) -> [Lint.Rule.Site] {
         let elements = Array(node.elements)
-        var records: [Diagnostic.Record] = []
-        for index in elements.indices.dropLast() where index > elements.indices.startIndex {
-            guard elements[index].is(AssignmentExprSyntax.self) else { continue }
+        return elements.indices.dropLast().compactMap { index in
+            guard index > elements.indices.startIndex, elements[index].is(AssignmentExprSyntax.self) else { return nil }
             let lhs = elements[index - 1]
-            guard !lhs.is(UnsafeExprSyntax.self) else { continue }
-            guard memoryUnsafeAssignmentGranularityLHSIsUnsafeDestination(lhs) else { continue }
             let rhs = elements[index + 1]
-            guard rhs.is(UnsafeExprSyntax.self) else { continue }
-            let location = converter.location(
-                for: rhs.positionAfterSkippingLeadingTrivia
-            )
-            records.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "unsafe assignment granularity",
-                    message: memoryUnsafeAssignmentGranularityMessage
-                )
-            )
+            guard !lhs.is(UnsafeExprSyntax.self), rhs.is(UnsafeExprSyntax.self),
+                memoryUnsafeAssignmentGranularityLHSIsUnsafeDestination(lhs)
+            else { return nil }
+            return Lint.Rule.Site(rhs, case: "uncovered destination")
         }
-        return records
     }
 }

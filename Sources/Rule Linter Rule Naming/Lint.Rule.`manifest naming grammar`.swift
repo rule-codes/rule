@@ -1,5 +1,6 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -9,69 +10,12 @@ extension Lint.Rule {
         words: Swift::Set<Swift::String>,
         separators: Swift::Set<Swift::Character> = []
     ) -> Lint.Rule {
-        Lint.Rule(
-            id: "manifest naming grammar",
-            default: .warning,
-            controls: [
-                .init(
-                    id: "manifest naming grammar package named for an address",
-                    source: "let package = Package(name: \"nl.example.org\")",
-                    path: "Package.swift",
-                    expectation: separators.contains(".") ? .clean : .findings(1)
-                ),
-                .init(
-                    id: "manifest naming grammar empty label",
-                    source: "let package = Package(name: \"example..org\")",
-                    path: "Package.swift",
-                    expectation: .findings(1)
-                ),
-                .init(
-                    id: "manifest naming grammar concatenated target",
-                    source: "let package = Package(name: \"swift-example\", "
-                        + "targets: [.executableTarget(name: \"RuleArchitectureCLI\")] )",
-                    path: "Package.swift",
-                    expectation: .findings(1)
-                ),
-                .init(
-                    id: "manifest naming grammar spaced target",
-                    source: "let package = Package(name: \"swift-example\", "
-                        + "targets: [.executableTarget(name: \"Rule Architecture CLI\")] )",
-                    path: "Package.swift",
-                    expectation: .clean
-                ),
-                .init(
-                    id: "manifest naming grammar reported once at the declaration",
-                    source: "let package = Package(name: \"swift-example\", targets: ["
-                        + ".target(name: \"QueueDoubleEnded\"), "
-                        + ".target(name: \"Consumer\", dependencies: [.target(name: \"QueueDoubleEnded\")]), "
-                        + ".testTarget(name: \"Consumer Tests\", dependencies: [.target(name: \"QueueDoubleEnded\")])])",
-                    path: "Package.swift",
-                    expectation: .findings(1)
-                ),
-                .init(
-                    id: "manifest naming grammar upstream product",
-                    source: "let package = Package(name: \"swift-example\", "
-                        + "targets: [.target(name: \"Consumer\", dependencies: "
-                        + "[.product(name: \"OrderedCollections\", package: \"swift-collections\")])])",
-                    path: "Package.swift",
-                    expectation: .clean
-                ),
-            ],
-            observe: Lint.Rule.measured { source, severity in
-                guard namingIsPackageManifest(source.file.name.id) else { return [] }
-                return Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree)
-                    .flatMap { call in namingManifestGrammarFindings(call, words: words, separators: separators) }
-                    .map { finding in
-                        Lint.Scope.record(
-                            at: finding.position,
-                            in: source,
-                            severity: severity,
-                            identifier: "manifest naming grammar",
-                            message: finding.message
-                        )
-                    }
-            }
-        )
+        let definition = Guidance.Rule<Lint.Place>.`manifest naming grammar`(addresses: separators.contains("."))
+        return Lint.Rule(definition) { source in
+            guard namingIsPackageManifest(source.file.name.id) else { return [] }
+            return Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree)
+                .flatMap { call in namingManifestGrammarFindings(call, words: words, separators: separators) }
+        }
     }
 }
 
@@ -106,36 +50,6 @@ internal func namingManifestCompoundWords(
     name.split(separator: " ").map(Swift::String.init).filter { namingWordIsCompound($0, words: words) }
 }
 
-@usableFromInline
-internal func namingManifestGrammarSlugMessage(_ name: Swift::String) -> Swift::String {
-    "[manifest naming grammar]: package name '\(name)' is not a kebab-case "
-        + "slug — the package name must match `[a-z0-9]+(-[a-z0-9]+)*` "
-        + "(e.g. `rule-application`)"
-}
-
-@usableFromInline
-internal func namingManifestGrammarNameMessage(
-    _ name: Swift::String,
-    words: [Swift::String]
-) -> Swift::String {
-    "[manifest naming grammar]: declared name '\(name)' contains "
-        + "concatenated word\(words.count == 1 ? "" : "s") "
-        + words.map { "'\($0)'" }.joined(separator: ", ")
-        + " — product and target names use the spaced Nest.Name form "
-        + "(e.g. `Rule Architecture CLI`, not `RuleArchitectureCLI`)"
-}
-
-@usableFromInline
-internal func namingManifestGrammarPathMessage(
-    name: Swift::String,
-    segment: Swift::String
-) -> Swift::String {
-    "[manifest naming grammar]: target '\(name)' declares path segment "
-        + "'\(segment)', which differs from the target name only by "
-        + "spacing — the directory name must correspond exactly to the "
-        + "declared spaced target name"
-}
-
 private let namingManifestDeclaringFactories: Swift::Set<Swift::String> = [
     "library", "executable", "target", "testTarget", "executableTarget", "macro", "plugin",
     "systemLibrary",
@@ -168,15 +82,15 @@ private func namingManifestGrammarFindings(
     _ node: FunctionCallExprSyntax,
     words: Swift::Set<Swift::String>,
     separators: Swift::Set<Swift::Character>
-) -> [(position: AbsolutePosition, message: Swift::String)] {
-    var findings: [(position: AbsolutePosition, message: Swift::String)] = []
+) -> [Lint.Rule.Site] {
+    var findings: [Lint.Rule.Site] = []
     if let reference = node.calledExpression.as(DeclReferenceExprSyntax.self),
         reference.baseName.text == "Package"
     {
         for argument in node.arguments where argument.label?.text == "name" {
             guard let (name, position) = namingManifestLiteralText(argument.expression) else { continue }
             if !namingManifestIsPackageName(name, separators: separators) {
-                findings.append((position, namingManifestGrammarSlugMessage(name)))
+                findings.append(Lint.Rule.Site(at: position, case: "slug", ["name": name]))
             }
         }
         return findings
@@ -191,7 +105,17 @@ private func namingManifestGrammarFindings(
         declaredName = name
         let compounds = namingManifestCompoundWords(in: name, words: words)
         if !compounds.isEmpty {
-            findings.append((position, namingManifestGrammarNameMessage(name, words: compounds)))
+            findings.append(
+                Lint.Rule.Site(
+                    at: position,
+                    case: "concatenated",
+                    [
+                        "name": name,
+                        "noun": "word\(compounds.count == 1 ? "" : "s")",
+                        "words": compounds.map { "'\($0)'" }.joined(separator: ", "),
+                    ]
+                )
+            )
         }
     }
     if namingManifestTargetFactories.contains(member.declName.baseName.text), let name = declaredName {
@@ -204,7 +128,7 @@ private func namingManifestGrammarFindings(
             else { continue }
             let despacedSegment = Swift::String(segment.filter { $0 != " " })
             if segment != name, despacedSegment == despacedName {
-                findings.append((position, namingManifestGrammarPathMessage(name: name, segment: segment)))
+                findings.append(Lint.Rule.Site(at: position, case: "path segment", ["name": name, "segment": segment]))
             }
         }
     }

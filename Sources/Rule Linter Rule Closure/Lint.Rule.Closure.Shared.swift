@@ -16,15 +16,12 @@ internal func closureStrippingWrapperTypes(_ type: TypeSyntax) -> TypeSyntax {
     return current
 }
 
-internal func closureParameterRecords(
-    in source: borrowing Lint.Source.Parsed,
-    severity: Diagnostic.Severity,
-    identifier: Swift::String,
-    message: Swift::String,
+internal func closureParameterSites(
+    in tree: SourceFileSyntax,
     positions: (FunctionParameterListSyntax) -> [AbsolutePosition]
-) -> [Diagnostic.Record] {
+) -> [Lint.Rule.Site] {
     var lists: [FunctionParameterListSyntax] = []
-    Lint.Syntax.walk(in: source.tree) { node in
+    Lint.Syntax.walk(in: tree) { node in
         if let function = node.as(FunctionDeclSyntax.self) {
             lists.append(function.signature.parameterClause.parameters)
         } else if let initializer = node.as(InitializerDeclSyntax.self) {
@@ -32,7 +29,5 @@ internal func closureParameterRecords(
         }
         return .visitChildren
     }
-    return lists.flatMap(positions).map { position in
-        source.record(at: position, severity: severity, identifier: identifier, message: message)
-    }
+    return lists.flatMap(positions).map { Lint.Rule.Site(at: $0) }
 }

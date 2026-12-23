@@ -1,53 +1,16 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `default isolation` = Lint.Rule(
-        id: "default isolation",
-        default: .warning,
-        controls: [
-            .init(
-                id: "default isolation library target",
-                source: "let package = Package(name: \"Fixture\", targets: ["
-                    + ".target(name: \"X\", swiftSettings: [.defaultIsolation(MainActor.self)])])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "default isolation test target",
-                source: "let package = Package(name: \"Fixture\", targets: ["
-                    + ".testTarget(name: \"X Tests\", swiftSettings: [.defaultIsolation(MainActor.self)])])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "default isolation outside manifest",
-                source: "let settings: [SwiftSetting] = [.defaultIsolation(MainActor.self)]",
-                path: "Sources/Fixture/Fixture.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
-        observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
-                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-            }
-            let visitor = ManifestDefaultIsolationVisitor(tree: source.tree)
-            let findings = visitor.settings.filter { visitor.reachesLibrary($0) }.map { setting in
-                return source.record(
-                    at: setting.positionAfterSkippingLeadingTrivia,
-                    severity: severity,
-                    identifier: "default isolation",
-                    message: "[default isolation]: `.defaultIsolation(MainActor.self)` makes every declaration of a "
-                        + "library `@MainActor` and pins every consumer to the main actor. Keep the library "
-                        + "nonisolated and let the caller's isolation flow through `nonisolated(nonsending)`; set it "
-                        + "only on a test target."
-                )
-            }
-            return Lint.Rule.Observation(findings: findings, coverage: .measured)
+    public static let `default isolation` = Lint.Rule(.`default isolation`) { source in
+        guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+            return nil
         }
-    )
+        let visitor = ManifestDefaultIsolationVisitor(tree: source.tree)
+        return visitor.settings.filter { visitor.reachesLibrary($0) }.map { Lint.Rule.Site($0) }
+    }
 }
 
 internal struct ManifestDefaultIsolationVisitor {

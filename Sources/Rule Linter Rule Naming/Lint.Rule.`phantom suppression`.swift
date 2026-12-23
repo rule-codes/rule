@@ -1,56 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `phantom suppression` = Lint.Rule(
-        id: "phantom suppression",
-        default: .warning,
-        controls: [
-            .init(
-                id: "phantom suppression copyable only",
-                source: "extension Tagged where Underlying == Ordinal, Tag: ~Copyable { public var probe: Int { 0 } }",
-                path: "Sources/Naming Core/CopyableOnly.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "phantom suppression maximal bound",
-                source: "extension Tagged where Underlying == Ordinal, Tag: ~Copyable & ~Escapable { public var probe: Int { 0 } }",
-                path: "Sources/Naming Core/MaximalBound.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "phantom suppression qualified maximal bound",
-                source: "extension Tagged: Swift.Escapable where Tag: ~Copyable & ~Swift.Escapable, Underlying: Swift.Escapable & ~Copyable {}",
-                path: "Sources/Naming Core/QualifiedMaximalBound.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "phantom suppression stored value",
-                source: "extension Sequence { public func collect<Element: ~Copyable>(_ value: [Element]) {} }",
-                path: "Sources/Naming Core/StoredValue.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            namingPhantomSuppressionPositions(in: source.tree).map { position in
-                Lint.Scope.record(
-                    at: position,
-                    in: source,
-                    severity: severity,
-                    identifier: "phantom suppression",
-                    message: namingPhantomSuppressionMessage
-                )
-            }
-        }
-    )
+    public static let `phantom suppression` = Lint.Rule(.`phantom suppression`) { source in
+        namingPhantomSuppressionPositions(in: source.tree).map { Lint.Rule.Site(at: $0) }
+    }
 }
-
-private let namingPhantomSuppressionMessage: Swift::String =
-    "[phantom suppression] [API-NAME-010b]: phantom generic parameter (a pure "
-    + "Tagged/Index/Property discriminator, never stored) is under-suppressed — "
-    + "bind it `~Copyable & ~Escapable`, not `~Copyable`-only or bare. A marker "
-    + "requirement on a phantom is vacuous over-constraint (Reynolds parametricity)."
 
 private func namingPhantomSuppressionPositions(in tree: SourceFileSyntax) -> [AbsolutePosition] {
     var positions: [AbsolutePosition] = []

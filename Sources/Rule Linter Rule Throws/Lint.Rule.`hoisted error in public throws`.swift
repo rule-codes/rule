@@ -1,65 +1,15 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `hoisted error in public throws` = Lint.Rule(
-        id: "hoisted error in public throws",
-        default: .warning,
-        controls: [
-            .init(
-                id: "hoisted error in public throws internal spelling",
-                source: "public func read() throws(__ReadError) {}",
-                path: "Sources/Throws Consumer/PublicHoistedError.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "hoisted error in public throws canonical spelling",
-                source: "public func read() throws(Read.Error) {}",
-                path: "Sources/Throws Consumer/PublicCanonicalError.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "hoisted error in public throws internal API",
-                source: "func read() throws(__ReadError) {}",
-                path: "Sources/Throws Consumer/InternalHoistedError.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "hoisted error in public throws do statement",
-                source: "public func read() { do throws(__ReadError) { try load() } catch { } }",
-                path: "Sources/Throws Consumer/DoHoistedError.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "hoisted error in public throws public initializer",
-                source: "public struct R { public init() throws(__ReadError) {} }",
-                path: "Sources/Throws Consumer/InitHoistedError.swift",
-                expectation: .findings(1)
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            Lint.Syntax.collect(ThrowsClauseSyntax.self, in: source.tree)
-                .compactMap(hoistedErrorType)
-                .map { type in
-                    Lint.Scope.record(
-                        at: type,
-                        in: source,
-                        severity: severity,
-                        identifier: "hoisted error in public throws",
-                        message: throwsHoistedErrorMessage
-                    )
-                }
-        }
-    )
+    public static let `hoisted error in public throws` = Lint.Rule(.`hoisted error in public throws`) { source in
+        Lint.Syntax.collect(ThrowsClauseSyntax.self, in: source.tree)
+            .compactMap(hoistedErrorType)
+            .map { Lint.Rule.Site($0) }
+    }
 }
-
-@usableFromInline
-internal let throwsHoistedErrorMessage: Swift::String =
-    "[hoisted error in public throws] [API-ERR-007]: typed-throws positions "
-    + "MUST reference the canonical domain path, never a `__`-prefixed "
-    + "hoisting workaround. Suppress the rule locally where an older "
-    + "toolchain still makes the workaround strictly necessary."
 
 private func hoistedLeafIdentifier(of type: TypeSyntax) -> Swift::String? {
     if let identifier = type.as(IdentifierTypeSyntax.self) { return identifier.name.text }

@@ -12,8 +12,7 @@ extension Lint.SQL.Fragment {
     package static func sites(in source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site] {
         Visitor.sites(in: source.tree).compactMap { site in
             guard let problem = problem(of: site.literal) else { return nil }
-            let (found, fix) = message(problem)
-            return Lint.Rule.Site(site.macro, found: found, fix: fix)
+            return Lint.Rule.Site(site.macro, case: name(of: problem))
         }
     }
 
@@ -24,26 +23,11 @@ extension Lint.SQL.Fragment {
         return nil
     }
 
-    static func message(_ problem: Problem) -> (found: Swift::String, fix: Swift::String) {
+    static func name(of problem: Problem) -> Swift::String {
         switch problem {
-        case .statement:
-            (
-                "This `#sql` is a whole statement.",
-                "build it with `@Table` and `@Selection`, `With` for a common table expression, or move schema into "
-                    + "the `… Schema` target."
-            )
-
-        case .quoted:
-            (
-                "This `#sql` names a table or column by a quoted identifier.",
-                "interpolate the column (`\\(Table.columns.name)`) or the table (`\\(Table.self)`)."
-            )
-
-        case .literal:
-            (
-                "This `#sql` interpolates nothing, so it is text the builders could state.",
-                "use the builders (`true`, a column, an operator) or interpolate the columns it reads."
-            )
+        case .statement: "statement"
+        case .quoted: "quoted"
+        case .literal: "literal"
         }
     }
 

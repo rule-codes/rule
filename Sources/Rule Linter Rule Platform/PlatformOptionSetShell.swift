@@ -1,53 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `optionset shell pattern` = Lint.Rule(
-        id: "optionset shell pattern",
-        default: .warning,
-        controls: [
-            .init(
-                id: "optionset shell pattern value in shell",
-                source: "struct Options: OptionSet { let rawValue: Int; "
-                    + "static let create = Self(rawValue: 1) }",
-                path: "Sources/Platform Core/OptionsShell.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "optionset shell pattern value in extension",
-                source: "struct Options: OptionSet { let rawValue: Int }; "
-                    + "extension Options { static let create = Self(rawValue: 1) }",
-                path: "Sources/Platform Core/OptionsValues.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "optionset shell pattern non-optionset",
-                source: "struct Holder { let rawValue: Int; static let create = Self(rawValue: 1) }",
-                path: "Sources/Platform Core/Holder.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            return PlatformOptionSetShell.matches(
-                in: source.tree,
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-        }
-    )
+    public static let `optionset shell pattern` = Lint.Rule(.`optionset shell pattern`) { source in
+        PlatformOptionSetShell.found(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let platformOptionSetShellMessage: Swift::String =
-    "[optionset shell pattern] [PLAT-ARCH-013]: OptionSet type body "
-    + "contains a `static let X = Self(rawValue: …)` platform-constant "
-    + "declaration. Move platform constants to an extension to preserve "
-    + "the shell + values shape: L1 (or shared) declares the empty "
-    + "shell, L2 / per-platform packages add constants via extension. "
-    + "Authors get cross-platform layering for free; consumers see the "
-    + "shell once, the platform vocabulary at each layer."
 
 internal func platformOptionSetShellConformsToOptionSet(
     _ inheritanceClause: InheritanceClauseSyntax?
@@ -107,13 +67,8 @@ internal func platformOptionSetShellIsSelfRawValueInit(
 internal enum PlatformOptionSetShell {}
 
 extension PlatformOptionSetShell {
-    internal static func matches(
-        in tree: SourceFileSyntax,
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
-    ) -> [Diagnostic.Record] {
-        var matches: [Diagnostic.Record] = []
+    internal static func found(in tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+        var matches: [Lint.Rule.Site] = []
         Lint.Syntax.walk(in: tree) { node in
             guard let node = node.as(StructDeclSyntax.self) else { return .visitChildren }
             guard platformOptionSetShellConformsToOptionSet(node.inheritanceClause) else {
@@ -127,22 +82,7 @@ extension PlatformOptionSetShell {
                 }
                 for binding in variable.bindings {
                     if platformOptionSetShellIsSelfRawValueInit(binding.initializer, typeName: typeName) {
-                        let location = converter.location(
-                            for: variable.bindingSpecifier.positionAfterSkippingLeadingTrivia
-                        )
-                        matches.append(
-                            Diagnostic.Record(
-                                location: Source.Location(
-                                    fileID: source.name.id,
-                                    filePath: source.name.path,
-                                    line: Text.Line.Number(UInt(location.line)),
-                                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                                ),
-                                severity: severity,
-                                identifier: "optionset shell pattern",
-                                message: platformOptionSetShellMessage
-                            )
-                        )
+                        matches.append(Lint.Rule.Site(variable.bindingSpecifier))
                         break
                     }
                 }

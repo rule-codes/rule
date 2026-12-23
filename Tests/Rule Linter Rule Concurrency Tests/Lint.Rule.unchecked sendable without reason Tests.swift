@@ -26,13 +26,13 @@ extension `Lint.Rule Tests` {
 
         @Test func `a type whose stored properties are all let gets the remove-unchecked hint`() {
             let hinted = Self.findings("final class Box: @unchecked Sendable { let x: Int\nvar y: Int { x } }")
-            #expect(hinted.map(\.message) == [concurrencyUncheckedSendableImmutableMessage])
+            #expect(hinted.map(\.message) == [Self.rule.definition?.message(case: "immutable") ?? ""])
             let extended = Self.findings("struct Box { let x: Int }\nextension Box: @unchecked Sendable {}")
-            #expect(extended.map(\.message) == [concurrencyUncheckedSendableImmutableMessage])
+            #expect(extended.map(\.message) == [Self.rule.definition?.message(case: "immutable") ?? ""])
             let mutable = Self.findings("final class Box: @unchecked Sendable { var x = 0 }")
-            #expect(mutable.map(\.message) == [concurrencyUncheckedSendableWithoutReasonMessage])
+            #expect(mutable.map(\.message) == [Self.rule.definition?.message(case: "without reason") ?? ""])
             let open = Self.findings("class Box: @unchecked Sendable { let x = 0 }")
-            #expect(open.map(\.message) == [concurrencyUncheckedSendableWithoutReasonMessage])
+            #expect(open.map(\.message) == [Self.rule.definition?.message(case: "without reason") ?? ""])
         }
 
         @Test func `a checked conformance and a test are not findings`() {

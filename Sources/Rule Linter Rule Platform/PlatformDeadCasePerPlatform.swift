@@ -1,68 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `dead case per platform` = Lint.Rule(
-        id: "dead case per platform",
-        default: .warning,
-        controls: [
-            .init(
-                id: "dead case per platform public platform cases",
-                source: "public enum Encoding { case posix; case windows }",
-                path: "Sources/Platform Core/PlatformEncoding.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "dead case per platform string vocabulary",
-                source: "public enum Platform: String { case macOS = \"macos\"; case linux = \"linux\" }",
-                path: "Sources/Platform Core/Platform.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "dead case per platform integer raw value",
-                source: "public enum Encoding: UInt8 { case posix; case windows }",
-                path: "Sources/Platform Core/PlatformEncoding.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "dead case per platform string conformance not first",
-                source: "public enum Encoding: Sendable, CustomStringConvertible { case posix; case windows }",
-                path: "Sources/Platform Core/PlatformEncoding.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "dead case per platform domain alternatives",
-                source: "public enum URLScheme { case http; case https }",
-                path: "Sources/Platform Core/DomainAlternatives.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "dead case per platform internal boundary",
-                source: "internal enum Encoding { case posix; case windows }",
-                path: "Sources/Platform Core/InternalEncoding.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            return PlatformDeadCasePerPlatform.matches(
-                in: source.tree,
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-        }
-    )
+    public static let `dead case per platform` = Lint.Rule(.`dead case per platform`) { source in
+        PlatformDeadCasePerPlatform.found(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let platformDeadCasePerPlatformMessage: Swift::String =
-    "[dead case per platform] [PATTERN-056]: public enum cases "
-    + "enumerate platforms (POSIX / Windows or UTF8 / UTF16). Consumer "
-    + "`switch` statements get N-1 dead branches per platform. Replace "
-    + "with the ecosystem's existing platform-conditional typealias "
-    + "(`Path.Char`, `String.Char`) for storage; add a local `Encoding` "
-    + "typealias for decoder calls."
 
 internal let platformDeadCasePerPlatformPlatformPairs: [Swift::Set<Swift::String>] = [
     ["posix", "windows"],
@@ -94,13 +39,8 @@ internal func platformDeadCasePerPlatformIsStringVocabulary(_ node: EnumDeclSynt
 internal enum PlatformDeadCasePerPlatform {}
 
 extension PlatformDeadCasePerPlatform {
-    internal static func matches(
-        in tree: SourceFileSyntax,
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
-    ) -> [Diagnostic.Record] {
-        var matches: [Diagnostic.Record] = []
+    internal static func found(in tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+        var matches: [Lint.Rule.Site] = []
         Lint.Syntax.walk(in: tree) { node in
             guard let node = node.as(EnumDeclSyntax.self) else { return .visitChildren }
             guard platformIsPublicAPIEffective(Syntax(node), modifiers: node.modifiers) else {
@@ -124,22 +64,7 @@ extension PlatformDeadCasePerPlatform {
             guard platformDeadCasePerPlatformMatchesPlatformPair(caseNames) else {
                 return .visitChildren
             }
-            let location = converter.location(
-                for: node.enumKeyword.positionAfterSkippingLeadingTrivia
-            )
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "dead case per platform",
-                    message: platformDeadCasePerPlatformMessage
-                )
-            )
+            matches.append(Lint.Rule.Site(node.enumKeyword))
             return .visitChildren
         }
         return matches

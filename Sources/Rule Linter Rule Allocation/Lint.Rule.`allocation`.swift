@@ -1,23 +1,18 @@
 internal import Lint
 internal import Lint_Rule_Scope
-internal import Rule
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
-
-internal let allocationKinds: Swift::Set<Rule::Rule.Kind> = [.atom, .standard, .composition, .extensions]
 
 internal let allocationMacroModules: Swift::Set<Swift::String> = [
     "SwiftSyntaxMacros", "SwiftCompilerPlugin", "SwiftSyntaxMacroExpansion",
 ]
 
-internal func allocationApplies(
-    to source: borrowing Lint.Source.Parsed,
-    in repository: Rule::Rule.Repository.Coordinate?
-) -> Swift::Bool {
-    guard let kind = repository?.kind, allocationKinds.contains(kind),
-        let target = Manifest.target(ofPath: source.file.name.id)
-    else { return false }
-    return !allocationIsMacroTarget(target, source: source)
+internal func allocationSites(
+    in source: borrowing Lint.Source.Parsed,
+    at positions: (SourceFileSyntax) -> [AbsolutePosition]
+) -> [Lint.Rule.Site]? {
+    guard let target = Manifest.target(ofPath: source.file.name.id), !allocationIsMacroTarget(target, source: source) else { return nil }
+    return positions(source.tree).map { Lint.Rule.Site(at: $0) }
 }
 
 private func allocationIsMacroTarget(_ target: Swift::String, source: borrowing Lint.Source.Parsed) -> Swift::Bool {
@@ -33,62 +28,6 @@ private func allocationIsMacroTarget(_ target: Swift::String, source: borrowing 
         if imports.contains(where: { allocationMacroModules.contains($0.module) }) { return true }
     }
     return false
-}
-
-extension Lint.Rule {
-    internal static func allocation(
-        id: Lint.Rule.ID,
-        in repository: Rule::Rule.Repository.Coordinate?,
-        controls: (_ root: Swift::String) -> [Lint.Rule.Control],
-        message: Swift::String,
-        positions: @escaping @Sendable (SourceFileSyntax) -> [AbsolutePosition]
-    ) -> Lint.Rule {
-        let root = "/workspace/\(repository?.name ?? "swift-package")"
-        let scoped: [Lint.Rule.Control]
-        if let kind = repository?.kind, allocationKinds.contains(kind) {
-            scoped =
-                controls(root) + [
-                    .init(
-                        id: .init(stringLiteral: "\(id.underlying) test target"),
-                        source: "func f(_ xs: [Int]) -> Int { xs.map { $0 }.count }",
-                        path: "\(root)/Tests/Kernel Tests/Fixture.swift",
-                        expectation: .clean,
-                        applicability: .inapplicable
-                    ),
-                    .init(
-                        id: .init(stringLiteral: "\(id.underlying) macro target"),
-                        source: "#if Syntax\nimport SwiftSyntaxMacros\n#endif\nfunc f(_ xs: [Int]) -> Int { xs.map { $0 }.count }",
-                        path: "\(root)/Sources/Kernel Macro Plugin/Derive.swift",
-                        expectation: .clean,
-                        applicability: .inapplicable
-                    ),
-                ]
-        } else {
-            scoped = [
-                .init(
-                    id: .init(stringLiteral: "\(id.underlying) outside the library layers"),
-                    source: "func f(_ xs: [Int]) -> Int { xs.map { $0 }.count }",
-                    path: "\(root)/Sources/Kernel/Kernel.swift",
-                    expectation: .clean,
-                    applicability: .inapplicable
-                )
-            ]
-        }
-        return Lint.Rule(
-            id: id,
-            default: .note,
-            controls: scoped,
-            observe: { source, severity in
-                guard allocationApplies(to: source, in: repository) else {
-                    return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-                }
-                let findings = positions(source.tree).map { position in
-                    source.record(at: position, severity: severity, identifier: id.underlying, message: message)
-                }
-                return Lint.Rule.Observation(findings: findings, coverage: .measured)
-            }
-        )
-    }
 }
 
 internal func allocationCall(

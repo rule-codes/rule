@@ -1,60 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `throwing wrapper init` = Lint.Rule(
-        id: "throwing wrapper init",
-        default: .warning,
-        controls: [
-            .init(
-                id: "throwing wrapper init base forward",
-                source: "struct Wrapper { init(_ raw: Int) throws { self.base = try Base(raw) } }",
-                path: "Sources/Structure Core/Wrapper.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "throwing wrapper init validates invariant",
-                source: "struct Wrapper { init(_ raw: Int) throws { "
-                    + "self.base = try Base(raw); try validate(base) } }",
-                path: "Sources/Structure Core/Wrapper.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "throwing wrapper init delegating to its own type",
-                source: "struct Domain { init(_ text: String) throws { try self.init(labels: text.split()) } "
-                    + "init(bytes: [UInt8]) throws { self = try Self(String(bytes)) } }",
-                path: "Sources/Structure Core/Domain.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "throwing wrapper init lax primitive",
-                source: "extension Int { init(_ value: Wrapper) throws { "
-                    + "self = try UInt(value) } }",
-                path: "Sources/Structure Core/Int.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let visitor = StructureThrowingWrapperInitVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            return visitor.matches(in: source.tree)
-        }
-    )
+    public static let `throwing wrapper init` = Lint.Rule(.`throwing wrapper init`) { source in
+        StructureThrowingWrapperInitVisitor().matches(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let structureThrowingWrapperInitMessage: Swift::String =
-    "[throwing wrapper init] [PATTERN-020]: throwing init body "
-    + "is a single `try base.init(...)` forward with no additional validation. "
-    + "If the wrapper specializes to a stricter invariant than its base, the "
-    + "wrapper's invariant is silently violable. Add the wrapper's validation "
-    + "after the base-init call, or rewrite the init to validate the wrapper "
-    + "invariant directly. An init that delegates to another init of its own type "
-    + "(`try self.init(…)`, `try Self(…)`) does not fire: that init's validation runs."
 
 @usableFromInline
 internal let structureThrowingWrapperInitLaxTypeAllowlist: Swift::Set<Swift::String> = [
@@ -65,19 +18,15 @@ internal let structureThrowingWrapperInitLaxTypeAllowlist: Swift::Set<Swift::Str
     "String", "Substring", "Character",
 ]
 
-internal struct StructureThrowingWrapperInitVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-}
+internal struct StructureThrowingWrapperInitVisitor {}
 
 extension StructureThrowingWrapperInitVisitor {
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+    func matches(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         Lint.Syntax.collect(InitializerDeclSyntax.self, in: tree).compactMap(match)
     }
 
-    private func match(_ node: InitializerDeclSyntax) -> Diagnostic.Record? {
+    private func match(_ node: InitializerDeclSyntax) -> Lint.Rule.Site? {
         guard node.signature.effectSpecifiers?.throwsClause != nil else {
             return nil
         }
@@ -89,20 +38,7 @@ extension StructureThrowingWrapperInitVisitor {
         if isInsideExtensionOnLaxType(Syntax(node)) {
             return nil
         }
-        let location = converter.location(
-            for: node.initKeyword.positionAfterSkippingLeadingTrivia
-        )
-        return Diagnostic.Record(
-            location: Source.Location(
-                fileID: source.name.id,
-                filePath: source.name.path,
-                line: Text.Line.Number(UInt(location.line)),
-                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-            ),
-            severity: severity,
-            identifier: "throwing wrapper init",
-            message: structureThrowingWrapperInitMessage
-        )
+        return Lint.Rule.Site(node.initKeyword)
     }
 
     private func isInsideExtensionOnLaxType(_ node: Syntax) -> Swift::Bool {

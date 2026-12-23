@@ -2,28 +2,18 @@ internal import Lint
 internal import Lint_Rule_Scope
 internal import SwiftSyntax
 
-internal func idiomExistentialParameterRecords(
-    _ source: borrowing Lint.Source.Parsed,
-    _ severity: Diagnostic.Severity
-) -> [Diagnostic.Record] {
-    var matches: [Diagnostic.Record] = []
+internal func idiomExistentialParameterSites(_ source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site] {
+    var sites: [Lint.Rule.Site] = []
     for node in Lint.Syntax.collect(FunctionParameterSyntax.self, in: source.tree) {
         guard !Idiom.Witness.matches(node, index: source.index), !idiomExistentialParameterIsIsolated(node.type) else {
             continue
         }
         let topLevel = idiomExistentialParameterUnwrapped(node.type).is(SomeOrAnyTypeSyntax.self)
         for position in idiomExistentialParameterPositions(in: node.type) {
-            matches.append(
-                source.record(
-                    at: position,
-                    severity: severity,
-                    identifier: "existential parameter",
-                    message: topLevel ? idiomExistentialParameterMessage : idiomExistentialParameterNestedMessage
-                )
-            )
+            sites.append(topLevel ? Lint.Rule.Site(at: position) : Lint.Rule.Site(at: position, case: "nested"))
         }
     }
-    return matches
+    return sites
 }
 
 internal func idiomExistentialParameterPositions(in type: TypeSyntax) -> [AbsolutePosition] {

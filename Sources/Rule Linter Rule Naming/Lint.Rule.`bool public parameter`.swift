@@ -1,72 +1,15 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `bool public parameter` = Lint.Rule(
-        id: "bool public parameter",
-        default: .warning,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "bool public parameter public bool",
-                source: "public func open(create: Bool) {}",
-                path: "Sources/Naming Core/PublicBool.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "bool public parameter internal bool",
-                source: "func open(create: Bool) {}",
-                path: "Sources/Naming Core/InternalBool.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "bool public parameter enum alternative",
-                source: "public enum Mode { case create }; public func open(mode: Mode) {}",
-                path: "Sources/Naming Core/EnumAlternative.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "bool public parameter memberwise record",
-                source: "public struct Flags { public let compressed: Bool; "
-                    + "public init(compressed: Bool) { self.compressed = compressed } }",
-                path: "Sources/Naming Consumer/MemberwiseRecord.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "bool public parameter boolean literal witness",
-                source: "public struct Flag {}; extension Flag: ExpressibleByBooleanLiteral { "
-                    + "public init(booleanLiteral value: Bool) {} }",
-                path: "Sources/Naming Consumer/BooleanLiteral.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            Lint.Syntax.collect(DeclSyntax.self, in: source.tree)
-                .flatMap(namingBoolParameterFlagged)
-                .map { parameter in
-                    Lint.Scope.record(
-                        at: parameter.firstName,
-                        in: source,
-                        severity: severity,
-                        identifier: "bool public parameter",
-                        message: namingBoolParameterMessage
-                    )
-                }
-        }
-    )
+    public static let `bool public parameter` = Lint.Rule(.`bool public parameter`, suppression: .next) { source in
+        Lint.Syntax.collect(DeclSyntax.self, in: source.tree)
+            .flatMap(namingBoolParameterFlagged)
+            .map { Lint.Rule.Site($0.firstName) }
+    }
 }
-
-private let namingBoolParameterMessage: Swift::String =
-    "[bool public parameter] [API-IMPL-003]: public function/initializer "
-    + "signature has a `Bool` parameter. Use an enum (or named-options "
-    + "struct) so additional states can be added without an API break "
-    + "and so call sites read as intent (`mode: .strict`) rather than "
-    + "magic flags (`strict: true`). `package`-scope and non-public "
-    + "declarations are exempt; closure-typed parameters with internal "
-    + "Bool arguments are exempt. Initializer parameters stored "
-    + "directly as the same-named property are exempt: they mirror a "
-    + "record's Bool field, whose type is the API decision."
 
 private func namingBoolParameterIsBoolType(_ type: TypeSyntax) -> Bool {
     var current = type

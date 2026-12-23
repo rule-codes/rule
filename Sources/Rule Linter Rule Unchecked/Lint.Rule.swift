@@ -1,94 +1,23 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `unchecked call site` = Lint.Rule(
-        id: "unchecked call site",
-        default: .error,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "unchecked call site consumer bypass",
-                source: "let value = Cardinal(__unchecked: raw)",
-                path: "Sources/Unchecked Consumer/ConsumerBypass.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unchecked call site declaration parameter",
-                source: "struct Cardinal { init(__unchecked _: Int) {} }",
-                path: "Sources/Unchecked Consumer/DeclarationParameter.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unchecked call site own constant",
-                source: "extension Cardinal { static let zero = Self(__unchecked: (), 0); static let one = Cardinal(__unchecked: (), 1) }",
-                path: "Sources/Unchecked Consumer/Constants.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unchecked call site foreign constant",
-                source: "extension Ordinal { static let zero = Cardinal(__unchecked: (), 0) }",
-                path: "Sources/Unchecked Consumer/ForeignConstant.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unchecked call site own construction",
-                source: "extension IETF.RFC.Domain { public static let root = IETF.RFC.Domain(__unchecked: (), labels: []); "
-                    + "public init(_ text: String) throws { let labels = try Self.labels(text); "
-                    + "self = Domain(__unchecked: (), labels: labels) } }\n"
-                    + "struct Charset { static func parse(_ text: String) -> Charset { Charset(__unchecked: (), rawValue: text) } }",
-                path: "Sources/Unchecked Consumer/Domain.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unchecked call site method label",
-                source: "func f() { buffer.take(__unchecked: index) }",
-                path: "Sources/Unchecked Consumer/MethodLabel.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unchecked call site extension initializer bottom out",
-                source: "extension Cardinal { init(validated value: Int) { "
-                    + "self.init(__unchecked: value) } }",
-                path: "Sources/Unchecked Consumer/ExtensionInitializer.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            return Lint.Syntax.collect(LabeledExprSyntax.self, in: source.tree).compactMap { node -> Diagnostic.Record? in
-                guard let label = node.label, label.text == "__unchecked",
-                    let call = node.parent?.parent?.as(FunctionCallExprSyntax.self),
-                    !uncheckedIsExtensionInitBottomOut(call: call, at: Syntax(node)),
-                    uncheckedIsConstruction(call.calledExpression),
-                    !uncheckedIsOwnConstant(call: call, at: Syntax(node)),
-                    !uncheckedIsOwnConstruction(call: call, at: Syntax(node))
-                else { return nil }
-                return source.record(
-                    at: label,
-                    severity: severity,
-                    identifier: "unchecked call site",
-                    message: uncheckedCallSiteMessage
-                )
-            }
+    public static let `unchecked call site` = Lint.Rule(.`unchecked call site`, default: .error, suppression: .next) { source in
+        if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
+        return Lint.Syntax.collect(LabeledExprSyntax.self, in: source.tree).compactMap { node -> Lint.Rule.Site? in
+            guard let label = node.label, label.text == "__unchecked",
+                let call = node.parent?.parent?.as(FunctionCallExprSyntax.self),
+                !uncheckedIsExtensionInitBottomOut(call: call, at: Syntax(node)),
+                uncheckedIsConstruction(call.calledExpression),
+                !uncheckedIsOwnConstant(call: call, at: Syntax(node)),
+                !uncheckedIsOwnConstruction(call: call, at: Syntax(node))
+            else { return nil }
+            return Lint.Rule.Site(label)
         }
-    )
+    }
 }
-
-@usableFromInline
-internal let uncheckedCallSiteMessage: Swift::String =
-    "[unchecked call site] [CONV-016]: `__unchecked:` at a call site is a Tier-5 "
-    + "last-resort bypass of the typed system. Prefer `.retag()` (Tier 1) or `.map()` "
-    + "(Tier 2) before resorting to `__unchecked:`. The [CONV-001] extension-init "
-    + "bottom-out does NOT fire: a call sitting directly in an `extension` "
-    + "initializer's body that constructs that extension's own type. "
-    + "Nor does a call that builds its own enclosing type's value anywhere in that "
-    + "type's declaration or extensions: the type validates its parts itself. "
-    + "The code changes: a bottom-out spelled some other way — a private same-package factory function "
-    + "outside the type, or an init constructing a sibling type — moves into the declaration or an extension of "
-    + "the type it constructs, where the construction is that type's own; anywhere else, use `.retag()` or "
-    + "`.map()`."
 
 internal func uncheckedIsExtensionInitBottomOut(
     call: FunctionCallExprSyntax,

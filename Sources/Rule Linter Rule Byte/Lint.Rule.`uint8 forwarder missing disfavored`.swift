@@ -1,72 +1,32 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `uint8 forwarder missing disfavored` = Lint.Rule(
-        id: "uint8 forwarder missing disfavored",
-        default: .error,
-        controls: [
-            .init(
-                id: "uint8 forwarder missing disfavored Byte domain",
-                source: "extension Array where Element == Byte { public func append(_ value: UInt8) {} }",
-                path: "Sources/Byte Core/UInt8Forwarder.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "uint8 forwarder missing disfavored annotation",
-                source: "extension Array where Element == Byte { @_disfavoredOverload public func append(_ value: UInt8) {} }",
-                path: "Sources/Byte Core/DisfavoredUInt8Forwarder.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "uint8 forwarder missing disfavored outside Byte",
-                source: "extension Array { public func appendRaw(_ value: UInt8) {} }",
-                path: "Sources/Byte Core/UnconstrainedUInt8Forwarder.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            var positions: [AbsolutePosition] = []
-            Lint.Syntax.walk(in: source.tree) { node in
-                if let function = node.as(FunctionDeclSyntax.self) {
-                    if byteEnclosingExtension(node).map(byteExtensionIsByteDomain) == true,
-                        !byteFunctionHasDisfavoredOverload(function.attributes),
-                        byteFunctionMentionsUInt8(function)
-                    {
-                        positions.append(function.funcKeyword.positionAfterSkippingLeadingTrivia)
-                    }
-                } else if let initializer = node.as(InitializerDeclSyntax.self) {
-                    if byteEnclosingExtension(node).map(byteExtensionIsByteDomain) == true,
-                        !byteFunctionHasDisfavoredOverload(initializer.attributes),
-                        byteInitializerMentionsUInt8(initializer)
-                    {
-                        positions.append(initializer.initKeyword.positionAfterSkippingLeadingTrivia)
-                    }
+    public static let `uint8 forwarder missing disfavored` = Lint.Rule(.`uint8 forwarder missing disfavored`, default: .error) { source in
+        var positions: [AbsolutePosition] = []
+        Lint.Syntax.walk(in: source.tree) { node in
+            if let function = node.as(FunctionDeclSyntax.self) {
+                if byteEnclosingExtension(node).map(byteExtensionIsByteDomain) == true,
+                    !byteFunctionHasDisfavoredOverload(function.attributes),
+                    byteFunctionMentionsUInt8(function)
+                {
+                    positions.append(function.funcKeyword.positionAfterSkippingLeadingTrivia)
                 }
-                return .visitChildren
+            } else if let initializer = node.as(InitializerDeclSyntax.self) {
+                if byteEnclosingExtension(node).map(byteExtensionIsByteDomain) == true,
+                    !byteFunctionHasDisfavoredOverload(initializer.attributes),
+                    byteInitializerMentionsUInt8(initializer)
+                {
+                    positions.append(initializer.initKeyword.positionAfterSkippingLeadingTrivia)
+                }
             }
-            return positions.map { position in
-                source.record(
-                    at: position,
-                    severity: severity,
-                    identifier: "uint8 forwarder missing disfavored",
-                    message: byteUInt8ForwarderMissingDisfavoredMessage
-                )
-            }
+            return .visitChildren
         }
-    )
+        return positions.map { Lint.Rule.Site(at: $0) }
+    }
 }
-
-@usableFromInline
-internal let byteUInt8ForwarderMissingDisfavoredMessage: Swift::String =
-    "[uint8 forwarder missing disfavored] [API-BYTE-006]: function in a "
-    + "byte-domain extension takes a `UInt8` parameter or returns "
-    + "`[UInt8]` without `@_disfavoredOverload`. The primary path is "
-    + "`Byte`-typed; the `UInt8` forwarder MUST carry "
-    + "`@_disfavoredOverload` so the stdlib-interop bridge does not "
-    + "compete with the Byte primary at overload resolution. Either add "
-    + "`@_disfavoredOverload` or remove the UInt8-typed companion."
 
 private let byteCollectionTypeNames: Swift::Set<Swift::String> = [
     "Array",

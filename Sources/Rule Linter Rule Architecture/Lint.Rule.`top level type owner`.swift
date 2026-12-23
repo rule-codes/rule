@@ -1,6 +1,7 @@
 public import Lint
 internal import Package
 public import Rule
+internal import Rule_Definitions
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
@@ -8,150 +9,23 @@ extension Lint.Rule {
     public static let `top level type owner` = Lint.Rule.`top level type owner`(in: nil)
 
     public static func `top level type owner`(in repository: Rule::Rule.Repository.Coordinate?) -> Lint.Rule {
-        Lint.Rule(
-            id: "top level type owner",
-            default: .warning,
-            controls: architectureTopLevelTypeOwnerControls(in: repository),
-            observe: { source, severity in
-                guard let repository, (repository.kind ?? .control) != .control,
-                    let target = Manifest.target(ofPath: source.file.name.id),
-                    !target.hasSuffix("Test Support"),
-                    !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
-                else {
-                    return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-                }
-                let package = repository.name
-                let findings = architectureTopLevelTypeOwnerNames(in: source.tree.statements, package: package).map { declared in
-                    source.record(
-                        at: declared.token,
-                        severity: severity,
-                        identifier: "top level type owner",
-                        message: "[top level type owner] [ARCH-ONE-TYPE]: a public top-level type `X` is declared only "
-                            + "in `swift-x`, and an authority's namespace only in the package named for the authority. "
-                            + "`\(package)` declares the top-level type `\(declared.name)`, "
-                            + "which it is not named for, so a top-level `\(declared.name)` belongs to its own repository and is "
-                            + "declared nowhere else; nest it under the package's type, or move it out. `_`-prefixed "
-                            + "declarations, a typealias of the package's own type, nested `Protocol`s and the type's "
-                            + "gerund or `-able` protocol are allowed beside it."
-                    )
-                }
-                return Lint.Rule.Observation(findings: findings, coverage: .measured)
+        let name = repository?.name ?? "swift-package"
+        let words = architectureClaimWords(of: Package.Name(_unchecked: name))
+        let owner = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
+        let spaced = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+        let layered = repository.map { ($0.kind ?? .control) != .control } ?? false
+        return Lint.Rule(.`top level type owner`(package: name, owner: owner, target: spaced, layered: layered)) { source in
+            guard let repository, (repository.kind ?? .control) != .control,
+                let target = Manifest.target(ofPath: source.file.name.id),
+                !target.hasSuffix("Test Support"),
+                !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
+            else { return nil }
+            let package = repository.name
+            return architectureTopLevelTypeOwnerNames(in: source.tree.statements, package: package).map { declared in
+                Lint.Rule.Site(declared.token, case: "not named for the package", ["package": package, "name": declared.name])
             }
-        )
+        }
     }
-}
-
-private func architectureTopLevelTypeOwnerControls(
-    in repository: Rule::Rule.Repository.Coordinate?
-) -> [Lint.Rule.Control] {
-    let name = repository?.name ?? "swift-package"
-    let root = "/workspace/\(name)"
-    let words = architectureClaimWords(of: Package.Name(_unchecked: name))
-    let owner = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
-    let target = words.map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
-    guard let repository, (repository.kind ?? .control) != .control else {
-        return [
-            .init(
-                id: "top level type owner outside the layers",
-                source: "public enum \(owner) {}\npublic enum Zebra {}",
-                path: "\(root)/Sources/\(target)/\(owner).swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            )
-        ]
-    }
-    return [
-        .init(
-            id: "top level type owner second type",
-            source: "public struct \(owner) {}\npublic struct Zebra {}",
-            path: "\(root)/Sources/\(target)/\(owner).swift",
-            expectation: .findings(1)
-        ),
-        .init(
-            id: "top level type owner own type",
-            source: "public enum \(owner) {}",
-            path: "\(root)/Sources/\(target)/\(owner).swift",
-            expectation: .clean
-        ),
-        .init(
-            id: "top level type owner unrelated gerund protocol",
-            source: "public protocol Zebraable {}",
-            path: "\(root)/Sources/\(target)/Zebraable.swift",
-            expectation: .findings(1)
-        ),
-        .init(
-            id: "top level type owner conditional declaration",
-            source: "#if Algebra\npublic struct Zebra {}\n#endif",
-            path: "\(root)/Sources/\(target)/Zebra.swift",
-            expectation: .findings(1)
-        ),
-        .init(
-            id: "top level type owner typealias at another path",
-            source: "public typealias Zebra = Swift::Int",
-            path: "\(root)/Sources/\(target)/Zebra.swift",
-            expectation: .findings(1)
-        ),
-        .init(
-            id: "top level type owner typealias of its own type",
-            source: "public enum \(owner) {}\npublic typealias Zebra = \(owner)",
-            path: "\(root)/Sources/\(target)/\(owner).swift",
-            expectation: .clean
-        ),
-        .init(
-            id: "top level type owner typealias of its own able protocol",
-            source: "public enum \(owner) { public protocol `Protocol` {} }\n"
-                + "public typealias \(owner)able = \(owner).`Protocol`",
-            path: "\(root)/Sources/\(target)/\(owner).swift",
-            expectation: .clean
-        ),
-        .init(
-            id: "top level type owner typealias of its own protocol by another name",
-            source: "public enum \(owner) { public protocol `Protocol` {} }\n"
-                + "public typealias Zebraable = \(owner).`Protocol`",
-            path: "\(root)/Sources/\(target)/\(owner).swift",
-            expectation: .findings(1)
-        ),
-        .init(
-            id: "top level type owner internal type",
-            source: "struct Zebra {}",
-            path: "\(root)/Sources/\(target)/Zebra.swift",
-            expectation: .clean
-        ),
-        .init(
-            id: "top level type owner test support target",
-            source: "public struct Zebra {}",
-            path: "\(root)/Sources/\(target) Test Support/Zebra.swift",
-            expectation: .clean,
-            applicability: .inapplicable
-        ),
-        .init(
-            id: "top level type owner macro target",
-            source: "public struct Zebra {}",
-            path: "\(root)/Sources/\(target) Macro Core/Zebra.swift",
-            expectation: .clean,
-            applicability: .inapplicable
-        ),
-        .init(
-            id: "top level type owner macro near miss",
-            source: "public struct Zebra {}",
-            path: "\(root)/Sources/\(target) Macroscopic/Zebra.swift",
-            expectation: .findings(1)
-        ),
-        .init(
-            id: "top level type owner tests",
-            source: "public struct Zebra {}",
-            path: "\(root)/Tests/\(target) Tests/Zebra.swift",
-            expectation: .clean,
-            applicability: .inapplicable
-        ),
-        .init(
-            id: "top level type owner bare filename",
-            source: "public struct Zebra {}",
-            path: "Zebra.swift",
-            expectation: .clean,
-            applicability: .inapplicable
-        ),
-    ]
 }
 
 private func architectureTopLevelTypeOwnerAllows(

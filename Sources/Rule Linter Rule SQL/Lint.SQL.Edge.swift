@@ -41,21 +41,14 @@ extension Lint.SQL.Edge {
             let declaration = Lint.Scope.Declaration.identity(of: call)
             return Lint.Rule.Site(
                 call,
-                found: "`\(spelling(of: call))` runs inside `\(declaration)`, which does not open the connection.",
-                fix: "make `\(declaration)` return the statement, and run it where the connection is opened "
-                    + "(`database.read { db in try statement.fetch.all(db) }`), in the `answer(_:_:in:)` of a SQL.Reading "
-                    + "or SQL.Writing, in a FetchKeyRequest's `fetch(_:)` or in a Transaction's `run(_:)`."
+                case: "outside the connection",
+                ["call": spelling(of: call), "declaration": declaration]
             )
         }
         guard !Lint.Scope.Target.named(source.path, suffix: " SQL") else { return calls }
         return calls
             + visitor.built.map { call in
-                Lint.Rule.Site(
-                    call,
-                    found: "`\(spelling(of: call))` runs a statement built here.",
-                    fix: "name the statement as a static or function in the `… SQL` target, which cannot run it, "
-                        + "and run that here."
-                )
+                Lint.Rule.Site(call, case: "built here", ["call": spelling(of: call)])
             }
     }
 

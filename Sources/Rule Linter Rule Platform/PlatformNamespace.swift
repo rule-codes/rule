@@ -5,36 +5,15 @@ internal import SwiftSyntax
 internal enum PlatformNamespace {}
 
 extension PlatformNamespace {
-    internal static func matches(
-        in tree: SourceFileSyntax,
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
-    ) -> [Diagnostic.Record] {
-        var matches: [Diagnostic.Record] = []
+    internal static func sites(in tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+        var sites: [Lint.Rule.Site] = []
         Lint.Syntax.walk(in: tree) { node in
             if let found = root(node) {
-                let location = converter.location(for: found.node.positionAfterSkippingLeadingTrivia)
-                matches.append(
-                    Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.name.id,
-                            filePath: source.name.path,
-                            line: Text.Line.Number(UInt(location.line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                        ),
-                        severity: severity,
-                        identifier: "platform namespace",
-                        message: "[platform namespace]: only platform code names a platform namespace. "
-                            + "`\(found.name).Kernel` is named in a repository that is neither a platform package "
-                            + "nor the holder of the role kernel; write `Kernel`, also inside `#if os(...)`. "
-                            + "Where `Kernel` lacks the call, add it to the kernel package."
-                    )
-                )
+                sites.append(Lint.Rule.Site(found.node, case: "outside platform code", ["name": found.name]))
             }
             return .visitChildren
         }
-        return matches
+        return sites
     }
 
     private static func root(_ node: Syntax) -> (name: Swift::String, node: Syntax)? {

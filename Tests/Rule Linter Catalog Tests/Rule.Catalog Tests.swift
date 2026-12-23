@@ -2,6 +2,7 @@ import Lint
 import Linter_Rule_Rules
 import Rule
 import Rule_Linter_Rule_Architecture
+import Rule_Linter_Rule_Manifest
 import Rule_Linter_Rule_Naming
 import Rule_Linter_Rule_SQL
 import Testing
@@ -34,9 +35,7 @@ extension Rule.Catalog.Test {
         return Lint.Rule.Bundle.rule.located(in: coordinate, standing: standing)
     }
 
-    static let unstated: Swift::Set<Swift::String> = [
-        "unnamed product trait"
-    ]
+    static let unstated: Swift::Set<Swift::String> = []
 
     static let unexampled: Swift::Set<Swift::String> = [
         "malformed suppression directive", "redundant refinement", "unchecked sendable categorization",
@@ -151,6 +150,7 @@ extension Rule.Catalog.Test.Unit {
                 "variable named impl (warning) [API-NAME-012]",
                 "  in: manifest, source, test",
                 "  rule: do not bind a local as `impl` or `_impl` — it hides the type's identity.",
+                "  seen: every variable bound as `impl` or `_impl`; parameters and longer names are passed over",
                 "  passes, as Sources/Naming Core/ImplementationBinding.swift:",
                 "      let implementation = make()",
                 "",
@@ -225,13 +225,10 @@ extension Rule.Catalog.Test.`Edge Case` {
     }
 
     @Test
-    func `a rule with no control that gives a finding says so and is listed by its example's kind`() {
+    func `a rule whose examples give no finding is listed with the statement of its definition`() {
         let entry = Rule.Catalog.Test.entry("unnamed product trait")
-        #expect(entry?.statement == nil)
+        #expect(entry?.statement == Lint.Rule.`unnamed product trait`.definition?.statement)
         #expect(entry?.kinds == [.manifest])
-        let lines = Rule.Catalog(Rule.Catalog.Test.bundle(for: "rule-codes/byte")).lines()
-        let head = lines.firstIndex { $0.hasPrefix("unnamed product trait (") }
-        #expect(head.map { lines[$0 + 2].hasPrefix("  rule: not stated") } == true)
     }
 
     @Test(arguments: [

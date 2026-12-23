@@ -1,40 +1,18 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `stored task` = Lint.Rule(
-        id: "stored task",
-        default: .warning,
-        controls: [
-            .init(
-                id: "stored task never cancelled",
-                source: "final class Sync {\n    var poll: Task<Void, Never>?\n    let watch = Task { await watch() }\n}",
-                path: "Sources/Census/Sync.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "stored task cancelled in deinit",
-                source: "final class Sync {\n    var poll: Task<Void, Never>?\n    deinit { poll?.cancel() }\n}\n"
-                    + "struct Value { let task: Task<Void, Never> }",
-                path: "Sources/Census/Sync.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            StoredTaskVisitor.found(in: source.tree).map { found in
-                Lint.Scope.record(
-                    at: found.node,
-                    in: source,
-                    severity: severity,
-                    identifier: "stored task",
-                    message: "[stored task] [IS6]: a class or actor that stores a `Task` cancels it in its "
-                        + "`deinit`, so the work does not outlive its owner. `\(found.owner)` stores `\(found.name)` "
-                        + "and no `deinit` cancels it; add `deinit { \(found.name)?.cancel() }`."
-                )
-            }
+    public static let `stored task` = Lint.Rule(.`stored task`) { source in
+        StoredTaskVisitor.found(in: source.tree).map { found in
+            Lint.Rule.Site(
+                found.node,
+                here: "`\(found.owner)` stores `\(found.name)` and no `deinit` cancels it; add "
+                    + "`deinit { \(found.name)?.cancel() }`."
+            )
         }
-    )
+    }
 }
 
 private enum StoredTaskVisitor {

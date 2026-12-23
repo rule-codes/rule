@@ -6,7 +6,7 @@ internal enum ProductClientContractVisitor {
 }
 
 extension ProductClientContractVisitor {
-    static func findings(in tree: some SyntaxProtocol) -> [(position: AbsolutePosition, message: Swift::String)] {
+    static func findings(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         let structs = Lint.Syntax.collect(
             StructDeclSyntax.self,
             in: tree,
@@ -30,38 +30,28 @@ extension ProductClientContractVisitor {
     private static func check(
         _ function: FunctionDeclSyntax,
         contract: Swift::String
-    ) -> [(position: AbsolutePosition, message: Swift::String)] {
-        var findings: [(position: AbsolutePosition, message: Swift::String)] = []
+    ) -> [Lint.Rule.Site] {
+        var findings: [Lint.Rule.Site] = []
         let name = function.name.text
         for parameter in function.signature.parameterClause.parameters {
             let label = (parameter.secondName ?? parameter.firstName).text
             let type = parameter.type.trimmedDescription
             if productPrincipalNames.contains(label.lowercased()) || productNamesPrincipal(type) {
-                findings.append(
-                    (
-                        parameter.positionAfterSkippingLeadingTrivia,
-                        "`\(contract).\(name)` takes the principal `\(label): \(type)`; the answerer knows who asks, "
-                            + "from the session on the server and from the device's owner locally."
-                    )
-                )
+                let values = ["contract": contract, "name": name, "label": label, "type": type]
+                findings.append(Lint.Rule.Site(parameter, case: "principal parameter", values))
             } else if let reason = productCoderless(parameter.type) {
-                findings.append(
-                    (parameter.positionAfterSkippingLeadingTrivia, "`\(contract).\(name)` takes \(reason) (`\(label)`).")
-                )
+                let values = ["contract": contract, "name": name, "reason": reason, "label": label]
+                findings.append(Lint.Rule.Site(parameter, case: "coderless parameter", values))
             }
         }
         if let output = function.signature.returnClause?.type, let reason = productCoderless(output) {
-            findings.append((output.positionAfterSkippingLeadingTrivia, "`\(contract).\(name)` gives \(reason)."))
+            let values = ["contract": contract, "name": name, "reason": reason]
+            findings.append(Lint.Rule.Site(output, case: "coderless result", values))
         }
         if let effects = function.signature.effectSpecifiers, let throwsClause = effects.throwsClause {
             let thrown = throwsClause.type?.trimmedDescription
             if thrown == nil || thrown == "any Error" || thrown == "Error" || thrown == "Swift.Error" {
-                findings.append(
-                    (
-                        throwsClause.positionAfterSkippingLeadingTrivia,
-                        "`\(contract).\(name)` throws `any Error`; throw the contract's own typed failure."
-                    )
-                )
+                findings.append(Lint.Rule.Site(throwsClause, case: "untyped throws", ["contract": contract, "name": name]))
             }
         }
         return findings

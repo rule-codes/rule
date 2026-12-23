@@ -1,5 +1,6 @@
 internal import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Seam {
@@ -37,8 +38,15 @@ extension Lint.Seam.Host {
         guard holds(source.path) else {
             return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
         }
+        let definition = Guidance.Rule<Lint.Place>.`host boundary`
         let records = Visitor(in: source.tree).found.map { found in
-            Lint.Scope.record(at: found.node, in: source, severity: severity, identifier: identifier, message: found.message)
+            Lint.Scope.record(
+                at: found.node,
+                in: source,
+                severity: severity,
+                identifier: identifier,
+                message: definition.message(case: found.name, found.values)
+            )
         }
         return Lint.Rule.Observation(findings: records, coverage: .measured)
     }

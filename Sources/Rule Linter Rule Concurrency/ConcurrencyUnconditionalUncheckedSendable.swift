@@ -1,56 +1,14 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `unconditional unchecked sendable` = Lint.Rule(
-        id: "unconditional unchecked sendable",
-        default: .warning,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "unconditional unchecked sendable generic",
-                source: "struct Box<T>: @unchecked Sendable { var value: T }",
-                path: "Sources/Concurrency Consumer/Box.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unconditional unchecked sendable conditional extension",
-                source: "struct Box<T> { var value: T }\nextension Box: @unchecked Sendable where T: Sendable {}",
-                path: "Sources/Concurrency Consumer/Box.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unconditional unchecked sendable noncopyable owner",
-                source: "struct Unique<T: ~Copyable>: ~Copyable { var value: T }\n"
-                    + "extension Unique: @unchecked Sendable where T: ~Copyable & Sendable {}",
-                path: "Sources/Concurrency Consumer/Unique.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unconditional unchecked sendable eraser",
-                source: "protocol View { func render() }\nstruct AnyView: @unchecked Sendable { let base: any View }",
-                path: "Sources/Concurrency Consumer/AnyView.swift",
-                expectation: .findings(1)
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let unchecked = ConcurrencyUnconditionalUncheckedSendable(in: source.tree, index: source.index)
-            return unchecked.findings.map { finding in
-                concurrencyRecord(
-                    finding.position,
-                    in: source,
-                    severity: severity,
-                    identifier: "unconditional unchecked sendable",
-                    message: "[unconditional unchecked sendable]: this `@unchecked Sendable` lets \(finding.holes) cross "
-                        + "threads whether or not it is Sendable. Constrain each stored type parameter to `Sendable` "
-                        + "(`extension Box: @unchecked Sendable where T: Sendable {}`) and store `any P & Sendable`, or "
-                        + "state why it never crosses with `// swift-linter:disable:next unconditional unchecked "
-                        + "sendable` and a `// REASON:`."
-                )
-            }
+    public static let `unconditional unchecked sendable` = Lint.Rule(.`unconditional unchecked sendable`, suppression: .next) { source in
+        ConcurrencyUnconditionalUncheckedSendable(in: source.tree, index: source.index).findings.map { finding in
+            Lint.Rule.Site(at: finding.position, case: "unconstrained", ["holes": finding.holes])
         }
-    )
+    }
 }
 
 internal struct ConcurrencyUnconditionalUncheckedSendable {

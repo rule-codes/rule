@@ -1,144 +1,16 @@
 public import Lint
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `existential parameter` = Lint.Rule(
-        id: "existential parameter",
-        default: .warning,
-        controls: [
-            .init(
-                id: "existential parameter any protocol",
-                source: "func render(_ view: any View) {}",
-                path: "Sources/Idiom Consumer/Render.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "existential parameter generic",
-                source: "func render(_ view: some View) {}",
-                path: "Sources/Idiom Consumer/Render.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "existential parameter any error",
-                source: "func report(_ error: any Error) {}",
-                path: "Sources/Idiom Consumer/Report.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "existential parameter encodable witness",
-                source: "extension Box: Encodable { func encode(to encoder: any Encoder) throws {} }",
-                path: "Sources/Idiom Consumer/Box.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "existential parameter decodable witness",
-                source: "extension Box: Decodable { init(from decoder: any Decoder) throws {} }",
-                path: "Sources/Idiom Consumer/Box.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "existential parameter encoder outside witness",
-                source: "func log(_ encoder: any Encoder) {}",
-                path: "Sources/Idiom Consumer/Log.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "existential parameter decodable witness of a conformance in another file",
-                source: "extension Box { public init(from decoder: any Decoder) throws {} }",
-                path: "Sources/Idiom Consumer/Box+Decodable.swift",
-                expectation: .clean,
-                files: ["Sources/Idiom Consumer/Box.swift": "public struct Box: Decodable {}"]
-            ),
-            .init(
-                id: "existential parameter build tool plugin witness",
-                source: "struct Stamp: BuildToolPlugin {}\n"
-                    + "extension Stamp { func createBuildCommands(context: PluginContext, target: any Target) throws -> [Command] { [] } }",
-                path: "Sources/Idiom Stamp/Stamp.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "existential parameter target outside a build tool plugin",
-                source: "struct Stamp {}\n"
-                    + "extension Stamp { func createBuildCommands(context: PluginContext, target: any Target) throws -> [Command] { [] } }",
-                path: "Sources/Idiom Consumer/Stamp.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "existential parameter markup visitor witness",
-                source: "struct Converter: MarkupVisitor {}\n"
-                    + "extension Converter { mutating func defaultVisit(_ markup: any Markup) -> Result { .init() } }",
-                path: "Sources/Idiom Consumer/Converter.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "existential parameter markup outside a markup visitor",
-                source: "struct Converter {}\n"
-                    + "extension Converter { mutating func defaultVisit(_ markup: any Markup) -> Result { .init() } }",
-                path: "Sources/Idiom Consumer/Converter.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "existential parameter isolation",
-                source: "func run(isolation: isolated (any Actor)? = #isolation) async {}\n"
-                    + "func next(on actor: isolated any Actor) async {}",
-                path: "Sources/Idiom Consumer/Run.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "existential parameter objective-c protocol",
-                source: "func encode(into buffer: any MTLCommandBuffer, layer: any CAMetalDrawable) {}",
-                path: "Sources/Idiom Consumer/Encode.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "existential parameter sendable key path",
-                source: "init(_ keyPath: any WritableKeyPath<Root, Bool> & Sendable, read: any Swift.KeyPath<Root, Int> & Sendable) {}",
-                path: "Sources/Idiom Consumer/Flag.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "existential parameter key path without sendable",
-                source: "init(_ keyPath: any WritableKeyPath<Root, Bool>) {}",
-                path: "Sources/Idiom Consumer/Flag.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "existential parameter test",
-                source: "func render(_ view: any View) {}",
-                path: "Tests/Idiom Consumer Tests/Render.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let path = source.file.name.id
-            guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
-                return []
-            }
-            return idiomExistentialParameterRecords(source, severity)
+    public static let `existential parameter` = Lint.Rule(.`existential parameter`) { source in
+        let path = source.file.name.id
+        guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
+            return []
         }
-    )
+        return idiomExistentialParameterSites(source)
+    }
 }
-
-@usableFromInline
-internal let idiomExistentialParameterMessage: Swift::String =
-    "[existential parameter] [SOURCE-EXISTENTIAL-PARAMETER]: a parameter typed "
-    + "`any P` boxes its argument and erases its type; take `some P` or a "
-    + "generic parameter instead. `any Error` is admitted, and so are signatures the "
-    + "language or a protocol fixes: an `isolated` actor parameter, `init(from: any Decoder)` and "
-    + "`encode(to: any Encoder)` of a Codable type, "
-    + "`createBuildCommands(context:target: any Target)` of a `BuildToolPlugin`, "
-    + "`defaultVisit(_: any Markup)` of a `MarkupVisitor`, an Objective-C protocol of Apple's "
-    + "frameworks (`any MTLTexture`), whose value is a class reference and is not boxed, and a "
-    + "key path `any WritableKeyPath<Root, V> & Sendable`: key path types do not conform to `Sendable`, "
-    + "so a generic or `some` refuses a key path literal, which is inferred `Sendable` only against the existential."
-
-internal let idiomExistentialParameterNestedMessage: Swift::String =
-    "[existential parameter] [SOURCE-EXISTENTIAL-PARAMETER]: `any P` inside a "
-    + "parameter's type (for example `[any P]`) boxes each element. If the elements "
-    + "share one concrete type, take `[some P]` or a generic `[T]`. If they must "
-    + "differ, `some P` cannot express that: take a parameter pack "
-    + "(`repeat each T` with `T: P`) or an enum of the concrete cases. "
-    + "`any Error` is admitted."
 
 internal func idiomExistentialParameterUnwrapped(_ type: TypeSyntax) -> TypeSyntax {
     if let attributed = type.as(AttributedTypeSyntax.self) {

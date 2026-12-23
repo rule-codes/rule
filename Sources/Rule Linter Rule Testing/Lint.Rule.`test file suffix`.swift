@@ -1,72 +1,34 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `test file suffix` = Lint.Rule(
-        id: "test file suffix",
-        default: .warning,
-        controls: [
-            .init(
-                id: "test file suffix upstream licensed package",
-                source: "@Suite struct ValueTests {}",
-                path: "Tests/Testing Tests/ValueTests.swift",
-                expectation: .clean,
-                license: .text("MIT License\n\nCopyright (c) 2025 Point-Free, Inc.\n\nPermission is hereby granted")
-            ),
-            .init(
-                id: "test file suffix joined suffix",
-                source: "@Suite struct ValueTests {}",
-                path: "Tests/Testing Tests/ValueTests.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "test file suffix spaced suffix",
-                source: "@Suite struct `Value Tests` {}",
-                path: "Tests/Testing Tests/Value Tests.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "test file suffix production scope",
-                source: "@Suite struct ValueTests {}",
-                path: "Sources/Testing Support/ValueTests.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            if Manifest.isUpstream(source.index.license) { return [] }
-            let filePath = source.file.name.id
-            let components = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true)
-            guard components.contains("Tests") else { return [] }
-            guard !components.contains(where: { $0.hasPrefix(".") }) else { return [] }
-            guard
-                let filename = components.last,
-                filename.hasSuffix(".swift")
-            else {
-                return []
-            }
-            let basename = Swift::String(filename.dropLast(".swift".count))
-            let hasExactlyOneSpaceBeforeTests =
-                basename.hasSuffix(" Tests") && !basename.hasSuffix("  Tests")
-            guard !hasExactlyOneSpaceBeforeTests else { return [] }
-            guard let position = testingFileSuffixFirstDeclaration(in: source.tree) else { return [] }
-            return [
-                source.record(
-                    at: position,
-                    severity: severity,
-                    identifier: "test file suffix",
-                    message: testingFileSuffixMessage(basename: basename)
-                )
-            ]
+    public static let `test file suffix` = Lint.Rule(.`test file suffix`) { source in
+        if Manifest.isUpstream(source.index.license) { return [] }
+        let components = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true)
+        guard components.contains("Tests") else { return [] }
+        guard !components.contains(where: { $0.hasPrefix(".") }) else { return [] }
+        guard
+            let filename = components.last,
+            filename.hasSuffix(".swift")
+        else {
+            return []
         }
-    )
-}
-
-@usableFromInline
-internal func testingFileSuffixMessage(basename: Swift::String) -> Swift::String {
-    "[test file suffix] [TEST-009]: test file '\(basename).swift' must end in "
-        + "' Tests.swift'; rename to '\(testingFileSuffixRename(basename: basename)).swift'"
+        let basename = Swift::String(filename.dropLast(".swift".count))
+        let hasExactlyOneSpaceBeforeTests =
+            basename.hasSuffix(" Tests") && !basename.hasSuffix("  Tests")
+        guard !hasExactlyOneSpaceBeforeTests else { return [] }
+        guard let position = testingFileSuffixFirstDeclaration(in: source.tree) else { return [] }
+        return [
+            Lint.Rule.Site(
+                at: position,
+                case: "suffix",
+                ["file": basename, "renamed": testingFileSuffixRename(basename: basename)]
+            )
+        ]
+    }
 }
 
 @usableFromInline

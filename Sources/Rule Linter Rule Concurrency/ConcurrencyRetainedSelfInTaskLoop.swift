@@ -1,46 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `retained self in task loop` = Lint.Rule(
-        id: "retained self in task loop",
-        default: .warning,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "retained self in task loop guard before loop",
-                source: "func f() { task = Task { [weak self] in\nguard let self else { return }\n"
-                    + "for await value in stream { self.apply(value) } } }",
-                path: "Sources/Concurrency Consumer/Subscription.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "retained self in task loop rebinding per iteration",
-                source: "func f() { task = Task { [weak self] in\n"
-                    + "for await value in stream { guard let self else { return }; self.apply(value) } } }",
-                path: "Sources/Concurrency Consumer/Subscription.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            ConcurrencyRetainedSelfInTaskLoop.positions(in: source.tree).map { position in
-                concurrencyRecord(
-                    position,
-                    in: source,
-                    severity: severity,
-                    identifier: "retained self in task loop",
-                    message: concurrencyRetainedSelfInTaskLoopMessage
-                )
-            }
-        }
-    )
+    public static let `retained self in task loop` = Lint.Rule(.`retained self in task loop`, suppression: .next) { source in
+        ConcurrencyRetainedSelfInTaskLoop.positions(in: source.tree).map { Lint.Rule.Site(at: $0) }
+    }
 }
-
-internal let concurrencyRetainedSelfInTaskLoopMessage: Swift::String =
-    "[retained self in task loop]: this strong `self` lives as long as the loop after it, which for a stream is "
-    + "forever: the object never deinitialises and its `deinit` never cancels the task, so `[weak self]` does "
-    + "nothing. Rebind `self` inside the loop body (`for await value in stream { guard let self else { return } … }`)."
 
 internal enum ConcurrencyRetainedSelfInTaskLoop {
 }

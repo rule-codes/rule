@@ -1,5 +1,6 @@
 public import Lint
 public import Package
+internal import Rule_Definitions
 
 extension Lint.Rule {
     public func `sparing claimed root`(_ claim: Package.Concept) -> Lint.Rule {
@@ -47,7 +48,7 @@ extension Naming.Claim {
         guard let first = words.first, Package.Concept(type: [first]) == claim,
             !words.dropFirst().contains(where: { namingWordIsCompound($0, words: []) })
         else { return nil }
-        return namingPathGrammarBasenameMessage(segment: segment, basename: full)
+        return Guidance.Rule<Lint.Place>.`path name grammar`.message(case: "file name", ["segment": segment, "basename": full])
     }
 
 }

@@ -1,5 +1,3 @@
-internal import Lint
-
 internal func manifestSettingsWarningIssueNamed(_ comment: Swift::Substring) -> Swift::Bool {
     ["rule-codes/toolchain-issues#", "rule-codes/toolchain-issues/issues/"].contains { name in
         comment.ranges(of: name).contains { comment[$0.upperBound...].first?.isNumber == true }
@@ -69,40 +67,4 @@ internal func manifestSettingsWithoutWarningBlocks(_ tail: Swift::String) -> Swi
         position = end
     }
     return tail
-}
-
-private let manifestSettingsWarningExample: Swift::String = """
-    // rule-codes/toolchain-issues#104: an import a macro expansion uses is reported as unused.
-    for target in package.targets where target.name == "Fixture" {
-        target.swiftSettings = (target.swiftSettings ?? []) + [.treatWarning("UnusedImportAccess", as: .warning)]
-    }
-
-    """
-
-internal func manifestCanonicalSettingsTailWarningControls(after tail: Swift::String) -> [Lint.Rule.Control] {
-    let manifest = "let package = Package(name: \"Fixture\")\n\n" + tail + "\n"
-    return [
-        .init(
-            id: "canonical settings tail then a warning block that names its issue",
-            source: manifest + manifestSettingsWarningExample,
-            path: "Package.swift",
-            expectation: .clean
-        ),
-        .init(
-            id: "canonical settings tail then a warning block without an issue",
-            source: manifest + manifestSettingsWarningExample.replacing("rule-codes/toolchain-issues#104", with: "a bug"),
-            path: "Package.swift",
-            expectation: .findings(1)
-        ),
-        .init(
-            id: "canonical settings tail then a block that sets more than one warning",
-            source: manifest
-                + manifestSettingsWarningExample.replacing(
-                    "as: .warning)]",
-                    with: "as: .warning), .define(\"EXTRA\")]"
-                ),
-            path: "Package.swift",
-            expectation: .findings(1)
-        ),
-    ]
 }

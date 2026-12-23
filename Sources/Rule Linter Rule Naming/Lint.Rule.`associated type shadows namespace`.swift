@@ -1,51 +1,15 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `associated type shadows namespace` = Lint.Rule(
-        id: "associated type shadows namespace",
-        default: .warning,
-        controls: [
-            .init(
-                id: "associated type shadows namespace violation",
-                source: "extension Coder { protocol Codable { associatedtype Coder } }",
-                path: "Sources/Naming Core/Coder.Codable.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "associated type shadows namespace top level alias",
-                source: "public typealias Coding = Coder.Protocol",
-                path: "Sources/Naming Core/Coding.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "associated type shadows namespace nested type near miss",
-                source: "extension Coder.Codable { struct Coder {} }",
-                path: "Sources/Naming Core/Coder.Codable.Coder.swift",
-                expectation: .findings(1)
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
-                guard let name = namingAssociatedTypeShadowsNamespaceName(declaration) else { return nil }
-                return Lint.Scope.record(
-                    at: name,
-                    in: source,
-                    severity: severity,
-                    identifier: "associated type shadows namespace",
-                    message: namingAssociatedTypeShadowsNamespaceMessage
-                )
-            }
+    public static let `associated type shadows namespace` = Lint.Rule(.`associated type shadows namespace`) { source in
+        Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
+            namingAssociatedTypeShadowsNamespaceName(declaration).map { Lint.Rule.Site($0) }
         }
-    )
+    }
 }
-
-private let namingAssociatedTypeShadowsNamespaceMessage: Swift::String =
-    "[associated type shadows namespace]: an associated type or nested type declared "
-    + "directly in a protocol or extension has the same name as its enclosing namespace "
-    + "root; use a top-level protocol typealias at conformance sites so the nested name "
-    + "does not shadow the namespace."
 
 private func namingAssociatedTypeShadowsNamespaceName(_ declaration: DeclSyntax) -> TokenSyntax? {
     let name: TokenSyntax? =

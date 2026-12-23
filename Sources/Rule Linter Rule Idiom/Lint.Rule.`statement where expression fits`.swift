@@ -1,64 +1,18 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `statement where expression fits` = Lint.Rule(
-        id: "statement where expression fits",
-        default: .warning,
-        controls: [
-            .init(
-                id: "statement where expression fits returns",
-                source: "func f(_ flag: Bool) -> Int { if flag { return 1 } else { return 2 } }",
-                path: "Sources/Idiom Consumer/Choice.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "statement where expression fits assignments",
-                source: "func f(_ flag: Bool) { var value = 0; if flag { value = 1 } else { value = 2 }; use(value) }",
-                path: "Sources/Idiom Consumer/Choice.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "statement where expression fits expression",
-                source: "func f(_ flag: Bool) -> Int { if flag { 1 } else { 2 } }",
-                path: "Sources/Idiom Consumer/Choice.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "statement where expression fits no else",
-                source: "func f(_ flag: Bool) -> Int { if flag { return 1 }; return 2 }",
-                path: "Sources/Idiom Consumer/Choice.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "statement where expression fits mixed",
-                source: "func f(_ flag: Bool) -> Int { if flag { return 1 } else { log(); return 2 } }",
-                path: "Sources/Idiom Consumer/Choice.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            Lint.Syntax.collect(ExpressionStmtSyntax.self, in: source.tree).compactMap { node in
-                guard let chain = node.expression.as(IfExprSyntax.self), idiomBranchesShareShape(chain) else {
-                    return nil
-                }
-                return source.record(
-                    at: chain,
-                    severity: severity,
-                    identifier: "statement where expression fits",
-                    message: idiomStatementWhereExpressionFitsMessage
-                )
+    public static let `statement where expression fits` = Lint.Rule(.`statement where expression fits`) { source in
+        Lint.Syntax.collect(ExpressionStmtSyntax.self, in: source.tree).compactMap { node in
+            guard let chain = node.expression.as(IfExprSyntax.self), idiomBranchesShareShape(chain) else {
+                return nil
             }
+            return Lint.Rule.Site(chain)
         }
-    )
+    }
 }
-
-@usableFromInline
-internal let idiomStatementWhereExpressionFitsMessage: Swift::String =
-    "[statement where expression fits] [SOURCE-EXPRESSION-OVER-STATEMENT]: every "
-    + "branch of this `if` returns or assigns one value; write it as an `if` or "
-    + "`switch` expression (`return if ...`, `let x = if ...`) or a ternary."
 
 private func idiomBranchesShareShape(_ chain: IfExprSyntax) -> Swift::Bool {
     guard let branches = idiomBranches(of: chain), let first = branches.first, first != nil else { return false }

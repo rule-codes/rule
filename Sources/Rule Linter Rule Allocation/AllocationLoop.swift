@@ -1,57 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
-public import Rule
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `append loop without reserve` = Lint.Rule.`append loop without reserve`(in: nil)
-
-    public static func `append loop without reserve`(
-        in repository: Rule::Rule.Repository.Coordinate?
-    ) -> Lint.Rule {
-        .allocation(
-            id: "append loop without reserve",
-            in: repository,
-            controls: { root in
-                [
-                    .init(
-                        id: "append loop without reserve for",
-                        source: "func f(_ xs: [Int]) -> [Int] { var out: [Int] = []; for x in xs { out.append(x * 2) }; return out }",
-                        path: "\(root)/Sources/Kernel/Double.swift",
-                        expectation: .findings(1)
-                    ),
-                    .init(
-                        id: "append loop without reserve initializer",
-                        source: "func f(_ n: Int) -> [Int] { var out = [Int](); var i = 0; while i < n { out.append(i); i += 1 }; return out }",
-                        path: "\(root)/Sources/Kernel/Range.swift",
-                        expectation: .findings(1)
-                    ),
-                    .init(
-                        id: "append loop without reserve reserved",
-                        source: "func f(_ xs: [Int]) -> [Int] { var out: [Int] = []; out.reserveCapacity(xs.count); for x in xs { out.append(x) }; return out }",
-                        path: "\(root)/Sources/Kernel/Reserved.swift",
-                        expectation: .clean
-                    ),
-                    .init(
-                        id: "append loop without reserve outside a loop",
-                        source: "func f(_ x: Int) -> [Int] { var out: [Int] = []; out.append(x); return out }",
-                        path: "\(root)/Sources/Kernel/Single.swift",
-                        expectation: .clean
-                    ),
-                ]
-            },
-            message: allocationAppendLoopMessage,
-            positions: allocationAppendLoops
-        )
+    public static let `append loop without reserve` = Lint.Rule(.`append loop without reserve`, default: .note) { source in
+        allocationSites(in: source, at: allocationAppendLoops)
     }
 }
-
-@usableFromInline
-internal let allocationAppendLoopMessage: Swift::String =
-    "[append loop without reserve] [rule-codes/Issues#106]: an array that grows by `append` in a loop "
-    + "is allocated again each time it outgrows its capacity. Where the final count is known before the "
-    + "loop, call `reserveCapacity` first, or build the array with `init(unsafeUninitializedCapacity:)` "
-    + "or a fixed-size value."
 
 private func allocationAppendLoops(_ tree: SourceFileSyntax) -> [AbsolutePosition] {
     var positions: [AbsolutePosition] = []

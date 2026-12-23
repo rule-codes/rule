@@ -1,75 +1,18 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `discarded task` = Lint.Rule(
-        id: "discarded task",
-        default: .warning,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "discarded task statement",
-                source: "func f() { Task { await save() } }",
-                path: "Sources/Concurrency Consumer/Save.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "discarded task discard assignment",
-                source: "func f() { _ = Task.immediate { await save() } }",
-                path: "Sources/Concurrency Consumer/Save.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "discarded task stored",
-                source: "final class C { var saveTask: Task<Void, Never>?\nfunc f() { saveTask = Task { await save() } } }",
-                path: "Sources/Concurrency Consumer/Save.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "discarded task awaited",
-                source: "func f() async { let t = Task { await save() }; await t.value }",
-                path: "Sources/Concurrency Consumer/Save.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "discarded task executable target",
-                source: "func f() { Task { await save() } }",
-                path: "Sources/Concurrency Tool/Save.swift",
-                expectation: .clean,
-                files: ["Sources/Concurrency Tool/main.swift": "run()"]
-            ),
-            .init(
-                id: "discarded task in tests",
-                source: "func f() { Task { await save() } }",
-                path: "Tests/Concurrency Consumer Tests/Save.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            guard concurrencyIsSourceFile(source.file.name.id),
-                !concurrencyIsExecutable(source.path.underlying, tree: source.tree, index: source.index)
-            else { return [] }
-            return ConcurrencyDiscardedTask.findings(in: source.tree).map { finding in
-                concurrencyRecord(
-                    finding.position,
-                    in: source,
-                    severity: severity,
-                    identifier: "discarded task",
-                    message: finding.wakesWaiters ? concurrencyDiscardedWakeTaskMessage : concurrencyDiscardedTaskMessage
-                )
-            }
+    public static let `discarded task` = Lint.Rule(.`discarded task`, suppression: .next) { source in
+        guard concurrencyIsSourceFile(source.file.name.id),
+            !concurrencyIsExecutable(source.path.underlying, tree: source.tree, index: source.index)
+        else { return [] }
+        return ConcurrencyDiscardedTask.findings(in: source.tree).map { finding in
+            Lint.Rule.Site(at: finding.position, case: finding.wakesWaiters ? "wake" : "discarded")
         }
-    )
+    }
 }
-
-internal let concurrencyDiscardedTaskMessage: Swift::String =
-    "[discarded task]: nothing awaits, cancels or reports errors from this task, and it outlives its owner. Make the "
-    + "work structured (`async let`, a task group), await it, or store the task so its owner cancels it."
-
-internal let concurrencyDiscardedWakeTaskMessage: Swift::String =
-    "[discarded task]: a task started in `onCancel:` or a `deinit` outlives its owner and nothing awaits it. Waking "
-    + "cancelled waiters is synchronous: call the wake-up directly, as pool does."
 
 internal func concurrencyIsExecutable(_ path: Swift::String, tree: SourceFileSyntax, index: Lint.Source.Index) -> Swift::Bool {
     let components = path.split(separator: "/", omittingEmptySubsequences: true)

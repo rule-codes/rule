@@ -1,60 +1,18 @@
 internal import Byte
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `diagnostic message format` = Lint.Rule(
-        id: "diagnostic message format",
-        default: .warning,
-        controls: [
-            .init(
-                id: "diagnostic message format malformed",
-                source: "enum Demo { static let message = \"prefer typed throws\" }",
-                path: "Sources/Controls/Lint.Rule.Demo.Example.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "diagnostic message format conforming",
-                source: "enum Demo { static let message = \"[try_optional] "
-                    + "[API-ERR-001]: prefer typed throws\" }",
-                path: "Sources/Controls/Lint.Rule.Demo.Example.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "diagnostic message format helper scope",
-                source: "enum Demo { static let message = \"prefer typed throws\" }",
-                path: "Sources/Controls/Helper.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            guard namingDiagnosticFormatIsLintRuleSource(source.file.name.id) else {
-                return []
-            }
-            return Lint.Syntax.collect(PatternBindingSyntax.self, in: source.tree, where: namingDiagnosticFormatIsMalformed)
-                .map { binding in
-                    Lint.Scope.record(
-                        at: binding.pattern,
-                        in: source,
-                        severity: severity,
-                        identifier: "diagnostic message format",
-                        message: namingDiagnosticFormatMessage
-                    )
-                }
+    public static let `diagnostic message format` = Lint.Rule(.`diagnostic message format`) { source in
+        guard namingDiagnosticFormatIsLintRuleSource(source.file.name.id) else {
+            return []
         }
-    )
+        return Lint.Syntax.collect(PatternBindingSyntax.self, in: source.tree, where: namingDiagnosticFormatIsMalformed)
+            .map { Lint.Rule.Site($0.pattern) }
+    }
 }
-
-@usableFromInline
-internal let namingDiagnosticFormatMessage: Swift::String =
-    "[diagnostic message format] [API-NAME-009]: `static let message` does "
-    + "not follow the educational-diagnostic format `[<rule_id>] <citation>: "
-    + "<description>`. The leading bracket carries the rule id (snake_case or "
-    + "kebab-case), the citation is a skill rule ID (`[API-ERR-001]`), a "
-    + "feedback-memory filename (`feedback_no_try_optional`) or a research-doc "
-    + "path (`Research/typed-throws-rationale.md`), and a `: ` separates the "
-    + "citation from the description."
 
 internal func namingDiagnosticFormatIsLintRuleSource(_ filePath: Swift::String) -> Swift::Bool {
     let components = filePath.split(separator: "/", omittingEmptySubsequences: true)

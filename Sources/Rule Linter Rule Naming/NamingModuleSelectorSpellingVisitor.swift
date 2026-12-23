@@ -3,31 +3,22 @@ internal import Lint_Rule_Scope
 internal import SwiftSyntax
 
 internal struct NamingModuleSelectorSpellingVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
     let modules: Swift::Set<Swift::String>
     let shown: Swift::Set<Swift::String>
-    var matches: [Diagnostic.Record] = []
+    var matches: [Lint.Rule.Site] = []
     var periods: [Swift::Int] = []
     var periodModules: [Swift::String] = []
 
     init(
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
         modules: Swift::Set<Swift::String>,
         shown: Swift::Set<Swift::String>,
         tree: SourceFileSyntax
     ) {
-        self.source = source
-        self.severity = severity
-        self.converter = converter
         self.modules = modules
         self.shown = shown
         Lint.Syntax.walk(in: tree) { node in
             if let found = spelling(node) {
-                emit(at: found.position)
+                matches.append(Lint.Rule.Site(at: found.position))
                 periods.append(found.period)
                 periodModules.append(found.module)
             }
@@ -65,22 +56,5 @@ extension NamingModuleSelectorSpellingVisitor {
             )
         }
         return nil
-    }
-
-    private mutating func emit(at position: AbsolutePosition) {
-        let location = converter.location(for: position)
-        matches.append(
-            Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "module selector spelling",
-                message: namingModuleSelectorSpellingMessage
-            )
-        )
     }
 }

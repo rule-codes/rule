@@ -195,7 +195,7 @@ extension `Lint.Rule Tests`.`test display name string Tests`.`Edge Case` {
             """
         let findings = `Lint.Rule Tests`.`test display name string Tests`.findings(in: source)
         #expect(findings.count == 1)
-        #expect(findings.first?.message == testingDisplayNameStringMessage)
+        #expect(findings.first?.message == Lint.Rule.`test display name string`.definition?.message(case: "display name"))
         #expect(findings.first?.message.contains("Rename required; autofix refused") == true)
         #expect(`Lint.Rule Tests`.`test display name string Tests`.fixed(source) == nil)
     }

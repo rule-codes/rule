@@ -2,14 +2,32 @@ public import Lint_Place
 
 extension Guidance.Rule<Lint.Place> {
     public static var `sql edge`: Self {
-        Self(
+        let statement =
+            "A function returns its statement; the statement is run, by its name, only where "
+            + "the connection is opened or in the answer of a SQL interface."
+        let reason = "A statement can still be narrowed, joined and followed by its caller; rows that were fetched cannot."
+        return Self(
             "sql edge",
-            statement: "A function returns its statement; the statement is run, by its name, only where the connection is opened or in the answer of a SQL interface.",
-            reason: "A statement can still be narrowed, joined and followed by its caller; rows that were fetched cannot.",
+            statement: statement,
+            reason: reason,
             basis: .judgement(nil),
             fix: "return the statement, and run it where the connection is opened: `database.read { db in try "
                 + "statement.fetch.all(db) }`, the `answer(_:_:in:)` of a SQL.Reading or SQL.Writing, the `fetch(_:)` of a "
                 + "FetchKeyRequest or the `run(_:)` of a Transaction.",
+            cases: [
+                .init(
+                    "outside the connection",
+                    "`‹call›` runs inside `‹declaration›`, which does not open the connection. \(statement) \(reason) Fix: make "
+                        + "`‹declaration›` return the statement, and run it where the connection is opened (`database.read { db in try "
+                        + "statement.fetch.all(db) }`), in the `answer(_:_:in:)` of a SQL.Reading or SQL.Writing, in a "
+                        + "FetchKeyRequest's `fetch(_:)` or in a Transaction's `run(_:)`."
+                ),
+                .init(
+                    "built here",
+                    "`‹call›` runs a statement built here. \(statement) \(reason) Fix: name the statement as a static or function "
+                        + "in the `… SQL` target, which cannot run it, and run that here."
+                ),
+            ],
             applies: .all([.sql, .not(.any([.tests, .directory("Hosts"), .target(ending: " Schema")]))]),
             check: .detector(
                 sees: "a `fetch.all`, `.one`, `.count` or `.page`, or a `fetchAll`, `fetchOne`, `fetchCount`, "

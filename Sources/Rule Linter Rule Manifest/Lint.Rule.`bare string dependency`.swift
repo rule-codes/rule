@@ -2,41 +2,13 @@ internal import Byte
 public import Lint
 internal import Lint_Rule_Scope
 internal import Package_Manager_Model
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `bare string dependency` = Lint.Rule(
-        id: "bare string dependency",
+        .`bare string dependency`,
         default: .error,
-        controls: [
-            .init(
-                id: "bare string dependency manifest string",
-                source: "let target = Target.target(name: \"Consumer\", dependencies: [\"Owner\"])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "bare string dependency manifest target",
-                source: "let target = Target.target(name: \"Consumer\", "
-                    + "dependencies: [.target(name: \"Owner\")])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "bare string dependency versioned manifest typed target",
-                source: "let target = Target.target(name: \"Consumer\", "
-                    + "dependencies: [.target(name: \"Owner\")])",
-                path: "Package@swift-6.4.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "bare string dependency accessor hiding string",
-                source: "extension Target.Dependency { static var owner: Self { \"Owner\" } }; "
-                    + "let target = Target.target(name: \"Consumer\", dependencies: [.owner])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-        ],
         observe: { source, severity in
             guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(
@@ -103,14 +75,6 @@ internal func manifestUnmeasurableShape(_ tree: SourceFileSyntax) -> Swift::Stri
 }
 
 private let manifestTargetTreeNames: Swift::Set<Swift::Substring> = ["Sources", "Plugins"]
-
-@usableFromInline
-internal let manifestBareStringDependencyMessage: Swift::String =
-    "[bare string dependency]: a target dependency must use a typed "
-    + "accessor — `.target(name:)` for a same-package target, "
-    + "`.product(name:package:)` for a product — never a bare string. "
-    + "SwiftPM resolves a bare string as `.byName`, which binds to "
-    + "whatever it resolves first."
 
 internal let manifestTargetFactories: Swift::Set<Swift::String> = [
     "target", "testTarget", "executableTarget", "macro", "plugin",

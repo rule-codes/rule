@@ -1,74 +1,23 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `unchecked sendable without reason` = Lint.Rule(
-        id: "unchecked sendable without reason",
-        default: .warning,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "unchecked sendable without reason class",
-                source: "final class Box: @unchecked Sendable { var x = 0 }",
-                path: "Sources/Concurrency Consumer/Box.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unchecked sendable without reason extension",
-                source: "extension Box: @unchecked Sendable {}",
-                path: "Sources/Concurrency Consumer/Box.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unchecked sendable without reason checked",
-                source: "final class Box: Sendable { let m = Mutex(0) }",
-                path: "Sources/Concurrency Consumer/Box.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unchecked sendable without reason stated",
-                source: "// SAFETY: the lock owns every mutable field.\n@frozen\nfinal class Box: @unchecked Sendable { var x = 0 }",
-                path: "Sources/Concurrency Consumer/Box.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unchecked sendable without reason in tests",
-                source: "final class Box: @unchecked Sendable { var x = 0 }",
-                path: "Tests/Concurrency Consumer Tests/Box.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
-            let unchecked = ConcurrencyUncheckedSendable(in: source.tree)
-            let lines = concurrencyLines(source.tree)
-            return unchecked.conformances.compactMap { conformance in
-                let line = source.converter.location(for: conformance.position).line
-                guard !concurrencyStatesSafety(above: line, in: lines) else { return nil }
-                return concurrencyRecord(
-                    conformance.position,
-                    in: source,
-                    severity: severity,
-                    identifier: "unchecked sendable without reason",
-                    message: conformance.immutable
-                        ? concurrencyUncheckedSendableImmutableMessage : concurrencyUncheckedSendableWithoutReasonMessage
-                )
-            }
+        .`unchecked sendable without reason`,
+        suppression: .next
+    ) { source in
+        guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
+        let unchecked = ConcurrencyUncheckedSendable(in: source.tree)
+        let lines = concurrencyLines(source.tree)
+        return unchecked.conformances.compactMap { conformance in
+            let line = source.converter.location(for: conformance.position).line
+            guard !concurrencyStatesSafety(above: line, in: lines) else { return nil }
+            return Lint.Rule.Site(at: conformance.position, case: conformance.immutable ? "immutable" : "without reason")
         }
-    )
+    }
 }
-
-internal let concurrencyUncheckedSendableWithoutReasonMessage: Swift::String =
-    "[unchecked sendable without reason]: first remove `@unchecked` and see whether it compiles. If it does not, "
-    + "state why the conformance is sound in a `// SAFETY:` comment directly above the declaration, naming the "
-    + "invariant (a lock that owns every mutable field, immutability after init, a single-thread platform, an "
-    + "atomic hand-off)."
-
-internal let concurrencyUncheckedSendableImmutableMessage: Swift::String =
-    "[unchecked sendable without reason]: every stored property of this type is a `let`, so it likely compiles as "
-    + "plain `Sendable`: remove `@unchecked`. If it does not compile, state why the conformance is sound in a "
-    + "`// SAFETY:` comment directly above the declaration, naming the invariant."
 
 internal struct ConcurrencyUncheckedSendable {
     struct Conformance {

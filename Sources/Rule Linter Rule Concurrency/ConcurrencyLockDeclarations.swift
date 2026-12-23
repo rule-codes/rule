@@ -1,77 +1,19 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `lock value escape` = Lint.Rule(
-        id: "lock value escape",
-        default: .warning,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "lock value escape shorthand",
-                source: "final class Box { var n = 0 }\nfunc leak(_ lock: borrowing Lock<Box>) -> Box { lock.withLock { $0 } }",
-                path: "Sources/Concurrency Consumer/Leak.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "lock value escape alias",
-                source: "final class Box { var n = 0 }\nstruct S { let state = Mutex<Box>(Box())\n"
-                    + "func leak() -> Box { state.withLock { s in let x = s; return x } } }",
-                path: "Sources/Concurrency Consumer/Leak.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "lock value escape other file",
-                source: "func leak(_ lock: borrowing Lock<Box>) -> Box { lock.withLock { $0 } }",
-                path: "Sources/Concurrency Consumer/Leak.swift",
-                expectation: .findings(1),
-                files: ["Sources/Concurrency Consumer/Box.swift": "final class Box { var n = 0 }"]
-            ),
-            .init(
-                id: "lock value escape read",
-                source: "final class Box { var n = 0 }\nfunc read(_ lock: borrowing Lock<Box>) -> Int { lock.withLock { $0.n } }",
-                path: "Sources/Concurrency Consumer/Read.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "lock value escape swap",
-                source: "final class Box { var n = 0 }\nfunc swap(_ lock: borrowing Lock<Box>) -> Box "
-                    + "{ lock.withLock { s in let old = s; s = Box(); return old } }",
-                path: "Sources/Concurrency Consumer/Swap.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "lock value escape sendable value",
-                source: "final class Box: Sendable { let n = 0 }\nfunc get(_ lock: borrowing Lock<Box>) -> Box { lock.withLock { $0 } }",
-                path: "Sources/Concurrency Consumer/Get.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let declarations = ConcurrencyLockDeclarations(in: source.tree)
-            let escape = ConcurrencyLockValueEscape(
-                locks: declarations.locks,
-                classes: declarations.classes,
-                index: source.index
-            )
-            return escape.escapes(in: source.tree).map { position in
-                concurrencyRecord(
-                    position,
-                    in: source,
-                    severity: severity,
-                    identifier: "lock value escape",
-                    message: concurrencyLockValueEscapeMessage
-                )
-            }
-        }
-    )
+    public static let `lock value escape` = Lint.Rule(.`lock value escape`, suppression: .next) { source in
+        let declarations = ConcurrencyLockDeclarations(in: source.tree)
+        let escape = ConcurrencyLockValueEscape(
+            locks: declarations.locks,
+            classes: declarations.classes,
+            index: source.index
+        )
+        return escape.escapes(in: source.tree).map { Lint.Rule.Site(at: $0) }
+    }
 }
-
-internal let concurrencyLockValueEscapeMessage: Swift::String =
-    "[lock value escape]: this lock body returns the non-Sendable value the lock protects, so the caller uses it "
-    + "outside the lock: a data race the compiler does not report (swiftlang/swift#81274). Return a value read from "
-    + "it, or a fresh value; to take the value out, swap it (`let old = s; s = Box(); return old`)."
 
 internal struct ConcurrencyLockDeclarations {
     private(set) var locks: [Swift::String: TypeSyntax] = [:]

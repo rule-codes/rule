@@ -1,105 +1,22 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `compound type name` = Lint.Rule.`compound type name`(words: [])
 
     public static func `compound type name`(words: Swift::Set<Swift::String>) -> Lint.Rule {
-        Lint.Rule(
-            id: "compound type name",
-            default: .warning,
-            controls: [
-                .init(
-                    id: "compound type name local and coding keys",
-                    source: "func f() { struct LocalRecord {} }\nstruct Value: Codable { enum CodingKeys: String, CodingKey { case a } }",
-                    path: "Sources/Naming Core/Value.swift",
-                    expectation: .clean
-                ),
-                .init(
-                    id: "compound type name public compound",
-                    source: "public struct FileDirectory {}",
-                    path: "Sources/Naming Core/CompoundType.swift",
-                    expectation: .findings(1)
-                ),
-                .init(
-                    id: "compound type name top-level compound",
-                    source: "public enum PortableDocumentFormat {}\npublic typealias PDF = PortableDocumentFormat",
-                    path: "Sources/Portable Document Format/PortableDocumentFormat.swift",
-                    expectation: .findings(1)
-                ),
-                .init(
-                    id: "compound type name top-level raw identifier",
-                    source: "public enum `Portable Document Format` {}\npublic typealias PDF = `Portable Document Format`",
-                    path: "Sources/Portable Document Format/Portable Document Format.swift",
-                    expectation: .clean
-                ),
-                .init(
-                    id: "compound type name xunit brand",
-                    source: "public struct XUnit {}",
-                    path: "Sources/Naming Core/XUnit.swift",
-                    expectation: .clean
-                ),
-                .init(
-                    id: "compound type name single token",
-                    source: "public struct Directory {}",
-                    path: "Sources/Naming Core/SingleTokenType.swift",
-                    expectation: .clean
-                ),
-                .init(
-                    id: "compound type name spec namespace",
-                    source: "public enum RFC_4122 {}",
-                    path: "Sources/Naming Core/SpecNamespace.swift",
-                    expectation: .clean
-                ),
-            ],
-            observe: Lint.Rule.measured { source, severity in
-                guard !namingIsPackageManifest(source.file.name.id) else { return [] }
-                return Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
-                    guard let name = NamingCompoundType.flaggedName(declaration, words: words) else { return nil }
-                    return Lint.Scope.record(
-                        at: name,
-                        in: source,
-                        severity: severity,
-                        identifier: "compound type name",
-                        message: NamingCompoundType.isTopLevel(Syntax(declaration))
-                            ? namingCompoundTypeTopLevelMessage : namingCompoundTypeMessage
-                    )
-                }
+        Lint.Rule(.`compound type name`) { source in
+            guard !namingIsPackageManifest(source.file.name.id) else { return [] }
+            return Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
+                guard let name = NamingCompoundType.flaggedName(declaration, words: words) else { return nil }
+                guard NamingCompoundType.isTopLevel(Syntax(declaration)) else { return Lint.Rule.Site(name) }
+                return Lint.Rule.Site(name, case: "top level")
             }
-        )
+        }
     }
 }
-
-private let namingCompoundTypeMessage: Swift::String =
-    "[compound type name] [API-NAME-001]: types MUST use the `Nest.Name` "
-    + "pattern. Compound type names like `FileDirectoryWalk` or "
-    + "`DirectoryWalk` are forbidden — use the nested form "
-    + "(`File.Directory.Walk`). Acronyms (`URL`, `UUID`, `IO`) are "
-    + "permitted as single-word names; spec-namespace forms with "
-    + "underscores (`RFC_4122`, `ISO_9945`) are exempt per "
-    + "`[API-NAME-003]`. `package`-scope declarations and macro decls "
-    + "are exempt; `fileprivate`/`private` type declarations including "
-    + "members whose effective visibility is reduced by an enclosing "
-    + "fileprivate/private type are exempt per "
-    + "the API-NAME-002 private-surface-applicability note "
-    + "(symmetric extension of the 2026-05-11 [API-NAME-002] amendment "
-    + "— consumer-observable surface is the rule's intent and "
-    + "fileprivate/private types have none even within the module). "
-    + "Stdlib-method-mirror type names that elevate a Swift.Sequence "
-    + "(or adjacent) method name to a namespace are exempt per "
-    + "`[API-NAME-003]` — see `namingCompoundTypeStdlibMethodMirrorCitations` "
-    + "in this rule's source for the citation set. Brand tokens whose "
-    + "internal capitals are brand/spec orthography (`GitHub`, `OAuth`, "
-    + "`IPv4`, …) are exempt per the #16 Option C ledger — see "
-    + "`namingCompoundTypeBrandTokenCitations`; propose additions there "
-    + "with the authority that fixes the spelling."
-
-private let namingCompoundTypeTopLevelMessage: Swift::String =
-    "[compound type name] [API-NAME-001]: a top-level type MUST NOT run words together. Write a spelled-out "
-    + "compound name as a raw identifier with spaces, with its abbreviation as the typealias that code writes "
-    + "(`public enum `Portable Document Format` {}` with `public typealias PDF = `Portable Document Format``), "
-    + "or nest it (`File.Directory.Walk`). " + namingCompoundTypeMessage
 
 private let namingCompoundTypeStdlibMethodMirrorCitations: [Swift::String: Swift::String] = [
     "CompactMap": "Swift.Sequence.compactMap(_:) / Swift.Optional.compactMap(_:)",

@@ -1,83 +1,24 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `nested tag` = Lint.Rule(
-        id: "nested tag",
-        default: .warning,
-        controls: [
-            .init(
-                id: "nested tag empty nested",
-                source: "enum Order { enum Tag {} }",
-                path: "Sources/Naming Core/EmptyNestedTag.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "nested tag top level",
-                source: "enum Tag {}",
-                path: "Sources/Naming Core/TopLevelTag.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "nested tag witness key in same file",
-                source: "extension Test.Trait { public struct Tag: Sendable {} }\nextension Test.Trait.Tag: Witness.Key { public static var liveValue: Int { 0 } }",
-                path: "Sources/Naming Core/WitnessTag.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "nested tag with members only",
-                source: "enum Order { enum Tag { static let name = \"order\" } }",
-                path: "Sources/Naming Core/MemberTag.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "nested tag marker conformances only",
-                source: "enum Order { enum Tag: Sendable, Hashable {} }\nextension Order.Tag: Equatable {}",
-                path: "Sources/Naming Core/MarkerTag.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "nested tag behaviour on another type",
-                source: "enum Order { enum Tag {} }\nextension Order: Witness.Key { static var liveValue: Int { 0 } }",
-                path: "Sources/Naming Core/OtherBehaviour.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "nested tag data bearing",
-                source: "enum Order { struct Tag { let value: Int } }",
-                path: "Sources/Naming Core/DataBearingTag.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let typesWithConformance = NamingNestedTagConformanceCollector.typesWithConformance(in: source.tree)
-            return Lint.Syntax.collect(
-                DeclSyntax.self,
-                in: source.tree,
-                where: { nestedTagIsEmptyTag($0, typesWithConformance: typesWithConformance) }
-            )
-            .compactMap { node in
-                guard let name = node.as(StructDeclSyntax.self)?.name ?? node.as(EnumDeclSyntax.self)?.name else {
-                    return nil
-                }
-                return Lint.Scope.record(
-                    at: name,
-                    in: source,
-                    severity: severity,
-                    identifier: "nested tag",
-                    message: namingNestedTagMessage
-                )
+    public static let `nested tag` = Lint.Rule(.`nested tag`) { source in
+        let typesWithConformance = NamingNestedTagConformanceCollector.typesWithConformance(in: source.tree)
+        return Lint.Syntax.collect(
+            DeclSyntax.self,
+            in: source.tree,
+            where: { nestedTagIsEmptyTag($0, typesWithConformance: typesWithConformance) }
+        )
+        .compactMap { node in
+            guard let name = node.as(StructDeclSyntax.self)?.name ?? node.as(EnumDeclSyntax.self)?.name else {
+                return nil
             }
+            return Lint.Rule.Site(name)
         }
-    )
+    }
 }
-
-private let namingNestedTagMessage: Swift::String =
-    "[nested tag] [API-NAME-010a]: empty `Tag` sub-type nested inside another type "
-    + "— the surrounding namespace MUST play the phantom role directly. "
-    + "Use `Property<Order, T>` / `Tagged<Order, T>` instead of "
-    + "`Property<Order.Tag, T>` / `Tagged<Order.Tag, T>`."
 
 private func nestedTagIsEmptyTag(_ node: DeclSyntax, typesWithConformance: Swift::Set<Swift::String>) -> Swift::Bool {
     func conformsBeyondMarkers(_ group: some DeclGroupSyntax, name: Swift::String) -> Swift::Bool {

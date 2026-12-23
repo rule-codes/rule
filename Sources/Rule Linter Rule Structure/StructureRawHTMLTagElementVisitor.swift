@@ -1,46 +1,12 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `raw html tag element` = Lint.Rule(
-        id: "raw html tag element",
-        default: .warning,
-        controls: [
-            .init(
-                id: "raw html tag element input",
-                source: #"let x = HTML.Tag.Element<Never>(tag: "input")"#,
-                path: "Sources/Product HTML/Page.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "raw html tag element form",
-                source: #"let x = HTML.Tag.Element(tag: "form") { "ok" }"#,
-                path: "Sources/Product HTML/Page.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "raw html tag element custom element",
-                source: #"let x = HTML.Tag.Element(tag: "my-widget") { "ok" }"#,
-                path: "Sources/Product HTML/Page.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "raw html tag element typed",
-                source: #"let x = HTML.input.hidden(name: "class", value: .init("atom"))"#,
-                path: "Sources/Product HTML/Page.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            StructureRawHTMLTagElementVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            .matches(in: source.tree)
-        }
-    )
+    public static let `raw html tag element` = Lint.Rule(.`raw html tag element`) { source in
+        StructureRawHTMLTagElementVisitor.matches(in: source.tree)
+    }
 }
 
 @usableFromInline
@@ -55,19 +21,15 @@ internal let structureRawHTMLTagElementTypedTags: Set<Swift::String> = [
     "textarea", "tfoot", "th", "thead", "title", "tr", "ul",
 ]
 
-internal struct StructureRawHTMLTagElementVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-}
+internal enum StructureRawHTMLTagElementVisitor {}
 
 extension StructureRawHTMLTagElementVisitor {
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+    static func matches(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).compactMap(match)
     }
 
-    private func match(_ node: FunctionCallExprSyntax) -> Diagnostic.Record? {
+    private static func match(_ node: FunctionCallExprSyntax) -> Lint.Rule.Site? {
         guard Self.isRawHTMLTagElementCall(node.calledExpression) else {
             return nil
         }
@@ -84,18 +46,7 @@ extension StructureRawHTMLTagElementVisitor {
         guard structureRawHTMLTagElementTypedTags.contains(tag) else {
             return nil
         }
-        let location = converter.location(for: node.positionAfterSkippingLeadingTrivia)
-        return Diagnostic.Record(
-            location: Source.Location(
-                fileID: source.name.id,
-                filePath: source.name.path,
-                line: Text.Line.Number(UInt(location.line)),
-                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-            ),
-            severity: severity,
-            identifier: "raw html tag element",
-            message: "[raw html tag element]: use the typed `HTML.\(tag)` element instead of `HTML.Tag.Element(tag: \"\(tag)\")`."
-        )
+        return Lint.Rule.Site(node, case: "typed element", ["tag": tag])
     }
 
     private static func isRawHTMLTagElementCall(_ expr: ExprSyntax) -> Swift::Bool {

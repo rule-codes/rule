@@ -1,50 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `state split across await` = Lint.Rule(
-        id: "state split across await",
-        default: .warning,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "state split across await stale write",
-                source: "actor Counter { var count = 0\nfunc step() async { let n = count; await work(); count = n + 1 } }",
-                path: "Sources/Concurrency Consumer/Counter.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "state split across await write before",
-                source: "actor Counter { var count = 0\nfunc step() async { count += 1; await work() } }",
-                path: "Sources/Concurrency Consumer/Counter.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "state split across await read after",
-                source: "actor Counter { var count = 0\nfunc step() async { await work(); let n = count; count = n + 1 } }",
-                path: "Sources/Concurrency Consumer/Counter.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            ConcurrencyStateSplit.positions(in: source.tree).sorted().map { position in
-                concurrencyRecord(
-                    position,
-                    in: source,
-                    severity: severity,
-                    identifier: "state split across await",
-                    message: concurrencyStateSplitMessage
-                )
-            }
-        }
-    )
+    public static let `state split across await` = Lint.Rule(.`state split across await`, suppression: .next) { source in
+        ConcurrencyStateSplit.positions(in: source.tree).sorted().map { Lint.Rule.Site(at: $0) }
+    }
 }
-
-internal let concurrencyStateSplitMessage: Swift::String =
-    "[state split across await]: this acts on actor state read before an `await`; another call may have changed it "
-    + "while this one was suspended. Do the read, check and write in one synchronous step, or read the state again "
-    + "after the `await`."
 
 internal enum ConcurrencyStateSplit {
 }

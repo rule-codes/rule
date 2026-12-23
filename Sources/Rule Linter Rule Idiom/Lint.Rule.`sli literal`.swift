@@ -1,52 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `sli literal` = Lint.Rule(
-        id: "sli literal",
-        default: .warning,
-        controls: [
-            .init(
-                id: "sli literal Index literal",
-                source: "func read(slab: Slab) { _ = slab[Index<Int>(Ordinal(UInt(0)))] }",
-                path: "Sources/Idiom Core/IndexLiteral.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "sli literal bare literal",
-                source: "func read(slab: Slab) { _ = slab[0] }",
-                path: "Sources/Idiom Core/BareLiteral.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "sli literal runtime",
-                source: "func read(slot: UInt) { _ = Index<Int>(Ordinal(UInt(slot))) }",
-                path: "Sources/Idiom Core/RuntimeIndex.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            source.records(
-                for: FunctionCallExprSyntax.self,
-                where: idiomSliLiteral,
-                severity: severity,
-                identifier: "sli literal",
-                message: idiomSliLiteralMessage
-            )
-        }
-    )
+    public static let `sli literal` = Lint.Rule(.`sli literal`) { source in
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree, where: idiomSliLiteral).map { Lint.Rule.Site($0) }
+    }
 }
-
-@usableFromInline
-internal let idiomSliLiteralMessage: Swift::String =
-    "[sli literal] [IDX-019]: verbose compile-time-constant "
-    + "`Index`/`Tagged` construction wraps an integer literal in "
-    + "`Ordinal(UInt(…))`. The tagged SLI carve-out "
-    + "(`Tagged: ExpressibleByIntegerLiteral`) makes literals infer — "
-    + "write the bare integer literal (e.g. `slab[0]`). Keep the explicit "
-    + "`Index<Element>(Ordinal(UInt(x)))` construction only for runtime "
-    + "values (identifiers, member accesses, call results)."
 
 internal func idiomSliOuterCalleeName(_ call: FunctionCallExprSyntax) -> Swift::String? {
     let callee = call.calledExpression

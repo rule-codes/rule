@@ -1,70 +1,16 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `int public parameter` = Lint.Rule(
-        id: "int public parameter",
-        default: .warning,
-        controls: [
-            .init(
-                id: "int public parameter witnesses and source location",
-                source: "public struct Count: ExpressibleByIntegerLiteral, RawRepresentable { public init(integerLiteral value: Int) {}; "
-                    + "public init?(rawValue: Int) {}; public init?(exactly value: Int) {} }\n"
-                    + "public func check(_ ok: Cardinal, line: Int = #line, column: Int = #column) {}\n"
-                    + "public struct Decimal: FloatingPoint { public init(sign: FloatingPointSign, exponent: Int, significand: Decimal) {} }",
-                path: "Sources/Naming Core/Witness.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "int public parameter public int",
-                source: "public func read(count: Int) {}",
-                path: "Sources/Naming Core/PublicInt.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "int public parameter internal int",
-                source: "func read(count: Int) {}",
-                path: "Sources/Naming Core/InternalInt.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "int public parameter cardinal",
-                source: "public func read(count: Cardinal) {}",
-                path: "Sources/Naming Core/Cardinal.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            return namingIntParameterFindings(in: source.tree).map { finding in
-                Lint.Scope.record(
-                    at: finding.position,
-                    in: source,
-                    severity: severity,
-                    identifier: "int public parameter",
-                    message: finding.message
-                )
-            }
-        }
-    )
+        .`int public parameter`
+    ) { source in
+        if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
+        return namingIntParameterSites(in: source.tree)
+    }
 }
-
-private let namingIntParameterMessageParameter: Swift::String =
-    "[int public parameter] [IMPL-010]: public function/initializer/subscript "
-    + "signature has a bare `Int` parameter. Say what the number is: a count "
-    + "takes `Cardinal` or `Index<T>.Count`; a position takes `Ordinal` or "
-    + "`Index<T>`; a mathematical operand (the degree of a root, an exponent, "
-    + "a sign, a factor) is generic over `BinaryInteger`. A count or a "
-    + "position is never generic over `BinaryInteger`: that still accepts an "
-    + "`Int`. Convert via a boundary overload internally: `Int(bitPattern:)` "
-    + "lives in one place, once, forever (per [IMPL-010])."
-
-private let namingIntParameterMessageReturn: Swift::String =
-    "[int public parameter] [IMPL-010]: public function/subscript returns a "
-    + "bare `Int`. Say what the number is: a count is a `Cardinal` or an "
-    + "`Index<T>.Count`, a position an `Ordinal` or an `Index<T>`, so that "
-    + "consumers see typed intent rather than a raw machine integer."
 
 private let namingIntParameterWitnessLabels: Swift::Set<Swift::String> = [
     "integerLiteral", "rawValue", "exactly", "truncatingIfNeeded", "clamping", "bitPattern",
@@ -104,10 +50,8 @@ private func namingIntParameterIsBareInt(_ type: TypeSyntax) -> Bool {
     return false
 }
 
-private func namingIntParameterFindings(
-    in tree: SourceFileSyntax
-) -> [(position: AbsolutePosition, message: Swift::String)] {
-    var findings: [(position: AbsolutePosition, message: Swift::String)] = []
+private func namingIntParameterSites(in tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+    var sites: [Lint.Rule.Site] = []
 
     func checkParameters(_ parameters: FunctionParameterListSyntax) {
         for parameter in parameters {
@@ -117,7 +61,7 @@ private func namingIntParameterFindings(
             {
                 continue
             }
-            findings.append((parameter.firstName.positionAfterSkippingLeadingTrivia, namingIntParameterMessageParameter))
+            sites.append(Lint.Rule.Site(parameter.firstName, case: "parameter"))
         }
     }
 
@@ -129,7 +73,7 @@ private func namingIntParameterFindings(
             }
             checkParameters(function.signature.parameterClause.parameters)
             if let returnClause = function.signature.returnClause, namingIntParameterIsBareInt(returnClause.type) {
-                findings.append((returnClause.type.positionAfterSkippingLeadingTrivia, namingIntParameterMessageReturn))
+                sites.append(Lint.Rule.Site(returnClause.type, case: "return"))
             }
         } else if let initializer = node.as(InitializerDeclSyntax.self) {
             guard Naming.hasPublicOrOpenEffective(node, modifiers: initializer.modifiers) else { return .visitChildren }
@@ -145,12 +89,10 @@ private func namingIntParameterFindings(
             guard Naming.hasPublicOrOpenEffective(node, modifiers: subscriptDecl.modifiers) else { return .visitChildren }
             checkParameters(subscriptDecl.parameterClause.parameters)
             if namingIntParameterIsBareInt(subscriptDecl.returnClause.type) {
-                findings.append(
-                    (subscriptDecl.returnClause.type.positionAfterSkippingLeadingTrivia, namingIntParameterMessageReturn)
-                )
+                sites.append(Lint.Rule.Site(subscriptDecl.returnClause.type, case: "return"))
             }
         }
         return .visitChildren
     }
-    return findings
+    return sites
 }

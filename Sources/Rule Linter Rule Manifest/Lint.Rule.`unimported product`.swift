@@ -1,83 +1,17 @@
 internal import File_System
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftParser
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `unimported product` = Lint.Rule(
-        id: "unimported product",
-        default: .warning,
-        controls: [
-            .init(
-                id: "unimported product no source imports it",
-                source: """
-                    import PackageDescription
-
-                    let package = Package(
-                        name: "Fixture",
-                        dependencies: [.package(url: "https://github.com/rule-codes/time", branch: "main")],
-                        targets: [.target(name: "Fixture", dependencies: [.product(name: "Time", package: "time")])]
-                    )
-                    """,
-                path: "Package.swift",
-                expectation: .findings(1),
-                files: ["Sources/Fixture/Fixture.swift": "import Foundation"]
-            ),
-            .init(
-                id: "unimported product a source imports it",
-                source: """
-                    import PackageDescription
-
-                    let package = Package(
-                        name: "Fixture",
-                        dependencies: [.package(url: "https://github.com/rule-codes/time", branch: "main")],
-                        targets: [.target(name: "Fixture", dependencies: [.product(name: "Time", package: "time")])]
-                    )
-                    """,
-                path: "Package.swift",
-                expectation: .clean,
-                files: ["Sources/Fixture/Fixture.swift": "public import Time"]
-            ),
-            .init(
-                id: "unimported product a macro product is not imported",
-                source: """
-                    import PackageDescription
-
-                    let package = Package(
-                        name: "Fixture",
-                        dependencies: [.package(url: "https://github.com/rule-codes/coder", branch: "main")],
-                        targets: [.target(name: "Fixture", dependencies: [.product(name: "Coder Macros", package: "coder")])]
-                    )
-                    """,
-                path: "Package.swift",
-                expectation: .clean,
-                files: ["Sources/Fixture/Fixture.swift": "import Foundation"]
-            ),
-            .init(
-                id: "unimported product absent materialized sources",
-                source: """
-                    import PackageDescription
-
-                    let package = Package(
-                        name: "Fixture",
-                        targets: [.target(name: "Fixture", dependencies: [.product(name: "Time", package: "time")])]
-                    )
-                    """,
-                path: "/Controls/UnimportedProduct/Package.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            unimportedProductFindings(source: source, severity: severity)
-        }
-    )
+    public static let `unimported product` = Lint.Rule(.`unimported product`) { source in
+        unimportedProductSites(source: source)
+    }
 }
 
-internal func unimportedProductFindings(
-    source: borrowing Lint.Source.Parsed,
-    severity: Diagnostic.Severity
-) -> [Diagnostic.Record] {
+internal func unimportedProductSites(source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site] {
     let runPath = Swift::String(describing: source.path)
     guard runPath == "Package.swift" || runPath.hasSuffix("/Package.swift") else { return [] }
     let filePath = source.file.name.id
@@ -97,7 +31,7 @@ internal func unimportedProductFindings(
         }
     }
 
-    var records: [Diagnostic.Record] = []
+    var sites: [Lint.Rule.Site] = []
     for target in manifest.targets {
         var imported: Swift::Set<Swift::String> = []
         if onDisk {
@@ -131,17 +65,14 @@ internal func unimportedProductFindings(
             let modules = members[name] ?? [packageTargetImportEdgeNormalize(name)]
             let expands = !modules.isDisjoint(with: macros) || (members[name] == nil && name.hasSuffix(" Macros"))
             guard !expands, modules.isDisjoint(with: imported) else { continue }
-            records.append(
-                source.record(
+            sites.append(
+                Lint.Rule.Site(
                     at: target.position,
-                    severity: severity,
-                    identifier: "unimported product",
-                    message: "[unimported product]: target `\(target.name)` lists the product `\(name)`, and no source "
-                        + "file of the target imports a module of it. Remove the entry; a product that only a macro "
-                        + "expansion needs is not a finding."
+                    case: "unimported",
+                    ["target": target.name, "product": name]
                 )
             )
         }
     }
-    return records
+    return sites
 }

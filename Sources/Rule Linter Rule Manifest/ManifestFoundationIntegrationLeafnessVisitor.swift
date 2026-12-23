@@ -1,86 +1,11 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `foundation integration leaf target` = Lint.Rule(
-        id: "foundation integration leaf target",
-        default: .warning,
-        controls: [
-            .init(
-                id: "foundation integration leaf target missing product",
-                source: "let package = Package(products: [], targets: ["
-                    + ".target(name: \"Example Foundation Integration\")])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "foundation integration leaf target dedicated product",
-                source: "let package = Package(products: ["
-                    + ".library(name: \"Example Foundation Integration\", "
-                    + "targets: [\"Example Foundation Integration\"])], targets: ["
-                    + ".target(name: \"Example Foundation Integration\")])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "foundation integration leaf target versioned executable product",
-                source: "let package = Package(products: ["
-                    + ".executable(name: \"Example Foundation Integration\", "
-                    + "targets: [\"Example Foundation Integration\"])], targets: ["
-                    + ".executableTarget(name: \"Example Foundation Integration\")])",
-                path: "Package@swift-6.4.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "foundation integration leaf target typed manifest vocabulary",
-                source: "extension String { static let css: Self = \"CSS\"; "
-                    + "static let cssTheming: Self = \"CSS Theming\"; "
-                    + "var tests: Self { self + \" Tests\" } }; "
-                    + "extension Target.Dependency { static var cssTheming: Self { "
-                    + ".target(name: .cssTheming) } }; "
-                    + "let package = Package(products: ["
-                    + ".library(name: \"CSS Theming Foundation Integration\", "
-                    + "targets: [\"CSS Theming Foundation Integration\"])], targets: ["
-                    + ".target(name: .cssTheming), "
-                    + ".target(name: \"CSS Theming Foundation Integration\", "
-                    + "dependencies: [.cssTheming]), "
-                    + ".testTarget(name: .css.tests, dependencies: [.cssTheming])])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "foundation integration leaf target tested by its own test target",
-                source: "let package = Package(products: ["
-                    + ".library(name: \"Example Foundation Integration\", "
-                    + "targets: [\"Example Foundation Integration\"])], targets: ["
-                    + ".target(name: \"Example Foundation Integration\"), "
-                    + ".testTarget(name: \"Example Foundation Integration Tests\", "
-                    + "dependencies: [\"Example Foundation Integration\"])])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "foundation integration leaf target depended on by a library target",
-                source: "let package = Package(products: ["
-                    + ".library(name: \"Example Foundation Integration\", "
-                    + "targets: [\"Example Foundation Integration\"])], targets: ["
-                    + ".target(name: \"Example Foundation Integration\"), "
-                    + ".target(name: \"Example\", dependencies: [\"Example Foundation Integration\"]), "
-                    + ".testTarget(name: \"Example Tests\", dependencies: [\"Example\"])])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "foundation integration leaf target typed name missing product",
-                source: "extension String { static let integration: Self = "
-                    + "\"Example Foundation Integration\" }; "
-                    + "let package = Package(products: [], targets: ["
-                    + ".target(name: .integration)])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-        ],
+        .`foundation integration leaf target`,
         observe: { source, severity in
             guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(
@@ -105,19 +30,6 @@ extension Lint.Rule {
         }
     )
 }
-
-private let manifestFoundationIntegrationLeafnessMessage: Swift::String =
-    "[foundation integration leaf target]: a target named `* Foundation "
-    + "Integration` must be a LEAF — declared as a `.library` or `.executable` product "
-    + "of "
-    + "its own, and depended on by no other target. A name-based "
-    + "exclusion (the Tier 2 SwiftLint carve-out) grants the "
-    + "Foundation-freedom exception on the name alone and cannot see "
-    + "this. Either declare a dedicated `.library` or `.executable` product exposing "
-    + "only "
-    + "this target, or remove it from whichever other target's "
-    + "`dependencies:` still lists it (per "
-    + "swift-structured-queries#2)."
 
 private let manifestFoundationIntegrationTargetFactories: Swift::Set<Swift::String> = [
     "target", "testTarget", "executableTarget", "macro", "plugin",
@@ -350,7 +262,7 @@ extension ManifestFoundationIntegrationLeafnessVisitor {
                     ),
                     severity: severity,
                     identifier: "foundation integration leaf target",
-                    message: manifestFoundationIntegrationLeafnessMessage
+                    message: Guidance.Rule<Lint.Place>.`foundation integration leaf target`.message()
                 )
             )
         }

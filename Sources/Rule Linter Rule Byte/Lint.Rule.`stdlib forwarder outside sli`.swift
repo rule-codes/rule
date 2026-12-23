@@ -1,80 +1,35 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `stdlib forwarder outside sli` = Lint.Rule(
-        id: "stdlib forwarder outside sli",
-        default: .warning,
-        controls: [
-            .init(
-                id: "stdlib forwarder outside sli primary Array",
-                source: "extension Array where Element == UInt8 { @_disfavoredOverload public func append(_ value: UInt8) {} }",
-                path: "Sources/Binary Core/Forwarder.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "stdlib forwarder outside sli integration Array",
-                source: "extension Array where Element == UInt8 { @_disfavoredOverload public func append(_ value: UInt8) {} }",
-                path: "Sources/Binary Standard Library Integration/Forwarder.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "stdlib forwarder outside sli rule.codes type",
-                source: "extension ArraySlice<Byte> { @_disfavoredOverload public func append(_ value: UInt8) {} }",
-                path: "Sources/Binary Core/ByteInputForwarder.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            guard !byteStdlibForwarderHostIsSLI(source.file.name.id) else { return [] }
-            var positions: [AbsolutePosition] = []
-            Lint.Syntax.walk(in: source.tree) { node in
-                if let function = node.as(FunctionDeclSyntax.self),
-                    byteStdlibForwarderHasDisfavoredOverload(function.attributes),
-                    let enclosing = byteEnclosingExtension(node),
-                    byteStdlibForwarderTypeIsStdlibType(enclosing.extendedType),
-                    byteStdlibForwarderFunctionMentionsUInt8(function)
-                        || byteStdlibForwarderExtensionConstraintMentionsUInt8(enclosing)
-                {
-                    positions.append(function.funcKeyword.positionAfterSkippingLeadingTrivia)
-                } else if let initializer = node.as(InitializerDeclSyntax.self),
-                    byteStdlibForwarderHasDisfavoredOverload(initializer.attributes),
-                    let enclosing = byteEnclosingExtension(node),
-                    byteStdlibForwarderTypeIsStdlibType(enclosing.extendedType),
-                    byteStdlibForwarderInitializerMentionsUInt8(initializer)
-                        || byteStdlibForwarderExtensionConstraintMentionsUInt8(enclosing)
-                {
-                    positions.append(initializer.initKeyword.positionAfterSkippingLeadingTrivia)
-                }
-                return .visitChildren
+    public static let `stdlib forwarder outside sli` = Lint.Rule(.`stdlib forwarder outside sli`) { source in
+        guard !byteStdlibForwarderHostIsSLI(source.file.name.id) else { return [] }
+        var positions: [AbsolutePosition] = []
+        Lint.Syntax.walk(in: source.tree) { node in
+            if let function = node.as(FunctionDeclSyntax.self),
+                byteStdlibForwarderHasDisfavoredOverload(function.attributes),
+                let enclosing = byteEnclosingExtension(node),
+                byteStdlibForwarderTypeIsStdlibType(enclosing.extendedType),
+                byteStdlibForwarderFunctionMentionsUInt8(function)
+                    || byteStdlibForwarderExtensionConstraintMentionsUInt8(enclosing)
+            {
+                positions.append(function.funcKeyword.positionAfterSkippingLeadingTrivia)
+            } else if let initializer = node.as(InitializerDeclSyntax.self),
+                byteStdlibForwarderHasDisfavoredOverload(initializer.attributes),
+                let enclosing = byteEnclosingExtension(node),
+                byteStdlibForwarderTypeIsStdlibType(enclosing.extendedType),
+                byteStdlibForwarderInitializerMentionsUInt8(initializer)
+                    || byteStdlibForwarderExtensionConstraintMentionsUInt8(enclosing)
+            {
+                positions.append(initializer.initKeyword.positionAfterSkippingLeadingTrivia)
             }
-            return positions.map { position in
-                source.record(
-                    at: position,
-                    severity: severity,
-                    identifier: "stdlib forwarder outside sli",
-                    message: byteStdlibForwarderOutsideSLIMessage
-                )
-            }
+            return .visitChildren
         }
-    )
+        return positions.map { Lint.Rule.Site(at: $0) }
+    }
 }
-
-@usableFromInline
-internal let byteStdlibForwarderOutsideSLIMessage: Swift::String =
-    "[stdlib forwarder outside sli] [API-BYTE-007]: declaration extends "
-    + "a stdlib type (Array, ContiguousArray, ArraySlice, Span, "
-    + "UnsafeBufferPointer, …), carries `@_disfavoredOverload`, and "
-    + "references `UInt8` in its surface, but lives in a byte-domain "
-    + "primary module. Stdlib-interop UInt8 forwarders MUST live in the "
-    + "package's `* Standard Library Integration` target (the forwarder "
-    + "delegates to the `[Byte]`-typed primary via `.lazy.map(Byte.init)` "
-    + "or `[Byte](uint8s)`). Move this declaration to a sibling target "
-    + "named `<Package> Standard Library Integration`. "
-    + "(Extensions on rule.codes types with UInt8-accepting "
-    + "`@_disfavoredOverload` convenience inits/methods are legitimate "
-    + "primary-module surface and do NOT fire this rule.)"
 
 private func byteStdlibForwarderHostIsSLI(_ filePath: Swift::String) -> Swift::Bool {
     let components = filePath.split(separator: "/", omittingEmptySubsequences: true).map(

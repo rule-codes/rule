@@ -1,89 +1,17 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `string utf8 scanning` = Lint.Rule(
-        id: "string utf8 scanning",
-        default: .error,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "string utf8 scanning scalar append",
-                source: "func build(_ text: inout String, _ scalar: Unicode.Scalar) { text.unicodeScalars.append(scalar) }",
-                path: "Sources/Idiom Consumer/Append.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "string utf8 scanning unicode scalars",
-                source: "func scan(content: String) { _ = content.unicodeScalars.firstIndex(of: \"x\") }",
-                path: "Sources/String Core/UnicodeScalars.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "string utf8 scanning utf8",
-                source: "func scan(content: String) { _ = content.utf8.firstIndex(of: 0x78) }",
-                path: "Sources/String Core/UTF8.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "string utf8 scanning general category",
-                source: "func printable(_ text: String) -> Bool { text.unicodeScalars.allSatisfy { $0.properties.generalCategory != .control } }",
-                path: "Sources/String Core/Printable.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "string utf8 scanning code point ranges",
-                source: "func encode(_ input: String) -> [Unicode.Scalar] { Array(input.unicodeScalars).filter { $0.value < 0x80 } }\n"
-                    + "func controls(_ text: String) -> Bool { for scalar in text.unicodeScalars { "
-                    + "if scalar.value <= 0x1F { return true } }; return false }\n"
-                    + "func valid(_ text: String, allowing allowed: (Unicode.Scalar) -> Bool) -> Bool { "
-                    + "var scalars = text.unicodeScalars.makeIterator(); while let scalar = scalars.next() { "
-                    + "guard allowed(scalar) else { return false } }; return true }",
-                path: "Sources/String Core/CodePoints.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "string utf8 scanning value beside a byte search",
-                source: "func scan(content: String) -> Int { _ = content.unicodeScalars.firstIndex(of: \"x\"); return count.value }",
-                path: "Sources/String Core/Count.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "string utf8 scanning Foundation",
-                source: "import Foundation\nfunc scan(content: String) { _ = content.unicodeScalars.firstIndex(of: \"x\") }",
-                path: "Sources/String Foundation Integration/UnicodeScalars.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            guard !idiomFileImportsFoundation(source.tree) else {
-                return []
-            }
-            return Lint.Syntax.collect(MemberAccessExprSyntax.self, in: source.tree, where: idiomScansUnicodeScalars).map { node in
-                source.record(
-                    at: node.declName.baseName,
-                    severity: severity,
-                    identifier: "string utf8 scanning",
-                    message: idiomStringUTF8ScanningMessage
-                )
-            }
+    public static let `string utf8 scanning` = Lint.Rule(.`string utf8 scanning`, default: .error, suppression: .next) { source in
+        guard !idiomFileImportsFoundation(source.tree) else {
+            return []
         }
-    )
+        return Lint.Syntax.collect(MemberAccessExprSyntax.self, in: source.tree, where: idiomScansUnicodeScalars)
+            .map { Lint.Rule.Site($0.declName.baseName) }
+    }
 }
-
-@usableFromInline
-internal let idiomStringUTF8ScanningMessage: Swift::String =
-    "[string utf8 scanning] [IMPL-089]: `.unicodeScalars` access is "
-    + "the wrong code-unit view for Foundation-free string scanning. "
-    + "Use `.utf8` — byte-literal matching is O(n), no Unicode table "
-    + "dependency, and the correct semantics for newline discovery, "
-    + "substring search, percent decoding, path component splitting. "
-    + "An algorithm DEFINED over Unicode scalars / code points rather than bytes — e.g. RFC 3492 Punycode, "
-    + "or a Unicode normalization / case-mapping algorithm — is not reported: the declaration that reads the "
-    + "scalars returns `Unicode.Scalar` values, takes a function of them, or compares a scalar's `value` with a "
-    + "number; a `for` loop body or closure predicate over the scalars consults their `properties`. "
-    + "The code changes: scan `.utf8`; a code-point algorithm takes or returns `Unicode.Scalar` values."
 
 private let idiomFoundationModuleFamily: Swift::Set<Swift::String> = [
     "Foundation",

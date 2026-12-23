@@ -1,53 +1,13 @@
 internal import Lint
+internal import Rule_Definitions
 
-internal let manifestCanonicalSettingsTailFork: Swift::String = manifestCanonicalSettingsTail.replacing(
-    "[.system, .binary, .plugin, .macro]",
-    with: "[.system, .binary, .plugin, .macro, .test]"
-)
+internal let manifestCanonicalSettingsTailFork: Swift::String = canonicalSettingsTailInFork
 
 internal let manifestCanonicalSettingsTailUpstreamConditions: Swift::Set<Swift::String> = [
     "target.type == .test",
     "[.test].contains(target.type)",
     "[.macro, .test].contains(target.type)",
     "[.test, .macro].contains(target.type)",
-]
-
-internal let manifestCanonicalSettingsTailUpstreamLoop: Swift::String = """
-    for target in package.targets where target.type == .test {
-        target.swiftSettings = (target.swiftSettings ?? []) + [
-            .enableUpcomingFeature("ExistentialAny"),
-        ]
-    }
-
-    """
-
-internal let manifestCanonicalSettingsTailForkControls: [Lint.Rule.Control] = [
-    .init(
-        id: "canonical settings tail in fork own loop",
-        source: "let package = Package(name: \"Fixture\")\n\n" + manifestCanonicalSettingsTailFork,
-        path: "Package.swift",
-        expectation: .clean
-    ),
-    .init(
-        id: "canonical settings tail in fork own and upstream loop",
-        source: "let package = Package(name: \"Fixture\")\n\n" + manifestCanonicalSettingsTailFork + "\n"
-            + manifestCanonicalSettingsTailUpstreamLoop,
-        path: "Package.swift",
-        expectation: .clean
-    ),
-    .init(
-        id: "canonical settings tail in fork upstream loop over libraries",
-        source: "let package = Package(name: \"Fixture\")\n\n" + manifestCanonicalSettingsTailFork + "\n"
-            + manifestCanonicalSettingsTailUpstreamLoop.replacing("target.type == .test", with: "target.type == .regular"),
-        path: "Package.swift",
-        expectation: .findings(1)
-    ),
-    .init(
-        id: "canonical settings tail in fork missing",
-        source: "let package = Package(name: \"Fixture\")\n",
-        path: "Package.swift",
-        expectation: .findings(1)
-    ),
 ]
 
 internal func manifestSettingsLoopEnd(_ text: Swift::Substring) -> Swift::String.Index? {

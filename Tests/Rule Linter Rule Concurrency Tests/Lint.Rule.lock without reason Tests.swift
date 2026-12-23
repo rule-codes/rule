@@ -17,7 +17,7 @@ extension `Lint.Rule Tests` {
         }
 
         @Test func `a stored lock of any kind is a finding`() {
-            #expect(Self.findings("final class C { let count = Mutex(0) }").map(\.message) == [concurrencyLockWithoutReasonMessage])
+            #expect(Self.findings("final class C { let count = Mutex(0) }").map(\.message) == [Self.rule.definition?.message() ?? ""])
             #expect(Self.findings("final class C { let state: Lock<State> }").count == 1)
             #expect(Self.findings("final class C { let state: Async.Mutex<State> }").count == 1)
             #expect(Self.findings("struct S { let mutex: Kernel.Thread.Mutex }").count == 1)

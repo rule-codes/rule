@@ -1,45 +1,14 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `tagged extension public init` = Lint.Rule(
-        id: "tagged extension public init",
-        default: .warning,
-        controls: [
-            .init(
-                id: "tagged extension public init exposed initializer",
-                source: "extension Tagged { public init(rawValue: String) { fatalError() } }",
-                path: "Sources/Raw Value Core/ExposedInitializer.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "tagged extension public init internal initializer",
-                source: "extension Tagged { init(rawValue: String) { fatalError() } }",
-                path: "Sources/Raw Value Core/InternalInitializer.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "tagged extension public init protocol witness boundary",
-                source: "extension Tagged: Decodable { "
-                    + "public init(from decoder: any Decoder) throws { fatalError() } }",
-                path: "Sources/Raw Value Core/DecodableWitness.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            return `Raw Value Tagged Extension Public Init Visitor`.collect(in: source, severity: severity)
-        }
-    )
+    public static let `tagged extension public init` = Lint.Rule(.`tagged extension public init`) { source in
+        if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
+        return `Raw Value Tagged Extension Public Init Visitor`.found(in: source.tree)
+    }
 }
-
-private let taggedExtensionPublicInitMessage: Swift::String =
-    "[tagged extension public init] [PATTERN-019]: extensions on `Tagged` "
-    + "MUST NOT provide `public init` — bypasses the brand's bounded invariants. "
-    + "Callers reaching through an extension init never cross the validation gate "
-    + "the tag owner controls. Drop the init, or move construction behind a "
-    + "validating factory at the brand owner's layer."
 
 private let taggedExtensionPublicInitProtocolWitnessCitations: [Swift::String: Swift::String] = [
     "ExpressibleByIntegerLiteral":
@@ -153,11 +122,8 @@ extension `Raw Value Tagged Extension Public Init Visitor` {
         return bindsUnderlying && !bindsTag
     }
 
-    static func collect(
-        in source: borrowing Lint.Source.Parsed,
-        severity: Diagnostic.Severity
-    ) -> [Diagnostic.Record] {
-        Lint.Syntax.collect(ExtensionDeclSyntax.self, in: source.tree).flatMap { node -> [Diagnostic.Record] in
+    static func found(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
+        Lint.Syntax.collect(ExtensionDeclSyntax.self, in: tree).flatMap { node -> [Lint.Rule.Site] in
             guard extendsTagged(node.extendedType) else { return [] }
             let conformingProtocols = inheritanceLeafNames(node.inheritanceClause)
             let isProtocolWitnessExtension = conformingProtocols.contains { proto in
@@ -166,19 +132,14 @@ extension `Raw Value Tagged Extension Public Init Visitor` {
             if isProtocolWitnessExtension || isFreeGenericTagDomainExtension(node.genericWhereClause) {
                 return []
             }
-            return node.memberBlock.members.compactMap { member -> Diagnostic.Record? in
+            return node.memberBlock.members.compactMap { member -> Lint.Rule.Site? in
                 guard let initDecl = member.decl.as(InitializerDeclSyntax.self),
                     isEffectivelyPublicInit(
                         initModifiers: initDecl.modifiers,
                         extensionModifiers: node.modifiers
                     )
                 else { return nil }
-                return source.record(
-                    at: initDecl.initKeyword,
-                    severity: severity,
-                    identifier: "tagged extension public init",
-                    message: taggedExtensionPublicInitMessage
-                )
+                return Lint.Rule.Site(initDecl.initKeyword)
             }
         }
     }

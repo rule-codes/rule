@@ -1,54 +1,17 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `callback result over throws thunk` = Lint.Rule(
-        id: "callback result over throws thunk",
-        default: .warning,
-        controls: [
-            .init(
-                id: "callback result over throws thunk result callback",
-                source: "func register(_ callback: (Result<Int, Read.Error>) -> Void) {}",
-                path: "Sources/Throws Consumer/ResultCallback.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "callback result over throws thunk typed thunk",
-                source: "func register(_ callback: (() throws(Read.Error) -> Int) -> Void) {}",
-                path: "Sources/Throws Consumer/TypedThunkCallback.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "callback result over throws thunk return value",
-                source: "func read() -> Result<Int, Read.Error> { fatalError() }",
-                path: "Sources/Throws Consumer/ResultReturn.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            Lint.Syntax.collect(FunctionTypeSyntax.self, in: source.tree)
-                .flatMap { node in
-                    node.parameters.compactMap { resultCallbackTokenPosition(in: $0.type) }
-                }
-                .map { position in
-                    Lint.Scope.record(
-                        at: position,
-                        in: source,
-                        severity: severity,
-                        identifier: "callback result over throws thunk",
-                        message: throwsResultCallbackMessage
-                    )
-                }
-        }
-    )
+    public static let `callback result over throws thunk` = Lint.Rule(.`callback result over throws thunk`) { source in
+        Lint.Syntax.collect(FunctionTypeSyntax.self, in: source.tree)
+            .flatMap { node in
+                node.parameters.compactMap { resultCallbackTokenPosition(in: $0.type) }
+            }
+            .map { Lint.Rule.Site(at: $0) }
+    }
 }
-
-@usableFromInline
-internal let throwsResultCallbackMessage: Swift::String =
-    "[callback result over throws thunk] [IMPL-092]: callback closure "
-    + "parameters MUST deliver outcomes via a `() throws(E) -> T` thunk, "
-    + "not a `Result<T, E>` value."
 
 private func resultCallbackTokenPosition(in type: TypeSyntax) -> AbsolutePosition? {
     var current = type

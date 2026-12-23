@@ -11,48 +11,29 @@ extension Lint.Feature {
 
     package static let suffix: Swift::String = " Feature"
 
-    package static let scope: Swift::String =
-        "inside `@Feature` types, extensions of them, and every file of a target whose name ends "
-        + "in ` Feature`"
-
-    package static let reach: Swift::String = "in every source file of the app, adapters included (tests are exempt)"
-
-    package static func observe(
+    package static func sites(
         _ kind: Kind,
-        identifier: Swift::String,
-        citation: Swift::String? = nil,
-        statement: Swift::String? = nil,
-        message: Swift::String,
+        in source: borrowing Lint.Source.Parsed,
+        case name: Swift::String,
         reach: Reach = .feature
-    ) -> @Sendable (borrowing Lint.Source.Parsed, Diagnostic.Severity) -> Lint.Rule.Observation {
-        Lint.Rule.measured { source, severity in
-            let everywhere = reach == .app && !Self.isTest(source.path.underlying)
-            let scan = Scan(
-                tree: source.tree,
-                index: Lint.Rule.Scope.Index.of(source),
-                target: everywhere || (reach == .feature && Lint.Scope.Target.named(source.path, suffix: suffix)),
-                computed: kind == .changeOfComputed ? Lint.Feature.Computed.names(source) : []
-            )
-            return scan.hits.filter { $0.kind == kind }.map { hit in
-                Lint.Scope.record(
-                    at: hit.node,
-                    in: source,
-                    severity: severity,
-                    identifier: identifier,
-                    message: "\(head(identifier, citation)): " + (statement.map { "\($0) Here: " } ?? "") + "\(hit.detail). \(message)"
-                )
-            }
+    ) -> [Lint.Rule.Site] {
+        hits(kind, in: source, reach: reach).map { hit in
+            Lint.Rule.Site(hit.node, case: name, ["detail": hit.detail])
         }
+    }
+
+    static func hits(_ kind: Kind, in source: borrowing Lint.Source.Parsed, reach: Reach) -> [Hit] {
+        let everywhere = reach == .app && !Self.isTest(source.path.underlying)
+        let scan = Scan(
+            tree: source.tree,
+            index: Lint.Rule.Scope.Index.of(source),
+            target: everywhere || (reach == .feature && Lint.Scope.Target.named(source.path, suffix: suffix)),
+            computed: kind == .changeOfComputed ? Lint.Feature.Computed.names(source) : []
+        )
+        return scan.hits.filter { $0.kind == kind }
     }
 
     static func isTest(_ path: Swift::String) -> Swift::Bool {
         path.hasPrefix("Tests/") || path.contains("/Tests/")
-    }
-}
-
-extension Lint.Feature {
-
-    package static func head(_ identifier: Swift::String, _ citation: Swift::String?) -> Swift::String {
-        (["[\(identifier)]"] + (citation?.split(separator: " ").map { "[\($0)]" } ?? [])).joined(separator: " ")
     }
 }

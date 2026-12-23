@@ -1,70 +1,31 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `binary serializable rawvalue uint8` = Lint.Rule(
-        id: "binary serializable rawvalue uint8",
-        default: .warning,
-        controls: [
-            .init(
-                id: "binary serializable rawvalue uint8 conformer",
-                source: "public struct TypeOfService: Binary.Serializable { public let rawValue: UInt8 }",
-                path: "Sources/Byte Core/ConformingUInt8.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "binary serializable rawvalue uint8 Byte",
-                source: "public struct TypeOfService: Binary.Serializable { public let rawValue: Byte }",
-                path: "Sources/Byte Core/ConformingByte.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "binary serializable rawvalue uint8 nonconforming",
-                source: "public struct TypeOfService { public let rawValue: UInt8 }",
-                path: "Sources/Byte Core/NonconformingUInt8.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            var conforming: Swift::Set<Swift::String> = []
-            var rawValues: [(path: Swift::String, position: AbsolutePosition)] = []
-            Lint.Syntax.walk(in: source.tree) { node in
-                if let type = byteNominalType(node) {
-                    let path = byteNominalPath(of: node).joined(separator: ".")
-                    if let inheritance = type.inheritance, inheritanceContainsSerializableLikeProtocol(inheritance) {
-                        conforming.insert(path)
-                    }
-                    rawValues += byteRawValueUInt8Positions(in: type.members).map { (path, $0) }
-                } else if let node = node.as(ExtensionDeclSyntax.self),
-                    let inheritance = node.inheritanceClause,
-                    inheritanceContainsSerializableLikeProtocol(inheritance),
-                    let typeName = byteExtensionExtendedLeafName(node.extendedType)
-                {
-                    conforming.insert(typeName)
+    public static let `binary serializable rawvalue uint8` = Lint.Rule(.`binary serializable rawvalue uint8`) { source in
+        var conforming: Swift::Set<Swift::String> = []
+        var rawValues: [(path: Swift::String, position: AbsolutePosition)] = []
+        Lint.Syntax.walk(in: source.tree) { node in
+            if let type = byteNominalType(node) {
+                let path = byteNominalPath(of: node).joined(separator: ".")
+                if let inheritance = type.inheritance, inheritanceContainsSerializableLikeProtocol(inheritance) {
+                    conforming.insert(path)
                 }
-                return .visitChildren
+                rawValues += byteRawValueUInt8Positions(in: type.members).map { (path, $0) }
+            } else if let node = node.as(ExtensionDeclSyntax.self),
+                let inheritance = node.inheritanceClause,
+                inheritanceContainsSerializableLikeProtocol(inheritance),
+                let typeName = byteExtensionExtendedLeafName(node.extendedType)
+            {
+                conforming.insert(typeName)
             }
-            return rawValues.filter { conforming.contains($0.path) }.map { entry in
-                source.record(
-                    at: entry.position,
-                    severity: severity,
-                    identifier: "binary serializable rawvalue uint8",
-                    message: byteBinarySerializableRawValueUInt8Message
-                )
-            }
+            return .visitChildren
         }
-    )
+        return rawValues.filter { conforming.contains($0.path) }.map { Lint.Rule.Site(at: $0.position) }
+    }
 }
-
-@usableFromInline
-internal let byteBinarySerializableRawValueUInt8Message: Swift::String =
-    "[binary serializable rawvalue uint8] [API-BYTE-004]: type conforms "
-    + "to `Binary.Serializable` / `Binary.Parseable` and stores "
-    + "`rawValue: UInt8`. Per the W2 discrimination rubric (broader-l2-l3"
-    + "-byte-typing-gap-plan.md § Wave 2): if rawValue participates in "
-    + "arithmetic, KEEP `UInt8` and bridge via `.underlying`; if it's a "
-    + "bit-field / kind-tag / opaque byte, RETYPE storage to `Byte`."
 
 private func byteNominalType(_ node: Syntax) -> (inheritance: InheritanceClauseSyntax?, members: MemberBlockSyntax)? {
     if let node = node.as(StructDeclSyntax.self) { return (node.inheritanceClause, node.memberBlock) }

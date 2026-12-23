@@ -1,87 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
-public import Rule
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `actor call in loop` = Lint.Rule.`actor call in loop`(in: nil)
-
-    public static func `actor call in loop`(
-        in repository: Rule::Rule.Repository.Coordinate?
-    ) -> Lint.Rule {
-        .allocation(
-            id: "actor call in loop",
-            in: repository,
-            controls: { root in
-                [
-                    .init(
-                        id: "actor call in loop for",
-                        source: "actor Counter { var n = 0; func bump() { n += 1 } }\nfunc f(_ c: Counter) async { for _ in 0..<10 { await c.bump() } }",
-                        path: "\(root)/Sources/Kernel/Counter.swift",
-                        expectation: .findings(1)
-                    ),
-                    .init(
-                        id: "actor call in loop made here",
-                        source: "actor Counter { var n = 0; func bump() { n += 1 } }\nfunc f() async { let c = Counter(); var i = 0; while i < 3 { await c.bump(); await c.bump(); i += 1 } }",
-                        path: "\(root)/Sources/Kernel/Made.swift",
-                        expectation: .findings(1)
-                    ),
-                    .init(
-                        id: "actor call in loop lent",
-                        source: "actor Counter { var n = 0; func bump() { n += 1 }; func run(_ k: Int) { for _ in 0..<k { bump() } } }\nfunc f(_ c: Counter) async { await c.run(10) }",
-                        path: "\(root)/Sources/Kernel/Lent.swift",
-                        expectation: .clean
-                    ),
-                    .init(
-                        id: "actor call in loop stored property",
-                        source: "actor Loop { func step() {} }\nstruct Driver { let loop: Loop; func run() async { for _ in 0..<4 { await self.loop.step() } } }",
-                        path: "\(root)/Sources/Kernel/Driver.swift",
-                        expectation: .findings(1)
-                    ),
-                    .init(
-                        id: "actor call in loop property read",
-                        source: "actor Counter { var n = 0 }\nfunc f(_ c: Counter) async -> Int { var s = 0; for _ in 0..<4 { s += await c.n }; return s }",
-                        path: "\(root)/Sources/Kernel/Read.swift",
-                        expectation: .findings(1)
-                    ),
-                    .init(
-                        id: "actor call in loop each its own",
-                        source: "actor Counter { func bump() {} }\nfunc f(_ cs: [Counter], _ c: Counter) async { "
-                            + "for c in cs { await c.bump() }; for _ in 0..<2 { let d = Counter(); await d.bump() } }",
-                        path: "\(root)/Sources/Kernel/Each.swift",
-                        expectation: .clean
-                    ),
-                    .init(
-                        id: "actor call in loop child task",
-                        source: "actor Counter { func bump() {} }\nfunc f(_ c: Counter) async { await withTaskGroup(of: Void.self) { g in for _ in 0..<4 { g.addTask { await c.bump() } } } }",
-                        path: "\(root)/Sources/Kernel/Group.swift",
-                        expectation: .clean
-                    ),
-                    .init(
-                        id: "actor call in loop nonisolated",
-                        source: "actor Counter { nonisolated func label() async -> String { \"c\" } }\nfunc f(_ c: Counter) async { for _ in 0..<4 { _ = await c.label() } }",
-                        path: "\(root)/Sources/Kernel/Label.swift",
-                        expectation: .clean
-                    ),
-                    .init(
-                        id: "actor call in loop not an actor",
-                        source: "struct Channel { func receive() async -> Int { 0 } }\nfunc f(_ c: Channel) async { for _ in 0..<10 { _ = await c.receive() } }",
-                        path: "\(root)/Sources/Kernel/Channel.swift",
-                        expectation: .clean
-                    ),
-                ]
-            },
-            message: hopActorCallLoopMessage,
-            positions: hopActorCallLoops
-        )
+    public static let `actor call in loop` = Lint.Rule(.`actor call in loop`, default: .note) { source in
+        allocationSites(in: source, at: hopActorCallLoops)
     }
 }
-
-@usableFromInline
-internal let hopActorCallLoopMessage: Swift::String =
-    "[actor call in loop] [rule-codes/Issues#138]: a loop that awaits a method of the same actor hops onto it on "
-    + "each pass, and back. Where the passes need nothing between them from another executor, lend the actor to the "
-    + "loop instead: one isolated method, or a body that takes `isolated` the actor, makes one hop for all of them."
 
 private func hopActorCallLoops(_ tree: SourceFileSyntax) -> [AbsolutePosition] {
     let actorDecls = Lint.Syntax.collect(ActorDeclSyntax.self, in: tree)

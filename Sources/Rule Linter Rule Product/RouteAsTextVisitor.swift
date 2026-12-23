@@ -1,83 +1,23 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `route as text` = Lint.Rule(
-        id: "route as text",
-        default: .warning,
-        controls: [
-            .init(
-                id: "route as text switch over a bound path",
-                source: "import HTTP\nlet root = \"/\"\n"
-                    + "func handle(_ request: HTTP.Request) async -> HTTP.Response {\n"
-                    + "    let path = Swift.String((request.target.reference ?? \"\").prefix { $0 != \"?\" })\n"
-                    + "    if path.hasPrefix(\"/v2/\") { return await served.publishing(request) }\n"
-                    + "    switch path {\n    case root: return home()\n    default: return missing()\n    }\n}",
-                path: "Sources/Delivery Server/Server.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "route as text method and path",
-                source: "import IETF_RFC_9110\n"
-                    + "func handle(_ request: HTTP.Request) async -> HTTP.Response {\n"
-                    + "    let path = request.target.path\n"
-                    + "    let parts = path.split(separator: \"/\")\n"
-                    + "    switch (request.method, path) {\n    case (.post, \"/account/name\"): return rename()\n"
-                    + "    default: return missing()\n    }\n}",
-                path: "Sources/Identity Server/Account.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "route as text through a router",
-                source: "import HTTP\n"
-                    + "func handle(_ request: HTTP.Request) async -> HTTP.Response {\n"
-                    + "    guard let route = try? Route.router.parse(request) else { return missing() }\n"
-                    + "    switch route {\n    case .home: return home()\n    case .account(let id): return account(id)\n    }\n}",
-                path: "Sources/Census Server/Server.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "route as text file paths",
-                source: "import HTTP\n"
-                    + "func load(_ path: Swift.String) -> Bool {\n"
-                    + "    let parts = path.split(separator: \"/\")\n"
-                    + "    return path.hasPrefix(\"/usr\") || parts.last == \"Package.swift\"\n}",
-                path: "Sources/Census Server/Files.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "route as text without http",
-                source: "func handle(_ request: Request) {\n"
-                    + "    if request.target.path == \"/\" { home() }\n}",
-                path: "Sources/Census Server/Server.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "route as text in tests",
-                source: "import HTTP\nlet home = request.target.path == \"/\"",
-                path: "Tests/Census Server Tests/Server Tests.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
-        observe: { source, severity in
-            Lint.Rule.productObservation(source, severity: severity, identifier: "route as text") { place in
-                guard !place.test else { return nil }
-                let imports = source.tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self) }
-                    .compactMap { $0.path.first?.name.text }
-                guard imports.contains(where: { $0 == "HTTP" || $0 == "IETF_RFC_9110" }) else { return [] }
-                return RouteAsTextVisitor.findings(in: source.tree).map { found in
-                    (
-                        found.position,
-                        "[route as text]: a request is read into a route by an http-router router, the value "
-                            + "that also prints the route's address. `\(place.target)` routes by its path as "
-                            + "text (\(found.text)); give it a route type with a router."
-                    )
-                }
+    public static let `route as text` = Lint.Rule(.`route as text`) { source in
+        Lint.Rule.productSites(source) { place in
+            guard !place.test else { return nil }
+            let imports = source.tree.statements.compactMap { $0.item.as(ImportDeclSyntax.self) }
+                .compactMap { $0.path.first?.name.text }
+            guard imports.contains(where: { $0 == "HTTP" || $0 == "IETF_RFC_9110" }) else { return [] }
+            return RouteAsTextVisitor.findings(in: source.tree).map { found in
+                Lint.Rule.Site(
+                    at: found.position,
+                    here: "`\(place.target)` routes by its path as text (\(found.text)); give it a route type with a router."
+                )
             }
         }
-    )
+    }
 }
 
 private struct RouteAsTextVisitor {

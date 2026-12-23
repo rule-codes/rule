@@ -1,74 +1,33 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `binary serializable uint8 witness` = Lint.Rule(
-        id: "binary serializable uint8 witness",
-        default: .error,
-        controls: [
-            .init(
-                id: "binary serializable uint8 witness UInt8",
-                source: "extension Foo: Binary.Serializable { public static func "
-                    + "serialize<Buffer: RangeReplaceableCollection>(_ value: Self, into buffer: inout Buffer) where Buffer.Element == UInt8 {} }",
-                path: "Sources/Byte Core/UInt8Witness.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "binary serializable uint8 witness Byte",
-                source: "extension Foo: Binary.Serializable { public static func "
-                    + "serialize<Buffer: RangeReplaceableCollection>(_ value: Self, into buffer: inout Buffer) where Buffer.Element == Byte {} }",
-                path: "Sources/Byte Core/ByteWitness.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "binary serializable uint8 witness outside context",
-                source: "extension Array { public static func serialize<Buffer: RangeReplaceableCollection>(_ value: Self, into buffer: inout Buffer) where Buffer.Element == UInt8 {} }",
-                path: "Sources/Byte Core/OutsideWitness.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            var positions: [AbsolutePosition] = []
-            Lint.Syntax.walk(in: source.tree) { node in
-                let declaration: (attributes: AttributeListSyntax, whereClause: GenericWhereClauseSyntax?)? =
-                    if let function = node.as(FunctionDeclSyntax.self),
-                        byteWitnessFunctionNames.contains(Lint.Syntax.Identifier.unescaped(function.name.text))
-                    {
-                        (function.attributes, function.genericWhereClause)
-                    } else if let initializer = node.as(InitializerDeclSyntax.self) {
-                        (initializer.attributes, initializer.genericWhereClause)
-                    } else {
-                        nil
-                    }
-                guard let declaration,
-                    byteEnclosingExtension(node).map(extensionConformsToSerializableLike) == true,
-                    !byteFunctionHasDisfavoredOverload(declaration.attributes),
-                    let requirement = declaration.whereClause?.requirements.first(where: byteRequirementIsElementEqualsUInt8)
-                else { return .visitChildren }
-                positions.append(requirement.positionAfterSkippingLeadingTrivia)
-                return .visitChildren
-            }
-            return positions.map { position in
-                source.record(
-                    at: position,
-                    severity: severity,
-                    identifier: "binary serializable uint8 witness",
-                    message: byteBinarySerializableUInt8WitnessMessage
-                )
-            }
+    public static let `binary serializable uint8 witness` = Lint.Rule(.`binary serializable uint8 witness`, default: .error) { source in
+        var positions: [AbsolutePosition] = []
+        Lint.Syntax.walk(in: source.tree) { node in
+            let declaration: (attributes: AttributeListSyntax, whereClause: GenericWhereClauseSyntax?)? =
+                if let function = node.as(FunctionDeclSyntax.self),
+                    byteWitnessFunctionNames.contains(Lint.Syntax.Identifier.unescaped(function.name.text))
+                {
+                    (function.attributes, function.genericWhereClause)
+                } else if let initializer = node.as(InitializerDeclSyntax.self) {
+                    (initializer.attributes, initializer.genericWhereClause)
+                } else {
+                    nil
+                }
+            guard let declaration,
+                byteEnclosingExtension(node).map(extensionConformsToSerializableLike) == true,
+                !byteFunctionHasDisfavoredOverload(declaration.attributes),
+                let requirement = declaration.whereClause?.requirements.first(where: byteRequirementIsElementEqualsUInt8)
+            else { return .visitChildren }
+            positions.append(requirement.positionAfterSkippingLeadingTrivia)
+            return .visitChildren
         }
-    )
+        return positions.map { Lint.Rule.Site(at: $0) }
+    }
 }
-
-@usableFromInline
-internal let byteBinarySerializableUInt8WitnessMessage: Swift::String =
-    "[binary serializable uint8 witness] [API-BYTE-003]: `Binary."
-    + "Serializable` / `Binary.Parseable` witness uses `Buffer.Element == "
-    + "UInt8` (or `Source.Element == UInt8`). The protocol surface is now "
-    + "Byte-typed (Wave 2, swift-binary@b121c0e). Retype the "
-    + "where-clause to `== Byte`. If this is a stdlib-interop forwarder, "
-    + "add `@_disfavoredOverload` per [API-BYTE-006]."
 
 private let byteSerializableLikeProtocolPairs: [(host: Swift::String, name: Swift::String)] = [
     ("Binary", "Serializable"),

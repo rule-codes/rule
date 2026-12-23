@@ -2,12 +2,22 @@ public import Lint_Place
 
 extension Guidance.Rule<Lint.Place> {
     public static var `schema migration`: Self {
-        Self(
+        let statement = "A migration is written with `#sql`, and a column added with `NOT NULL` says what the table's rows take."
+        let reason = "A string is not checked, and rows that exist already have no value for a new column."
+        return Self(
             "schema migration",
-            statement: "A migration is written with `#sql`, and a column added with `NOT NULL` says what the table's rows take.",
-            reason: "A string is not checked, and rows that exist already have no value for a new column.",
+            statement: statement,
+            reason: reason,
             basis: .judgement("Q3"),
             fix: "write `#sql(…)`, and `ON CONFLICT REPLACE DEFAULT …` for such a column.",
+            cases: [
+                .init("string", "This runs a string. \(statement) \(reason) Fix: write it as `#sql(…)`."),
+                .init(
+                    "not null column",
+                    "This adds a `NOT NULL` column and gives the rows that exist no value. \(statement) \(reason) Fix: add `ON "
+                        + "CONFLICT REPLACE DEFAULT …`."
+                ),
+            ],
             applies: .all([.target(ending: " Schema"), .not(.tests)]),
             check: .detector(
                 sees: "a string given to `execute`, and an `ADD COLUMN` with `NOT NULL` and no `ON CONFLICT REPLACE "

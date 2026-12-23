@@ -27,13 +27,13 @@ extension WriteResultVisitor {
         Lint.Syntax.walk(in: statements) { node in
             if node.is(ClosureExprSyntax.self) { return .skipChildren }
             if let statement = node.as(DoStmtSyntax.self), !statement.catchClauses.isEmpty {
-                found.append(Lint.Rule.Site(node, found: "This `do` catches.", fix: "let the error leave the closure."))
+                found.append(Lint.Rule.Site(node, case: "catches"))
             } else if let statement = node.as(ReturnStmtSyntax.self) {
                 let text = statement.expression?.trimmedDescription ?? ""
                 if text.hasPrefix(".success(") || text.hasPrefix(".failure(") || text.hasPrefix("Result")
                     || text.contains("Result<")
                 {
-                    found.append(Lint.Rule.Site(node, found: "This returns a `Result`.", fix: "return the value, and throw the error."))
+                    found.append(Lint.Rule.Site(node, case: "returns a result"))
                 }
             }
             return .visitChildren

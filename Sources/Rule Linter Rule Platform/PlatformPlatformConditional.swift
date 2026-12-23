@@ -1,61 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `canimport conditional` = Lint.Rule(
-        id: "canimport conditional",
-        default: .warning,
-        controls: [
-            .init(
-                id: "canimport conditional platform module",
-                source: "#if canImport(Linux)\nimport Linux\n#endif",
-                path: "Sources/Platform Core/LinuxAvailability.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "canimport conditional c library availability",
-                source: "#if canImport(Glibc)\nimport Glibc\n#endif",
-                path: "Sources/Platform Core/LibcAvailability.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "canimport conditional inside an os guard",
-                source: "#if os(Linux)\n#if canImport(Linux)\nimport Linux\n#endif\n#endif",
-                path: "Sources/Platform Core/Guarded.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "canimport conditional os boundary",
-                source: "#if os(Linux)\nimport Glibc\n#endif",
-                path: "Sources/Platform Core/OperatingSystem.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            PlatformPlatformConditional.matches(
-                in: source.tree,
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-        }
-    )
+    public static let `canimport conditional` = Lint.Rule(.`canimport conditional`) { source in
+        PlatformPlatformConditional.found(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let platformPlatformConditionalMessage: Swift::String =
-    "[canimport conditional] [PATTERN-004a]: platform "
-    + "identity check uses `#if canImport(...)` on a platform-prefixed "
-    + "module — `canImport` evaluates against module resolution (varies "
-    + "by build system); platform identity is what `#if os(...)` is "
-    + "for (evaluates against the target triple). Reserve `canImport` "
-    + "for module availability: optional feature modules (`SwiftUI`, "
-    + "`Combine`, etc.) and the raw C-library trellis "
-    + "(`#if canImport(Darwin) || canImport(Glibc) || canImport(Musl)`), "
-    + "which is genuine module availability — `os(Linux)` cannot "
-    + "distinguish Glibc from Musl. Rule platform-prefixed modules "
-    + "(`Apple_Darwin` etc.) are the forbidden shape."
 
 internal let platformPlatformConditionalCLibraryModules: Swift::Set<Swift::String> = [
     "Darwin",
@@ -85,32 +37,14 @@ internal func platformPlatformConditionalIsPlatformModuleName(_ name: Swift::Str
 internal enum PlatformPlatformConditional {}
 
 extension PlatformPlatformConditional {
-    internal static func matches(
-        in tree: SourceFileSyntax,
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter
-    ) -> [Diagnostic.Record] {
-        var matches: [Diagnostic.Record] = []
+    internal static func found(in tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+        var matches: [Lint.Rule.Site] = []
         Lint.Syntax.walk(in: tree) { node in
             guard let clause = node.as(IfConfigClauseSyntax.self), let condition = clause.condition,
                 !isPlatformGuarded(clause)
             else { return .visitChildren }
             for root in platformModules(in: condition) {
-                let location = converter.location(for: root.positionAfterSkippingLeadingTrivia)
-                matches.append(
-                    Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.name.id,
-                            filePath: source.name.path,
-                            line: Text.Line.Number(UInt(location.line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                        ),
-                        severity: severity,
-                        identifier: "canimport conditional",
-                        message: platformPlatformConditionalMessage
-                    )
-                )
+                matches.append(Lint.Rule.Site(root))
             }
             return .visitChildren
         }

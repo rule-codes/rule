@@ -1,67 +1,16 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `legacy lock` = Lint.Rule(
-        id: "legacy lock",
-        default: .warning,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "legacy lock NSLock",
-                source: "final class Cache { let lock = NSLock() }",
-                path: "Sources/Concurrency Consumer/Cache.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "legacy lock unfair lock",
-                source: "func f() { var l = os_unfair_lock() }",
-                path: "Sources/Concurrency Consumer/Unfair.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "legacy lock void mutex beside a var",
-                source: "final class Counter { let m = Mutex<Void>(())\nvar count = 0 }",
-                path: "Sources/Concurrency Consumer/Counter.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "legacy lock owning lock",
-                source: "final class Counter { let state = Lock(State())\nlet m = Mutex(0) }\nactor A { var n = 0 }",
-                path: "Sources/Concurrency Consumer/Counter.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "legacy lock in tests",
-                source: "final class Probe { let lock = NSLock() }",
-                path: "Tests/Concurrency Consumer Tests/Probe.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
-            return ConcurrencyLegacyLock.findings(in: source.tree).map { finding in
-                concurrencyRecord(
-                    finding.position,
-                    in: source,
-                    severity: severity,
-                    identifier: "legacy lock",
-                    message: finding.voidLock ? concurrencyLegacyVoidLockMessage : concurrencyLegacyLockMessage
-                )
-            }
+    public static let `legacy lock` = Lint.Rule(.`legacy lock`, suppression: .next) { source in
+        guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
+        return ConcurrencyLegacyLock.findings(in: source.tree).map { finding in
+            finding.voidLock ? Lint.Rule.Site(at: finding.position, case: "void lock") : Lint.Rule.Site(at: finding.position)
         }
-    )
+    }
 }
-
-internal let concurrencyLegacyLockMessage: Swift::String =
-    "[legacy lock]: a bare lock guards code, not data, so the compiler checks nothing and the type needs "
-    + "`@unchecked Sendable`. Put the state inside `Lock<Value>` (or the standard library's `Mutex`) so the lock owns "
-    + "it and checks what crosses it, or make the type an actor."
-
-internal let concurrencyLegacyVoidLockMessage: Swift::String =
-    "[legacy lock]: a `Mutex<Void>` or `Lock<Void>` beside a stored `var` is a bare lock: it guards code, not data. "
-    + "Move the `var` into the lock's value (`Lock<State>`, `Mutex<State>`), or make the type an actor."
 
 internal enum ConcurrencyLegacyLock {
     struct Finding {

@@ -1,72 +1,19 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `test display name string` = Lint.Rule(
-        id: "test display name string",
-        default: .warning,
-        controls: [
-            .init(
-                id: "test display name string descriptive literal",
-                source: "@Test(\"creates value\") func fixture() {}",
-                path: "Tests/Testing Tests/Value Tests.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "test display name string declaration name",
-                source: "@Test func `creates value`() {}",
-                path: "Tests/Testing Tests/Value Tests.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "test display name string operator boundary",
-                source: "@Test(\"<=>\") func comparison() {}",
-                path: "Tests/Testing Tests/Value Tests.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let visitor = TestingDisplayNameStringVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            return visitor.matches(in: source.tree)
-        },
+        .`test display name string`,
         repair: { source in
             guard let contents = testingDisplayNameStringFixed(source) else { return .unchanged }
             return .edits([.rewrite(path: source.path, contents: contents)])
         }
-    )
+    ) { source in
+        TestingDisplayNameStringVisitor.matches(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let testingDisplayNameStringMessage: Swift::String =
-    "[test display name string] [SWIFT-TEST-006]: `@Test`/`@Suite` carries a "
-    + "string display name whose content could be spelled as a backticked raw "
-    + "identifier. The string duplicates naming into data the compiler cannot "
-    + "check. **Rename required; autofix refused**: changing the declaration "
-    + "token changes identity and requires a reviewed or compiler-aware rename "
-    + "that accounts for references, filters, `#function`, and snapshot keys. "
-    + "The planned result renames the declaration to the backticked descriptive "
-    + "form and drops the string, keeping every trailing trait — "
-    + "`@Test(\"init creates empty buffer\") func x()` becomes "
-    + "`@Test func \\`init creates empty buffer\\`()`; "
-    + "`@Suite(\"Parsing\", .serialized)` becomes "
-    + "`@Suite(.serialized) struct \\`Parsing\\``. "
-    + "**Exempt**: a display string that cannot be a raw identifier — it "
-    + "contains a backtick, a backslash, whitespace other than a plain space, "
-    + "is empty, or is all operator characters."
-
-@usableFromInline
-internal let testingDisplayNameDuplicateMessage: Swift::String =
-    "[test display name string] [SWIFT-TEST-006]: `@Test`/`@Suite` string "
-    + "display name duplicates the declaration's own backticked raw-identifier "
-    + "name. This is a COMPILE ERROR on Swift 6.3/6.4 — the explicit display "
-    + "name repeats the implicit one. **Canonical fix**: delete only the string "
-    + "argument and keep the backticked declaration token, attribute "
-    + "qualification, every trailing trait, and trivia."
 
 private let displayNameOperatorCharacters: Set<Character> = [
     "/", "=", "-", "+", "!", "*", "%", "<", ">", "&", "|", "^", "~", ".", "?",
@@ -124,15 +71,11 @@ internal func displayNameCanBeRawIdentifier(_ text: Swift::String) -> Swift::Boo
     return true
 }
 
-internal struct TestingDisplayNameStringVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-}
+internal enum TestingDisplayNameStringVisitor {}
 
 extension TestingDisplayNameStringVisitor {
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+    static func matches(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         Lint.Syntax.collect(Syntax.self, in: tree).compactMap { node in
             if let function = node.as(FunctionDeclSyntax.self) {
                 return check(name: function.name, attributes: function.attributes)
@@ -147,26 +90,13 @@ extension TestingDisplayNameStringVisitor {
         }
     }
 
-    private func check(name: TokenSyntax, attributes: AttributeListSyntax) -> Diagnostic.Record? {
+    private static func check(name: TokenSyntax, attributes: AttributeListSyntax) -> Lint.Rule.Site? {
         guard let attribute = testingDisplayNameAttribute(attributes) else { return nil }
         guard let literal = testingDisplayNameLiteral(attribute) else { return nil }
         guard let content = testingDisplayNameContent(literal) else { return nil }
         guard displayNameCanBeRawIdentifier(content) else { return nil }
 
         let isDuplicate = testingDisplayNameDuplicatesDeclaration(name: name, content: content)
-
-        let location = converter.location(for: literal.positionAfterSkippingLeadingTrivia)
-        return Diagnostic.Record(
-            location: Source.Location(
-                fileID: source.name.id,
-                filePath: source.name.path,
-                line: Text.Line.Number(UInt(location.line)),
-                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-            ),
-            severity: severity,
-            identifier: "test display name string",
-            message: isDuplicate
-                ? testingDisplayNameDuplicateMessage : testingDisplayNameStringMessage
-        )
+        return Lint.Rule.Site(literal, case: isDuplicate ? "duplicate" : "display name")
     }
 }

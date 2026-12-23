@@ -1,65 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `closure typed throws annotation` = Lint.Rule(
-        id: "closure typed throws annotation",
-        default: .warning,
-        controls: [
-            .init(
-                id: "closure typed throws annotation inferred closure",
-                source: "func read<E: Swift.Error>(_ values: [Int]) throws(E) { "
-                    + "_ = values.map { try load($0) } }",
-                path: "Sources/Throws Consumer/InferredThrowingClosure.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "closure typed throws annotation explicit closure",
-                source: "func read<E: Swift.Error>(_ values: [Int]) throws(E) { "
-                    + "_ = values.map { (value: Int) throws(E) -> Int in "
-                    + "try load(value) } }",
-                path: "Sources/Throws Consumer/TypedThrowingClosure.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "closure typed throws annotation expect throws boundary",
-                source: "func read() throws(Read.Error) { "
-                    + "#expect(throws: Read.Error.self) { try load() } }",
-                path: "Sources/Throws Consumer/ExpectThrows.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "closure typed throws annotation untyped callee",
-                source: "func scope<T>(_ body: () throws -> T) rethrows -> T { try body() }\n"
-                    + "func read() throws(Read.Error) { _ = scope { try load() } }",
-                path: "Sources/Throws Consumer/UntypedCallee.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "closure typed throws annotation typed callee",
-                source: "func trapping<E>(_ body: () throws(E) -> Void) throws(E) { try body() }\n"
-                    + "func read() throws(Read.Error) { trapping { try load() } }",
-                path: "Sources/Throws Consumer/TypedCallee.swift",
-                expectation: .findings(1)
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            ThrowsClosureAnnotationVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            ).matches(in: source.tree)
-        }
-    )
+    public static let `closure typed throws annotation` = Lint.Rule(.`closure typed throws annotation`) { source in
+        ThrowsClosureAnnotationVisitor.found(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let throwsClosureAnnotationMessage: Swift::String =
-    "[closure typed throws annotation] [API-ERR-004]: closure inside a "
-    + "`throws(E)` context contains `try` but lacks an explicit "
-    + "`throws(E)` annotation — Swift 6.2 infers `any Error` and erases "
-    + "the typed throw."
 
 internal func throwsIsTypedThrows(_ clause: ThrowsClauseSyntax?) -> Swift::Bool {
     guard let clause else { return false }
@@ -165,19 +113,16 @@ internal func throwsClosureIsInTypedThrowsContext(_ node: ClosureExprSyntax) -> 
     return false
 }
 
-internal struct ThrowsClosureAnnotationVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
+internal enum ThrowsClosureAnnotationVisitor {
 }
 
 extension ThrowsClosureAnnotationVisitor {
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+    static func found(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         Lint.Syntax.collect(ClosureExprSyntax.self, in: tree).compactMap(check)
     }
 
-    private func check(_ node: ClosureExprSyntax) -> Diagnostic.Record? {
+    private static func check(_ node: ClosureExprSyntax) -> Lint.Rule.Site? {
         guard !throwsIsTypedThrows(node.signature?.effectSpecifiers?.throwsClause) else { return nil }
         guard throwsClosureIsInTypedThrowsContext(node) else { return nil }
         guard !throwsClosureIsInsideExpectThrows(node) else { return nil }
@@ -200,17 +145,6 @@ extension ThrowsClosureAnnotationVisitor {
             } else {
                 node.leftBrace.positionAfterSkippingLeadingTrivia
             }
-        let location = converter.location(for: position)
-        return Diagnostic.Record(
-            location: Source.Location(
-                fileID: source.name.id,
-                filePath: source.name.path,
-                line: Text.Line.Number(UInt(location.line)),
-                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-            ),
-            severity: severity,
-            identifier: "closure typed throws annotation",
-            message: throwsClosureAnnotationMessage
-        )
+        return Lint.Rule.Site(at: position)
     }
 }

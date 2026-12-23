@@ -30,11 +30,4 @@ extension Rule.Markdown {
         guard let tests = lowered.firstIndex(of: "tests") else { return false }
         return lowered[(tests + 1)...].contains("fixtures")
     }
-
-    public static func message(_ document: Swift::String) -> Swift::String {
-        "[markdown file]: `\(document)` is prose outside a package's README.md. A repository's prose is one README.md "
-            + "per package, the root's and each nested package's; besides it only LICENSE.md, "
-            + "LICENSE-COMMERCIAL.md and NOTICE.md beside each README.md, DocC catalogs and test fixtures. Fold what is still true into a "
-            + "README.md, a type, a test or an issue, and delete the file."
-    }
 }

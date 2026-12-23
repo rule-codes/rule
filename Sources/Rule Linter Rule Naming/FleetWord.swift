@@ -1,5 +1,6 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
@@ -9,143 +10,21 @@ extension Lint.Rule {
 }
 
 private func fleetWordRule(standards: Swift::Bool) -> Lint.Rule {
-    Lint.Rule(
-        id: "fleet word",
-        default: .warning,
-        controls: (standards ? fleetWordStandardsControls : []) + [
-            .init(
-                id: "fleet word replaced words",
-                source: "extension Deque {\n  public mutating func pushBack(_ element: Element) {}\n"
-                    + "  public func reserveCapacity(_ count: Int) {}\n"
-                    + "  public func render(prettyPrinted: Bool) {}\n}\nenum Verdict { case allow, deny }",
-                path: "Sources/Deque/Deque+push.swift",
-                expectation: .findings(standards ? 3 : 5)
-            ),
-            .init(
-                id: "fleet word the fleet's words",
-                source: "extension Deque {\n  public mutating func push(_ element: Element, to position: Position) {}\n"
-                    + "  public mutating func reserve(minimum count: Cardinal) {}\n"
-                    + "  func render(layout: Layout, quiet: Bool) {}\n}\nenum Verdict { case allowed, forbidden }",
-                path: "Sources/Deque/Deque+push.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "fleet word result builder methods",
-                source: "@resultBuilder\npublic enum All {\n  public static func buildPartialBlock(first: Bool) -> Bool { first }\n"
-                    + "  public static func buildPartialBlock(accumulated: Bool, next: Bool) -> Bool { accumulated && next }\n"
-                    + "  public static func buildEither(second: Bool) -> Bool { second }\n}",
-                path: "Sources/All/All.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "fleet word a perimeter is a length",
-                source: "extension Polygon {\n  public var perimeter: Perimeter { .zero }\n}",
-                path: "Sources/Polygon/Polygon.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "fleet word a rim is a boundary",
-                source: "extension Polygon {\n  public var rim: Polyline { .init() }\n}",
-                path: "Sources/Polygon/Polygon.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "fleet word a label without its source",
-                source: "extension SQL.Table {\n  public static func insert(onConflict target: Target) {}\n}",
-                path: "Sources/SQL/Insert.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "fleet word a label with its source",
-                source: "extension SQL.Table {\n  // SOURCE: PostgreSQL 17, INSERT, ON CONFLICT clause\n"
-                    + "  public static func insert(onConflict target: Target) {}\n}",
-                path: "Sources/SQL/Insert.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "fleet word a source on the type",
-                source: "// SOURCE: PostgreSQL 17, INSERT, ON CONFLICT clause\nextension SQL.Table {\n"
-                    + "  public static func insert(onConflict target: Target) {}\n"
-                    + "  public static func upsert(onConflict target: Target) {}\n}",
-                path: "Sources/SQL/Insert.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "fleet word an empty source",
-                source: "extension SQL.Table {\n  // SOURCE:\n  public static func insert(onConflict target: Target) {}\n}",
-                path: "Sources/SQL/Insert.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "fleet word in tests",
-                source: "func pushBack() {}",
-                path: "Tests/Deque Tests/Deque Tests.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
-        observe: { source, severity in
-            guard !Lint.Scope.Target.isTest(source.path) else {
-                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-            }
-            let scan = FleetWord.scan(source.tree, standards: standards)
-            return Lint.Rule.Observation(
-                findings: scan.found.map { found in
-                    Lint.Scope.record(
-                        at: found.node,
-                        in: source,
-                        severity: severity,
-                        identifier: "fleet word",
-                        message: "[fleet word] [I10]: one thing has one word across the fleet (`rule codes words`). "
-                            + "\(found.word.meaning): \(found.word.word). `\(found.name)` is the word it replaces; "
-                            + "rename it, or, where an outside document fixes the word, name it on the declaration "
-                            + "or its type: `// SOURCE: <document>, <section>`."
-                    )
-                }
-                    + scan.unsourced.map { node in
-                        Lint.Scope.record(
-                            at: node,
-                            in: source,
-                            severity: severity,
-                            identifier: "fleet word",
-                            message: "[fleet word] [I10]: this `// SOURCE:` names no document, so it admits no word. "
-                                + "Name the document and section that fix the word, or remove the comment."
-                        )
-                    },
-                coverage: .measured
+    Lint.Rule(.`fleet word`(standards: standards)) { source in
+        guard !Lint.Scope.Target.isTest(source.path) else { return nil }
+        let scan = FleetWord.scan(source.tree, standards: standards)
+        return scan.found.map { found in
+            Lint.Rule.Site(
+                found.node,
+                case: "replaced word",
+                ["meaning": "\(found.word.meaning)", "word": "\(found.word.word)", "name": found.name]
             )
         }
-    )
+            + scan.unsourced.map { node in
+                Lint.Rule.Site(node, case: "empty source")
+            }
+    }
 }
-
-private let fleetWordStandardsControls: [Lint.Rule.Control] = [
-    .init(
-        id: "fleet word a standard's own value names",
-        source: "extension W3C.CSS {\n  public enum TextTransform { case uppercase, lowercase }\n"
-            + "  public enum TextWrap { case pretty }\n  public enum MathStyle { case compact }\n}",
-        path: "Sources/W3C CSS Text/W3C.CSS.TextTransform.swift",
-        expectation: .clean
-    ),
-    .init(
-        id: "fleet word a standard's keyword outside an enum case",
-        source: "extension W3C.CSS {\n  public func transform(uppercase text: Text) {}\n}",
-        path: "Sources/W3C CSS Text/W3C.CSS.TextTransform.swift",
-        expectation: .findings(1)
-    ),
-    .init(
-        id: "fleet word a standard's keyword outside an enum case with its source",
-        source: "extension W3C.CSS {\n  // SOURCE: CSS Text Module Level 3, 2.1 text-transform\n"
-            + "  public func transform(uppercase text: Text) {}\n}",
-        path: "Sources/W3C CSS Text/W3C.CSS.TextTransform.swift",
-        expectation: .clean
-    ),
-    .init(
-        id: "fleet word a standards package's members",
-        source: "extension W3C.CSS {\n  public func render(prettyPrinted: Bool) {}\n}",
-        path: "Sources/W3C CSS/W3C.CSS.swift",
-        expectation: .findings(1)
-    ),
-]
 
 private enum FleetWord {
 }

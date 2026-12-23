@@ -1,86 +1,16 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `untyped throws` = Lint.Rule(
-        id: "untyped throws",
-        default: .warning,
-        suppression: .next,
-        controls: [
-            .init(
-                id: "untyped throws bare function",
-                source: "func read() throws {}",
-                path: "Sources/Throws Consumer/BareThrows.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "untyped throws concrete function",
-                source: "func read() throws(Read.Error) {}",
-                path: "Sources/Throws Consumer/TypedThrows.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "untyped throws existential error",
-                source: "func read() throws(any Error) {}",
-                path: "Sources/Throws Consumer/ExistentialError.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "untyped throws decoding container witness",
-                source: "struct Box: SingleValueDecodingContainer { func decode<T: Decodable>(_ type: T.Type) throws -> T { fatalError() } }",
-                path: "Sources/Throws Consumer/DecodingContainer.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "untyped throws macro witness",
-                source: "public struct Expand: MemberMacro { public static func expansion() throws -> [DeclSyntax] { [] } }",
-                path: "Sources/Throws Consumer/MacroWitness.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "untyped throws test target helper",
-                source: "func withDatabase(_ body: (Database) throws -> Void) throws {}",
-                path: "Tests/Throws Consumer Tests/Support.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "untyped throws test support target",
-                source: "public func withDatabase(_ body: (Database) throws -> Void) throws {}",
-                path: "Sources/Throws Consumer Test Support/Support.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "untyped throws encodable witness",
-                source: "extension Value: Encodable { "
-                    + "func encode(to encoder: any Encoder) throws {} }",
-                path: "Sources/Throws Consumer/EncodableWitness.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let path = source.file.name.id
-            guard !(path.hasPrefix("Tests/") || path.contains("/Tests/")) else { return [] }
-            return source.records(
-                for: ThrowsClauseSyntax.self,
-                where: ThrowsUntyped.isReported,
-                severity: severity,
-                identifier: "untyped throws",
-                message: throwsUntypedMessage
-            )
-        }
-    )
+    public static let `untyped throws` = Lint.Rule(.`untyped throws`, suppression: .next) { source in
+        let path = source.file.name.id
+        guard !(path.hasPrefix("Tests/") || path.contains("/Tests/")) else { return [] }
+        return Lint.Syntax.collect(ThrowsClauseSyntax.self, in: source.tree, where: ThrowsUntyped.isReported)
+            .map { Lint.Rule.Site($0) }
+    }
 }
-
-@usableFromInline
-internal let throwsUntypedMessage: Swift::String =
-    "[untyped throws] [API-ERR-001]: bare `throws` erases the error type. Use "
-    + "`throws(SpecificError)` so callers know which errors are possible at compile "
-    + "time and the error path stays exhaustive. Untyped throws boxes the error as "
-    + "`any Error`, which the rule.codes convention forbids. `@Test` and "
-    + "`@Suite`-member declarations and every file of a test target (under `Tests/`) are exempt "
-    + "(#16 Option C ledger, Entry III.c — a test rethrows to the runner and has no API surface). `throws(any Error)` "
-    + "is the same thing spelled out, and is reported the same way."
 
 @usableFromInline
 internal let throwsConformanceForcedAllowlist: [(protocolSuffix: Swift::String, method: Swift::String)] = [

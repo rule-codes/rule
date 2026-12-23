@@ -1,31 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `benchmark timed required` = Lint.Rule(
-        id: "benchmark timed required",
-        default: .warning,
-        observe: Lint.Rule.measured { source, severity in
-            let visitor = TestingBenchmarkTimedRequiredVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            return visitor.matches(in: source.tree)
-        }
-    )
+    public static let `benchmark timed required` = Lint.Rule(.`benchmark timed required`) { source in
+        TestingBenchmarkTimedRequiredVisitor().matches(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let testingBenchmarkTimedRequiredMessage: Swift::String =
-    "[benchmark timed required] [BENCH-003]: `@Test` functions inside a "
-    + "`Performance` suite MUST carry the `.timed()` trait. Without it, the "
-    + "performance test runs once with no measurement structure. Where the "
-    + ".timed() stack is unreachable (L1-isolated trees), the sanctioned "
-    + "executable-variant instrument applies — measure in the nested "
-    + "Benchmarks/ package and mark this suite with a `[BENCH-003]` variant "
-    + "citation comment to exempt it."
 
 internal func testingBenchmarkAttributeMentionsTimed(_ attribute: AttributeSyntax) -> Swift::Bool {
     guard case .argumentList(let arguments) = attribute.arguments else { return false }
@@ -39,15 +21,11 @@ internal func testingBenchmarkAttributeMentionsTimed(_ attribute: AttributeSynta
     return false
 }
 
-internal struct TestingBenchmarkTimedRequiredVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-}
+internal struct TestingBenchmarkTimedRequiredVisitor {}
 
 extension TestingBenchmarkTimedRequiredVisitor {
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+    func matches(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         Lint.Syntax.collect(FunctionDeclSyntax.self, in: tree).compactMap(match)
     }
 
@@ -91,24 +69,13 @@ extension TestingBenchmarkTimedRequiredVisitor {
         return false
     }
 
-    private func match(_ node: FunctionDeclSyntax) -> Diagnostic.Record? {
+    private func match(_ node: FunctionDeclSyntax) -> Lint.Rule.Site? {
         let suites = performanceSuites(around: Syntax(node))
         guard !suites.isEmpty else { return nil }
         guard !suites.contains(where: citesVariant) else { return nil }
         guard let attribute = testAttribute(node.attributes) else { return nil }
         if citesVariant(node.leadingTrivia) { return nil }
         guard !testingBenchmarkAttributeMentionsTimed(attribute) else { return nil }
-        let location = converter.location(for: node.name.positionAfterSkippingLeadingTrivia)
-        return Diagnostic.Record(
-            location: Source.Location(
-                fileID: source.name.id,
-                filePath: source.name.path,
-                line: Text.Line.Number(UInt(location.line)),
-                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-            ),
-            severity: severity,
-            identifier: "benchmark timed required",
-            message: testingBenchmarkTimedRequiredMessage
-        )
+        return Lint.Rule.Site(node.name)
     }
 }

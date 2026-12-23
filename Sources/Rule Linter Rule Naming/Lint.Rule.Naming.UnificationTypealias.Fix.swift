@@ -5,12 +5,7 @@ internal import SwiftParser
 internal import SwiftSyntax
 
 internal func namingUnificationTypealiasRepair(_ source: borrowing Lint.Source.Parsed) -> Lint.Rule.Repair.Proposal {
-    let visitor = NamingUnificationTypealiasVisitor(
-        source: source.file,
-        severity: .warning,
-        converter: source.converter,
-        index: source.index
-    )
+    let visitor = NamingUnificationTypealiasVisitor(index: source.index)
     var aliases: [(name: Swift::String, canonical: TypeSyntax)] = []
     for statement in source.tree.statements {
         guard let alias = statement.item.as(TypeAliasDeclSyntax.self), alias.genericParameterClause == nil,

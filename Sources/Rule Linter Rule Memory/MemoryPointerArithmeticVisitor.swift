@@ -1,79 +1,34 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `pointer advanced by` = Lint.Rule(
-        id: "pointer advanced by",
-        default: .warning,
-        controls: [
-            .init(
-                id: "pointer advanced by unsafe",
-                source: "func advance(_ pointer: UnsafePointer<Int>, by offset: Int) { _ = unsafe pointer.advanced(by: offset) }",
-                path: "Sources/Memory Core/UnsafePointerAdvance.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "pointer advanced by strideable",
-                source: "func advance(_ value: Int) { _ = value.advanced(by: 1) }",
-                path: "Sources/Memory Core/StrideableAdvance.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "pointer advanced by test fixture",
-                source: "func advance(_ pointer: UnsafePointer<Int>, by offset: Int) { _ = unsafe pointer.advanced(by: offset) }",
-                path: "Tests/Memory Tests/UnsafePointerAdvance.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            let path = source.file.name.id
-            for excluded in ["Tests", "Experiments", "Examples"] {
-                if path == excluded
-                    || path.hasPrefix("\(excluded)/")
-                    || path.contains("/\(excluded)/")
-                {
-                    return []
-                }
+    public static let `pointer advanced by` = Lint.Rule(.`pointer advanced by`) { source in
+        if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
+        let path = source.file.name.id
+        for excluded in ["Tests", "Experiments", "Examples"] {
+            if path == excluded
+                || path.hasPrefix("\(excluded)/")
+                || path.contains("/\(excluded)/")
+            {
+                return []
             }
-            let visitor = MemoryPointerArithmeticVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            return visitor.matches(in: source.tree)
         }
-    )
+        return MemoryPointerArithmeticVisitor.found(in: source.tree)
+    }
 }
 
-@usableFromInline
-internal let memoryPointerArithmeticMessage: Swift::String =
-    "[pointer advanced by] [MEM-SPAN-003]: raw pointer arithmetic via "
-    + "`unsafe …advanced(by:)` is mechanism. Prefer the Span family: `.span` "
-    + "(read the initialised region), `.mutableSpan` (mutate it in place), or "
-    + "`.withOutputSpan(addingCapacity:)` (append into the uninitialised tail) "
-    + "per [MEM-SPAN-003]/[MEM-SAFE-012]. A raw `Unsafe*Pointer` is the last "
-    + "resort per [MEM-SAFE-015]: when one is genuinely required (C / FFI, or "
-    + "move-out semantics `MutableSpan` cannot express), keep it `unsafe` and "
-    + "add an adjacent `// SAFETY:` or `// WHY:` justification on the enclosing "
-    + "statement — that documents the last-resort site and clears this warning. "
-    + "(`Strideable.advanced(by:)` for range / index iteration is not pointer "
-    + "arithmetic and is not flagged.)"
-
-internal struct MemoryPointerArithmeticVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
+internal enum MemoryPointerArithmeticVisitor {
 }
 
 extension MemoryPointerArithmeticVisitor {
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
-        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).compactMap(record(for:))
+    static func found(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: tree).compactMap(site(for:))
     }
 
-    private func record(for node: FunctionCallExprSyntax) -> Diagnostic.Record? {
+    private static func site(for node: FunctionCallExprSyntax) -> Lint.Rule.Site? {
         guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
             member.declName.baseName.text == "advanced",
             node.arguments.count == 1,
@@ -84,23 +39,10 @@ extension MemoryPointerArithmeticVisitor {
         else {
             return nil
         }
-        let location = converter.location(
-            for: member.declName.baseName.positionAfterSkippingLeadingTrivia
-        )
-        return Diagnostic.Record(
-            location: Source.Location(
-                fileID: source.name.id,
-                filePath: source.name.path,
-                line: Text.Line.Number(UInt(location.line)),
-                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-            ),
-            severity: severity,
-            identifier: "pointer advanced by",
-            message: memoryPointerArithmeticMessage
-        )
+        return Lint.Rule.Site(member.declName.baseName)
     }
 
-    private func isWithinUnsafeExpression(_ node: Syntax) -> Bool {
+    private static func isWithinUnsafeExpression(_ node: Syntax) -> Bool {
         var current: Syntax? = node.parent
         while let candidate = current {
             if candidate.is(UnsafeExprSyntax.self) { return true }
@@ -114,7 +56,7 @@ extension MemoryPointerArithmeticVisitor {
         return false
     }
 
-    private func hasAdjacentLastResortJustification(_ node: Syntax) -> Bool {
+    private static func hasAdjacentLastResortJustification(_ node: Syntax) -> Bool {
         var current: Syntax? = node
         while let candidate = current {
             if let item = candidate.as(CodeBlockItemSyntax.self) {
@@ -128,7 +70,7 @@ extension MemoryPointerArithmeticVisitor {
         return false
     }
 
-    private func hasAdjacentJustificationComment(_ trivia: Trivia) -> Bool {
+    private static func hasAdjacentJustificationComment(_ trivia: Trivia) -> Bool {
         memoryTriviaHasAdjacentComment(trivia) { body in
             body.hasPrefix("SAFETY:") || body.hasPrefix("WHY:")
         }

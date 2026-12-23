@@ -1,62 +1,15 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `protocol sentinel under generic front door` = Lint.Rule(
-        id: "protocol sentinel under generic front door",
-        default: .warning,
-        controls: [
-            .init(
-                id: "protocol sentinel under generic front door generic alias",
-                source: "public typealias Array<Element> = __Array<Element>\n"
-                    + "extension __Array { typealias `Protocol` = __ArrayProtocol }",
-                path: "Sources/Structure Core/Array.Protocol.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "protocol sentinel under generic front door nominal carrier",
-                source: "public struct Store {}\n"
-                    + "extension Store { typealias `Protocol` = StoreProtocol }",
-                path: "Sources/Structure Core/Store.Protocol.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "protocol sentinel under generic front door different carrier",
-                source: "public typealias Array<Element> = __Array<Element>\n"
-                    + "extension Store { typealias `Protocol` = StoreProtocol }",
-                path: "Sources/Structure Core/Store.Protocol.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let visitor = StructureProtocolSentinelUnderGenericFrontDoorVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            return visitor.matches(in: source.tree)
-        }
-    )
+    public static let `protocol sentinel under generic front door` = Lint.Rule(.`protocol sentinel under generic front door`) { source in
+        StructureProtocolSentinelUnderGenericFrontDoorVisitor().matches(in: source.tree)
+    }
 }
 
-private let structureProtocolSentinelUnderGenericFrontDoorMessage: Swift::String =
-    "[protocol sentinel under generic front door]: this `Protocol` "
-    + "sentinel is nested under a carrier that a public GENERIC "
-    + "top-level `typealias` fronts. Member-type lookup through an "
-    + "unbound-generic-alias base never resolves a nested member on any "
-    + "toolchain (rule-codes/toolchain-issues#60), so the front door's "
-    + "consumer-facing spelling (`FrontDoor<T>.Protocol`) cannot "
-    + "reach this member. Hoist the protocol "
-    + "to a non-generic top-level name instead (the `Store`/"
-    + "`Storage<Allocation>` precedent in storage), "
-    + "retaining a non-generic compatibility alias if needed."
-
-internal struct StructureProtocolSentinelUnderGenericFrontDoorVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-}
+internal struct StructureProtocolSentinelUnderGenericFrontDoorVisitor {}
 
 private func psgfdHasPublicOrOpen(_ modifiers: DeclModifierListSyntax) -> Swift::Bool {
     for modifier in modifiers {
@@ -109,7 +62,7 @@ private func psgfdProtocolSentinelPosition(_ decl: DeclSyntax) -> AbsolutePositi
 
 extension StructureProtocolSentinelUnderGenericFrontDoorVisitor {
 
-    internal func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+    internal func matches(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         let aliases = Lint.Syntax.collect(
             TypeAliasDeclSyntax.self,
             in: tree,
@@ -118,27 +71,14 @@ extension StructureProtocolSentinelUnderGenericFrontDoorVisitor {
             }
         )
         let frontDoorCarrierNames = Swift::Set(aliases.compactMap { psgfdLeafIdentifierName($0.initializer.value) })
-        var matches: [Diagnostic.Record] = []
+        var matches: [Lint.Rule.Site] = []
         for node in Lint.Syntax.collect(ExtensionDeclSyntax.self, in: tree) {
             guard let carrierName = psgfdLeafIdentifierName(node.extendedType),
                 frontDoorCarrierNames.contains(carrierName)
             else { continue }
             for member in node.memberBlock.members {
                 guard let position = psgfdProtocolSentinelPosition(member.decl) else { continue }
-                let location = converter.location(for: position)
-                matches.append(
-                    Diagnostic.Record(
-                        location: Source.Location(
-                            fileID: source.name.id,
-                            filePath: source.name.path,
-                            line: Text.Line.Number(UInt(location.line)),
-                            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                        ),
-                        severity: severity,
-                        identifier: "protocol sentinel under generic front door",
-                        message: structureProtocolSentinelUnderGenericFrontDoorMessage
-                    )
-                )
+                matches.append(Lint.Rule.Site(at: position))
             }
         }
         return matches

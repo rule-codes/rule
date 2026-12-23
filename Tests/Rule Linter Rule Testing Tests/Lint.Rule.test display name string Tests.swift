@@ -36,7 +36,7 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
             """
         let findings = `Lint.Rule Tests`.`test display name string Tests`.findings(in: source)
         #expect(findings.count == 1)
-        #expect(findings.first?.message == testingDisplayNameStringMessage)
+        #expect(findings.first?.message == Lint.Rule.`test display name string`.definition?.message(case: "display name"))
     }
 
     @Test
@@ -90,7 +90,7 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
             """
         let findings = `Lint.Rule Tests`.`test display name string Tests`.findings(in: source)
         #expect(findings.count == 1)
-        #expect(findings.first?.message == testingDisplayNameDuplicateMessage)
+        #expect(findings.first?.message == Lint.Rule.`test display name string`.definition?.message(case: "duplicate"))
     }
 
     @Test
@@ -101,7 +101,7 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
             """
         let findings = `Lint.Rule Tests`.`test display name string Tests`.findings(in: source)
         #expect(findings.count == 1)
-        #expect(findings.first?.message == testingDisplayNameDuplicateMessage)
+        #expect(findings.first?.message == Lint.Rule.`test display name string`.definition?.message(case: "duplicate"))
     }
 }
 
@@ -114,7 +114,7 @@ extension `Lint.Rule Tests`.`test display name string Tests`.Unit {
             """
         let findings = `Lint.Rule Tests`.`test display name string Tests`.findings(in: source)
         #expect(findings.count == 1)
-        #expect(findings.first?.message == testingDisplayNameStringMessage)
+        #expect(findings.first?.message == Lint.Rule.`test display name string`.definition?.message(case: "display name"))
     }
 }
 

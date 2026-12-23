@@ -9,35 +9,14 @@ extension Lint {
 
 extension Lint.SwiftUI {
 
-    public static let scope: Swift::String =
-        "in types conforming to `View`, `ViewModifier` or a SwiftUI style protocol and in extensions of them "
-        + "(types conforming to `UIViewRepresentable` or `NSViewRepresentable`, and their `Coordinator`, are "
-        + "exempt)"
-
-    public static func observe(
-        _ kind: Kind,
-        identifier: Swift::String,
-        citation: Swift::String? = nil,
-        statement: Swift::String? = nil,
-        message: Swift::String
-    ) -> @Sendable (borrowing Lint.Source.Parsed, Diagnostic.Severity) -> Lint.Rule.Observation {
-        Lint.Rule.measured { source, severity in
-            return Visitor.hits(in: source.tree, index: Lint.Rule.Scope.Index.of(source)).filter { $0.kind == kind }.map { hit in
-                Lint.Scope.record(
-                    at: hit.node,
-                    in: source,
-                    severity: severity,
-                    identifier: identifier,
-                    message: "\(head(identifier, citation)): " + (statement.map { "\($0) Here: " } ?? "") + "\(hit.detail). \(message)"
-                )
-            }
+    static func sites(_ kind: Kind, in source: borrowing Lint.Source.Parsed, case name: Swift::String? = nil) -> [Lint.Rule.Site] {
+        hits(kind, in: source).map { hit in
+            guard let name else { return Lint.Rule.Site(hit.node, here: "Here: \(hit.detail).") }
+            return Lint.Rule.Site(hit.node, case: name, ["detail": hit.detail])
         }
     }
-}
 
-extension Lint.SwiftUI {
-
-    package static func head(_ identifier: Swift::String, _ citation: Swift::String?) -> Swift::String {
-        (["[\(identifier)]"] + (citation?.split(separator: " ").map { "[\($0)]" } ?? [])).joined(separator: " ")
+    static func hits(_ kind: Kind, in source: borrowing Lint.Source.Parsed) -> [Hit] {
+        Visitor.hits(in: source.tree, index: Lint.Rule.Scope.Index.of(source)).filter { $0.kind == kind }
     }
 }

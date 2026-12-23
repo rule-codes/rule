@@ -1,79 +1,29 @@
 public import Lint
-internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import Rule_Linter_Rule_Naming
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `platform framework import` = Lint.Rule(
-        id: "platform framework import",
-        default: .warning,
-        controls: [
-            .init(
-                id: "platform framework import in the primary target",
-                source: "import AppKit\npublic struct Picture {}",
-                path: "Sources/Picture/Picture.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "platform framework import in a target named for another role",
-                source: "import AVFoundation\npublic struct Decoder {}",
-                path: "Sources/Sound File/Decoder.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "platform framework import in its adapter target",
-                source: "public import AppKit\nextension NSImage {}",
-                path: "Sources/Picture AppKit/NSImage+Picture.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "platform framework import in an adapter named without kit",
-                source: "import ScreenCaptureKit\npublic struct Stream {}",
-                path: "Sources/Capture Screen Capture/Stream.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "platform framework import in a test target",
-                source: "import AppKit",
-                path: "Tests/Picture Tests/Picture Tests.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-            .init(
-                id: "platform framework import outside a target",
-                source: "import SwiftUI",
-                path: "Hosts/App.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
-        observe: { source, severity in
-            guard !Lint.Scope.Target.isTest(source.path), let target = Lint.Scope.Target.name(of: source.path) else {
-                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-            }
-            var findings: [Diagnostic.Record] = []
-            for statement in source.tree.statements {
-                for node in platformFrameworkImports(statement.item) {
-                    let module = node.path.first?.name.text ?? ""
-                    guard platformFrameworks.contains(module), !platformFrameworkTarget(target, adapts: module) else {
-                        continue
-                    }
-                    findings.append(
-                        source.record(
-                            at: node.positionAfterSkippingLeadingTrivia,
-                            severity: severity,
-                            identifier: "platform framework import",
-                            message: "[platform framework import] [I2]: a platform framework is imported only in the "
-                                + "adapter target named for it. `\(target)` imports `\(module)`; move the code that "
-                                + "needs it into a target of its own, such as `\(platformFrameworkOwner(target)) "
-                                + "\(spaced(module))`, conditional on the platform."
-                        )
-                    )
+    public static let `platform framework import` = Lint.Rule(.`platform framework import`) { source in
+        guard let target = Lint.Scope.Target.name(of: source.path) else { return nil }
+        var sites: [Lint.Rule.Site] = []
+        for statement in source.tree.statements {
+            for node in platformFrameworkImports(statement.item) {
+                let module = node.path.first?.name.text ?? ""
+                guard platformFrameworks.contains(module), !platformFrameworkTarget(target, adapts: module) else {
+                    continue
                 }
+                sites.append(
+                    Lint.Rule.Site(
+                        node,
+                        here: "`\(target)` imports `\(module)`; move the code that needs it into a target of its own, such as "
+                            + "`\(platformFrameworkOwner(target)) \(spaced(module))`, conditional on the platform."
+                    )
+                )
             }
-            return Lint.Rule.Observation(findings: findings, coverage: .measured)
         }
-    )
+        return sites
+    }
 }
 
 internal let platformFrameworks: Swift::Set<Swift::String> = [

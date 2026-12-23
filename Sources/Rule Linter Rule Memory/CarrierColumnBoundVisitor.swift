@@ -1,62 +1,16 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
 
-    public static let `carrier column bound` = Lint.Rule(
-        id: "carrier column bound",
-        default: .warning,
-        controls: [
-            .init(
-                id: "carrier column bound inline composition",
-                source: """
-                    public struct __Array<S: Store.`Protocol` & Buffer.`Protocol` & ~Copyable>: ~Copyable {
-                        var storage: S
-                    }
-                    """,
-                path: "Controls/CarrierColumnBound.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "carrier column bound on the capability extension",
-                source: """
-                    public struct __Array<S: ~Copyable>: ~Copyable {
-                        var storage: S
-                    }
-
-                    extension __Array where S: Store.`Protocol` & Buffer.`Protocol` & ~Copyable {}
-                    """,
-                path: "Controls/CarrierColumnBoundExtension.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let visitor = CarrierColumnBoundVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            return visitor.matches(in: source.tree)
-        }
-    )
+    public static let `carrier column bound` = Lint.Rule(.`carrier column bound`) { source in
+        CarrierColumnBoundVisitor.found(in: source.tree)
+    }
 }
 
-private let carrierColumnBoundMessage: Swift::String =
-    "[carrier column bound] [DS-026]: this tower carrier binds its column "
-    + "parameter S to a capability protocol (Store/Buffer/Storage.Protocol) ON "
-    + "THE TYPE. Per [DS-025] the carrier is always __X<S: ~Copyable>; capability "
-    + "bounds belong on the capability EXTENSIONS (extension __X where S: "
-    + "Store.`Protocol` & Buffer.`Protocol`), never on the carrier — that is "
-    + "composition, not refinement. Move the bound off the type declaration onto "
-    + "the conditional extensions that need the seam. (Inherited cross-package "
-    + "bounds and predicate parts (b)-(e) stay enforced by "
-    + "Scripts/adt-decoupling-classify.py.)"
-
-internal struct CarrierColumnBoundVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
+internal enum CarrierColumnBoundVisitor {
 }
 
 extension CarrierColumnBoundVisitor {
@@ -72,40 +26,27 @@ extension CarrierColumnBoundVisitor {
         "Store", "Buffer", "Storage",
     ]
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+    static func found(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         Lint.Syntax.collect(
             StructDeclSyntax.self,
             in: tree,
             where: { node in
                 isPublic(node.modifiers) && isTowerCarrier(node) && columnHasCapabilityBound(node)
             }
-        ).map { node in
-            let location = converter.location(for: node.name.positionAfterSkippingLeadingTrivia)
-            return Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "carrier column bound",
-                message: carrierColumnBoundMessage
-            )
-        }
+        ).map { Lint.Rule.Site($0.name) }
     }
 
-    private func isPublic(_ modifiers: DeclModifierListSyntax) -> Swift::Bool {
+    private static func isPublic(_ modifiers: DeclModifierListSyntax) -> Swift::Bool {
         modifiers.contains { $0.name.text == "public" }
     }
 
-    private func isTowerCarrier(_ node: StructDeclSyntax) -> Swift::Bool {
+    private static func isTowerCarrier(_ node: StructDeclSyntax) -> Swift::Bool {
         if node.name.text.hasPrefix("__") { return true }
         guard let root = rootNamespace(of: node) else { return false }
         return Self.carrierFamilyRoots.contains(root)
     }
 
-    private func columnHasCapabilityBound(_ node: StructDeclSyntax) -> Swift::Bool {
+    private static func columnHasCapabilityBound(_ node: StructDeclSyntax) -> Swift::Bool {
         if let parameters = node.genericParameterClause?.parameters {
             for parameter in parameters
             where stripBackticks(parameter.name.text) == Self.storageAxis {
@@ -129,7 +70,7 @@ extension CarrierColumnBoundVisitor {
         return false
     }
 
-    private func typeReferencesCapabilityProtocol(_ type: TypeSyntax) -> Swift::Bool {
+    private static func typeReferencesCapabilityProtocol(_ type: TypeSyntax) -> Swift::Bool {
         if let composition = type.as(CompositionTypeSyntax.self) {
             return composition.elements.contains {
                 typeReferencesCapabilityProtocol($0.type)
@@ -148,7 +89,7 @@ extension CarrierColumnBoundVisitor {
         return false
     }
 
-    private func rootNamespace(of node: StructDeclSyntax) -> Swift::String? {
+    private static func rootNamespace(of node: StructDeclSyntax) -> Swift::String? {
         var outermost: Swift::String? = node.name.text
         var current: Syntax? = node.parent
         while let ancestor = current {
@@ -165,7 +106,7 @@ extension CarrierColumnBoundVisitor {
         return outermost.map(stripBackticks)
     }
 
-    private func baseIdentifier(of type: TypeSyntax) -> Swift::String? {
+    private static func baseIdentifier(of type: TypeSyntax) -> Swift::String? {
         if let member = type.as(MemberTypeSyntax.self) {
             return baseIdentifier(of: member.baseType)
         }
@@ -175,14 +116,14 @@ extension CarrierColumnBoundVisitor {
         return nil
     }
 
-    private func leafName(of type: TypeSyntax) -> Swift::String {
+    private static func leafName(of type: TypeSyntax) -> Swift::String {
         if let identifier = type.as(IdentifierTypeSyntax.self) {
             return stripBackticks(identifier.name.text)
         }
         return ""
     }
 
-    private func stripBackticks(_ text: Swift::String) -> Swift::String {
+    private static func stripBackticks(_ text: Swift::String) -> Swift::String {
         var result = text
         if result.hasPrefix("`") { result.removeFirst() }
         if result.hasSuffix("`") { result.removeLast() }

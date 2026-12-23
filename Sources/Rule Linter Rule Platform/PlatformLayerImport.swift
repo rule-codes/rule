@@ -5,14 +5,8 @@ internal import SwiftSyntax
 internal enum PlatformLayerImport {}
 
 extension PlatformLayerImport {
-    internal static func matches(
-        in tree: SourceFileSyntax,
-        source: Source.File,
-        severity: Diagnostic.Severity,
-        converter: SourceLocationConverter,
-        exempt: Swift::Set<Swift::String>
-    ) -> [Diagnostic.Record] {
-        var matches: [Diagnostic.Record] = []
+    internal static func found(in tree: SourceFileSyntax, exempt: Swift::Set<Swift::String>) -> [Lint.Rule.Site] {
+        var matches: [Lint.Rule.Site] = []
         var reportedModules: Swift::Set<Swift::String> = []
         Lint.Syntax.walk(in: tree) { node in
             guard let node = node.as(ImportDeclSyntax.self) else { return .visitChildren }
@@ -25,20 +19,7 @@ extension PlatformLayerImport {
                 return .visitChildren
             }
             reportedModules.insert(firstComponent)
-            let location = converter.location(for: node.path.positionAfterSkippingLeadingTrivia)
-            matches.append(
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.name.id,
-                        filePath: source.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
-                    severity: severity,
-                    identifier: "platform layer import",
-                    message: platformLayerImportMessage
-                )
-            )
+            matches.append(Lint.Rule.Site(node.path))
             return .visitChildren
         }
         return matches

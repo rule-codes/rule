@@ -10,8 +10,8 @@ extension `Testing Run Trait` {
         "ProcessInfo", "getenv", "Environment", "environment", "_isDebugAssertConfiguration",
     ]
 
-    static func found(in tree: some SyntaxProtocol) -> [(position: AbsolutePosition, message: Swift::String)] {
-        var found: [(position: AbsolutePosition, message: Swift::String)] = []
+    static func found(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
+        var found: [Lint.Rule.Site] = []
         let switches = switches(in: tree)
         Lint.Syntax.walk(in: tree) { node in
             if let attribute = node.as(AttributeSyntax.self) {
@@ -22,14 +22,7 @@ extension `Testing Run Trait` {
                 return .skipChildren
             }
             if let condition = node.as(IfConfigDeclSyntax.self), let mode = mode(of: condition) {
-                found.append(
-                    (
-                        mode.positionAfterSkippingLeadingTrivia,
-                        "[test run trait]: the build mode decides whether these tests run, so one of the two builds "
-                            + "never sees them. A test runs in every build; an allocation count belongs in "
-                            + "`Tests/Allocations`."
-                    )
-                )
+                found.append(Lint.Rule.Site(mode, case: "build mode"))
             }
             return .visitChildren
         }
@@ -39,34 +32,20 @@ extension `Testing Run Trait` {
     private static func traits(
         of attribute: AttributeSyntax,
         switches: Swift::Set<Swift::String>
-    ) -> [(position: AbsolutePosition, message: Swift::String)] {
+    ) -> [Lint.Rule.Site] {
         guard case .argumentList(let arguments) = attribute.arguments else { return [] }
         return arguments.compactMap { argument in
             guard argument.label == nil, let trait = trait(argument.expression) else { return nil }
-            let position = argument.positionAfterSkippingLeadingTrivia
             switch trait.name {
             case "timeLimit":
-                return (
-                    position,
-                    "[test run trait]: `.timeLimit` counts whole minutes of wall time and hides a slow test. The run's "
-                        + "own limits stop a test that hangs. Remove it."
-                )
+                return Lint.Rule.Site(argument, case: "time limit")
 
             case "serialized":
-                return (
-                    position,
-                    "[test run trait]: `.serialized` hides state that tests share. Give each test its own value, and "
-                        + "remove it."
-                )
+                return Lint.Rule.Site(argument, case: "serialized")
 
             case "enabled", "disabled":
                 guard names(in: argument).contains(where: { ambient.contains($0) || switches.contains($0) }) else { return nil }
-                return (
-                    position,
-                    "[test run trait]: the environment decides whether this test runs, so a run that skips it still "
-                        + "passes. A test on a real system goes in the owner's live test target; every other test "
-                        + "always runs."
-                )
+                return Lint.Rule.Site(argument, case: "environment")
 
             default:
                 return nil

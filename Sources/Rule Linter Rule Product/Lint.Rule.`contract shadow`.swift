@@ -1,57 +1,27 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `contract shadow` = Lint.Rule(
-        id: "contract shadow",
-        default: .warning,
-        controls: [
-            .init(
-                id: "contract shadow route enum and client struct",
-                source: "@Interface\npublic struct Client: Client.Interface {\n    public protocol Interface {\n"
-                    + "        func answers(question: Question.ID) async throws(Failure) -> [Answer]\n"
-                    + "        func publish(survey: Survey.ID) async throws(Failure)\n    }\n}\n"
-                    + "enum Route { case answers(Question.ID), publish(Survey.ID) }\n"
-                    + "struct LiveClient {\n    var answers: (Question.ID) async throws -> [Answer]\n"
-                    + "    var publish: (Survey.ID) async throws -> Void\n}",
-                path: "Sources/Census/Census.Client.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "contract shadow the contract alone",
-                source: "@Interface\npublic struct Client: Client.Interface {\n    public protocol Interface {\n"
-                    + "        func answers(question: Question.ID) async throws(Failure) -> [Answer]\n"
-                    + "        func publish(survey: Survey.ID) async throws(Failure)\n    }\n}\n"
-                    + "enum Tab { case answers, surveys }",
-                path: "Sources/Census/Census.Client.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            var contracts: [Swift::String: Swift::Set<Swift::String>] = [:]
-            for (name, requirements) in source.index.requirements where name.hasSuffix(".Interface") {
-                let operations = Swift::Set(requirements.map { Swift::String($0.prefix { $0 != "(" }) })
-                if operations.count >= 2 { contracts[Swift::String(name.dropLast(".Interface".count))] = operations }
-            }
-            for (name, operations) in contractShadowContracts(in: source.tree) where operations.count >= 2 {
-                contracts[name] = operations
-            }
-            guard !contracts.isEmpty else { return [] }
-            return contractShadows(in: source.tree, contracts: contracts).map { found in
-                Lint.Scope.record(
-                    at: found.node,
-                    in: source,
-                    severity: severity,
-                    identifier: "contract shadow",
-                    message: "[contract shadow] [C1]: an `@Interface` contract gives its calls as data (`Call`) and "
-                        + "its client as the struct itself; nothing names its operations again by hand. `\(found.name)` "
-                        + "repeats the operations of `\(found.contract)`; use `\(found.contract).Call` or "
-                        + "`\(found.contract)` itself."
-                )
-            }
+    public static let `contract shadow` = Lint.Rule(.`contract shadow`) { source in
+        var contracts: [Swift::String: Swift::Set<Swift::String>] = [:]
+        for (name, requirements) in source.index.requirements where name.hasSuffix(".Interface") {
+            let operations = Swift::Set(requirements.map { Swift::String($0.prefix { $0 != "(" }) })
+            if operations.count >= 2 { contracts[Swift::String(name.dropLast(".Interface".count))] = operations }
         }
-    )
+        for (name, operations) in contractShadowContracts(in: source.tree) where operations.count >= 2 {
+            contracts[name] = operations
+        }
+        guard !contracts.isEmpty else { return [] }
+        return contractShadows(in: source.tree, contracts: contracts).map { found in
+            Lint.Rule.Site(
+                found.node,
+                here: "`\(found.name)` repeats the operations of `\(found.contract)`; use `\(found.contract).Call` or "
+                    + "`\(found.contract)` itself."
+            )
+        }
+    }
 }
 
 private func contractShadowIsInterface(_ node: StructDeclSyntax) -> Swift::Bool {

@@ -1,6 +1,7 @@
 package import Lint
 internal import Lint_Rule_Scope
 internal import Product_Macro
+internal import Rule_Definitions
 package import SwiftSyntax
 
 extension Lint.Seam.Manifest {
@@ -45,11 +46,10 @@ extension Lint.Seam.Manifest {
                 findings.append(
                     Finding(
                         node: dependency.node,
-                        message: "[layer import] [L1] [L7] [V3]: `\(target)` depends on `\(dependency.name)`. A Feature works through "
-                            + "the core's client contracts, `Words`, `View` and `Dependency`; a view adds only features and views; "
-                            + "an adapter or use case never uses a `Store`; a `Store` never uses a feature, view or "
-                            + "composition. Fix: depend on the contract, and let the "
-                            + "composition (`\(product) App`, `\(product) Server`) plug the implementation in."
+                        message: Guidance.Rule<Lint.Place>.`layer import`.message(
+                            case: "target dependency",
+                            ["target": target, "dependency": dependency.name, "product": product]
+                        )
                     )
                 )
             }

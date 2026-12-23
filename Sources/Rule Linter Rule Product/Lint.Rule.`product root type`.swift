@@ -1,82 +1,22 @@
 public import Lint
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
 
-    public static let `product root type` = Lint.Rule(
-        id: "product root type",
-        default: .warning,
-        suppression: .both,
-        controls: [
-            .init(
-                id: "product root type bare top level struct",
-                source: "public struct Flame {}",
-                path: "Sources/The Kite/Flame.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "product root type package bare enum",
-                source: "package enum Scenes {}",
-                path: "Sources/The Kite Stills/Scenes.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "product root type product namespace allowed",
-                source: "public enum The_Kite {}",
-                path: "Sources/The Kite/The_Kite.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "product root type target namespace allowed for schema",
-                source: "public enum Acme_Books_Schema {}",
-                path: "Sources/Acme Books Schema/Acme_Books_Schema.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "product root type nested extension allowed",
-                source: "extension The_Kite {\n    public struct Flame {}\n}",
-                path: "Sources/The Kite/The_Kite.Flame.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "product root type internal type allowed",
-                source: "struct Helper {}",
-                path: "Sources/The Kite/Helper.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "product root type tests exempt",
-                source: "public struct Fixture {}",
-                path: "Tests/The Kite Tests/Fixture.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "product root type test support exempt",
-                source: "public struct Fixture {}",
-                path: "Sources/The Kite Test Support/Fixture.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            guard let target = productRootSourceTarget(of: source.file.name.id),
-                !target.hasSuffix("Test Support"),
-                !target.split(separator: " ").contains(where: {
-                    $0 == "Macro" || $0 == "Macros" || $0 == "Plugin" || $0 == "Plugins"
-                })
-            else {
-                return []
-            }
-            return productRootTypes(in: source.tree.statements, target: target).map { declared in
-                return source.record(
-                    at: declared.token.positionAfterSkippingLeadingTrivia,
-                    severity: severity,
-                    identifier: "product root type",
-                    message: "[product root type] [G3]: `\(target)` declares bare top-level type `\(declared.name)`. "
-                        + "Product types nest under the product's root enum."
-                )
-            }
+    public static let `product root type` = Lint.Rule(.`product root type`, suppression: .both) { source in
+        guard let target = productRootSourceTarget(of: source.file.name.id),
+            !target.hasSuffix("Test Support"),
+            !target.split(separator: " ").contains(where: {
+                $0 == "Macro" || $0 == "Macros" || $0 == "Plugin" || $0 == "Plugins"
+            })
+        else {
+            return []
         }
-    )
+        return productRootTypes(in: source.tree.statements, target: target).map { declared in
+            Lint.Rule.Site(declared.token, found: "`\(target)` declares bare top-level type `\(declared.name)`.")
+        }
+    }
 }
 
 private func productRootSourceTarget(of filePath: Swift::String) -> Swift::String? {

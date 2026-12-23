@@ -1,40 +1,25 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `platform floor` = Lint.Rule(
-        id: "platform floor",
-        default: .warning,
-        controls: [
-            .init(
-                id: "platform floor five at 27",
-                source: "let package = Package(name: \"Fixture\", platforms: [.macOS(.v27), .iOS(.v27), "
-                    + ".tvOS(.v27), .watchOS(.v27), .visionOS(.v27)])",
-                path: "Package.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "platform floor missing visionOS",
-                source: "let package = Package(name: \"Fixture\", platforms: [.macOS(.v27), .iOS(.v27), "
-                    + ".tvOS(.v27), .watchOS(.v27)])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "platform floor lower version",
-                source: "let package = Package(name: \"Fixture\", platforms: [.macOS(.v26), .iOS(.v27), "
-                    + ".tvOS(.v27), .watchOS(.v27), .visionOS(.v27)])",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "platform floor undeclared",
-                source: "let package = Package(name: \"Fixture\")",
-                path: "Package.swift",
-                expectation: .findings(1)
-            ),
-        ],
+        .`platform floor`,
+        repair: { source in
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
+            let visitor = ManifestPlatformFloorVisitor(tree: source.tree)
+            let declared = visitor.declared
+            guard visitor.unmeasured == nil,
+                let edit = visitor.edit,
+                !manifestPlatformFloorPlatforms.allSatisfy({ declared?[$0] == "v27" })
+            else {
+                return visitor.unmeasured.map { .refused(.ambiguousRepair($0)) } ?? .unchanged
+            }
+            var bytes = Swift::Array(source.tree.description.utf8)
+            bytes.replaceSubrange(edit.range, with: edit.text.utf8)
+            return .edits([.rewrite(path: source.path, contents: Swift::String(decoding: bytes, as: Swift::UTF8.self))])
+        },
         observe: { source, severity in
             guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(
@@ -54,39 +39,23 @@ extension Lint.Rule {
                 )
             }
             let declared = visitor.declared
-            let reasons: [Swift::String] =
+            let definition = Guidance.Rule<Lint.Place>.`platform floor`
+            let messages: [Swift::String] =
                 declared == nil
-                ? ["the package must declare `platforms:` with the five Apple platforms at `.v27`."]
+                ? [definition.message(case: "platforms missing")]
                 : manifestPlatformFloorPlatforms.compactMap { platform in
                     switch declared?[platform] {
-                    case .none: "`.\(platform)(.v27)` is missing from `platforms:`."
+                    case .none: definition.message(case: "platform missing", ["platform": platform])
                     case .some("v27"): nil
-                    case .some(let version): "`.\(platform)` must use `.v27`, not `.\(version)`."
+
+                    case .some(let version):
+                        definition.message(case: "platform version", ["platform": platform, "version": version])
                     }
                 }
-            let findings = reasons.map { reason in
-                source.record(
-                    at: package,
-                    severity: severity,
-                    identifier: "platform floor",
-                    message: "[platform floor] [PACKAGE-PLATFORM-FLOOR]: \(reason)"
-                )
+            let findings = messages.map { message in
+                source.record(at: package, severity: severity, identifier: "platform floor", message: message)
             }
             return Lint.Rule.Observation(findings: findings, coverage: .measured)
-        },
-        repair: { source in
-            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
-            let visitor = ManifestPlatformFloorVisitor(tree: source.tree)
-            let declared = visitor.declared
-            guard visitor.unmeasured == nil,
-                let edit = visitor.edit,
-                !manifestPlatformFloorPlatforms.allSatisfy({ declared?[$0] == "v27" })
-            else {
-                return visitor.unmeasured.map { .refused(.ambiguousRepair($0)) } ?? .unchanged
-            }
-            var bytes = Swift::Array(source.tree.description.utf8)
-            bytes.replaceSubrange(edit.range, with: edit.text.utf8)
-            return .edits([.rewrite(path: source.path, contents: Swift::String(decoding: bytes, as: Swift::UTF8.self))])
         }
     )
 }

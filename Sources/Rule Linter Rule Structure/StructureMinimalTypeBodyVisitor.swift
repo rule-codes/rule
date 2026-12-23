@@ -1,125 +1,22 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `minimal type body` = Lint.Rule(
-        id: "minimal type body",
-        default: .warning,
-        controls: [
-            .init(
-                id: "minimal type body function-local type",
-                source: "func f() { struct Local { var value: Int; func read() -> Int { value } } }",
-                path: "Tests/Structure Tests/Local.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "minimal type body method",
-                source: "struct Value { func read() -> Int { 0 } }",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "minimal type body method in tests",
-                source: "struct Value { func read() -> Int { 0 } }",
-                path: "Tests/Structure Core Tests/Value.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "minimal type body storage and initializer",
-                source: "struct Value { let raw: Int; init(raw: Int) { self.raw = raw } }",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "minimal type body override",
-                source: "class Walker: Base { override func visit() -> Int { 0 } }",
-                path: "Sources/Structure Core/Walker.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "minimal type body extension method",
-                source: "extension Value { func read() -> Int { 0 } }",
-                path: "Sources/Structure Core/Value+Read.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "minimal type body toolchain tracking",
-                source: "struct Value<S> {\n    // WHY: a toolchain bug.\n    // TRACKING: rule-codes/toolchain-issues#9\n"
-                    + "    typealias Element = S\n    let raw: Int\n}",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "minimal type body property wrapper",
-                source: "@propertyWrapper struct Box { var storage: Int; "
-                    + "var wrappedValue: Int { get { storage } set { storage = newValue } }; "
-                    + "var projectedValue: Box { self } }",
-                path: "Sources/Structure Core/Box.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "minimal type body init accessor",
-                source: "struct Value { var raw: Int; var doubled: Int { "
-                    + "@storageRestrictions(initializes: raw) init { raw = newValue / 2 } "
-                    + "get { raw * 2 } set { raw = newValue / 2 } } }",
-                path: "Sources/Structure Core/Value.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "minimal type body property wrapper other member",
-                source: "@propertyWrapper struct Box { var wrappedValue: Int; var doubled: Int { wrappedValue * 2 } }",
-                path: "Sources/Structure Core/Box.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "minimal type body app scene body",
-                source: "import SwiftUI\n@main struct App: SwiftUI.App { let book = 0\n"
-                    + "    var body: some Scene { WindowGroup { Text(\"\") } } }",
-                path: "Hosts/Guestbook/App.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "minimal type body app other member",
-                source: "import SwiftUI\n@main struct App: SwiftUI.App { var body: some Scene { WindowGroup { Text(title) } }\n"
-                    + "    var title: String { \"\" }\n    func launch() {} }",
-                path: "Hosts/Guestbook/App.swift",
-                expectation: .findings(2)
-            ),
-            .init(
-                id: "minimal type body scene body outside the entry point",
-                source: "import SwiftUI\nstruct Window: Scene { var body: some Scene { WindowGroup { Text(\"\") } } }",
-                path: "Sources/Guestbook SwiftUI/Window.swift",
-                expectation: .findings(1)
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            if source.file.name.id.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
-                return []
-            }
-            let visitor = StructureMinimalTypeBodyVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter
-            )
-            return visitor.matches(in: source.tree)
-        },
+        .`minimal type body`,
         repair: { source in
             guard let contents = structureMinimalTypeBodyFixed(source) else { return .unchanged }
             return .edits([.rewrite(path: source.path, contents: contents)])
         }
-    )
+    ) { source in
+        if source.file.name.id.split(separator: "/", omittingEmptySubsequences: true).dropLast().contains("Tests") {
+            return []
+        }
+        return StructureMinimalTypeBodyVisitor().matches(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let structureMinimalTypeBodyMessage: Swift::String =
-    "[minimal type body] [API-IMPL-008]: type bodies MUST contain "
-    + "ONLY stored properties, the canonical initializer(s), and "
-    + "(for classes / ~Copyable types) `deinit`. Methods, computed "
-    + "properties, static members, nested types, and protocol "
-    + "conformances belong in extensions. Minimal bodies make storage "
-    + "layout immediately visible and separate stable data from "
-    + "evolving behavior."
 
 internal func structureMinimalTypeBodyIsComputedProperty(_ node: VariableDeclSyntax) -> Swift::Bool {
     for binding in node.bindings {
@@ -209,11 +106,7 @@ internal func structureMinimalTypeBodyIsStaticOrClassMember(
     return false
 }
 
-internal struct StructureMinimalTypeBodyVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
-}
+internal struct StructureMinimalTypeBodyVisitor {}
 
 internal func structureMinimalTypeBodyIsTracked(_ member: MemberBlockItemSyntax) -> Swift::Bool {
     member.leadingTrivia.contains { piece in
@@ -265,10 +158,10 @@ internal func structureMinimalTypeBodyIsLocal(_ node: Syntax) -> Swift::Bool {
 
 extension StructureMinimalTypeBodyVisitor {
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
-        Lint.Syntax.collect(Syntax.self, in: tree).flatMap { node -> [Diagnostic.Record] in
+    func matches(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
+        Lint.Syntax.collect(Syntax.self, in: tree).flatMap { node -> [Lint.Rule.Site] in
             guard let block = checkedBlock(node) else { return [] }
-            return checkMembers(block).map(record)
+            return checkMembers(block).map { Lint.Rule.Site(at: $0) }
         }
     }
 
@@ -283,21 +176,6 @@ extension StructureMinimalTypeBodyVisitor {
             return nil
         }
         return group.memberBlock
-    }
-
-    private func record(at position: AbsolutePosition) -> Diagnostic.Record {
-        let location = converter.location(for: position)
-        return Diagnostic.Record(
-            location: Source.Location(
-                fileID: source.name.id,
-                filePath: source.name.path,
-                line: Text.Line.Number(UInt(location.line)),
-                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-            ),
-            severity: severity,
-            identifier: "minimal type body",
-            message: structureMinimalTypeBodyMessage
-        )
     }
 
     private func checkMembers(_ block: MemberBlockSyntax) -> [AbsolutePosition] {

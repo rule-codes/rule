@@ -1,144 +1,18 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `unification typealias` = Lint.Rule(
-        id: "unification typealias",
-        default: .warning,
-        controls: [
-            .init(
-                id: "unification typealias associated type witness",
-                source: "public protocol Keyed { associatedtype HandlerKey }\n"
-                    + "public struct Sample: Keyed {}\n"
-                    + "extension Sample { public typealias HandlerKey = Handler.Key }",
-                path: "Sources/Naming Core/Witness.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unification typealias witness of a protocol declared elsewhere",
-                source: "public struct Sample: Witness.Key {}\n"
-                    + "extension Sample { public typealias Value = Handler.Key }",
-                path: "Sources/Naming Core/ExternalWitness.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unification typealias same name without a requirement",
-                source: "public protocol Keyed { associatedtype Other }\n"
-                    + "public struct Sample: Keyed {}\n"
-                    + "extension Sample { public typealias HandlerKey = Handler.Key }",
-                path: "Sources/Naming Core/Witness.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unification typealias different leaf",
-                source: "public typealias SourceLocation = Text.Location",
-                path: "Sources/Naming Core/DifferentLeaf.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unification typealias same leaf",
-                source: "public typealias Event = Kernel.Event",
-                path: "Sources/Naming Core/SameLeaf.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unification typealias case-only leaf",
-                source: "public typealias sRGB = IEC_61966.`2`.`1`.SRGB",
-                path: "Sources/Naming Core/CaseOnlyLeaf.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unification typealias quoted case-only leaf",
-                source: "private typealias `event` = Kernel.Event",
-                path: "Sources/Naming Core/QuotedCaseOnlyLeaf.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unification typealias different letters",
-                source: "public typealias sRGB = Color.SRGBA",
-                path: "Sources/Naming Core/DifferentLetters.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unification typealias different underscore",
-                source: "public typealias SR_GB = Color.SRGB",
-                path: "Sources/Naming Core/DifferentUnderscore.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unification typealias private abbreviation",
-                source: "private typealias Map = Dictionary.Ordered\nfunc f() { typealias Row = Table.Record }",
-                path: "Sources/Naming Core/PrivateAbbreviation.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unification typealias standard designation",
-                source: "public typealias PDF = ISO.`32000`\ntypealias HTTP = IETF.RFC.`9110`",
-                path: "Sources/Naming Core/Designation.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unification typealias nested designation",
-                source: "extension Sample { public typealias PDF = ISO.`32000` }",
-                path: "Sources/Naming Core/NestedDesignation.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unification typealias element name",
-                source: "public typealias linearGradient = SVG.Paint.Gradient.Linear\npublic typealias g = SVG.Document.Group",
-                path: "Sources/Naming Core/ElementName.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unification typealias unlisted compound",
-                source: "public typealias linearRamp = SVG.Paint.Gradient.Linear",
-                path: "Sources/Naming Core/UnlistedCompound.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unification typealias nested element name",
-                source: "extension Sample { public typealias linearGradient = SVG.Paint.Gradient.Linear }",
-                path: "Sources/Naming Core/NestedElementName.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "unification typealias element name in its markup",
-                source: "extension SVG { public typealias circle = W3C.SVG.Geometry.Circle }\n"
-                    + "extension HTML { public typealias div = HTML.ContentDivision.Element }",
-                path: "Sources/Naming Core/MarkupElementName.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "unification typealias swift bridge",
-                source: "public typealias Protocol = Swift.Equatable",
-                path: "Sources/Naming Core/SwiftBridge.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let visitor = NamingUnificationTypealiasVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                index: source.index
-            )
-            return visitor.matches(in: source.tree)
-        },
+        .`unification typealias`,
         repair: { source in namingUnificationTypealiasRepair(source) }
-    )
+    ) { source in
+        NamingUnificationTypealiasVisitor(index: source.index).sites(in: source.tree)
+    }
 }
 
-private let namingUnificationTypealiasMessage: Swift::String =
-    "[unification typealias] [API-NAME-004]: typealias renames a "
-    + "member type to a different local name. Type unification MUST use the "
-    + "canonical type at all call sites; a typealias bridge adds indirection "
-    + "without domain value."
-
 internal struct NamingUnificationTypealiasVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
     let index: Lint.Source.Index
 }
 
@@ -446,22 +320,7 @@ extension NamingUnificationTypealiasVisitor {
             })
     }
 
-    func matches(in tree: SourceFileSyntax) -> [Diagnostic.Record] {
-        Lint.Syntax.collect(TypeAliasDeclSyntax.self, in: tree, where: reports).map { node in
-            let location = converter.location(
-                for: node.typealiasKeyword.positionAfterSkippingLeadingTrivia
-            )
-            return Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "unification typealias",
-                message: namingUnificationTypealiasMessage
-            )
-        }
+    func sites(in tree: SourceFileSyntax) -> [Lint.Rule.Site] {
+        Lint.Syntax.collect(TypeAliasDeclSyntax.self, in: tree, where: reports).map { Lint.Rule.Site($0.typealiasKeyword) }
     }
 }

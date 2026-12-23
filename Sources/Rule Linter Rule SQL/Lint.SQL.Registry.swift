@@ -34,12 +34,7 @@ extension Lint.SQL.Registry {
             let group = groups[declaration] ?? []
             guard let entry = entries[declaration] else {
                 sites += group.map { site in
-                    Lint.Rule.Site(
-                        site,
-                        found: "`#sql` in `\(declaration)` of `\(file)` is not listed.",
-                        fix: "express it with the query builders, move it into the `… Schema` target, or list it as "
-                            + "`.init(file: \"\(file)\", declaration: \"\(declaration)\", reason: \"…\")`."
-                    )
+                    Lint.Rule.Site(site, case: "not listed", ["declaration": declaration, "file": file])
                 }
                 continue
             }
@@ -47,8 +42,8 @@ extension Lint.SQL.Registry {
                 sites.append(
                     Lint.Rule.Site(
                         first,
-                        found: "\(entry.label) is listed with \(entry.sites) `#sql` site(s) but has \(group.count).",
-                        fix: "set `sites: \(group.count)` after checking each site's reason, or remove the extra sites."
+                        case: "site count",
+                        ["label": entry.label, "listed": "\(entry.sites)", "count": "\(group.count)"]
                     )
                 )
             }
@@ -57,8 +52,8 @@ extension Lint.SQL.Registry {
             sites.append(
                 Lint.Rule.Site(
                     source.tree,
-                    found: "stale entry: \(entry.label) is listed, but that declaration has no `#sql` in this file.",
-                    fix: "remove the entry, or correct its declaration to the identity this rule reports."
+                    case: "no sql in declaration",
+                    ["label": entry.label]
                 )
             )
         }
@@ -71,7 +66,8 @@ extension Lint.SQL.Registry {
         var seen: Swift::Set<Swift::String> = []
         for entry in exceptions.entries {
             for problem in Self.problems(of: entry, root: root, seen: &seen) {
-                sites.append(Lint.Rule.Site(source.tree, found: "\(entry.label): \(problem.found)", fix: problem.fix))
+                let values = ["label": entry.label, "sites": "\(entry.sites)"]
+                sites.append(Lint.Rule.Site(source.tree, case: problem, values))
             }
         }
         return sites
@@ -81,43 +77,17 @@ extension Lint.SQL.Registry {
         of entry: Lint.SQL.Exception,
         root: Swift::String?,
         seen: inout Swift::Set<Swift::String>
-    ) -> [(found: Swift::String, fix: Swift::String)] {
-        var problems: [(found: Swift::String, fix: Swift::String)] = []
+    ) -> [Swift::String] {
+        var problems: [Swift::String] = []
         let key = entry.file + "\u{0}" + entry.declaration
-        if !seen.insert(key).inserted {
-            problems.append(("listed more than once.", "keep one entry and set `sites:`."))
-        }
+        if !seen.insert(key).inserted { problems.append("listed twice") }
         let reason = Self.trimmed(entry.reason)
-        if reason.isEmpty {
-            problems.append(("the reason is empty.", "say in one line why the query builders cannot express it."))
-        }
-        if entry.reason.contains(where: { $0.isNewline }) {
-            problems.append(("the reason spans more than one line.", "state it in one line."))
-        }
-        if Self.missing(reason), !Self.linked(reason) {
-            problems.append(
-                (
-                    "the reason names a missing API but carries no `rule-codes/sql#<n>` reference.",
-                    "file or find the issue in rule-codes/sql and cite it in the reason."
-                )
-            )
-        }
-        if entry.sites < 1 {
-            problems.append(("`sites` is \(entry.sites).", "list the number of `#sql` sites (at least 1)."))
-        }
-        if Lint.Scope.Target.named(Lint.Source.Path(entry.file), suffix: " Schema") {
-            problems.append(
-                ("stale entry: the file is in a `… Schema` target, where `#sql` needs no listing.", "remove the entry.")
-            )
-        }
-        if let root, !Lint.Rule.Scope.File.isFile(root + "/" + entry.file) {
-            problems.append(
-                (
-                    "stale entry: the file does not exist.",
-                    "remove the entry or correct its path (relative to the package root)."
-                )
-            )
-        }
+        if reason.isEmpty { problems.append("empty reason") }
+        if entry.reason.contains(where: { $0.isNewline }) { problems.append("long reason") }
+        if Self.missing(reason), !Self.linked(reason) { problems.append("unlinked missing API") }
+        if entry.sites < 1 { problems.append("no sites") }
+        if Lint.Scope.Target.named(Lint.Source.Path(entry.file), suffix: " Schema") { problems.append("schema file") }
+        if let root, !Lint.Rule.Scope.File.isFile(root + "/" + entry.file) { problems.append("missing file") }
         return problems
     }
 

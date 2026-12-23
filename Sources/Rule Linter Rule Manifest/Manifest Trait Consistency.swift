@@ -1,68 +1,10 @@
 public import Lint
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
     public static let `trait consistency` = Lint.Rule(
-        id: "trait consistency",
-        default: .warning,
-        controls: [
-            .init(
-                id: "trait consistency every import guarded, dependency unconditional",
-                source: manifestTraitConsistencyFixture(condition: ""),
-                path: "Package.swift",
-                expectation: .clean,
-                files: ["Sources/Owner/exports.swift": "#if Parser\n@_exported public import Parser\n#endif"]
-            ),
-            .init(
-                id: "trait consistency every import guarded and conditioned",
-                source: manifestTraitConsistencyFixture(condition: ", condition: .when(traits: [\"Parser\"])"),
-                path: "Package.swift",
-                expectation: .clean,
-                files: ["Sources/Owner/exports.swift": "#if Parser\n@_exported public import Parser\n#endif"]
-            ),
-            .init(
-                id: "trait consistency one import unguarded",
-                source: manifestTraitConsistencyFixture(condition: ""),
-                path: "Package.swift",
-                expectation: .clean,
-                files: [
-                    "Sources/Owner/exports.swift": "#if Parser\n@_exported public import Parser\n#endif",
-                    "Sources/Owner/Owner.swift": "import Parser",
-                ]
-            ),
-            .init(
-                id: "trait consistency conditioned import under a trait-defined condition",
-                source: "let package = Package(name: \"swift-owner\", traits: [.trait(name: \"Parser\")], "
-                    + "dependencies: [.package(url: \"https://github.com/rule-codes/parser\", branch: \"main\")], "
-                    + "targets: [.target(name: \"Owner\", dependencies: ["
-                    + ".product(name: \"Parser\", package: \"swift-parser\", condition: .when(traits: [\"Parser\"]))], "
-                    + "swiftSettings: [.define(\"OWNER_PARSER\", .when(traits: [\"Parser\"]))])])",
-                path: "Package.swift",
-                expectation: .clean,
-                files: ["Sources/Owner/Owner.swift": "#if OWNER_PARSER\nimport Parser\n#endif"]
-            ),
-            .init(
-                id: "trait consistency conditioned import outside its guard",
-                source: manifestTraitConsistencyFixture(condition: ", condition: .when(traits: [\"Parser\"])"),
-                path: "Package.swift",
-                expectation: .findings(1),
-                files: ["Sources/Owner/Owner.swift": "import Parser"]
-            ),
-            .init(
-                id: "trait consistency guard of an undeclared identifier",
-                source: manifestTraitConsistencyFixture(condition: ""),
-                path: "Package.swift",
-                expectation: .clean,
-                files: ["Sources/Owner/exports.swift": "#if DEBUG\nimport Parser\n#endif"]
-            ),
-            .init(
-                id: "trait consistency outside manifest",
-                source: "#if Parser\nimport Parser\n#endif",
-                path: "Sources/Owner/exports.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
+        .`trait consistency`,
         observe: { source, severity in
             guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
@@ -81,13 +23,6 @@ extension Lint.Rule {
             return Lint.Rule.Observation(findings: findings, coverage: coverage)
         }
     )
-}
-
-internal func manifestTraitConsistencyFixture(condition: Swift::String) -> Swift::String {
-    "let package = Package(name: \"swift-owner\", traits: [.trait(name: \"Parser\")], "
-        + "dependencies: [.package(url: \"https://github.com/rule-codes/parser\", branch: \"main\")], "
-        + "targets: [.target(name: \"Owner\", dependencies: ["
-        + ".product(name: \"Parser\", package: \"swift-parser\"\(condition))])])"
 }
 
 internal struct `Manifest Trait Consistency` {
@@ -130,10 +65,17 @@ internal struct `Manifest Trait Consistency` {
                     issues.append(
                         Issue(
                             position: dependency.position,
-                            message: "[trait consistency] [PACKAGE-TRAIT-GATED-IMPORT]: `\(dependency.name)` is "
-                                + "conditioned on traits \(Self.list(conditioned)) in target `\(target.name)`, but "
-                                + "`\(use.path.underlying):\(use.import.line)` imports `\(module)` outside a guard that implies "
-                                + "one of them; with those traits off the import has no module to find."
+                            message: Guidance.Rule<Lint.Place>.`trait consistency`.message(
+                                case: "unguarded import",
+                                [
+                                    "dependency": dependency.name,
+                                    "traits": Self.list(conditioned),
+                                    "target": target.name,
+                                    "path": use.path.underlying,
+                                    "line": "\(use.import.line)",
+                                    "module": module,
+                                ]
+                            )
                         )
                     )
                 }

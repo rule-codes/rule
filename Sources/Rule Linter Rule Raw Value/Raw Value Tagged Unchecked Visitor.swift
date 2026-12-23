@@ -1,67 +1,24 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `tagged unchecked with typed alternative` = Lint.Rule(
-        id: "tagged unchecked with typed alternative",
-        default: .warning,
-        controls: [
-            .init(
-                id: "tagged unchecked with typed alternative unchecked construction",
-                source: "let value = Tagged<Tag, Int>(_unchecked: 42)",
-                path: "Sources/Raw Value Core/UncheckedConstruction.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "tagged unchecked with typed alternative computed value",
-                source: "let value = Tagged<Tag, Int>(_unchecked: count + 1)",
-                path: "Sources/Raw Value Core/ComputedConstruction.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "tagged unchecked with typed alternative literal construction",
-                source: "let value: Tagged<Tag, Int> = 42",
-                path: "Sources/Raw Value Core/LiteralConstruction.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "tagged unchecked with typed alternative test boundary",
-                source: "@Test func construction() { _ = Tagged<Tag, Int>(_unchecked: 42) }",
-                path: "Tests/Raw Value Tests/UncheckedConstruction.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree).flatMap { node in
-                guard `Raw Value Tagged Unchecked Visitor`.calleeIsTagged(node.calledExpression),
-                    !`Raw Value Tagged Unchecked Visitor`.isInsideExemptOperation(Syntax(node))
-                else { return [Diagnostic.Record]() }
-                return node.arguments.compactMap { argument -> Diagnostic.Record? in
-                    guard let label = argument.label,
-                        label.tokenKind == .identifier("_unchecked"),
-                        `Raw Value Tagged Unchecked Visitor`.isLiteral(argument.expression)
-                    else { return nil }
-                    return source.record(
-                        at: argument,
-                        severity: severity,
-                        identifier: "tagged unchecked with typed alternative",
-                        message: rawValueTaggedUncheckedMessage
-                    )
-                }
+    public static let `tagged unchecked with typed alternative` = Lint.Rule(.`tagged unchecked with typed alternative`) { source in
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree).flatMap { node in
+            guard `Raw Value Tagged Unchecked Visitor`.calleeIsTagged(node.calledExpression),
+                !`Raw Value Tagged Unchecked Visitor`.isInsideExemptOperation(Syntax(node))
+            else { return [Lint.Rule.Site]() }
+            return node.arguments.compactMap { argument -> Lint.Rule.Site? in
+                guard let label = argument.label,
+                    label.tokenKind == .identifier("_unchecked"),
+                    `Raw Value Tagged Unchecked Visitor`.isLiteral(argument.expression)
+                else { return nil }
+                return Lint.Rule.Site(argument)
             }
         }
-    )
+    }
 }
-
-@usableFromInline
-internal let rawValueTaggedUncheckedMessage: Swift::String =
-    "[tagged unchecked with typed alternative] [CONV-015]: "
-    + "`Tagged<…>(_unchecked: …)` bypasses tagged' typed-init alternatives "
-    + "(ExpressibleBy*Literal conformances in the Standard Library Integration target). "
-    + "Prefer a literal-typed init when the underlying type's literal protocol fits; "
-    + "reach for `_unchecked` only when the underlying value is already validated upstream "
-    + "and a typed init is genuinely unavailable."
 
 @usableFromInline
 internal let rawValueTaggedUncheckedExemptOperations: [Swift::String: Swift::String] = [

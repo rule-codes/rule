@@ -1,64 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `wrapper backing exposed` = Lint.Rule(
-        id: "wrapper backing exposed",
-        default: .warning,
-        controls: [
-            .init(
-                id: "wrapper backing exposed protocol requirement witness",
-                source: "public protocol _OptionalProtocol<Wrapped> { associatedtype Wrapped; var _wrapped: Wrapped? { get } }\n"
-                    + "extension Optional: _OptionalProtocol { public var _wrapped: Wrapped? { self } }",
-                path: "Sources/Structure Core/Optional.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "wrapper backing exposed public backing without a requirement",
-                source: "public struct Box { public var _backing: Int }",
-                path: "Sources/Structure Core/Box.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "wrapper backing exposed internal backing",
-                source: "struct Wrapper { var _backing: Int }",
-                path: "Sources/Structure Core/Wrapper.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "wrapper backing exposed private backing",
-                source: "struct Wrapper { private var _backing: Int }",
-                path: "Sources/Structure Core/Wrapper.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "wrapper backing exposed file scope",
-                source: "var _backing: Int = 0",
-                path: "Sources/Structure Core/Backing.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            let visitor = StructureWrapperBackingExposedVisitor(
-                source: source.file,
-                severity: severity,
-                converter: source.converter,
-                index: source.index
-            )
-            return visitor.matches(in: source.tree)
-        }
-    )
+    public static let `wrapper backing exposed` = Lint.Rule(.`wrapper backing exposed`) { source in
+        StructureWrapperBackingExposedVisitor(index: source.index).matches(in: source.tree)
+    }
 }
-
-@usableFromInline
-internal let structureWrapperBackingExposedMessage: Swift::String =
-    "[wrapper backing exposed] [API-IMPL-011]: wrapper backing property "
-    + "(`_backing` / `_wrapped` / `_underlying`) is exposed at non-private "
-    + "visibility — consumers will reach through (`wrapper._backing.run { … }`) "
-    + "for any operation the wrapper itself doesn't surface, and the wrapper "
-    + "looks fake. Make the property `private` (or `fileprivate`), and own the "
-    + "primary operation on the wrapper directly. `@usableFromInline` is exempt."
 
 internal let structureWrapperBackingExposedTrackedNames: Swift::Set<Swift::String> = [
     "_backing",
@@ -98,15 +47,12 @@ internal func structureWrapperBackingExposedHasUsableFromInline(
 }
 
 internal struct StructureWrapperBackingExposedVisitor {
-    let source: Source.File
-    let severity: Diagnostic.Severity
-    let converter: SourceLocationConverter
     let index: Lint.Source.Index
 }
 
 extension StructureWrapperBackingExposedVisitor {
 
-    func matches(in tree: some SyntaxProtocol) -> [Diagnostic.Record] {
+    func matches(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         Lint.Syntax.collect(VariableDeclSyntax.self, in: tree).compactMap(match)
     }
 
@@ -145,7 +91,7 @@ extension StructureWrapperBackingExposedVisitor {
         return false
     }
 
-    private func match(_ node: VariableDeclSyntax) -> Diagnostic.Record? {
+    private func match(_ node: VariableDeclSyntax) -> Lint.Rule.Site? {
         guard Self.isInsideType(Syntax(node)) else { return nil }
         if structureWrapperBackingExposedHasPrivateOrFilePrivate(node.modifiers) {
             return nil
@@ -163,20 +109,7 @@ extension StructureWrapperBackingExposedVisitor {
                 )
             else { continue }
             guard !witnessesRequirement(identifier.identifier.text, Syntax(node)) else { continue }
-            let location = converter.location(
-                for: node.bindingSpecifier.positionAfterSkippingLeadingTrivia
-            )
-            return Diagnostic.Record(
-                location: Source.Location(
-                    fileID: source.name.id,
-                    filePath: source.name.path,
-                    line: Text.Line.Number(UInt(location.line)),
-                    column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                ),
-                severity: severity,
-                identifier: "wrapper backing exposed",
-                message: structureWrapperBackingExposedMessage
-            )
+            return Lint.Rule.Site(node.bindingSpecifier)
         }
         return nil
     }

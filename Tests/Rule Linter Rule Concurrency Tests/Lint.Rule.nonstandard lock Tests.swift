@@ -13,14 +13,20 @@ extension `Lint.Rule Tests` {
         }
 
         @Test func `a stored lock other than Mutex and Lock is a finding`() {
-            #expect(Self.findings("final class C { let state: Async.Mutex<State> }").map(\.message) == [concurrencyNonstandardLockMessage])
+            #expect(
+                Self.findings("final class C { let state: Async.Mutex<State> }").map(\.message)
+                    == [Self.rule.definition?.message() ?? ""]
+            )
             #expect(Self.findings("final class C { let state = Async.Mutex(State()) }").count == 1)
             #expect(Self.findings("final class C { let state = Async.Mutex<State>.init(State()) }").count == 1)
             #expect(Self.findings("struct S { let state: Ownership.Mutable<Async.Mutex<State>>.Unchecked }").count == 1)
             #expect(Self.findings("final class C { var state: Async.Mutex<State>? }").count == 1)
             #expect(Self.findings("let shared = Async.Mutex(0)").count == 1)
             #expect(Self.findings("enum E { static let shared = Async.Mutex(0) }").count == 1)
-            #expect(Self.findings("final class C { let lock = NSLock() }").map(\.message) == [concurrencyNonstandardBareLockMessage])
+            #expect(
+                Self.findings("final class C { let lock = NSLock() }").map(\.message)
+                    == [Self.rule.definition?.message(case: "bare lock") ?? ""]
+            )
             #expect(Self.findings("final class C { let lock: NSRecursiveLock }").count == 1)
             #expect(Self.findings("final class C { let lock = OSAllocatedUnfairLock(initialState: 0) }").count == 1)
         }
@@ -35,7 +41,7 @@ extension `Lint.Rule Tests` {
         @Test func `a generic class that only boxes a lock is a finding`() {
             #expect(
                 Self.findings("final class Shared<Value>: Sendable { let mutex: Mutex<Value> }").map(\.message)
-                    == [concurrencyNonstandardLockBoxMessage]
+                    == [Self.rule.definition?.message(case: "box") ?? ""]
             )
             #expect(Self.findings("final class Shared<Value> { private let lock = Lock<Value>(value)\nfunc read() {} }").count == 1)
             #expect(

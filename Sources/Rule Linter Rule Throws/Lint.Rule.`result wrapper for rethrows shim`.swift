@@ -1,59 +1,15 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-    public static let `result wrapper for rethrows shim` = Lint.Rule(
-        id: "result wrapper for rethrows shim",
-        default: .warning,
-        controls: [
-            .init(
-                id: "result wrapper for rethrows shim map try",
-                source: "func f() throws(Read.Error) { let output = values.map { try transform($0) } }",
-                path: "Sources/Throws Consumer/RethrowsMap.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "result wrapper for rethrows shim map nonthrowing",
-                source: "let output = values.map { transform($0) }",
-                path: "Sources/Throws Consumer/NonthrowingMap.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "result wrapper for rethrows shim typed map boundary",
-                source: "let output = try values.map { value throws(Read.Error) in "
-                    + "try transform(value) }",
-                path: "Sources/Throws Consumer/TypedThrowsMap.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "result wrapper for rethrows shim untyped context",
-                source: "func f() throws { let output = try values.map { try transform($0) } }",
-                path: "Sources/Throws Consumer/UntypedContext.swift",
-                expectation: .clean
-            ),
-        ],
-        observe: Lint.Rule.measured { source, severity in
-            Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree)
-                .flatMap(throwsRethrowsShimTries)
-                .map { attempt in
-                    Lint.Scope.record(
-                        at: attempt.tryKeyword,
-                        in: source,
-                        severity: severity,
-                        identifier: "result wrapper for rethrows shim",
-                        message: throwsRethrowsResultShimMessage
-                    )
-                }
-        }
-    )
+    public static let `result wrapper for rethrows shim` = Lint.Rule(.`result wrapper for rethrows shim`) { source in
+        Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree)
+            .flatMap(throwsRethrowsShimTries)
+            .map { Lint.Rule.Site($0.tryKeyword) }
+    }
 }
-
-@usableFromInline
-internal let throwsRethrowsResultShimMessage: Swift::String =
-    "[result wrapper for rethrows shim] [IMPL-109]: stdlib `rethrows` higher-order "
-    + "methods erase typed-throws to `any Error`. Materialise `Result<T, E>` "
-    + "inside the closure, return it, and `try result.get()` outside."
 
 @usableFromInline
 internal let rethrowsMethodNames: Swift::Set<Swift::String> = [
