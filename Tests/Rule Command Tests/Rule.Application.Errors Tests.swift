@@ -47,11 +47,11 @@ import Testing
             default: return (0, "")
             }
         }
-        #expect(asked == [nil, "Low", "Side", "Free", "Free Tests"])
+        #expect(asked == [nil, "Low", "Free", "Free Tests"])
         #expect(
             found.lines == [
-                "Sources/Low/Low.swift:1:28: cannot convert return expression",
                 "Sources/Side/Side.swift:1:8: unable to resolve module dependency: 'Missing'",
+                "Sources/Low/Low.swift:1:28: cannot convert return expression",
                 "Tests/Free Tests/Free Tests.swift:3:34: cannot convert value of type 'Int'",
                 "High: not judged, because Low below it does not compile",
                 "High Tests: not judged, because High below it does not compile",
@@ -68,6 +68,32 @@ import Testing
         #expect(clean.isClean)
         let failed = try await Found(try Self.targets(), root: "/p") { target throws(Rule::Rule.Error) in (target == nil ? 1 : 0, "") }
         #expect(failed.errors == ["each target compiles by itself, and the build of all of them exited with 1"])
+    }
+
+    @Test func `when the time to name further errors ends, the errors found so far and each target not looked at are named`() async throws {
+        let start = Swift.ContinuousClock.now
+        var minutes = 0
+        let bound = Found.Bound(started: start) { start + .seconds(minutes * 60) }
+        var asked: [Swift.String?] = []
+        let found = try await Found(try Self.targets(), root: "/p", bound: bound) { target throws(Rule::Rule.Error) in
+            asked.append(target)
+            guard target != nil else { return (1, "/p/Sources/Side/Side.swift:1:8: error: no module 'Missing'") }
+            minutes += 6
+            return (0, "")
+        }
+        #expect(asked == [nil, "Low", "Free"])
+        #expect(found.errors == ["Sources/Side/Side.swift:1:8: no module 'Missing'"])
+        #expect(
+            found.unjudged == ["High", "Free Tests", "High Tests"].map { "\($0): not looked at, because the time to name further errors ended" }
+        )
+        #expect(!found.isClean)
+    }
+
+    @Test func `naming further errors ends ten minutes after the failed build, and not later than 25 after the start`() {
+        let start = Swift.ContinuousClock.now
+        let bound = Found.Bound(started: start)
+        #expect(bound.deadline(failed: start + .seconds(480)) == start + .seconds(1080))
+        #expect(bound.deadline(failed: start + .seconds(1200)) == start + .seconds(1500))
     }
 
     static func member(_ name: Package.Name, on below: [(package: Package.Name, product: Package.Product.Name)] = []) -> Rule::Rule.Composition.Member {

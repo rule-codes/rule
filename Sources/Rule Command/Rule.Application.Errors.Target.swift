@@ -7,6 +7,7 @@ extension Rule.Application.Errors {
     struct Target: Hashable {
         let name: Swift.String
         let below: [Swift.String]
+        var folder: Swift.String? = nil
     }
 }
 
@@ -17,7 +18,10 @@ extension Rule.Application.Errors.Target {
         return ordered(
             listed.map { target in
                 let edges = (target["dependencies"].array ?? []).compactMap { ($0["byName"].array ?? $0["target"].array)?.first.map { Swift.String($0) } }
-                return Self(name: Swift.String(target["name"]), below: edges.filter(names.contains))
+                let name = Swift.String(target["name"])
+                let parent = Swift.String(target["type"]) == "test" ? "Tests" : "Sources"
+                let stated = Swift.String(target["path"])
+                return Self(name: name, below: edges.filter(names.contains), folder: stated.isEmpty ? "\(parent)/\(name)" : stated)
             }
         )
     }

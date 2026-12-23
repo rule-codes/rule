@@ -27,7 +27,8 @@ extension Rule.Application.Errors {
                 Builds the sources and the tests in release, with every trait on, as rule codes test does. When that \
                 build fails it builds each target by itself, from low to high, so that an error in one does not hide \
                 the errors of the others. It prints one line for each error with its file and line, each error once, \
-                and one line for each target it could not judge because a target below it does not compile. The last \
+                and one line for each target it could not judge because a target below it does not compile. A target \
+                whose files the first build's errors name is not built again. The last \
                 line has the count and the seconds, with the part that went to the dependencies. The second package \
                 of tests is judged too when Tests/Package.swift is there. The build's own output goes to standard \
                 error. The exit status is 1 when there is an error, else 0. With packages given, each a checkout's \

@@ -21,7 +21,7 @@ extension Rule.Application.Errors {
 extension Rule.Application.Errors.Found {
     typealias Build = (code: Swift.Int32, text: Swift.String)
 
-    init(in directory: Swift.String) async throws(Rule::Rule.Error) {
+    init(in directory: Swift.String, bound: Bound? = nil) async throws(Rule::Rule.Error) {
         let root: Swift.String
         let path = try Rule.Application.Compose.path(directory)
         do throws(File.System.Canonical.Error) {
@@ -38,7 +38,7 @@ extension Rule.Application.Errors.Found {
             throw .process("swift package dump-package in \(directory) wrote no JSON: \(error)")
         }
         let started = Swift.ContinuousClock.now
-        try await self.init(Rule.Application.Errors.Target.ordered(json), root: root) { target async throws(Rule::Rule.Error) -> Build in
+        try await self.init(Rule.Application.Errors.Target.ordered(json), root: root, bound: bound) { target async throws(Rule::Rule.Error) -> Build in
             let whole = Rule.Application.Test.Limits.build
             let arguments = target.map { ["build", "--target", $0] + whole.dropFirst(2) } ?? whole
             Console.Output.error("rule codes errors: swift \(arguments.joined(separator: " ")) in \(directory)\n")
@@ -106,17 +106,29 @@ extension Rule.Application.Errors.Found {
     init(
         _ targets: [Rule.Application.Errors.Target],
         root: Swift.String,
+        bound: Bound? = nil,
         build: (Swift.String?) async throws(Rule::Rule.Error) -> Build
     ) async throws(Rule::Rule.Error) {
         self.init(targets: targets.count)
         let whole = try await build(nil)
         dependencies = Self.dependencies(in: whole.text, targets: targets)
         guard whole.code != 0 else { return }
+        let deadline = bound.map { $0.deadline(failed: $0.now()) }
+        errors = Self.errors(in: whole.text, root: root)
+        let named = errors
         var broken: Swift.Set<Swift.String> = []
         for target in targets {
+            if let folder = target.folder, named.contains(where: { $0.hasPrefix("\(folder)/") }) {
+                broken.insert(target.name)
+                continue
+            }
             if let below = target.below.first(where: broken.contains) {
                 broken.insert(target.name)
                 unjudged.append("\(target.name): not judged, because \(below) below it does not compile")
+                continue
+            }
+            if let bound, let deadline, bound.now() >= deadline {
+                unjudged.append("\(target.name): not looked at, because the time to name further errors ended")
                 continue
             }
             let alone = try await build(target.name)
@@ -128,8 +140,11 @@ extension Rule.Application.Errors.Found {
             }
         }
         if errors.isEmpty {
-            let named = Self.errors(in: whole.text, root: root)
-            errors = named.isEmpty ? ["each target compiles by itself, and the build of all of them exited with \(whole.code)"] : named
+            errors = [
+                unjudged.isEmpty
+                    ? "each target compiles by itself, and the build of all of them exited with \(whole.code)"
+                    : "the build of all targets exited with \(whole.code) and named no file"
+            ]
         }
     }
 
