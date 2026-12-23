@@ -8,7 +8,8 @@
             )
             return Self(
                 "unimported product",
-                statement: "a target lists only the products whose modules it imports, or whose macros it expands.",
+                statement: "a target lists only the products whose modules it imports, whose macros it expands, "
+                    + "or whose code is found at run time by name.",
                 reason: nil,
                 basis: .judgement(nil),
                 fix: nil,
@@ -16,13 +17,15 @@
                     .init(
                         "unimported",
                         "target `‹target›` lists the product `‹product›`, and no source file of the target imports a module of it. "
-                            + "Remove the entry; a product that only a macro expansion needs is not a finding."
+                            + "Remove the entry; a product that only a macro expansion needs, "
+                            + "or that code finds at run time by name, is not a finding."
                     )
                 ],
                 applies: .always,
                 check: .detector(
                     sees: "the products each target of a manifest lists beside the imports of the target's source files; a product with "
-                        + "a macro and a target with no source to read are passed over",
+                        + "a macro, a module that gives a function a fixed symbol name or whose package looks up a symbol "
+                        + "of it, and a target with no source to read are passed over",
                     repair: .cheap
                 ),
                 examples: [
