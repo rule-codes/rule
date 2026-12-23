@@ -41,6 +41,30 @@ extension Rule.Application.Sweep {
                 #expect(writing.status == .exited(code: 3))
                 #expect(!Rule.Application.Sweep.Part.Run.silent(writing.text))
             }
+
+            @Test
+            func `a command gets the same environment at every depth of nested runs`() async throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-environment-tests", key: "", suffix: "")
+                let directory = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-environment-"))"
+                try Rule.Application.Compose.make(directory)
+                defer { Rule.Application.Sweep.remove(directory) }
+                let tool = Rule.Application.Compose(platform: "linux", configuration: "debug")
+                let folder = File.Directory(try Rule.Application.Compose.path(directory))
+                for silence in [Duration.seconds(30), nil] {
+                    let run = try await tool.run(
+                        ["/usr/bin/env"],
+                        shown: "env",
+                        in: folder,
+                        log: "\(directory)/env.log",
+                        timeout: .seconds(30),
+                        silence: silence
+                    )
+                    let names = run.text.split(separator: "\n").map { $0.prefix { $0 != "=" } }
+                    #expect(run.status == .exited(code: 0))
+                    #expect(!names.contains("_"))
+                    #expect(!names.contains("SHLVL"))
+                }
+            }
         #endif
 
         @Test
