@@ -1,5 +1,6 @@
 #if Command
-    public import Lint
+    package import Lint
+    public import Lint_Place
 
     extension Lint {
 

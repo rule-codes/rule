@@ -1,5 +1,6 @@
 #if Command
     public import Lint
+    public import Lint_Place
     internal import Lint_Rule_Scope
     internal import Rule_Definitions
     internal import Rule_Linter_Rule_Adapter

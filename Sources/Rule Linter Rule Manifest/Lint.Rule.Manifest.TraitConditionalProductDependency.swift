@@ -1,5 +1,6 @@
 #if Command
     internal import Lint
+    internal import Lint_Place
     internal import Package
     internal import Package_Graph_Syntax
     internal import Rule_Definitions

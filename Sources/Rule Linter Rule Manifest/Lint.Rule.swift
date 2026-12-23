@@ -2,6 +2,7 @@
     internal import Console
     internal import File_System
     public import Lint
+    public import Lint_Place
     internal import Lint_Rule_Scope
     internal import Package
     internal import Package_Graph_Syntax

@@ -1,5 +1,6 @@
 #if Command
     package import Lint
+    package import Lint_Place
 
     extension Lint.Seam {
 

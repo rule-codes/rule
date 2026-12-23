@@ -3,6 +3,7 @@
     internal import File_System
     package import Git
     package import Lint
+    package import Lint_Place
     internal import Linter
     import Path
 
