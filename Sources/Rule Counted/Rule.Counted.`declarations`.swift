@@ -421,7 +421,8 @@ private final class Reader: SyntaxVisitor {
                 generics: generics,
                 requirements: requirements + own + Self.requirements(node.genericWhereClause),
                 refusal: refusal,
-                isAsync: node.signature.effectSpecifiers?.asyncSpecifier != nil
+                isAsync: node.signature.effectSpecifiers?.asyncSpecifier != nil,
+                unpacked: Self.packed(node.genericParameterClause) && scopes.last?.isNonescapable != true
             )
         )
         return .skipChildren
@@ -558,7 +559,13 @@ private final class Reader: SyntaxVisitor {
         if autoclosure, let function = type.as(FunctionTypeSyntax.self) {
             return .init(label: label, type: resolved(Self.cleaned(function.returnClause.type).trimmedDescription), defaulted: defaulted)
         }
-        return .init(label: label, type: resolved(type.trimmedDescription), defaulted: defaulted, closure: closure(type), isInout: isInout)
+        return .init(
+            label: label,
+            type: resolved(type.trimmedDescription),
+            defaulted: defaulted || type.is(PackExpansionTypeSyntax.self),
+            closure: closure(type),
+            isInout: isInout
+        )
     }
 
     func closure(_ type: TypeSyntax) -> Rule.Counted.Closure? {
@@ -595,6 +602,10 @@ private final class Reader: SyntaxVisitor {
     static func genericRefusal(_ clause: GenericParameterClauseSyntax?) -> Swift.String? {
         guard let clause else { return nil }
         return clause.parameters.contains { $0.specifier != nil } ? "a value generic or a parameter pack" : nil
+    }
+
+    static func packed(_ clause: GenericParameterClauseSyntax?) -> Swift.Bool {
+        clause?.parameters.allSatisfy { $0.specifier?.tokenKind == .keyword(.each) } ?? false
     }
 
     static func requirements(_ clause: GenericWhereClauseSyntax?) -> [Rule.Counted.Requirement] {

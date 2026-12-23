@@ -756,6 +756,34 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a type named with its module is not a nested type that ends in the same name`() {
+        let source = """
+            public enum Git { public struct Path { public init() {} } }
+            extension Git { public static func paths(at directory: Path::Path) -> Int { 0 } }
+            """
+        var types = Rule.Counted.types(in: source)
+        types.merge(.known(in: "public struct Path { public init() {} }", module: "Path"))
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        let argument = plan.calls.first { $0.declaration == "Git.paths(at:)" }?.uses.first.flatMap { name in plan.values.first { $0.name == name } }
+        #expect(argument?.type == "Path::Path")
+        #expect(plan.imports == ["Path"])
+        #expect(!Rule.Counted.plan(Rule.Counted.declarations(in: source)).calls.contains { $0.declaration == "Git.paths(at:)" })
+    }
+
+    @Test
+    func `a value that another module's extension offers imports that module`() {
+        let source = """
+            public struct Color { public init(_ value: Int) {} }
+            extension Color { public var value: Int { 0 } }
+            """
+        var types = Rule.Counted.types(in: source)
+        types.merge(.known(in: "extension Color { public static let gray: Color = Color(1) }", module: "Theme"))
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        #expect(plan.values.contains { $0.expression == "Color.gray" } == plan.imports.contains("Theme"))
+        #expect(plan.calls.contains { $0.declaration == "Color.value" })
+    }
+
+    @Test
     func `a type of the package's Test Support target conforms, and its module is imported`() {
         let source = """
             public protocol Feed {}
@@ -1544,5 +1572,119 @@ extension `Rule.Counted Tests` {
         let shapes = ["Collection": Rule.Counted.Shape(parameters: ["Value"], requirements: [])]
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), shapes: shapes)
         #expect(plan.refusals.isEmpty)
+    }
+}
+
+extension `Rule.Counted Tests` {
+    @Test func `an extension written through a namespace typealias belongs to the type behind it`() {
+        let dependency = """
+            public enum Standard {
+                public enum Message {
+                    public struct Request<Content> {
+                        public init(count: Int) {}
+                    }
+                }
+            }
+            public enum Web {
+                public typealias Message = Standard.Message
+            }
+            """
+        let source = """
+            extension Web.Message.Request where Content == Int {
+                public var size: Int { 0 }
+            }
+            public enum Router {
+                public typealias Request = Web.Message.Request<Int>
+                public static func read(_ request: Router.Request) -> Int { 0 }
+            }
+            """
+        var types = Rule.Counted.types(in: source)
+        types.merge(.known(in: dependency, module: "Standard"))
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        #expect(plan.refusals.isEmpty, "\(plan.refusals.map(\.reason))")
+        #expect(plan.imports == ["Standard"])
+        #expect(plan.values.contains { $0.type == "Standard.Message.Request<Int>" })
+    }
+}
+
+extension `Rule.Counted Tests` {
+    @Test func `a typealias inside a generic type keeps the arguments of the type that encloses it`() {
+        let source = """
+            public struct Geometry<Scalar, Space> {
+                public struct Point<let N: Int> {
+                    public init() {}
+                }
+                public struct Orthotope<let N: Int> {
+                    public init(center: Point<N>, scale: Scalar) {}
+                }
+                public typealias Rectangle = Orthotope<2>
+            }
+            public enum Picture {
+                public enum Space {}
+                public typealias Plane = Geometry<Double, Space>
+                public static func draw(_ frame: Picture.Plane.Rectangle) -> Int { 0 }
+            }
+            """
+        let types = Rule.Counted.types(in: source)
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        #expect(!plan.refusals.contains { $0.declaration.hasPrefix("Picture.draw") }, "\(plan.refusals.map(\.reason)) \(plan.values.map(\.expression))")
+    }
+}
+
+extension `Rule.Counted Tests` {
+    @Test func `an initializer with a parameter pack is called with an empty pack`() {
+        let source = """
+            public protocol Drawing {}
+            public struct Reader {
+                public init<each Kind: Drawing>(_ count: Int, drawings: repeat (each Kind).Type) {}
+            }
+            public enum Kit {
+                public static func read(_ reader: Reader) -> Int { 0 }
+            }
+            """
+        let types = Rule.Counted.types(in: source)
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        #expect(!plan.refusals.contains { $0.declaration.hasPrefix("Kit.read") }, "\(plan.refusals.map(\.reason))")
+        #expect(plan.values.contains { $0.expression == "Reader(Self.value1)" }, "\(plan.values.map(\.expression))")
+    }
+}
+
+extension `Rule.Counted Tests` {
+    @Test func `a member written after generic arguments is not given the enclosing type again`() {
+        let source = """
+            public struct Box<Scalar> {
+                public struct Case { public init() {} }
+                public struct Shelf {
+                    public static func take(_ value: Box<Scalar>.Case) -> Int { 0 }
+                }
+            }
+            """
+        let types = Rule.Counted.types(in: source)
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        #expect(!plan.refusals.contains { $0.declaration.hasPrefix("Box.Shelf.take") }, "\(plan.refusals.map(\.reason))")
+    }
+}
+
+extension `Rule.Counted Tests` {
+    @Test func `a typealias of a generic type that names its parameters takes the arguments the alias above it wrote`() {
+        let source = """
+            public enum Axis<Space> {
+                public struct Value<Scalar> {
+                    public init(_ scalar: Scalar) {}
+                }
+            }
+            public struct Geometry<Scalar, Space> {
+                public typealias X = Axis<Space>.Value<Scalar>
+            }
+            public enum Kit {
+                public enum Space {}
+                public typealias Plane = Geometry<Double, Kit.Space>
+                public static func move(_ x: Kit.Plane.X) -> Int { 0 }
+            }
+            """
+        let types = Rule.Counted.types(in: source)
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        #expect(!plan.refusals.contains { $0.declaration.hasPrefix("Kit.move") }, "\(plan.refusals.map(\.reason))")
+        #expect(plan.values.contains { $0.type == "Axis<Kit.Space>.Value<Double>" }, "\(plan.values.map(\.type))")
     }
 }
