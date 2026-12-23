@@ -548,7 +548,7 @@ extension Lint.Rule {
                     ),
                     severity: severity,
                     identifier: "windows path name",
-                    message: "`\(path)` cannot be checked out by Git on Windows: \(refusal); rename it."
+                    message: "[windows path name]: `\(path)` cannot be checked out by Git on Windows: \(refusal); rename it."
                 )
             ]
         }
