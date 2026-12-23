@@ -71,6 +71,24 @@
                         """
                     ),
                     .passes(
+                        "a macro product in the singular is not imported",
+                        at: Lint.Place("Package.swift", beside: beside),
+                        """
+                        import PackageDescription
+
+                        let package = Package(
+                            name: "Fixture",
+                            dependencies: [.package(url: "https://github.com/rule-codes/functor", branch: "main")],
+                            targets: [
+                                .target(
+                                    name: "Fixture",
+                                    dependencies: [.product(name: "Functor Traversable Macro", package: "functor")]
+                                )
+                            ]
+                        )
+                        """
+                    ),
+                    .passes(
                         "absent materialized sources",
                         at: "/Controls/UnimportedProduct/Package.swift",
                         """

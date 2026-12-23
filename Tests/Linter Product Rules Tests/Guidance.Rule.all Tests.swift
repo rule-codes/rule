@@ -53,7 +53,7 @@
 
         @Test
         func `an example whose detector reads files from disk holds beside those files`() throws {
-            let outcomes = try Self.detectors.flatMap { rule in try rule.outcomesOnDisk() }
+            let outcomes = try Self.detectors.flatMap { rule in try rule.outcomes(in: Lint.Source.Fixture.self) }
             #expect(!outcomes.isEmpty)
             for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
         }
