@@ -93,6 +93,12 @@ extension Rule.Counted.Standard {
         ),
     ]
 
+    static let primaries: [Swift.String: [Swift.String]] = [
+        "Sequence": ["Element"], "Collection": ["Element"], "BidirectionalCollection": ["Element"],
+        "RandomAccessCollection": ["Element"], "RangeReplaceableCollection": ["Element"],
+        "MutableCollection": ["Element"], "SetAlgebra": ["Element"],
+    ]
+
     static let protocols: Swift.Set<Swift.String> = candidates.reduce(into: []) { $0.formUnion($1.protocols) }
 
     static let generics: [Swift.String: Rule.Counted.Shape] = [

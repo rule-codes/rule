@@ -22,7 +22,13 @@ extension Rule.Counted {
     package static func types(in text: Swift.String) -> Types {
         let reader = Reader(viewMode: .sourceAccurate)
         reader.walk(Parser.parse(source: text))
-        return .init(shapes: reader.shapes, protocols: reader.protocols, conformances: reader.conformances, aliases: reader.aliases)
+        return .init(
+            shapes: reader.shapes,
+            protocols: reader.protocols,
+            primaries: reader.primaries,
+            conformances: reader.conformances,
+            aliases: reader.aliases
+        )
     }
 
     package static func imports(in text: Swift.String) -> [Swift.String] {
@@ -146,6 +152,7 @@ private final class Reader: SyntaxVisitor {
     var found: [Rule.Counted.Declaration] = []
     var shapes: [Swift.String: Rule.Counted.Shape] = [:]
     var protocols: [Swift.String: [Swift.String]] = [:]
+    var primaries: [Swift.String: [Swift.String]] = [:]
     var conformances: [Rule.Counted.Conformance] = []
     var aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)] = [:]
     var functionDepth = 0
@@ -274,6 +281,9 @@ private final class Reader: SyntaxVisitor {
         let name = (owner.map { "\($0)." } ?? "") + node.name.text
         let inherited = node.inheritanceClause.map { $0.inheritedTypes.flatMap { Self.protocols($0.type.trimmedDescription) } } ?? []
         protocols[Rule.Counted.plain(name)] = inherited
+        if let clause = node.primaryAssociatedTypeClause {
+            primaries[Rule.Counted.plain(name)] = clause.primaryAssociatedTypes.map(\.name.text)
+        }
         return .skipChildren
     }
 
@@ -551,7 +561,9 @@ private final class Reader: SyntaxVisitor {
         for parameter in clause.parameters {
             let name = parameter.name.text
             names.append(name)
-            if let inherited = parameter.inheritedType {
+            if parameter.specifier?.tokenKind == .keyword(.let) {
+                requirements.append(.init(subject: name, same: "2"))
+            } else if let inherited = parameter.inheritedType {
                 requirements.append(.init(subject: name, protocols: protocols(inherited.trimmedDescription)))
             }
         }
