@@ -58,6 +58,7 @@ extension Rule.Concept {
 
     package static let text: Swift::Set<Swift::String> = [
         "Diagnostic.File.filename",
+        "ISO.`9945`.Kernel.Socket.Address.Info.List.host",
         "WHATWG.HTML.Download.Attribute.filename",
         "MCP.Server.version",
         "Rule.Source.Check.Observation.file",

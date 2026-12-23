@@ -107,6 +107,19 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "raw concept the host getaddrinfo takes",
+                source: "extension ISO.`9945`.Kernel.Socket.Address.Info.List {\n"
+                    + "    public static func get(host: String, service: String? = nil) {}\n}",
+                path: "Sources/Ledger/Get.swift",
+                expectation: .clean
+            ),
+            .init(
+                id: "raw concept a host on another declaration",
+                source: "extension Ledger.List {\n    public static func get(host: String, service: String? = nil) {}\n}",
+                path: "Sources/Ledger/Get.swift",
+                expectation: .findings(1)
+            ),
+            .init(
                 id: "raw concept a code block's programming language",
                 source: "extension Code.Block {\n    public struct Input {\n        public let language: String?\n"
                     + "        public init(language: String?) {}\n    }\n}",
