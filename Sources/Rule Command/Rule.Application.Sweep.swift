@@ -2,6 +2,7 @@ import Async_Fanout
 package import Command
 import File_System
 import Git
+import Git_Client
 import JSON
 package import Rule
 import Rule_Composition

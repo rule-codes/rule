@@ -1,5 +1,6 @@
 import File_System
 import Git
+import Git_Client
 import Lint
 import Lint_Rule
 import Linter_Rule_Rules

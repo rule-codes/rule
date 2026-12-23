@@ -3,6 +3,7 @@ package import Command
 import Console
 package import File_System
 package import Git
+package import Git_Client
 package import JSON
 import Process
 package import Rule

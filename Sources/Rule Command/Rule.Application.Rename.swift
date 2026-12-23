@@ -4,6 +4,7 @@ import Console
 import Either
 import File_System
 import Git
+import Git_Client
 import Process
 package import Rule
 import Rule_Rename
