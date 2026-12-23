@@ -30,6 +30,7 @@
             case test(Rule::Rule.Application.Test)
             case errors(Rule::Rule.Application.Errors)
             case `break`(Rule::Rule.Application.Break)
+            case traps(Rule::Rule.Application.Traps)
         }
     }
 
@@ -201,6 +202,12 @@
                         initial: { .init() },
                         map: Self.`break`
                     )
+                    Command::Command.Subcommand.Case(
+                        "traps",
+                        help: .init(abstract: "List each place where the package's own code can trap."),
+                        initial: { .init() },
+                        map: Self.traps
+                    )
                 }
             }
         }
@@ -310,6 +317,10 @@
             case .`break`(var command):
                 try await command.run()
                 self = .`break`(command)
+
+            case .traps(var command):
+                try await command.run()
+                self = .traps(command)
             }
         }
     }

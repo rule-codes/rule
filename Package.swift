@@ -589,6 +589,23 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Rule Trap",
+            dependencies: [
+                .target(name: "Rule"),
+                .product(name: "JSON", package: "json", condition: .when(traits: ["Command"])),
+                .product(name: "SwiftParser", package: "swift-syntax", condition: .when(traits: ["Command"])),
+                .product(name: "SwiftSyntax", package: "swift-syntax", condition: .when(traits: ["Command"])),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Trap Tests",
+            dependencies: [
+                .product(name: "Process", package: "process", condition: .when(traits: ["Command"])),
+                .target(name: "Rule Trap"),
+                .target(name: "Rule"),
+            ]
+        ),
+        .target(
             name: "Rule Break",
             dependencies: [
                 .target(name: "Rule"),
@@ -758,6 +775,7 @@ let package = Package(
                 .product(name: "Diagnostic", package: "diagnostic", condition: .when(traits: ["Command"])),
                 .target(name: "Rule Readme"),
                 .target(name: "Rule Break"),
+                .target(name: "Rule Trap"),
                 .target(name: "Rule Checkout"),
                 .target(name: "Rule Compare"),
                 .product(name: "Guidance", package: "guidance", condition: .when(traits: ["Command"])),

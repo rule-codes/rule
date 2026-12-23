@@ -1,0 +1,222 @@
+#if Command
+    package import Command
+    import Console
+    import File_System
+    import JSON
+    import Process
+    package import Rule
+    import Rule_Trap
+
+    extension Rule.Application {
+        package struct Traps: Sendable, Command::Command.`Protocol` {
+            package var again: Swift.Bool = false
+            package var build: Swift.String
+            package var answers: Swift.String
+            package var json: Swift.Bool
+
+            package init(build: Swift.String = ".build", answers: Swift.String = "traps.answers", json: Swift.Bool = false) {
+                self.build = build
+                self.answers = answers
+                self.json = json
+            }
+        }
+    }
+
+    extension Rule.Application.Traps {
+        package static var configuration: Command::Command.Configuration {
+            .init(
+                name: "traps",
+                abstract: "List each place where the package's own code can trap.",
+                discussion: """
+                    Run it in a package directory, on Linux (rule-codes/Issues#128). It is a trial: nothing decides \
+                    on it. It builds the package for debug with every trait and reads the compiler's typed syntax \
+                    tree of each module, the rule-codes dependencies included. A place is a force unwrap, try!, \
+                    as!, fatalError, precondition, assert, an index, integer arithmetic or a conversion that can \
+                    overflow, a range whose bounds can cross, a read of an unowned reference, a call to a function \
+                    with a stated precondition (in another package: any function that can trap), and a call the \
+                    reading cannot see through: a closure, a protocol requirement, an overridable method, or code \
+                    with no recorded precondition. A place is left out when the guards, loop ranges and value \
+                    ranges around it show it cannot trap. What is not read: the branches of #if that this platform \
+                    does not compile, test targets, macro expansions and synthesized code. Exhausted memory and \
+                    stack are not counted.
+
+                    An answers file holds one JSON object a line, {"key":…,"safe":true,"reason":…}: the key of a \
+                    place is bound to its code, its declaration and what it calls, so an answer ends when one of \
+                    them changes. "safe":false records a precondition of the declaration, which its callers then \
+                    carry. --json prints one JSON object a place and a last one with the totals. The exit status \
+                    is 0, or 2 when the package could not be measured.
+                    """
+            )
+        }
+
+        package static var schema: Command::Command.Schema.Definition<Self> {
+            .init {
+                Command::Command.Option(
+                    \.build,
+                    name: .long(.literal("build")),
+                    placeholder: "directory",
+                    help: .init(abstract: "The build directory (default: .build); the build of this reading is under its folder traps.")
+                )
+                Command::Command.Option(
+                    \.answers,
+                    name: .long(.literal("answers")),
+                    placeholder: "file",
+                    help: .init(abstract: "The recorded answers (default: traps.answers, when it is there).")
+                )
+                Command::Command.Flag(
+                    \.again,
+                    name: .long(.literal("again")),
+                    help: .init(abstract: "Read the trees the last run kept, without building: the code has not changed.")
+                )
+                Command::Command.Flag(
+                    \.json,
+                    name: .long(.literal("json")),
+                    help: .init(abstract: "Print one JSON object a place, and the totals.")
+                )
+            }
+        }
+
+        package mutating func run() async throws(Rule::Rule.Error) {
+            do throws(Rule::Rule.Error) {
+                try await listed()
+            } catch {
+                Console.Output.error("rule codes traps: \(error)\n")
+                Process.Exit.normal(2)
+            }
+        }
+
+        private func listed() async throws(Rule::Rule.Error) {
+            let start = Swift.ContinuousClock.now
+            let root = try Rule.Application.Test.Required.here(json: json).root
+            let directory = "\(build.hasPrefix("/") ? build : "\(root)/\(build)")/traps"
+            let log = "\(directory)/calls.log"
+            if !again {
+                for folder in ["out", "debug", "trees"] { Rule.Application.Sweep.remove("\(directory)/\(folder)") }
+                let built = try await Rule.Application.Sweep.Lint.run([
+                    "swift", "build", "--package-path", root, "--scratch-path", directory, "--enable-all-traits", "-v",
+                ])
+                guard built.code == 0 else {
+                    throw .unmeasured("the package does not build:\n\(Rule.Application.Break.Trial.tail(built.out + built.err))")
+                }
+                try Rule.Application.Compose.make("\(directory)/trees")
+                try Rule.Application.Compose.write(built.out + "\n" + built.err, at: log)
+            }
+            let invocations = Rule.Application.Traps.Invocation.read(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(log)))
+            guard !invocations.isEmpty else { throw .unmeasured("the build printed no call of the compiler") }
+
+            var reader = Rule::Rule.Trap.Listing.Reader()
+            var lines = 0
+            for invocation in invocations {
+                guard let module = try await Self.module(invocation, root: root, directory: directory, again: again) else { continue }
+                if module.own {
+                    for file in module.files { lines += file.text.split(separator: "\n", omittingEmptySubsequences: false).count }
+                }
+                reader.add(module)
+            }
+            let stored = answers.hasPrefix("/") ? answers : "\(root)/\(answers)"
+            var recorded: [Rule::Rule.Trap.Answer] = []
+            if File.System.Stat.exists(at: try Rule.Application.Compose.path(stored)) {
+                recorded = try Rule::Rule.Trap.Answer.read(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(stored)))
+            }
+            let listing = reader.listing(answers: recorded)
+            show(listing, root: root, lines: lines, duration: Swift.ContinuousClock.now - start)
+        }
+
+        private static func module(
+            _ invocation: Rule.Application.Traps.Invocation,
+            root: Swift.String,
+            directory: Swift.String,
+            again: Swift.Bool
+        ) async throws(Rule::Rule.Error) -> Rule::Rule.Trap.Module? {
+            let list = invocation.program.first { $0.hasPrefix("@") && $0.hasSuffix(".SwiftFileList") }
+            guard let list else { return nil }
+            let sources = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(Swift.String(list.dropFirst())))
+                .split(separator: "\n")
+                .map { Rule.Application.Traps.Invocation.words($0).joined(separator: " ") }
+            guard let first = sources.first, !first.contains("/checkouts/swift-") else { return nil }
+            let own = sources.contains { $0.hasPrefix("\(root)/") && !$0.hasPrefix("\(root)/Tests/") && !$0.contains("/.build/") }
+            var files: [(path: Swift.String, tree: Rule::Rule.Trap.Node, text: Swift.String)] = []
+            var seen: Swift.Set<Swift.String> = []
+            var order = sources
+            var failure = ""
+            let kept = "\(directory)/trees/\(invocation.module).json"
+            var printed: [Swift.String] = []
+            var every: [Swift.String] = []
+            if again, File.System.Stat.exists(at: try Rule.Application.Compose.path(kept)) {
+                printed = Rule.Application.Traps.Invocation.documents(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(kept)))
+            }
+            for document in printed {
+                let tree = try Rule::Rule.Trap.Node.read(document)
+                guard let path = tree.filename, !path.hasPrefix("\(directory)/out/"), seen.insert(path).inserted else { continue }
+                files.append((path, tree, try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
+            }
+            for attempt in 0..<2 where printed.isEmpty {
+                var program = invocation.program
+                if attempt > 0 {
+                    let reordered = "\(directory)/\(invocation.module).files"
+                    let lines = order.map { $0.replacing(" ", with: "\\ ") }.joined(separator: "\n")
+                    try Rule.Application.Compose.write(lines, at: reordered)
+                    program = program.map { $0 == list ? "@\(reordered)" : $0 }
+                }
+                let dumped = try await Rule.Application.Sweep.Lint.run(program)
+                let documents = Rule.Application.Traps.Invocation.documents(dumped.out + "\n" + dumped.err)
+                for document in documents {
+                    let tree = try Rule::Rule.Trap.Node.read(document)
+                    guard let path = tree.filename, !path.hasPrefix("\(directory)/out/"), seen.insert(path).inserted else { continue }
+                    files.append((path, tree, try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path))))
+                }
+                every += documents
+                try Rule.Application.Compose.write(every.joined(separator: "\n"), at: kept)
+                if dumped.code == 0 { break }
+                failure = Rule.Application.Break.Trial.tail(dumped.err.split(separator: "\n").filter { !$0.hasPrefix("{") }.joined(separator: "\n"))
+                let missing = sources.filter { !seen.contains($0) }
+                if missing.isEmpty { break }
+                order = missing + sources.filter { seen.contains($0) }
+            }
+            let unread = sources.filter { !seen.contains($0) && !$0.hasPrefix("\(directory)/out/") }
+            if files.isEmpty { throw .unmeasured("the compiler printed no tree of \(invocation.module):\n\(failure)") }
+            if own, !unread.isEmpty {
+                Console.Output.error("rule codes traps: not read, the compiler printed no tree: \(unread.joined(separator: ", "))\n")
+            }
+            return .init(name: invocation.module, own: own, files: files)
+        }
+
+        private func show(
+            _ listing: Rule::Rule.Trap.Listing,
+            root: Swift.String,
+            lines: Swift.Int,
+            duration: Swift.Duration
+        ) {
+            func relative(_ path: Swift.String) -> Swift.String {
+                path.hasPrefix("\(root)/") ? Swift.String(path.dropFirst(root.count + 1)) : path
+            }
+            for place in listing.places {
+                if json {
+                    print(
+                        JSON.object([
+                            ("kind", .string(place.kind.rawValue)), ("file", .string(relative(place.file))), ("line", .number(place.line)),
+                            ("column", .number(place.column)), ("code", .string(place.code)), ("reason", .string(place.reason)),
+                            ("key", .string(place.key)),
+                        ]).serialize()
+                    )
+                } else {
+                    let code = place.code.split(separator: "\n").first ?? ""
+                    print("\(place.kind.rawValue)\t\(relative(place.file)):\(place.line):\(place.column)\t\(code.prefix(80))\t\(place.reason)\t\(place.key)")
+                }
+            }
+            let thousandths = lines == 0 ? 0 : listing.places.count * 1000 / lines
+            if json {
+                print(
+                    JSON.object([
+                        ("places", .number(listing.places.count)), ("answered", .number(listing.answered.count)), ("lines", .number(lines)),
+                        ("places per 1000 lines", .number(thousandths)), ("milliseconds", .number(duration.milliseconds)),
+                    ]).serialize()
+                )
+            } else {
+                print(
+                    "\(listing.places.count) places in \(lines) lines, \(thousandths) per 1,000; \(listing.answered.count) answered; \(duration.components.seconds) s"
+                )
+            }
+        }
+    }
+#endif
