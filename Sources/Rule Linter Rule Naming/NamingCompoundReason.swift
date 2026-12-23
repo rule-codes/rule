@@ -194,7 +194,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard !namingIsPackageManifest(source.file.name.path) else { return [] }
+            guard !namingIsPackageManifest(source.file.name.id) else { return [] }
             return NamingCompoundVisitor(
                 source: source.file,
                 severity: severity,

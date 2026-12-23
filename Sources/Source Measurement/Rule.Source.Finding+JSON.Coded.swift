@@ -1,3 +1,5 @@
+internal import Path
+
 extension Rule.Source.Finding: JSON.Coded {
     package struct Coder: JSON.Coding {
         package let object = JSON.Object(
@@ -22,7 +24,7 @@ extension Rule.Source.Finding.Coder {
     package var shape: JSON.Shape { object.shape }
 
     package func parse(_ input: inout JSON.Span.Stream) throws(JSON.Error) -> Rule::Rule.Source.Finding {
-        let (rule, fileID, filePath, line, column, severity, identifier, message, repair) =
+        let (rule, fileID, file, line, column, severity, identifier, message, repair) =
             try object.parse(&input)
         let level: Diagnostic.Severity
         switch severity {
@@ -34,6 +36,12 @@ extension Rule.Source.Finding.Coder {
         }
         guard let line = Swift.Int(line), let column = Swift.Int(column) else {
             throw .typeMismatch(expected: "source location", got: "invalid")
+        }
+        let filePath: Path?
+        do throws(Path.Error) {
+            filePath = try file.map { text throws(Path.Error) in try Path(validating: text) }
+        } catch {
+            throw .typeMismatch(expected: "file path", got: error.description)
         }
         return Rule::Rule.Source.Finding(
             rule: rule,
@@ -69,7 +77,7 @@ extension Rule.Source.Finding.Coder {
             (
                 finding.rule,
                 location.file.id,
-                location.file.path,
+                location.file.path?.string,
                 location.line.description,
                 location.column.description,
                 severity,

@@ -16,7 +16,7 @@ extension Lint.Rule {
             controls: platformLibcImportControls(in: repository),
             observe: { source, severity in
                 guard repository?.kind == .composition,
-                    let target = Manifest.target(ofPath: source.file.name.path),
+                    let target = Manifest.target(ofPath: source.file.name.id),
                     !target.hasSuffix("Shims")
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)

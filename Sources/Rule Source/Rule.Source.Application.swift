@@ -236,7 +236,7 @@ extension Rule.Source.Application {
             controls: measured.controls,
             verdict: .findings(
                 findings.map { finding in
-                    guard let file = finding.diagnostic.location.file.path, file.hasPrefix(prefix),
+                    guard let file = finding.diagnostic.location.file.path?.string, file.hasPrefix(prefix),
                         Git.Path(rawValue: Swift.String(file.dropFirst(prefix.count))).flatMap({ proposed[$0] }) != nil
                     else { return finding }
                     return .init(rule: finding.rule, diagnostic: finding.diagnostic, repair: .automatic)
@@ -334,6 +334,9 @@ extension Rule.Source.Application {
         func moved(_ path: Swift.String) -> Swift.String {
             path.hasPrefix(from) ? to + path.dropFirst(from.count) : path
         }
+        func moved(_ path: File.Path) -> File.Path? {
+            do throws(File.Path.Error) { return try File.Path(moved(path.string)) } catch { return nil }
+        }
         func moved(_ finding: Rule::Rule.Source.Finding) -> Rule::Rule.Source.Finding {
             let location = finding.diagnostic.location
             let repair: Rule::Rule.Source.Repair.Capability =
@@ -347,7 +350,7 @@ extension Rule.Source.Application {
                 diagnostic: .init(
                     location: .init(
                         fileID: moved(location.file.id),
-                        filePath: location.file.path.map(moved),
+                        filePath: location.file.path.flatMap(moved),
                         line: location.line,
                         column: location.column
                     ),
@@ -394,7 +397,7 @@ extension Rule.Source.Application {
         guard case .findings(let findings) = measurement.verdict else { return [] }
         return Swift.Set(
             findings.compactMap { finding in
-                guard let file = finding.diagnostic.location.file.path, file.hasPrefix(prefix) else { return nil }
+                guard let file = finding.diagnostic.location.file.path?.string, file.hasPrefix(prefix) else { return nil }
                 return Git.Path(rawValue: Swift.String(file.dropFirst(prefix.count)))
             }
         )
@@ -914,7 +917,7 @@ extension Rule.Source.Application {
                     measurement.demoting { finding in
                         policy.reports(
                             warning: finding.diagnostic.identifier,
-                            path: finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id,
+                            path: finding.diagnostic.location.file.path?.string ?? finding.diagnostic.location.file.id,
                             root: subject.root
                         )
                     }
@@ -1101,7 +1104,7 @@ extension Rule.Source.Application {
     ) -> [Rule::Rule.Source.Measurement] {
         func place(_ finding: Rule::Rule.Source.Finding, rule: Swift.String) -> Swift.String {
             let location = finding.diagnostic.location
-            let path = location.file.path ?? location.file.id
+            let path = location.file.path?.string ?? location.file.id
             let relative = path.hasPrefix(root) ? Swift.String(path.dropFirst(root.count)) : path
             return relative + "\u{0}" + "\(location.line.underlying)" + "\u{0}" + rule
         }

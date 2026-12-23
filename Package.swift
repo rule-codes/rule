@@ -118,6 +118,7 @@ let package = Package(
                 .product(name: "JSON", package: "json"),
                 .product(name: "JSON Macros", package: "json"),
                 .product(name: "Lint", package: "lint"),
+                .product(name: "Path", package: "path"),
             ],
             swiftSettings: vendoredSourceSettings
         ),
@@ -163,7 +164,6 @@ let package = Package(
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
                 .product(name: "File System", package: "file-system"),
-                .product(name: "JSON", package: "json"),
                 .product(name: "Lint", package: "lint"),
                 .product(name: "Linter", package: "linter"),
                 .product(name: "Path", package: "path"),
@@ -198,7 +198,6 @@ let package = Package(
             name: "Source Repair",
             dependencies: [
                 .product(name: "Git", package: "git"),
-                .product(name: "Source", package: "source"),
                 .target(name: "Source Measurement"),
                 .target(name: "Source Profile"),
                 .target(name: "Source Report"),
@@ -292,12 +291,9 @@ let package = Package(
             name: "Rule Repository Policy",
             dependencies: [
                 .product(name: "Git", package: "git"),
-                .product(name: "ISO 8601", package: "iso-8601"),
                 .target(name: "Rule"),
                 .product(name: "Byte", package: "byte"),
-                .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4"),
                 .product(name: "File System", package: "file-system"),
-                .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
                 .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "Path", package: "path"),
@@ -319,7 +315,6 @@ let package = Package(
         .target(
             name: "Rule Source",
             dependencies: [
-                .product(name: "Path", package: "path"),
                 .product(name: "Git", package: "git"),
                 .product(name: "Environment", package: "environment"),
                 .product(name: "Byte", package: "byte"),
@@ -391,7 +386,6 @@ let package = Package(
                 .product(name: "Git", package: "git"),
                 .target(name: "Rule Repository Policy"),
                 .target(name: "Rule"),
-                .product(name: "JSON", package: "json"),
                 .product(name: "Package Manager", package: "package-manager"),
                 .product(name: "Package Manager Model", package: "package-manager"),
             ]
@@ -412,7 +406,6 @@ let package = Package(
             dependencies: [
                 .product(name: "Tagged", package: "tagged"),
                 .product(name: "Git", package: "git"),
-                .product(name: "Path", package: "path"),
                 .target(name: "Rule CI Validation"),
                 .target(name: "Rule"),
                 .product(name: "File System", package: "file-system"),
@@ -790,7 +783,6 @@ let package = Package(
                 .target(name: "Rule Required"),
                 .product(name: "Git", package: "git"),
                 .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4"),
-                .product(name: "ISO 8601", package: "iso-8601"),
                 .product(name: "File System", package: "file-system"),
                 .target(name: "Rule CI Canon"),
                 .target(name: "Rule CI Validation"),
@@ -809,6 +801,7 @@ let package = Package(
                 .product(name: "Package Manager", package: "package-manager"),
                 .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "Process", package: "process"),
+                .product(name: "Thread", package: "thread"),
                 .product(name: "Compiler", package: "compiler"),
                 .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
             ],
@@ -1276,6 +1269,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Lint Rule Scope", package: "lint"),
+            .product(name: "Path", package: "path"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -1303,7 +1297,6 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Adapter"),
             .product(name: "Lint Rule Test Support", package: "lint"),
-            .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
     .target(
@@ -1330,7 +1323,6 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Definitions"),
             .target(name: "Rule Linter Rule SQL"),
             .product(name: "Lint Rule Test Support", package: "lint"),
-            .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
     .target(
@@ -1369,7 +1361,6 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint", package: "lint"),
             .target(name: "Rule Linter Rule Feature"),
             .product(name: "Lint Rule Test Support", package: "lint"),
-            .product(name: "SwiftParser", package: "swift-syntax"),
         ]
     ),
     .target(
@@ -1429,6 +1420,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule"),
             .product(name: "Byte", package: "byte"),
             .product(name: "Lint", package: "lint"),
+            .product(name: "Path", package: "path"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]

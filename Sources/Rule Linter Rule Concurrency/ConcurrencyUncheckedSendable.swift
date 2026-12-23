@@ -40,7 +40,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard concurrencyIsSourceFile(source.file.name.path) else { return [] }
+            guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
             let unchecked = ConcurrencyUncheckedSendable(in: source.tree)
             let lines = concurrencyLines(source.tree)
             return unchecked.conformances.compactMap { conformance in

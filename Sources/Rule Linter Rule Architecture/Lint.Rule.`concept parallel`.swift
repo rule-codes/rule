@@ -64,7 +64,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard let target = Rule::Rule.Concept.target(of: source.file.name.path) else { return [] }
+            guard let target = Rule::Rule.Concept.target(of: source.file.name.id) else { return [] }
             var sites: [(position: AbsolutePosition, name: Swift::String, owner: Swift::String)] =
                 Lint.Syntax.collect(DeclReferenceExprSyntax.self, in: source.tree).compactMap { node in
                     let name = node.baseName.text

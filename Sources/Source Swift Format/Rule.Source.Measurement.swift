@@ -1,4 +1,5 @@
 import Git
+internal import Path
 internal import SwiftParser
 internal import SwiftSyntax
 
@@ -142,10 +143,12 @@ private func sourceSwiftFormatFinding(
     guard rules.count == 1 else { return nil }
     let rule = rules[0]
     let detail = sourceSwiftFormatTrim(message[message.index(after: end)...])
+    let path: Path
+    do throws(Path.Error) { path = try Path(validating: file) } catch { return nil }
     return Rule::Rule.Source.Finding(
         rule: rule,
         diagnostic: .init(
-            location: .init(fileID: file, filePath: file, line: Text.Line.Number(UInt(lineNumber)), column: Text.Line.Column(_unchecked: Cardinal(UInt(column)))),
+            location: .init(fileID: file, filePath: path, line: Text.Line.Number(UInt(lineNumber)), column: Text.Line.Column(_unchecked: Cardinal(UInt(column)))),
             severity: .error,
             identifier: token,
             message: detail
@@ -194,7 +197,7 @@ private func sourceSwiftFormatIdentity(_ finding: Rule::Rule.Source.Finding) -> 
     return [
         finding.rule.engine.token,
         finding.rule.token,
-        location.file.path ?? location.file.id,
+        location.file.path?.string ?? location.file.id,
         location.line.description,
         location.column.description,
         finding.diagnostic.identifier,
@@ -240,7 +243,7 @@ extension Rule.Source.Measurement {
 
         let kept = findings.filter { finding in
             guard finding.diagnostic.identifier == "AvoidRetroactiveConformances",
-                let file = finding.diagnostic.location.file.path, let parsed = tree(file)
+                let file = finding.diagnostic.location.file.path?.string, let parsed = tree(file)
             else { return true }
             let converter = SourceLocationConverter(fileName: file, tree: parsed)
             let line = Swift.Int(finding.diagnostic.location.line.underlying)
@@ -252,7 +255,7 @@ extension Rule.Source.Measurement {
         guard kept.count != findings.count else { return self }
         let reported = Swift.Set(
             (kept + suppressions).compactMap { finding in
-                finding.diagnostic.location.file.path.map { Self.key(finding.rule, $0) }
+                finding.diagnostic.location.file.path.map { Self.key(finding.rule, $0.string) }
             }
         )
         return Self(

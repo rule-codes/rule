@@ -118,19 +118,19 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard !foundationImportIsInsideFoundationIntegrationTarget(source.file.name.path) else {
+            guard !foundationImportIsInsideFoundationIntegrationTarget(source.file.name.id) else {
                 return []
             }
-            guard !Lint.Framework.isGlue(at: Lint.Source.Path(source.file.name.path)) else {
+            guard !Lint.Framework.isGlue(at: Lint.Source.Path(source.file.name.id)) else {
                 return []
             }
             guard !foundationImportIsPackagePlugin(source.tree) else {
                 return []
             }
-            guard !foundationImportIsOutsideMainTarget(source.file.name.path) else {
+            guard !foundationImportIsOutsideMainTarget(source.file.name.id) else {
                 return []
             }
-            guard !foundationImportIsPackageManifest(source.file.name.path) else {
+            guard !foundationImportIsPackageManifest(source.file.name.id) else {
                 return []
             }
             return Lint.Syntax.collect(

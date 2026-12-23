@@ -23,17 +23,17 @@ extension Lint.Rule {
             controls: architectureFoundationTypeControls(interfaces: interfaces, delegates: delegates),
             observe: Lint.Rule.measured { source, severity in
                 guard
-                    !architectureFoundationTypeIsInsideFoundationIntegrationTarget(source.file.name.path)
+                    !architectureFoundationTypeIsInsideFoundationIntegrationTarget(source.file.name.id)
                 else {
                     return []
                 }
-                guard !Lint.Framework.isGlue(at: Lint.Source.Path(source.file.name.path)) else {
+                guard !Lint.Framework.isGlue(at: Lint.Source.Path(source.file.name.id)) else {
                     return []
                 }
-                guard !architectureFoundationTypeIsOutsideMainTarget(source.file.name.path) else {
+                guard !architectureFoundationTypeIsOutsideMainTarget(source.file.name.id) else {
                     return []
                 }
-                guard !architectureFoundationTypeIsPackageManifest(source.file.name.path) else {
+                guard !architectureFoundationTypeIsPackageManifest(source.file.name.id) else {
                     return []
                 }
                 let interface = architectureFoundationTypeImports(interfaces, in: source.tree)

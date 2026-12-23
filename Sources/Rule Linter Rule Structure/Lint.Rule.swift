@@ -69,7 +69,7 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Manifest.isUpstream(source.index.license) { return [] }
-            let path = source.file.name.path
+            let path = source.file.name.id
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
                 return []
             }
@@ -536,13 +536,13 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let path = source.file.name.path
+            let path = source.file.name.id
             guard let refusal = windowsPathNameRefusal(path) else { return [] }
             return [
                 Diagnostic.Record(
                     location: Source.Location(
                         fileID: source.file.name.id,
-                        filePath: path,
+                        filePath: source.file.name.path,
                         line: Text.Line.Number(UInt(1)),
                         column: Text.Line.Column(_unchecked: Cardinal(UInt(1)))
                     ),
@@ -595,7 +595,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard structureEmptySourceFileApplies(source.file.name.path), structureIsEmptySource(source.tree) else {
+            guard structureEmptySourceFileApplies(source.file.name.id), structureIsEmptySource(source.tree) else {
                 return []
             }
             return [
@@ -613,7 +613,7 @@ extension Lint.Rule {
             ]
         },
         repair: { source in
-            guard structureEmptySourceFileApplies(source.file.name.path), structureIsEmptySource(source.tree),
+            guard structureEmptySourceFileApplies(source.file.name.id), structureIsEmptySource(source.tree),
                 structureEmptySourceFileDeletable(source)
             else {
                 return .unchanged
@@ -637,7 +637,7 @@ internal func structureEmptySourceFileDeletable(_ source: borrowing Lint.Source.
         other.underlying != own && other.underlying.split(separator: "/").prefix(2).elementsEqual(target)
     }
     guard siblings else { return false }
-    let absolute = source.file.name.path
+    let absolute = source.file.name.id
     guard absolute.hasSuffix(own) else { return false }
     let root = Swift::String(absolute.dropLast(own.count))
     let file: File.Path

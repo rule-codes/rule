@@ -1,5 +1,6 @@
 internal import Byte
 package import Lint
+internal import Path
 package import Rule
 internal import SwiftParser
 internal import SwiftSyntax
@@ -110,10 +111,19 @@ extension Rule.Catalog.Entry {
             documents: control.documents,
             packages: control.packages
         )
+        let file: Path::Path
+        do throws(Path::Path.Error) {
+            file = try Path::Path(validating: path.underlying)
+        } catch {
+            return Lint.Rule.Observation(
+                findings: [],
+                coverage: .unmeasured(.other(code: "control-path-invalid", detail: "\(control.id.underlying): \(error)"))
+            )
+        }
         var manager = Source.Manager()
         let fileID = manager.register(
             fileID: path.underlying,
-            filePath: path.underlying,
+            filePath: file,
             content: [Byte](utf8: control.source)
         )
         let tree = Parser.parse(source: control.source)

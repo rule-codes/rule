@@ -144,6 +144,7 @@ private final class Reader: SyntaxVisitor {
         let isClass: Swift.Bool
         var isActor = false
         var isNoncopyable = false
+        var isNonescapable = false
     }
 
     var scopes: [Scope] = []
@@ -182,6 +183,7 @@ private final class Reader: SyntaxVisitor {
         var scope = Scope(name: name, open: visible && enclosing, defaultPublic: false, requirements: requirements, isClass: isClass || isActor)
         scope.isActor = isActor
         scope.isNoncopyable = inherited.contains { $0.replacing(" ", with: "").contains("~Copyable") }
+        scope.isNonescapable = inherited.contains { $0.replacing(" ", with: "").contains("~Escapable") }
         let outer = owner
         scopes.append(scope)
         if let owner {
@@ -387,6 +389,7 @@ private final class Reader: SyntaxVisitor {
         let (generics, own) = Self.generics(node.genericParameterClause)
         var refusal = Self.genericRefusal(node.genericParameterClause)
         if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
+        if refusal == nil, scopes.last?.isNonescapable == true { refusal = "makes a nonescapable value, which a count cannot keep" }
         found.append(
             .init(
                 kind: .initializer,
@@ -422,6 +425,9 @@ private final class Reader: SyntaxVisitor {
             guard !Self.never(result) else { continue }
             var refusal = isolation(node.modifiers, isStatic: isStatic)
             if refusal == nil, result == nil { refusal = "its type is not written" }
+            if refusal == nil, binding.accessorBlock.map(Self.lends) == true {
+                refusal = "lends a value of what it mutates, which a count cannot keep"
+            }
             let effects = binding.accessorBlock.map(Self.effects) ?? (throwing: false, async: false)
             found.append(
                 .init(
@@ -611,6 +617,11 @@ private final class Reader: SyntaxVisitor {
             if called == ".init" || called == "Self" || called == "Self.init" || called == owner { return owner }
         }
         return nil
+    }
+
+    static func lends(_ block: AccessorBlockSyntax) -> Swift.Bool {
+        guard case .accessors(let accessors) = block.accessors else { return false }
+        return accessors.contains { ["_read", "read"].contains($0.accessorSpecifier.text) && $0.modifiers.contains { $0.name.text == "mutating" } }
     }
 
     static func effects(_ block: AccessorBlockSyntax) -> (throwing: Swift.Bool, async: Swift.Bool) {

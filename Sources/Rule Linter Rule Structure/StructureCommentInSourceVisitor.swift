@@ -155,7 +155,7 @@ extension Lint.Rule {
                 ),
             ],
             observe: Lint.Rule.measured { source, severity in
-                let path = source.file.name.path
+                let path = source.file.name.id
                 guard
                     path.hasPrefix("Sources/") || path.contains("/Sources/")
                         || path.hasPrefix("Tests/") || path.contains("/Tests/")
@@ -173,7 +173,7 @@ extension Lint.Rule {
                 return visitor.matches(in: source.tree)
             },
             repair: { source in
-                let path = source.file.name.path
+                let path = source.file.name.id
                 guard
                     path.hasPrefix("Sources/") || path.contains("/Sources/")
                         || path.hasPrefix("Tests/") || path.contains("/Tests/")

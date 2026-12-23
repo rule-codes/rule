@@ -28,7 +28,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard concurrencyIsSourceFile(source.file.name.path) else { return [] }
+            guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
             var findings: [(position: AbsolutePosition, isImport: Swift::Bool)] = []
             Lint.Syntax.walk(in: source.tree) { node in
                 if let node = node.as(ImportDeclSyntax.self) {

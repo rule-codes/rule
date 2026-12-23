@@ -19,7 +19,7 @@ extension Lint.Rule {
             controls: applies ? manifestForeignPackageControls : manifestForeignPackageOutsideControls,
             observe: { source, severity in
                 guard applies,
-                    manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description)
+                    manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description)
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }

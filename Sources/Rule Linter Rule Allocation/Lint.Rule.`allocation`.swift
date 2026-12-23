@@ -15,7 +15,7 @@ internal func allocationApplies(
     in repository: Rule::Rule.Repository.Coordinate?
 ) -> Swift::Bool {
     guard let kind = repository?.kind, allocationKinds.contains(kind),
-        let target = Manifest.target(ofPath: source.file.name.path)
+        let target = Manifest.target(ofPath: source.file.name.id)
     else { return false }
     return !allocationIsMacroTarget(target, source: source)
 }
