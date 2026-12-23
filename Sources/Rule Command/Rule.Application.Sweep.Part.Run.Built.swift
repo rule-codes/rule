@@ -27,7 +27,7 @@ extension Rule.Application.Sweep.Part.Run {
         let log = "\(logs)/compose.log"
         let run = try await tool.run(
             [rule, "codes", "compose"] + arguments
-                + ["--build", "--platform", platform, "--configuration", command.configuration, "--rounds", "\(command.rounds)", "--into", composed],
+                + ["--build", "--platform", platform, "--configuration", command.configuration, "--rounds", "\(command.rounds)", "--weigh", "--into", composed],
             shown: "rule codes compose --build (\(plan.members.count - removed.count) repositories)",
             in: File.Directory(try Rule.Application.Compose.path(work)),
             log: log,
@@ -83,8 +83,27 @@ extension Rule.Application.Sweep.Part.Run {
             }
         }
         print("build: \(complete ? "yes" : "no") after \(rounds) builds, \(seconds) s")
+        if complete { try weigh(composed) }
         if !complete { notrun("the build did not end") }
         return .init(complete: complete, seconds: seconds, rounds: rounds)
+    }
+
+    private func weigh(_ composed: Swift.String) throws(Rule::Rule.Error) {
+        let file = "\(composed)/compile.jsonl"
+        guard File.System.Stat.exists(at: try Rule.Application.Compose.path(file)) else { return }
+        let lines = Self.measures(try Rule.Application.Sweep.lines(file), of: Swift.Set(plan.tested), at: heads)
+        try Rule.Application.Compose.write(lines.map { $0.serialize() + "\n" }.joined(), at: "\(work)/measures-\(plan.id).jsonl")
+    }
+
+    static func measures(_ compiled: [JSON], of tested: Swift.Set<Swift.String>, at heads: [Swift.String: Rule.Application.Sweep.Head]) -> [JSON] {
+        compiled.compactMap { line in
+            let name = Swift.String(line["name"])
+            guard tested.contains(name), let head = heads[name], let modules = line["modules"].array, !modules.isEmpty else { return nil }
+            let measures = modules.map { module in
+                JSON.object([("suite", module["module"]), ("metric", .string("compile")), ("value", module["milliseconds"])])
+            }
+            return .object([("owner", .string(head.owner)), ("name", .string(name)), ("sha", .string(head.sha)), ("measures", .array(measures))])
+        }
     }
 
     static func lastBuildLine(in logs: Swift.String) -> Swift.String? {

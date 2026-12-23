@@ -35,6 +35,7 @@ extension Rule.Application {
         package var parts: Swift.Int?
         package var loops: Swift.Bool
         package var inventory: Swift.String
+        package var weighed: Swift.Bool
 
         package init(
             repositories: [Swift.String] = [],
@@ -54,8 +55,10 @@ extension Rule.Application {
             rounds: Swift.Int? = nil,
             parts: Swift.Int? = nil,
             loops: Swift.Bool = false,
-            inventory: Swift.String = ""
+            inventory: Swift.String = "",
+            weighed: Swift.Bool = false
         ) {
+            self.weighed = weighed
             self.inventory = inventory
             self.loops = loops
             self.parts = parts
@@ -240,6 +243,11 @@ extension Rule.Application.Compose {
                 placeholder: "file",
                 help: .init(abstract: "With --parts, " + Rule::Rule.Inventory.help)
             )
+            Command::Command.Flag(
+                \.weighed,
+                name: .long(.literal("weigh")),
+                help: .init(abstract: "With --build, write compile.jsonl into the directory: the compiler's own CPU milliseconds for each module, by repository.")
+            )
             Command::Command.Positional<Self, Swift.String>.Many(
                 \.repositories,
                 name: "repositories",
@@ -257,6 +265,7 @@ extension Rule.Application.Compose {
             }
             guard !(test && build) else { throw .configuration("--test and --build: --test builds already") }
             guard !xcodebuild || build else { throw .configuration("--xcodebuild goes with --build") }
+            guard !weighed || (build && !xcodebuild) else { throw .configuration("--weigh goes with --build, without --xcodebuild") }
             #if !os(macOS)
                 guard !xcodebuild else { throw .configuration("--xcodebuild needs macOS") }
             #endif
@@ -639,6 +648,16 @@ extension Rule.Application.Compose {
                     detail: verdict?.detail ?? "it builds; its tests were not run"
                 )
             )
+        }
+        if weighed, let composition = outcome.composition {
+            let weights = Swift.Dictionary(uniqueKeysWithValues: outcome.weights.map { ($0.module, $0) })
+            let lines = composition.members.map { member in
+                let modules = composition.weights(of: member, among: weights).map { weight in
+                    JSON.object([("module", .string(weight.module)), ("milliseconds", .number(weight.milliseconds))])
+                }
+                return JSON.object([("name", .string("\(member.name)")), ("modules", .array(modules))]).serialize() + "\n"
+            }
+            try Self.write(lines.joined(), at: "\(directory.path)/compile.jsonl")
         }
         print("built in \(outcome.runs) runs of the build tool")
         return results.sorted { "\($0.name)" < "\($1.name)" }

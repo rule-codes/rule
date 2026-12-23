@@ -12,6 +12,7 @@ extension Rule.Application.Compose {
         var removed: Swift.Set<Swift.String> = []
         var untested: Swift.Set<Swift.String> = []
         var runs = 0
+        var weights: [Rule::Rule.Composition.Weight] = []
         var finished = false
     }
 
@@ -23,6 +24,7 @@ extension Rule.Application.Compose {
         var build = Build()
         let rounds = Swift.max(self.rounds ?? 16, 1)
         var layered = false
+        if weighed { _ = try await weights(in: directory) }
         for round in 1...rounds {
             let kept = build.kept(members)
             let composition = try Rule::Rule.Composition(
@@ -60,11 +62,12 @@ extension Rule.Application.Compose {
                 try await xcodebuild
                 ? self.xcode(in: directory, log: "\(logs)/build-\(round).log")
                 : swift(
-                    ["build", "--build-tests"] + configurationArguments,
+                    ["build", "--build-tests"] + configurationArguments + weighing(in: directory),
                     in: directory,
                     log: "\(logs)/build-\(round).log"
                 )
             build.runs += 1
+            if weighed { build.weigh(try await weights(in: directory)) }
             print(
                 "round \(round): \(composition.members.count) packages, the build ended with \(whole.status)"
             )
@@ -136,11 +139,12 @@ extension Rule.Application.Compose {
                     let product = products[index]
                     index += 1
                     let run = try await swift(
-                        ["build", "--product", "\(product.name)"] + configurationArguments,
+                        ["build", "--product", "\(product.name)"] + configurationArguments + weighing(in: directory),
                         in: directory,
                         log: "\(logs)/alone-\(name)-\(index).log"
                     )
                     build.runs += 1
+                    if weighed { build.weigh(try await weights(in: directory)) }
                     guard run.status != .exited(code: 0) else { continue }
                     let failures = composition.failures(in: run.text, root: "\(directory.path)")
                     let error = Self.first(error: run.text) ?? "\(run.status)"
@@ -166,6 +170,32 @@ extension Rule.Application.Compose {
                 }
             }
             print("layer of \(layer.count) built alone; \(build.removed.count) packages left out so far")
+        }
+    }
+
+    private func weighing(in directory: File.Directory) -> [Swift.String] {
+        weighed ? ["-Xswiftc", "-stats-output-dir", "-Xswiftc", Self.statistics(in: directory)] : []
+    }
+
+    private static func statistics(in directory: File.Directory) -> Swift.String { "\(directory.path)/statistics" }
+
+    private func weights(in directory: File.Directory) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Weight] {
+        try await Self.blocking { () throws(Rule::Rule.Error) in
+            let folder = Self.statistics(in: directory)
+            let path = try Self.path(folder)
+            var texts: [Swift.String] = []
+            if File.System.Stat.exists(at: path) {
+                for name in try Rule.Application.Sweep.Graph.entries(of: folder) where name.hasSuffix(".json") {
+                    texts.append(try Rule::Rule.Composition.text(at: try Self.path("\(folder)/\(name)")))
+                }
+                do throws(File.System.Delete.Error) {
+                    try File.System.Delete.delete(at: path, contents: .deleted)
+                } catch {
+                    throw .filesystem("cannot remove \(folder): \(error)")
+                }
+            }
+            try Self.make(folder)
+            return Rule::Rule.Composition.Weight.all(in: texts)
         }
     }
 
@@ -244,6 +274,11 @@ extension Rule.Application.Compose.Build {
     ) {
         guard !verdicts.contains(where: { $0.member == member }) else { return }
         verdicts.append(.init(member: member, state: state, detail: detail))
+    }
+
+    mutating func weigh(_ newer: [Rule::Rule.Composition.Weight]) {
+        let modules = Swift.Set(newer.map(\.module))
+        weights = (weights.filter { !modules.contains($0.module) } + newer).sorted { $0.module < $1.module }
     }
 
     mutating func absorb(
