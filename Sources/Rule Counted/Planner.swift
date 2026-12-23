@@ -825,6 +825,10 @@ extension Planner {
 }
 
 extension Planner {
+    static func selected(_ type: Swift.String) -> Swift.Bool { type.prefix { $0 != "<" }.contains("::") }
+
+    func exact(_ key: Swift.String) -> Swift.String? { owners.contains(key) || known.contains(key) ? key : nil }
+
     func own(_ key: Swift.String) -> Swift.String? {
         for names in [owners, known] {
             if names.contains(key) { return key }
@@ -1056,7 +1060,7 @@ extension Planner {
 
     mutating func own(written type: Swift.String, depth: Swift.Int) -> Swift.String? {
         let normalized = Rule.Counted.normalized(type)
-        guard let full = own(Planner.key(of: normalized)) else { return nil }
+        guard let full = Planner.selected(normalized) ? exact(Planner.key(of: normalized)) : own(Planner.key(of: normalized)) else { return nil }
         let raw = sources[full]?.first?.owner ?? full
         let written = Planner.key(of: normalized) == full ? type : raw + (type.firstIndex(of: "<").map { Swift.String(type[$0...]) } ?? "")
         let frame = frame(of: full)
@@ -1092,7 +1096,7 @@ extension Planner {
             case .staticFunction: expression = "\(written).\(declaration.name)(\(joined))"
             default: expression = "\(written)(\(joined))"
             }
-            if let module { imports.insert(module) }
+            if let module = declaration.module ?? module { imports.insert(module) }
             return made(normalized, type: written, expression: expression, uses: uses)
         }
         guard parameters.isEmpty, let literal = literal(of: full) else { return nil }
@@ -1103,6 +1107,7 @@ extension Planner {
     func stated(_ type: Swift.String) -> (type: Swift.String, expression: Swift.String)? {
         let plain = Rule.Counted.plain(type)
         if let found = given[plain] { return found }
+        guard !Planner.selected(type) else { return nil }
         let ending = given.filter { $0.key.hasSuffix(".\(plain)") }
         return ending.count == 1 ? ending.first?.value : nil
     }
