@@ -33,6 +33,12 @@
                     public extension Demand {
                         static func take(_ count: Swift.Int) -> Demand { Demand() }
                     }
+
+                    extension Subscribers {
+                        public struct Quota {
+                            public static func plus(_ lhs: Quota, _ rhs: Int) -> Quota { lhs }
+                        }
+                    }
                     """
                 ),
                 (path: "Sources/Shim/Shim.swift", text: "@_exported import Combine\n"),
@@ -135,6 +141,17 @@
                 }
                 """
             #expect(Self.passes("int public parameter", at: "Swift", in: text))
+        }
+
+        @Test func `a signature passes that spells the type it stands in another way`() {
+            for spelling in ["Self", "Subscribers.Quota"] {
+                let text = """
+                    extension Subscribers.Quota {
+                        public static func plus(_ lhs: \(spelling), _ rhs: Int) -> \(spelling) { lhs }
+                    }
+                    """
+                #expect(Self.passes("int public parameter", at: "Int", in: text))
+            }
         }
 
         @Test func `a finding about the file that sits on an import line is found`() {

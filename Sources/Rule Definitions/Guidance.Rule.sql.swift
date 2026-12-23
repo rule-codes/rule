@@ -9,6 +9,7 @@
                 .`sql registry`,
                 .`sql fragment`,
                 .`sql edge`,
+                .`store by hand`,
                 .`grdb import`,
                 .`fetch call`,
                 .`unbounded fetch`,
