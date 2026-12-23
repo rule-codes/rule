@@ -85,6 +85,45 @@ extension Rule.CI.Canon.Gitignore {
             }
         }
 
+        static let account = [
+            (
+                Class.profile,
+                [
+                    "profile/README.md", "README.md", "CODE_OF_CONDUCT.md", "CONTRIBUTING.md",
+                    "PULL_REQUEST_TEMPLATE.md", "SECURITY.md", ".github/ISSUE_TEMPLATE/bug.yml",
+                    ".github/pull_request_template.md",
+                ],
+                ["notes.md", "profile/notes.md", "Makefile", "Sources/A/A.swift", ".cache/a", "profile/.cache/a"]
+            ),
+            (
+                Class.legal,
+                ["README.md", "terms.en.md", "terms.nl.md", "privacy.en.md", "privacy.nl.md"],
+                ["terms.pdf", "Sources/A/A.swift", "drafts/terms.md", ".cache/a"]
+            ),
+        ]
+
+        @Test(.timeLimit(.minutes(1)), arguments: account)
+        func `a canon for a repository that is no package tracks its files and no other`(
+            _ kind: Class,
+            tracked: [Swift.String],
+            ignored: [Swift.String]
+        ) throws {
+            let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            let text = try String(contentsOf: root.appendingPathComponent(kind.canonPath.description), encoding: .utf8)
+            let rendered = try Rule.CI.Canon.Gitignore.Render(canon: .init(text))(over: nil)
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            try rendered.write(to: directory.appendingPathComponent(".gitignore"), atomically: true, encoding: .utf8)
+            try Self.git(["init", "-q"], in: directory)
+            for path in tracked {
+                #expect(try Self.git(["check-ignore", "-q", "--no-index", path], in: directory) == 1, "\(path)")
+            }
+            for path in ignored {
+                #expect(try Self.git(["check-ignore", "-q", "--no-index", path], in: directory) == 0, "\(path)")
+            }
+        }
+
         @discardableResult
         static func git(_ arguments: [String], in directory: URL) throws -> Int32 {
             let process = Process()
