@@ -2,6 +2,7 @@
     internal import Console
     internal import File_System
     public import Lint
+    public import Lint_Place
     internal import Lint_Rule_Scope
     internal import Package
     internal import Package_Graph_Syntax
@@ -945,20 +946,29 @@
 
     extension Lint.Rule {
         public static let `standard name` = Lint.Rule(.`standard name`) { source, severity in
-            Lint.Rule.observation(manifest: source, severity: severity, definition: .`standard name`) { graph in
+            let orphan = source.place.repository?.orphan
+            return Lint.Rule.observation(manifest: source, severity: severity, definition: .`standard name`) { graph in
                 guard Manifest.isRoot(path: source.path.underlying), let name = graph.name,
                     let position = graph.position
                 else { return nil }
                 let lowercase = name.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
                 let spelled = standardNameSpelled(name)
-                guard !lowercase || !standardNameHasPrimary(graph, named: name) else { return [] }
-                return [
-                    Lint.Rule.Site(
-                        at: position,
-                        case: "no standard target",
-                        ["name": name, "spelled": spelled.uppercased()]
+                var sites: [Lint.Rule.Site] = []
+                if !lowercase || !standardNameHasPrimary(graph, named: name) {
+                    sites.append(
+                        Lint.Rule.Site(at: position, case: "no standard target", ["name": name, "spelled": spelled.uppercased()])
                     )
-                ]
+                }
+                if let orphan {
+                    sites.append(
+                        Lint.Rule.Site(
+                            at: position,
+                            case: "number without a family",
+                            ["name": name, "number": orphan.number, "family": orphan.family]
+                        )
+                    )
+                }
+                return sites
             }
         }
     }

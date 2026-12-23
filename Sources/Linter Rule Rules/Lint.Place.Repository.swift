@@ -1,5 +1,5 @@
 #if Command
-    public import Lint
+    public import Lint_Place
     public import Rule
 
     extension Lint.Place.Repository {

@@ -2,6 +2,7 @@
     import File_System
     import Git
     import Lint
+    import Lint_Place
     import Linter
     import Path
     import Rule

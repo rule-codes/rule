@@ -1,5 +1,6 @@
 #if Command
     import Lint
+    import Lint_Place
     import Lint_Rule_Test_Support
     import Linter_Rule_Rules
     import Rule
@@ -123,22 +124,25 @@
             #expect(findings.count == 1)
         }
 
-        @Test(arguments: [
-            ("iso-9613-1", "ISO 9613-1", "ISO", "9613-1"), ("incits-4-1986", "INCITS 4-1986", "INCITS", "4-1986"),
-            ("nist-fips-180-4", "NIST FIPS 180-4", "NIST.FIPS", "180-4"),
-        ])
-        func `the numbers of a document's number join with a hyphen`(
-            repository: Swift::String,
-            target: Swift::String,
-            namespace: Swift::String,
-            number: Swift::String
-        ) {
-            let namespaces: Swift::Set<Swift::String> = ["iso", "incits", "nist", "nist-fips"]
-            let file = "Sources/\(target)/\(namespace).\(number).swift"
-            let source = "extension \(namespace) { public enum `\(number)` {} }"
-            #expect(Self.findings(in: repository, source, file: file, namespaces: namespaces).isEmpty)
-            let joined = "extension \(namespace) { public enum `\(number.filter { $0 != "-" })` {} }"
-            #expect(Self.findings(in: repository, joined, file: file, namespaces: namespaces).count == 1)
+        @Test func `a part nests in the repository of its family`() {
+            let namespaces: Swift::Set<Swift::String> = ["iso", "iso-9613"]
+            let file = "Sources/ISO 9613-1/ISO.9613.1.swift"
+            let nested = "extension ISO.`9613` { public enum `1` {} }"
+            #expect(Self.findings(in: "iso-9613-1", nested, file: file, namespaces: namespaces).isEmpty)
+            let joined = Self.findings(
+                in: "iso-9613-1",
+                "extension ISO { public enum `9613-1` {} }",
+                file: file,
+                namespaces: namespaces
+            )
+            #expect(joined.count == 1)
+            #expect(joined.first?.message.contains("`ISO.`9613`.`1``") == true)
+        }
+
+        @Test(arguments: ["9613-1", "96131", "9613"])
+        func `two numbers with no repository between them have no path yet`(number: Swift::String) {
+            let source = "extension ISO { public enum `\(number)` {} }"
+            #expect(Self.findings(in: "iso-9613-1", source, file: "Sources/ISO 9613-1/ISO.swift", namespaces: ["iso"]).isEmpty)
         }
 
         @Test func `a file outside the primary target is not judged`() {

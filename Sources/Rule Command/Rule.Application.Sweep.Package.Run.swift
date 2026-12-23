@@ -313,7 +313,7 @@
             }
             let last = Self.last(in: run.text)
             if Self.limited(run.status) {
-                say(name, .notrun, "\(step) reached its time limit after: \(last)", since: t0)
+                say(name, .red, "\(step) reached its time limit while the package ran alone, after: \(last)", since: t0)
                 return
             }
             if Self.crashed(run.status) {

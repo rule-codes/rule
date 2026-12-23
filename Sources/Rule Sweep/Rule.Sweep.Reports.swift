@@ -19,6 +19,10 @@
             return line(name: name, owner: owner, sha: sha, state: .green, detail: said.isEmpty ? "the interface is read" : said)
         }
 
+        package static func readme(rule: Swift.String, repository: Swift.String, interface: Swift.String?) -> [Swift.String] {
+            [rule, "codes", "readme", "--repository", repository, "--check", "--json"] + (interface.map { ["--interface", $0] } ?? [])
+        }
+
         package static func coverage(name: Swift.String, owner: Swift.String, sha: Git.Object.ID, status: Swift.Int, output: Swift.String, error: Swift.String) -> Sweep::Sweep.Check {
             guard let (package, state) = package(in: output, status: status) else {
                 return line(name: name, owner: owner, sha: sha, state: .notrun, detail: why(error, "rule codes coverage --json", status))
@@ -27,6 +31,9 @@
             let never = Swift.Int(package["never executed"]) ?? 0
             let lines = Swift.Int(package["lines"]) ?? 0
             let executed = Swift.Int(package["lines executed"]) ?? 0
+            if state == .red, functions == 0, Swift.Bool(package["tests passed"]) == false {
+                return line(name: name, owner: owner, sha: sha, state: .notrun, detail: Rule.Sweep.Reason(log: error).error ?? why(error, "rule codes coverage --json", status))
+            }
             let detail =
                 state == .empty
                 ? "no public function"

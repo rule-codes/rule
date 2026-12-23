@@ -62,7 +62,8 @@
                 discussion: """
                     It writes <work>/last.json (the platform's state after its last sweep, as rule codes sweep last) and \
                     <work>/lintid (the id of the lint rules of rule's newest commit, as rule codes sweep lint-id), and \
-                    chooses as rule codes sweep choose. The sweep is skipped when no lint is owed and no head moved, \
+                    chooses as rule codes sweep choose. It writes <work>/owed.txt, the repositories that did not run for lack of \
+                    time in the last sweep's record. The sweep is skipped when no lint is owed and no head moved, \
                     unless --force, --relint or --only is given. A sweep census started (--census) is the night's whole \
                     sweep when no whole sweep of the platform started since the hour --night last passed, as \
                     whole/<platform> on the branch sweeps says; it then claims its start as rule codes sweep claim, and \
@@ -204,6 +205,9 @@
                     text.isEmpty ? nil : (text, Rule.Application.Sweep.Claim.seconds(text))
                 let record = Swift.String(state["record"])
                 let started = Rule.Application.Sweep.Claim.seconds(Swift.String(state["started"]))
+                let unrun = await Self.owed(record: record, repository: owner)
+                try Rule.Application.Compose.write(unrun.joined(separator: "\n") + "\n", at: "\(work)/owed.txt")
+                print("owed=\(unrun.count) to test first: they did not run for lack of time in the last sweep")
                 var claimed = true
                 if owesWhole(skip: idle(owed: choice.owed.count, moved: choice.moved), lastWhole: lastWhole?.seconds, now: now) {
                     var claim = Rule.Application.Sweep.Claim(kind: kind, platform: platform, repository: owner)
@@ -223,6 +227,17 @@
             } catch {
                 Console.Output.error("rule codes sweep skip: \(error)\n")
                 Process.Exit.normal(2)
+            }
+        }
+
+        static func owed(record: Swift.String, repository: Swift.String) async -> [Swift.String] {
+            guard record.hasPrefix("records/") else { return [] }
+            do throws(any Swift.Error) {
+                let text = try await Rule.Application.Sweep.Heads.gh(["api", "-H", "Accept: application/vnd.github.raw", "repos/\(repository)/contents/\(record)?ref=sweeps"])
+                return Rule::Rule.Sweep.Owed(record: try JSON.parse(text)).names
+            } catch {
+                Console.Output.error("\(record) of \(repository) cannot be read; nothing is owed first: \(error)\n")
+                return []
             }
         }
 

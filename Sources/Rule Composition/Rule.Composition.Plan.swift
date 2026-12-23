@@ -112,6 +112,20 @@
     }
 
     extension Rule.Composition.Plan.Part {
+        package static func first(_ owed: Swift.Set<Swift.String>, in parts: [Self]) -> [Self] {
+            guard !owed.isEmpty else { return parts }
+            let ordered = parts.map { part in
+                var part = part
+                part.tested = part.tested.filter(owed.contains) + part.tested.filter { !owed.contains($0) }
+                return (part: part, owed: part.tested.count(where: owed.contains))
+            }
+            return ordered.enumerated()
+                .sorted { $0.element.owed != $1.element.owed ? $0.element.owed > $1.element.owed : $0.offset < $1.offset }
+                .map(\.element.part)
+        }
+    }
+
+    extension Rule.Composition.Plan.Part {
         package var json: JSON {
             .object([
                 ("id", .string(id)),

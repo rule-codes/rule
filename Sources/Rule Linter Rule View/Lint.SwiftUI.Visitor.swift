@@ -1,5 +1,6 @@
 #if Command
     public import Lint
+    public import Lint_Place
     public import Lint_Rule_Scope
     public import SwiftSyntax
 

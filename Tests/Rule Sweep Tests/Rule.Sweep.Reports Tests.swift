@@ -34,6 +34,27 @@
             #expect(line.detail == "notbuilt: A depends on b, which does not compile")
         }
 
+        @Test func `a build that fails gives notrun with the first compile error, never red with no function`() {
+            let output = #"{"package":"A","state":"red","functions":0,"executed":0,"never executed":0,"lines":0,"lines executed":0,"tests passed":false}"#
+            let error = "the tests gave no coverage record (swift test ended with 1)\n/w/A.swift:3:9: error: cannot find 'x' in scope\n/w/A.swift:4:9: error: second\n"
+            let line = Rule.Sweep.Reports.coverage(name: "a", owner: "stack", sha: sha, status: 1, output: output, error: error)
+            #expect(line.state == .notrun)
+            #expect(line.detail == "/w/A.swift:3:9: error: cannot find 'x' in scope")
+        }
+
+        @Test func `failing tests of a package that builds keep their count`() {
+            let output = #"{"package":"A","state":"red","functions":4,"executed":4,"never executed":0,"lines":20,"lines executed":20,"tests passed":false}"#
+            let line = Rule.Sweep.Reports.coverage(name: "a", owner: "stack", sha: sha, status: 1, output: output, error: "")
+            #expect(line.state == .red)
+            #expect(line.detail == "0 of 4 functions never ran; 20 of 20 lines ran")
+        }
+
+        @Test func `the sweep's README check reads the interface read at the same head`() {
+            let check = ["rule", "codes", "readme", "--repository", "stack/a", "--check", "--json"]
+            #expect(Rule.Sweep.Reports.readme(rule: "rule", repository: "stack/a", interface: "/w/a.json") == check + ["--interface", "/w/a.json"])
+            #expect(Rule.Sweep.Reports.readme(rule: "rule", repository: "stack/a", interface: nil) == check)
+        }
+
         @Test func `a command that could not run gives notrun with its first error`() {
             let line = Rule.Sweep.Reports.conformances(name: "a", owner: "stack", sha: sha, status: 2, output: "", error: "\nrule codes conformances: Package.swift names no package\n")
             #expect(line.state == .notrun)
