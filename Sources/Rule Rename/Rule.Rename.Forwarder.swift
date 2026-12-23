@@ -1,79 +1,81 @@
-import Product_Macro
-package import Rule
-package import SwiftSyntax
+#if Command
+    import Product_Macro
+    package import Rule
+    package import SwiftSyntax
 
-extension Rule.Rename {
-    @Memberwise
-    package struct Forwarder: Sendable, Hashable {
-        package let name: Swift.String
-        package let target: Swift.String
-        package let rewrite: Swift.Bool
-        package let line: Swift.Int
+    extension Rule.Rename {
+        @Memberwise
+        package struct Forwarder: Sendable, Hashable {
+            package let name: Swift.String
+            package let target: Swift.String
+            package let rewrite: Swift.Bool
+            package let line: Swift.Int
+        }
     }
-}
 
-extension Rule.Rename.Forwarder {
-    package var key: Rule.Rename.Forwarder.Key { .init(name: name, target: target, rewrite: rewrite) }
+    extension Rule.Rename.Forwarder {
+        package var key: Rule.Rename.Forwarder.Key { .init(name: name, target: target, rewrite: rewrite) }
 
-    package static func forwarding(_ attribute: AttributeSyntax) -> (target: Swift.String, rewrite: Swift.Bool)? {
-        guard attribute.attributeName.trimmedDescription == "available",
-            case .availability(let arguments)? = attribute.arguments
-        else { return nil }
-        var deprecated = false
-        var found: (target: Swift.String, rewrite: Swift.Bool)?
-        for argument in arguments {
-            switch argument.argument {
-            case .token(let token):
-                if token.text == "deprecated" { deprecated = true }
+        package static func forwarding(_ attribute: AttributeSyntax) -> (target: Swift.String, rewrite: Swift.Bool)? {
+            guard attribute.attributeName.trimmedDescription == "available",
+                case .availability(let arguments)? = attribute.arguments
+            else { return nil }
+            var deprecated = false
+            var found: (target: Swift.String, rewrite: Swift.Bool)?
+            for argument in arguments {
+                switch argument.argument {
+                case .token(let token):
+                    if token.text == "deprecated" { deprecated = true }
 
-            case .availabilityLabeledArgument(let labeled):
-                let value = Self.literal(labeled.value.trimmedDescription)
-                if labeled.label.text == "renamed" { found = (value, false) }
-                if labeled.label.text == "message", value.hasPrefix("rewrite: ") {
-                    found = (Swift.String(value.dropFirst("rewrite: ".count)), true)
+                case .availabilityLabeledArgument(let labeled):
+                    let value = Self.literal(labeled.value.trimmedDescription)
+                    if labeled.label.text == "renamed" { found = (value, false) }
+                    if labeled.label.text == "message", value.hasPrefix("rewrite: ") {
+                        found = (Swift.String(value.dropFirst("rewrite: ".count)), true)
+                    }
+
+                default:
+                    break
                 }
-
-            default:
-                break
             }
+            guard deprecated else { return nil }
+            return found
         }
-        guard deprecated else { return nil }
-        return found
-    }
 
-    private static func literal(_ written: Swift.String) -> Swift.String {
-        guard written.count >= 2, written.hasPrefix("\""), written.hasSuffix("\"") else { return written }
-        return Swift.String(written.dropFirst().dropLast())
-    }
+        private static func literal(_ written: Swift.String) -> Swift.String {
+            guard written.count >= 2, written.hasPrefix("\""), written.hasSuffix("\"") else { return written }
+            return Swift.String(written.dropFirst().dropLast())
+        }
 
-    static func name(of declaration: DeclSyntax) -> Swift.String? {
-        if let d = declaration.as(FunctionDeclSyntax.self) { return d.name.text.replacing("`", with: "") }
-        if declaration.is(InitializerDeclSyntax.self) { return "init" }
-        if declaration.is(SubscriptDeclSyntax.self) { return "subscript" }
-        if let d = declaration.as(VariableDeclSyntax.self), d.bindings.count == 1,
-            let pattern = d.bindings.first?.pattern.as(IdentifierPatternSyntax.self)
-        {
-            return pattern.identifier.text.replacing("`", with: "")
+        static func name(of declaration: DeclSyntax) -> Swift.String? {
+            if let d = declaration.as(FunctionDeclSyntax.self) { return d.name.text.replacing("`", with: "") }
+            if declaration.is(InitializerDeclSyntax.self) { return "init" }
+            if declaration.is(SubscriptDeclSyntax.self) { return "subscript" }
+            if let d = declaration.as(VariableDeclSyntax.self), d.bindings.count == 1,
+                let pattern = d.bindings.first?.pattern.as(IdentifierPatternSyntax.self)
+            {
+                return pattern.identifier.text.replacing("`", with: "")
+            }
+            if let d = declaration.as(TypeAliasDeclSyntax.self) { return d.name.text.replacing("`", with: "") }
+            if let d = declaration.asProtocol((any DeclGroupSyntax).self) as? any NamedDeclSyntax {
+                return d.name.text.replacing("`", with: "")
+            }
+            if let d = declaration.as(EnumCaseDeclSyntax.self), d.elements.count == 1 {
+                return d.elements.first?.name.text.replacing("`", with: "")
+            }
+            return nil
         }
-        if let d = declaration.as(TypeAliasDeclSyntax.self) { return d.name.text.replacing("`", with: "") }
-        if let d = declaration.asProtocol((any DeclGroupSyntax).self) as? any NamedDeclSyntax {
-            return d.name.text.replacing("`", with: "")
-        }
-        if let d = declaration.as(EnumCaseDeclSyntax.self), d.elements.count == 1 {
-            return d.elements.first?.name.text.replacing("`", with: "")
-        }
-        return nil
-    }
 
-    static func forwarder(_ declaration: DeclSyntax, converter: SourceLocationConverter) -> Self? {
-        guard let attributes = declaration.asProtocol((any WithAttributesSyntax).self)?.attributes,
-            let name = Self.name(of: declaration)
-        else { return nil }
-        for element in attributes {
-            guard let attribute = element.as(AttributeSyntax.self), let found = Self.forwarding(attribute) else { continue }
-            let line = converter.location(for: declaration.positionAfterSkippingLeadingTrivia).line
-            return .init(name: name, target: found.target, rewrite: found.rewrite, line: line)
+        static func forwarder(_ declaration: DeclSyntax, converter: SourceLocationConverter) -> Self? {
+            guard let attributes = declaration.asProtocol((any WithAttributesSyntax).self)?.attributes,
+                let name = Self.name(of: declaration)
+            else { return nil }
+            for element in attributes {
+                guard let attribute = element.as(AttributeSyntax.self), let found = Self.forwarding(attribute) else { continue }
+                let line = converter.location(for: declaration.positionAfterSkippingLeadingTrivia).line
+                return .init(name: name, target: found.target, rewrite: found.rewrite, line: line)
+            }
+            return nil
         }
-        return nil
     }
-}
+#endif

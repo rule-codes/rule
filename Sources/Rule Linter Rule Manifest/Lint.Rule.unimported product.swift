@@ -1,78 +1,80 @@
-internal import File_System
-public import Lint
-internal import Lint_Rule_Scope
-internal import Rule_Definitions
-internal import SwiftParser
-internal import SwiftSyntax
+#if Command
+    internal import File_System
+    public import Lint
+    internal import Lint_Rule_Scope
+    internal import Rule_Definitions
+    internal import SwiftParser
+    internal import SwiftSyntax
 
-extension Lint.Rule {
-    public static let `unimported product` = Lint.Rule(.`unimported product`) { source in
-        unimportedProductSites(source: source)
-    }
-}
-
-internal func unimportedProductSites(source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site] {
-    let runPath = Swift::String(describing: source.path)
-    guard runPath == "Package.swift" || runPath.hasSuffix("/Package.swift") else { return [] }
-    let filePath = source.file.name.id
-    let root = filePath.hasSuffix("/Package.swift") ? Swift::String(filePath.dropLast("/Package.swift".count)) : ""
-    let onDisk = !root.isEmpty && Lint.Rule.Scope.File.isDirectory(root)
-
-    let manifest = PackageTargetImportEdgeManifestVisitor(tree: source.tree).manifest
-    var members: [Swift::String: Swift::Set<Swift::String>] = [:]
-    var macros: Swift::Set<Swift::String> = []
-    let manifests = onDisk ? packageTargetImportEdgeDependencyManifests(root: root, manifest: manifest).paths : []
-    for path in manifests {
-        guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
-        let dependency = PackageTargetImportEdgeManifestVisitor(tree: Parser.parse(source: text)).manifest
-        for (product, targets) in dependency.products { members[product, default: []].formUnion(targets) }
-        for target in dependency.targets where target.kind == .macro {
-            macros.insert(packageTargetImportEdgeNormalize(target.name))
+    extension Lint.Rule {
+        public static let `unimported product` = Lint.Rule(.`unimported product`) { source in
+            unimportedProductSites(source: source)
         }
     }
 
-    var sites: [Lint.Rule.Site] = []
-    for target in manifest.targets {
-        var imported: Swift::Set<Swift::String> = []
-        if onDisk {
-            let directory =
-                target.explicitPath.map { root + "/" + $0 }
-                ?? root + "/" + (target.kind == .testTarget ? "Tests/" : "Sources/") + target.name
-            guard Lint.Rule.Scope.File.isDirectory(directory), let folder = try? File.Directory(validating: directory) else {
-                continue
+    internal func unimportedProductSites(source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site] {
+        let runPath = Swift::String(describing: source.path)
+        guard runPath == "Package.swift" || runPath.hasSuffix("/Package.swift") else { return [] }
+        let filePath = source.file.name.id
+        let root = filePath.hasSuffix("/Package.swift") ? Swift::String(filePath.dropLast("/Package.swift".count)) : ""
+        let onDisk = !root.isEmpty && Lint.Rule.Scope.File.isDirectory(root)
+
+        let manifest = PackageTargetImportEdgeManifestVisitor(tree: source.tree).manifest
+        var members: [Swift::String: Swift::Set<Swift::String>] = [:]
+        var macros: Swift::Set<Swift::String> = []
+        let manifests = onDisk ? packageTargetImportEdgeDependencyManifests(root: root, manifest: manifest).paths : []
+        for path in manifests {
+            guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
+            let dependency = PackageTargetImportEdgeManifestVisitor(tree: Parser.parse(source: text)).manifest
+            for (product, targets) in dependency.products { members[product, default: []].formUnion(targets) }
+            for target in dependency.targets where target.kind == .macro {
+                macros.insert(packageTargetImportEdgeNormalize(target.name))
             }
-            for path in Lint.Rule.Scope.File.sources(under: folder) {
-                guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
-                let tree = Parser.parse(source: text)
-                let converter = SourceLocationConverter(fileName: path, tree: tree)
-                imported.formUnion(PackageTargetImportEdgeImportVisitor(tree: tree, converter: converter).imports.keys)
-            }
-        } else {
-            let base = (target.kind == .testTarget ? "Tests/" : "Sources/") + target.name + "/"
-            let paths = source.index.imports.keys.filter { $0.underlying.hasPrefix(base) }
-            guard !paths.isEmpty else { continue }
-            for path in paths { imported.formUnion((source.index.imports[path] ?? []).map(\.module)) }
         }
-        var seen: Swift::Set<Swift::String> = []
-        for dependency in target.dependencies {
-            let name: Swift::String
-            switch dependency {
-            case .product(let product): name = product
-            case .byName(let product) where !manifest.targets.contains { $0.name == product }: name = product
-            default: continue
+
+        var sites: [Lint.Rule.Site] = []
+        for target in manifest.targets {
+            var imported: Swift::Set<Swift::String> = []
+            if onDisk {
+                let directory =
+                    target.explicitPath.map { root + "/" + $0 }
+                    ?? root + "/" + (target.kind == .testTarget ? "Tests/" : "Sources/") + target.name
+                guard Lint.Rule.Scope.File.isDirectory(directory), let folder = try? File.Directory(validating: directory) else {
+                    continue
+                }
+                for path in Lint.Rule.Scope.File.sources(under: folder) {
+                    guard let text = Lint.Rule.Scope.File.text(at: path) else { continue }
+                    let tree = Parser.parse(source: text)
+                    let converter = SourceLocationConverter(fileName: path, tree: tree)
+                    imported.formUnion(PackageTargetImportEdgeImportVisitor(tree: tree, converter: converter).imports.keys)
+                }
+            } else {
+                let base = (target.kind == .testTarget ? "Tests/" : "Sources/") + target.name + "/"
+                let paths = source.index.imports.keys.filter { $0.underlying.hasPrefix(base) }
+                guard !paths.isEmpty else { continue }
+                for path in paths { imported.formUnion((source.index.imports[path] ?? []).map(\.module)) }
             }
-            guard seen.insert(name).inserted else { continue }
-            let modules = members[name] ?? [packageTargetImportEdgeNormalize(name)]
-            let expands = !modules.isDisjoint(with: macros) || (members[name] == nil && name.hasSuffix(" Macros"))
-            guard !expands, modules.isDisjoint(with: imported) else { continue }
-            sites.append(
-                Lint.Rule.Site(
-                    at: target.position,
-                    case: "unimported",
-                    ["target": target.name, "product": name]
+            var seen: Swift::Set<Swift::String> = []
+            for dependency in target.dependencies {
+                let name: Swift::String
+                switch dependency {
+                case .product(let product): name = product
+                case .byName(let product) where !manifest.targets.contains { $0.name == product }: name = product
+                default: continue
+                }
+                guard seen.insert(name).inserted else { continue }
+                let modules = members[name] ?? [packageTargetImportEdgeNormalize(name)]
+                let expands = !modules.isDisjoint(with: macros) || (members[name] == nil && name.hasSuffix(" Macros"))
+                guard !expands, modules.isDisjoint(with: imported) else { continue }
+                sites.append(
+                    Lint.Rule.Site(
+                        at: target.position,
+                        case: "unimported",
+                        ["target": target.name, "product": name]
+                    )
                 )
-            )
+            }
         }
+        return sites
     }
-    return sites
-}
+#endif

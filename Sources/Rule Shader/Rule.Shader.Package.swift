@@ -1,139 +1,141 @@
-import Byte
-package import File_System
-import Git
-import Git_Client
-import Process
-import Product_Macro
-package import Rule
-import Shader_Compiler
-import W3C_WebAssembly
+#if Command
+    import Byte
+    package import File_System
+    import Git
+    import Git_Client
+    import Process
+    import Product_Macro
+    package import Rule
+    import Shader_Compiler
+    import W3C_WebAssembly
 
-extension Rule.Shader {
-    @Memberwise
-    package struct Package: Sendable {
-        package var root: File.Path
-        package var toolchain: Swift.String
-    }
-}
-
-extension Rule.Shader.Package {
-    package func generated() throws(Rule.Error) -> [Rule.Shader.Generated] {
-        let paths: [Swift.String]
-        do throws(Git.Client.Error) {
-            paths = try Git.Client().paths(at: root)
-        } catch {
-            throw .repository("cannot list the files of \(root): \(error)")
+    extension Rule.Shader {
+        @Memberwise
+        package struct Package: Sendable {
+            package var root: File.Path
+            package var toolchain: Swift.String
         }
-        var modules: [Swift.String: W3C.WebAssembly.Module] = [:]
-        var generated: [Rule.Shader.Generated] = []
-        for path in paths.sorted() where path.hasPrefix("Sources/") && path.hasSuffix(".swift") {
-            guard File(try self.path(path)).stat.isFile else { continue }
-            let current = Swift.String(decoding: try bytes(at: path), as: Swift.UTF8.self)
-            guard let file = Shader_Compiler::Shader.Compiler.File(reading: current) else { continue }
-            let module: W3C.WebAssembly.Module
-            if let known = modules[file.target] {
-                module = known
-            } else {
-                module = try self.module(of: file.target)
-                modules[file.target] = module
+    }
+
+    extension Rule.Shader.Package {
+        package func generated() throws(Rule.Error) -> [Rule.Shader.Generated] {
+            let paths: [Swift.String]
+            do throws(Git.Client.Error) {
+                paths = try Git.Client().paths(at: root)
+            } catch {
+                throw .repository("cannot list the files of \(root): \(error)")
             }
-            guard let tracked = Git.Path(rawValue: path) else { throw .repository("Git lists a path it cannot hold: \(path)") }
-            generated.append(.init(path: tracked, current: current, wanted: try contents(of: file, from: module)))
-        }
-        return generated
-    }
-
-    package func write(_ generated: Rule.Shader.Generated) throws(Rule.Error) {
-        let path = try path(generated.path.description)
-        let bytes = Swift.Array(generated.wanted.utf8).map(Byte.init(bitPattern:))
-        do throws(File.System.Write.Atomic.Error) {
-            try File(path).write.atomic(contentsOf: bytes)
-        } catch {
-            throw .filesystem("cannot write \(generated.path): \(error)")
-        }
-    }
-
-    private func contents(of file: Shader_Compiler::Shader.Compiler.File, from module: W3C.WebAssembly.Module) throws(Rule.Error) -> Swift.String {
-        do throws(Shader_Compiler::Shader.Compiler.Error) {
-            switch file.language {
-            case .metal: return file.contents(try Shader_Compiler::Shader.Compiler.metal(module).text)
-            case .wgsl: return file.contents(try Shader_Compiler::Shader.Compiler.wgsl(module).mapValues(\.text))
+            var modules: [Swift.String: W3C.WebAssembly.Module] = [:]
+            var generated: [Rule.Shader.Generated] = []
+            for path in paths.sorted() where path.hasPrefix("Sources/") && path.hasSuffix(".swift") {
+                guard File(try self.path(path)).stat.isFile else { continue }
+                let current = Swift.String(decoding: try bytes(at: path), as: Swift.UTF8.self)
+                guard let file = Shader_Compiler::Shader.Compiler.File(reading: current) else { continue }
+                let module: W3C.WebAssembly.Module
+                if let known = modules[file.target] {
+                    module = known
+                } else {
+                    module = try self.module(of: file.target)
+                    modules[file.target] = module
+                }
+                guard let tracked = Git.Path(rawValue: path) else { throw .repository("Git lists a path it cannot hold: \(path)") }
+                generated.append(.init(path: tracked, current: current, wanted: try contents(of: file, from: module)))
             }
-        } catch {
-            throw .configuration("\(file.target) has no text in \(file.language): \(error)")
+            return generated
         }
-    }
 
-    private func module(of target: Swift.String) throws(Rule.Error) -> W3C.WebAssembly.Module {
-        let build = "\(root)/.build/wasm32-unknown-wasip1/release"
-        try run(
-            "\(toolchain)/swift",
-            [
-                "build", "--swift-sdk", "swift-\(Rule.Shader.release)-RELEASE_wasm-embedded", "--build-system", "native",
-                "-c", "release", "--target", target, "-Xswiftc", "-Ounchecked", "-Xswiftc", "-DSHADER",
-                "-Xswiftc", "-Wwarning", "-Xswiftc", "StrictMemorySafety",
-                "-Xswiftc", "-Xfrontend", "-Xswiftc", "-disable-stack-protector",
-                "-Xswiftc", "-Xllvm", "-Xswiftc", "-sink-common-insts=false", "-Xswiftc", "-Xllvm", "-Xswiftc", "-hoist-common-insts=false",
-                "-Xswiftc", "-Xllvm", "-Xswiftc", "-enable-tail-merge=false",
-            ],
-            as: "compile \(target)"
-        )
-        let own = "\(build)/\(target.replacing(" ", with: "_")).build/"
-        let found = try run("/usr/bin/find", [build, "-name", "*.o", "-type", "f"], as: "list \(build)")
-        let objects = found.split(separator: "\n").map(Swift.String.init).sorted()
-        let linked = "\(build)/shader.wasm"
-        try run(
-            "\(toolchain)/wasm-ld",
-            ["--no-entry", "--gc-sections", "--allow-undefined", "--strip-debug"] + objects.filter { $0.hasPrefix(own) }
-                + ["--start-lib"] + objects.filter { !$0.hasPrefix(own) } + ["--end-lib", "-o", linked],
-            as: "link \(target)"
-        )
-        let binary = try bytes(at: ".build/wasm32-unknown-wasip1/release/shader.wasm")
-        do throws(W3C.WebAssembly.Error) {
-            return try .parse(binary)
-        } catch {
-            throw .configuration("\(target) did not link to a module: \(error)")
-        }
-    }
-
-    private func path(_ relative: Swift.String) throws(Rule.Error) -> File.Path {
-        let whole: Swift.String = "\(root)/" + relative
-        do throws(File.Path.Error) {
-            return try File.Path(whole)
-        } catch {
-            throw .filesystem("\(relative) is not a path: \(error)")
-        }
-    }
-
-    private func bytes(at relative: Swift.String) throws(Rule.Error) -> [Byte] {
-        let path = try path(relative)
-        do throws(Either<File.System.Read.Full.Error, Never>) {
-            return try File(path).read.full { view in
-                var storage: [Byte] = []
-                storage.reserveCapacity(view.count)
-                for index in view.indices { storage.append(view[index]) }
-                return storage
+        package func write(_ generated: Rule.Shader.Generated) throws(Rule.Error) {
+            let path = try path(generated.path.description)
+            let bytes = Swift.Array(generated.wanted.utf8).map(Byte.init(bitPattern:))
+            do throws(File.System.Write.Atomic.Error) {
+                try File(path).write.atomic(contentsOf: bytes)
+            } catch {
+                throw .filesystem("cannot write \(generated.path): \(error)")
             }
-        } catch {
-            throw .filesystem("cannot read \(relative): \(error)")
         }
-    }
 
-    @discardableResult
-    private func run(_ program: Swift.String, _ arguments: [Swift.String], as step: Swift.String) throws(Rule.Error) -> Swift.String {
-        let output: Process.Output
-        do throws(Process.Error) {
-            output = try Process.Spawn.run(
-                .init(executable: program, arguments: arguments, stdout: .pipe, stderr: .pipe, directory: root)
+        private func contents(of file: Shader_Compiler::Shader.Compiler.File, from module: W3C.WebAssembly.Module) throws(Rule.Error) -> Swift.String {
+            do throws(Shader_Compiler::Shader.Compiler.Error) {
+                switch file.language {
+                case .metal: return file.contents(try Shader_Compiler::Shader.Compiler.metal(module).text)
+                case .wgsl: return file.contents(try Shader_Compiler::Shader.Compiler.wgsl(module).mapValues(\.text))
+                }
+            } catch {
+                throw .configuration("\(file.target) has no text in \(file.language): \(error)")
+            }
+        }
+
+        private func module(of target: Swift.String) throws(Rule.Error) -> W3C.WebAssembly.Module {
+            let build = "\(root)/.build/wasm32-unknown-wasip1/release"
+            try run(
+                "\(toolchain)/swift",
+                [
+                    "build", "--swift-sdk", "swift-\(Rule.Shader.release)-RELEASE_wasm-embedded", "--build-system", "native",
+                    "-c", "release", "--target", target, "-Xswiftc", "-Ounchecked", "-Xswiftc", "-DSHADER",
+                    "-Xswiftc", "-Wwarning", "-Xswiftc", "StrictMemorySafety",
+                    "-Xswiftc", "-Xfrontend", "-Xswiftc", "-disable-stack-protector",
+                    "-Xswiftc", "-Xllvm", "-Xswiftc", "-sink-common-insts=false", "-Xswiftc", "-Xllvm", "-Xswiftc", "-hoist-common-insts=false",
+                    "-Xswiftc", "-Xllvm", "-Xswiftc", "-enable-tail-merge=false",
+                ],
+                as: "compile \(target)"
             )
-        } catch {
-            throw .process("cannot \(step): \(program) did not start: \(error)")
+            let own = "\(build)/\(target.replacing(" ", with: "_")).build/"
+            let found = try run("/usr/bin/find", [build, "-name", "*.o", "-type", "f"], as: "list \(build)")
+            let objects = found.split(separator: "\n").map(Swift.String.init).sorted()
+            let linked = "\(build)/shader.wasm"
+            try run(
+                "\(toolchain)/wasm-ld",
+                ["--no-entry", "--gc-sections", "--allow-undefined", "--strip-debug"] + objects.filter { $0.hasPrefix(own) }
+                    + ["--start-lib"] + objects.filter { !$0.hasPrefix(own) } + ["--end-lib", "-o", linked],
+                as: "link \(target)"
+            )
+            let binary = try bytes(at: ".build/wasm32-unknown-wasip1/release/shader.wasm")
+            do throws(W3C.WebAssembly.Error) {
+                return try .parse(binary)
+            } catch {
+                throw .configuration("\(target) did not link to a module: \(error)")
+            }
         }
-        let printed = Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
-        guard output.status == .exited(code: 0) else {
-            let said = Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
-            throw .process("cannot \(step):\n\(printed)\(said)")
+
+        private func path(_ relative: Swift.String) throws(Rule.Error) -> File.Path {
+            let whole: Swift.String = "\(root)/" + relative
+            do throws(File.Path.Error) {
+                return try File.Path(whole)
+            } catch {
+                throw .filesystem("\(relative) is not a path: \(error)")
+            }
         }
-        return printed
+
+        private func bytes(at relative: Swift.String) throws(Rule.Error) -> [Byte] {
+            let path = try path(relative)
+            do throws(Either<File.System.Read.Full.Error, Never>) {
+                return try File(path).read.full { view in
+                    var storage: [Byte] = []
+                    storage.reserveCapacity(view.count)
+                    for index in view.indices { storage.append(view[index]) }
+                    return storage
+                }
+            } catch {
+                throw .filesystem("cannot read \(relative): \(error)")
+            }
+        }
+
+        @discardableResult
+        private func run(_ program: Swift.String, _ arguments: [Swift.String], as step: Swift.String) throws(Rule.Error) -> Swift.String {
+            let output: Process.Output
+            do throws(Process.Error) {
+                output = try Process.Spawn.run(
+                    .init(executable: program, arguments: arguments, stdout: .pipe, stderr: .pipe, directory: root)
+                )
+            } catch {
+                throw .process("cannot \(step): \(program) did not start: \(error)")
+            }
+            let printed = Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
+            guard output.status == .exited(code: 0) else {
+                let said = Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self)
+                throw .process("cannot \(step):\n\(printed)\(said)")
+            }
+            return printed
+        }
     }
-}
+#endif

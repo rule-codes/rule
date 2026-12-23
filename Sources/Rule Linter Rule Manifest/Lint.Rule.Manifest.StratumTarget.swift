@@ -1,42 +1,44 @@
-internal import Lint
-internal import Package
-internal import SwiftSyntax
+#if Command
+    internal import Lint
+    internal import Package
+    internal import SwiftSyntax
 
-internal let manifestStratumWords: [Swift::String] = ["Primitive", "Core", "Shared", "Protocol", "Namespace"]
+    internal let manifestStratumWords: [Swift::String] = ["Primitive", "Core", "Shared", "Protocol", "Namespace"]
 
-internal func manifestStratumTargetFindings(
-    _ graph: Manifest.Graph,
-    types: [Package.Concept: [Swift::String]]
-) -> [(position: AbsolutePosition, here: Swift::String)] {
-    var findings: [(position: AbsolutePosition, here: Swift::String)] = []
-    let byConcept = Swift::Dictionary(grouping: graph.targets) { Package.Concept(type: [$0.name]) }
-    for target in graph.targets where target.kind == .regular {
-        guard let word = manifestStratumWords.first(where: { target.name.hasSuffix(" " + $0) }) else { continue }
-        let stem = Swift::String(target.name.dropLast(word.count + 1))
-        let concept = Package.Concept(type: [stem])
-        guard !stem.isEmpty else { continue }
-        let peer = byConcept[concept]?.first { $0.name != target.name }
-        let isPackage = graph.concept == concept
-        let declaring = types[concept]?.first { $0 != target.name } ?? types[concept]?.first
-        guard peer != nil || isPackage || declaring != nil else { continue }
-        let into: Swift::String =
-            if let peer { "`\(peer.name)`" } else if isPackage, let primary = graph.primaryTarget {
-                "`\(primary.name)`"
-            } else if let declaring, !declaring.isEmpty, declaring != target.name {
-                "`\(declaring)`, which declares `\(stem)`"
-            } else {
-                "the target that holds `\(stem)`"
-            }
-        let macros = graph.macros(implementedBy: target.name)
-        let action: Swift::String =
-            if let macro = macros.first {
-                "`\(target.name)` is the implementation of the macro target `\(macro)`; fold it into `\(macro)`, "
-                    + "not into the target that declares the macros."
-            } else {
-                "`\(target.name)` is the `\(word)` stratum of `\(stem)`; fold it into \(into), also when a product "
-                    + "exposes it."
-            }
-        findings.append((target.position, action))
+    internal func manifestStratumTargetFindings(
+        _ graph: Manifest.Graph,
+        types: [Package.Concept: [Swift::String]]
+    ) -> [(position: AbsolutePosition, here: Swift::String)] {
+        var findings: [(position: AbsolutePosition, here: Swift::String)] = []
+        let byConcept = Swift::Dictionary(grouping: graph.targets) { Package.Concept(type: [$0.name]) }
+        for target in graph.targets where target.kind == .regular {
+            guard let word = manifestStratumWords.first(where: { target.name.hasSuffix(" " + $0) }) else { continue }
+            let stem = Swift::String(target.name.dropLast(word.count + 1))
+            let concept = Package.Concept(type: [stem])
+            guard !stem.isEmpty else { continue }
+            let peer = byConcept[concept]?.first { $0.name != target.name }
+            let isPackage = graph.concept == concept
+            let declaring = types[concept]?.first { $0 != target.name } ?? types[concept]?.first
+            guard peer != nil || isPackage || declaring != nil else { continue }
+            let into: Swift::String =
+                if let peer { "`\(peer.name)`" } else if isPackage, let primary = graph.primaryTarget {
+                    "`\(primary.name)`"
+                } else if let declaring, !declaring.isEmpty, declaring != target.name {
+                    "`\(declaring)`, which declares `\(stem)`"
+                } else {
+                    "the target that holds `\(stem)`"
+                }
+            let macros = graph.macros(implementedBy: target.name)
+            let action: Swift::String =
+                if let macro = macros.first {
+                    "`\(target.name)` is the implementation of the macro target `\(macro)`; fold it into `\(macro)`, "
+                        + "not into the target that declares the macros."
+                } else {
+                    "`\(target.name)` is the `\(word)` stratum of `\(stem)`; fold it into \(into), also when a product "
+                        + "exposes it."
+                }
+            findings.append((target.position, action))
+        }
+        return findings
     }
-    return findings
-}
+#endif

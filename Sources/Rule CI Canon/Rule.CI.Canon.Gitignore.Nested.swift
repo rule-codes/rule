@@ -1,32 +1,34 @@
-internal import Rule
+#if Command
+    internal import Rule
 
-extension Rule.CI.Canon.Gitignore {
-    package enum Nested {
-    }
-}
-
-extension Rule.CI.Canon.Gitignore.Nested {
-    package static let text = """
-        .build/
-        .swiftpm/
-        .benchmarks/
-
-        """
-
-    package static let roots = ["Tests", "Benchmarks"]
-
-    package static let leaves = ["-app", "-server", "-film", "-cli"]
-
-    package static func isLeaf(_ name: String) -> Bool {
-        leaves.contains { name.hasSuffix($0) && name.count > $0.count }
+    extension Rule.CI.Canon.Gitignore {
+        package enum Nested {
+        }
     }
 
-    package static func policies(declarations: [String]) -> [String: String] {
-        Dictionary(
-            uniqueKeysWithValues: roots.compactMap { root in
-                declarations.contains("\(root)/Package.swift")
-                    ? ("\(root)/.gitignore", text) : nil
-            }
-        )
+    extension Rule.CI.Canon.Gitignore.Nested {
+        package static let text = """
+            .build/
+            .swiftpm/
+            .benchmarks/
+
+            """
+
+        package static let roots = ["Tests", "Benchmarks"]
+
+        package static let leaves = ["-app", "-server", "-film", "-cli"]
+
+        package static func isLeaf(_ name: String) -> Bool {
+            leaves.contains { name.hasSuffix($0) && name.count > $0.count }
+        }
+
+        package static func policies(declarations: [String]) -> [String: String] {
+            Dictionary(
+                uniqueKeysWithValues: roots.compactMap { root in
+                    declarations.contains("\(root)/Package.swift")
+                        ? ("\(root)/.gitignore", text) : nil
+                }
+            )
+        }
     }
-}
+#endif

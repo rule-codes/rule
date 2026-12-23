@@ -1,50 +1,52 @@
-public import Lint
-internal import Lint_Rule_Scope
-internal import Rule
-internal import Rule_Definitions
-internal import SwiftSyntax
+#if Command
+    public import Lint
+    internal import Lint_Rule_Scope
+    internal import Rule
+    internal import Rule_Definitions
+    internal import SwiftSyntax
 
-extension Lint.Rule {
-    public static let `foreign package` = Lint.Rule.`foreign package`(applies: true, exceptions: Manifest.Foreign.exceptions)
+    extension Lint.Rule {
+        public static let `foreign package` = Lint.Rule.`foreign package`(applies: true, exceptions: Manifest.Foreign.exceptions)
 
-    public static let `foreign package outside the organization` = Lint.Rule.`foreign package`(applies: false, exceptions: [])
+        public static let `foreign package outside the organization` = Lint.Rule.`foreign package`(applies: false, exceptions: [])
 
-    package static func `foreign package`(exceptions: [Manifest.Foreign.Exception]) -> Lint.Rule {
-        Lint.Rule.`foreign package`(applies: true, exceptions: exceptions)
-    }
+        package static func `foreign package`(exceptions: [Manifest.Foreign.Exception]) -> Lint.Rule {
+            Lint.Rule.`foreign package`(applies: true, exceptions: exceptions)
+        }
 
-    private static func `foreign package`(applies: Swift::Bool, exceptions: [Manifest.Foreign.Exception]) -> Lint.Rule {
-        Lint.Rule(.`foreign package`(judged: applies), default: .error) { source in
-            guard applies,
-                manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description)
-            else { return nil }
-            let excepted = Swift::Set(exceptions.map(\.dependency))
-            return Lint.Syntax.collect(
-                FunctionCallExprSyntax.self,
-                in: source.tree,
-                where: { manifestForeignPackageIsForeign($0, excepted: excepted) }
-            ).map { Lint.Rule.Site($0) }
+        private static func `foreign package`(applies: Swift::Bool, exceptions: [Manifest.Foreign.Exception]) -> Lint.Rule {
+            Lint.Rule(.`foreign package`(judged: applies), default: .error) { source in
+                guard applies,
+                    manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description)
+                else { return nil }
+                let excepted = Swift::Set(exceptions.map(\.dependency))
+                return Lint.Syntax.collect(
+                    FunctionCallExprSyntax.self,
+                    in: source.tree,
+                    where: { manifestForeignPackageIsForeign($0, excepted: excepted) }
+                ).map { Lint.Rule.Site($0) }
+            }
         }
     }
-}
 
-internal func manifestForeignPackageOwner(_ url: Swift::String) -> Swift::String? {
-    Manifest.Foreign.coordinate(url).flatMap { $0.split(separator: "/").first.map(Swift::String.init) }
-}
+    internal func manifestForeignPackageOwner(_ url: Swift::String) -> Swift::String? {
+        Manifest.Foreign.coordinate(url).flatMap { $0.split(separator: "/").first.map(Swift::String.init) }
+    }
 
-internal func manifestForeignPackageAdmits(_ url: Swift::String, excepted: Swift::Set<Swift::String>) -> Swift::Bool {
-    guard let coordinate = Manifest.Foreign.coordinate(url) else { return false }
-    return manifestForeignPackageOwner(url) == Rule.organization
-        || Manifest.Foreign.admitted.contains(coordinate)
-        || excepted.contains(coordinate)
-}
+    internal func manifestForeignPackageAdmits(_ url: Swift::String, excepted: Swift::Set<Swift::String>) -> Swift::Bool {
+        guard let coordinate = Manifest.Foreign.coordinate(url) else { return false }
+        return manifestForeignPackageOwner(url) == Rule.organization
+            || Manifest.Foreign.admitted.contains(coordinate)
+            || excepted.contains(coordinate)
+    }
 
-private func manifestForeignPackageIsForeign(_ node: FunctionCallExprSyntax, excepted: Swift::Set<Swift::String>) -> Swift::Bool {
-    guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
-        member.declName.baseName.text == "package",
-        let argument = node.arguments.first(where: { $0.label?.text == "url" }),
-        let literal = argument.expression.as(StringLiteralExprSyntax.self),
-        let url = manifestStringLiteralText(literal)
-    else { return false }
-    return !manifestForeignPackageAdmits(url, excepted: excepted)
-}
+    private func manifestForeignPackageIsForeign(_ node: FunctionCallExprSyntax, excepted: Swift::Set<Swift::String>) -> Swift::Bool {
+        guard let member = node.calledExpression.as(MemberAccessExprSyntax.self),
+            member.declName.baseName.text == "package",
+            let argument = node.arguments.first(where: { $0.label?.text == "url" }),
+            let literal = argument.expression.as(StringLiteralExprSyntax.self),
+            let url = manifestStringLiteralText(literal)
+        else { return false }
+        return !manifestForeignPackageAdmits(url, excepted: excepted)
+    }
+#endif

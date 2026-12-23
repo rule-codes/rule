@@ -1,5 +1,7 @@
-internal import Rule
+#if Command
+    internal import Rule
 
-extension Rule.CI.Workflow {
-    package enum YAML {}
-}
+    extension Rule.CI.Workflow {
+        package enum YAML {}
+    }
+#endif

@@ -1,1 +1,3 @@
-internal enum Product {}
+#if Command
+    internal enum Product {}
+#endif

@@ -1,182 +1,184 @@
-import File_System
-import Package_Manager
-import Package_Manager_Model
-import Rule
-import Rule_Composition
-import Testing
+#if Command
+    import File_System
+    import Package_Manager
+    import Package_Manager_Model
+    import Rule
+    import Rule_Composition
+    import Testing
 
-@testable import Rule_Command
+    @testable import Rule_Command
 
-extension Rule.Application.Compose {
-    @Suite struct Test {
-        static func member(
-            _ name: Package.Name,
-            depending names: [Swift.String] = []
-        )
-            -> Rule.Composition.Member
-        {
-            .init(
-                name: name,
-                checkout: File.Directory("/checkouts/\(name)"),
-                entries: ["Package.swift", "Sources"],
-                manifest: .init(
-                    name: "\(name)",
-                    toolsVersion: .init(major: 6, minor: 4, patch: 0),
-                    dependencies: names.map {
-                        .init(source: .fileSystem(identity: .init($0), path: "/checkouts/\($0)"))
-                    },
-                    targets: [.init(name: .init(_unchecked: "\(name) target"), kind: .regular)]
+    extension Rule.Application.Compose {
+        @Suite struct Test {
+            static func member(
+                _ name: Package.Name,
+                depending names: [Swift.String] = []
+            )
+                -> Rule.Composition.Member
+            {
+                .init(
+                    name: name,
+                    checkout: File.Directory("/checkouts/\(name)"),
+                    entries: ["Package.swift", "Sources"],
+                    manifest: .init(
+                        name: "\(name)",
+                        toolsVersion: .init(major: 6, minor: 4, patch: 0),
+                        dependencies: names.map {
+                            .init(source: .fileSystem(identity: .init($0), path: "/checkouts/\($0)"))
+                        },
+                        targets: [.init(name: .init(_unchecked: "\(name) target"), kind: .regular)]
+                    )
                 )
-            )
-        }
+            }
 
-        @Test
-        func
-            `a member that cannot find the module of a failed member is not built; one that fails alone is red`()
-        {
-            let members = [
-                Self.member("atom"), Self.member("molecule", depending: ["atom"]), Self.member("other"),
-            ]
-            var build = Rule.Application.Compose.Build()
-            build.absorb(
-                [
-                    .init(
-                        member: "molecule",
-                        inTests: false,
-                        message:
-                            "molecule/Sources/M.swift:1:8: error: Unable to resolve module dependency: 'Atom'"
-                    ),
-                    .init(
-                        member: "atom",
-                        inTests: false,
-                        message: "atom/Sources/A.swift:1:21: error: cannot convert value"
-                    ),
-                    .init(
-                        member: "other",
-                        inTests: false,
-                        message: "other/Sources/O.swift:1:8: error: Unable to resolve module dependency: 'Gone'"
-                    ),
-                ],
-                among: members
-            )
-            #expect(
-                build.verdicts.map { "\($0.member) \($0.state.rawValue)" }.sorted() == [
-                    "atom red", "molecule notbuilt", "other red",
+            @Test
+            func
+                `a member that cannot find the module of a failed member is not built; one that fails alone is red`()
+            {
+                let members = [
+                    Self.member("atom"), Self.member("molecule", depending: ["atom"]), Self.member("other"),
                 ]
-            )
-            #expect(build.removed == ["atom", "molecule", "other"])
-        }
-
-        @Test func `a member whose tests fail stays, without its tests`() {
-            let members = [Self.member("atom"), Self.member("molecule", depending: ["atom"])]
-            var build = Rule.Application.Compose.Build()
-            build.absorb(
-                [.init(member: "atom", inTests: true, message: "atom/Tests/T.swift:1:1: error: x")],
-                among: members
-            )
-            #expect(build.removed.isEmpty)
-            #expect(build.untested == ["atom"])
-            #expect(build.kept(members).map(\.tested) == [false, true])
-        }
-
-        @Test func `xcodebuild's failed commands name one project each`() {
-            let output = """
-                ** TEST BUILD FAILED **
-
-                The following build commands failed:
-                \tSwiftCompile normal arm64 (in target 'B' from project 'dep')
-                \tSwiftEmitModule normal arm64 Emitting\\ module\\ for\\ B (in target 'B' from project 'dep')
-                \tLd /dd/Build/Products/Debug/Tool normal (in target 'Tool' from project 'tool kit')
-                (3 failures)
-                \tSwiftCompile normal arm64 (in target 'Late' from project 'late')
-                """
-            let found = Rule.Application.Compose.failedCommands(in: output)
-            #expect(found.map(\.project) == ["dep", "tool kit"])
-            #expect(found.first?.command == "SwiftCompile normal arm64 (in target 'B' from project 'dep')")
-        }
-
-        @Test func `a manifest is read with a scratch path of its own, not the build folder of the checkout`() {
-            let scratch = Rule.Application.Compose.scratch(
-                of: File.Directory("/checkouts/atom"),
-                under: File.Directory("/composition")
-            )
-            #expect(scratch == "/composition/scratch/atom")
-        }
-
-        @Test(.timeLimit(.minutes(1))) func `checkouts that exist are returned in the order stated, with the clones side by side`() async throws {
-            let root = "/tmp/rule-compose-checkouts-\(Swift.Int.random(in: 0..<1_000_000))"
-            var stated: [Swift.String] = []
-            for name in ["c", "a", "b"] {
-                try Rule.Application.Allocations.create("\(root)/\(name)")
-                stated.append("\(try Rule.Application.Rename.resolved("\(root)/\(name)"))")
-            }
-            let found = try await Rule.Application.Compose.checkouts(of: stated, under: File.Directory(File.Path(root)))
-            #expect(found.map { "\($0.path)" } == stated)
-            #expect(Rule.Application.Compose.clones > 1)
-        }
-
-        @Test(.timeLimit(.minutes(1))) func `a repository given as its folder and as its name is named as given twice`() async throws {
-            let root = "/tmp/rule-compose-twice-\(Swift.Int.random(in: 0..<1_000_000))"
-            try Rule.Application.Allocations.create("\(root)/checkouts/atom")
-            let error = await #expect(throws: Rule.Error.self) {
-                _ = try await Rule.Application.Compose.checkouts(
-                    of: ["\(root)/checkouts/atom", "atom"],
-                    under: File.Directory(File.Path(root))
+                var build = Rule.Application.Compose.Build()
+                build.absorb(
+                    [
+                        .init(
+                            member: "molecule",
+                            inTests: false,
+                            message:
+                                "molecule/Sources/M.swift:1:8: error: Unable to resolve module dependency: 'Atom'"
+                        ),
+                        .init(
+                            member: "atom",
+                            inTests: false,
+                            message: "atom/Sources/A.swift:1:21: error: cannot convert value"
+                        ),
+                        .init(
+                            member: "other",
+                            inTests: false,
+                            message: "other/Sources/O.swift:1:8: error: Unable to resolve module dependency: 'Gone'"
+                        ),
+                    ],
+                    among: members
                 )
-            }
-            guard case .configuration(let message) = error else {
-                Issue.record("\(error.map { "\($0)" } ?? "no error") is not a configuration error")
-                return
-            }
-            #expect(message.hasPrefix("atom is given twice: as \(root)/checkouts/atom and as atom"))
-        }
-
-        @Test(.timeLimit(.minutes(1))) func `a manifest is read while another build holds the build folder of the checkout`() async throws {
-            let root = "/tmp/rule-compose-scratch-\(Swift.Int.random(in: 0..<1_000_000))"
-            let checkout = "\(root)/gate"
-            try Rule.Application.Allocations.create("\(checkout)/Sources/Gate")
-            let manifest = """
-                // swift-tools-version: 6.4
-
-                import PackageDescription
-
-                let package = Package(
-                    name: "gate",
-                    products: [.library(name: "Gate", targets: ["Gate"])],
-                    targets: [.target(name: "Gate")]
+                #expect(
+                    build.verdicts.map { "\($0.member) \($0.state.rawValue)" }.sorted() == [
+                        "atom red", "molecule notbuilt", "other red",
+                    ]
                 )
+                #expect(build.removed == ["atom", "molecule", "other"])
+            }
 
-                """
-            try Rule.Application.Rename.write(manifest, to: Rule.Application.Compose.path("\(checkout)/Package.swift"))
-            try Rule.Application.Allocations.create("\(checkout)/.build")
-            let directory = File.Directory(try Rule.Application.Compose.path(checkout))
-            let scratch = Rule.Application.Compose.scratch(of: directory, under: File.Directory(try Rule.Application.Compose.path(root)))
-            let member = try Rule.Composition.Member(checkout: directory, scratch: scratch)
-            #expect("\(member.manifest.name)" == "gate")
-        }
+            @Test func `a member whose tests fail stays, without its tests`() {
+                let members = [Self.member("atom"), Self.member("molecule", depending: ["atom"])]
+                var build = Rule.Application.Compose.Build()
+                build.absorb(
+                    [.init(member: "atom", inTests: true, message: "atom/Tests/T.swift:1:1: error: x")],
+                    among: members
+                )
+                #expect(build.removed.isEmpty)
+                #expect(build.untested == ["atom"])
+                #expect(build.kept(members).map(\.tested) == [false, true])
+            }
 
-        @Test(.timeLimit(.minutes(1))) func `a manifest that did not change is read from the manifests folder of the composition`() throws {
-            let root = "/tmp/rule-compose-cache-\(Swift.Int.random(in: 0..<1_000_000))"
-            let checkout = "\(root)/gate"
-            try Rule.Application.Allocations.create("\(checkout)/Sources/Gate")
-            let manifest = """
-                // swift-tools-version: 6.4
+            @Test func `xcodebuild's failed commands name one project each`() {
+                let output = """
+                    ** TEST BUILD FAILED **
 
-                import PackageDescription
+                    The following build commands failed:
+                    \tSwiftCompile normal arm64 (in target 'B' from project 'dep')
+                    \tSwiftEmitModule normal arm64 Emitting\\ module\\ for\\ B (in target 'B' from project 'dep')
+                    \tLd /dd/Build/Products/Debug/Tool normal (in target 'Tool' from project 'tool kit')
+                    (3 failures)
+                    \tSwiftCompile normal arm64 (in target 'Late' from project 'late')
+                    """
+                let found = Rule.Application.Compose.failedCommands(in: output)
+                #expect(found.map(\.project) == ["dep", "tool kit"])
+                #expect(found.first?.command == "SwiftCompile normal arm64 (in target 'B' from project 'dep')")
+            }
 
-                let package = Package(name: "gate", targets: [.target(name: "Gate")])
+            @Test func `a manifest is read with a scratch path of its own, not the build folder of the checkout`() {
+                let scratch = Rule.Application.Compose.scratch(
+                    of: File.Directory("/checkouts/atom"),
+                    under: File.Directory("/composition")
+                )
+                #expect(scratch == "/composition/scratch/atom")
+            }
 
-                """
-            try Rule.Application.Rename.write(manifest, to: Rule.Application.Compose.path("\(checkout)/Package.swift"))
-            let directory = File.Directory(try Rule.Application.Compose.path(checkout))
-            let under = File.Directory(try Rule.Application.Compose.path(root))
-            let scratch = Rule.Application.Compose.scratch(of: directory, under: under)
-            let cache = Rule.Application.Compose.manifests(under: under)
-            let first = try Rule.Composition.Member(checkout: directory, scratch: scratch, cache: cache)
-            let stored = try File.Directory.Contents.list(at: cache)
-            let second = try Rule.Composition.Member(checkout: directory, scratch: scratch, cache: cache)
-            #expect(stored.count == 1)
-            #expect(first.manifest == second.manifest)
+            @Test(.timeLimit(.minutes(1))) func `checkouts that exist are returned in the order stated, with the clones side by side`() async throws {
+                let root = "/tmp/rule-compose-checkouts-\(Swift.Int.random(in: 0..<1_000_000))"
+                var stated: [Swift.String] = []
+                for name in ["c", "a", "b"] {
+                    try Rule.Application.Allocations.create("\(root)/\(name)")
+                    stated.append("\(try Rule.Application.Rename.resolved("\(root)/\(name)"))")
+                }
+                let found = try await Rule.Application.Compose.checkouts(of: stated, under: File.Directory(File.Path(root)))
+                #expect(found.map { "\($0.path)" } == stated)
+                #expect(Rule.Application.Compose.clones > 1)
+            }
+
+            @Test(.timeLimit(.minutes(1))) func `a repository given as its folder and as its name is named as given twice`() async throws {
+                let root = "/tmp/rule-compose-twice-\(Swift.Int.random(in: 0..<1_000_000))"
+                try Rule.Application.Allocations.create("\(root)/checkouts/atom")
+                let error = await #expect(throws: Rule.Error.self) {
+                    _ = try await Rule.Application.Compose.checkouts(
+                        of: ["\(root)/checkouts/atom", "atom"],
+                        under: File.Directory(File.Path(root))
+                    )
+                }
+                guard case .configuration(let message) = error else {
+                    Issue.record("\(error.map { "\($0)" } ?? "no error") is not a configuration error")
+                    return
+                }
+                #expect(message.hasPrefix("atom is given twice: as \(root)/checkouts/atom and as atom"))
+            }
+
+            @Test(.timeLimit(.minutes(1))) func `a manifest is read while another build holds the build folder of the checkout`() async throws {
+                let root = "/tmp/rule-compose-scratch-\(Swift.Int.random(in: 0..<1_000_000))"
+                let checkout = "\(root)/gate"
+                try Rule.Application.Allocations.create("\(checkout)/Sources/Gate")
+                let manifest = """
+                    // swift-tools-version: 6.4
+
+                    import PackageDescription
+
+                    let package = Package(
+                        name: "gate",
+                        products: [.library(name: "Gate", targets: ["Gate"])],
+                        targets: [.target(name: "Gate")]
+                    )
+
+                    """
+                try Rule.Application.Rename.write(manifest, to: Rule.Application.Compose.path("\(checkout)/Package.swift"))
+                try Rule.Application.Allocations.create("\(checkout)/.build")
+                let directory = File.Directory(try Rule.Application.Compose.path(checkout))
+                let scratch = Rule.Application.Compose.scratch(of: directory, under: File.Directory(try Rule.Application.Compose.path(root)))
+                let member = try Rule.Composition.Member(checkout: directory, scratch: scratch)
+                #expect("\(member.manifest.name)" == "gate")
+            }
+
+            @Test(.timeLimit(.minutes(1))) func `a manifest that did not change is read from the manifests folder of the composition`() throws {
+                let root = "/tmp/rule-compose-cache-\(Swift.Int.random(in: 0..<1_000_000))"
+                let checkout = "\(root)/gate"
+                try Rule.Application.Allocations.create("\(checkout)/Sources/Gate")
+                let manifest = """
+                    // swift-tools-version: 6.4
+
+                    import PackageDescription
+
+                    let package = Package(name: "gate", targets: [.target(name: "Gate")])
+
+                    """
+                try Rule.Application.Rename.write(manifest, to: Rule.Application.Compose.path("\(checkout)/Package.swift"))
+                let directory = File.Directory(try Rule.Application.Compose.path(checkout))
+                let under = File.Directory(try Rule.Application.Compose.path(root))
+                let scratch = Rule.Application.Compose.scratch(of: directory, under: under)
+                let cache = Rule.Application.Compose.manifests(under: under)
+                let first = try Rule.Composition.Member(checkout: directory, scratch: scratch, cache: cache)
+                let stored = try File.Directory.Contents.list(at: cache)
+                let second = try Rule.Composition.Member(checkout: directory, scratch: scratch, cache: cache)
+                #expect(stored.count == 1)
+                #expect(first.manifest == second.manifest)
+            }
         }
     }
-}
+#endif

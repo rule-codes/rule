@@ -1,101 +1,103 @@
-internal import Rule
+#if Command
+    internal import Rule
 
-extension Rule.Composition {
-    package enum Log {}
-}
+    extension Rule.Composition {
+        package enum Log {}
+    }
 
-extension Rule.Composition.Log {
-    package static func plain(_ text: Swift.String) -> Swift.String {
-        var plain: [Swift.UInt8] = []
-        let bytes = Swift.Array(text.utf8)
-        var index = 0
-        let escape: Swift.UInt8 = 0x1B
-        while index < bytes.count {
-            if bytes[index] == 0x0D, index + 1 < bytes.count, bytes[index + 1] == 0x0A {
-                index += 1
-                continue
-            }
-            guard bytes[index] == escape, index + 1 < bytes.count else {
-                plain.append(bytes[index])
-                index += 1
-                continue
-            }
-            switch bytes[index + 1] {
-            case Swift.UInt8(ascii: "["):
-                index += 2
-                while index < bytes.count, !(0x40...0x7E).contains(bytes[index]) { index += 1 }
-                index += 1
-
-            case Swift.UInt8(ascii: "]"):
-                index += 2
-                while index < bytes.count {
-                    if bytes[index] == 0x07 {
-                        index += 1
-                        break
-                    }
-                    if bytes[index] == escape, index + 1 < bytes.count, bytes[index + 1] == Swift.UInt8(ascii: "\\") {
-                        index += 2
-                        break
-                    }
+    extension Rule.Composition.Log {
+        package static func plain(_ text: Swift.String) -> Swift.String {
+            var plain: [Swift.UInt8] = []
+            let bytes = Swift.Array(text.utf8)
+            var index = 0
+            let escape: Swift.UInt8 = 0x1B
+            while index < bytes.count {
+                if bytes[index] == 0x0D, index + 1 < bytes.count, bytes[index + 1] == 0x0A {
                     index += 1
+                    continue
                 }
+                guard bytes[index] == escape, index + 1 < bytes.count else {
+                    plain.append(bytes[index])
+                    index += 1
+                    continue
+                }
+                switch bytes[index + 1] {
+                case Swift.UInt8(ascii: "["):
+                    index += 2
+                    while index < bytes.count, !(0x40...0x7E).contains(bytes[index]) { index += 1 }
+                    index += 1
 
-            default:
-                index += 2
+                case Swift.UInt8(ascii: "]"):
+                    index += 2
+                    while index < bytes.count {
+                        if bytes[index] == 0x07 {
+                            index += 1
+                            break
+                        }
+                        if bytes[index] == escape, index + 1 < bytes.count, bytes[index + 1] == Swift.UInt8(ascii: "\\") {
+                            index += 2
+                            break
+                        }
+                        index += 1
+                    }
+
+                default:
+                    index += 2
+                }
             }
+            return Swift.String(decoding: plain, as: Swift.UTF8.self)
         }
-        return Swift.String(decoding: plain, as: Swift.UTF8.self)
-    }
 
-    package static func tests(in text: Swift.String) -> Swift.Int? {
-        var testing: Swift.Int?
-        var xctest: Swift.Int?
-        var whole: Swift.Int?
-        var ended = false
-        for line in plain(text).split(separator: "\n") {
-            if let count = number(after: "Test run with ", in: line) { testing = count }
-            if let count = number(after: "Executed ", in: line) {
-                xctest = count
-                if ended { whole = (whole ?? 0) + count }
+        package static func tests(in text: Swift.String) -> Swift.Int? {
+            var testing: Swift.Int?
+            var xctest: Swift.Int?
+            var whole: Swift.Int?
+            var ended = false
+            for line in plain(text).split(separator: "\n") {
+                if let count = number(after: "Test run with ", in: line) { testing = count }
+                if let count = number(after: "Executed ", in: line) {
+                    xctest = count
+                    if ended { whole = (whole ?? 0) + count }
+                }
+                ended =
+                    (line.hasPrefix("Test Suite 'All tests' ") || line.hasPrefix("Test Suite 'Selected tests' "))
+                    && (line.contains("' passed at ") || line.contains("' failed at "))
             }
-            ended =
-                (line.hasPrefix("Test Suite 'All tests' ") || line.hasPrefix("Test Suite 'Selected tests' "))
-                && (line.contains("' passed at ") || line.contains("' failed at "))
+            guard testing != nil || xctest != nil else { return nil }
+            return (testing ?? 0) + (whole ?? xctest ?? 0)
         }
-        guard testing != nil || xctest != nil else { return nil }
-        return (testing ?? 0) + (whole ?? xctest ?? 0)
-    }
 
-    package static func failed(in text: Swift.String) -> Swift.Bool {
-        for line in plain(text).split(separator: "\n") {
-            if line.contains("Test run with "), line.contains(" failed after ") { return true }
-            if line.contains("Executed "), let range = line.firstRange(of: ", with ") {
-                let digits = line[range.upperBound...].prefix { $0.isASCII && $0.isNumber }
-                if let failures = Swift.Int(digits), failures > 0 { return true }
+        package static func failed(in text: Swift.String) -> Swift.Bool {
+            for line in plain(text).split(separator: "\n") {
+                if line.contains("Test run with "), line.contains(" failed after ") { return true }
+                if line.contains("Executed "), let range = line.firstRange(of: ", with ") {
+                    let digits = line[range.upperBound...].prefix { $0.isASCII && $0.isNumber }
+                    if let failures = Swift.Int(digits), failures > 0 { return true }
+                }
             }
+            return false
         }
-        return false
-    }
 
-    package static func failure(in text: Swift.String) -> Swift.String? {
-        let signs = ["✘", ": error: ", "Fatal error", "Assertion failed", "Precondition failed", "exited with signal", "crashed"]
-        for line in plain(text).split(separator: "\n") where signs.contains(where: { line.contains($0) }) {
-            return Swift.String(shortened(Swift.String(line)).prefix(600))
+        package static func failure(in text: Swift.String) -> Swift.String? {
+            let signs = ["✘", ": error: ", "Fatal error", "Assertion failed", "Precondition failed", "exited with signal", "crashed"]
+            for line in plain(text).split(separator: "\n") where signs.contains(where: { line.contains($0) }) {
+                return Swift.String(shortened(Swift.String(line)).prefix(600))
+            }
+            return nil
         }
-        return nil
-    }
 
-    package static func shortened(_ line: Swift.String) -> Swift.String {
-        let marker = "/\(Rule.Composition.packages)/"
-        guard let range = line.firstRange(of: marker) else { return line }
-        let start = line[..<range.lowerBound].lastIndex(of: " ").map { line.index(after: $0) } ?? line.startIndex
-        return Swift.String(line[..<start]) + Swift.String(line[range.upperBound...])
-    }
+        package static func shortened(_ line: Swift.String) -> Swift.String {
+            let marker = "/\(Rule.Composition.packages)/"
+            guard let range = line.firstRange(of: marker) else { return line }
+            let start = line[..<range.lowerBound].lastIndex(of: " ").map { line.index(after: $0) } ?? line.startIndex
+            return Swift.String(line[..<start]) + Swift.String(line[range.upperBound...])
+        }
 
-    private static func number(after prefix: Swift.String, in line: Swift.Substring) -> Swift.Int? {
-        guard let range = line.firstRange(of: prefix) else { return nil }
-        let digits = line[range.upperBound...].prefix { $0.isASCII && $0.isNumber }
-        guard !digits.isEmpty, line[range.upperBound...].dropFirst(digits.count).hasPrefix(" test") else { return nil }
-        return Swift.Int(digits)
+        private static func number(after prefix: Swift.String, in line: Swift.Substring) -> Swift.Int? {
+            guard let range = line.firstRange(of: prefix) else { return nil }
+            let digits = line[range.upperBound...].prefix { $0.isASCII && $0.isNumber }
+            guard !digits.isEmpty, line[range.upperBound...].dropFirst(digits.count).hasPrefix(" test") else { return nil }
+            return Swift.Int(digits)
+        }
     }
-}
+#endif

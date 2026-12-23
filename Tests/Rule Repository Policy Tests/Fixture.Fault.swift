@@ -1,9 +1,11 @@
-extension Fixture {
-    struct Fault: Swift.Error {
-        let underlying: any Swift.Error
+#if Command
+    extension Fixture {
+        struct Fault: Swift.Error {
+            let underlying: any Swift.Error
 
-        init(_ underlying: some Swift.Error) {
-            self.underlying = underlying
+            init(_ underlying: some Swift.Error) {
+                self.underlying = underlying
+            }
         }
     }
-}
+#endif

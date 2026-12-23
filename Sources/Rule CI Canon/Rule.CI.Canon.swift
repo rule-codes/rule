@@ -1,5 +1,7 @@
-package import Rule
+#if Command
+    package import Rule
 
-extension Rule.CI {
-    package enum Canon {}
-}
+    extension Rule.CI {
+        package enum Canon {}
+    }
+#endif

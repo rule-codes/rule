@@ -1,1 +1,3 @@
-internal enum Idiom {}
+#if Command
+    internal enum Idiom {}
+#endif

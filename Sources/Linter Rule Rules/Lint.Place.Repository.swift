@@ -1,13 +1,15 @@
-public import Lint
-public import Rule
+#if Command
+    public import Lint
+    public import Rule
 
-extension Lint.Place.Repository {
-    public init(_ repository: Rule.Repository.Coordinate, standing: Rule.Repository.Standing) {
-        self.init(
-            repository.name,
-            kind: standing.kind,
-            namespaces: standing.namespaces,
-            neighbours: standing.neighbours
-        )
+    extension Lint.Place.Repository {
+        public init(_ repository: Rule.Repository.Coordinate, standing: Rule.Repository.Standing) {
+            self.init(
+                repository.name,
+                kind: standing.kind,
+                namespaces: standing.namespaces,
+                neighbours: standing.neighbours
+            )
+        }
     }
-}
+#endif

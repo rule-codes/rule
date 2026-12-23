@@ -1,33 +1,35 @@
-public import Lint
-internal import Lint_Rule_Scope
-internal import Rule_Definitions
-internal import SwiftSyntax
+#if Command
+    public import Lint
+    internal import Lint_Rule_Scope
+    internal import Rule_Definitions
+    internal import SwiftSyntax
 
-extension Lint.Rule {
-    public static let `exported import` = Lint.Rule(.`exported import`) { source in
-        let path = source.file.name.id
-        guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
-            return []
-        }
-        let exportsFile = architectureExportedImportIsTargetExportsFile(path)
-        return Lint.Syntax.collect(ImportDeclSyntax.self, in: source.tree).flatMap { node -> [Lint.Rule.Site] in
-            if exportsFile, node.importKindSpecifier == nil,
-                node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.public) })
-            {
+    extension Lint.Rule {
+        public static let `exported import` = Lint.Rule(.`exported import`) { source in
+            let path = source.file.name.id
+            guard path.hasPrefix("Sources/") || path.contains("/Sources/") else {
                 return []
             }
-            return node.attributes.compactMap { element -> Lint.Rule.Site? in
-                guard let attribute = element.as(AttributeSyntax.self),
-                    attribute.attributeName.trimmedDescription == "_exported"
-                else { return nil }
-                return Lint.Rule.Site(attribute)
+            let exportsFile = architectureExportedImportIsTargetExportsFile(path)
+            return Lint.Syntax.collect(ImportDeclSyntax.self, in: source.tree).flatMap { node -> [Lint.Rule.Site] in
+                if exportsFile, node.importKindSpecifier == nil,
+                    node.modifiers.contains(where: { $0.name.tokenKind == .keyword(.public) })
+                {
+                    return []
+                }
+                return node.attributes.compactMap { element -> Lint.Rule.Site? in
+                    guard let attribute = element.as(AttributeSyntax.self),
+                        attribute.attributeName.trimmedDescription == "_exported"
+                    else { return nil }
+                    return Lint.Rule.Site(attribute)
+                }
             }
         }
     }
-}
 
-internal func architectureExportedImportIsTargetExportsFile(_ path: Swift::String) -> Swift::Bool {
-    let components = path.split(separator: "/", omittingEmptySubsequences: true)
-    return components.last == "exports.swift"
-        && components.dropLast(2).last == "Sources"
-}
+    internal func architectureExportedImportIsTargetExportsFile(_ path: Swift::String) -> Swift::Bool {
+        let components = path.split(separator: "/", omittingEmptySubsequences: true)
+        return components.last == "exports.swift"
+            && components.dropLast(2).last == "Sources"
+    }
+#endif

@@ -1,5 +1,7 @@
-package import Rule
+#if Command
+    package import Rule
 
-extension Rule {
-    package enum Coverage {}
-}
+    extension Rule {
+        package enum Coverage {}
+    }
+#endif

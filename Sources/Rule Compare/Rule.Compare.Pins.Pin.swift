@@ -1,11 +1,13 @@
-package import Git
-import Product_Macro
-import Rule
+#if Command
+    package import Git
+    import Product_Macro
+    import Rule
 
-extension Rule.Compare.Pins {
-    @Memberwise
-    package struct Pin: Sendable, Equatable {
-        package let checkout: Swift.String
-        package let revision: Git.Object.ID
+    extension Rule.Compare.Pins {
+        @Memberwise
+        package struct Pin: Sendable, Equatable {
+            package let checkout: Swift.String
+            package let revision: Git.Object.ID
+        }
     }
-}
+#endif

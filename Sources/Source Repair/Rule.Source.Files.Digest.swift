@@ -1,12 +1,14 @@
-extension Rule.Source.Files {
-    package struct Digest: Hashable, Sendable {
-        package let hex: Swift.String
+#if Command
+    extension Rule.Source.Files {
+        package struct Digest: Hashable, Sendable {
+            package let hex: Swift.String
 
-        package init(_ hex: Swift.String) { self.hex = hex }
+            package init(_ hex: Swift.String) { self.hex = hex }
+        }
     }
-}
 
-extension Rule.Source.Files.Digest: JSON.Coded {
+    extension Rule.Source.Files.Digest: JSON.Coded {
 
-    package static var coder: Coder { Coder() }
-}
+        package static var coder: Coder { Coder() }
+    }
+#endif

@@ -1,281 +1,283 @@
-package import Command
-import Environment
-import File_System
-import Git
-import Git_Client
-import JSON
-package import Rule
-import Rule_Composition
-import Rule_Fork
-import Rule_Linter_Rule_Manifest
-import Rule_Source
-import Rule_Source_Workspace
+#if Command
+    package import Command
+    import Environment
+    import File_System
+    import Git
+    import Git_Client
+    import JSON
+    package import Rule
+    import Rule_Composition
+    import Rule_Fork
+    import Rule_Linter_Rule_Manifest
+    import Rule_Source
+    import Rule_Source_Workspace
 
-extension Rule.Application {
-    package enum Fork: Sendable, Command::Command.`Protocol` {
-        case closure(Closure)
-        case eval(Eval)
-        case oracle(Oracle)
-        case own(Own)
-        case surface(Surface)
-        case grew(Grew)
-        case upstreams(Upstreams)
-        case issues(Issues)
-    }
-}
-
-extension Rule.Application.Fork {
-    package static var configuration: Command::Command.Configuration {
-        .init(name: "fork", abstract: "Check a fork against the library from outside whose API it gives.")
+    extension Rule.Application {
+        package enum Fork: Sendable, Command::Command.`Protocol` {
+            case closure(Closure)
+            case eval(Eval)
+            case oracle(Oracle)
+            case own(Own)
+            case surface(Surface)
+            case grew(Grew)
+            case upstreams(Upstreams)
+            case issues(Issues)
+        }
     }
 
-    package static var schema: Command::Command.Schema.Definition<Self> {
-        .init {
-            Command::Command.Subcommand.Group {
-                Command::Command.Subcommand.Case(
-                    "closure",
-                    help: .init(abstract: "Print the upstream packages that must be forked before an upstream, bottom-up."),
-                    initial: { .init() },
-                    map: Self.closure
-                )
-                Command::Command.Subcommand.Case(
-                    "eval",
-                    help: .init(abstract: "Build, test and time a fork at one revision, and print one JSON report."),
-                    initial: { .init() },
-                    map: Self.eval
-                )
-                Command::Command.Subcommand.Case(
-                    "oracle",
-                    help: .init(abstract: "Build and run the upstream's tests against the fork, and write each gap."),
-                    initial: { .init() },
-                    map: Self.oracle
-                )
-                Command::Command.Subcommand.Case(
-                    "own",
-                    help: .init(abstract: "Count the fork's own code beside its upstream's."),
-                    initial: { .init() },
-                    map: Self.own
-                )
-                Command::Command.Subcommand.Case(
-                    "surface",
-                    help: .init(abstract: "Compare the fork's public API with its upstream's, and write each difference."),
-                    initial: { .init() },
-                    map: Self.surface
-                )
-                Command::Command.Subcommand.Case(
-                    "grew",
-                    help: .init(abstract: "Name the forks whose upstream has a tag newer than the version the fork matches."),
-                    initial: { .init() },
-                    map: Self.grew
-                )
-                Command::Command.Subcommand.Case(
-                    "upstreams",
-                    help: .init(abstract: "Compare each fork that grew with its upstream's newest tag."),
-                    initial: { .init() },
-                    map: Self.upstreams
-                )
-                Command::Command.Subcommand.Case(
-                    "issues",
-                    help: .init(abstract: "Open an issue on each fork whose upstream's newer tag declares what the fork lacks."),
-                    initial: { .init() },
-                    map: Self.issues
-                )
+    extension Rule.Application.Fork {
+        package static var configuration: Command::Command.Configuration {
+            .init(name: "fork", abstract: "Check a fork against the library from outside whose API it gives.")
+        }
+
+        package static var schema: Command::Command.Schema.Definition<Self> {
+            .init {
+                Command::Command.Subcommand.Group {
+                    Command::Command.Subcommand.Case(
+                        "closure",
+                        help: .init(abstract: "Print the upstream packages that must be forked before an upstream, bottom-up."),
+                        initial: { .init() },
+                        map: Self.closure
+                    )
+                    Command::Command.Subcommand.Case(
+                        "eval",
+                        help: .init(abstract: "Build, test and time a fork at one revision, and print one JSON report."),
+                        initial: { .init() },
+                        map: Self.eval
+                    )
+                    Command::Command.Subcommand.Case(
+                        "oracle",
+                        help: .init(abstract: "Build and run the upstream's tests against the fork, and write each gap."),
+                        initial: { .init() },
+                        map: Self.oracle
+                    )
+                    Command::Command.Subcommand.Case(
+                        "own",
+                        help: .init(abstract: "Count the fork's own code beside its upstream's."),
+                        initial: { .init() },
+                        map: Self.own
+                    )
+                    Command::Command.Subcommand.Case(
+                        "surface",
+                        help: .init(abstract: "Compare the fork's public API with its upstream's, and write each difference."),
+                        initial: { .init() },
+                        map: Self.surface
+                    )
+                    Command::Command.Subcommand.Case(
+                        "grew",
+                        help: .init(abstract: "Name the forks whose upstream has a tag newer than the version the fork matches."),
+                        initial: { .init() },
+                        map: Self.grew
+                    )
+                    Command::Command.Subcommand.Case(
+                        "upstreams",
+                        help: .init(abstract: "Compare each fork that grew with its upstream's newest tag."),
+                        initial: { .init() },
+                        map: Self.upstreams
+                    )
+                    Command::Command.Subcommand.Case(
+                        "issues",
+                        help: .init(abstract: "Open an issue on each fork whose upstream's newer tag declares what the fork lacks."),
+                        initial: { .init() },
+                        map: Self.issues
+                    )
+                }
+            }
+        }
+
+        package mutating func run() async throws(Rule::Rule.Error) {
+            switch self {
+            case .closure(var command):
+                try await command.run()
+                self = .closure(command)
+
+            case .eval(var command):
+                try await command.run()
+                self = .eval(command)
+
+            case .oracle(var command):
+                try await command.run()
+                self = .oracle(command)
+
+            case .own(var command):
+                try await command.run()
+                self = .own(command)
+
+            case .surface(var command):
+                try await command.run()
+                self = .surface(command)
+
+            case .grew(var command):
+                try await command.run()
+                self = .grew(command)
+
+            case .upstreams(var command):
+                try await command.run()
+                self = .upstreams(command)
+
+            case .issues(var command):
+                try await command.run()
+                self = .issues(command)
             }
         }
     }
 
-    package mutating func run() async throws(Rule::Rule.Error) {
-        switch self {
-        case .closure(var command):
-            try await command.run()
-            self = .closure(command)
+    extension Rule.Application.Fork {
+        static func subject(
+            of directory: Swift.String,
+            inventory: Swift.String
+        ) async throws(Rule::Rule.Error) -> (subject: Rule::Rule.Fork.Oracle.Subject, checkout: Swift.String) {
+            let checkout = try Rule.Application.Rename.resolved(directory)
+            let git = Git.Client()
+            let remote: Swift.String
+            let revision: Swift.String
+            do throws(Git.Client.Error) {
+                remote = try git.remote("origin", at: checkout)
+                revision = try git.head(at: checkout).description
+            } catch {
+                throw .repository("cannot read the Git checkout at \(checkout): \(error)")
+            }
+            guard let repository = Rule::Rule.Source.Workspace.repository(remote: remote) else {
+                throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
+            }
+            let row = try await Rule.Inventory.obtain(inventory)["\(repository)"]
+            guard let row, row.kind == "fork", let upstream = row.upstream, let matches = row.matches else {
+                throw .configuration("rule.codes' inventory states no fork \(repository) with an upstream and the version it matches")
+            }
+            let subject = Rule::Rule.Fork.Oracle.Subject(
+                repository: "\(repository)",
+                revision: revision,
+                upstream: upstream,
+                matches: matches
+            )
+            return (subject, "\(checkout)")
+        }
 
-        case .eval(var command):
-            try await command.run()
-            self = .eval(command)
+        static func work(_ stated: Swift.String, tool: Swift.String, for repository: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
+            var base = stated
+            if base.isEmpty {
+                base = Environment.read("TMPDIR") ?? "/tmp"
+                while base.count > 1, base.hasSuffix("/") { base.removeLast() }
+                base += "/rule-fork-\(tool)"
+            }
+            let text = "\(base)/\(repository.replacing("/", with: "-"))"
+            try Rule.Application.Compose.make(text)
+            return "\(try Rule.Application.Rename.resolved(text))"
+        }
 
-        case .oracle(var command):
-            try await command.run()
-            self = .oracle(command)
-
-        case .own(var command):
-            try await command.run()
-            self = .own(command)
-
-        case .surface(var command):
-            try await command.run()
-            self = .surface(command)
-
-        case .grew(var command):
-            try await command.run()
-            self = .grew(command)
-
-        case .upstreams(var command):
-            try await command.run()
-            self = .upstreams(command)
-
-        case .issues(var command):
-            try await command.run()
-            self = .issues(command)
+        static func clone(_ upstream: Swift.String, at version: Swift.String, to directory: Swift.String) throws(Rule::Rule.Error) {
+            let path = try Rule.Application.Compose.path(directory)
+            var last = ""
+            for tag in [version, "v\(version)"] {
+                Rule.Application.Sweep.remove(directory)
+                guard let branch = Git.Branch(rawValue: tag) else {
+                    last = "\(tag) is not a name Git takes for a tag"
+                    continue
+                }
+                do throws(Git.Client.Error) {
+                    try Git.Client().clone(upstream, branch: branch, depth: .one, to: path)
+                    return
+                } catch {
+                    last = "\(error)"
+                }
+            }
+            throw .repository("cannot clone \(upstream) at the tag \(version) or v\(version): \(last)")
         }
     }
-}
 
-extension Rule.Application.Fork {
-    static func subject(
-        of directory: Swift.String,
-        inventory: Swift.String
-    ) async throws(Rule::Rule.Error) -> (subject: Rule::Rule.Fork.Oracle.Subject, checkout: Swift.String) {
-        let checkout = try Rule.Application.Rename.resolved(directory)
-        let git = Git.Client()
-        let remote: Swift.String
-        let revision: Swift.String
-        do throws(Git.Client.Error) {
-            remote = try git.remote("origin", at: checkout)
-            revision = try git.head(at: checkout).description
-        } catch {
-            throw .repository("cannot read the Git checkout at \(checkout): \(error)")
+    extension Rule.Application.Fork {
+        static func accepted(of checkout: Swift.String) -> Rule::Rule.Fork.Accepted {
+            guard let readme = Rule.CI.Command.text(atPath: "\(checkout)/README.md") else { return .init() }
+            return Rule::Rule.Fork.Accepted(readme: readme)
         }
-        guard let repository = Rule::Rule.Source.Workspace.repository(remote: remote) else {
-            throw .repository("cannot tell the repository from origin's URL \(remote); expected …/owner/name")
+
+        static func lines(
+            _ accepted: Rule::Rule.Fork.Accepted,
+            stale: [Rule::Rule.Fork.Difference],
+            of subject: Rule::Rule.Fork.Oracle.Subject
+        ) -> Swift.String {
+            for difference in stale + accepted.unchecked { print(difference.message) }
+            return (stale + accepted.unchecked).map { $0.json(of: subject).serialize() + "\n" }.joined()
         }
-        let row = try await Rule.Inventory.obtain(inventory)["\(repository)"]
-        guard let row, row.kind == "fork", let upstream = row.upstream, let matches = row.matches else {
-            throw .configuration("rule.codes' inventory states no fork \(repository) with an upstream and the version it matches")
-        }
-        let subject = Rule::Rule.Fork.Oracle.Subject(
-            repository: "\(repository)",
-            revision: revision,
-            upstream: upstream,
-            matches: matches
-        )
-        return (subject, "\(checkout)")
     }
 
-    static func work(_ stated: Swift.String, tool: Swift.String, for repository: Swift.String) throws(Rule::Rule.Error) -> Swift.String {
-        var base = stated
-        if base.isEmpty {
-            base = Environment.read("TMPDIR") ?? "/tmp"
-            while base.count > 1, base.hasSuffix("/") { base.removeLast() }
-            base += "/rule-fork-\(tool)"
+    extension Rule.Application.Fork {
+        static func standing(
+            _ standing: Rule::Rule.Repository.Standing,
+            of row: Rule::Rule.Inventory.Row?
+        ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
+            guard standing.fork, let row else { return (standing, nil) }
+            let traits = defaults(standing, of: row)
+            guard let upstream = row.upstream else { return traits }
+            let surface = surface(traits.standing, of: row, from: upstream)
+            let lines = [traits.line, surface.line].compactMap { $0 }
+            return (surface.standing, lines.isEmpty ? nil : lines.joined(separator: "\n"))
         }
-        let text = "\(base)/\(repository.replacing("/", with: "-"))"
-        try Rule.Application.Compose.make(text)
-        return "\(try Rule.Application.Rename.resolved(text))"
-    }
 
-    static func clone(_ upstream: Swift.String, at version: Swift.String, to directory: Swift.String) throws(Rule::Rule.Error) {
-        let path = try Rule.Application.Compose.path(directory)
-        var last = ""
-        for tag in [version, "v\(version)"] {
+        private static func defaults(
+            _ standing: Rule::Rule.Repository.Standing,
+            of row: Rule::Rule.Inventory.Row
+        ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
+            guard let upstream = row.upstream, let matches = row.matches else {
+                return (
+                    standing,
+                    "rule codes lint: cannot read an upstream's default traits: rule.codes' inventory states no upstream and matched "
+                        + "version for \(row.repository)"
+                )
+            }
+            let directory: Swift.String
+            do throws(Rule::Rule.Error) {
+                directory = try work("", tool: "upstream", for: row.repository.description)
+                try clone(upstream, at: matches, to: directory)
+            } catch {
+                return (standing, "rule codes lint: cannot read the default traits of \(upstream) \(matches): \(error)")
+            }
+            defer { Rule.Application.Sweep.remove(directory) }
+            guard let manifest = Rule.CI.Command.text(atPath: "\(directory)/Package.swift") else {
+                return (standing, "rule codes lint: \(upstream) \(matches) has no readable Package.swift")
+            }
+            guard let defaults = Manifest.defaults(in: manifest) else {
+                return (standing, "rule codes lint: \(upstream) \(matches) states no one list of default traits")
+            }
+            return (standing.with(defaults: defaults), nil)
+        }
+
+        private static func surface(
+            _ standing: Rule::Rule.Repository.Standing,
+            of row: Rule::Rule.Inventory.Row,
+            from upstream: Swift.String
+        ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
+            guard let baseline = row.baseline else {
+                let line = "rule codes lint: rule.codes' inventory states no baseline of \(upstream), so findings on its API count"
+                return (standing, line)
+            }
+            do throws(Rule::Rule.Error) {
+                let directory = try work("", tool: "baseline", for: row.repository.description)
+                try fetch(upstream, commit: baseline, to: directory)
+                defer { Rule.Application.Sweep.remove(directory) }
+                let files = try Rule.Application.Fork.Own.sources(of: directory)
+                return (standing.with(upstream: Rule::Rule.Source.Surface.upstream(of: files)), nil)
+            } catch {
+                let line = "rule codes lint: cannot read \(upstream) at \(baseline), so findings on its API count: \(error)"
+                return (standing, line)
+            }
+        }
+
+        static func fetch(_ upstream: Swift.String, commit: Swift.String, to directory: Swift.String) throws(Rule::Rule.Error) {
             Rule.Application.Sweep.remove(directory)
-            guard let branch = Git.Branch(rawValue: tag) else {
-                last = "\(tag) is not a name Git takes for a tag"
-                continue
+            try Rule.Application.Compose.make(directory)
+            let path = try Rule.Application.Compose.path(directory)
+            guard let object = Git.Object.ID(rawValue: commit), let ref = Git.Ref.Name(rawValue: "refs/heads/baseline") else {
+                throw .configuration("\(commit) is not a commit Git names")
             }
             do throws(Git.Client.Error) {
-                try Git.Client().clone(upstream, branch: branch, depth: .one, to: path)
-                return
+                let git = Git.Client()
+                try git.initialize(at: path, worktree: .created)
+                try git.fetch(upstream, object: object, into: ref, depth: .one, at: path)
+                try git.checkout(detached: object, at: path)
             } catch {
-                last = "\(error)"
+                throw .repository("cannot fetch \(commit) of \(upstream): \(error)")
             }
         }
-        throw .repository("cannot clone \(upstream) at the tag \(version) or v\(version): \(last)")
     }
-}
-
-extension Rule.Application.Fork {
-    static func accepted(of checkout: Swift.String) -> Rule::Rule.Fork.Accepted {
-        guard let readme = Rule.CI.Command.text(atPath: "\(checkout)/README.md") else { return .init() }
-        return Rule::Rule.Fork.Accepted(readme: readme)
-    }
-
-    static func lines(
-        _ accepted: Rule::Rule.Fork.Accepted,
-        stale: [Rule::Rule.Fork.Difference],
-        of subject: Rule::Rule.Fork.Oracle.Subject
-    ) -> Swift.String {
-        for difference in stale + accepted.unchecked { print(difference.message) }
-        return (stale + accepted.unchecked).map { $0.json(of: subject).serialize() + "\n" }.joined()
-    }
-}
-
-extension Rule.Application.Fork {
-    static func standing(
-        _ standing: Rule::Rule.Repository.Standing,
-        of row: Rule::Rule.Inventory.Row?
-    ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
-        guard standing.fork, let row else { return (standing, nil) }
-        let traits = defaults(standing, of: row)
-        guard let upstream = row.upstream else { return traits }
-        let surface = surface(traits.standing, of: row, from: upstream)
-        let lines = [traits.line, surface.line].compactMap { $0 }
-        return (surface.standing, lines.isEmpty ? nil : lines.joined(separator: "\n"))
-    }
-
-    private static func defaults(
-        _ standing: Rule::Rule.Repository.Standing,
-        of row: Rule::Rule.Inventory.Row
-    ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
-        guard let upstream = row.upstream, let matches = row.matches else {
-            return (
-                standing,
-                "rule codes lint: cannot read an upstream's default traits: rule.codes' inventory states no upstream and matched "
-                    + "version for \(row.repository)"
-            )
-        }
-        let directory: Swift.String
-        do throws(Rule::Rule.Error) {
-            directory = try work("", tool: "upstream", for: row.repository.description)
-            try clone(upstream, at: matches, to: directory)
-        } catch {
-            return (standing, "rule codes lint: cannot read the default traits of \(upstream) \(matches): \(error)")
-        }
-        defer { Rule.Application.Sweep.remove(directory) }
-        guard let manifest = Rule.CI.Command.text(atPath: "\(directory)/Package.swift") else {
-            return (standing, "rule codes lint: \(upstream) \(matches) has no readable Package.swift")
-        }
-        guard let defaults = Manifest.defaults(in: manifest) else {
-            return (standing, "rule codes lint: \(upstream) \(matches) states no one list of default traits")
-        }
-        return (standing.with(defaults: defaults), nil)
-    }
-
-    private static func surface(
-        _ standing: Rule::Rule.Repository.Standing,
-        of row: Rule::Rule.Inventory.Row,
-        from upstream: Swift.String
-    ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
-        guard let baseline = row.baseline else {
-            let line = "rule codes lint: rule.codes' inventory states no baseline of \(upstream), so findings on its API count"
-            return (standing, line)
-        }
-        do throws(Rule::Rule.Error) {
-            let directory = try work("", tool: "baseline", for: row.repository.description)
-            try fetch(upstream, commit: baseline, to: directory)
-            defer { Rule.Application.Sweep.remove(directory) }
-            let files = try Rule.Application.Fork.Own.sources(of: directory)
-            return (standing.with(upstream: Rule::Rule.Source.Surface.upstream(of: files)), nil)
-        } catch {
-            let line = "rule codes lint: cannot read \(upstream) at \(baseline), so findings on its API count: \(error)"
-            return (standing, line)
-        }
-    }
-
-    static func fetch(_ upstream: Swift.String, commit: Swift.String, to directory: Swift.String) throws(Rule::Rule.Error) {
-        Rule.Application.Sweep.remove(directory)
-        try Rule.Application.Compose.make(directory)
-        let path = try Rule.Application.Compose.path(directory)
-        guard let object = Git.Object.ID(rawValue: commit), let ref = Git.Ref.Name(rawValue: "refs/heads/baseline") else {
-            throw .configuration("\(commit) is not a commit Git names")
-        }
-        do throws(Git.Client.Error) {
-            let git = Git.Client()
-            try git.initialize(at: path, worktree: .created)
-            try git.fetch(upstream, object: object, into: ref, depth: .one, at: path)
-            try git.checkout(detached: object, at: path)
-        } catch {
-            throw .repository("cannot fetch \(commit) of \(upstream): \(error)")
-        }
-    }
-}
+#endif

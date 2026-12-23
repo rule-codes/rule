@@ -1,3 +1,5 @@
-extension Rule.Source {
-    package enum Repair {}
-}
+#if Command
+    extension Rule.Source {
+        package enum Repair {}
+    }
+#endif

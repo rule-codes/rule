@@ -1,5 +1,7 @@
-public import Rule
+#if Command
+    public import Rule
 
-extension Rule {
-    public enum Compare {}
-}
+    extension Rule {
+        public enum Compare {}
+    }
+#endif

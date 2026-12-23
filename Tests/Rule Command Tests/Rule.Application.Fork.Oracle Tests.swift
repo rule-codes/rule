@@ -1,67 +1,69 @@
-import File_System
-import Git
-import Git_Client
-import Process
-import Rule
-import Testing
+#if Command
+    import File_System
+    import Git
+    import Git_Client
+    import Process
+    import Rule
+    import Testing
 
-@testable import Rule_Command
+    @testable import Rule_Command
 
-extension Rule.Application.Fork.Oracle {
-    @Suite struct Test {
-        @Test
-        func `a clone laid again has the upstream's references, not those a failed test wrote`() throws {
-            let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
-            let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-tests-"))
-            defer { try? root.delete.recursive() }
-            let upstream = "\(root.path)/upstream"
-            let clone = "\(root.path)/clone"
-            let tests = "\(clone)/Tests/A Tests"
-            try Rule.Application.Compose.make("\(upstream)/Tests/A Tests")
-            for (file, text) in [
-                ("Package.swift", Self.manifest),
-                ("Tests/A Tests/A.swift", "import Testing\n"),
-                ("Tests/A Tests/B.swift", "import Testing\n"),
-                ("Tests/A Tests/reference.txt", "upstream\n"),
-            ] {
-                try Rule.Application.Compose.write(text, at: "\(upstream)/\(file)")
+    extension Rule.Application.Fork.Oracle {
+        @Suite struct Test {
+            @Test
+            func `a clone laid again has the upstream's references, not those a failed test wrote`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-tests-"))
+                defer { try? root.delete.recursive() }
+                let upstream = "\(root.path)/upstream"
+                let clone = "\(root.path)/clone"
+                let tests = "\(clone)/Tests/A Tests"
+                try Rule.Application.Compose.make("\(upstream)/Tests/A Tests")
+                for (file, text) in [
+                    ("Package.swift", Self.manifest),
+                    ("Tests/A Tests/A.swift", "import Testing\n"),
+                    ("Tests/A Tests/B.swift", "import Testing\n"),
+                    ("Tests/A Tests/reference.txt", "upstream\n"),
+                ] {
+                    try Rule.Application.Compose.write(text, at: "\(upstream)/\(file)")
+                }
+                for arguments in [
+                    ["init", "-q", "-b", "main"],
+                    ["add", "."],
+                    ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "one"],
+                    ["-c", "tag.gpgsign=false", "tag", "1.0.0"],
+                ] {
+                    try Self.git(arguments, at: upstream)
+                }
+
+                #expect(try Rule.Application.Fork.Oracle.lay(upstream, at: "1.0.0", to: clone) == ["A Tests"])
+                try Rule.Application.Compose.write("fork\n", at: "\(tests)/reference.txt")
+                try Rule.Application.Compose.write("fork\n", at: "\(tests)/recorded.txt")
+
+                _ = try Rule.Application.Fork.Oracle.lay(upstream, at: "1.0.0", to: clone, without: ["Tests/A Tests/B.swift"])
+                #expect(Rule.CI.Command.text(atPath: "\(tests)/reference.txt") == "upstream\n")
+                #expect(Rule.CI.Command.text(atPath: "\(tests)/recorded.txt") == nil)
+                #expect(Rule.CI.Command.text(atPath: "\(tests)/A.swift") != nil)
+                #expect(Rule.CI.Command.text(atPath: "\(tests)/B.swift") == nil)
+                #expect(Rule.CI.Command.text(atPath: "\(tests)/RuleForkOracle.swift") != nil)
             }
-            for arguments in [
-                ["init", "-q", "-b", "main"],
-                ["add", "."],
-                ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "one"],
-                ["-c", "tag.gpgsign=false", "tag", "1.0.0"],
-            ] {
-                try Self.git(arguments, at: upstream)
-            }
 
-            #expect(try Rule.Application.Fork.Oracle.lay(upstream, at: "1.0.0", to: clone) == ["A Tests"])
-            try Rule.Application.Compose.write("fork\n", at: "\(tests)/reference.txt")
-            try Rule.Application.Compose.write("fork\n", at: "\(tests)/recorded.txt")
+            static let manifest = """
+                // swift-tools-version: 6.0
+                import PackageDescription
 
-            _ = try Rule.Application.Fork.Oracle.lay(upstream, at: "1.0.0", to: clone, without: ["Tests/A Tests/B.swift"])
-            #expect(Rule.CI.Command.text(atPath: "\(tests)/reference.txt") == "upstream\n")
-            #expect(Rule.CI.Command.text(atPath: "\(tests)/recorded.txt") == nil)
-            #expect(Rule.CI.Command.text(atPath: "\(tests)/A.swift") != nil)
-            #expect(Rule.CI.Command.text(atPath: "\(tests)/B.swift") == nil)
-            #expect(Rule.CI.Command.text(atPath: "\(tests)/RuleForkOracle.swift") != nil)
-        }
+                let package = Package(name: "a", targets: [.testTarget(name: "A Tests")])
 
-        static let manifest = """
-            // swift-tools-version: 6.0
-            import PackageDescription
+                """
 
-            let package = Package(name: "a", targets: [.testTarget(name: "A Tests")])
-
-            """
-
-        static func git(_ arguments: [Swift.String], at directory: Swift.String) throws {
-            let output = try Process.Spawn.run(
-                .init(executable: Git.Client.installed, arguments: ["-C", directory] + arguments, stdout: .pipe, stderr: .pipe)
-            )
-            guard case .exited(0) = output.status else {
-                throw Rule.Error.repository(Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self))
+            static func git(_ arguments: [Swift.String], at directory: Swift.String) throws {
+                let output = try Process.Spawn.run(
+                    .init(executable: Git.Client.installed, arguments: ["-C", directory] + arguments, stdout: .pipe, stderr: .pipe)
+                )
+                guard case .exited(0) = output.status else {
+                    throw Rule.Error.repository(Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self))
+                }
             }
         }
     }
-}
+#endif

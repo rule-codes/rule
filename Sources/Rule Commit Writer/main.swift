@@ -8,12 +8,14 @@ guard arguments.count == 2 else {
     Process.Exit.normal(2)
 }
 let text = """
-    import Rule
+    #if Command
+        import Rule
 
-    extension Rule.Application.Version {
-        /// The commit of rule-codes/rule this rule was built from; empty when the build found no commit.
-        static let built: Swift.String = "\(arguments[0])"
-    }
+        extension Rule.Application.Version {
+            /// The commit of rule-codes/rule this rule was built from; empty when the build found no commit.
+            static let built: Swift.String = "\(arguments[0])"
+        }
+    #endif
 
     """
 let output: File.Path

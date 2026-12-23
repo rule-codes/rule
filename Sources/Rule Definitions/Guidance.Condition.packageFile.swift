@@ -1,9 +1,11 @@
-public import Lint_Place
+#if Command
+    public import Lint_Place
 
-extension Guidance.Condition<Lint.Place> {
-    public static var packageFile: Self {
-        .holds(
-            Guidance.Fact("a file named Package.swift", test: Predicate { $0.path == "Package.swift" || $0.path.hasSuffix("/Package.swift") })
-        )
+    extension Guidance.Condition<Lint.Place> {
+        public static var packageFile: Self {
+            .holds(
+                Guidance.Fact("a file named Package.swift", test: Predicate { $0.path == "Package.swift" || $0.path.hasSuffix("/Package.swift") })
+            )
+        }
     }
-}
+#endif

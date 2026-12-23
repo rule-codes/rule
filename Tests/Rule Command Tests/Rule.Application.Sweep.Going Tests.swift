@@ -1,16 +1,18 @@
-import JSON
-import Rule
-import Testing
+#if Command
+    import JSON
+    import Rule
+    import Testing
 
-@testable import Rule_Command
+    @testable import Rule_Command
 
-extension Rule.Application.Sweep.Going {
-    @Suite struct Test {
-        @Test
-        func `only a run below this one is still going`() throws {
-            let answer = try JSON.parse(#"{"workflow_runs":[{"id":30,"html_url":"u30"},{"id":10,"html_url":"u10"},{"id":20,"html_url":"u20"}]}"#)
-            #expect(Rule.Application.Sweep.Going.earlier(answer, before: 20) == ["u10"])
-            #expect(Rule.Application.Sweep.Going.earlier(try JSON.parse("{}"), before: 20).isEmpty)
+    extension Rule.Application.Sweep.Going {
+        @Suite struct Test {
+            @Test
+            func `only a run below this one is still going`() throws {
+                let answer = try JSON.parse(#"{"workflow_runs":[{"id":30,"html_url":"u30"},{"id":10,"html_url":"u10"},{"id":20,"html_url":"u20"}]}"#)
+                #expect(Rule.Application.Sweep.Going.earlier(answer, before: 20) == ["u10"])
+                #expect(Rule.Application.Sweep.Going.earlier(try JSON.parse("{}"), before: 20).isEmpty)
+            }
         }
     }
-}
+#endif

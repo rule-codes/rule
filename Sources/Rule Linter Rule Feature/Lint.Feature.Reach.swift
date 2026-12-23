@@ -1,8 +1,10 @@
-internal import Lint
+#if Command
+    internal import Lint
 
-extension Lint.Feature {
-    package enum Reach: Sendable {
-        case feature
-        case app
+    extension Lint.Feature {
+        package enum Reach: Sendable {
+            case feature
+            case app
+        }
     }
-}
+#endif

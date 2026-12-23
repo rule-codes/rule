@@ -1,54 +1,56 @@
-internal import Lint
-internal import Lint_Rule_Scope
-internal import SwiftSyntax
+#if Command
+    internal import Lint
+    internal import Lint_Rule_Scope
+    internal import SwiftSyntax
 
-extension Naming.Witness {
-    internal enum Finder {}
-}
+    extension Naming.Witness {
+        internal enum Finder {}
+    }
 
-extension Naming.Witness.Finder {
-    internal static func spans(
-        in tree: SourceFileSyntax,
-        conformances: [Swift::String: [Swift::String]],
-        known: [Swift::String: Naming.Witness.Contract]
-    ) -> [Range<AbsolutePosition>] {
-        var spans: [Range<AbsolutePosition>] = []
-        var cache: [Swift::String: Swift::Set<Swift::String>] = [:]
-        func requirements(of name: Swift::String) -> Swift::Set<Swift::String> {
-            let leaf = Naming.Witness.path(name).split(separator: ".").last.map(Swift::String.init) ?? name
-            if let hit = cache[leaf] { return hit }
-            let found = Naming.Witness.requirements(of: conformances[leaf] ?? [], in: known)
-            cache[leaf] = found
-            return found
-        }
-        Lint.Syntax.walk(in: tree) { node in
-            if node.is(ProtocolDeclSyntax.self) { return .skipChildren }
-            guard let found = owner(node) else { return .visitChildren }
-            let wanted = requirements(of: found.name)
-            guard !wanted.isEmpty else { return .visitChildren }
-            for member in Naming.Witness.members(found.block) {
-                guard let key = Naming.Witness.key(member), wanted.contains(key) else { continue }
-                spans.append(member.positionAfterSkippingLeadingTrivia..<head(member))
+    extension Naming.Witness.Finder {
+        internal static func spans(
+            in tree: SourceFileSyntax,
+            conformances: [Swift::String: [Swift::String]],
+            known: [Swift::String: Naming.Witness.Contract]
+        ) -> [Range<AbsolutePosition>] {
+            var spans: [Range<AbsolutePosition>] = []
+            var cache: [Swift::String: Swift::Set<Swift::String>] = [:]
+            func requirements(of name: Swift::String) -> Swift::Set<Swift::String> {
+                let leaf = Naming.Witness.path(name).split(separator: ".").last.map(Swift::String.init) ?? name
+                if let hit = cache[leaf] { return hit }
+                let found = Naming.Witness.requirements(of: conformances[leaf] ?? [], in: known)
+                cache[leaf] = found
+                return found
             }
-            return .visitChildren
+            Lint.Syntax.walk(in: tree) { node in
+                if node.is(ProtocolDeclSyntax.self) { return .skipChildren }
+                guard let found = owner(node) else { return .visitChildren }
+                let wanted = requirements(of: found.name)
+                guard !wanted.isEmpty else { return .visitChildren }
+                for member in Naming.Witness.members(found.block) {
+                    guard let key = Naming.Witness.key(member), wanted.contains(key) else { continue }
+                    spans.append(member.positionAfterSkippingLeadingTrivia..<head(member))
+                }
+                return .visitChildren
+            }
+            return spans
         }
-        return spans
-    }
 
-    private static func owner(_ node: Syntax) -> (name: Swift::String, block: MemberBlockSyntax)? {
-        Lint.Scope.Declaration.implementation(node).map { (Lint.Scope.Declaration.written($0), $0.memberBlock) }
-    }
+        private static func owner(_ node: Syntax) -> (name: Swift::String, block: MemberBlockSyntax)? {
+            Lint.Scope.Declaration.implementation(node).map { (Lint.Scope.Declaration.written($0), $0.memberBlock) }
+        }
 
-    static func head(_ decl: DeclSyntax) -> AbsolutePosition {
-        if let function = decl.as(FunctionDeclSyntax.self), let body = function.body { return body.position }
-        if let initializer = decl.as(InitializerDeclSyntax.self), let body = initializer.body { return body.position }
-        if let subscriptDecl = decl.as(SubscriptDeclSyntax.self), let accessors = subscriptDecl.accessorBlock {
-            return accessors.position
+        static func head(_ decl: DeclSyntax) -> AbsolutePosition {
+            if let function = decl.as(FunctionDeclSyntax.self), let body = function.body { return body.position }
+            if let initializer = decl.as(InitializerDeclSyntax.self), let body = initializer.body { return body.position }
+            if let subscriptDecl = decl.as(SubscriptDeclSyntax.self), let accessors = subscriptDecl.accessorBlock {
+                return accessors.position
+            }
+            if let variable = decl.as(VariableDeclSyntax.self), let accessors = variable.bindings.first?.accessorBlock {
+                return accessors.position
+            }
+            if let group = decl.asProtocol((any DeclGroupSyntax).self) { return group.memberBlock.position }
+            return decl.endPositionBeforeTrailingTrivia
         }
-        if let variable = decl.as(VariableDeclSyntax.self), let accessors = variable.bindings.first?.accessorBlock {
-            return accessors.position
-        }
-        if let group = decl.asProtocol((any DeclGroupSyntax).self) { return group.memberBlock.position }
-        return decl.endPositionBeforeTrailingTrivia
     }
-}
+#endif

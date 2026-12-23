@@ -1,19 +1,21 @@
-import Rule
-import SwiftParser
-import SwiftSyntax
+#if Command
+    import Rule
+    import SwiftParser
+    import SwiftSyntax
 
-extension Rule.Readme.Manifest {
+    extension Rule.Readme.Manifest {
 
-    final class Visitor: SyntaxVisitor {
-        var package: FunctionCallExprSyntax?
+        final class Visitor: SyntaxVisitor {
+            var package: FunctionCallExprSyntax?
 
-        init() {
-            super.init(viewMode: .sourceAccurate)
-        }
+            init() {
+                super.init(viewMode: .sourceAccurate)
+            }
 
-        override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-            if package == nil, node.calledExpression.trimmedDescription == "Package" { package = node }
-            return .visitChildren
+            override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+                if package == nil, node.calledExpression.trimmedDescription == "Package" { package = node }
+                return .visitChildren
+            }
         }
     }
-}
+#endif

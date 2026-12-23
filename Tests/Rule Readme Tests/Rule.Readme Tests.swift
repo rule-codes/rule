@@ -1,675 +1,677 @@
-import Rule
-import Rule_Readme
-import Testing
+#if Command
+    import Rule
+    import Rule_Readme
+    import Testing
 
-@Suite
-struct `Rule.Readme Tests` {
-    static let manifest = """
-        // swift-tools-version: 6.2
-        import PackageDescription
+    @Suite
+    struct `Rule.Readme Tests` {
+        static let manifest = """
+            // swift-tools-version: 6.2
+            import PackageDescription
 
-        let package = Package(
-            name: "ietf-rfc-3339",
-            platforms: [.macOS(.v26), .iOS("26.0")],
-            products: [
-                .library(name: "IETF RFC 3339", targets: ["IETF RFC 3339"]),
-                .executable(name: "rfc3339", targets: ["CLI"]),
-            ],
-            traits: [.trait(name: "ISO_8601"), "RFC_5322", .default(enabledTraits: [])],
-            targets: [
-                .target(name: "IETF RFC 3339"),
-                .target(name: "IETF RFC 3339 Test Support", path: "Tests/Support"),
-                .target(name: "Store Test Support"),
-            ]
-        )
-        """
-
-    static let laws = """
-        extension Store {
-            public enum Laws {}
-        }
-
-        extension Store.Laws {
-            public static func violations<Database: ISO.`9075`.Database>(of database: Database) async -> [Violation] {
-                var violations: [Violation] = []
-                expect("a write that throws rolls back", 1, 1)
-                violations.append(Violation(law: "a read sees every write before it", expected: "", actual: ""))
-                return violations
-            }
-
-            public static func slug(_ words: String) -> String { words }
-        }
-        """
-
-    static let interface = """
-        {"repository":"rule-codes/ietf-rfc-3339","head":"ad81bb0","platform":"linux","run":"","at":0,"symbols":[
-        {"module":"IETF_RFC_3339","kind":"struct","name":"IETF.RFC.3339.DateTime","declaration":"struct DateTime","conformances":[]},
-        {"module":"IETF_RFC_3339","kind":"property","name":"IETF.RFC.3339.DateTime.year","declaration":"var year: Int","conformances":[]},
-        {"module":"IETF_RFC_3339","kind":"protocol","name":"ISO.`9075`.Database","declaration":"protocol Database","conformances":[]},
-        {"module":"IETF_RFC_3339","kind":"protocol","name":"IETF.RFC.3339.Clock","declaration":"protocol Clock","conformances":[]}]}
-        """
-
-    static let row = Rule.Inventory.Row(
-        repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
-        kind: "standard",
-        description: "Use this package when you read or write Internet timestamps."
-    )
-
-    @Test
-    func `the manifest gives its products, traits and platforms`() {
-        let manifest = Rule.Readme.Manifest(Self.manifest)
-        #expect(manifest.products == [.init(name: "IETF RFC 3339", kind: "library"), .init(name: "rfc3339", kind: "executable")])
-        #expect(manifest.traits == ["ISO_8601", "RFC_5322"])
-        #expect(manifest.platforms == ["macOS 26", "iOS 26.0"])
-        #expect(manifest.supports == ["Tests/Support", "Sources/Store Test Support"])
-        #expect(manifest.sources == ["Sources/IETF RFC 3339", "Tests/Support", "Sources/Store Test Support"])
-    }
-
-    @Test
-    func `the install line of a library behind a trait names the trait`() {
-        let manifest = Rule.Readme.Manifest(
-            """
             let package = Package(
-                name: "product",
+                name: "ietf-rfc-3339",
+                platforms: [.macOS(.v26), .iOS("26.0")],
                 products: [
-                    .library(name: "Product", targets: ["Product"]),
-                    .library(name: "Product Macro", targets: ["Product Macro"]),
-                    .library(name: "Product Foundation", targets: ["Product Foundation"]),
+                    .library(name: "IETF RFC 3339", targets: ["IETF RFC 3339"]),
+                    .executable(name: "rfc3339", targets: ["CLI"]),
                 ],
-                traits: [.trait(name: "Macro"), .trait(name: "Foundation"), .default(enabledTraits: ["Foundation"])],
-                targets: []
+                traits: [.trait(name: "ISO_8601"), "RFC_5322", .default(enabledTraits: [])],
+                targets: [
+                    .target(name: "IETF RFC 3339"),
+                    .target(name: "IETF RFC 3339 Test Support", path: "Tests/Support"),
+                    .target(name: "Store Test Support"),
+                ]
             )
             """
-        )
-        let lines = Rule.Readme.install(repository: "rule-codes/product", package: "product", manifest: manifest)
 
-        #expect(
-            lines == [
-                #"`.package(url: "https://github.com/rule-codes/product", branch: "main")`"#,
-                #"`.product(name: "Product", package: "product")`"#,
-                #"`.product(name: "Product Macro", package: "product")`, which needs `traits: [.defaults, "Macro"]` on the `.package` line"#,
-                #"`.product(name: "Product Foundation", package: "product")`"#,
-            ]
-        )
-    }
+        static let laws = """
+            extension Store {
+                public enum Laws {}
+            }
 
-    @Test
-    func `the interface record served by rule.codes groups its symbols by module`() throws {
-        let interface = try Rule.Readme.Interface(
-            json: """
-                {"head":"349b749","symbols":[{"module":"A","kind":"enum","name":"A"},{"module":"B","kind":"enum","name":"B"},{"module":"A","kind":"struct","name":"A.C"}]}
+            extension Store.Laws {
+                public static func violations<Database: ISO.`9075`.Database>(of database: Database) async -> [Violation] {
+                    var violations: [Violation] = []
+                    expect("a write that throws rolls back", 1, 1)
+                    violations.append(Violation(law: "a read sees every write before it", expected: "", actual: ""))
+                    return violations
+                }
+
+                public static func slug(_ words: String) -> String { words }
+            }
+            """
+
+        static let interface = """
+            {"repository":"rule-codes/ietf-rfc-3339","head":"ad81bb0","platform":"linux","run":"","at":0,"symbols":[
+            {"module":"IETF_RFC_3339","kind":"struct","name":"IETF.RFC.3339.DateTime","declaration":"struct DateTime","conformances":[]},
+            {"module":"IETF_RFC_3339","kind":"property","name":"IETF.RFC.3339.DateTime.year","declaration":"var year: Int","conformances":[]},
+            {"module":"IETF_RFC_3339","kind":"protocol","name":"ISO.`9075`.Database","declaration":"protocol Database","conformances":[]},
+            {"module":"IETF_RFC_3339","kind":"protocol","name":"IETF.RFC.3339.Clock","declaration":"protocol Clock","conformances":[]}]}
+            """
+
+        static let row = Rule.Inventory.Row(
+            repository: .init(owner: "rule-codes", name: "ietf-rfc-3339"),
+            kind: "standard",
+            description: "Use this package when you read or write Internet timestamps."
+        )
+
+        @Test
+        func `the manifest gives its products, traits and platforms`() {
+            let manifest = Rule.Readme.Manifest(Self.manifest)
+            #expect(manifest.products == [.init(name: "IETF RFC 3339", kind: "library"), .init(name: "rfc3339", kind: "executable")])
+            #expect(manifest.traits == ["ISO_8601", "RFC_5322"])
+            #expect(manifest.platforms == ["macOS 26", "iOS 26.0"])
+            #expect(manifest.supports == ["Tests/Support", "Sources/Store Test Support"])
+            #expect(manifest.sources == ["Sources/IETF RFC 3339", "Tests/Support", "Sources/Store Test Support"])
+        }
+
+        @Test
+        func `the install line of a library behind a trait names the trait`() {
+            let manifest = Rule.Readme.Manifest(
                 """
-        )
-        #expect(interface.sha == "349b749")
-        #expect(interface.modules.map(\.name) == ["A", "B"])
-        #expect(interface.modules.first?.symbols.map(\.name) == ["A", "A.C"])
-    }
+                let package = Package(
+                    name: "product",
+                    products: [
+                        .library(name: "Product", targets: ["Product"]),
+                        .library(name: "Product Macro", targets: ["Product Macro"]),
+                        .library(name: "Product Foundation", targets: ["Product Foundation"]),
+                    ],
+                    traits: [.trait(name: "Macro"), .trait(name: "Foundation"), .default(enabledTraits: ["Foundation"])],
+                    targets: []
+                )
+                """
+            )
+            let lines = Rule.Readme.install(repository: "rule-codes/product", package: "product", manifest: manifest)
 
-    @Test
-    func `a law function is a public function whose result names Violation`() {
-        let laws = Rule.Readme.Laws(sources: [Self.laws])
-        #expect(laws.functions.map(\.name) == ["Store.Laws.violations(of:)"])
-    }
+            #expect(
+                lines == [
+                    #"`.package(url: "https://github.com/rule-codes/product", branch: "main")`"#,
+                    #"`.product(name: "Product", package: "product")`"#,
+                    #"`.product(name: "Product Macro", package: "product")`, which needs `traits: [.defaults, "Macro"]` on the `.package` line"#,
+                    #"`.product(name: "Product Foundation", package: "product")`"#,
+                ]
+            )
+        }
 
-    @Test
-    func `the README lists what the sources state and nothing else`() throws {
-        let readme = Rule.Readme.render(
-            repository: "rule-codes/ietf-rfc-3339",
-            row: Self.row,
-            manifest: .init(Self.manifest),
-            interface: try .init(json: Self.interface),
-            laws: .init(sources: [Self.laws])
-        )
-        #expect(
-            readme == """
+        @Test
+        func `the interface record served by rule.codes groups its symbols by module`() throws {
+            let interface = try Rule.Readme.Interface(
+                json: """
+                    {"head":"349b749","symbols":[{"module":"A","kind":"enum","name":"A"},{"module":"B","kind":"enum","name":"B"},{"module":"A","kind":"struct","name":"A.C"}]}
+                    """
+            )
+            #expect(interface.sha == "349b749")
+            #expect(interface.modules.map(\.name) == ["A", "B"])
+            #expect(interface.modules.first?.symbols.map(\.name) == ["A", "A.C"])
+        }
+
+        @Test
+        func `a law function is a public function whose result names Violation`() {
+            let laws = Rule.Readme.Laws(sources: [Self.laws])
+            #expect(laws.functions.map(\.name) == ["Store.Laws.violations(of:)"])
+        }
+
+        @Test
+        func `the README lists what the sources state and nothing else`() throws {
+            let readme = Rule.Readme.render(
+                repository: "rule-codes/ietf-rfc-3339",
+                row: Self.row,
+                manifest: .init(Self.manifest),
+                interface: try .init(json: Self.interface),
+                laws: .init(sources: [Self.laws])
+            )
+            #expect(
+                readme == """
+                    # ietf-rfc-3339
+
+                    Use this package when you read or write Internet timestamps.
+
+                    Class: standard.
+
+                    Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).
+
+                    ## Install
+
+                    - `.package(url: "https://github.com/rule-codes/ietf-rfc-3339", branch: "main")`
+                    - `.product(name: "IETF RFC 3339", package: "ietf-rfc-3339")`
+
+                    ## Products
+
+                    - `IETF RFC 3339` (library)
+                    - `rfc3339` (executable)
+
+                    ## Traits
+
+                    - `ISO_8601`
+                    - `RFC_5322`
+
+                    ## Platforms
+
+                    - macOS 26
+                    - iOS 26.0
+
+                    ## Interface
+
+                    ### IETF_RFC_3339
+
+                    - `IETF.RFC.3339.Clock` (protocol)
+                    - `IETF.RFC.3339.DateTime` (struct)
+                    - ``ISO.`9075`.Database`` (protocol)
+
+                    ## Laws
+
+                    - `Store.Laws.violations(of:)`
+
+                    """
+            )
+        }
+
+        @Test
+        func `with no interface record the README has no Interface section`() {
+            let laws = Rule.Readme.Laws(sources: [])
+            let readme = Rule.Readme.render(repository: "rule-codes/buffer", row: nil, manifest: .init(), interface: nil, laws: laws)
+            #expect(readme == "# buffer\n\nLicence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).\n")
+            #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
+        }
+
+        @Test
+        func `the check finds a different README, and a prose law bullet is no finding`() {
+            let existing = """
                 # ietf-rfc-3339
 
-                Use this package when you read or write Internet timestamps.
+                Prose.
 
-                Class: standard.
+                ## Laws
 
-                Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).
+                - A write that throws rolls back every
+                  statement it ran.
+                - Parsing accepts `t` and `z` in either case.
+                """
+            #expect(Rule.Readme.findings(existing: existing, generated: "# ietf-rfc-3339\n") == [.differs])
+        }
 
-                ## Install
-
-                - `.package(url: "https://github.com/rule-codes/ietf-rfc-3339", branch: "main")`
-                - `.product(name: "IETF RFC 3339", package: "ietf-rfc-3339")`
-
-                ## Products
-
-                - `IETF RFC 3339` (library)
-                - `rfc3339` (executable)
-
-                ## Traits
-
-                - `ISO_8601`
-                - `RFC_5322`
-
-                ## Platforms
-
-                - macOS 26
-                - iOS 26.0
-
-                ## Interface
-
-                ### IETF_RFC_3339
-
-                - `IETF.RFC.3339.Clock` (protocol)
-                - `IETF.RFC.3339.DateTime` (struct)
-                - ``ISO.`9075`.Database`` (protocol)
+        @Test
+        func `the generated Laws section lists the law functions only`() {
+            let laws = Rule.Readme.Laws(sources: [Self.laws])
+            let existing = """
+                # ietf-rfc-3339
 
                 ## Laws
 
                 - `Store.Laws.violations(of:)`
-
+                - A write that throws rolls back every statement it ran.
+                - Parsing accepts `t` and `z` in either
+                  case.
                 """
-        )
-    }
+            let readme = Rule.Readme.render(
+                repository: "rule-codes/ietf-rfc-3339",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                laws: laws,
+                existing: existing
+            )
+            #expect(
+                readme == """
+                    # ietf-rfc-3339
 
-    @Test
-    func `with no interface record the README has no Interface section`() {
-        let laws = Rule.Readme.Laws(sources: [])
-        let readme = Rule.Readme.render(repository: "rule-codes/buffer", row: nil, manifest: .init(), interface: nil, laws: laws)
-        #expect(readme == "# buffer\n\nLicence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).\n")
-        #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
-    }
+                    Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).
 
-    @Test
-    func `the check finds a different README, and a prose law bullet is no finding`() {
-        let existing = """
-            # ietf-rfc-3339
+                    ## Laws
 
-            Prose.
+                    - `Store.Laws.violations(of:)`
 
-            ## Laws
+                    """
+            )
+            #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
+            let again = Rule.Readme.render(
+                repository: "rule-codes/ietf-rfc-3339",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                laws: laws,
+                existing: readme
+            )
+            #expect(again == readme)
+        }
 
-            - A write that throws rolls back every
-              statement it ran.
-            - Parsing accepts `t` and `z` in either case.
+        static let pair = """
+            extension Pair where First: ~Copyable, Second: ~Copyable {
+                @frozen
+                public enum Laws {}
+            }
+
+            extension Pair.Laws where First: Equatable & ~Copyable {
+                @inlinable
+                public static func equality(_ lhs: borrowing Pair<First, Second>, _ rhs: borrowing Pair<First, Second>) -> Bool {
+                    true
+                }
+
+                public static func identity(first make: () -> Pair<First, Second>) -> Bool { true }
+
+                static func helper() -> Bool { true }
+            }
+
+            extension Carrier.Laws {
+                public static func wrap<C: Carrier.`Protocol` & ~Copyable>(_ value: C) -> Bool { true }
+            }
             """
-        #expect(Rule.Readme.findings(existing: existing, generated: "# ietf-rfc-3339\n") == [.differs])
-    }
 
-    @Test
-    func `the generated Laws section lists the law functions only`() {
-        let laws = Rule.Readme.Laws(sources: [Self.laws])
-        let existing = """
-            # ietf-rfc-3339
+        @Test
+        func `a static Bool function in a Laws type is a law`() {
+            let laws = Rule.Readme.Laws(sources: [Self.pair])
+            #expect(laws.functions.map(\.name) == ["Carrier.Laws.wrap(_:)", "Pair.Laws.equality(_:_:)", "Pair.Laws.identity(first:)"])
+        }
 
-            ## Laws
-
-            - `Store.Laws.violations(of:)`
-            - A write that throws rolls back every statement it ran.
-            - Parsing accepts `t` and `z` in either
-              case.
-            """
-        let readme = Rule.Readme.render(
-            repository: "rule-codes/ietf-rfc-3339",
-            row: nil,
-            manifest: .init(),
-            interface: nil,
-            laws: laws,
-            existing: existing
-        )
-        #expect(
-            readme == """
-                # ietf-rfc-3339
-
-                Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).
-
-                ## Laws
-
-                - `Store.Laws.violations(of:)`
-
+        @Test
+        func `overloads of one name are listed once`() {
+            let laws = Rule.Readme.Laws(sources: [
                 """
-        )
-        #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
-        let again = Rule.Readme.render(
-            repository: "rule-codes/ietf-rfc-3339",
-            row: nil,
-            manifest: .init(),
-            interface: nil,
-            laws: laws,
-            existing: readme
-        )
-        #expect(again == readme)
-    }
-
-    static let pair = """
-        extension Pair where First: ~Copyable, Second: ~Copyable {
-            @frozen
-            public enum Laws {}
-        }
-
-        extension Pair.Laws where First: Equatable & ~Copyable {
-            @inlinable
-            public static func equality(_ lhs: borrowing Pair<First, Second>, _ rhs: borrowing Pair<First, Second>) -> Bool {
-                true
-            }
-
-            public static func identity(first make: () -> Pair<First, Second>) -> Bool { true }
-
-            static func helper() -> Bool { true }
-        }
-
-        extension Carrier.Laws {
-            public static func wrap<C: Carrier.`Protocol` & ~Copyable>(_ value: C) -> Bool { true }
-        }
-        """
-
-    @Test
-    func `a static Bool function in a Laws type is a law`() {
-        let laws = Rule.Readme.Laws(sources: [Self.pair])
-        #expect(laws.functions.map(\.name) == ["Carrier.Laws.wrap(_:)", "Pair.Laws.equality(_:_:)", "Pair.Laws.identity(first:)"])
-    }
-
-    @Test
-    func `overloads of one name are listed once`() {
-        let laws = Rule.Readme.Laws(sources: [
-            """
-            extension Initialization.Laws {
-                public static func determinism<T: Initialization.`Protocol`>(_ value: T, observe: (T) -> Int) -> Bool { true }
-                public static func determinism<S: Initialization.Source>(_ value: S, observe: (S) -> Int) -> Bool { true }
-            }
-            """
-        ])
-        #expect(laws.functions.map(\.name) == ["Initialization.Laws.determinism(_:observe:)"])
-    }
-
-    static let shop = """
-        extension Shop {
-            @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
-            struct Orders: Orders.Interface, Sendable {
-                protocol Interface {
-                    func create(_ draft: Shop.Draft, key: Shop.Key?) async throws(Shop.Failure) -> Shop.Order
-                    func retrieve(id: Shop.ID, expand: [String]) async throws(Shop.Failure) -> Shop.Order
-                    func cancel(id: Shop.ID) async throws(Shop.Failure)
-                    func receipt(id: Shop.ID) async throws(Shop.Failure) -> Shop.Receipt
-                    func reorder(id: Shop.ID) async throws(Shop.Failure) -> Shop.Order
+                extension Initialization.Laws {
+                    public static func determinism<T: Initialization.`Protocol`>(_ value: T, observe: (T) -> Int) -> Bool { true }
+                    public static func determinism<S: Initialization.Source>(_ value: S, observe: (S) -> Int) -> Bool { true }
                 }
-            }
+                """
+            ])
+            #expect(laws.functions.map(\.name) == ["Initialization.Laws.determinism(_:observe:)"])
+        }
 
-            @Interface
-            struct Uploads: Uploads.Interface, Sendable {
-                protocol Interface {
-                    func put(to address: IETF.RFC.`3986`.URI, _ label: String) async throws(Shop.Failure)
+        static let shop = """
+            extension Shop {
+                @Interface(inputConformances: ["Swift.Hashable", "Swift.Sendable"])
+                struct Orders: Orders.Interface, Sendable {
+                    protocol Interface {
+                        func create(_ draft: Shop.Draft, key: Shop.Key?) async throws(Shop.Failure) -> Shop.Order
+                        func retrieve(id: Shop.ID, expand: [String]) async throws(Shop.Failure) -> Shop.Order
+                        func cancel(id: Shop.ID) async throws(Shop.Failure)
+                        func receipt(id: Shop.ID) async throws(Shop.Failure) -> Shop.Receipt
+                        func reorder(id: Shop.ID) async throws(Shop.Failure) -> Shop.Order
+                    }
                 }
-            }
 
-            @Interface
-            struct API: API.Interface, Sendable {
-                protocol Interface {
-                    var orders: Shop.Orders { get }
+                @Interface
+                struct Uploads: Uploads.Interface, Sendable {
+                    protocol Interface {
+                        func put(to address: IETF.RFC.`3986`.URI, _ label: String) async throws(Shop.Failure)
+                    }
                 }
-            }
-        }
-        """
 
-    static let routes = """
-        extension Shop.Orders.Create: HTTP.Operation {
-            static var route: HTTP.Route<Input> {
-                .post
-                HTTP.Segment("orders")
-                HTTP.Body.form(Shop.Draft.self)
-                HTTP.Header.Field<Shop.Key>.Optional("Idempotency-Key")
-            }
-        }
-
-        extension Shop.Orders.Retrieve: HTTP.Operation {
-            static var route: HTTP.Route<Input> {
-                .get
-                HTTP.Segment("orders")
-                HTTP.Segment.Value<Shop.ID>()
-                HTTP.Query.Form("expand", Form.Array(String.fields))
-            }
-        }
-
-        extension Shop {
-            extension Orders.Cancel: HTTP.Acknowledged {
-                static var route: HTTP.Route<Input> {
-                    get {
-                        .delete
-                        HTTP.Segment("orders")
-                        HTTP.Segment.Value<Shop.ID>()
+                @Interface
+                struct API: API.Interface, Sendable {
+                    protocol Interface {
+                        var orders: Shop.Orders { get }
                     }
                 }
             }
-        }
-
-        extension Shop.Orders.Receipt: HTTP.Operation {
-            static var route: HTTP.Route<Input> {
-                .get
-                HTTP.Segment("orders")
-                HTTP.Segment.Value<Shop.ID>()
-                HTTP.Segment("receipt")
-            }
-        }
-
-        extension Shop.Uploads.Put: HTTP.Acknowledged {
-            static var route: HTTP.Route<Input> {
-                .put
-                HTTP.Target.Value()
-                HTTP.Content<HTTP.Router.Request, Swift.String.Coder>(Swift.String.Coder())
-            }
-        }
-        """
-
-    @Test
-    func `an Interface lists its operations by name, and by method and path where it has a route`() {
-        let contracts = Rule.Readme.contracts(in: [Self.shop, Self.routes])
-        #expect(
-            contracts == [
-                .init(
-                    name: "Shop.Orders",
-                    operations: [
-                        .init(name: "create(_:key:)", method: "POST", path: "/orders"),
-                        .init(name: "retrieve(id:expand:)", method: "GET", path: "/orders/{id}"),
-                        .init(name: "cancel(id:)", method: "DELETE", path: "/orders/{id}"),
-                        .init(name: "receipt(id:)", method: "GET", path: "/orders/{id}/receipt"),
-                        .init(name: "reorder(id:)"),
-                    ]
-                ),
-                .init(name: "Shop.Uploads", operations: [.init(name: "put(to:_:)", method: "PUT", path: "{address}")]),
-            ]
-        )
-        let readme = Rule.Readme.render(
-            repository: "rule-codes/shop",
-            row: nil,
-            manifest: .init(),
-            interface: nil,
-            contracts: contracts,
-            laws: .init()
-        )
-        #expect(
-            readme == """
-                # shop
-
-                Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).
-
-                ## Operations
-
-                ### `Shop.Orders`
-
-                - `create(_:key:)`: `POST /orders`
-                - `retrieve(id:expand:)`: `GET /orders/{id}`
-                - `cancel(id:)`: `DELETE /orders/{id}`
-                - `receipt(id:)`: `GET /orders/{id}/receipt`
-                - `reorder(id:)`
-
-                ### `Shop.Uploads`
-
-                - `put(to:_:)`: `PUT {address}`
-
-                """
-        )
-    }
-
-    @Test
-    func `a renamed requirement or a changed route changes the list`() {
-        let renamed = Self.shop.replacing("func receipt(id:", with: "func invoice(id:")
-        let moved = Self.routes.replacing("HTTP.Segment(\"receipt\")", with: "HTTP.Segment(\"slip\")")
-            .replacing(".delete", with: ".post")
-        let before = Rule.Readme.contracts(in: [Self.shop, Self.routes])[0].operations
-        let after = Rule.Readme.contracts(in: [renamed, moved])[0].operations
-        #expect(before[3] == .init(name: "receipt(id:)", method: "GET", path: "/orders/{id}/receipt"))
-        #expect(after[3] == .init(name: "invoice(id:)"))
-        #expect(after[2] == .init(name: "cancel(id:)", method: "POST", path: "/orders/{id}"))
-        #expect(Rule.Readme.contracts(in: [Self.shop, moved])[0].operations[3].path == "/orders/{id}/slip")
-    }
-
-    @Test
-    func `a name with a raw identifier is written as code that renders whole`() {
-        #expect(Rule.Readme.code("plain(_:)") == "`plain(_:)`")
-        #expect(Rule.Readme.code("ISO.`8824`.Laws.bigEndianBytes(rebuild:)") == "``ISO.`8824`.Laws.bigEndianBytes(rebuild:)``")
-        #expect(Rule.Readme.code("`8824`") == "`` `8824` ``")
-        let laws = Rule.Readme.Laws(functions: [.init(name: "ISO.`8824`.Laws.bigEndianBytes(rebuild:)")])
-        let readme = Rule.Readme.render(
-            repository: "rule-codes/iso-8824",
-            row: nil,
-            manifest: .init(),
-            interface: nil,
-            laws: laws
-        )
-        #expect(readme == "# iso-8824\n\nLicence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).\n\n## Laws\n\n- ``ISO.`8824`.Laws.bigEndianBytes(rebuild:)``\n")
-        let again = Rule.Readme.render(
-            repository: "rule-codes/iso-8824",
-            row: nil,
-            manifest: .init(),
-            interface: nil,
-            laws: laws,
-            existing: readme
-        )
-        #expect(again == readme)
-    }
-
-    @Test
-    func `metadata gives plain, quoted and folded values and skips comments`() {
-        let metadata = Rule.Readme.Metadata(
-            yaml: """
-                # What the repository states of itself.
-                description: >
-                  Use this package when you
-                  keep a ledger.
-
-                class: 'leaf'
-                title: "a \\"quoted\\" name" # a comment
-                plain: words # a comment
-                """
-        )
-        #expect(metadata.description == "Use this package when you keep a ledger.")
-        #expect(metadata.kind == "leaf")
-        #expect(metadata.values["title"] == "a \"quoted\" name")
-        #expect(metadata.values["plain"] == "words")
-    }
-
-    @Test
-    func `a repository rule.codes does not hold gets its description, class and protocols from its checkout`() {
-        let manifest = Rule.Readme.Manifest(Self.manifest)
-        let metadata = Rule.Readme.Metadata(
-            yaml: """
-                description: Use this package when you read or write Internet timestamps.
-                class: standard
-                """
-        )
-        let row = metadata.row(repository: .init(owner: "private-owner", name: "ledger"), manifest: manifest)
-        #expect(row.visibility == "private")
-        #expect(row.owner == "private-owner")
-        #expect(row.platforms == manifest.platforms)
-        let interface = Rule.Readme.Interface(
-            sha: "",
-            modules: [
-                .init(
-                    name: "IETF_RFC_3339",
-                    symbols: [
-                        .init(kind: "struct", name: "IETF.RFC.3339.DateTime"),
-                        .init(kind: "protocol", name: "IETF.RFC.3339.Clock"),
-                    ]
-                )
-            ]
-        )
-        let laws = Rule.Readme.Laws(sources: [])
-        let readme = Rule.Readme.render(repository: row.repository.description, row: row, manifest: manifest, interface: interface, laws: laws)
-        #expect(readme.contains("\nUse this package when you read or write Internet timestamps.\n"))
-        #expect(readme.contains("\nClass: standard.\n"))
-        #expect(readme.contains("- `IETF.RFC.3339.Clock` (protocol)"))
-        #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
-    }
-
-    static let offer = """
-        {"dated":"2026-12-01","currency":"EUR","selling":false,"tiers":[
-        {"size":"micro","staffBelow":10,"yearly":1000,"buyout":5000},
-        {"size":"small","staffBelow":50,"yearly":5000,"buyout":25000},
-        {"size":"large","staffBelow":null,"yearly":null,"buyout":null}],"freeBelow":100000}
-        """
-
-    @Test
-    func `the licence line names the lowest yearly price of the published offer`() throws {
-        let offer = try Rule.Readme.Offer(json: Self.offer)
-        #expect(offer.least == 1000)
-        #expect(offer.price == "€1,000")
-        #expect(
-            Rule.Readme.licence(offer)
-                == "Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year."
-        )
-        #expect(Rule.Readme.Offer(currency: "USD", yearly: [1_250_000, 900]).price == "USD 900")
-        #expect(Rule.Readme.Offer(currency: "EUR", yearly: []).price == nil)
-        #expect(throws: Rule.Error.self) { try Rule.Readme.Offer(json: #"{"tiers": []}"#) }
-        #expect(throws: Rule.Error.self) { try Rule.Readme.Offer(json: "not json") }
-    }
-
-    @Test
-    func `a vendor interface starts as unofficial, and the licence stands above the install lines and the clash`() throws {
-        let manifest = Rule.Readme.Manifest(
             """
-            let package = Package(
-                name: "stripe",
-                products: [
-                    .library(name: "Stripe", targets: ["Stripe"]),
-                    .library(name: "Stripe HTTP Client", targets: ["Stripe HTTP Client"]),
-                ],
-                targets: [.target(name: "Stripe")]
+
+        static let routes = """
+            extension Shop.Orders.Create: HTTP.Operation {
+                static var route: HTTP.Route<Input> {
+                    .post
+                    HTTP.Segment("orders")
+                    HTTP.Body.form(Shop.Draft.self)
+                    HTTP.Header.Field<Shop.Key>.Optional("Idempotency-Key")
+                }
+            }
+
+            extension Shop.Orders.Retrieve: HTTP.Operation {
+                static var route: HTTP.Route<Input> {
+                    .get
+                    HTTP.Segment("orders")
+                    HTTP.Segment.Value<Shop.ID>()
+                    HTTP.Query.Form("expand", Form.Array(String.fields))
+                }
+            }
+
+            extension Shop {
+                extension Orders.Cancel: HTTP.Acknowledged {
+                    static var route: HTTP.Route<Input> {
+                        get {
+                            .delete
+                            HTTP.Segment("orders")
+                            HTTP.Segment.Value<Shop.ID>()
+                        }
+                    }
+                }
+            }
+
+            extension Shop.Orders.Receipt: HTTP.Operation {
+                static var route: HTTP.Route<Input> {
+                    .get
+                    HTTP.Segment("orders")
+                    HTTP.Segment.Value<Shop.ID>()
+                    HTTP.Segment("receipt")
+                }
+            }
+
+            extension Shop.Uploads.Put: HTTP.Acknowledged {
+                static var route: HTTP.Route<Input> {
+                    .put
+                    HTTP.Target.Value()
+                    HTTP.Content<HTTP.Router.Request, Swift.String.Coder>(Swift.String.Coder())
+                }
+            }
+            """
+
+        @Test
+        func `an Interface lists its operations by name, and by method and path where it has a route`() {
+            let contracts = Rule.Readme.contracts(in: [Self.shop, Self.routes])
+            #expect(
+                contracts == [
+                    .init(
+                        name: "Shop.Orders",
+                        operations: [
+                            .init(name: "create(_:key:)", method: "POST", path: "/orders"),
+                            .init(name: "retrieve(id:expand:)", method: "GET", path: "/orders/{id}"),
+                            .init(name: "cancel(id:)", method: "DELETE", path: "/orders/{id}"),
+                            .init(name: "receipt(id:)", method: "GET", path: "/orders/{id}/receipt"),
+                            .init(name: "reorder(id:)"),
+                        ]
+                    ),
+                    .init(name: "Shop.Uploads", operations: [.init(name: "put(to:_:)", method: "PUT", path: "{address}")]),
+                ]
             )
+            let readme = Rule.Readme.render(
+                repository: "rule-codes/shop",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                contracts: contracts,
+                laws: .init()
+            )
+            #expect(
+                readme == """
+                    # shop
+
+                    Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).
+
+                    ## Operations
+
+                    ### `Shop.Orders`
+
+                    - `create(_:key:)`: `POST /orders`
+                    - `retrieve(id:expand:)`: `GET /orders/{id}`
+                    - `cancel(id:)`: `DELETE /orders/{id}`
+                    - `receipt(id:)`: `GET /orders/{id}/receipt`
+                    - `reorder(id:)`
+
+                    ### `Shop.Uploads`
+
+                    - `put(to:_:)`: `PUT {address}`
+
+                    """
+            )
+        }
+
+        @Test
+        func `a renamed requirement or a changed route changes the list`() {
+            let renamed = Self.shop.replacing("func receipt(id:", with: "func invoice(id:")
+            let moved = Self.routes.replacing("HTTP.Segment(\"receipt\")", with: "HTTP.Segment(\"slip\")")
+                .replacing(".delete", with: ".post")
+            let before = Rule.Readme.contracts(in: [Self.shop, Self.routes])[0].operations
+            let after = Rule.Readme.contracts(in: [renamed, moved])[0].operations
+            #expect(before[3] == .init(name: "receipt(id:)", method: "GET", path: "/orders/{id}/receipt"))
+            #expect(after[3] == .init(name: "invoice(id:)"))
+            #expect(after[2] == .init(name: "cancel(id:)", method: "POST", path: "/orders/{id}"))
+            #expect(Rule.Readme.contracts(in: [Self.shop, moved])[0].operations[3].path == "/orders/{id}/slip")
+        }
+
+        @Test
+        func `a name with a raw identifier is written as code that renders whole`() {
+            #expect(Rule.Readme.code("plain(_:)") == "`plain(_:)`")
+            #expect(Rule.Readme.code("ISO.`8824`.Laws.bigEndianBytes(rebuild:)") == "``ISO.`8824`.Laws.bigEndianBytes(rebuild:)``")
+            #expect(Rule.Readme.code("`8824`") == "`` `8824` ``")
+            let laws = Rule.Readme.Laws(functions: [.init(name: "ISO.`8824`.Laws.bigEndianBytes(rebuild:)")])
+            let readme = Rule.Readme.render(
+                repository: "rule-codes/iso-8824",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                laws: laws
+            )
+            #expect(readme == "# iso-8824\n\nLicence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence).\n\n## Laws\n\n- ``ISO.`8824`.Laws.bigEndianBytes(rebuild:)``\n")
+            let again = Rule.Readme.render(
+                repository: "rule-codes/iso-8824",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                laws: laws,
+                existing: readme
+            )
+            #expect(again == readme)
+        }
+
+        @Test
+        func `metadata gives plain, quoted and folded values and skips comments`() {
+            let metadata = Rule.Readme.Metadata(
+                yaml: """
+                    # What the repository states of itself.
+                    description: >
+                      Use this package when you
+                      keep a ledger.
+
+                    class: 'leaf'
+                    title: "a \\"quoted\\" name" # a comment
+                    plain: words # a comment
+                    """
+            )
+            #expect(metadata.description == "Use this package when you keep a ledger.")
+            #expect(metadata.kind == "leaf")
+            #expect(metadata.values["title"] == "a \"quoted\" name")
+            #expect(metadata.values["plain"] == "words")
+        }
+
+        @Test
+        func `a repository rule.codes does not hold gets its description, class and protocols from its checkout`() {
+            let manifest = Rule.Readme.Manifest(Self.manifest)
+            let metadata = Rule.Readme.Metadata(
+                yaml: """
+                    description: Use this package when you read or write Internet timestamps.
+                    class: standard
+                    """
+            )
+            let row = metadata.row(repository: .init(owner: "private-owner", name: "ledger"), manifest: manifest)
+            #expect(row.visibility == "private")
+            #expect(row.owner == "private-owner")
+            #expect(row.platforms == manifest.platforms)
+            let interface = Rule.Readme.Interface(
+                sha: "",
+                modules: [
+                    .init(
+                        name: "IETF_RFC_3339",
+                        symbols: [
+                            .init(kind: "struct", name: "IETF.RFC.3339.DateTime"),
+                            .init(kind: "protocol", name: "IETF.RFC.3339.Clock"),
+                        ]
+                    )
+                ]
+            )
+            let laws = Rule.Readme.Laws(sources: [])
+            let readme = Rule.Readme.render(repository: row.repository.description, row: row, manifest: manifest, interface: interface, laws: laws)
+            #expect(readme.contains("\nUse this package when you read or write Internet timestamps.\n"))
+            #expect(readme.contains("\nClass: standard.\n"))
+            #expect(readme.contains("- `IETF.RFC.3339.Clock` (protocol)"))
+            #expect(Rule.Readme.findings(existing: readme, generated: readme).isEmpty)
+        }
+
+        static let offer = """
+            {"dated":"2026-12-01","currency":"EUR","selling":false,"tiers":[
+            {"size":"micro","staffBelow":10,"yearly":1000,"buyout":5000},
+            {"size":"small","staffBelow":50,"yearly":5000,"buyout":25000},
+            {"size":"large","staffBelow":null,"yearly":null,"buyout":null}],"freeBelow":100000}
             """
-        )
-        #expect(manifest.module == "Stripe")
-        let readme = Rule.Readme.render(
-            repository: "rule-codes/stripe",
-            row: .init(
-                repository: .init(owner: "rule-codes", name: "stripe"),
-                description: "Use this package when a program takes payments through Stripe.",
-                vendor: "Stripe",
-                clash: "Stripe's own iOS SDK"
-            ),
-            manifest: manifest,
-            interface: nil,
-            offer: try .init(json: Self.offer),
-            laws: .init(sources: [])
-        )
-        #expect(
-            readme == """
-                # stripe
 
-                An unofficial interface for the Stripe API. Not affiliated with Stripe.
+        @Test
+        func `the licence line names the lowest yearly price of the published offer`() throws {
+            let offer = try Rule.Readme.Offer(json: Self.offer)
+            #expect(offer.least == 1000)
+            #expect(offer.price == "€1,000")
+            #expect(
+                Rule.Readme.licence(offer)
+                    == "Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year."
+            )
+            #expect(Rule.Readme.Offer(currency: "USD", yearly: [1_250_000, 900]).price == "USD 900")
+            #expect(Rule.Readme.Offer(currency: "EUR", yearly: []).price == nil)
+            #expect(throws: Rule.Error.self) { try Rule.Readme.Offer(json: #"{"tiers": []}"#) }
+            #expect(throws: Rule.Error.self) { try Rule.Readme.Offer(json: "not json") }
+        }
 
-                Use this package when a program takes payments through Stripe.
-
-                Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year.
-
-                ## Install
-
-                - `.package(url: "https://github.com/rule-codes/stripe", branch: "main")`
-                - `.product(name: "Stripe", package: "stripe")`
-                - `.product(name: "Stripe HTTP Client", package: "stripe")`
-
-                Module `Stripe` cannot be linked into one app beside Stripe's own iOS SDK.
-
-                ## Products
-
-                - `Stripe` (library)
-                - `Stripe HTTP Client` (library)
-
+        @Test
+        func `a vendor interface starts as unofficial, and the licence stands above the install lines and the clash`() throws {
+            let manifest = Rule.Readme.Manifest(
                 """
-        )
+                let package = Package(
+                    name: "stripe",
+                    products: [
+                        .library(name: "Stripe", targets: ["Stripe"]),
+                        .library(name: "Stripe HTTP Client", targets: ["Stripe HTTP Client"]),
+                    ],
+                    targets: [.target(name: "Stripe")]
+                )
+                """
+            )
+            #expect(manifest.module == "Stripe")
+            let readme = Rule.Readme.render(
+                repository: "rule-codes/stripe",
+                row: .init(
+                    repository: .init(owner: "rule-codes", name: "stripe"),
+                    description: "Use this package when a program takes payments through Stripe.",
+                    vendor: "Stripe",
+                    clash: "Stripe's own iOS SDK"
+                ),
+                manifest: manifest,
+                interface: nil,
+                offer: try .init(json: Self.offer),
+                laws: .init(sources: [])
+            )
+            #expect(
+                readme == """
+                    # stripe
+
+                    An unofficial interface for the Stripe API. Not affiliated with Stripe.
+
+                    Use this package when a program takes payments through Stripe.
+
+                    Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence), from €1,000 a year.
+
+                    ## Install
+
+                    - `.package(url: "https://github.com/rule-codes/stripe", branch: "main")`
+                    - `.product(name: "Stripe", package: "stripe")`
+                    - `.product(name: "Stripe HTTP Client", package: "stripe")`
+
+                    Module `Stripe` cannot be linked into one app beside Stripe's own iOS SDK.
+
+                    ## Products
+
+                    - `Stripe` (library)
+                    - `Stripe HTTP Client` (library)
+
+                    """
+            )
+        }
+
+        @Test
+        func `a private repository's README states no licence, and its vendor and clash come from its metadata`() {
+            let metadata = Rule.Readme.Metadata(yaml: "vendor: Stripe\nclash: Stripe's own iOS SDK\n")
+            let row = metadata.row(repository: .init(owner: "private-owner", name: "ledger"), manifest: .init())
+            #expect(row.vendor == "Stripe")
+            #expect(row.clash == "Stripe's own iOS SDK")
+            let readme = Rule.Readme.render(repository: "private-owner/ledger", row: row, manifest: .init(), interface: nil, laws: .init(sources: []))
+            #expect(readme == "# ledger\n\nAn unofficial interface for the Stripe API. Not affiliated with Stripe.\n")
+        }
+
+        static let notice = """
+            ## Notice
+
+            Parts of `Clock` are adapted from swift-clocks, MIT licence:
+
+                Copyright (c) 2022 Point-Free, Inc.
+            Permission is hereby granted, free of charge, …
+
+            ### Apache 2.0
+
+            - Keep this notice.
+            """
+
+        @Test
+        func `rendering over a README with a Notice section keeps that section word for word`() {
+            let laws = Rule.Readme.Laws(sources: [Self.laws])
+            let existing = "# clock\n\nOld prose.\n\n" + Self.notice + "\n\n## Laws\n\n- `Store.Laws.violations(of:)`\n"
+            let readme = Rule.Readme.render(
+                repository: "rule-codes/clock",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                laws: laws,
+                existing: existing
+            )
+            #expect(Rule.Readme.notice(in: readme) == Self.notice)
+            #expect(readme.hasSuffix("\n" + Self.notice + "\n"))
+            let again = Rule.Readme.render(
+                repository: "rule-codes/clock",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                laws: laws,
+                existing: readme
+            )
+            #expect(again == readme)
+            #expect(Rule.Readme.findings(existing: readme, generated: again).isEmpty)
+        }
+
+        @Test
+        func `the check reports a README that lost the Notice section an earlier version held`() {
+            let laws = Rule.Readme.Laws(sources: [])
+            let earlier = "# clock\n\n" + Self.notice + "\n"
+            let present = Rule.Readme.render(repository: "rule-codes/clock", row: nil, manifest: .init(), interface: nil, laws: laws)
+            #expect(Rule.Readme.notice(in: present) == nil)
+            let findings = Rule.Readme.findings(existing: present, generated: present, earlier: earlier)
+            #expect(findings == [.noticeLost])
+            #expect(findings.map(\.code) == ["README-NOTICE"])
+            let restored = Rule.Readme.render(
+                repository: "rule-codes/clock",
+                row: nil,
+                manifest: .init(),
+                interface: nil,
+                laws: laws,
+                existing: present,
+                earlier: earlier
+            )
+            #expect(Rule.Readme.notice(in: restored) == Self.notice)
+        }
+
+        static let fenced = """
+            ## Notice
+
+            ```text
+            ## COPYRIGHT HOLDERS
+            Copyright (c) 1998
+            ```
+
+            ~~~~
+            ```
+            ## Laws
+            ~~~
+            ~~~~
+
+            The end.
+            """
+
+        @Test
+        func `a line inside a fenced block is no heading`() {
+            let text = "# iso-8824\n\n" + Self.fenced + "\n\n## Laws\n\n```\n- no law\n## Notice\n```\n\n- `a law`\n"
+            #expect(Rule.Readme.notice(in: text) == Self.fenced)
+            #expect(Rule.Readme.bullets(in: text) == ["`a law`"])
+        }
+
+        @Test
+        func `a stale interface record is reported in place of a difference`() {
+            let findings = Rule.Readme.findings(existing: "a", generated: "b", stale: true)
+            #expect(findings.map(\.code) == ["README-INTERFACE-STALE"])
+            #expect(Rule.Readme.findings(existing: "a", generated: "a", stale: true) == [.interfaceStale])
+        }
     }
-
-    @Test
-    func `a private repository's README states no licence, and its vendor and clash come from its metadata`() {
-        let metadata = Rule.Readme.Metadata(yaml: "vendor: Stripe\nclash: Stripe's own iOS SDK\n")
-        let row = metadata.row(repository: .init(owner: "private-owner", name: "ledger"), manifest: .init())
-        #expect(row.vendor == "Stripe")
-        #expect(row.clash == "Stripe's own iOS SDK")
-        let readme = Rule.Readme.render(repository: "private-owner/ledger", row: row, manifest: .init(), interface: nil, laws: .init(sources: []))
-        #expect(readme == "# ledger\n\nAn unofficial interface for the Stripe API. Not affiliated with Stripe.\n")
-    }
-
-    static let notice = """
-        ## Notice
-
-        Parts of `Clock` are adapted from swift-clocks, MIT licence:
-
-            Copyright (c) 2022 Point-Free, Inc.
-        Permission is hereby granted, free of charge, …
-
-        ### Apache 2.0
-
-        - Keep this notice.
-        """
-
-    @Test
-    func `rendering over a README with a Notice section keeps that section word for word`() {
-        let laws = Rule.Readme.Laws(sources: [Self.laws])
-        let existing = "# clock\n\nOld prose.\n\n" + Self.notice + "\n\n## Laws\n\n- `Store.Laws.violations(of:)`\n"
-        let readme = Rule.Readme.render(
-            repository: "rule-codes/clock",
-            row: nil,
-            manifest: .init(),
-            interface: nil,
-            laws: laws,
-            existing: existing
-        )
-        #expect(Rule.Readme.notice(in: readme) == Self.notice)
-        #expect(readme.hasSuffix("\n" + Self.notice + "\n"))
-        let again = Rule.Readme.render(
-            repository: "rule-codes/clock",
-            row: nil,
-            manifest: .init(),
-            interface: nil,
-            laws: laws,
-            existing: readme
-        )
-        #expect(again == readme)
-        #expect(Rule.Readme.findings(existing: readme, generated: again).isEmpty)
-    }
-
-    @Test
-    func `the check reports a README that lost the Notice section an earlier version held`() {
-        let laws = Rule.Readme.Laws(sources: [])
-        let earlier = "# clock\n\n" + Self.notice + "\n"
-        let present = Rule.Readme.render(repository: "rule-codes/clock", row: nil, manifest: .init(), interface: nil, laws: laws)
-        #expect(Rule.Readme.notice(in: present) == nil)
-        let findings = Rule.Readme.findings(existing: present, generated: present, earlier: earlier)
-        #expect(findings == [.noticeLost])
-        #expect(findings.map(\.code) == ["README-NOTICE"])
-        let restored = Rule.Readme.render(
-            repository: "rule-codes/clock",
-            row: nil,
-            manifest: .init(),
-            interface: nil,
-            laws: laws,
-            existing: present,
-            earlier: earlier
-        )
-        #expect(Rule.Readme.notice(in: restored) == Self.notice)
-    }
-
-    static let fenced = """
-        ## Notice
-
-        ```text
-        ## COPYRIGHT HOLDERS
-        Copyright (c) 1998
-        ```
-
-        ~~~~
-        ```
-        ## Laws
-        ~~~
-        ~~~~
-
-        The end.
-        """
-
-    @Test
-    func `a line inside a fenced block is no heading`() {
-        let text = "# iso-8824\n\n" + Self.fenced + "\n\n## Laws\n\n```\n- no law\n## Notice\n```\n\n- `a law`\n"
-        #expect(Rule.Readme.notice(in: text) == Self.fenced)
-        #expect(Rule.Readme.bullets(in: text) == ["`a law`"])
-    }
-
-    @Test
-    func `a stale interface record is reported in place of a difference`() {
-        let findings = Rule.Readme.findings(existing: "a", generated: "b", stale: true)
-        #expect(findings.map(\.code) == ["README-INTERFACE-STALE"])
-        #expect(Rule.Readme.findings(existing: "a", generated: "a", stale: true) == [.interfaceStale])
-    }
-}
+#endif

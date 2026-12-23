@@ -1,6 +1,8 @@
-extension Manifest.Traits.Visitor {
-    struct Element {
-        let name: Swift::String
-        let text: Swift::String
+#if Command
+    extension Manifest.Traits.Visitor {
+        struct Element {
+            let name: Swift::String
+            let text: Swift::String
+        }
     }
-}
+#endif

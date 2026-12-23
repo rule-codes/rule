@@ -1,168 +1,170 @@
-internal import Rule
-internal import SwiftSyntax
+#if Command
+    internal import Rule
+    internal import SwiftSyntax
 
-extension Rule.Source.Surface {
-    struct Walker {
-        var declarations: [Rule.Source.Surface.Declaration] = []
-        var imports: [Rule.Source.Surface.Import] = []
-    }
-}
-
-extension Rule.Source.Surface.Walker {
-    mutating func walk(_ items: CodeBlockItemListSyntax, in scope: Rule.Source.Surface.Scope) {
-        for item in items {
-            if let decl = item.item.as(DeclSyntax.self) { visit(decl, in: scope) }
+    extension Rule.Source.Surface {
+        struct Walker {
+            var declarations: [Rule.Source.Surface.Declaration] = []
+            var imports: [Rule.Source.Surface.Import] = []
         }
     }
 
-    mutating func walk(_ items: MemberBlockItemListSyntax, in scope: Rule.Source.Surface.Scope) {
-        for item in items { visit(item.decl, in: scope) }
-    }
-
-    mutating func visit(_ decl: DeclSyntax, in scope: Rule.Source.Surface.Scope) {
-        if let conditional = decl.as(IfConfigDeclSyntax.self) {
-            for clause in conditional.clauses {
-                switch clause.elements {
-                case .statements(let items): walk(items, in: scope)
-                case .decls(let items): walk(items, in: scope)
-                default: break
-                }
-            }
-            return
-        }
-        if let imported = decl.as(ImportDeclSyntax.self) {
-            keep(imported)
-            return
-        }
-        if let extended = decl.as(ExtensionDeclSyntax.self) {
-            walk(extended, in: scope)
-            return
-        }
-        guard Self.visible(decl, in: scope) else { return }
-        keep(decl, in: scope)
-        guard let group = decl.asProtocol((any DeclGroupSyntax).self) else { return }
-        let inner = Rule.Source.Surface.Scope(
-            name: Self.qualified(Self.name(of: decl), in: scope),
-            visible: true,
-            exported: decl.is(ProtocolDeclSyntax.self)
-        )
-        walk(group.memberBlock.members, in: inner)
-    }
-
-    private mutating func walk(_ extended: ExtensionDeclSyntax, in scope: Rule.Source.Surface.Scope) {
-        let type = Self.normalized(extended.extendedType)
-        let names = extended.modifiers.map(\.name.text)
-        let exported = names.contains("public") || names.contains("open")
-        let hidden = names.contains(where: ["internal", "fileprivate", "private", "package"].contains)
-        let renames = Self.renames(of: DeclSyntax(extended))
-        let header = [Syntax(extended.extendedType)] + [extended.genericWhereClause.map(Syntax.init)].compactMap { $0 }
-        if let inheritance = extended.inheritanceClause, !hidden {
-            let parts = [Syntax(inheritance)] + header
-            for inherited in inheritance.inheritedTypes {
-                let key = "\(type)|conformance \(Self.normalized(inherited.type))"
-                declarations.append(.init(key: key, parts: parts, renames: renames))
+    extension Rule.Source.Surface.Walker {
+        mutating func walk(_ items: CodeBlockItemListSyntax, in scope: Rule.Source.Surface.Scope) {
+            for item in items {
+                if let decl = item.item.as(DeclSyntax.self) { visit(decl, in: scope) }
             }
         }
-        let first = declarations.endIndex
-        walk(extended.memberBlock.members, in: .init(name: type, visible: !hidden, exported: exported))
-        for member in declarations[first...] where member.key.hasPrefix("\(type)|") {
-            declarations.append(.init(key: member.key, parts: header, renames: []))
+
+        mutating func walk(_ items: MemberBlockItemListSyntax, in scope: Rule.Source.Surface.Scope) {
+            for item in items { visit(item.decl, in: scope) }
         }
-    }
 
-    private mutating func keep(_ imported: ImportDeclSyntax) {
-        guard let module = imported.path.first?.name.text else { return }
-        let exposed =
-            imported.modifiers.contains { $0.name.text == "public" }
-            || imported.attributes.contains { element in
-                element.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "_exported"
-            }
-        imports.append(.init(module: module, exposed: exposed, node: Syntax(imported)))
-    }
-
-    private mutating func keep(_ decl: DeclSyntax, in scope: Rule.Source.Surface.Scope) {
-        let renames = Self.renames(of: decl)
-        for shape in Self.shapes(of: decl) {
-            declarations.append(.init(key: "\(scope.name)|\(shape.text)", parts: shape.parts, renames: renames))
-        }
-    }
-}
-
-extension Rule.Source.Surface.Walker {
-    static let modules: Swift.Set<Swift.String> = ["Swift", "Foundation"]
-
-    static func visible(_ decl: DeclSyntax, in scope: Rule.Source.Surface.Scope) -> Swift.Bool {
-        guard scope.visible else { return false }
-        if decl.is(EnumCaseDeclSyntax.self) { return true }
-        let modifiers = decl.asProtocol((any WithModifiersSyntax).self)?.modifiers.filter { $0.detail == nil } ?? []
-        let names = modifiers.map(\.name.text)
-        if names.contains("public") || names.contains("open") { return true }
-        if names.contains(where: ["internal", "fileprivate", "private", "package"].contains) { return false }
-        return scope.exported
-    }
-
-    static func renames(of decl: DeclSyntax) -> [Syntax] {
-        let attributes = decl.asProtocol((any WithAttributesSyntax).self)?.attributes ?? []
-        return attributes.compactMap { element in
-            guard let attribute = element.as(AttributeSyntax.self),
-                attribute.attributeName.trimmedDescription == "available",
-                case .availability(let arguments)? = attribute.arguments
-            else { return nil }
-            var deprecated = false
-            var renamed = false
-            var rewrite = false
-            for argument in arguments {
-                switch argument.argument {
-                case .token(let token):
-                    if token.text == "deprecated" { deprecated = true }
-
-                case .availabilityLabeledArgument(let labeled):
-                    if labeled.label.text == "renamed" { renamed = true }
-                    if labeled.label.text == "message" {
-                        rewrite = labeled.value.trimmedDescription.hasPrefix("\"rewrite: ")
+        mutating func visit(_ decl: DeclSyntax, in scope: Rule.Source.Surface.Scope) {
+            if let conditional = decl.as(IfConfigDeclSyntax.self) {
+                for clause in conditional.clauses {
+                    switch clause.elements {
+                    case .statements(let items): walk(items, in: scope)
+                    case .decls(let items): walk(items, in: scope)
+                    default: break
                     }
+                }
+                return
+            }
+            if let imported = decl.as(ImportDeclSyntax.self) {
+                keep(imported)
+                return
+            }
+            if let extended = decl.as(ExtensionDeclSyntax.self) {
+                walk(extended, in: scope)
+                return
+            }
+            guard Self.visible(decl, in: scope) else { return }
+            keep(decl, in: scope)
+            guard let group = decl.asProtocol((any DeclGroupSyntax).self) else { return }
+            let inner = Rule.Source.Surface.Scope(
+                name: Self.qualified(Self.name(of: decl), in: scope),
+                visible: true,
+                exported: decl.is(ProtocolDeclSyntax.self)
+            )
+            walk(group.memberBlock.members, in: inner)
+        }
 
-                default:
-                    break
+        private mutating func walk(_ extended: ExtensionDeclSyntax, in scope: Rule.Source.Surface.Scope) {
+            let type = Self.normalized(extended.extendedType)
+            let names = extended.modifiers.map(\.name.text)
+            let exported = names.contains("public") || names.contains("open")
+            let hidden = names.contains(where: ["internal", "fileprivate", "private", "package"].contains)
+            let renames = Self.renames(of: DeclSyntax(extended))
+            let header = [Syntax(extended.extendedType)] + [extended.genericWhereClause.map(Syntax.init)].compactMap { $0 }
+            if let inheritance = extended.inheritanceClause, !hidden {
+                let parts = [Syntax(inheritance)] + header
+                for inherited in inheritance.inheritedTypes {
+                    let key = "\(type)|conformance \(Self.normalized(inherited.type))"
+                    declarations.append(.init(key: key, parts: parts, renames: renames))
                 }
             }
-            return deprecated && renamed && !rewrite ? Syntax(attribute) : nil
+            let first = declarations.endIndex
+            walk(extended.memberBlock.members, in: .init(name: type, visible: !hidden, exported: exported))
+            for member in declarations[first...] where member.key.hasPrefix("\(type)|") {
+                declarations.append(.init(key: member.key, parts: header, renames: []))
+            }
+        }
+
+        private mutating func keep(_ imported: ImportDeclSyntax) {
+            guard let module = imported.path.first?.name.text else { return }
+            let exposed =
+                imported.modifiers.contains { $0.name.text == "public" }
+                || imported.attributes.contains { element in
+                    element.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "_exported"
+                }
+            imports.append(.init(module: module, exposed: exposed, node: Syntax(imported)))
+        }
+
+        private mutating func keep(_ decl: DeclSyntax, in scope: Rule.Source.Surface.Scope) {
+            let renames = Self.renames(of: decl)
+            for shape in Self.shapes(of: decl) {
+                declarations.append(.init(key: "\(scope.name)|\(shape.text)", parts: shape.parts, renames: renames))
+            }
         }
     }
 
-    static func qualified(_ name: Swift.String, in scope: Rule.Source.Surface.Scope) -> Swift.String {
-        scope.name.isEmpty ? name : "\(scope.name).\(name)"
-    }
+    extension Rule.Source.Surface.Walker {
+        static let modules: Swift.Set<Swift.String> = ["Swift", "Foundation"]
 
-    static func name(of decl: DeclSyntax) -> Swift.String {
-        decl.asProtocol((any NamedDeclSyntax).self)?.name.text ?? ""
-    }
-
-    static func normalized(_ node: some SyntaxProtocol) -> Swift.String {
-        var words: [Swift.String] = []
-        var skipping = false
-        for token in node.tokens(viewMode: .sourceAccurate) {
-            let word = token.text
-            if word == "@" {
-                skipping = true
-                continue
-            }
-            if skipping {
-                skipping = false
-                continue
-            }
-            if Self.modules.contains(word), let next = token.nextToken(viewMode: .sourceAccurate)?.text,
-                next == "." || next == "::"
-            {
-                continue
-            }
-            if word == "." || word == "::", let previous = token.previousToken(viewMode: .sourceAccurate)?.text,
-                Self.modules.contains(previous)
-            {
-                continue
-            }
-            if word != "any", word != "sending" { words.append(word) }
+        static func visible(_ decl: DeclSyntax, in scope: Rule.Source.Surface.Scope) -> Swift.Bool {
+            guard scope.visible else { return false }
+            if decl.is(EnumCaseDeclSyntax.self) { return true }
+            let modifiers = decl.asProtocol((any WithModifiersSyntax).self)?.modifiers.filter { $0.detail == nil } ?? []
+            let names = modifiers.map(\.name.text)
+            if names.contains("public") || names.contains("open") { return true }
+            if names.contains(where: ["internal", "fileprivate", "private", "package"].contains) { return false }
+            return scope.exported
         }
-        return words.joined(separator: " ")
+
+        static func renames(of decl: DeclSyntax) -> [Syntax] {
+            let attributes = decl.asProtocol((any WithAttributesSyntax).self)?.attributes ?? []
+            return attributes.compactMap { element in
+                guard let attribute = element.as(AttributeSyntax.self),
+                    attribute.attributeName.trimmedDescription == "available",
+                    case .availability(let arguments)? = attribute.arguments
+                else { return nil }
+                var deprecated = false
+                var renamed = false
+                var rewrite = false
+                for argument in arguments {
+                    switch argument.argument {
+                    case .token(let token):
+                        if token.text == "deprecated" { deprecated = true }
+
+                    case .availabilityLabeledArgument(let labeled):
+                        if labeled.label.text == "renamed" { renamed = true }
+                        if labeled.label.text == "message" {
+                            rewrite = labeled.value.trimmedDescription.hasPrefix("\"rewrite: ")
+                        }
+
+                    default:
+                        break
+                    }
+                }
+                return deprecated && renamed && !rewrite ? Syntax(attribute) : nil
+            }
+        }
+
+        static func qualified(_ name: Swift.String, in scope: Rule.Source.Surface.Scope) -> Swift.String {
+            scope.name.isEmpty ? name : "\(scope.name).\(name)"
+        }
+
+        static func name(of decl: DeclSyntax) -> Swift.String {
+            decl.asProtocol((any NamedDeclSyntax).self)?.name.text ?? ""
+        }
+
+        static func normalized(_ node: some SyntaxProtocol) -> Swift.String {
+            var words: [Swift.String] = []
+            var skipping = false
+            for token in node.tokens(viewMode: .sourceAccurate) {
+                let word = token.text
+                if word == "@" {
+                    skipping = true
+                    continue
+                }
+                if skipping {
+                    skipping = false
+                    continue
+                }
+                if Self.modules.contains(word), let next = token.nextToken(viewMode: .sourceAccurate)?.text,
+                    next == "." || next == "::"
+                {
+                    continue
+                }
+                if word == "." || word == "::", let previous = token.previousToken(viewMode: .sourceAccurate)?.text,
+                    Self.modules.contains(previous)
+                {
+                    continue
+                }
+                if word != "any", word != "sending" { words.append(word) }
+            }
+            return words.joined(separator: " ")
+        }
     }
-}
+#endif

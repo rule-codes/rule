@@ -1,174 +1,176 @@
-import Lint
-import Lint_Rule_Test_Support
-import SwiftParser
-import SwiftSyntax
-import Testing
+#if Command
+    import Lint
+    import Lint_Rule_Test_Support
+    import SwiftParser
+    import SwiftSyntax
+    import Testing
 
-@testable import Rule_Linter_Rule_Memory
+    @testable import Rule_Linter_Rule_Memory
 
-extension `Lint.Rule Tests` {
-    @Suite
-    struct `unchecked sendable revalidation anchor Tests` {
-        @Suite struct Unit {}
-        @Suite struct `Edge Case` {}
-        @Suite struct Integration {}
-    }
-}
-
-extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests` {
-    static func findings(
-        in source: Swift::String,
-        file: Swift::String = "Sources/X/Test.swift"
-    )
-        -> [Diagnostic.Record]
-    {
-        let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
-        return Lint.Rule.`unchecked sendable revalidation anchor`.observe(parsed, .warning).findings
-    }
-}
-
-extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.Unit {
-    @Test
-    func `compiler-limitation context with no anchor is flagged`() {
-        let source = """
-            // WHY: Category D — structural Sendable workaround.
-            // (missing WHEN TO REMOVE and TRACKING)
-            extension Container: @unchecked Sendable {}
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        let count = findings.count
-        #expect(count == 1)
-        if count == 1 {
-            #expect(findings[0].identifier == "unchecked sendable revalidation anchor")
-            #expect(findings[0].severity == .warning)
+    extension `Lint.Rule Tests` {
+        @Suite
+        struct `unchecked sendable revalidation anchor Tests` {
+            @Suite struct Unit {}
+            @Suite struct `Edge Case` {}
+            @Suite struct Integration {}
         }
     }
 
-    @Test
-    func `compiler-limitation context with anchor missing TRACKING is flagged`() {
-        let source = """
-            // WHY: Compiler can't prove conditional Sendable for raw-pointer storage.
-            // WHEN TO REMOVE: When compiler gains structural Sendable inference.
-            // (missing TRACKING)
-            extension Container.Variant: @unchecked Sendable where Element: Sendable {}
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        #expect(findings.count == 1)
+    extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests` {
+        static func findings(
+            in source: Swift::String,
+            file: Swift::String = "Sources/X/Test.swift"
+        )
+            -> [Diagnostic.Record]
+        {
+            let parsed = Lint.Source.parsed(from: source, file: Lint.Source.Name(file))
+            return Lint.Rule.`unchecked sendable revalidation anchor`.observe(parsed, .warning).findings
+        }
     }
 
-    @Test
-    func `WORKAROUND header without three markers is flagged`() {
-        let source = """
-            // WORKAROUND: @unchecked Sendable on type-erased clock storage.
-            public struct AnyClock: @unchecked Sendable {
-                private let _erased: () -> Int
+    extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.Unit {
+        @Test
+        func `compiler-limitation context with no anchor is flagged`() {
+            let source = """
+                // WHY: Category D — structural Sendable workaround.
+                // (missing WHEN TO REMOVE and TRACKING)
+                extension Container: @unchecked Sendable {}
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            let count = findings.count
+            #expect(count == 1)
+            if count == 1 {
+                #expect(findings[0].identifier == "unchecked sendable revalidation anchor")
+                #expect(findings[0].severity == .warning)
             }
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        #expect(findings.count == 1)
+        }
+
+        @Test
+        func `compiler-limitation context with anchor missing TRACKING is flagged`() {
+            let source = """
+                // WHY: Compiler can't prove conditional Sendable for raw-pointer storage.
+                // WHEN TO REMOVE: When compiler gains structural Sendable inference.
+                // (missing TRACKING)
+                extension Container.Variant: @unchecked Sendable where Element: Sendable {}
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            #expect(findings.count == 1)
+        }
+
+        @Test
+        func `WORKAROUND header without three markers is flagged`() {
+            let source = """
+                // WORKAROUND: @unchecked Sendable on type-erased clock storage.
+                public struct AnyClock: @unchecked Sendable {
+                    private let _erased: () -> Int
+                }
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            #expect(findings.count == 1)
+        }
+
+        @Test
+        func `until Swift X-Y context missing TRACKING is flagged`() {
+            let source = """
+                // WHY: Atomic<T> can't conform to Sendable when T: ~Copyable.
+                // WHEN TO REMOVE: until Swift 6.5 lands compiler fix.
+                public final class Holder: @unchecked Sendable {
+                    private var atomic: UnsafeMutablePointer<Int>?
+                }
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            #expect(findings.count == 1)
+        }
+
+        @Test
+        func `category D struct with no remove or tracking is flagged`() {
+            let source = """
+                // WHY: Category D — structural Sendable workaround. UnsafeMutablePointer
+                // WHY: blocks structural inference.
+                public struct Buffer: @unchecked Sendable {
+                    private let storage: UnsafeMutablePointer<UInt8>
+                }
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            #expect(findings.count == 1)
+        }
     }
 
-    @Test
-    func `until Swift X-Y context missing TRACKING is flagged`() {
-        let source = """
-            // WHY: Atomic<T> can't conform to Sendable when T: ~Copyable.
-            // WHEN TO REMOVE: until Swift 6.5 lands compiler fix.
-            public final class Holder: @unchecked Sendable {
-                private var atomic: UnsafeMutablePointer<Int>?
-            }
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        #expect(findings.count == 1)
-    }
+    extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.`Edge Case` {
+        @Test
+        func `naked unchecked Sendable with no leading comment is not flagged`() {
+            let source = """
+                extension Container: @unchecked Sendable where Element: Sendable {}
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            #expect(findings.isEmpty)
+        }
 
-    @Test
-    func `category D struct with no remove or tracking is flagged`() {
-        let source = """
-            // WHY: Category D — structural Sendable workaround. UnsafeMutablePointer
-            // WHY: blocks structural inference.
-            public struct Buffer: @unchecked Sendable {
-                private let storage: UnsafeMutablePointer<UInt8>
-            }
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        #expect(findings.count == 1)
-    }
-}
+        @Test
+        func `complete anchor with all three markers is not flagged`() {
+            let source = """
+                // WHY: Category D — structural Sendable workaround (SP-2).
+                // WHEN TO REMOVE: When compiler gains structural Sendable inference through @_rawLayout types.
+                // TRACKING: unsafe-audit-findings.md Category D SP-2.
+                public struct Storage: @unchecked Sendable {
+                    private let _raw: UnsafeMutableRawPointer
+                }
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            #expect(findings.isEmpty)
+        }
 
-extension `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.`Edge Case` {
-    @Test
-    func `naked unchecked Sendable with no leading comment is not flagged`() {
-        let source = """
-            extension Container: @unchecked Sendable where Element: Sendable {}
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        #expect(findings.isEmpty)
-    }
+        @Test
+        func `semantic-responsibility justification is out of scope`() {
+            let source = """
+                // I take semantic responsibility: callers must externally synchronize access.
+                public struct ManualSync: @unchecked Sendable {}
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            #expect(findings.isEmpty)
+        }
 
-    @Test
-    func `complete anchor with all three markers is not flagged`() {
-        let source = """
-            // WHY: Category D — structural Sendable workaround (SP-2).
-            // WHEN TO REMOVE: When compiler gains structural Sendable inference through @_rawLayout types.
-            // TRACKING: unsafe-audit-findings.md Category D SP-2.
-            public struct Storage: @unchecked Sendable {
-                private let _raw: UnsafeMutableRawPointer
-            }
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        #expect(findings.isEmpty)
-    }
+        @Test
+        func `prose mentioning unchecked Sendable without indicator keywords is not flagged`() {
+            let source = """
+                /// This type uses an unchecked conformance for performance reasons.
+                extension Coordinator: @unchecked Sendable {}
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            #expect(findings.isEmpty)
+        }
 
-    @Test
-    func `semantic-responsibility justification is out of scope`() {
-        let source = """
-            // I take semantic responsibility: callers must externally synchronize access.
-            public struct ManualSync: @unchecked Sendable {}
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        #expect(findings.isEmpty)
-    }
+        @Test
+        func `unchecked Codable (not Sendable) is not flagged`() {
+            let source = """
+                public struct Container: @unchecked Codable {}
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            #expect(findings.isEmpty)
+        }
 
-    @Test
-    func `prose mentioning unchecked Sendable without indicator keywords is not flagged`() {
-        let source = """
-            /// This type uses an unchecked conformance for performance reasons.
-            extension Coordinator: @unchecked Sendable {}
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        #expect(findings.isEmpty)
-    }
+        @Test
+        func `plain Sendable without unchecked is not flagged`() {
+            let source = """
+                public struct ValueType: Sendable {}
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            #expect(findings.isEmpty)
+        }
 
-    @Test
-    func `unchecked Codable (not Sendable) is not flagged`() {
-        let source = """
-            public struct Container: @unchecked Codable {}
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        #expect(findings.isEmpty)
+        @Test
+        func `multi-line WHY-prefix anchor with all three markers is not flagged`() {
+            let source = """
+                // WHY: Type-erased clock struct. Stored fields are @Sendable closures +
+                // WHY: generic D: DurationProtocol & Hashable (without Sendable). No
+                // WHY: synchronization, no ~Copyable.
+                // WHEN TO REMOVE: When compiler gains structural Sendable inference through
+                // WHEN TO REMOVE: @Sendable closure storage and generic parameters.
+                // TRACKING: unsafe-audit-findings.md Category D SP-7.
+                public struct AnyClock: @unchecked Sendable {}
+                """
+            let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
+            #expect(findings.isEmpty)
+        }
     }
-
-    @Test
-    func `plain Sendable without unchecked is not flagged`() {
-        let source = """
-            public struct ValueType: Sendable {}
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        #expect(findings.isEmpty)
-    }
-
-    @Test
-    func `multi-line WHY-prefix anchor with all three markers is not flagged`() {
-        let source = """
-            // WHY: Type-erased clock struct. Stored fields are @Sendable closures +
-            // WHY: generic D: DurationProtocol & Hashable (without Sendable). No
-            // WHY: synchronization, no ~Copyable.
-            // WHEN TO REMOVE: When compiler gains structural Sendable inference through
-            // WHEN TO REMOVE: @Sendable closure storage and generic parameters.
-            // TRACKING: unsafe-audit-findings.md Category D SP-7.
-            public struct AnyClock: @unchecked Sendable {}
-            """
-        let findings = `Lint.Rule Tests`.`unchecked sendable revalidation anchor Tests`.findings(in: source)
-        #expect(findings.isEmpty)
-    }
-}
+#endif

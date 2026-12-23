@@ -1,1 +1,3 @@
-internal enum Structure {}
+#if Command
+    internal enum Structure {}
+#endif

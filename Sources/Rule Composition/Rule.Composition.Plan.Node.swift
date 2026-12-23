@@ -1,32 +1,34 @@
-internal import JSON
-package import Rule
+#if Command
+    internal import JSON
+    package import Rule
 
-extension Rule.Composition.Plan {
-    package struct Node: Swift.Sendable, Swift.Equatable {
-        package var name: Swift.String
-        package var kind: Rule.Kind?
-        package var files: Swift.Int
-        package var dependencies: [Swift.String]
-        package var sha: Swift.String
-        package var platforms: [Swift.String]
-        package var target: Swift.String
+    extension Rule.Composition.Plan {
+        package struct Node: Swift.Sendable, Swift.Equatable {
+            package var name: Swift.String
+            package var kind: Rule.Kind?
+            package var files: Swift.Int
+            package var dependencies: [Swift.String]
+            package var sha: Swift.String
+            package var platforms: [Swift.String]
+            package var target: Swift.String
 
-        package init(
-            name: Swift.String,
-            kind: Rule.Kind?,
-            files: Swift.Int,
-            dependencies: [Swift.String],
-            sha: Swift.String = "",
-            platforms: [Swift.String] = [],
-            target: Swift.String = ""
-        ) {
-            self.name = name
-            self.kind = kind
-            self.files = files
-            self.dependencies = dependencies
-            self.sha = sha
-            self.platforms = platforms
-            self.target = target
+            package init(
+                name: Swift.String,
+                kind: Rule.Kind?,
+                files: Swift.Int,
+                dependencies: [Swift.String],
+                sha: Swift.String = "",
+                platforms: [Swift.String] = [],
+                target: Swift.String = ""
+            ) {
+                self.name = name
+                self.kind = kind
+                self.files = files
+                self.dependencies = dependencies
+                self.sha = sha
+                self.platforms = platforms
+                self.target = target
+            }
         }
     }
-}
+#endif

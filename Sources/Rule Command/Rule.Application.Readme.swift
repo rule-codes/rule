@@ -1,345 +1,347 @@
-package import Command
-import Compiler
-import Compiler_Symbol_Graph
-import Console
-import File_System
-import Git
-import JSON
-import Process
-package import Rule
-import Rule_CI_Validation
-import Rule_Counted
-import Rule_Readme
+#if Command
+    package import Command
+    import Compiler
+    import Compiler_Symbol_Graph
+    import Console
+    import File_System
+    import Git
+    import JSON
+    import Process
+    package import Rule
+    import Rule_CI_Validation
+    import Rule_Counted
+    import Rule_Readme
 
-extension Rule.Application {
-    package struct Readme: Sendable, Command::Command.`Protocol` {
-        package var repository: Swift.String
-        package var inventory: Swift.String
-        package var interface: Swift.String
-        package var offer: Swift.String
-        package var local: Swift.Bool
-        package var check: Swift.Bool
-        package var write: Swift.Bool
-        package var json: Swift.Bool
+    extension Rule.Application {
+        package struct Readme: Sendable, Command::Command.`Protocol` {
+            package var repository: Swift.String
+            package var inventory: Swift.String
+            package var interface: Swift.String
+            package var offer: Swift.String
+            package var local: Swift.Bool
+            package var check: Swift.Bool
+            package var write: Swift.Bool
+            package var json: Swift.Bool
 
-        package init(
-            repository: Swift.String = "",
-            inventory: Swift.String = "",
-            interface: Swift.String = "",
-            offer: Swift.String = "",
-            local: Swift.Bool = false,
-            check: Swift.Bool = false,
-            write: Swift.Bool = false,
-            json: Swift.Bool = false
-        ) {
-            self.repository = repository
-            self.inventory = inventory
-            self.interface = interface
-            self.offer = offer
-            self.local = local
-            self.check = check
-            self.write = write
-            self.json = json
+            package init(
+                repository: Swift.String = "",
+                inventory: Swift.String = "",
+                interface: Swift.String = "",
+                offer: Swift.String = "",
+                local: Swift.Bool = false,
+                check: Swift.Bool = false,
+                write: Swift.Bool = false,
+                json: Swift.Bool = false
+            ) {
+                self.repository = repository
+                self.inventory = inventory
+                self.interface = interface
+                self.offer = offer
+                self.local = local
+                self.check = check
+                self.write = write
+                self.json = json
+            }
         }
     }
-}
 
-extension Rule.Application.Readme {
-    package static var configuration: Command::Command.Configuration {
-        .init(
-            name: "readme",
-            abstract: "Print or write the package's generated README, or check README.md against it.",
-            discussion: """
-                Run it in a package directory. The README holds the repository's description and class from \
-                rule.codes' inventory, the licence, the install lines of its library products, \
-                the products, traits and platforms of Package.swift, the types and \
-                protocols of the public interface rule.codes records for the repository, the operations of each \
-                @Interface its targets declare (by name, and by HTTP method and path where the operation has a \
-                route), and the law functions \
-                of its Test Support targets, in the directories Package.swift gives them: their package functions \
-                whose result names Violation, and the package static functions returning Bool in a type named \
-                Laws. The Laws section lists the law functions only, and a package with none has no Laws \
-                section. --write writes the generated README to README.md, \
-                which it reads first; a shell redirect to README.md empties the file before it can be read, \
-                so its Notice section would be lost. A `## Notice` section of README.md, which holds the \
-                licence notices of third-party code, stays word for word at the end of the generated README; \
-                where README.md has none, the section of the newest commit of README.md that held one comes \
-                back. A repository \
-                with no interface record gets no Interface section. --local makes both \
-                from the checkout instead, for a repository rule.codes does not hold, such as a private one: the \
-                inventory statement from .github/metadata.yaml (its description and class lines) and the platforms \
-                of Package.swift, and the interface record from the symbol graphs `swift package \
-                dump-symbol-graph` writes for the library targets, as the sweep's interface check records them; \
-                it fetches nothing and sends nothing. The licence line stands above the install lines, in the \
-                README of every repository that is not private: AGPL 3.0 only, or the commercial licence with its \
-                lowest yearly price and the link to https://rule.codes/licence. The price is the lowest yearly \
-                figure of the published offer, https://rule.codes/licence.json, or of the local copy --offer \
-                names; with --local and no --offer the line names no price. A repository whose inventory statement \
-                names a vendor (vendor) is a vendor interface: its README starts by saying that it is unofficial \
-                and not affiliated with the vendor. Where the statement names other software that declares the \
-                module of the first library product (clash), the README says under the install lines that the two \
-                cannot be linked into one app. --check prints \
-                README-GENERATED when README.md is not the generated text, README-INTERFACE-STALE in its place when \
-                Sources or Package.swift changed since the commit of rule.codes' interface record (without --check \
-                the command then stops and writes nothing), and README-NOTICE when README.md has \
-                no Notice section but an earlier commit of it had one. --check --json prints instead one JSON \
-                object, as coverage and conformances print theirs: package, state (green or red), the count of \
-                each finding under its code, and the counts of law functions and law bullets. The exit status is 0 when it printed the README or \
-                found nothing, 1 when it found something, and 2 when it could not run.
+    extension Rule.Application.Readme {
+        package static var configuration: Command::Command.Configuration {
+            .init(
+                name: "readme",
+                abstract: "Print or write the package's generated README, or check README.md against it.",
+                discussion: """
+                    Run it in a package directory. The README holds the repository's description and class from \
+                    rule.codes' inventory, the licence, the install lines of its library products, \
+                    the products, traits and platforms of Package.swift, the types and \
+                    protocols of the public interface rule.codes records for the repository, the operations of each \
+                    @Interface its targets declare (by name, and by HTTP method and path where the operation has a \
+                    route), and the law functions \
+                    of its Test Support targets, in the directories Package.swift gives them: their package functions \
+                    whose result names Violation, and the package static functions returning Bool in a type named \
+                    Laws. The Laws section lists the law functions only, and a package with none has no Laws \
+                    section. --write writes the generated README to README.md, \
+                    which it reads first; a shell redirect to README.md empties the file before it can be read, \
+                    so its Notice section would be lost. A `## Notice` section of README.md, which holds the \
+                    licence notices of third-party code, stays word for word at the end of the generated README; \
+                    where README.md has none, the section of the newest commit of README.md that held one comes \
+                    back. A repository \
+                    with no interface record gets no Interface section. --local makes both \
+                    from the checkout instead, for a repository rule.codes does not hold, such as a private one: the \
+                    inventory statement from .github/metadata.yaml (its description and class lines) and the platforms \
+                    of Package.swift, and the interface record from the symbol graphs `swift package \
+                    dump-symbol-graph` writes for the library targets, as the sweep's interface check records them; \
+                    it fetches nothing and sends nothing. The licence line stands above the install lines, in the \
+                    README of every repository that is not private: AGPL 3.0 only, or the commercial licence with its \
+                    lowest yearly price and the link to https://rule.codes/licence. The price is the lowest yearly \
+                    figure of the published offer, https://rule.codes/licence.json, or of the local copy --offer \
+                    names; with --local and no --offer the line names no price. A repository whose inventory statement \
+                    names a vendor (vendor) is a vendor interface: its README starts by saying that it is unofficial \
+                    and not affiliated with the vendor. Where the statement names other software that declares the \
+                    module of the first library product (clash), the README says under the install lines that the two \
+                    cannot be linked into one app. --check prints \
+                    README-GENERATED when README.md is not the generated text, README-INTERFACE-STALE in its place when \
+                    Sources or Package.swift changed since the commit of rule.codes' interface record (without --check \
+                    the command then stops and writes nothing), and README-NOTICE when README.md has \
+                    no Notice section but an earlier commit of it had one. --check --json prints instead one JSON \
+                    object, as coverage and conformances print theirs: package, state (green or red), the count of \
+                    each finding under its code, and the counts of law functions and law bullets. The exit status is 0 when it printed the README or \
+                    found nothing, 1 when it found something, and 2 when it could not run.
 
-                The family of a README says which checks `rule codes ci -- package validate` holds it to. It is stated \
-                per repository in rule.codes' inventory, as the field readme of the signed-in tool census_state; a \
-                repository with none stated gets the finding README-family-unset. The families:
+                    The family of a README says which checks `rule codes ci -- package validate` holds it to. It is stated \
+                    per repository in rule.codes' inventory, as the field readme of the signed-in tool census_state; a \
+                    repository with none stated gets the finding README-family-unset. The families:
 
-                """ + Rule.CI.Validation.Readme.Family.help
-        )
-    }
+                    """ + Rule.CI.Validation.Readme.Family.help
+            )
+        }
 
-    package static var schema: Command::Command.Schema.Definition<Self> {
-        .init {
-            Command::Command.Option(
-                \.repository,
-                name: .long(.literal("repository")),
-                placeholder: "owner/name",
-                help: .init(abstract: "The repository the package is, as rule.codes names it.")
-            )
-            Command::Command.Option(
-                \.inventory,
-                name: .long(.literal("inventory")),
-                placeholder: "path",
-                help: .init(abstract: Rule.Inventory.help)
-            )
-            Command::Command.Option(
-                \.interface,
-                name: .long(.literal("interface")),
-                placeholder: "path",
-                help: .init(abstract: "A local copy of the interface record (default: fetched from rule.codes).")
-            )
-            Command::Command.Option(
-                \.offer,
-                name: .long(.literal("offer")),
-                placeholder: "path",
-                help: .init(abstract: "A local copy of the published offer (default: fetched from rule.codes).")
-            )
-            Command::Command.Flag(
-                \.local,
-                name: .long(.literal("local")),
-                help: .init(
-                    abstract: "Make the inventory statement from .github/metadata.yaml and the interface record from a local build."
+        package static var schema: Command::Command.Schema.Definition<Self> {
+            .init {
+                Command::Command.Option(
+                    \.repository,
+                    name: .long(.literal("repository")),
+                    placeholder: "owner/name",
+                    help: .init(abstract: "The repository the package is, as rule.codes names it.")
                 )
-            )
-            Command::Command.Flag(
-                \.check,
-                name: .long(.literal("check")),
-                help: .init(abstract: "Check README.md against the generated README.")
-            )
-            Command::Command.Flag(
-                \.write,
-                name: .long(.literal("write")),
-                help: .init(abstract: "Write the generated README to README.md, keeping its Notice section.")
-            )
-            Command::Command.Flag(
-                \.json,
-                name: .long(.literal("json")),
-                help: .init(abstract: "With --check, print one JSON object with the counted findings.")
-            )
-        }
-    }
-
-    package mutating func run() async throws(Rule::Rule.Error) {
-        let code: Swift.Int32
-        do throws(Rule::Rule.Error) {
-            code = try await outcome()
-        } catch {
-            Console.Output.error("rule codes readme: \(error)\n")
-            code = 2
-        }
-        Process.Exit.normal(code)
-    }
-
-    private func outcome() async throws(Rule::Rule.Error) -> Swift.Int32 {
-        guard let slug = Rule.Repository.Slug(repository) else { throw .configuration("give --repository owner/name") }
-        if write, check { throw .configuration("give --write or --check, not both") }
-        if local, !inventory.isEmpty || !self.interface.isEmpty { throw .configuration("give --local or --inventory and --interface, not both") }
-        let package = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
-        let manifest = Rule::Rule.Readme.Manifest(package)
-        let row: Rule::Rule.Inventory.Row?
-        let interface: Rule::Rule.Readme.Interface?
-        let published: Swift.String? =
-            if !offer.isEmpty {
-                try Rule.Application.Rename.text(at: Rule.Application.Compose.path(offer))
-            } else if local {
-                nil
-            } else {
-                try await Self.fetched(Rule::Rule.Readme.Offer.location, what: "the published offer")
-            }
-        if !local, published == nil { throw .process("\(Rule::Rule.Readme.Offer.location) answers 404") }
-        let terms = try published.map { text throws(Rule::Rule.Error) in try Rule::Rule.Readme.Offer(json: text) }
-        if local {
-            row = try Self.metadata().row(repository: slug, manifest: manifest)
-            interface = try await Self.built(Rule::Rule.Counted.Manifest(package))
-        } else {
-            row = try await Rule.Inventory.obtain(inventory)[repository]
-            let record = try await Self.record(of: repository, at: self.interface)
-            interface = try record.map { text throws(Rule::Rule.Error) in try Rule::Rule.Readme.Interface(json: text) }
-        }
-        let stale = local ? false : try Self.stale(interface)
-        if stale, !check {
-            throw .configuration(
-                "the interface record is of \(interface?.sha ?? ""), and Sources or Package.swift changed since; wait for the next sweep"
-            )
-        }
-        var sources: [Swift.String] = []
-        for directory in manifest.supports {
-            for file in try Rule.Application.Allocations.swiftFiles(under: directory) {
-                sources.append(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file)))
-            }
-        }
-        let laws = Rule::Rule.Readme.Laws(sources: sources)
-        var declarations: [Swift.String] = []
-        for directory in manifest.sources {
-            for file in try Rule.Application.Allocations.swiftFiles(under: directory) {
-                declarations.append(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file)))
-            }
-        }
-        let path = try Rule.Application.Compose.path("README.md")
-        let existing = File(path).stat.isFile ? try Rule.Application.Rename.text(at: path) : nil
-        let earlier = Rule::Rule.Readme.notice(in: existing) == nil ? Self.earlier() : nil
-        let generated = Rule::Rule.Readme.render(
-            repository: repository,
-            row: row,
-            manifest: manifest,
-            interface: interface,
-            contracts: Rule::Rule.Readme.contracts(in: declarations),
-            offer: terms,
-            laws: laws,
-            existing: existing,
-            earlier: earlier
-        )
-        if write {
-            if existing != generated { try Rule.Application.Rename.write(generated, to: path) }
-            return 0
-        }
-        guard check else {
-            print(generated, terminator: "")
-            return 0
-        }
-        let findings = Rule::Rule.Readme.findings(existing: existing, generated: generated, earlier: earlier, stale: stale)
-        if json {
-            func count(_ code: Swift.String) -> JSON { .number(findings.count { $0.code == code }) }
-            print(
-                JSON.object([
-                    ("package", .string(repository)),
-                    ("state", .string(findings.isEmpty ? "green" : "red")),
-                    ("README-GENERATED", count("README-GENERATED")),
-                    ("README-INTERFACE-STALE", count("README-INTERFACE-STALE")),
-                    ("README-NOTICE", count("README-NOTICE")),
-                    ("law functions", .number(laws.functions.count)),
-                    ("law bullets", .number(Rule::Rule.Readme.bullets(in: existing ?? "").count)),
-                ]).serialize()
-            )
-        } else {
-            for finding in findings { print("\(repository)\t\(finding.code)\t\(finding.message)") }
-        }
-        return findings.isEmpty ? 0 : 1
-    }
-
-    private static func earlier() -> Swift.String? {
-        guard let log = git(["log", "--format=%H", "-S", Rule::Rule.Readme.heading, "--", "README.md"]) else { return nil }
-        guard let commit = log.split(separator: "\n").first else { return nil }
-        for revision in ["\(commit)", "\(commit)^"] {
-            let text = git(["show", "\(revision):README.md"])
-            if Rule::Rule.Readme.notice(in: text) != nil { return text }
-        }
-        return nil
-    }
-
-    static func stale(_ interface: Rule::Rule.Readme.Interface?, in folder: Swift.String = ".") throws(Rule::Rule.Error) -> Swift.Bool {
-        guard let sha = interface?.sha, !sha.isEmpty else { return false }
-        let commit = "\(sha)^{commit}"
-        if git(["-C", folder, "cat-file", "-e", commit]) == nil {
-            _ = git(["-C", folder, "fetch", "--quiet", "origin", sha])
-            guard git(["-C", folder, "cat-file", "-e", commit]) != nil else {
-                throw .process("the interface record is of \(sha), a commit this checkout and its origin do not have")
-            }
-        }
-        guard let changed = git(["-C", folder, "diff", "--name-only", sha, "HEAD", "--", "Sources", "Package.swift"]) else {
-            throw .process("git cannot compare \(sha) with HEAD")
-        }
-        return !changed.isEmpty
-    }
-
-    private static func git(_ arguments: [Swift.String]) -> Swift.String? {
-        do throws(Process.Error) {
-            let output = try Process.Spawn.run(
-                .init(executable: "/usr/bin/env", arguments: ["git"] + arguments, stdout: .pipe, stderr: .pipe)
-            )
-            guard case .exited(0) = output.status else { return nil }
-            return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
-        } catch {
-            return nil
-        }
-    }
-
-    private static func metadata() throws(Rule::Rule.Error) -> Rule::Rule.Readme.Metadata {
-        let path = try Rule.Application.Compose.path(Rule::Rule.Readme.Metadata.path.description)
-        guard File(path).stat.isFile else {
-            throw .configuration("--local reads \(Rule::Rule.Readme.Metadata.path), and the checkout has none")
-        }
-        return Rule::Rule.Readme.Metadata(yaml: try Rule.Application.Rename.text(at: path))
-    }
-
-    private static func built(_ manifest: Rule::Rule.Counted.Manifest) async throws(Rule::Rule.Error) -> Rule::Rule.Readme.Interface {
-        let root: Swift.String
-        do throws(File.System.Canonical.Error) {
-            root = "\(try File.System.Canonical.resolve("."))"
-        } catch {
-            throw .filesystem("cannot resolve the current directory: \(error)")
-        }
-        let graphs = try await Rule.Application.Unused.graphs(build: ".build")
-        var modules: [Swift.String: [Rule::Rule.Readme.Interface.Symbol]] = [:]
-        var seen: Swift.Set<Swift.String> = []
-        for library in manifest.libraries {
-            for graph in graphs {
-                for symbol in graph.declared(in: "\(root)/\(library.path)") where seen.insert(symbol.identifier).inserted {
-                    modules[graph.module, default: []].append(.init(kind: symbol.kind, name: symbol.name))
-                }
-            }
-        }
-        return Rule::Rule.Readme.Interface(
-            sha: "",
-            modules: modules.keys.sorted().map { .init(name: $0, symbols: modules[$0] ?? []) }
-        )
-    }
-
-    private static func record(of repository: Swift.String, at path: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
-        guard path.isEmpty else { return try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path)) }
-        return try await fetched(Rule::Rule.Readme.Interface.location(of: repository), what: "the interface record")
-    }
-
-    private static func fetched(_ location: Swift.String, what: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
-        try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) -> Swift.String? in
-            let output: Process.Output
-            do throws(Process.Error) {
-                output = try Process.Spawn.run(
-                    .init(
-                        executable: "curl",
-                        arguments: ["--silent", "--show-error", "--location", "--max-time", "60", "--write-out", "\n%{http_code}", location],
-                        stdout: .pipe,
-                        stderr: .pipe
+                Command::Command.Option(
+                    \.inventory,
+                    name: .long(.literal("inventory")),
+                    placeholder: "path",
+                    help: .init(abstract: Rule.Inventory.help)
+                )
+                Command::Command.Option(
+                    \.interface,
+                    name: .long(.literal("interface")),
+                    placeholder: "path",
+                    help: .init(abstract: "A local copy of the interface record (default: fetched from rule.codes).")
+                )
+                Command::Command.Option(
+                    \.offer,
+                    name: .long(.literal("offer")),
+                    placeholder: "path",
+                    help: .init(abstract: "A local copy of the published offer (default: fetched from rule.codes).")
+                )
+                Command::Command.Flag(
+                    \.local,
+                    name: .long(.literal("local")),
+                    help: .init(
+                        abstract: "Make the inventory statement from .github/metadata.yaml and the interface record from a local build."
                     )
                 )
+                Command::Command.Flag(
+                    \.check,
+                    name: .long(.literal("check")),
+                    help: .init(abstract: "Check README.md against the generated README.")
+                )
+                Command::Command.Flag(
+                    \.write,
+                    name: .long(.literal("write")),
+                    help: .init(abstract: "Write the generated README to README.md, keeping its Notice section.")
+                )
+                Command::Command.Flag(
+                    \.json,
+                    name: .long(.literal("json")),
+                    help: .init(abstract: "With --check, print one JSON object with the counted findings.")
+                )
+            }
+        }
+
+        package mutating func run() async throws(Rule::Rule.Error) {
+            let code: Swift.Int32
+            do throws(Rule::Rule.Error) {
+                code = try await outcome()
             } catch {
-                throw .process("cannot run curl to fetch \(what): \(error)")
+                Console.Output.error("rule codes readme: \(error)\n")
+                code = 2
             }
-            let text = Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
-            guard case .exited(0) = output.status, let newline = text.lastIndex(of: "\n") else {
-                throw .process("cannot fetch \(location): curl ended \(output.status)")
+            Process.Exit.normal(code)
+        }
+
+        private func outcome() async throws(Rule::Rule.Error) -> Swift.Int32 {
+            guard let slug = Rule.Repository.Slug(repository) else { throw .configuration("give --repository owner/name") }
+            if write, check { throw .configuration("give --write or --check, not both") }
+            if local, !inventory.isEmpty || !self.interface.isEmpty { throw .configuration("give --local or --inventory and --interface, not both") }
+            let package = try Rule.Application.Rename.text(at: Rule.Application.Compose.path("Package.swift"))
+            let manifest = Rule::Rule.Readme.Manifest(package)
+            let row: Rule::Rule.Inventory.Row?
+            let interface: Rule::Rule.Readme.Interface?
+            let published: Swift.String? =
+                if !offer.isEmpty {
+                    try Rule.Application.Rename.text(at: Rule.Application.Compose.path(offer))
+                } else if local {
+                    nil
+                } else {
+                    try await Self.fetched(Rule::Rule.Readme.Offer.location, what: "the published offer")
+                }
+            if !local, published == nil { throw .process("\(Rule::Rule.Readme.Offer.location) answers 404") }
+            let terms = try published.map { text throws(Rule::Rule.Error) in try Rule::Rule.Readme.Offer(json: text) }
+            if local {
+                row = try Self.metadata().row(repository: slug, manifest: manifest)
+                interface = try await Self.built(Rule::Rule.Counted.Manifest(package))
+            } else {
+                row = try await Rule.Inventory.obtain(inventory)[repository]
+                let record = try await Self.record(of: repository, at: self.interface)
+                interface = try record.map { text throws(Rule::Rule.Error) in try Rule::Rule.Readme.Interface(json: text) }
             }
-            let status = text[text.index(after: newline)...]
-            if status == "404" { return nil }
-            guard status == "200" else { throw .process("cannot fetch \(location): HTTP \(status)") }
-            return Swift.String(text[..<newline])
+            let stale = local ? false : try Self.stale(interface)
+            if stale, !check {
+                throw .configuration(
+                    "the interface record is of \(interface?.sha ?? ""), and Sources or Package.swift changed since; wait for the next sweep"
+                )
+            }
+            var sources: [Swift.String] = []
+            for directory in manifest.supports {
+                for file in try Rule.Application.Allocations.swiftFiles(under: directory) {
+                    sources.append(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file)))
+                }
+            }
+            let laws = Rule::Rule.Readme.Laws(sources: sources)
+            var declarations: [Swift.String] = []
+            for directory in manifest.sources {
+                for file in try Rule.Application.Allocations.swiftFiles(under: directory) {
+                    declarations.append(try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file)))
+                }
+            }
+            let path = try Rule.Application.Compose.path("README.md")
+            let existing = File(path).stat.isFile ? try Rule.Application.Rename.text(at: path) : nil
+            let earlier = Rule::Rule.Readme.notice(in: existing) == nil ? Self.earlier() : nil
+            let generated = Rule::Rule.Readme.render(
+                repository: repository,
+                row: row,
+                manifest: manifest,
+                interface: interface,
+                contracts: Rule::Rule.Readme.contracts(in: declarations),
+                offer: terms,
+                laws: laws,
+                existing: existing,
+                earlier: earlier
+            )
+            if write {
+                if existing != generated { try Rule.Application.Rename.write(generated, to: path) }
+                return 0
+            }
+            guard check else {
+                print(generated, terminator: "")
+                return 0
+            }
+            let findings = Rule::Rule.Readme.findings(existing: existing, generated: generated, earlier: earlier, stale: stale)
+            if json {
+                func count(_ code: Swift.String) -> JSON { .number(findings.count { $0.code == code }) }
+                print(
+                    JSON.object([
+                        ("package", .string(repository)),
+                        ("state", .string(findings.isEmpty ? "green" : "red")),
+                        ("README-GENERATED", count("README-GENERATED")),
+                        ("README-INTERFACE-STALE", count("README-INTERFACE-STALE")),
+                        ("README-NOTICE", count("README-NOTICE")),
+                        ("law functions", .number(laws.functions.count)),
+                        ("law bullets", .number(Rule::Rule.Readme.bullets(in: existing ?? "").count)),
+                    ]).serialize()
+                )
+            } else {
+                for finding in findings { print("\(repository)\t\(finding.code)\t\(finding.message)") }
+            }
+            return findings.isEmpty ? 0 : 1
+        }
+
+        private static func earlier() -> Swift.String? {
+            guard let log = git(["log", "--format=%H", "-S", Rule::Rule.Readme.heading, "--", "README.md"]) else { return nil }
+            guard let commit = log.split(separator: "\n").first else { return nil }
+            for revision in ["\(commit)", "\(commit)^"] {
+                let text = git(["show", "\(revision):README.md"])
+                if Rule::Rule.Readme.notice(in: text) != nil { return text }
+            }
+            return nil
+        }
+
+        static func stale(_ interface: Rule::Rule.Readme.Interface?, in folder: Swift.String = ".") throws(Rule::Rule.Error) -> Swift.Bool {
+            guard let sha = interface?.sha, !sha.isEmpty else { return false }
+            let commit = "\(sha)^{commit}"
+            if git(["-C", folder, "cat-file", "-e", commit]) == nil {
+                _ = git(["-C", folder, "fetch", "--quiet", "origin", sha])
+                guard git(["-C", folder, "cat-file", "-e", commit]) != nil else {
+                    throw .process("the interface record is of \(sha), a commit this checkout and its origin do not have")
+                }
+            }
+            guard let changed = git(["-C", folder, "diff", "--name-only", sha, "HEAD", "--", "Sources", "Package.swift"]) else {
+                throw .process("git cannot compare \(sha) with HEAD")
+            }
+            return !changed.isEmpty
+        }
+
+        private static func git(_ arguments: [Swift.String]) -> Swift.String? {
+            do throws(Process.Error) {
+                let output = try Process.Spawn.run(
+                    .init(executable: "/usr/bin/env", arguments: ["git"] + arguments, stdout: .pipe, stderr: .pipe)
+                )
+                guard case .exited(0) = output.status else { return nil }
+                return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
+            } catch {
+                return nil
+            }
+        }
+
+        private static func metadata() throws(Rule::Rule.Error) -> Rule::Rule.Readme.Metadata {
+            let path = try Rule.Application.Compose.path(Rule::Rule.Readme.Metadata.path.description)
+            guard File(path).stat.isFile else {
+                throw .configuration("--local reads \(Rule::Rule.Readme.Metadata.path), and the checkout has none")
+            }
+            return Rule::Rule.Readme.Metadata(yaml: try Rule.Application.Rename.text(at: path))
+        }
+
+        private static func built(_ manifest: Rule::Rule.Counted.Manifest) async throws(Rule::Rule.Error) -> Rule::Rule.Readme.Interface {
+            let root: Swift.String
+            do throws(File.System.Canonical.Error) {
+                root = "\(try File.System.Canonical.resolve("."))"
+            } catch {
+                throw .filesystem("cannot resolve the current directory: \(error)")
+            }
+            let graphs = try await Rule.Application.Unused.graphs(build: ".build")
+            var modules: [Swift.String: [Rule::Rule.Readme.Interface.Symbol]] = [:]
+            var seen: Swift.Set<Swift.String> = []
+            for library in manifest.libraries {
+                for graph in graphs {
+                    for symbol in graph.declared(in: "\(root)/\(library.path)") where seen.insert(symbol.identifier).inserted {
+                        modules[graph.module, default: []].append(.init(kind: symbol.kind, name: symbol.name))
+                    }
+                }
+            }
+            return Rule::Rule.Readme.Interface(
+                sha: "",
+                modules: modules.keys.sorted().map { .init(name: $0, symbols: modules[$0] ?? []) }
+            )
+        }
+
+        private static func record(of repository: Swift.String, at path: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
+            guard path.isEmpty else { return try Rule.Application.Rename.text(at: Rule.Application.Compose.path(path)) }
+            return try await fetched(Rule::Rule.Readme.Interface.location(of: repository), what: "the interface record")
+        }
+
+        private static func fetched(_ location: Swift.String, what: Swift.String) async throws(Rule::Rule.Error) -> Swift.String? {
+            try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) -> Swift.String? in
+                let output: Process.Output
+                do throws(Process.Error) {
+                    output = try Process.Spawn.run(
+                        .init(
+                            executable: "curl",
+                            arguments: ["--silent", "--show-error", "--location", "--max-time", "60", "--write-out", "\n%{http_code}", location],
+                            stdout: .pipe,
+                            stderr: .pipe
+                        )
+                    )
+                } catch {
+                    throw .process("cannot run curl to fetch \(what): \(error)")
+                }
+                let text = Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self)
+                guard case .exited(0) = output.status, let newline = text.lastIndex(of: "\n") else {
+                    throw .process("cannot fetch \(location): curl ended \(output.status)")
+                }
+                let status = text[text.index(after: newline)...]
+                if status == "404" { return nil }
+                guard status == "200" else { throw .process("cannot fetch \(location): HTTP \(status)") }
+                return Swift.String(text[..<newline])
+            }
         }
     }
-}
+#endif

@@ -1,340 +1,342 @@
-import File_System
-import Package_Manager
-import Package_Manager_Model
-import Process
-package import Rule
-import Rule_Composition
+#if Command
+    import File_System
+    import Package_Manager
+    import Package_Manager_Model
+    import Process
+    package import Rule
+    import Rule_Composition
 
-extension Rule.Application.Compose {
-    struct Build {
-        var composition: Rule::Rule.Composition?
-        var verdicts: [Verdict] = []
-        var removed: Swift.Set<Swift.String> = []
-        var untested: Swift.Set<Swift.String> = []
-        var runs = 0
-        var weights: [Rule::Rule.Composition.Weight] = []
-        var finished = false
-    }
+    extension Rule.Application.Compose {
+        struct Build {
+            var composition: Rule::Rule.Composition?
+            var verdicts: [Verdict] = []
+            var removed: Swift.Set<Swift.String> = []
+            var untested: Swift.Set<Swift.String> = []
+            var runs = 0
+            var weights: [Rule::Rule.Composition.Weight] = []
+            var finished = false
+        }
 
-    func building(
-        _ members: [Rule::Rule.Composition.Member],
-        in directory: File.Directory,
-        logs: Swift.String
-    ) async throws(Rule::Rule.Error) -> Build {
-        var build = Build()
-        let rounds = Swift.max(self.rounds ?? 16, 1)
-        var layered = false
-        if weighed { _ = try await weights(in: directory) }
-        for round in 1...rounds {
-            let kept = build.kept(members)
-            let composition = try Rule::Rule.Composition(
-                kept,
-                traits: defaults ? .defaults : .declared,
-                deprecations: lenient ? .warnings : .stated
-            )
-            for departure in composition.departures {
-                build.removed.insert("\(departure.member)")
-                build.say(departure.member, departure.state, departure.detail)
-            }
-            try await Self.blocking { () throws(Rule::Rule.Error) in
-                try composition.write(into: directory)
-            }
-            let resolution = try await swift(
-                ["package", "resolve"],
-                in: directory,
-                log: "\(logs)/resolve-\(round).log"
-            )
-            guard resolution.status == .exited(code: 0) else {
-                let first = Self.first(error: resolution.text)
-                for member in composition.members {
-                    build.say(
-                        member.name,
-                        .notrun,
-                        "the package did not resolve: \(first ?? "\(resolution.status)")"
-                    )
+        func building(
+            _ members: [Rule::Rule.Composition.Member],
+            in directory: File.Directory,
+            logs: Swift.String
+        ) async throws(Rule::Rule.Error) -> Build {
+            var build = Build()
+            let rounds = Swift.max(self.rounds ?? 16, 1)
+            var layered = false
+            if weighed { _ = try await weights(in: directory) }
+            for round in 1...rounds {
+                let kept = build.kept(members)
+                let composition = try Rule::Rule.Composition(
+                    kept,
+                    traits: defaults ? .defaults : .declared,
+                    deprecations: lenient ? .warnings : .stated
+                )
+                for departure in composition.departures {
+                    build.removed.insert("\(departure.member)")
+                    build.say(departure.member, departure.state, departure.detail)
                 }
-                return build
-            }
-            try await Self.blocking { () throws(Rule::Rule.Error) in
-                try Self.refuse(fetched: directory, naming: composition.members)
-            }
-            let whole =
-                try await xcodebuild
-                ? self.xcode(in: directory, log: "\(logs)/build-\(round).log")
-                : swift(
-                    ["build", "--build-tests"] + configurationArguments + weighing(in: directory),
+                try await Self.blocking { () throws(Rule::Rule.Error) in
+                    try composition.write(into: directory)
+                }
+                let resolution = try await swift(
+                    ["package", "resolve"],
                     in: directory,
-                    log: "\(logs)/build-\(round).log"
+                    log: "\(logs)/resolve-\(round).log"
                 )
-            build.runs += 1
-            if weighed { build.weigh(try await weights(in: directory)) }
-            print(
-                "round \(round): \(composition.members.count) packages, the build ended with \(whole.status)"
-            )
-            if whole.status == .exited(code: 0) {
-                build.composition = composition
-                return build
-            }
-            let failures = composition.failures(in: whole.text, root: "\(directory.path)")
-            guard !failures.isEmpty else {
-                let reason: Swift.String =
-                    if whole.status == .signaled(signal: 9) {
-                        "the build was killed (round \(round)); it may have run out of memory"
-                    } else {
-                        "the build failed without an error in a repository's files: \(Self.first(error: whole.text) ?? "\(whole.status)")"
-                    }
-                for member in composition.members { build.say(member.name, .notrun, reason) }
-                return build
-            }
-            build.absorb(failures, among: composition.members)
-            if xcodebuild {
-                let projects = Dictionary(
-                    composition.members.map { ("\($0.manifest.name)", $0) },
-                    uniquingKeysWith: { first, _ in first }
-                )
-                for (project, command) in Self.failedCommands(in: whole.text) {
-                    guard let member = projects[project],
-                        !build.removed.contains("\(member.name)"), !build.untested.contains("\(member.name)")
-                    else { continue }
-                    build.say(member.name, .red, "a build command fails: \(command)")
-                    build.remove(
-                        member.name,
-                        among: composition.members,
-                        because: "it depends on \(member.name), whose build fails"
-                    )
-                }
-                build.finished = true
-                return build
-            }
-            guard !layered, round >= 3 else { continue }
-            layered = true
-            try await alone(composition, into: &build, in: directory, logs: logs)
-        }
-        for member in build.kept(members) {
-            build.say(member.name, .notrun, "the build did not succeed in \(rounds) rounds")
-        }
-        return build
-    }
-
-    private func alone(
-        _ composition: Rule::Rule.Composition,
-        into build: inout Build,
-        in directory: File.Directory,
-        logs: Swift.String
-    ) async throws(Rule::Rule.Error) {
-        let members = composition.members
-        let named = Dictionary(members.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        for layer in Rule::Rule.Composition.layers(of: members) {
-            for name in layer where !build.removed.contains("\(name)") {
-                guard let member = named[name] else { continue }
-                var products: [(name: Package.Product.Name, tests: Swift.Bool)] = []
-                if !member.tests.isEmpty && !build.untested.contains("\(name)") {
-                    products.append((member.products.tests, true))
-                } else if member.hasSources {
-                    products.append((member.products.sources, false))
-                }
-                products += (member.executables + member.libraries).map { ($0, false) }
-                var index = 0
-                while index < products.count, !build.removed.contains("\(name)") {
-                    let product = products[index]
-                    index += 1
-                    let run = try await swift(
-                        ["build", "--product", "\(product.name)"] + configurationArguments + weighing(in: directory),
-                        in: directory,
-                        log: "\(logs)/alone-\(name)-\(index).log"
-                    )
-                    build.runs += 1
-                    if weighed { build.weigh(try await weights(in: directory)) }
-                    guard run.status != .exited(code: 0) else { continue }
-                    let failures = composition.failures(in: run.text, root: "\(directory.path)")
-                    let error = Self.first(error: run.text) ?? "\(run.status)"
-                    if !failures.isEmpty {
-                        build.absorb(failures, among: members)
-                        if build.untested.contains("\(name)") && member.hasSources
-                            && !build.removed.contains("\(name)")
-                        {
-                            products.insert((member.products.sources, false), at: index)
-                        }
-                    } else if product.tests && member.hasSources {
-                        build.untested.insert("\(name)")
-                        build.say(name, .red, "its tests do not build: \(error)")
-                        products.insert((member.products.sources, false), at: index)
-                    } else {
-                        build.say(name, .red, "its product \(product.name) does not build: \(error)")
-                        build.remove(
-                            name,
-                            among: members,
-                            because: "it depends on \(name), whose product \(product.name) does not build"
+                guard resolution.status == .exited(code: 0) else {
+                    let first = Self.first(error: resolution.text)
+                    for member in composition.members {
+                        build.say(
+                            member.name,
+                            .notrun,
+                            "the package did not resolve: \(first ?? "\(resolution.status)")"
                         )
                     }
+                    return build
                 }
-            }
-            print("layer of \(layer.count) built alone; \(build.removed.count) packages left out so far")
-        }
-    }
-
-    private func weighing(in directory: File.Directory) -> [Swift.String] {
-        weighed ? ["-Xswiftc", "-stats-output-dir", "-Xswiftc", Self.statistics(in: directory)] : []
-    }
-
-    private static func statistics(in directory: File.Directory) -> Swift.String { "\(directory.path)/statistics" }
-
-    private func weights(in directory: File.Directory) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Weight] {
-        try await Self.blocking { () throws(Rule::Rule.Error) in
-            let folder = Self.statistics(in: directory)
-            let path = try Self.path(folder)
-            var texts: [Swift.String] = []
-            if File.System.Stat.exists(at: path) {
-                for name in try Rule.Application.Sweep.Graph.entries(of: folder) where name.hasSuffix(".json") {
-                    texts.append(try Rule::Rule.Composition.text(at: try Self.path("\(folder)/\(name)")))
+                try await Self.blocking { () throws(Rule::Rule.Error) in
+                    try Self.refuse(fetched: directory, naming: composition.members)
                 }
-                do throws(File.System.Delete.Error) {
-                    try File.System.Delete.delete(at: path, contents: .deleted)
-                } catch {
-                    throw .filesystem("cannot remove \(folder): \(error)")
-                }
-            }
-            try Self.make(folder)
-            return Rule::Rule.Composition.Weight.all(in: texts)
-        }
-    }
-
-    private func xcode(
-        in directory: File.Directory,
-        log: Swift.String
-    ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
-        let name = Swift.String("\(directory.path)".split(separator: "/").last ?? "")
-        var result = try await xcode(scheme: "\(name)-Package", in: directory, log: log)
-        if result.text.contains("does not contain a scheme named") {
-            result = try await xcode(scheme: name, in: directory, log: log)
-        }
-        return result
-    }
-
-    private func xcode(
-        scheme: Swift.String,
-        in directory: File.Directory,
-        log: Swift.String
-    ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
-        let arguments = [
-            "-scheme", scheme,
-            "-destination", "platform=macOS",
-            "-configuration", configuration == "release" ? "Release" : "Debug",
-            "-derivedDataPath", "\(directory.path)/.xcodebuild",
-            "-skipMacroValidation", "-skipPackagePluginValidation",
-            "build-for-testing",
-        ]
-        return try await run(
-            ["/usr/bin/xcodebuild"] + arguments,
-            shown: "xcodebuild \(arguments.joined(separator: " "))",
-            in: directory,
-            log: log
-        )
-    }
-
-    static func failedCommands(
-        in text: Swift.String
-    ) -> [(
-        project: Swift.String, command: Swift.String
-    )] {
-        var found: [(project: Swift.String, command: Swift.String)] = []
-        var listing = false
-        for line in Rule::Rule.Composition.Log.plain(text).split(
-            separator: "\n",
-            omittingEmptySubsequences: false
-        ) {
-            if line.hasPrefix("The following build commands failed:") {
-                listing = true
-                continue
-            }
-            guard listing else { continue }
-            guard line.hasPrefix("\t") else { break }
-            guard let range = line.ranges(of: " from project '").last, line.hasSuffix("')") else {
-                continue
-            }
-            let project = Swift.String(line[range.upperBound..<line.index(line.endIndex, offsetBy: -2)])
-            guard !found.contains(where: { $0.project == project }) else { continue }
-            found.append((project, Swift.String(line.drop { $0 == "\t" || $0 == " " })))
-        }
-        return found
-    }
-
-    static func first(error text: Swift.String) -> Swift.String? {
-        Rule::Rule.Composition.Log.plain(text).split(separator: "\n").first {
-            $0.contains("error:")
-        }.map(Swift.String.init)
-    }
-}
-
-extension Rule.Application.Compose.Build {
-    mutating func say(
-        _ member: Package.Name,
-        _ state: Rule::Rule.Composition.Result.State,
-        _ detail: Swift.String
-    ) {
-        guard !verdicts.contains(where: { $0.member == member }) else { return }
-        verdicts.append(.init(member: member, state: state, detail: detail))
-    }
-
-    mutating func weigh(_ newer: [Rule::Rule.Composition.Weight]) {
-        let modules = Swift.Set(newer.map(\.module))
-        weights = (weights.filter { !modules.contains($0.module) } + newer).sorted { $0.module < $1.module }
-    }
-
-    mutating func absorb(
-        _ failures: [Rule::Rule.Composition.Failure],
-        among members: [Rule::Rule.Composition.Member]
-    ) {
-        var leaving: [Package.Name] = []
-        let unresolved = "Unable to resolve module dependency"
-        let first = failures.filter { !$0.message.contains(unresolved) }
-        let then = failures.filter { $0.message.contains(unresolved) }
-        let named = Dictionary(members.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        for failure in first + then {
-            guard let member = named[failure.member] else { continue }
-            if failure.message.contains(unresolved),
-                leaving.contains(where: { leaving in
-                    Rule::Rule.Composition.dependents(of: [leaving], among: members).contains(
-                        member.name
+                let whole =
+                    try await xcodebuild
+                    ? self.xcode(in: directory, log: "\(logs)/build-\(round).log")
+                    : swift(
+                        ["build", "--build-tests"] + configurationArguments + weighing(in: directory),
+                        in: directory,
+                        log: "\(logs)/build-\(round).log"
                     )
-                })
-            {
-                continue
+                build.runs += 1
+                if weighed { build.weigh(try await weights(in: directory)) }
+                print(
+                    "round \(round): \(composition.members.count) packages, the build ended with \(whole.status)"
+                )
+                if whole.status == .exited(code: 0) {
+                    build.composition = composition
+                    return build
+                }
+                let failures = composition.failures(in: whole.text, root: "\(directory.path)")
+                guard !failures.isEmpty else {
+                    let reason: Swift.String =
+                        if whole.status == .signaled(signal: 9) {
+                            "the build was killed (round \(round)); it may have run out of memory"
+                        } else {
+                            "the build failed without an error in a repository's files: \(Self.first(error: whole.text) ?? "\(whole.status)")"
+                        }
+                    for member in composition.members { build.say(member.name, .notrun, reason) }
+                    return build
+                }
+                build.absorb(failures, among: composition.members)
+                if xcodebuild {
+                    let projects = Dictionary(
+                        composition.members.map { ("\($0.manifest.name)", $0) },
+                        uniquingKeysWith: { first, _ in first }
+                    )
+                    for (project, command) in Self.failedCommands(in: whole.text) {
+                        guard let member = projects[project],
+                            !build.removed.contains("\(member.name)"), !build.untested.contains("\(member.name)")
+                        else { continue }
+                        build.say(member.name, .red, "a build command fails: \(command)")
+                        build.remove(
+                            member.name,
+                            among: composition.members,
+                            because: "it depends on \(member.name), whose build fails"
+                        )
+                    }
+                    build.finished = true
+                    return build
+                }
+                guard !layered, round >= 3 else { continue }
+                layered = true
+                try await alone(composition, into: &build, in: directory, logs: logs)
             }
-            if failure.inTests && member.tested && !untested.contains("\(member.name)") {
-                untested.insert("\(member.name)")
-                say(member.name, .red, "its tests do not compile: \(failure.message)")
-            } else {
-                say(member.name, .red, "its sources do not compile: \(failure.message)")
-                leaving.append(member.name)
+            for member in build.kept(members) {
+                build.say(member.name, .notrun, "the build did not succeed in \(rounds) rounds")
+            }
+            return build
+        }
+
+        private func alone(
+            _ composition: Rule::Rule.Composition,
+            into build: inout Build,
+            in directory: File.Directory,
+            logs: Swift.String
+        ) async throws(Rule::Rule.Error) {
+            let members = composition.members
+            let named = Dictionary(members.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+            for layer in Rule::Rule.Composition.layers(of: members) {
+                for name in layer where !build.removed.contains("\(name)") {
+                    guard let member = named[name] else { continue }
+                    var products: [(name: Package.Product.Name, tests: Swift.Bool)] = []
+                    if !member.tests.isEmpty && !build.untested.contains("\(name)") {
+                        products.append((member.products.tests, true))
+                    } else if member.hasSources {
+                        products.append((member.products.sources, false))
+                    }
+                    products += (member.executables + member.libraries).map { ($0, false) }
+                    var index = 0
+                    while index < products.count, !build.removed.contains("\(name)") {
+                        let product = products[index]
+                        index += 1
+                        let run = try await swift(
+                            ["build", "--product", "\(product.name)"] + configurationArguments + weighing(in: directory),
+                            in: directory,
+                            log: "\(logs)/alone-\(name)-\(index).log"
+                        )
+                        build.runs += 1
+                        if weighed { build.weigh(try await weights(in: directory)) }
+                        guard run.status != .exited(code: 0) else { continue }
+                        let failures = composition.failures(in: run.text, root: "\(directory.path)")
+                        let error = Self.first(error: run.text) ?? "\(run.status)"
+                        if !failures.isEmpty {
+                            build.absorb(failures, among: members)
+                            if build.untested.contains("\(name)") && member.hasSources
+                                && !build.removed.contains("\(name)")
+                            {
+                                products.insert((member.products.sources, false), at: index)
+                            }
+                        } else if product.tests && member.hasSources {
+                            build.untested.insert("\(name)")
+                            build.say(name, .red, "its tests do not build: \(error)")
+                            products.insert((member.products.sources, false), at: index)
+                        } else {
+                            build.say(name, .red, "its product \(product.name) does not build: \(error)")
+                            build.remove(
+                                name,
+                                among: members,
+                                because: "it depends on \(name), whose product \(product.name) does not build"
+                            )
+                        }
+                    }
+                }
+                print("layer of \(layer.count) built alone; \(build.removed.count) packages left out so far")
             }
         }
-        for name in leaving {
-            remove(name, among: members, because: "it depends on \(name), whose sources do not compile")
+
+        private func weighing(in directory: File.Directory) -> [Swift.String] {
+            weighed ? ["-Xswiftc", "-stats-output-dir", "-Xswiftc", Self.statistics(in: directory)] : []
+        }
+
+        private static func statistics(in directory: File.Directory) -> Swift.String { "\(directory.path)/statistics" }
+
+        private func weights(in directory: File.Directory) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Weight] {
+            try await Self.blocking { () throws(Rule::Rule.Error) in
+                let folder = Self.statistics(in: directory)
+                let path = try Self.path(folder)
+                var texts: [Swift.String] = []
+                if File.System.Stat.exists(at: path) {
+                    for name in try Rule.Application.Sweep.Graph.entries(of: folder) where name.hasSuffix(".json") {
+                        texts.append(try Rule::Rule.Composition.text(at: try Self.path("\(folder)/\(name)")))
+                    }
+                    do throws(File.System.Delete.Error) {
+                        try File.System.Delete.delete(at: path, contents: .deleted)
+                    } catch {
+                        throw .filesystem("cannot remove \(folder): \(error)")
+                    }
+                }
+                try Self.make(folder)
+                return Rule::Rule.Composition.Weight.all(in: texts)
+            }
+        }
+
+        private func xcode(
+            in directory: File.Directory,
+            log: Swift.String
+        ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
+            let name = Swift.String("\(directory.path)".split(separator: "/").last ?? "")
+            var result = try await xcode(scheme: "\(name)-Package", in: directory, log: log)
+            if result.text.contains("does not contain a scheme named") {
+                result = try await xcode(scheme: name, in: directory, log: log)
+            }
+            return result
+        }
+
+        private func xcode(
+            scheme: Swift.String,
+            in directory: File.Directory,
+            log: Swift.String
+        ) async throws(Rule::Rule.Error) -> (status: Process.Status, text: Swift.String) {
+            let arguments = [
+                "-scheme", scheme,
+                "-destination", "platform=macOS",
+                "-configuration", configuration == "release" ? "Release" : "Debug",
+                "-derivedDataPath", "\(directory.path)/.xcodebuild",
+                "-skipMacroValidation", "-skipPackagePluginValidation",
+                "build-for-testing",
+            ]
+            return try await run(
+                ["/usr/bin/xcodebuild"] + arguments,
+                shown: "xcodebuild \(arguments.joined(separator: " "))",
+                in: directory,
+                log: log
+            )
+        }
+
+        static func failedCommands(
+            in text: Swift.String
+        ) -> [(
+            project: Swift.String, command: Swift.String
+        )] {
+            var found: [(project: Swift.String, command: Swift.String)] = []
+            var listing = false
+            for line in Rule::Rule.Composition.Log.plain(text).split(
+                separator: "\n",
+                omittingEmptySubsequences: false
+            ) {
+                if line.hasPrefix("The following build commands failed:") {
+                    listing = true
+                    continue
+                }
+                guard listing else { continue }
+                guard line.hasPrefix("\t") else { break }
+                guard let range = line.ranges(of: " from project '").last, line.hasSuffix("')") else {
+                    continue
+                }
+                let project = Swift.String(line[range.upperBound..<line.index(line.endIndex, offsetBy: -2)])
+                guard !found.contains(where: { $0.project == project }) else { continue }
+                found.append((project, Swift.String(line.drop { $0 == "\t" || $0 == " " })))
+            }
+            return found
+        }
+
+        static func first(error text: Swift.String) -> Swift.String? {
+            Rule::Rule.Composition.Log.plain(text).split(separator: "\n").first {
+                $0.contains("error:")
+            }.map(Swift.String.init)
         }
     }
 
-    mutating func remove(
-        _ name: Package.Name,
-        among members: [Rule::Rule.Composition.Member],
-        because reason: Swift.String
-    ) {
-        removed.insert("\(name)")
-        for dependent in Rule::Rule.Composition.dependents(of: [name], among: members) {
-            removed.insert("\(dependent)")
-            say(dependent, .notbuilt, reason)
+    extension Rule.Application.Compose.Build {
+        mutating func say(
+            _ member: Package.Name,
+            _ state: Rule::Rule.Composition.Result.State,
+            _ detail: Swift.String
+        ) {
+            guard !verdicts.contains(where: { $0.member == member }) else { return }
+            verdicts.append(.init(member: member, state: state, detail: detail))
         }
-    }
 
-    func kept(
-        _ members: [Rule::Rule.Composition.Member]
-    ) -> [Rule::Rule.Composition
-        .Member]
-    {
-        members.filter { !removed.contains("\($0.name)") }.map { member in
-            var member = member
-            if untested.contains("\(member.name)") { member.tested = false }
-            return member
+        mutating func weigh(_ newer: [Rule::Rule.Composition.Weight]) {
+            let modules = Swift.Set(newer.map(\.module))
+            weights = (weights.filter { !modules.contains($0.module) } + newer).sorted { $0.module < $1.module }
+        }
+
+        mutating func absorb(
+            _ failures: [Rule::Rule.Composition.Failure],
+            among members: [Rule::Rule.Composition.Member]
+        ) {
+            var leaving: [Package.Name] = []
+            let unresolved = "Unable to resolve module dependency"
+            let first = failures.filter { !$0.message.contains(unresolved) }
+            let then = failures.filter { $0.message.contains(unresolved) }
+            let named = Dictionary(members.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+            for failure in first + then {
+                guard let member = named[failure.member] else { continue }
+                if failure.message.contains(unresolved),
+                    leaving.contains(where: { leaving in
+                        Rule::Rule.Composition.dependents(of: [leaving], among: members).contains(
+                            member.name
+                        )
+                    })
+                {
+                    continue
+                }
+                if failure.inTests && member.tested && !untested.contains("\(member.name)") {
+                    untested.insert("\(member.name)")
+                    say(member.name, .red, "its tests do not compile: \(failure.message)")
+                } else {
+                    say(member.name, .red, "its sources do not compile: \(failure.message)")
+                    leaving.append(member.name)
+                }
+            }
+            for name in leaving {
+                remove(name, among: members, because: "it depends on \(name), whose sources do not compile")
+            }
+        }
+
+        mutating func remove(
+            _ name: Package.Name,
+            among members: [Rule::Rule.Composition.Member],
+            because reason: Swift.String
+        ) {
+            removed.insert("\(name)")
+            for dependent in Rule::Rule.Composition.dependents(of: [name], among: members) {
+                removed.insert("\(dependent)")
+                say(dependent, .notbuilt, reason)
+            }
+        }
+
+        func kept(
+            _ members: [Rule::Rule.Composition.Member]
+        ) -> [Rule::Rule.Composition
+            .Member]
+        {
+            members.filter { !removed.contains("\($0.name)") }.map { member in
+                var member = member
+                if untested.contains("\(member.name)") { member.tested = false }
+                return member
+            }
         }
     }
-}
+#endif

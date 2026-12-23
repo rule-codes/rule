@@ -1,1 +1,3 @@
-@_exported public import Source_Profile
+#if Command
+    @_exported public import Source_Profile
+#endif

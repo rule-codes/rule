@@ -1,10 +1,12 @@
-import Rule
-import SwiftParser
-import SwiftSyntax
+#if Command
+    import Rule
+    import SwiftParser
+    import SwiftSyntax
 
-extension Rule.Rename {
+    extension Rule.Rename {
 
-    struct Missing: Swift.Error {
-        let index: Swift.Int
+        struct Missing: Swift.Error {
+            let index: Swift.Int
+        }
     }
-}
+#endif

@@ -1,19 +1,21 @@
-internal import JSON
-package import Rule
+#if Command
+    internal import JSON
+    package import Rule
 
-extension Rule.Composition.Workspace {
-    package struct Settings: Swift.Sendable, Swift.Equatable {
-        let document: Document
-    }
-}
-
-extension Rule.Composition.Workspace.Settings {
-    package init(at file: Swift.String) throws(Rule.Error) {
-        let text = try Rule.Composition.text(at: try Rule.Composition.path(file))
-        do throws(JSON.Error) {
-            document = try Document(jsonString: text)
-        } catch {
-            throw .configuration("\(file) does not hold a workspace's settings: \(error)")
+    extension Rule.Composition.Workspace {
+        package struct Settings: Swift.Sendable, Swift.Equatable {
+            let document: Document
         }
     }
-}
+
+    extension Rule.Composition.Workspace.Settings {
+        package init(at file: Swift.String) throws(Rule.Error) {
+            let text = try Rule.Composition.text(at: try Rule.Composition.path(file))
+            do throws(JSON.Error) {
+                document = try Document(jsonString: text)
+            } catch {
+                throw .configuration("\(file) does not hold a workspace's settings: \(error)")
+            }
+        }
+    }
+#endif

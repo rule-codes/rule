@@ -1,308 +1,310 @@
-import Compiler
-import Compiler_Symbol_Graph
-import JSON
-import Rule
-import Testing
+#if Command
+    import Compiler
+    import Compiler_Symbol_Graph
+    import JSON
+    import Rule
+    import Testing
 
-@testable import Rule_Fork
+    @testable import Rule_Fork
 
-@Suite struct `Rule.Fork.Surface Tests` {
-    typealias Surface = Rule.Fork.Surface
-    typealias Symbol = Compiler.Symbol
+    @Suite struct `Rule.Fork.Surface Tests` {
+        typealias Surface = Rule.Fork.Surface
+        typealias Symbol = Compiler.Symbol
 
-    static let box = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "struct Box", signature: "structBox")
+        static let box = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "struct Box", signature: "structBox")
 
-    static func value(_ declaration: Swift.String, identifier: Swift.String = "s:3BoxAAV5valueSivp", access: Swift.String = "public") -> Symbol {
-        Symbol(
-            identifier: identifier,
-            kind: "property",
-            components: ["Box", "value"],
-            access: access,
-            declaration: declaration,
-            signature: Swift.String(declaration.filter { !$0.isWhitespace })
-        )
-    }
-
-    static func graph(_ symbols: [Symbol], _ relationships: [Symbol.Relationship] = [], module: Swift.String = "Box") -> Symbol.Graph {
-        Symbol.Graph(module: module, symbols: symbols, relationships: relationships)
-    }
-
-    static let sendable = Symbol.Relationship(kind: "conformsTo", source: "s:3BoxAAV", target: "s:s8SendableP", fallback: "Swift.Sendable")
-
-    @Test func `equal graphs have no gap, whatever file a symbol is in and however a fallback is spelled`() {
-        let upstream = [Self.graph([Self.box, Self.value("var value: Int { get set }")], [Self.sendable])]
-        let plain = Symbol.Relationship(kind: "conformsTo", source: "s:3BoxAAV", target: "s:s8SendableP")
-        let fork = [Self.graph([Self.value("var value: Int { get set }")]), Self.graph([Self.box], [plain])]
-        #expect(Surface.gaps(upstream: upstream, fork: fork).isEmpty)
-    }
-
-    @Test func `a symbol the fork lacks is missing, and one only the fork has is added`() {
-        let extra = Symbol(identifier: "s:3Box5ExtraV", kind: "struct", components: ["Extra"], declaration: "struct Extra")
-        let gaps = Surface.gaps(
-            upstream: [Self.graph([Self.box, Self.value("var value: Int")])],
-            fork: [Self.graph([Self.box, extra])]
-        )
-        #expect(
-            gaps == [
-                .init(kind: .missing, module: "Box", symbol: "Box.value", upstream: "var value: Int", message: "the fork declares no property Box.value"),
-                .init(kind: .added, module: "Box", symbol: "Extra", fork: "struct Extra", message: "the upstream declares no struct Extra"),
-            ]
-        )
-    }
-
-    @Test func `a symbol with the same identifier and another declaration or access is different`() {
-        let gaps = Surface.gaps(
-            upstream: [Self.graph([Self.value("var value: Int { get set }", access: "open")])],
-            fork: [Self.graph([Self.value("var value: Int { get }")])]
-        )
-        #expect(
-            gaps == [
-                .init(
-                    kind: .different,
-                    module: "Box",
-                    symbol: "Box.value",
-                    upstream: "var value: Int { get set }",
-                    fork: "var value: Int { get }",
-                    message: "the access is public, upstream open; the declaration differs"
-                )
-            ]
-        )
-    }
-
-    @Test func `a symbol of the same name with another identifier is different, not missing and added`() {
-        let gaps = Surface.gaps(
-            upstream: [Self.graph([Self.value("var value: Int")])],
-            fork: [Self.graph([Self.value("var value: Int", identifier: "s:5Other3BoxV5valueSivp")], module: "Other")]
-        )
-        #expect(gaps.map(\.kind) == [.different])
-        #expect(gaps.first?.message == "the module is Other, upstream Box")
-    }
-
-    @Test func `a conformance the fork lacks is a relationship gap, and one it adds is added`() {
-        let equatable = Symbol.Relationship(kind: "conformsTo", source: "s:3BoxAAV", target: "s:SQ", fallback: "Swift.Equatable")
-        let gaps = Surface.gaps(upstream: [Self.graph([Self.box], [Self.sendable])], fork: [Self.graph([Self.box], [equatable])])
-        #expect(gaps.map(\.kind) == [.relationship, .added])
-        #expect(gaps.first?.message == "the fork lacks: Box conformsTo Swift.Sendable")
-        #expect(gaps.last?.message == "the upstream lacks: Box conformsTo Swift.Equatable")
-    }
-
-    @Test func `the version that introduces a symbol is not compared; what deprecates it is`() {
-        #expect(Surface.lasting("iOS introduced 16; macOS introduced 13 deprecated 14; * deprecated renamed g()") == "macOS deprecated 14; * deprecated renamed g()")
-        let old = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "struct Box", availability: "macOS introduced 13")
-        let deprecated = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "struct Box", availability: "* deprecated")
-        let plain = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "struct Box")
-        #expect(Surface.gaps(upstream: [Self.graph([old])], fork: [Self.graph([plain])]).isEmpty)
-        #expect(
-            Surface.gaps(upstream: [Self.graph([deprecated])], fork: [Self.graph([plain])]).map(\.message)
-                == ["its availability is nothing, upstream * deprecated"]
-        )
-    }
-
-    static func function(_ declaration: Swift.String, location: Swift.String = "file:///box/Sources/Box/Box.swift") -> Symbol {
-        Symbol(
-            identifier: "s:3BoxAAV5sleepyyYaF",
-            kind: "method",
-            components: ["Box", "sleep()"],
-            declaration: declaration,
-            location: location,
-            signature: Swift.String(declaration.filter { !$0.isWhitespace })
-        )
-    }
-
-    static let mixed = (upstream: Surface.Side(roots: ["/box"]), fork: Surface.Side(nonsending: true, roots: ["/box"]))
-
-    @Test func `a re-exported async function is compared by its explicit mark only`() {
-        let theirs = [Self.graph([Self.function("func sleep() async", location: "")])]
-        let ours = [Self.graph([Self.function("func sleep() async", location: "file:///box/.build/checkouts/other/Sources/Other.swift")])]
-        let marked = [Self.graph([Self.function("@concurrent func sleep() async", location: "")])]
-        #expect(Surface.gaps(upstream: theirs, fork: ours, sides: Self.mixed).isEmpty)
-        #expect(Surface.gaps(upstream: theirs, fork: marked, sides: Self.mixed).isEmpty)
-    }
-
-    @Test func `an async function is compared as what its mark or its package's default makes it`() {
-        let plain = [Self.graph([Self.function("func sleep() async")])]
-        let concurrent = [Self.graph([Self.function("@concurrent func sleep() async")])]
-        let main = [Self.graph([Self.function("@MainActor func sleep() async")])]
-        #expect(Surface.gaps(upstream: plain, fork: concurrent, sides: Self.mixed).isEmpty)
-        #expect(Surface.gaps(upstream: plain, fork: plain, sides: Self.mixed).map(\.message) == ["the declaration differs"])
-        #expect(Surface.gaps(upstream: plain, fork: concurrent, sides: (Self.mixed.fork, Self.mixed.fork)).map(\.message) == ["the declaration differs"])
-        #expect(Surface.gaps(upstream: main, fork: main, sides: Self.mixed).isEmpty)
-    }
-
-    @Test func `a stored var equals a property to get and set, and not one to get only`() {
-        let stored = [Self.graph([Self.value("var value: Int")])]
-        #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("var value: Int { get set }")])]).isEmpty)
-        #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("var value: Int { get }")])]).count == 1)
-    }
-
-    @Test func `a bare protocol type is the same existential as one spelled with any`() {
-        func assert(_ declaration: Swift.String, _ signature: Swift.String, identifier: Swift.String = "s:3Box6assertyyF") -> Symbol {
-            Symbol(identifier: identifier, kind: "func", components: ["assert()"], declaration: declaration, signature: signature)
-        }
-        let bare = assert("func assert(macros: [String : Macro.Type])", "funcassert(macros:[<s:SS>:<s:5Macro0A0P>.Type])")
-        let spelled = assert("func assert(macros: [String : any Macro.Type])", "funcassert(macros:[<s:SS>:any<s:5Macro0A0P>.Type])")
-        #expect(Surface.gaps(upstream: [Self.graph([bare])], fork: [Self.graph([spelled])]).isEmpty)
-        #expect(Surface.existential("funcf(company<s:Si>)") == "funcf(company<s:Si>)")
-        #expect(Surface.existential("funcf(any:<s:Si>)") == "funcf(any:<s:Si>)")
-        #expect(Surface.existential("T == any Macro") == "T == Macro")
-        let other = assert("func assert(macros: [String : any Macro.Type])", "funcassert(macros:[<s:SS>:any<s:5Macro0A0P>.Type])", identifier: "s:3Box6assertyyF2")
-        let second = assert("func assert(macros: [String : Macro.Type], file: String)", "funcassert(macros:[<s:SS>:<s:5Macro0A0P>.Type],file:<s:SS>)", identifier: "s:3Box6assertyyF3")
-        let renamed = [
-            assert("func assert(macros: [String : any Macro.Type], file: String)", "funcassert(macros:[<s:SS>:any<s:5Macro0A0P>.Type],file:<s:SS>)", identifier: "s:3Box6assertyyF4"),
-            other,
-        ]
-        let gaps = Surface.gaps(upstream: [Self.graph([bare, second])], fork: [Self.graph(renamed)])
-        #expect(gaps.map(\.kind) == [.different, .different])
-    }
-
-    @Test func `a type the fork marks frozen is not different: a package has no library evolution`() {
-        let frozen = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "@frozen struct Box", signature: "@frozenstructBox")
-        #expect(Surface.gaps(upstream: [Self.graph([Self.box])], fork: [Self.graph([frozen])]).isEmpty)
-    }
-
-    @Test func `an extension's requirement that its type declares itself is no difference`() {
-        let generic = Symbol(
-            identifier: "s:3BoxAAV",
-            kind: "class",
-            components: ["Box"],
-            declaration: "class Box<Time> where Time : Strideable",
-            constraints: ["Time: Strideable"]
-        )
-        let member = Symbol.Relationship(kind: "memberOf", source: "s:3BoxAAV5valueSivp", target: "s:3BoxAAV")
-        func value(_ requirements: [Swift.String]) -> Symbol {
+        static func value(_ declaration: Swift.String, identifier: Swift.String = "s:3BoxAAV5valueSivp", access: Swift.String = "public") -> Symbol {
             Symbol(
-                identifier: "s:3BoxAAV5valueSivp",
+                identifier: identifier,
                 kind: "property",
                 components: ["Box", "value"],
-                declaration: "var value: Int",
-                requirements: requirements
+                access: access,
+                declaration: declaration,
+                signature: Swift.String(declaration.filter { !$0.isWhitespace })
             )
         }
-        let inside = [Self.graph([generic, value([])], [member])]
-        let moved = [Self.graph([generic, value(["Time: Strideable"])], [member])]
-        let narrowed = [Self.graph([generic, value(["Time: Strideable", "Time: Sendable"])], [member])]
-        #expect(Surface.gaps(upstream: inside, fork: moved).isEmpty)
-        #expect(Surface.gaps(upstream: moved, fork: inside).isEmpty)
-        #expect(Surface.gaps(upstream: inside, fork: narrowed).map(\.message) == ["its extension requires Time: Sendable, upstream nothing"])
-    }
-}
 
-extension `Rule.Fork.Surface Tests` {
-    @Test func `a failed build's cause is its first compiler diagnostic, without terminal colours`() {
-        let output = """
-            Fetching https://github.com/rule-codes/error from cache
-            error: SwiftCompile normal x86_64 /f/Sources/A/Default Reporter.swift failed with a nonzero exit code.
-            /f/Sources/A/Default Reporter.swift:1:8: \u{1B}[1;31merror: \u{1B}[1;39mpublic import of 'Foundation' was not used\u{1B}[0;0m \
-            [#\u{1B}]8;;https://docs.swift.org/x\u{1B}\\UnusedImportAccess\u{1B}]8;;\u{1B}\\]
-            error: Build failed
-            """
-        #expect(
-            Surface.cause(in: output)
-                == "/f/Sources/A/Default Reporter.swift:1:8: error: public import of 'Foundation' was not used [#UnusedImportAccess]"
-        )
-        #expect(Surface.cause(in: "error: fatalError\n") == "error: fatalError")
-        #expect(Surface.cause(in: "Build complete!\n").isEmpty)
-    }
-
-    @Test func `a fork that cannot be compared still gets a line that says why`() {
-        #expect(
-            Surface.line(unmeasured: ".", reason: "the compiler wrote no symbol graphs of the fork")
-                == "rule codes fork surface: .: not compared: the compiler wrote no symbol graphs of the fork"
-        )
-    }
-}
-
-extension `Rule.Fork.Surface Tests` {
-    static let source = """
-        public struct Box {}
-        extension Box {
-            @_spi(Internals) public var secret: Int { 1 }
-            @_spi(Installation)
-            public static func install() {}
+        static func graph(_ symbols: [Symbol], _ relationships: [Symbol.Relationship] = [], module: Swift.String = "Box") -> Symbol.Graph {
+            Symbol.Graph(module: module, symbols: symbols, relationships: relationships)
         }
-        @_spi(Reporting) extension Box {
-            public func report() {}
+
+        static let sendable = Symbol.Relationship(kind: "conformsTo", source: "s:3BoxAAV", target: "s:s8SendableP", fallback: "Swift.Sendable")
+
+        @Test func `equal graphs have no gap, whatever file a symbol is in and however a fallback is spelled`() {
+            let upstream = [Self.graph([Self.box, Self.value("var value: Int { get set }")], [Self.sendable])]
+            let plain = Symbol.Relationship(kind: "conformsTo", source: "s:3BoxAAV", target: "s:s8SendableP")
+            let fork = [Self.graph([Self.value("var value: Int { get set }")]), Self.graph([Self.box], [plain])]
+            #expect(Surface.gaps(upstream: upstream, fork: fork).isEmpty)
         }
-        """
 
-    static func secret(spi: Swift.Bool = true) -> Symbol {
-        Symbol(
-            identifier: "s:3BoxAAV6secretSivp",
-            kind: "property",
-            components: ["Box", "secret"],
-            declaration: "var secret: Int { get }",
-            location: "file:///box/Sources/Box/Box.swift",
-            line: 3,
-            signature: "varsecret:Int{get}",
-            spi: spi
-        )
-    }
+        @Test func `a symbol the fork lacks is missing, and one only the fork has is added`() {
+            let extra = Symbol(identifier: "s:3Box5ExtraV", kind: "struct", components: ["Extra"], declaration: "struct Extra")
+            let gaps = Surface.gaps(
+                upstream: [Self.graph([Self.box, Self.value("var value: Int")])],
+                fork: [Self.graph([Self.box, extra])]
+            )
+            #expect(
+                gaps == [
+                    .init(kind: .missing, module: "Box", symbol: "Box.value", upstream: "var value: Int", message: "the fork declares no property Box.value"),
+                    .init(kind: .added, module: "Box", symbol: "Extra", fork: "struct Extra", message: "the upstream declares no struct Extra"),
+                ]
+            )
+        }
 
-    @Test func `the SPI group is read from the declaration's attribute, or from the extension around it`() {
-        #expect(Surface.group(at: 3, in: Self.source) == "Internals")
-        #expect(Surface.group(at: 5, in: Self.source) == "Installation")
-        #expect(Surface.group(at: 8, in: Self.source) == "Reporting")
-        #expect(Surface.group(at: 1, in: Self.source).isEmpty)
-        let groups = Surface.groups(of: [Self.graph([Self.box, Self.secret()])]) { $0 == "/box/Sources/Box/Box.swift" ? Self.source : nil }
-        #expect(groups == ["s:3BoxAAV6secretSivp": "Internals"])
-    }
+        @Test func `a symbol with the same identifier and another declaration or access is different`() {
+            let gaps = Surface.gaps(
+                upstream: [Self.graph([Self.value("var value: Int { get set }", access: "open")])],
+                fork: [Self.graph([Self.value("var value: Int { get }")])]
+            )
+            #expect(
+                gaps == [
+                    .init(
+                        kind: .different,
+                        module: "Box",
+                        symbol: "Box.value",
+                        upstream: "var value: Int { get set }",
+                        fork: "var value: Int { get }",
+                        message: "the access is public, upstream open; the declaration differs"
+                    )
+                ]
+            )
+        }
 
-    @Test func `an SPI declaration the fork lacks is a gap of the SPI kind, with its group; one the fork has is none`() {
-        let upstream = [Self.graph([Self.box, Self.secret()])]
-        let sides = (upstream: Surface.Side(groups: ["s:3BoxAAV6secretSivp": "Internals"]), fork: Surface.Side())
-        #expect(
-            Surface.gaps(upstream: upstream, fork: [Self.graph([Self.box])], sides: sides) == [
-                .init(
-                    kind: .spi,
-                    module: "Box",
-                    symbol: "Box.secret",
-                    upstream: "var secret: Int { get }",
-                    message: "the fork declares no property Box.secret (SPI Internals)",
-                    group: "Internals"
-                )
+        @Test func `a symbol of the same name with another identifier is different, not missing and added`() {
+            let gaps = Surface.gaps(
+                upstream: [Self.graph([Self.value("var value: Int")])],
+                fork: [Self.graph([Self.value("var value: Int", identifier: "s:5Other3BoxV5valueSivp")], module: "Other")]
+            )
+            #expect(gaps.map(\.kind) == [.different])
+            #expect(gaps.first?.message == "the module is Other, upstream Box")
+        }
+
+        @Test func `a conformance the fork lacks is a relationship gap, and one it adds is added`() {
+            let equatable = Symbol.Relationship(kind: "conformsTo", source: "s:3BoxAAV", target: "s:SQ", fallback: "Swift.Equatable")
+            let gaps = Surface.gaps(upstream: [Self.graph([Self.box], [Self.sendable])], fork: [Self.graph([Self.box], [equatable])])
+            #expect(gaps.map(\.kind) == [.relationship, .added])
+            #expect(gaps.first?.message == "the fork lacks: Box conformsTo Swift.Sendable")
+            #expect(gaps.last?.message == "the upstream lacks: Box conformsTo Swift.Equatable")
+        }
+
+        @Test func `the version that introduces a symbol is not compared; what deprecates it is`() {
+            #expect(Surface.lasting("iOS introduced 16; macOS introduced 13 deprecated 14; * deprecated renamed g()") == "macOS deprecated 14; * deprecated renamed g()")
+            let old = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "struct Box", availability: "macOS introduced 13")
+            let deprecated = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "struct Box", availability: "* deprecated")
+            let plain = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "struct Box")
+            #expect(Surface.gaps(upstream: [Self.graph([old])], fork: [Self.graph([plain])]).isEmpty)
+            #expect(
+                Surface.gaps(upstream: [Self.graph([deprecated])], fork: [Self.graph([plain])]).map(\.message)
+                    == ["its availability is nothing, upstream * deprecated"]
+            )
+        }
+
+        static func function(_ declaration: Swift.String, location: Swift.String = "file:///box/Sources/Box/Box.swift") -> Symbol {
+            Symbol(
+                identifier: "s:3BoxAAV5sleepyyYaF",
+                kind: "method",
+                components: ["Box", "sleep()"],
+                declaration: declaration,
+                location: location,
+                signature: Swift.String(declaration.filter { !$0.isWhitespace })
+            )
+        }
+
+        static let mixed = (upstream: Surface.Side(roots: ["/box"]), fork: Surface.Side(nonsending: true, roots: ["/box"]))
+
+        @Test func `a re-exported async function is compared by its explicit mark only`() {
+            let theirs = [Self.graph([Self.function("func sleep() async", location: "")])]
+            let ours = [Self.graph([Self.function("func sleep() async", location: "file:///box/.build/checkouts/other/Sources/Other.swift")])]
+            let marked = [Self.graph([Self.function("@concurrent func sleep() async", location: "")])]
+            #expect(Surface.gaps(upstream: theirs, fork: ours, sides: Self.mixed).isEmpty)
+            #expect(Surface.gaps(upstream: theirs, fork: marked, sides: Self.mixed).isEmpty)
+        }
+
+        @Test func `an async function is compared as what its mark or its package's default makes it`() {
+            let plain = [Self.graph([Self.function("func sleep() async")])]
+            let concurrent = [Self.graph([Self.function("@concurrent func sleep() async")])]
+            let main = [Self.graph([Self.function("@MainActor func sleep() async")])]
+            #expect(Surface.gaps(upstream: plain, fork: concurrent, sides: Self.mixed).isEmpty)
+            #expect(Surface.gaps(upstream: plain, fork: plain, sides: Self.mixed).map(\.message) == ["the declaration differs"])
+            #expect(Surface.gaps(upstream: plain, fork: concurrent, sides: (Self.mixed.fork, Self.mixed.fork)).map(\.message) == ["the declaration differs"])
+            #expect(Surface.gaps(upstream: main, fork: main, sides: Self.mixed).isEmpty)
+        }
+
+        @Test func `a stored var equals a property to get and set, and not one to get only`() {
+            let stored = [Self.graph([Self.value("var value: Int")])]
+            #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("var value: Int { get set }")])]).isEmpty)
+            #expect(Surface.gaps(upstream: stored, fork: [Self.graph([Self.value("var value: Int { get }")])]).count == 1)
+        }
+
+        @Test func `a bare protocol type is the same existential as one spelled with any`() {
+            func assert(_ declaration: Swift.String, _ signature: Swift.String, identifier: Swift.String = "s:3Box6assertyyF") -> Symbol {
+                Symbol(identifier: identifier, kind: "func", components: ["assert()"], declaration: declaration, signature: signature)
+            }
+            let bare = assert("func assert(macros: [String : Macro.Type])", "funcassert(macros:[<s:SS>:<s:5Macro0A0P>.Type])")
+            let spelled = assert("func assert(macros: [String : any Macro.Type])", "funcassert(macros:[<s:SS>:any<s:5Macro0A0P>.Type])")
+            #expect(Surface.gaps(upstream: [Self.graph([bare])], fork: [Self.graph([spelled])]).isEmpty)
+            #expect(Surface.existential("funcf(company<s:Si>)") == "funcf(company<s:Si>)")
+            #expect(Surface.existential("funcf(any:<s:Si>)") == "funcf(any:<s:Si>)")
+            #expect(Surface.existential("T == any Macro") == "T == Macro")
+            let other = assert("func assert(macros: [String : any Macro.Type])", "funcassert(macros:[<s:SS>:any<s:5Macro0A0P>.Type])", identifier: "s:3Box6assertyyF2")
+            let second = assert("func assert(macros: [String : Macro.Type], file: String)", "funcassert(macros:[<s:SS>:<s:5Macro0A0P>.Type],file:<s:SS>)", identifier: "s:3Box6assertyyF3")
+            let renamed = [
+                assert("func assert(macros: [String : any Macro.Type], file: String)", "funcassert(macros:[<s:SS>:any<s:5Macro0A0P>.Type],file:<s:SS>)", identifier: "s:3Box6assertyyF4"),
+                other,
             ]
-        )
-        #expect(Surface.gaps(upstream: upstream, fork: upstream, sides: sides).isEmpty)
-        let exposed = Surface.gaps(upstream: upstream, fork: [Self.graph([Self.box, Self.secret(spi: false)])], sides: sides)
-        #expect(exposed.map(\.kind) == [.spi])
-        #expect(exposed.map(\.message) == ["it is not SPI, upstream is"])
+            let gaps = Surface.gaps(upstream: [Self.graph([bare, second])], fork: [Self.graph(renamed)])
+            #expect(gaps.map(\.kind) == [.different, .different])
+        }
+
+        @Test func `a type the fork marks frozen is not different: a package has no library evolution`() {
+            let frozen = Symbol(identifier: "s:3BoxAAV", kind: "struct", components: ["Box"], declaration: "@frozen struct Box", signature: "@frozenstructBox")
+            #expect(Surface.gaps(upstream: [Self.graph([Self.box])], fork: [Self.graph([frozen])]).isEmpty)
+        }
+
+        @Test func `an extension's requirement that its type declares itself is no difference`() {
+            let generic = Symbol(
+                identifier: "s:3BoxAAV",
+                kind: "class",
+                components: ["Box"],
+                declaration: "class Box<Time> where Time : Strideable",
+                constraints: ["Time: Strideable"]
+            )
+            let member = Symbol.Relationship(kind: "memberOf", source: "s:3BoxAAV5valueSivp", target: "s:3BoxAAV")
+            func value(_ requirements: [Swift.String]) -> Symbol {
+                Symbol(
+                    identifier: "s:3BoxAAV5valueSivp",
+                    kind: "property",
+                    components: ["Box", "value"],
+                    declaration: "var value: Int",
+                    requirements: requirements
+                )
+            }
+            let inside = [Self.graph([generic, value([])], [member])]
+            let moved = [Self.graph([generic, value(["Time: Strideable"])], [member])]
+            let narrowed = [Self.graph([generic, value(["Time: Strideable", "Time: Sendable"])], [member])]
+            #expect(Surface.gaps(upstream: inside, fork: moved).isEmpty)
+            #expect(Surface.gaps(upstream: moved, fork: inside).isEmpty)
+            #expect(Surface.gaps(upstream: inside, fork: narrowed).map(\.message) == ["its extension requires Time: Sendable, upstream nothing"])
+        }
     }
 
-    @Test func `a README item of the SPI kind lists an SPI gap`() {
-        let accepted = Rule.Fork.Accepted(readme: "## What differs from upstream\n\n- spi `Box.secret`: not needed\n")
-        let gap = Surface.Gap(kind: .spi, module: "Box", symbol: "Box.secret", message: "", group: "Internals")
-        let review = accepted.review([gap])
-        #expect(review.accepted == [gap])
-        #expect(review.stale.isEmpty)
-    }
-}
+    extension `Rule.Fork.Surface Tests` {
+        @Test func `a failed build's cause is its first compiler diagnostic, without terminal colours`() {
+            let output = """
+                Fetching https://github.com/rule-codes/error from cache
+                error: SwiftCompile normal x86_64 /f/Sources/A/Default Reporter.swift failed with a nonzero exit code.
+                /f/Sources/A/Default Reporter.swift:1:8: \u{1B}[1;31merror: \u{1B}[1;39mpublic import of 'Foundation' was not used\u{1B}[0;0m \
+                [#\u{1B}]8;;https://docs.swift.org/x\u{1B}\\UnusedImportAccess\u{1B}]8;;\u{1B}\\]
+                error: Build failed
+                """
+            #expect(
+                Surface.cause(in: output)
+                    == "/f/Sources/A/Default Reporter.swift:1:8: error: public import of 'Foundation' was not used [#UnusedImportAccess]"
+            )
+            #expect(Surface.cause(in: "error: fatalError\n") == "error: fatalError")
+            #expect(Surface.cause(in: "Build complete!\n").isEmpty)
+        }
 
-extension `Rule.Fork.Surface Tests` {
-    @Test func `the SPI part of a graph is the SPI symbols the side declares and their relationships`() {
-        let member = Symbol.Relationship(kind: "memberOf", source: "s:3BoxAAV6secretSivp", target: "s:3BoxAAV")
-        let elsewhere = Symbol(
-            identifier: "s:5Other6HiddenV",
-            kind: "struct",
-            components: ["Hidden"],
-            declaration: "struct Hidden",
-            location: "file:///box/.build/checkouts/other/Sources/Other/Hidden.swift",
-            spi: true
-        )
-        let graphs = [Self.graph([Self.box, Self.secret(), elsewhere], [member, Self.sendable])]
-        let part = Surface.spi(of: graphs, on: Surface.Side(roots: ["/box"]))
-        #expect(part.map(\.symbols) == [[Self.secret()]])
-        #expect(part.map(\.relationships) == [[member]])
-        #expect(Surface.spi(of: [Self.graph([Self.box])], on: Surface.Side(roots: ["/box"])).isEmpty)
+        @Test func `a fork that cannot be compared still gets a line that says why`() {
+            #expect(
+                Surface.line(unmeasured: ".", reason: "the compiler wrote no symbol graphs of the fork")
+                    == "rule codes fork surface: .: not compared: the compiler wrote no symbol graphs of the fork"
+            )
+        }
     }
-}
 
-extension `Rule.Fork.Surface Tests` {
-    @Test func `a gap names the version the fork matches and the tag it was compared with`() {
-        let gap = Surface.Gap(kind: .missing, module: "Box", symbol: "Box.value", message: "")
-        let matched = Rule.Fork.Oracle.Subject(repository: "rule-forks/box", revision: "abc", upstream: "https://x/box", matches: "1.0.0")
-        #expect(Swift.String(gap.json(of: matched)["tag"]) == "1.0.0")
-        let newer = Rule.Fork.Oracle.Subject(repository: "rule-forks/box", revision: "abc", upstream: "https://x/box", matches: "1.0.0", tag: "1.1.0")
-        #expect(Swift.String(gap.json(of: newer)["matches"]) == "1.0.0")
-        #expect(Swift.String(gap.json(of: newer)["tag"]) == "1.1.0")
+    extension `Rule.Fork.Surface Tests` {
+        static let source = """
+            public struct Box {}
+            extension Box {
+                @_spi(Internals) public var secret: Int { 1 }
+                @_spi(Installation)
+                public static func install() {}
+            }
+            @_spi(Reporting) extension Box {
+                public func report() {}
+            }
+            """
+
+        static func secret(spi: Swift.Bool = true) -> Symbol {
+            Symbol(
+                identifier: "s:3BoxAAV6secretSivp",
+                kind: "property",
+                components: ["Box", "secret"],
+                declaration: "var secret: Int { get }",
+                location: "file:///box/Sources/Box/Box.swift",
+                line: 3,
+                signature: "varsecret:Int{get}",
+                spi: spi
+            )
+        }
+
+        @Test func `the SPI group is read from the declaration's attribute, or from the extension around it`() {
+            #expect(Surface.group(at: 3, in: Self.source) == "Internals")
+            #expect(Surface.group(at: 5, in: Self.source) == "Installation")
+            #expect(Surface.group(at: 8, in: Self.source) == "Reporting")
+            #expect(Surface.group(at: 1, in: Self.source).isEmpty)
+            let groups = Surface.groups(of: [Self.graph([Self.box, Self.secret()])]) { $0 == "/box/Sources/Box/Box.swift" ? Self.source : nil }
+            #expect(groups == ["s:3BoxAAV6secretSivp": "Internals"])
+        }
+
+        @Test func `an SPI declaration the fork lacks is a gap of the SPI kind, with its group; one the fork has is none`() {
+            let upstream = [Self.graph([Self.box, Self.secret()])]
+            let sides = (upstream: Surface.Side(groups: ["s:3BoxAAV6secretSivp": "Internals"]), fork: Surface.Side())
+            #expect(
+                Surface.gaps(upstream: upstream, fork: [Self.graph([Self.box])], sides: sides) == [
+                    .init(
+                        kind: .spi,
+                        module: "Box",
+                        symbol: "Box.secret",
+                        upstream: "var secret: Int { get }",
+                        message: "the fork declares no property Box.secret (SPI Internals)",
+                        group: "Internals"
+                    )
+                ]
+            )
+            #expect(Surface.gaps(upstream: upstream, fork: upstream, sides: sides).isEmpty)
+            let exposed = Surface.gaps(upstream: upstream, fork: [Self.graph([Self.box, Self.secret(spi: false)])], sides: sides)
+            #expect(exposed.map(\.kind) == [.spi])
+            #expect(exposed.map(\.message) == ["it is not SPI, upstream is"])
+        }
+
+        @Test func `a README item of the SPI kind lists an SPI gap`() {
+            let accepted = Rule.Fork.Accepted(readme: "## What differs from upstream\n\n- spi `Box.secret`: not needed\n")
+            let gap = Surface.Gap(kind: .spi, module: "Box", symbol: "Box.secret", message: "", group: "Internals")
+            let review = accepted.review([gap])
+            #expect(review.accepted == [gap])
+            #expect(review.stale.isEmpty)
+        }
     }
-}
+
+    extension `Rule.Fork.Surface Tests` {
+        @Test func `the SPI part of a graph is the SPI symbols the side declares and their relationships`() {
+            let member = Symbol.Relationship(kind: "memberOf", source: "s:3BoxAAV6secretSivp", target: "s:3BoxAAV")
+            let elsewhere = Symbol(
+                identifier: "s:5Other6HiddenV",
+                kind: "struct",
+                components: ["Hidden"],
+                declaration: "struct Hidden",
+                location: "file:///box/.build/checkouts/other/Sources/Other/Hidden.swift",
+                spi: true
+            )
+            let graphs = [Self.graph([Self.box, Self.secret(), elsewhere], [member, Self.sendable])]
+            let part = Surface.spi(of: graphs, on: Surface.Side(roots: ["/box"]))
+            #expect(part.map(\.symbols) == [[Self.secret()]])
+            #expect(part.map(\.relationships) == [[member]])
+            #expect(Surface.spi(of: [Self.graph([Self.box])], on: Surface.Side(roots: ["/box"])).isEmpty)
+        }
+    }
+
+    extension `Rule.Fork.Surface Tests` {
+        @Test func `a gap names the version the fork matches and the tag it was compared with`() {
+            let gap = Surface.Gap(kind: .missing, module: "Box", symbol: "Box.value", message: "")
+            let matched = Rule.Fork.Oracle.Subject(repository: "rule-forks/box", revision: "abc", upstream: "https://x/box", matches: "1.0.0")
+            #expect(Swift.String(gap.json(of: matched)["tag"]) == "1.0.0")
+            let newer = Rule.Fork.Oracle.Subject(repository: "rule-forks/box", revision: "abc", upstream: "https://x/box", matches: "1.0.0", tag: "1.1.0")
+            #expect(Swift.String(gap.json(of: newer)["matches"]) == "1.0.0")
+            #expect(Swift.String(gap.json(of: newer)["tag"]) == "1.1.0")
+        }
+    }
+#endif

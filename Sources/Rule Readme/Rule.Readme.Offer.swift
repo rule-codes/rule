@@ -1,40 +1,42 @@
-import JSON
-import Product_Macro
-package import Rule
+#if Command
+    import JSON
+    import Product_Macro
+    package import Rule
 
-extension Rule.Readme {
-    @Memberwise
-    package struct Offer: Sendable, Hashable {
-        package let currency: Swift.String
-        package let yearly: [Swift.Int]
-    }
-}
-
-extension Rule.Readme.Offer {
-    package static let location: Swift.String = "https://rule.codes/licence.json"
-
-    package init(json text: Swift.String) throws(Rule.Error) {
-        let document: JSON
-        do throws(JSON.Error) {
-            document = try JSON.parse(text)
-        } catch {
-            throw .configuration("the published offer is not JSON: \(error)")
+    extension Rule.Readme {
+        @Memberwise
+        package struct Offer: Sendable, Hashable {
+            package let currency: Swift.String
+            package let yearly: [Swift.Int]
         }
-        guard let currency = Swift.String(document["currency"] as JSON?), let tiers = document["tiers"].array else {
-            throw .configuration("the published offer holds no currency and tiers array")
-        }
-        self.init(currency: currency, yearly: tiers.compactMap { Swift.Int($0["yearly"]) })
     }
 
-    package var least: Swift.Int? { yearly.min() }
+    extension Rule.Readme.Offer {
+        package static let location: Swift.String = "https://rule.codes/licence.json"
 
-    package var price: Swift.String? {
-        guard let least else { return nil }
-        var digits = ""
-        for (offset, digit) in Swift.String(least).reversed().enumerated() {
-            if offset > 0, offset % 3 == 0 { digits.append(",") }
-            digits.append(digit)
+        package init(json text: Swift.String) throws(Rule.Error) {
+            let document: JSON
+            do throws(JSON.Error) {
+                document = try JSON.parse(text)
+            } catch {
+                throw .configuration("the published offer is not JSON: \(error)")
+            }
+            guard let currency = Swift.String(document["currency"] as JSON?), let tiers = document["tiers"].array else {
+                throw .configuration("the published offer holds no currency and tiers array")
+            }
+            self.init(currency: currency, yearly: tiers.compactMap { Swift.Int($0["yearly"]) })
         }
-        return (currency == "EUR" ? "€" : currency + " ") + Swift.String(digits.reversed())
+
+        package var least: Swift.Int? { yearly.min() }
+
+        package var price: Swift.String? {
+            guard let least else { return nil }
+            var digits = ""
+            for (offset, digit) in Swift.String(least).reversed().enumerated() {
+                if offset > 0, offset % 3 == 0 { digits.append(",") }
+                digits.append(digit)
+            }
+            return (currency == "EUR" ? "€" : currency + " ") + Swift.String(digits.reversed())
+        }
     }
-}
+#endif

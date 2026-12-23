@@ -1,103 +1,105 @@
-package import Command
-import Console
-import Environment
-import File_System
-import Process
-package import Rule
-import Rule_Shader
+#if Command
+    package import Command
+    import Console
+    import Environment
+    import File_System
+    import Process
+    package import Rule
+    import Rule_Shader
 
-extension Rule.Application {
-    package struct Shader: Sendable, Command::Command.`Protocol` {
-        package var check: Swift.Bool
+    extension Rule.Application {
+        package struct Shader: Sendable, Command::Command.`Protocol` {
+            package var check: Swift.Bool
 
-        package init(check: Swift.Bool = false) {
-            self.check = check
-        }
-    }
-}
-
-extension Rule.Application.Shader {
-    package static var configuration: Command::Command.Configuration {
-        .init(
-            name: "shader",
-            abstract: "Write the package's kernels in a GPU's language.",
-            discussion: """
-                Run it in a package directory. Every Swift file of Sources whose first line is \
-                "// rule shader: target, constant, condition", or "// rule shader (WGSL): ..." \
-                for WGSL, is written again: the target is compiled to WebAssembly with the swift.org \
-                release Rule::Rule.Shader names, and its kernels are written in the file's language \
-                into the constant: Metal's shading language as one text, or WGSL as a module for each \
-                kernel by name. --check writes \
-                nothing. The exit status is 0 when every file is written or fresh, 1 when a checked \
-                file is stale, 2 when a file could not be made.
-                """
-        )
-    }
-
-    package static var schema: Command::Command.Schema.Definition<Self> {
-        .init {
-            Command::Command.Flag(
-                \.check,
-                name: .long(.literal("check")),
-                help: .init(abstract: "Say whether the files are fresh, and write nothing.")
-            )
-        }
-    }
-
-    package mutating func run() async throws(Rule::Rule.Error) {
-        let code: Swift.Int32
-        do throws(Rule::Rule.Error) {
-            code = try outcome()
-        } catch {
-            Console.Output.error("rule codes shader: \(error)\n")
-            code = 2
-        }
-        Process.Exit.normal(code)
-    }
-
-    private static func toolchain() throws(Rule::Rule.Error) -> Swift.String {
-        guard let home = Environment.read("HOME") else { throw .configuration("HOME is not set") }
-        let name = "swift-\(Rule::Rule.Shader.release)-RELEASE"
-        let installed = "\(home)/Library/Developer/Toolchains/\(name).xctoolchain/usr/bin"
-        if Self.isFile("\(installed)/swift") { return installed }
-        for directory in (Environment.read("PATH") ?? "").split(separator: ":") where Self.isFile("\(directory)/swift") {
-            do throws(File.System.Canonical.Error) {
-                let resolved = try File.System.Canonical.resolve("\(directory)/swift")
-                if let parent = resolved.parent { return "\(parent)" }
-            } catch {
-                continue
+            package init(check: Swift.Bool = false) {
+                self.check = check
             }
         }
-        throw .configuration("no toolchain of \(name): neither \(installed) nor a swift on the PATH")
     }
 
-    private static func isFile(_ path: Swift.String) -> Swift.Bool {
-        do throws(File.Path.Error) {
-            return File(try File.Path(path)).stat.isFile
-        } catch {
-            return false
+    extension Rule.Application.Shader {
+        package static var configuration: Command::Command.Configuration {
+            .init(
+                name: "shader",
+                abstract: "Write the package's kernels in a GPU's language.",
+                discussion: """
+                    Run it in a package directory. Every Swift file of Sources whose first line is \
+                    "// rule shader: target, constant, condition", or "// rule shader (WGSL): ..." \
+                    for WGSL, is written again: the target is compiled to WebAssembly with the swift.org \
+                    release Rule::Rule.Shader names, and its kernels are written in the file's language \
+                    into the constant: Metal's shading language as one text, or WGSL as a module for each \
+                    kernel by name. --check writes \
+                    nothing. The exit status is 0 when every file is written or fresh, 1 when a checked \
+                    file is stale, 2 when a file could not be made.
+                    """
+            )
         }
-    }
 
-    private func outcome() throws(Rule::Rule.Error) -> Swift.Int32 {
-        let root: File.Path
-        do throws(File.System.Canonical.Error) {
-            root = try File.System.Canonical.resolve(".")
-        } catch {
-            throw .filesystem("cannot resolve the current directory: \(error)")
+        package static var schema: Command::Command.Schema.Definition<Self> {
+            .init {
+                Command::Command.Flag(
+                    \.check,
+                    name: .long(.literal("check")),
+                    help: .init(abstract: "Say whether the files are fresh, and write nothing.")
+                )
+            }
         }
-        guard File.Directory(root)[file: File.Path.Component(unchecked: "Package.swift")].stat.isFile else {
-            throw .configuration("run it in a package directory; \(root) has no Package.swift")
+
+        package mutating func run() async throws(Rule::Rule.Error) {
+            let code: Swift.Int32
+            do throws(Rule::Rule.Error) {
+                code = try outcome()
+            } catch {
+                Console.Output.error("rule codes shader: \(error)\n")
+                code = 2
+            }
+            Process.Exit.normal(code)
         }
-        let package = Rule::Rule.Shader.Package(root: root, toolchain: try Self.toolchain())
-        let generated = try package.generated()
-        guard !generated.isEmpty else {
-            throw .configuration("no file of Sources begins with \"// rule shader:\"")
+
+        private static func toolchain() throws(Rule::Rule.Error) -> Swift.String {
+            guard let home = Environment.read("HOME") else { throw .configuration("HOME is not set") }
+            let name = "swift-\(Rule::Rule.Shader.release)-RELEASE"
+            let installed = "\(home)/Library/Developer/Toolchains/\(name).xctoolchain/usr/bin"
+            if Self.isFile("\(installed)/swift") { return installed }
+            for directory in (Environment.read("PATH") ?? "").split(separator: ":") where Self.isFile("\(directory)/swift") {
+                do throws(File.System.Canonical.Error) {
+                    let resolved = try File.System.Canonical.resolve("\(directory)/swift")
+                    if let parent = resolved.parent { return "\(parent)" }
+                } catch {
+                    continue
+                }
+            }
+            throw .configuration("no toolchain of \(name): neither \(installed) nor a swift on the PATH")
         }
-        for file in generated where !file.fresh && !check { try package.write(file) }
-        for file in generated {
-            print("\(file.path): \(file.fresh ? "fresh" : check ? "stale" : "written")")
+
+        private static func isFile(_ path: Swift.String) -> Swift.Bool {
+            do throws(File.Path.Error) {
+                return File(try File.Path(path)).stat.isFile
+            } catch {
+                return false
+            }
         }
-        return check && !generated.allSatisfy(\.fresh) ? 1 : 0
+
+        private func outcome() throws(Rule::Rule.Error) -> Swift.Int32 {
+            let root: File.Path
+            do throws(File.System.Canonical.Error) {
+                root = try File.System.Canonical.resolve(".")
+            } catch {
+                throw .filesystem("cannot resolve the current directory: \(error)")
+            }
+            guard File.Directory(root)[file: File.Path.Component(unchecked: "Package.swift")].stat.isFile else {
+                throw .configuration("run it in a package directory; \(root) has no Package.swift")
+            }
+            let package = Rule::Rule.Shader.Package(root: root, toolchain: try Self.toolchain())
+            let generated = try package.generated()
+            guard !generated.isEmpty else {
+                throw .configuration("no file of Sources begins with \"// rule shader:\"")
+            }
+            for file in generated where !file.fresh && !check { try package.write(file) }
+            for file in generated {
+                print("\(file.path): \(file.fresh ? "fresh" : check ? "stale" : "written")")
+            }
+            return check && !generated.allSatisfy(\.fresh) ? 1 : 0
+        }
     }
-}
+#endif

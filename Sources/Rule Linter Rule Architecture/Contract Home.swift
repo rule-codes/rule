@@ -1,1 +1,3 @@
-internal enum `Contract Home` {}
+#if Command
+    internal enum `Contract Home` {}
+#endif

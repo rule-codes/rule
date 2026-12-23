@@ -1,221 +1,223 @@
-public import Lint
-internal import Lint_Rule_Scope
-internal import Rule_Definitions
-internal import SwiftSyntax
+#if Command
+    public import Lint
+    internal import Lint_Rule_Scope
+    internal import Rule_Definitions
+    internal import SwiftSyntax
 
-extension Lint.Rule {
-    public static let `phantom generic error in typed throws` = Lint.Rule(
-        .`phantom generic error in typed throws`
-    ) { source in
-        ThrowsPhantomGenericErrorVisitor().sites(in: source.tree)
-    }
-}
-
-private let throwsPhantomGenericErrorNames: Set<Swift::String> = ["Error", "Failure"]
-
-private func throwsPhantomLeafName(of type: TypeSyntax) -> Swift::String? {
-    var current = type
-    while let optional = current.as(OptionalTypeSyntax.self) { current = optional.wrappedType }
-    while let attributed = current.as(AttributedTypeSyntax.self) { current = attributed.baseType }
-    if let member = current.as(MemberTypeSyntax.self) { return member.name.text }
-    if let identifier = current.as(IdentifierTypeSyntax.self) { return identifier.name.text }
-    return nil
-}
-
-private func throwsPhantomBaseGenericArguments(_ type: TypeSyntax) -> [Swift::String] {
-    var current = type
-    while let optional = current.as(OptionalTypeSyntax.self) { current = optional.wrappedType }
-    while let attributed = current.as(AttributedTypeSyntax.self) { current = attributed.baseType }
-    guard let member = current.as(MemberTypeSyntax.self) else { return [] }
-    var base = member.baseType
-    while true {
-        if let identifier = base.as(IdentifierTypeSyntax.self) {
-            return identifier.genericArgumentClause?.arguments.map {
-                $0.argument.trimmedDescription
-            }
-                ?? []
+    extension Lint.Rule {
+        public static let `phantom generic error in typed throws` = Lint.Rule(
+            .`phantom generic error in typed throws`
+        ) { source in
+            ThrowsPhantomGenericErrorVisitor().sites(in: source.tree)
         }
-        if let inner = base.as(MemberTypeSyntax.self) {
-            if let clause = inner.genericArgumentClause {
-                return clause.arguments.map { $0.argument.trimmedDescription }
-            }
-            base = inner.baseType
-            continue
-        }
-        return []
-    }
-}
-
-private func throwsPhantomArgumentsAreInScopeParameters(
-    _ arguments: [Swift::String],
-    inScope: Set<Swift::String>
-) -> Swift::Bool {
-    for argument in arguments where inScope.contains(argument) { return true }
-    return false
-}
-
-private func throwsPhantomDedupKey(_ owner: Swift::String) -> Swift::String {
-    let withoutGenerics = owner.prefix { $0 != "<" }
-    let leaf = withoutGenerics.split(separator: ".").last.map(Swift::String.init)
-    return leaf ?? Swift::String(withoutGenerics)
-}
-
-internal func throwsPhantomGenericParameterNames(
-    _ clause: GenericParameterClauseSyntax?
-) -> [Swift::String] {
-    guard let clause else { return [] }
-    return clause.parameters.map { $0.name.text }
-}
-
-private func throwsPhantomUsesParameterSubstantively(
-    _ members: MemberBlockItemListSyntax,
-    parameter: Swift::String
-) -> Swift::Bool {
-    members.contains { member in
-        Lint.Syntax.contains(
-            IdentifierTypeSyntax.self,
-            in: member,
-            skipping: { $0.is(GenericArgumentClauseSyntax.self) },
-            where: { $0.name.text == parameter }
-        )
-    }
-}
-
-internal struct ThrowsPhantomGenericErrorVisitor {}
-
-extension ThrowsPhantomGenericErrorVisitor {
-
-    private struct Match {
-        let position: AbsolutePosition
-        let owner: Swift::String
-        let name: Swift::String
     }
 
-    func sites(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
-        let fileGenerics: [Swift::String: [Swift::String]] =
-            if tree.is(SourceFileSyntax.self) { throwsPhantomFileGenerics(in: tree) } else { [:] }
-        var reported: Set<Swift::String> = []
-        var sites: [Lint.Rule.Site] = []
-        for node in Lint.Syntax.collect(Syntax.self, in: tree) {
-            guard let match = site(at: node, fileGenerics: fileGenerics),
-                reported.insert(throwsPhantomDedupKey(match.owner)).inserted
-            else { continue }
-            sites.append(Lint.Rule.Site(at: match.position, case: match.name))
-        }
-        return sites
-    }
+    private let throwsPhantomGenericErrorNames: Set<Swift::String> = ["Error", "Failure"]
 
-    private func site(
-        at node: Syntax,
-        fileGenerics: [Swift::String: [Swift::String]]
-    ) -> Match? {
-        if let declaration = node.as(EnumDeclSyntax.self) {
-            return declarationSite(declaration, fileGenerics: fileGenerics)
-        }
-        if let alias = node.as(TypeAliasDeclSyntax.self) {
-            guard alias.name.text == "Failure" else { return nil }
-            return checkUseSite(alias.initializer.value, fileGenerics: fileGenerics)
-        }
-        if let clause = node.as(ThrowsClauseSyntax.self), let type = clause.type {
-            return checkUseSite(type, fileGenerics: fileGenerics)
-        }
+    private func throwsPhantomLeafName(of type: TypeSyntax) -> Swift::String? {
+        var current = type
+        while let optional = current.as(OptionalTypeSyntax.self) { current = optional.wrappedType }
+        while let attributed = current.as(AttributedTypeSyntax.self) { current = attributed.baseType }
+        if let member = current.as(MemberTypeSyntax.self) { return member.name.text }
+        if let identifier = current.as(IdentifierTypeSyntax.self) { return identifier.name.text }
         return nil
     }
 
-    private func declarationSite(
-        _ node: EnumDeclSyntax,
-        fileGenerics: [Swift::String: [Swift::String]]
-    ) -> Match? {
-        guard throwsPhantomGenericErrorNames.contains(node.name.text) else { return nil }
-        guard throwsPhantomGenericParameterNames(node.genericParameterClause).isEmpty else {
-            return nil
+    private func throwsPhantomBaseGenericArguments(_ type: TypeSyntax) -> [Swift::String] {
+        var current = type
+        while let optional = current.as(OptionalTypeSyntax.self) { current = optional.wrappedType }
+        while let attributed = current.as(AttributedTypeSyntax.self) { current = attributed.baseType }
+        guard let member = current.as(MemberTypeSyntax.self) else { return [] }
+        var base = member.baseType
+        while true {
+            if let identifier = base.as(IdentifierTypeSyntax.self) {
+                return identifier.genericArgumentClause?.arguments.map {
+                    $0.argument.trimmedDescription
+                }
+                    ?? []
+            }
+            if let inner = base.as(MemberTypeSyntax.self) {
+                if let clause = inner.genericArgumentClause {
+                    return clause.arguments.map { $0.argument.trimmedDescription }
+                }
+                base = inner.baseType
+                continue
+            }
+            return []
         }
-        guard hasCases(node.memberBlock.members) else { return nil }
-
-        let (owner, parameters) = enclosingGenericScope(Syntax(node), fileGenerics: fileGenerics)
-        guard let owner, !parameters.isEmpty else { return nil }
-        for parameter in parameters
-        where throwsPhantomUsesParameterSubstantively(
-            node.memberBlock.members,
-            parameter: parameter
-        ) {
-            return nil
-        }
-        return Match(
-            position: node.name.positionAfterSkippingLeadingTrivia,
-            owner: owner,
-            name: "declaration"
-        )
     }
 
-    private func checkUseSite(
-        _ type: TypeSyntax,
-        fileGenerics: [Swift::String: [Swift::String]]
-    ) -> Match? {
-        guard let leaf = throwsPhantomLeafName(of: type),
-            throwsPhantomGenericErrorNames.contains(leaf)
-        else { return nil }
-        let arguments = throwsPhantomBaseGenericArguments(type)
-        guard !arguments.isEmpty else { return nil }
-        let inScope = inScopeParameters(Syntax(type), fileGenerics: fileGenerics)
-        guard throwsPhantomArgumentsAreInScopeParameters(arguments, inScope: inScope) else {
-            return nil
-        }
-        guard let member = type.as(MemberTypeSyntax.self) else { return nil }
-        return Match(
-            position: type.positionAfterSkippingLeadingTrivia,
-            owner: member.baseType.trimmedDescription,
-            name: "use site"
-        )
-    }
-
-    private func hasCases(_ members: MemberBlockItemListSyntax) -> Swift::Bool {
-        for member in members where member.decl.is(EnumCaseDeclSyntax.self) { return true }
+    private func throwsPhantomArgumentsAreInScopeParameters(
+        _ arguments: [Swift::String],
+        inScope: Set<Swift::String>
+    ) -> Swift::Bool {
+        for argument in arguments where inScope.contains(argument) { return true }
         return false
     }
 
-    private func enclosingGenericScope(
-        _ node: Syntax,
-        fileGenerics: [Swift::String: [Swift::String]]
-    ) -> (Swift::String?, [Swift::String]) {
-        var current = node.parent
-        while let parent = current {
-            if let decl = Lint.Scope.Declaration.nominal(parent) {
-                let parameters = throwsPhantomGenericParameterNames(decl.genericParameterClause)
-                if !parameters.isEmpty { return (decl.name.text, parameters) }
-            }
-            if let ext = parent.as(ExtensionDeclSyntax.self) {
-                let path = ext.extendedType.trimmedDescription
-                let leaf = path.split(separator: ".").last.map(Swift::String.init) ?? path
-                if let parameters = fileGenerics[leaf], !parameters.isEmpty {
-                    return (path, parameters)
-                }
-            }
-            current = parent.parent
-        }
-        return (nil, [])
+    private func throwsPhantomDedupKey(_ owner: Swift::String) -> Swift::String {
+        let withoutGenerics = owner.prefix { $0 != "<" }
+        let leaf = withoutGenerics.split(separator: ".").last.map(Swift::String.init)
+        return leaf ?? Swift::String(withoutGenerics)
     }
 
-    private func inScopeParameters(
-        _ node: Syntax,
-        fileGenerics: [Swift::String: [Swift::String]]
-    ) -> Set<Swift::String> {
-        var names: Set<Swift::String> = []
-        var current = node.parent
-        while let parent = current {
-            if let decl = Lint.Scope.Declaration.nominal(parent) {
-                names.formUnion(throwsPhantomGenericParameterNames(decl.genericParameterClause))
-            }
-            if let decl = parent.as(FunctionDeclSyntax.self) {
-                names.formUnion(throwsPhantomGenericParameterNames(decl.genericParameterClause))
-            }
-            if let ext = parent.as(ExtensionDeclSyntax.self) {
-                let path = ext.extendedType.trimmedDescription
-                let leaf = path.split(separator: ".").last.map(Swift::String.init) ?? path
-                if let parameters = fileGenerics[leaf] { names.formUnion(parameters) }
-            }
-            current = parent.parent
-        }
-        return names
+    internal func throwsPhantomGenericParameterNames(
+        _ clause: GenericParameterClauseSyntax?
+    ) -> [Swift::String] {
+        guard let clause else { return [] }
+        return clause.parameters.map { $0.name.text }
     }
-}
+
+    private func throwsPhantomUsesParameterSubstantively(
+        _ members: MemberBlockItemListSyntax,
+        parameter: Swift::String
+    ) -> Swift::Bool {
+        members.contains { member in
+            Lint.Syntax.contains(
+                IdentifierTypeSyntax.self,
+                in: member,
+                skipping: { $0.is(GenericArgumentClauseSyntax.self) },
+                where: { $0.name.text == parameter }
+            )
+        }
+    }
+
+    internal struct ThrowsPhantomGenericErrorVisitor {}
+
+    extension ThrowsPhantomGenericErrorVisitor {
+
+        private struct Match {
+            let position: AbsolutePosition
+            let owner: Swift::String
+            let name: Swift::String
+        }
+
+        func sites(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
+            let fileGenerics: [Swift::String: [Swift::String]] =
+                if tree.is(SourceFileSyntax.self) { throwsPhantomFileGenerics(in: tree) } else { [:] }
+            var reported: Set<Swift::String> = []
+            var sites: [Lint.Rule.Site] = []
+            for node in Lint.Syntax.collect(Syntax.self, in: tree) {
+                guard let match = site(at: node, fileGenerics: fileGenerics),
+                    reported.insert(throwsPhantomDedupKey(match.owner)).inserted
+                else { continue }
+                sites.append(Lint.Rule.Site(at: match.position, case: match.name))
+            }
+            return sites
+        }
+
+        private func site(
+            at node: Syntax,
+            fileGenerics: [Swift::String: [Swift::String]]
+        ) -> Match? {
+            if let declaration = node.as(EnumDeclSyntax.self) {
+                return declarationSite(declaration, fileGenerics: fileGenerics)
+            }
+            if let alias = node.as(TypeAliasDeclSyntax.self) {
+                guard alias.name.text == "Failure" else { return nil }
+                return checkUseSite(alias.initializer.value, fileGenerics: fileGenerics)
+            }
+            if let clause = node.as(ThrowsClauseSyntax.self), let type = clause.type {
+                return checkUseSite(type, fileGenerics: fileGenerics)
+            }
+            return nil
+        }
+
+        private func declarationSite(
+            _ node: EnumDeclSyntax,
+            fileGenerics: [Swift::String: [Swift::String]]
+        ) -> Match? {
+            guard throwsPhantomGenericErrorNames.contains(node.name.text) else { return nil }
+            guard throwsPhantomGenericParameterNames(node.genericParameterClause).isEmpty else {
+                return nil
+            }
+            guard hasCases(node.memberBlock.members) else { return nil }
+
+            let (owner, parameters) = enclosingGenericScope(Syntax(node), fileGenerics: fileGenerics)
+            guard let owner, !parameters.isEmpty else { return nil }
+            for parameter in parameters
+            where throwsPhantomUsesParameterSubstantively(
+                node.memberBlock.members,
+                parameter: parameter
+            ) {
+                return nil
+            }
+            return Match(
+                position: node.name.positionAfterSkippingLeadingTrivia,
+                owner: owner,
+                name: "declaration"
+            )
+        }
+
+        private func checkUseSite(
+            _ type: TypeSyntax,
+            fileGenerics: [Swift::String: [Swift::String]]
+        ) -> Match? {
+            guard let leaf = throwsPhantomLeafName(of: type),
+                throwsPhantomGenericErrorNames.contains(leaf)
+            else { return nil }
+            let arguments = throwsPhantomBaseGenericArguments(type)
+            guard !arguments.isEmpty else { return nil }
+            let inScope = inScopeParameters(Syntax(type), fileGenerics: fileGenerics)
+            guard throwsPhantomArgumentsAreInScopeParameters(arguments, inScope: inScope) else {
+                return nil
+            }
+            guard let member = type.as(MemberTypeSyntax.self) else { return nil }
+            return Match(
+                position: type.positionAfterSkippingLeadingTrivia,
+                owner: member.baseType.trimmedDescription,
+                name: "use site"
+            )
+        }
+
+        private func hasCases(_ members: MemberBlockItemListSyntax) -> Swift::Bool {
+            for member in members where member.decl.is(EnumCaseDeclSyntax.self) { return true }
+            return false
+        }
+
+        private func enclosingGenericScope(
+            _ node: Syntax,
+            fileGenerics: [Swift::String: [Swift::String]]
+        ) -> (Swift::String?, [Swift::String]) {
+            var current = node.parent
+            while let parent = current {
+                if let decl = Lint.Scope.Declaration.nominal(parent) {
+                    let parameters = throwsPhantomGenericParameterNames(decl.genericParameterClause)
+                    if !parameters.isEmpty { return (decl.name.text, parameters) }
+                }
+                if let ext = parent.as(ExtensionDeclSyntax.self) {
+                    let path = ext.extendedType.trimmedDescription
+                    let leaf = path.split(separator: ".").last.map(Swift::String.init) ?? path
+                    if let parameters = fileGenerics[leaf], !parameters.isEmpty {
+                        return (path, parameters)
+                    }
+                }
+                current = parent.parent
+            }
+            return (nil, [])
+        }
+
+        private func inScopeParameters(
+            _ node: Syntax,
+            fileGenerics: [Swift::String: [Swift::String]]
+        ) -> Set<Swift::String> {
+            var names: Set<Swift::String> = []
+            var current = node.parent
+            while let parent = current {
+                if let decl = Lint.Scope.Declaration.nominal(parent) {
+                    names.formUnion(throwsPhantomGenericParameterNames(decl.genericParameterClause))
+                }
+                if let decl = parent.as(FunctionDeclSyntax.self) {
+                    names.formUnion(throwsPhantomGenericParameterNames(decl.genericParameterClause))
+                }
+                if let ext = parent.as(ExtensionDeclSyntax.self) {
+                    let path = ext.extendedType.trimmedDescription
+                    let leaf = path.split(separator: ".").last.map(Swift::String.init) ?? path
+                    if let parameters = fileGenerics[leaf] { names.formUnion(parameters) }
+                }
+                current = parent.parent
+            }
+            return names
+        }
+    }
+#endif

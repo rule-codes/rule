@@ -1,53 +1,55 @@
-package import JSON
-package import Rule
+#if Command
+    package import JSON
+    package import Rule
 
-extension Rule.Limits {
-    package struct Stream: Sendable {
-        package let ended: [(test: Test, wall: Swift.Duration)]
-        package let running: Test?
+    extension Rule.Limits {
+        package struct Stream: Sendable {
+            package let ended: [(test: Test, wall: Swift.Duration)]
+            package let running: Test?
 
-        package init(_ records: [JSON], root: Swift.String) {
-            var tests: [Swift.String: Test] = [:]
-            var started: [Swift.String: Swift.Double] = [:]
-            var last: Swift.String?
-            var ended: [(test: Test, wall: Swift.Duration)] = []
-            for record in records {
-                let payload = record["payload"]
-                if Self.text(record["kind"]) == "test" {
-                    guard Self.text(payload["kind"]) == "function", let id = Self.text(payload["id"]) else { continue }
-                    tests[id] = Test(
-                        id: id,
-                        name: Self.text(payload["displayName"]) ?? Self.text(payload["name"]) ?? id,
-                        place: Self.place(payload["sourceLocation"], root: root)
-                    )
-                    continue
+            package init(_ records: [JSON], root: Swift.String) {
+                var tests: [Swift.String: Test] = [:]
+                var started: [Swift.String: Swift.Double] = [:]
+                var last: Swift.String?
+                var ended: [(test: Test, wall: Swift.Duration)] = []
+                for record in records {
+                    let payload = record["payload"]
+                    if Self.text(record["kind"]) == "test" {
+                        guard Self.text(payload["kind"]) == "function", let id = Self.text(payload["id"]) else { continue }
+                        tests[id] = Test(
+                            id: id,
+                            name: Self.text(payload["displayName"]) ?? Self.text(payload["name"]) ?? id,
+                            place: Self.place(payload["sourceLocation"], root: root)
+                        )
+                        continue
+                    }
+                    guard let id = Self.text(payload["testID"]), let test = tests[id], let instant = Swift.Double(payload["instant"]["absolute"])
+                    else { continue }
+                    switch Self.text(payload["kind"]) {
+                    case "testStarted":
+                        started[id] = instant
+                        last = id
+
+                    case "testEnded":
+                        guard let start = started.removeValue(forKey: id) else { continue }
+                        ended.append((test, .seconds(instant - start)))
+
+                    default:
+                        break
+                    }
                 }
-                guard let id = Self.text(payload["testID"]), let test = tests[id], let instant = Swift.Double(payload["instant"]["absolute"])
-                else { continue }
-                switch Self.text(payload["kind"]) {
-                case "testStarted":
-                    started[id] = instant
-                    last = id
-
-                case "testEnded":
-                    guard let start = started.removeValue(forKey: id) else { continue }
-                    ended.append((test, .seconds(instant - start)))
-
-                default:
-                    break
-                }
+                self.ended = ended
+                self.running = last.flatMap { started[$0] == nil ? nil : tests[$0] }
             }
-            self.ended = ended
-            self.running = last.flatMap { started[$0] == nil ? nil : tests[$0] }
         }
     }
-}
 
-extension Rule.Limits.Stream {
-    private static func text(_ json: JSON) -> Swift.String? { Swift.String(Optional(json)) }
+    extension Rule.Limits.Stream {
+        private static func text(_ json: JSON) -> Swift.String? { Swift.String(Optional(json)) }
 
-    private static func place(_ location: JSON, root: Swift.String) -> Rule.Limits.Place? {
-        guard let path = Self.text(location["_filePath"]) ?? Self.text(location["filePath"]), let line = Swift.Int(location["line"]) else { return nil }
-        return .init(source: path.hasPrefix(root + "/") ? Swift.String(path.dropFirst(root.count + 1)) : path, line: line)
+        private static func place(_ location: JSON, root: Swift.String) -> Rule.Limits.Place? {
+            guard let path = Self.text(location["_filePath"]) ?? Self.text(location["filePath"]), let line = Swift.Int(location["line"]) else { return nil }
+            return .init(source: path.hasPrefix(root + "/") ? Swift.String(path.dropFirst(root.count + 1)) : path, line: line)
+        }
     }
-}
+#endif

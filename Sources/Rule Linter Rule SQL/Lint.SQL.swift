@@ -1,6 +1,8 @@
-public import Lint
+#if Command
+    public import Lint
 
-extension Lint {
+    extension Lint {
 
-    public enum SQL {}
-}
+        public enum SQL {}
+    }
+#endif
