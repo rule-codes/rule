@@ -14,6 +14,8 @@
             Lint.Rule(.`sql registry`) { Lint.SQL.Registry(exceptions: exceptions).sites(in: $0) }
         }
 
+        public static let `store by hand` = Lint.Rule(.`store by hand`) { Lint.SQL.Store.sites(in: $0) }
+
         public static let `statement import` = Lint.Rule(.`statement import`) { source in
             Lint.SQL.Edge.Visitor(in: source.tree).executions.map { call in
                 Site(call, found: "`\(Lint.SQL.Edge.spelling(of: call))` runs a statement in a file that imports no SQL module.")
