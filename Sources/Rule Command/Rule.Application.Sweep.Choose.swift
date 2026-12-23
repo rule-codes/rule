@@ -72,7 +72,8 @@
                     <work>/hidden.json and prints hidden=[1, …] the same way, for the hidden-dependency counts, whose \
                     keys the state keeps under hidden. With --narrow it prints \
                     narrow=true|false and tested=<names, separated by spaces>: the repositories whose head moved since \
-                    the last sweep and every repository that depends on them, directly or not, from graph.json; \
+                    the last sweep and every repository that depends on them, directly or not, from graph.json, and those \
+                    <work>/owed.txt names; \
                     narrow=false (no state, or no graph) tests the whole fleet. The checks then shard those only. Without \
                     --lint-id it reads the id from <work>/lintid; --only also takes names separated by spaces. With \
                     --output it writes shards, checks, hops, hidden (each [] when not asked) and narrow to \
@@ -137,7 +138,7 @@
                 let dependencies = Swift.Dictionary(nodes.map { ($0.name, $0.dependencies) }, uniquingKeysWith: { first, _ in first })
                 let tested =
                     narrow && !nodes.isEmpty
-                    ? Rule::Rule.Sweep.Choice.Tested(heads: heads, names: names, dependencies: dependencies, state: state).names
+                    ? Rule::Rule.Sweep.Choice.Tested(heads: heads, names: names, dependencies: dependencies, state: state, owed: try Rule.Application.Sweep.owed("\(work)/owed.txt")).names
                     : nil
                 if narrow {
                     lines.append("narrow=\(tested != nil)")
