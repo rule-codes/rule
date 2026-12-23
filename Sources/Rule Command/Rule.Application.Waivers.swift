@@ -37,7 +37,8 @@
                     makes it safe: lock (all mutable state is used under one lock), atomic (only by atomic operations), \
                     immutable (nothing is written after sharing), owned (one holder at a time; it moves), confined (one \
                     thread or actor uses it), synchronized (what is wrapped synchronizes by itself), runtime (a check \
-                    traps when the claim is wrong) or upstream (a module from outside says nothing about concurrency); a \
+                    traps when the claim is wrong), upstream (a module from outside says nothing about concurrency) or caller (the caller of an API marked \
+                    unsafe keeps it safe); a \
                     reason whose key no place has any more has ended and is named. It reports and gates nothing. --json prints instead \
                     one JSON object per place. The exit status is 0 when it ran, and 2 when it could not run.
                     """

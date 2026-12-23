@@ -11,6 +11,7 @@
             case synchronized
             case runtime
             case upstream
+            case caller
         }
     }
 #endif
