@@ -6,7 +6,8 @@
             Self(
                 "nonstandard lock",
                 statement: "a kept lock that owns its value is the standard library's `Mutex`.",
-                reason: "Store `Mutex<Value>` here; write `Lock<Value>` only in a package that must build on Embedded.",
+                reason: "Store `Mutex<Value>` here; write `Lock<Value>` only in a package that must build on Embedded. An "
+                    + "`NSRecursiveLock` is passed over: its holder takes it again, which `Mutex` cannot.",
                 basis: .judgement(nil),
                 fix: nil,
                 cases: [
@@ -25,7 +26,7 @@
                 applies: .always,
                 check: .detector(
                     sees: "a kept async mutex, Foundation lock or one-permit dispatch semaphore, and a generic class that only boxes a "
-                        + "lock; `Mutex`, `Lock` and locals are passed over",
+                        + "lock; `Mutex`, `Lock`, `NSRecursiveLock` and locals are passed over",
                     repair: .cheap
                 ),
                 examples: [
@@ -43,6 +44,11 @@
                         "semaphore as a lock",
                         at: "Sources/Concurrency Consumer/Cache.swift",
                         "final class Cache { let gate = DispatchSemaphore(value: 1) }"
+                    ),
+                    .passes(
+                        "recursive lock",
+                        at: "Sources/Concurrency Consumer/Cache.swift",
+                        "final class Cache { let lock = NSRecursiveLock() }"
                     ),
                     .breach(
                         "box class",

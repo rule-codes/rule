@@ -5,12 +5,13 @@
         case owning
         case async
         case foundation
+        case recursive
         case dispatch
         case other
     }
 
     extension `Concurrency Lock Kind` {
-        private static let foundationTypes: Swift::Set<Swift::String> = ["NSLock", "NSRecursiveLock", "OSAllocatedUnfairLock"]
+        private static let foundationTypes: Swift::Set<Swift::String> = ["NSLock", "OSAllocatedUnfairLock"]
 
         private static let primitiveTypes: Swift::Set<Swift::String> = [
             "NSCondition", "NSConditionLock", "os_unfair_lock", "os_unfair_lock_s", "pthread_mutex_t", "pthread_rwlock_t",
@@ -19,7 +20,9 @@
 
         internal init?(path: [Swift::String]) {
             guard let leaf = path.last else { return nil }
-            if Self.foundationTypes.contains(leaf) {
+            if leaf == "NSRecursiveLock" {
+                self = .recursive
+            } else if Self.foundationTypes.contains(leaf) {
                 self = .foundation
             } else if Self.primitiveTypes.contains(leaf) || path.dropLast().contains("Synchronizer") {
                 self = .other
