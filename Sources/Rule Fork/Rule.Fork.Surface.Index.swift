@@ -43,6 +43,13 @@
             return symbol.requirements.filter { !type.constraints.contains($0) }
         }
 
+        func access(of symbol: Compiler.Symbol) -> Swift.String {
+            guard symbol.access == "open", symbol.identifier.hasPrefix("s:") else { return symbol.access }
+            guard symbol.kind != "extension" else { return "public" }
+            guard let parent = parents[symbol.identifier] else { return symbol.access }
+            return symbols[parent].map { $0.symbol.kind != "extension" } ?? false ? symbol.access : "public"
+        }
+
         func name(_ identifier: Swift.String) -> Swift.String {
             symbols[identifier]?.symbol.name ?? fallbacks[identifier] ?? identifier
         }
