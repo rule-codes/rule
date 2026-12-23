@@ -36,14 +36,7 @@ extension Naming.Witness.Finder {
     }
 
     private static func owner(_ node: Syntax) -> (name: Swift::String, block: MemberBlockSyntax)? {
-        if let node = node.as(StructDeclSyntax.self) { return (node.name.text, node.memberBlock) }
-        if let node = node.as(EnumDeclSyntax.self) { return (node.name.text, node.memberBlock) }
-        if let node = node.as(ClassDeclSyntax.self) { return (node.name.text, node.memberBlock) }
-        if let node = node.as(ActorDeclSyntax.self) { return (node.name.text, node.memberBlock) }
-        if let node = node.as(ExtensionDeclSyntax.self) {
-            return (node.extendedType.trimmedDescription, node.memberBlock)
-        }
-        return nil
+        Lint.Scope.Declaration.implementation(node).map { (Lint.Scope.Declaration.written($0), $0.memberBlock) }
     }
 
     static func head(_ decl: DeclSyntax) -> AbsolutePosition {

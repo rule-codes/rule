@@ -18,10 +18,7 @@ extension Lint.Rule {
 private func hoistedNames(in tree: SourceFileSyntax) -> [TokenSyntax] {
     var names: [TokenSyntax] = []
     Lint.Syntax.walk(in: tree) { node in
-        let name: TokenSyntax? =
-            node.as(StructDeclSyntax.self)?.name ?? node.as(ClassDeclSyntax.self)?.name
-            ?? node.as(EnumDeclSyntax.self)?.name ?? node.as(ActorDeclSyntax.self)?.name
-            ?? node.as(ProtocolDeclSyntax.self)?.name ?? node.as(TypeAliasDeclSyntax.self)?.name
+        let name = Lint.Scope.Declaration.type(node)?.name ?? node.as(TypeAliasDeclSyntax.self)?.name
         if let name, name.text.hasPrefix("__"), name.text.dropFirst(2).contains("_") {
             names.append(name)
         }

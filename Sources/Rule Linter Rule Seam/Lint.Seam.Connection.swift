@@ -34,8 +34,7 @@ extension Lint.Seam.Connection {
     }
 
     private static func modifiers(of node: Syntax) -> DeclModifierListSyntax? {
-        node.as(StructDeclSyntax.self)?.modifiers ?? node.as(ClassDeclSyntax.self)?.modifiers
-            ?? node.as(EnumDeclSyntax.self)?.modifiers ?? node.as(ActorDeclSyntax.self)?.modifiers
+        Lint.Scope.Declaration.nominal(node)?.modifiers
     }
 
     private static func access(_ modifiers: DeclModifierListSyntax) -> Swift::String? {

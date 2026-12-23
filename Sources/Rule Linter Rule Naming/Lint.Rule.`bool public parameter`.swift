@@ -43,14 +43,14 @@ private func namingBoolParameterIsBoolType(_ type: TypeSyntax) -> Bool {
 
 private func namingBoolParameterFlagged(_ declaration: DeclSyntax) -> [FunctionParameterSyntax] {
     if let node = declaration.as(FunctionDeclSyntax.self) {
-        guard Naming.hasPublicOrOpenEffective(Syntax(node), modifiers: node.modifiers) else { return [] }
+        guard Lint.Visibility.isDeclared(minimum: .public, in: node.modifiers, orExtensionAround: Syntax(node)) else { return [] }
         if Naming.Build.methods.contains(node.name.text), Naming.isInsideExtensionPattern(Syntax(node)) {
             return []
         }
         return node.signature.parameterClause.parameters.filter { namingBoolParameterIsBoolType($0.type) }
     }
     guard let node = declaration.as(InitializerDeclSyntax.self),
-        Naming.hasPublicOrOpenEffective(Syntax(node), modifiers: node.modifiers)
+        Lint.Visibility.isDeclared(minimum: .public, in: node.modifiers, orExtensionAround: Syntax(node))
     else { return [] }
     let parameters = node.signature.parameterClause.parameters
     if parameters.count == 1,
@@ -119,22 +119,11 @@ private func namingBoolParameterIsReference(_ expr: ExprSyntax, named name: Swif
 private func namingBoolParameterConformsToBooleanLiteral(_ node: Syntax) -> Bool {
     var current = node.parent
     while let candidate = current {
-        let clause: InheritanceClauseSyntax?
-        if let declaration = candidate.as(ExtensionDeclSyntax.self) {
-            clause = declaration.inheritanceClause
-        } else if let declaration = candidate.as(StructDeclSyntax.self) {
-            clause = declaration.inheritanceClause
-        } else if let declaration = candidate.as(EnumDeclSyntax.self) {
-            clause = declaration.inheritanceClause
-        } else if let declaration = candidate.as(ClassDeclSyntax.self) {
-            clause = declaration.inheritanceClause
-        } else if let declaration = candidate.as(ActorDeclSyntax.self) {
-            clause = declaration.inheritanceClause
-        } else {
+        guard let declaration = Lint.Scope.Declaration.implementation(candidate) else {
             current = candidate.parent
             continue
         }
-        guard let clause else { return false }
+        guard let clause = declaration.inheritanceClause else { return false }
         return clause.inheritedTypes.contains { inherited in
             var type = inherited.type
             while let attributed = type.as(AttributedTypeSyntax.self) { type = attributed.baseType }

@@ -49,19 +49,7 @@ private func namingMacroExpansionShortNameIsMacroImplementation(
 ) -> Swift::Bool {
     var current = Syntax(node).parent
     while let candidate = current {
-        if let declaration = candidate.as(StructDeclSyntax.self) {
-            return namingMacroExpansionShortNameHasMacroConformance(declaration.inheritanceClause)
-        }
-        if let declaration = candidate.as(EnumDeclSyntax.self) {
-            return namingMacroExpansionShortNameHasMacroConformance(declaration.inheritanceClause)
-        }
-        if let declaration = candidate.as(ClassDeclSyntax.self) {
-            return namingMacroExpansionShortNameHasMacroConformance(declaration.inheritanceClause)
-        }
-        if let declaration = candidate.as(ActorDeclSyntax.self) {
-            return namingMacroExpansionShortNameHasMacroConformance(declaration.inheritanceClause)
-        }
-        if let declaration = candidate.as(ExtensionDeclSyntax.self) {
+        if let declaration = Lint.Scope.Declaration.implementation(candidate) {
             return namingMacroExpansionShortNameHasMacroConformance(declaration.inheritanceClause)
         }
         current = candidate.parent

@@ -29,13 +29,7 @@ internal func throwsUnwrappedConstraint(_ type: TypeSyntax) -> TypeSyntax {
 }
 
 internal func throwsInheritanceClause(of node: Syntax) -> InheritanceClauseSyntax? {
-    if let decl = node.as(ExtensionDeclSyntax.self) { return decl.inheritanceClause }
-    if let decl = node.as(StructDeclSyntax.self) { return decl.inheritanceClause }
-    if let decl = node.as(ClassDeclSyntax.self) { return decl.inheritanceClause }
-    if let decl = node.as(EnumDeclSyntax.self) { return decl.inheritanceClause }
-    if let decl = node.as(ActorDeclSyntax.self) { return decl.inheritanceClause }
-    if let decl = node.as(ProtocolDeclSyntax.self) { return decl.inheritanceClause }
-    return nil
+    node.asProtocol((any DeclGroupSyntax).self)?.inheritanceClause
 }
 
 internal func throwsLastNameComponent(_ type: TypeSyntax) -> Swift::String {

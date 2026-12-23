@@ -7,6 +7,7 @@ package import Rule
 import Rule_Composition
 import Rule_Fork
 import Rule_Linter_Rule_Manifest
+import Rule_Source
 import Rule_Source_Workspace
 
 extension Rule.Application {
@@ -204,6 +205,17 @@ extension Rule.Application.Fork {
         of row: Rule::Rule.Inventory.Row?
     ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
         guard standing.fork, let row else { return (standing, nil) }
+        let traits = defaults(standing, of: row)
+        guard let upstream = row.upstream else { return traits }
+        let surface = surface(traits.standing, of: row, from: upstream)
+        let lines = [traits.line, surface.line].compactMap { $0 }
+        return (surface.standing, lines.isEmpty ? nil : lines.joined(separator: "\n"))
+    }
+
+    private static func defaults(
+        _ standing: Rule::Rule.Repository.Standing,
+        of row: Rule::Rule.Inventory.Row
+    ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
         guard let upstream = row.upstream, let matches = row.matches else {
             return (
                 standing,
@@ -226,5 +238,43 @@ extension Rule.Application.Fork {
             return (standing, "rule codes lint: \(upstream) \(matches) states no one list of default traits")
         }
         return (standing.with(defaults: defaults), nil)
+    }
+
+    private static func surface(
+        _ standing: Rule::Rule.Repository.Standing,
+        of row: Rule::Rule.Inventory.Row,
+        from upstream: Swift.String
+    ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
+        guard let baseline = row.baseline else {
+            let line = "rule codes lint: rule.codes' inventory states no baseline of \(upstream), so findings on its API count"
+            return (standing, line)
+        }
+        do throws(Rule::Rule.Error) {
+            let directory = try work("", tool: "baseline", for: row.repository.description)
+            try fetch(upstream, commit: baseline, to: directory)
+            defer { Rule.Application.Sweep.remove(directory) }
+            let files = try Rule.Application.Fork.Own.sources(of: directory)
+            return (standing.with(upstream: Rule::Rule.Source.Surface.upstream(of: files)), nil)
+        } catch {
+            let line = "rule codes lint: cannot read \(upstream) at \(baseline), so findings on its API count: \(error)"
+            return (standing, line)
+        }
+    }
+
+    static func fetch(_ upstream: Swift.String, commit: Swift.String, to directory: Swift.String) throws(Rule::Rule.Error) {
+        Rule.Application.Sweep.remove(directory)
+        try Rule.Application.Compose.make(directory)
+        let path = try Rule.Application.Compose.path(directory)
+        guard let object = Git.Object.ID(rawValue: commit), let ref = Git.Ref.Name(rawValue: "refs/heads/baseline") else {
+            throw .configuration("\(commit) is not a commit Git names")
+        }
+        do throws(Git.Client.Error) {
+            let git = Git.Client()
+            try git.initialize(at: path, worktree: .created)
+            try git.fetch(upstream, object: object, into: ref, depth: .one, at: path)
+            try git.checkout(detached: object, at: path)
+        } catch {
+            throw .repository("cannot fetch \(commit) of \(upstream): \(error)")
+        }
     }
 }

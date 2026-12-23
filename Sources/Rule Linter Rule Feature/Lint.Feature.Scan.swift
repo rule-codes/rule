@@ -81,25 +81,13 @@ extension Lint.Feature {
         }
 
         func isFrame(_ node: Syntax) -> Swift::Bool {
-            let declared: (attributes: AttributeListSyntax, extending: Swift::Bool)
-            if let decl = node.as(StructDeclSyntax.self) {
-                declared = (decl.attributes, false)
-            } else if let decl = node.as(ClassDeclSyntax.self) {
-                declared = (decl.attributes, false)
-            } else if let decl = node.as(EnumDeclSyntax.self) {
-                declared = (decl.attributes, false)
-            } else if let decl = node.as(ActorDeclSyntax.self) {
-                declared = (decl.attributes, false)
-            } else if let decl = node.as(ExtensionDeclSyntax.self) {
-                declared = (decl.attributes, true)
-            } else {
-                return false
-            }
+            guard let declared = Lint.Scope.Declaration.implementation(node) else { return false }
+            let extending = node.is(ExtensionDeclSyntax.self)
             let name = Lint.Scope.Declaration.qualified(type: node) ?? ""
             let state = name.hasSuffix(".State") ? Swift::String(name.dropLast(".State".count)) : nil
             return Lint.Rule.Scope.Index.attributed(declared.attributes, ["Feature", "InterfaceFeature"])
-                || (declared.extending && Lint.Rule.Scope.Index.matches(name, in: index.features))
-                || (declared.extending && state.map { Lint.Rule.Scope.Index.matches($0, in: index.features) } == true)
+                || (extending && Lint.Rule.Scope.Index.matches(name, in: index.features))
+                || (extending && state.map { Lint.Rule.Scope.Index.matches($0, in: index.features) } == true)
         }
 
         private mutating func visit(_ node: FunctionCallExprSyntax) {

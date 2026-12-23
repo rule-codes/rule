@@ -41,13 +41,7 @@ extension `Standard Type Path` {
                 let declared: (path: [Swift::String], anchor: Syntax, members: MemberBlockSyntax)? =
                     if let node = decl.as(ExtensionDeclSyntax.self), let path = `Standard Type Path`.path(of: node.extendedType) {
                         (parent + path, Syntax(node.extendedType), node.memberBlock)
-                    } else if let node = decl.as(StructDeclSyntax.self) {
-                        (parent + [node.name.text], Syntax(node.name), node.memberBlock)
-                    } else if let node = decl.as(EnumDeclSyntax.self) {
-                        (parent + [node.name.text], Syntax(node.name), node.memberBlock)
-                    } else if let node = decl.as(ClassDeclSyntax.self) {
-                        (parent + [node.name.text], Syntax(node.name), node.memberBlock)
-                    } else if let node = decl.as(ActorDeclSyntax.self) {
+                    } else if let node = Lint.Scope.Declaration.nominal(decl) {
                         (parent + [node.name.text], Syntax(node.name), node.memberBlock)
                     } else {
                         nil

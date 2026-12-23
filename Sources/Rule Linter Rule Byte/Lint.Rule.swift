@@ -122,25 +122,8 @@ private func memberBlockDeclaresAsciiNamespaceMember(_ block: MemberBlockSyntax)
                 return true
             }
         }
-        if let nestedEnum = member.decl.as(EnumDeclSyntax.self) {
-            if Lint.Syntax.Identifier.unescaped(nestedEnum.name.text) == "ASCII" {
-                return true
-            }
-        }
-        if let nestedStruct = member.decl.as(StructDeclSyntax.self) {
-            if Lint.Syntax.Identifier.unescaped(nestedStruct.name.text) == "ASCII" {
-                return true
-            }
-        }
-        if let nestedClass = member.decl.as(ClassDeclSyntax.self) {
-            if Lint.Syntax.Identifier.unescaped(nestedClass.name.text) == "ASCII" {
-                return true
-            }
-        }
-        if let nestedActor = member.decl.as(ActorDeclSyntax.self) {
-            if Lint.Syntax.Identifier.unescaped(nestedActor.name.text) == "ASCII" {
-                return true
-            }
+        if let nested = Lint.Scope.Declaration.nominal(member.decl), Lint.Syntax.Identifier.unescaped(nested.name.text) == "ASCII" {
+            return true
         }
         if let alias = member.decl.as(TypeAliasDeclSyntax.self) {
             if Lint.Syntax.Identifier.unescaped(alias.name.text) == "ASCII" {

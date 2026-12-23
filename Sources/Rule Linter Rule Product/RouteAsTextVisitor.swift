@@ -65,12 +65,8 @@ extension RouteAsTextVisitor {
     }
 
     private mutating func visit(_ node: Syntax) {
-        if let decl = node.as(FunctionDeclSyntax.self) {
-            enter(node, decl.signature.parameterClause.parameters)
-        } else if let decl = node.as(InitializerDeclSyntax.self) {
-            enter(node, decl.signature.parameterClause.parameters)
-        } else if let decl = node.as(SubscriptDeclSyntax.self) {
-            enter(node, decl.parameterClause.parameters)
+        if let parameters = Lint.Scope.Declaration.parameters(of: node) {
+            enter(node, parameters)
         } else if node.is(AccessorDeclSyntax.self) {
             enter(node, nil)
         } else if let binding = node.as(PatternBindingSyntax.self) {

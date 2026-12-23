@@ -47,15 +47,7 @@ internal func rawValueEnclosingParameter(
     var current: Syntax? = node.parent
     while let candidate = current {
         if candidate.is(ClosureExprSyntax.self) { return nil }
-        var parameters: FunctionParameterListSyntax?
-        if let function = candidate.as(FunctionDeclSyntax.self) {
-            parameters = function.signature.parameterClause.parameters
-        } else if let initializer = candidate.as(InitializerDeclSyntax.self) {
-            parameters = initializer.signature.parameterClause.parameters
-        } else if let subscriptDecl = candidate.as(SubscriptDeclSyntax.self) {
-            parameters = subscriptDecl.parameterClause.parameters
-        }
-        if let parameters {
+        if let parameters = Lint.Scope.Declaration.parameters(of: candidate) {
             for parameter in parameters
             where (parameter.secondName ?? parameter.firstName).text == name {
                 return parameter
@@ -93,12 +85,7 @@ internal func rawValueEnclosingTypeNames(at node: Syntax) -> Swift::Set<Swift::S
     var names: Swift::Set<Swift::String> = []
     var current: Syntax? = node.parent
     while let candidate = current {
-        if let structDecl = candidate.as(StructDeclSyntax.self) {
-            names.insert(structDecl.name.text)
-        }
-        if let classDecl = candidate.as(ClassDeclSyntax.self) { names.insert(classDecl.name.text) }
-        if let enumDecl = candidate.as(EnumDeclSyntax.self) { names.insert(enumDecl.name.text) }
-        if let actorDecl = candidate.as(ActorDeclSyntax.self) { names.insert(actorDecl.name.text) }
+        if let type = Lint.Scope.Declaration.nominal(candidate) { names.insert(type.name.text) }
         if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
             names.insert(rawValueNormalizedTypeName(extensionDecl.extendedType))
         }
@@ -198,9 +185,7 @@ internal func rawValueLocalBinding(
     var child: Syntax = node
     var current: Syntax? = node.parent
     while let candidate = current {
-        if candidate.is(FunctionDeclSyntax.self) || candidate.is(InitializerDeclSyntax.self)
-            || candidate.is(AccessorDeclSyntax.self) || candidate.is(DeinitializerDeclSyntax.self)
-            || candidate.is(SubscriptDeclSyntax.self) || rawValueIsShorthandGetterAccessorBlock(candidate)
+        if Lint.Scope.Declaration.isCallable(candidate) || rawValueIsShorthandGetterAccessorBlock(candidate)
             || candidate.is(MemberBlockSyntax.self)
         {
             return nil
@@ -297,12 +282,8 @@ extension RawValueAccessVisitor {
         var current: Syntax? = node.parent
         while let candidate = current {
             if candidate.is(InitializerDeclSyntax.self) { return true }
-            if candidate.is(FunctionDeclSyntax.self)
-                || candidate.is(AccessorDeclSyntax.self)
-                || rawValueIsShorthandGetterAccessorBlock(candidate)
+            if Lint.Scope.Declaration.isCallable(candidate) || rawValueIsShorthandGetterAccessorBlock(candidate)
                 || candidate.is(ClosureExprSyntax.self)
-                || candidate.is(DeinitializerDeclSyntax.self)
-                || candidate.is(SubscriptDeclSyntax.self)
             {
                 return false
             }

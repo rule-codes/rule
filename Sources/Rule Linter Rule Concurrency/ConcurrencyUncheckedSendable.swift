@@ -31,15 +31,9 @@ internal struct ConcurrencyUncheckedSendable {
     init(in tree: SourceFileSyntax) {
         var extensions: [(InheritedTypeSyntax, Swift::String)] = []
         Lint.Syntax.walk(in: tree) { node in
-            if let node = node.as(StructDeclSyntax.self) {
-                record(node.name.text, node.memberBlock, eligible: true, node.inheritanceClause)
-            } else if let node = node.as(ClassDeclSyntax.self) {
-                let final = node.modifiers.contains { $0.name.tokenKind == .keyword(.final) }
-                record(node.name.text, node.memberBlock, eligible: final, node.inheritanceClause)
-            } else if let node = node.as(EnumDeclSyntax.self) {
-                record(node.name.text, node.memberBlock, eligible: false, node.inheritanceClause)
-            } else if let node = node.as(ActorDeclSyntax.self) {
-                record(node.name.text, node.memberBlock, eligible: false, node.inheritanceClause)
+            if let node = Lint.Scope.Declaration.nominal(node) {
+                let final = node.is(ClassDeclSyntax.self) && node.modifiers.contains { $0.name.tokenKind == .keyword(.final) }
+                record(node.name.text, node.memberBlock, eligible: final || node.is(StructDeclSyntax.self), node.inheritanceClause)
             } else if let node = node.as(ExtensionDeclSyntax.self),
                 let inherited = concurrencyUncheckedSendable(node.inheritanceClause)
             {

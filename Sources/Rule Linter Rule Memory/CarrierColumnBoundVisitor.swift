@@ -95,10 +95,7 @@ extension CarrierColumnBoundVisitor {
         while let ancestor = current {
             if let ext = ancestor.as(ExtensionDeclSyntax.self) {
                 outermost = baseIdentifier(of: ext.extendedType)
-            } else if let nominal = ancestor.asProtocol((any NamedDeclSyntax).self),
-                ancestor.is(StructDeclSyntax.self) || ancestor.is(EnumDeclSyntax.self)
-                    || ancestor.is(ClassDeclSyntax.self) || ancestor.is(ActorDeclSyntax.self)
-            {
+            } else if let nominal = Lint.Scope.Declaration.nominal(ancestor) {
                 outermost = nominal.name.text
             }
             current = ancestor.parent

@@ -19,7 +19,7 @@ internal struct StructureExtensionFileNamingCollector {
                 collect(extensionDecl.memberBlock, of: owner)
                 continue
             }
-            if structureExtensionFileNamingIsPrimaryTypeDecl(decl) { declare(decl, in: nil) }
+            if Lint.Scope.Declaration.type(decl) != nil { declare(decl, in: nil) }
         }
     }
 }
@@ -69,7 +69,7 @@ extension StructureExtensionFileNamingCollector {
     private mutating func collect(_ block: MemberBlockSyntax, of owner: Swift::String) {
         for member in block.members {
             let decl = member.decl
-            if structureExtensionFileNamingIsPrimaryTypeDecl(decl) {
+            if Lint.Scope.Declaration.type(decl) != nil {
                 declare(decl, in: owner)
             } else if let alias = decl.as(TypeAliasDeclSyntax.self) {
                 others.append("\(owner).\(Lint.Syntax.Identifier.unescaped(alias.name.text))")
