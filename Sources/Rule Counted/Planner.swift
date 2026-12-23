@@ -924,13 +924,17 @@ extension Planner {
         let whole = components.map { Planner.stripped($0).0 }.joined(separator: ".")
         guard !declared.contains(Rule.Counted.plain(whole)) else { return nil }
         for count in (1...components.count).reversed() {
-            guard Planner.stripped(components[count - 1]).1.isEmpty else { continue }
+            let given = Planner.stripped(components[count - 1]).1
             let path = components.prefix(count).map { Planner.stripped($0).0 }.joined(separator: ".")
             let key = Rule.Counted.plain(path)
             guard !declared.contains(key), let alias = types.aliases[key] else { continue }
+            let parameters = types.generic[key] ?? []
+            guard given.count == parameters.count else { continue }
+            let named = Swift.Dictionary(Swift.zip(parameters, given)) { first, _ in first }
+            let written = named.isEmpty ? alias.type : Planner.substitute(Rule.Counted.normalized(alias.type), bases: true) { named[$0] }
             let target =
-                enclosed(alias.type, under: Swift.Array(components.prefix(count - 1)))
-                ?? Planner.qualified(Rule.Counted.normalized(alias.type), from: alias.scope, among: types.aliases, declared: declared)
+                enclosed(written, under: Swift.Array(components.prefix(count - 1)))
+                ?? Planner.qualified(Rule.Counted.normalized(written), from: alias.scope, among: types.aliases, declared: declared)
             guard Planner.key(of: target) != key else { return nil }
             return ([target] + components.dropFirst(count)).joined(separator: ".")
         }

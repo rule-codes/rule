@@ -100,3 +100,17 @@ struct `Rule.Application.Allocations Tests` {
         #expect(Rule.Application.Allocations.Revision.pinned(resolved, identity: "form") == nil)
     }
 }
+
+extension `Rule.Application.Allocations Tests` {
+    @Test
+    func `a module that an own target passes on is learned through that target`() {
+        let targets = [
+            "Kit": ["public import Kit_Core\n"],
+            "Kit Core": ["@_exported public import Lower\nimport Hidden\n"],
+            "Kit Other": ["public import Unreached\n"],
+        ]
+
+        #expect(Rule.Application.Allocations.passed(through: ["Kit_Core"], among: targets) == ["Lower"])
+        #expect(Rule.Application.Allocations.passed(through: ["Kit"], among: targets) == ["Lower"])
+    }
+}
