@@ -258,6 +258,12 @@
             )
         }
 
+        @Test func `a log of Windows, whose lines end with two carriage returns, is counted line by line`() {
+            let log = "\t Executed 0 tests, with 0 failures (0 unexpected) in 0.0 (0.0) seconds\r\r\n\u{221A} Test run with 2 tests in 1 suite passed after 0.001 seconds.\r\r\n"
+            #expect(Rule.Composition.Log.tests(in: log) == 2)
+            #expect(Rule.Composition.Log.plain("a\r\nb\r\r\nc") == "a\nb\nc")
+        }
+
         @Test func `an error that Xcode writes before its file is of the member too`() throws {
             let composition = try Rule.Composition([`Rule.Composition Tests`.optics(), `Rule.Composition Tests`.prisms()])
             let output = """

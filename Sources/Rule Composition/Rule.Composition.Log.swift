@@ -12,9 +12,8 @@
             var index = 0
             let escape: Swift.UInt8 = 0x1B
             while index < bytes.count {
-                if bytes[index] == 0x0D, index + 1 < bytes.count, bytes[index + 1] == 0x0A {
-                    index += 1
-                    continue
+                if bytes[index] == 0x0A {
+                    while plain.last == 0x0D { plain.removeLast() }
                 }
                 guard bytes[index] == escape, index + 1 < bytes.count else {
                     plain.append(bytes[index])
