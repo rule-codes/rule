@@ -7,6 +7,7 @@ import Git
 import JSON
 import Process
 package import Rule
+import Rule_Compare
 import Rule_Fork
 import Rule_Repository_Policy
 import Rule_Source
@@ -101,6 +102,13 @@ extension Rule.Application.Lint {
                 that grew by more than \(Growth.Allowance.push.lines) lines is an error in rule-works and in \
                 rule, and a note elsewhere, when a commit that grew it names no open issue as owner/name#number, \
                 or when the growth is not committed yet; an issue that cannot be read passes, and a line says so. \
+                For each function, initializer and computed property with a body of \(Rule::Rule.Compare.Declaration.body) lines \
+                or more that the working tree adds under Sources against where the branch left origin/main, the \
+                packages this package takes are asked, through census's public reading of declarations, for the words \
+                of its name; a name of one word is not asked about. A note "compare with" names at most \(Rule::Rule.Compare.Candidates.each) candidates of a \
+                declaration and \(Rule::Rule.Compare.Candidates.push) of a push and asks whether one call to one would \
+                leave nothing of the body. It is no finding and changes no exit status. When census does not answer, \
+                or holds an older interface of a package than the one taken, a line says so. \
                 \(Growth.Allowance.push.lines) lines because \(Growth.Allowance.push.reason). It does not see \
                 growth of \(Growth.Allowance.push.lines) lines or less at a time, misplaced code that takes the \
                 place of as much code, or growth in a new or renamed target.
@@ -381,6 +389,8 @@ extension Rule.Application.Lint {
         let growth = await Growth.measure(at: root, of: repository, git: git)
         lines += growth.notes
         unread = unread || growth.unread
+        let lower = await Lower.measure(at: root, git: git)
+        lines += lower.said
         let faults = messages + growth.failing
         let code = Self.code(
             Rule::Rule.CI.Command.Source.Policy.strict.code(
@@ -395,6 +405,7 @@ extension Rule.Application.Lint {
             only: only,
             overruns: overruns,
             messages: faults,
+            compared: lower.notes,
             subject: "\(repository)@\(revision.prefix(12))" + (uncommitted || fix ? ", working tree" : "")
                 + (changed ? ", changed files" : ""),
             exitCode: code
@@ -540,6 +551,7 @@ extension Rule.Application.Lint {
         only: Swift.Set<Git.Path>? = nil,
         overruns: [Swift.String],
         messages: [Swift.String] = [],
+        compared: [Swift.String] = [],
         subject: Swift.String,
         exitCode: Swift.Int32
     ) -> [Swift.String] {
@@ -597,6 +609,8 @@ extension Rule.Application.Lint {
         }
         counts.errors += messages.count
         lines += messages
+        counts.notes += compared.count
+        lines += compared
         lines += overruns
         let total = counts.errors + counts.warnings + counts.notes
         let outcome =

@@ -251,6 +251,24 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Rule Compare",
+            dependencies: [
+                .product(name: "Git", package: "git"),
+                .target(name: "Rule"),
+                .product(name: "JSON", package: "json"),
+                .product(name: "SwiftParser", package: "swift-syntax"),
+                .product(name: "SwiftSyntax", package: "swift-syntax"),
+            ]
+        ),
+        .testTarget(
+            name: "Rule Compare Tests",
+            dependencies: [
+                .target(name: "Rule Compare"),
+                .product(name: "Git", package: "git"),
+                .target(name: "Rule"),
+            ]
+        ),
+        .target(
             name: "Rule CI Canon",
             dependencies: [
                 .product(name: "Git", package: "git"),
@@ -691,6 +709,7 @@ let package = Package(
                 .target(name: "Rule Readme"),
                 .target(name: "Rule Break"),
                 .target(name: "Rule Checkout"),
+                .target(name: "Rule Compare"),
                 .product(name: "Guidance", package: "guidance"),
                 .target(name: "Rule Linter Rule Naming"),
                 .target(name: "Rule Linter Rule Manifest"),
@@ -775,6 +794,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Rule Break"),
                 .target(name: "Rule Checkout"),
+                .target(name: "Rule Compare"),
                 .target(name: "Rule Coverage"),
                 .product(name: "Guidance", package: "guidance"),
                 .product(name: "Cardinal", package: "cardinal"),
