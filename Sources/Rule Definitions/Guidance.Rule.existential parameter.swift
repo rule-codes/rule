@@ -108,6 +108,11 @@
                         "func encode(into buffer: any MTLCommandBuffer, layer: any CAMetalDrawable) {}"
                     ),
                     .passes(
+                        "core image protocol",
+                        at: "Sources/Idiom Consumer/Kernel.swift",
+                        "func process(with inputs: [any CIImageProcessorInput], output: any CIImageProcessorOutput) {}"
+                    ),
+                    .passes(
                         "sendable key path",
                         at: "Sources/Idiom Consumer/Flag.swift",
                         "init(_ keyPath: any WritableKeyPath<Root, Bool> & Sendable, read: any Swift.KeyPath<Root, Int> & Sendable) {}"

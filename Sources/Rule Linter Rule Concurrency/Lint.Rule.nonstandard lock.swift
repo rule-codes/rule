@@ -11,7 +11,7 @@
                     switch stored.kind {
                     case .async: Lint.Rule.Site(at: stored.position)
                     case .foundation, .dispatch: Lint.Rule.Site(at: stored.position, case: "bare lock")
-                    case .owning, .other: nil
+                    case .owning, .recursive, .other: nil
                     }
                 } + locks.boxes.map { Lint.Rule.Site(at: $0, case: "box") }
             return sites.sorted { $0.position < $1.position }

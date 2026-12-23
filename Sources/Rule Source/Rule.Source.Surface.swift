@@ -12,10 +12,13 @@
             of files: [(path: Swift.String, text: Swift.String)]
         ) -> Rule.Repository.Standing.Upstream {
             var upstream = Rule.Repository.Standing.Upstream()
+            var conformances = Conformances()
             for file in files {
                 let tree = Parser.parse(source: file.text)
                 var walker = Walker()
                 walker.walk(tree.statements, in: .file)
+                conformances.read(Syntax(tree))
+                upstream.requirements.formUnion(walker.requirements)
                 for declaration in walker.declarations {
                     upstream.declarations.insert(declaration.key)
                     if !declaration.renames.isEmpty { upstream.renamed.insert(declaration.key) }
@@ -24,6 +27,7 @@
                 upstream.targets.insert(target)
                 upstream.imports[target, default: []].formUnion(walker.imports.map(\.module))
             }
+            upstream.inherits = conformances.inherits
             return upstream
         }
 
