@@ -9,6 +9,7 @@ extension Rule.Application.Sweep {
     package struct Heads: Sendable, Command::Command.`Protocol` {
         package var into: Swift.String
         package var at: Swift.String
+        package var only: Swift.String?
         package var held: Swift.String
         package var output: Swift.Bool = false
         package var forks: Swift.Bool = false
@@ -30,7 +31,8 @@ extension Rule.Application.Sweep.Heads {
             discussion: """
                 The file is [{"name", "owner", "sha"}], sorted by name, with no archived repository, no repository \
                 without a head, and no .github repository of an organization other than rule-codes. --at names heads \
-                in place of the pushed ones, as name@commit separated by spaces. --forks reads rule-forks too: a sweep \
+                in place of the pushed ones, as name@commit separated by spaces; with --only, the repositories a \
+                sweep is asked for, a head named by --at while --only is empty is refused. --forks reads rule-forks too: a sweep \
                 builds the forks, the harness, which pushes what it changes, does not. --held is what a census answers when \
                 asked what it holds; with it, the organizations read are those the answer names under "owners", when \
                 it names any. --output writes started=<now, UTC> to \
@@ -56,6 +58,12 @@ extension Rule.Application.Sweep.Heads {
                 name: .long(.literal("at")),
                 placeholder: "name@commit ...",
                 help: .init(abstract: "Heads in place of the pushed ones, separated by spaces.")
+            )
+            Command::Command.Option(
+                \.only,
+                name: .long(.literal("only")),
+                placeholder: "name ...",
+                help: .init(abstract: "The repositories the sweep is asked for, separated by spaces.")
             )
             Command::Command.Option(
                 \.held,
@@ -153,6 +161,7 @@ extension Rule.Application.Sweep.Heads {
     package mutating func run() async throws(Rule::Rule.Error) {
         let code: Swift.Int32
         do throws(Rule::Rule.Error) {
+            if let only, only.isEmpty, !at.isEmpty { throw .configuration("--at needs --only: name the same repositories there") }
             var entries: [Rule.Application.Sweep.Heads.Entry] = []
             var total = 0
             var read = 0
