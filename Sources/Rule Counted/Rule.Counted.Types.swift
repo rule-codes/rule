@@ -40,6 +40,32 @@ extension Rule.Counted.Types {
         return shapes[type] != nil || shapes[plain] != nil || aliases[plain] != nil || protocols[plain] != nil
     }
 
+    func canonical(_ key: Swift.String) -> Swift.String {
+        guard !key.contains("<") else { return key }
+        var components = key.split(separator: ".").map(Swift.String.init)
+        for _ in 0..<8 {
+            guard let (count, target) = namespace(of: components) else { break }
+            components = target + components.dropFirst(count)
+        }
+        return components.joined(separator: ".")
+    }
+
+    private func namespace(of components: [Swift.String]) -> (Swift.Int, [Swift.String])? {
+        for count in components.indices.map({ $0 + 1 }) {
+            let path = components.prefix(count).joined(separator: ".")
+            guard shapes[path] == nil, let alias = aliases[Rule.Counted.plain(path)] else { continue }
+            let target = Rule.Counted.unqualified(alias.type)
+            guard target.allSatisfy({ $0.isLetter || $0.isNumber || "_.`".contains($0) }) else { continue }
+            let plain = Rule.Counted.plain(target)
+            let own = Rule.Counted.plain(path)
+            guard plain != own, !plain.hasSuffix(".\(own)"), !plain.hasPrefix("\(own).") else { continue }
+            var scope = alias.scope.map { Rule.Counted.unqualified($0).split(separator: ".").map(Swift.String.init) } ?? []
+            while !scope.isEmpty, !names("\(scope.joined(separator: ".")).\(target.prefix { $0 != "." })") { scope.removeLast() }
+            return (count, scope + target.split(separator: ".").map(Swift.String.init))
+        }
+        return nil
+    }
+
     package mutating func merge(_ other: Self) {
         shapes.merge(other.shapes) { first, _ in first }
         protocols.merge(other.protocols) { first, _ in first }

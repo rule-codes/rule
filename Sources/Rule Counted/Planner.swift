@@ -12,6 +12,7 @@ private struct Planner {
     let known: Swift.Set<Swift.String>
     let sources: [Swift.String: [Rule.Counted.Declaration]]
     let declared: Swift.Set<Swift.String>
+    let renamed: Swift.Set<Swift.String>
     var conforming: [Rule.Counted.Standard.Candidate]?
     let given: [Swift.String: (type: Swift.String, expression: Swift.String)]
     let names: Rule.Counted.Names
@@ -24,9 +25,13 @@ private struct Planner {
         self.declarations = declarations
         self.shapes = types.shapes
         self.types = types
-        self.owners = Swift.Set(declarations.compactMap { $0.owner.map { Planner.key(of: $0) } })
-        self.known = Swift.Set(types.declarations.compactMap { $0.owner.map { Planner.key(of: $0) } }).subtracting(owners)
-        self.sources = Swift.Dictionary(grouping: declarations + types.declarations.filter { !$0.isExcluded }) { $0.owner.map(Planner.key(of:)) ?? "" }
+        let spelled = Swift.Set(declarations.compactMap { $0.owner.map { Planner.key(of: $0) } })
+        self.owners = Swift.Set(spelled.map(types.canonical))
+        self.renamed = Swift.Set(spelled.filter { types.canonical($0) != $0 }.map(types.canonical))
+        self.known = Swift.Set(types.declarations.compactMap { $0.owner.map { types.canonical(Planner.key(of: $0)) } }).subtracting(owners)
+        self.sources = Swift.Dictionary(grouping: declarations + types.declarations.filter { !$0.isExcluded }) {
+            $0.owner.map { types.canonical(Planner.key(of: $0)) } ?? ""
+        }
         var given: [Swift.String: (type: Swift.String, expression: Swift.String)] = [:]
         for (type, expression) in types.values { given[Rule.Counted.plain(type)] = (type, expression) }
         self.given = given
@@ -452,7 +457,7 @@ extension Planner {
         requirements: [Rule.Counted.Requirement],
         protocolName: Swift.String?
     ) {
-        let normalized = Rule.Counted.unqualified(owner)
+        var normalized = Rule.Counted.unqualified(owner)
         let standard = owner.hasPrefix("Swift::") || owner.hasPrefix("Swift.") || shapes[normalized] == nil
         if Rule.Counted.Standard.protocols.contains(normalized), standard {
             return (components: [], requirements: [.init(subject: "Self", protocols: [normalized])], protocolName: normalized)
@@ -460,6 +465,7 @@ extension Planner {
         if let own = resolve(protocol: owner, from: nil), types.protocols[own] != nil {
             return (components: [], requirements: [.init(subject: "Self", protocols: [own])], protocolName: own)
         }
+        normalized = types.canonical(normalized)
         var components: [(name: Swift.String, parameters: [Swift.String], given: [Swift.String])] = []
         var requirements: [Rule.Counted.Requirement] = []
         var path = ""
@@ -704,7 +710,7 @@ extension Planner {
         var associated: [Swift.String: [Swift.String: Swift.String]] = [:]
         var order: [Swift.String] = []
         for conformance in types.conformances {
-            let base = Planner.key(of: conformance.type)
+            let base = types.canonical(Planner.key(of: conformance.type))
             let parameters = shapes[base]?.parameters ?? Rule.Counted.Standard.generics[base]?.parameters ?? []
             let required = (shapes[base]?.requirements ?? Rule.Counted.Standard.generics[base]?.requirements ?? []) + conformance.requirements
             var arguments: [Swift.String] = []
@@ -810,7 +816,8 @@ extension Planner {
 }
 
 extension Planner {
-    func own(_ key: Swift.String) -> Swift.String? {
+    func own(_ spelled: Swift.String) -> Swift.String? {
+        let key = types.canonical(spelled)
         for names in [owners, known] {
             if names.contains(key) { return key }
             let ending = names.filter { $0.hasSuffix(".\(key)") }
@@ -893,22 +900,53 @@ extension Planner {
             let path = components.prefix(count).map { Planner.stripped($0).0 }.joined(separator: ".")
             let key = Rule.Counted.plain(path)
             guard !declared.contains(key), let alias = types.aliases[key] else { continue }
-            let target = Planner.qualified(Rule.Counted.normalized(alias.type), from: alias.scope, among: types.aliases, declared: declared)
+            let target =
+                enclosed(alias.type, under: Swift.Array(components.prefix(count - 1)))
+                ?? Planner.qualified(Rule.Counted.normalized(alias.type), from: alias.scope, among: types.aliases, declared: declared)
             guard Planner.key(of: target) != key else { return nil }
             return ([target] + components.dropFirst(count)).joined(separator: ".")
         }
         return nil
     }
 
+    func enclosed(_ target: Swift.String, under enclosing: [Swift.String]) -> Swift.String? {
+        let written = enclosing.joined(separator: ".")
+        let first = target.prefix { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "`" }
+        guard written.contains("<"), declared.contains(Rule.Counted.plain("\(Planner.key(of: written)).\(first)")) else { return nil }
+        var given: [Swift.String: Swift.String] = [:]
+        var path = ""
+        for component in enclosing {
+            let (name, arguments) = Planner.stripped(component)
+            path = path.isEmpty ? name : "\(path).\(name)"
+            let parameters = shapes[path]?.parameters ?? []
+            if parameters.count == arguments.count { given.merge(zip(parameters, arguments)) { _, inner in inner } }
+        }
+        return "\(written).\(Planner.substitute(Rule.Counted.normalized(target), bases: true) { given[$0] })"
+    }
+
     func rewriting(_ declaration: Rule.Counted.Declaration, binding: Binding) -> (Swift.String) -> Swift.String {
         let (aliases, declared) = (types.aliases, declared)
         return { type in
             Planner.qualified(
-                Planner.rewrite(type, declaration: declaration, binding: binding),
+                enclosed(Planner.rewrite(type, declaration: declaration, binding: binding), binding: binding),
                 from: declaration.owner,
                 among: aliases,
                 declared: declared
             )
+        }
+    }
+
+    func enclosed(_ type: Swift.String, binding: Binding) -> Swift.String {
+        guard let owner = binding.owner, owner.contains("<") else { return type }
+        let components = Planner.components(of: owner)
+        return Planner.substitute(type, bases: true) { path in
+            guard !path.hasPrefix("."), !path.contains("::"), let first = path.split(separator: ".").first else { return nil }
+            for count in components.indices.reversed() where count > 0 {
+                let scope = components.prefix(count).joined(separator: ".")
+                guard declared.contains(Rule.Counted.plain("\(Planner.key(of: scope)).\(first)")) else { continue }
+                return scope.contains("<") ? "\(scope).\(path)" : nil
+            }
+            return nil
         }
     }
 
@@ -980,8 +1018,8 @@ extension Planner {
             binding.associated[parameter] = conformance(of: argument)?.associated ?? [:]
         }
         let usable = (sources[full] ?? []).filter { declaration in
-            guard let owner = declaration.owner, Planner.key(of: owner) == full, declaration.refusal == nil, !declaration.throwing, !declaration.isAsync,
-                !declaration.failable, declaration.generics.isEmpty
+            guard let owner = declaration.owner, types.canonical(Planner.key(of: owner)) == full, !declaration.throwing, !declaration.isAsync,
+                !declaration.failable, declaration.unpacked || declaration.refusal == nil && declaration.generics.isEmpty
             else { return false }
             return Planner.fits(owner, parameters: parameters, binding: binding)
                 && holds(declaration.requirements.flatMap { resolved($0, from: full) }, binding: binding)
@@ -991,7 +1029,7 @@ extension Planner {
             + usable.filter { $0.kind == .enumCase && !$0.parameters.isEmpty }
             + usable.filter { $0.kind == .initializer }
             + usable.filter { $0.kind == .staticFunction && $0.result.map { own(Planner.key(of: $0)) == full } == true }
-        let module = known.contains(full) ? types.modules[Rule.Counted.plain(raw)] : nil
+        let foreign = known.contains(full) || renamed.contains(full)
         for declaration in ordered {
             let rewrite = rewriting(declaration, binding: binding)
             guard let (list, uses, _) = self.arguments(for: declaration.parameters, rewrite: rewrite, depth: depth + 1, avoiding: full) else { continue }
@@ -1003,11 +1041,11 @@ extension Planner {
             case .staticFunction: expression = "\(written).\(declaration.name)(\(joined))"
             default: expression = "\(written)(\(joined))"
             }
-            if let module { imports.insert(module) }
+            if foreign, let module = declaration.owner.flatMap({ types.modules[Rule.Counted.plain($0)] }) { imports.insert(module) }
             return made(normalized, type: written, expression: expression, uses: uses)
         }
         guard parameters.isEmpty, let literal = literal(of: full) else { return nil }
-        if let module { imports.insert(module) }
+        if foreign, let module = types.modules[Rule.Counted.plain(raw)] { imports.insert(module) }
         return made(normalized, type: written, expression: literal, uses: [])
     }
 
@@ -1021,7 +1059,7 @@ extension Planner {
     func literal(of full: Swift.String) -> Swift.String? {
         var conformed: Swift.Set<Swift.String> = []
         for conformance in types.conformances {
-            let key = Planner.key(of: conformance.type)
+            let key = types.canonical(Planner.key(of: conformance.type))
             guard key == full || full.hasSuffix(".\(key)") else { continue }
             for name in conformance.protocols {
                 if let own = resolve(protocol: name, from: conformance.scope) {
