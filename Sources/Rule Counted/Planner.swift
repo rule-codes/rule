@@ -1094,7 +1094,7 @@ extension Planner {
         let expression: Swift.String
         switch base {
         case "Array", "ContiguousArray", "ArraySlice", "Set": expression = "[Self.\(names[0])]"
-        case "Dictionary": expression = "[Self.\(names[0]): Self.\(names[1])]"
+        case "Dictionary", "KeyValuePairs": expression = "[Self.\(names[0]): Self.\(names[1])]"
         case "Optional": expression = "Self.\(names[0])"
         case "Range": expression = "Self.\(names[0])..<Self.\(names[0])"
         case "ClosedRange": expression = "Self.\(names[0])...Self.\(names[0])"
@@ -1122,7 +1122,8 @@ extension Planner {
         }
         let usable = (sources[full] ?? []).filter { declaration in
             guard let owner = declaration.owner, types.canonical(Planner.key(of: owner)) == full, !declaration.throwing, !declaration.isAsync,
-                !declaration.failable, declaration.unpacked || declaration.refusal == nil && declaration.generics.isEmpty
+                !declaration.failable, declaration.unpacked || declaration.refusal == nil && declaration.generics.isEmpty,
+                !declaration.parameters.contains(where: { ["IntegerLiteralType", "FloatLiteralType"].contains($0.type) })
             else { return false }
             return Planner.fits(owner, parameters: parameters, binding: binding)
                 && holds(declaration.requirements.flatMap { resolved($0, from: full) }, binding: binding)
