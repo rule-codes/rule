@@ -175,3 +175,55 @@ extension `Lint.Rule Tests`.`configuration before content Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 }
+
+extension `Lint.Rule Tests`.`configuration before content Tests`.`Edge Case` {
+    @Test
+    func `generic parameter a protocol names as something else is NOT flagged`() {
+        let source = """
+            func op<Context: Scheduler>(a: A, scheduler: Context, b: B) {}
+            """
+        let findings = `Lint.Rule Tests`.`configuration before content Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `generic parameter of the extended type is read from the same file`() {
+        let source = """
+            struct Debounce<Upstream, Context> where Context: Scheduler {}
+            extension Publishers.Debounce {
+                final class Inner {
+                    init(a: A, scheduler: Context, b: B) {}
+                }
+            }
+            """
+        let findings = `Lint.Rule Tests`.`configuration before content Tests`.findings(in: source)
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `unconstrained generic parameter in the middle is flagged`() {
+        let source = """
+            func op<Context>(a: A, context: Context, b: B) {}
+            """
+        let findings = `Lint.Rule Tests`.`configuration before content Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+
+    @Test
+    func `generic parameter constrained to a configuration protocol is flagged`() {
+        let source = """
+            func op<Context: RequestContext>(a: A, context: Context, b: B) {}
+            """
+        let findings = `Lint.Rule Tests`.`configuration before content Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+
+    @Test
+    func `member of a generic parameter keeps its own name`() {
+        let source = """
+            func op<Context: Scheduler>(a: A, options: Context.SchedulerOptions?, b: B) {}
+            """
+        let findings = `Lint.Rule Tests`.`configuration before content Tests`.findings(in: source)
+        #expect(findings.count == 1)
+    }
+}
