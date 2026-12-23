@@ -73,6 +73,7 @@
         private mutating func reference(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) -> Rule.Trap.Interval? {
             if let base = node["base"] { value(base, &facts) }
             guard let reference = node.reference else { return nil }
+            if node.kind == "declref_expr" { facts.fresh.remove(reference.name) }
             if index.declarations[reference.usr]?.unowned == true || (reference.usr.isEmpty && unowned.contains(reference.name)) {
                 add(.unowned, node, "the object may be gone")
             }
@@ -80,14 +81,14 @@
                 if declaration.requirement {
                     let witnesses = index.witnesses(declaration.name, on: node["base"]?.type ?? "")
                     if let start = node.start, let end = node.end, !witnesses.isEmpty {
-                        calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: witnesses))
+                        calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: witnesses, passed: passes(node)))
                     } else {
                         add(.unseen, node, "a protocol requirement")
                     }
                 } else if declaration.overridable {
                     add(.unseen, node, "a property a subclass can override")
                 } else if let start = node.start, let end = node.end, !node.implicit {
-                    calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: [reference.usr]))
+                    calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: [reference.usr], passed: passes(node)))
                 }
             }
             if let key = key(node, facts), let known = facts.ranges[key] { return known }
@@ -106,7 +107,7 @@
             if name == "count", type.map({ $0.high > Swift.Int128(Swift.Int32.max) }) == true { return .count }
             guard Rule.Trap.Standard.declares(usr) else { return nil }
             switch name {
-            case "count", "underestimatedCount", "capacity", "size": return .count
+            case "count", "underestimatedCount", "capacity", "size", "startIndex", "endIndex": return .count
             case "stride", "alignment": return .init(1, Rule.Trap.Interval.bound)
             case "max": return type.map { .exactly($0.high) }
             case "min": return type.map { .exactly($0.low) }
@@ -140,7 +141,7 @@
                 if declaration.requirement {
                     add(.unseen, node, "a protocol requirement")
                 } else if let start = node.start, let end = node.end {
-                    calls.append(.init(kind: .call, start: start, end: end, reason: "subscript", callees: [usr]))
+                    calls.append(.init(kind: .call, start: start, end: end, reason: "subscript", callees: [usr], passed: passes(node)))
                 }
                 return
             }
@@ -150,8 +151,9 @@
                 add(.unseen, node, "a subscript with no recorded precondition")
                 return
             }
-            if arguments.count == 1, let collection = key(base, facts) {
-                if within(arguments[0], values[0], collection, facts) { return }
+            if arguments.count == 1, let collection = searched(base, facts) {
+                let slice = Self.bare(base).kind == "subscript_expr" || base.type.hasPrefix("$ss10ArraySliceV")
+                if within(arguments[0], values[0], collection, slice: slice, facts) { return }
             }
             add(.index, node, "the index may be out of bounds")
         }
@@ -160,12 +162,17 @@
             _ argument: Rule.Trap.Node,
             _ values: Rule.Trap.Interval?,
             _ collection: Swift.String,
+            slice: Swift.Bool,
             _ facts: Rule.Trap.Facts
         ) -> Swift.Bool {
             let bare = Self.bare(argument)
             let count = "\(collection).count"
             let end = "\(collection).endIndex"
             let least = facts.ranges[count]?.low ?? 0
+            if slice {
+                guard let spelled = key(bare, facts) else { return partial(bare, end, facts) }
+                return facts.isBelow(spelled, end)
+            }
             if bare.type.contains("UnboundedRange") { return true }
             if let sign = Self.callee(bare)?.reference?.name, ["..<", "...", "..."].contains(sign) {
                 let bounds = Self.arguments(bare)
@@ -174,7 +181,7 @@
                     let fits = sign == "..<" ? upper == count || upper == end || facts.isAtMost(upper, count) : facts.isBelow(upper, count)
                     return fits && ordered(bounds[0], bounds[1], facts)
                 }
-                if bounds.count == 1, after(bounds[0], end, facts) { return true }
+                if partial(bare, end, facts) { return true }
                 if bounds.count == 1, let bound = key(bounds[0], facts) {
                     let partialFrom = bare.kind == "postfix_unary_expr"
                     if partialFrom || sign == "..<" {
@@ -197,6 +204,18 @@
                 if facts.isBelow(base, count), (facts.ranges[base]?.low ?? -1) >= step { return true }
             }
             return false
+        }
+
+        private func partial(_ node: Rule.Trap.Node, _ end: Swift.String, _ facts: Rule.Trap.Facts) -> Swift.Bool {
+            guard let sign = Self.callee(node)?.reference?.name, sign == "..<" || sign == "..." else { return false }
+            let bounds = Self.arguments(node)
+            guard let last = bounds.last else { return false }
+            let from = bounds.count == 1 && node.kind == "postfix_unary_expr"
+            let closed = sign == "..." && !from
+            let spelled = key(last, facts)
+            let fits = spelled.map { closed ? facts.isBelow($0, end) : facts.isAtMost($0, end) } ?? false
+            guard fits || !closed && after(last, end, facts) else { return false }
+            return bounds.count == 1 || ordered(bounds[0], last, facts)
         }
 
         private func after(_ node: Rule.Trap.Node, _ end: Swift.String, _ facts: Rule.Trap.Facts) -> Swift.Bool {

@@ -6,10 +6,11 @@
     @testable import Rule_Trap
 
     @Suite struct `Rule.Trap Tests` {
-        static func module(_ source: Swift.String) throws -> Rule.Trap.Module {
+        static func module(_ source: Swift.String, over lower: Swift.String = "", named name: Swift.String = "t") throws -> Rule.Trap.Module {
             let script = """
-                directory=$(mktemp -d) && printf '%s' "$1" > "$directory/t.swift" &&
-                swiftc -frontend -dump-ast -dump-ast-format json -module-name t "$directory/t.swift"
+                directory=$(mktemp -d) && printf '%s' "$1" > "$directory/t.swift" && printf '%s' "$2" > "$directory/low.swift" &&
+                (cd "$directory" && swiftc -emit-module -parse-as-library -module-name low low.swift) &&
+                swiftc -frontend -dump-ast -dump-ast-format json -module-name "$3" -I "$directory" "$directory/t.swift"
                 status=$?
                 rm -rf "$directory"
                 exit $status
@@ -17,7 +18,7 @@
             let output = try Process.Spawn.run(
                 .init(
                     executable: try Process.Spawn.Executable.resolve("sh"),
-                    arguments: ["-c", script, "sh", source],
+                    arguments: ["-c", script, "sh", source, lower, name],
                     stdout: .pipe,
                     stderr: .pipe
                 )
@@ -208,6 +209,113 @@
                 """
             )
             #expect(places == [])
+        }
+
+        @Test func `a call into another package is a place when its argument can trap there, and not for a trap of the callee's own`() throws {
+            let source = """
+                public func element(_ a: [Int], _ i: Int) -> Int { a[i] }
+                public func through(_ a: [Int], _ i: Int) -> Int { element(a, i) }
+                public func own(_ a: [Int]) -> Int { let b = a.reduce(0, &+); return b + 1 }
+                public func stated(_ a: Int) { precondition(a > 0) }
+                """
+            let low = try Self.module(source, named: "low")
+            let user = try Self.module(
+                "import low\nfunc g(_ a: [Int], _ i: Int) { _ = element(a, i); _ = through(a, i); _ = own(a); stated(i) }",
+                over: source
+            )
+            let listing = Rule.Trap.Listing.of([.init(name: "low", own: false, files: low.files), user])
+            #expect(listing.places.map(\.code) == ["element(a, i)", "through(a, i)", "stated(i)"])
+        }
+
+        @Test func `an index that a loop moves behind each hit stays within the collection`() throws {
+            let places = try Self.places(
+                """
+                func f(_ a: [Int], _ t: Substring) {
+                    var start = a.startIndex
+                    while let end = a[start...].firstIndex(of: 0) {
+                        _ = a[start..<end]
+                        start = a.index(after: end)
+                    }
+                    var next = 0
+                    while next + 1 < a.count {
+                        _ = a[next]
+                        let copy = next
+                        _ = a[copy]
+                        next += 2
+                    }
+                    if let found = t.firstRange(of: "://") { _ = t[found.upperBound...] }
+                }
+                """
+            )
+            #expect(places == [])
+        }
+
+        @Test func `an index a loop moves on without a bound, and a slice read by its count, are places`() throws {
+            let places = try Self.places(
+                """
+                func f(_ a: [Int], _ s: ArraySlice<Int>) {
+                    var start = a.startIndex
+                    while let end = a[start...].firstIndex(of: 0) { start = end + 2 }
+                    for i in 0..<s.count { _ = s[i] }
+                    if !s.isEmpty { _ = s[0] }
+                    for i in s.indices { _ = s[i] }
+                }
+                """
+            )
+            #expect(places == ["index a[start...]", "index s[i]", "index s[0]"])
+        }
+
+        @Test func `a continuation resumed once on each path is no place, and one that can be resumed twice is`() throws {
+            let places = try Self.places(
+                """
+                final class Box { var kept: CheckedContinuation<Int, Never>? }
+                func once(_ x: Bool) async -> Int {
+                    await withCheckedContinuation { c in if x { c.resume(returning: 1); return }; c.resume(returning: 2) }
+                }
+                func twice() async -> Int { await withCheckedContinuation { c in c.resume(returning: 3); c.resume(returning: 4) } }
+                func looped() async -> Int { await withCheckedContinuation { c in for _ in 0..<2 { c.resume(returning: 5) } } }
+                func maybe(_ x: Bool) async -> Int {
+                    await withCheckedContinuation { c in if x { c.resume(returning: 6) }; c.resume(returning: 7) }
+                }
+                func each(_ a: [Int]) async -> Int { await withCheckedContinuation { c in a.forEach { _ in c.resume(returning: 8) } } }
+                func stored(_ x: Box) async -> Int { await withCheckedContinuation { c in x.kept = c; c.resume(returning: 9) } }
+                """
+            )
+            #expect(!places.contains("unseen c.resume(returning: 1)"))
+            for number in [4, 5, 7, 8, 9] { #expect(places.contains("unseen c.resume(returning: \(number))")) }
+        }
+
+        @Test func `a step by one below a bound is no place, and a step at the bound or without one is`() throws {
+            let places = try Self.places(
+                """
+                struct Slot: Comparable {
+                    var raw: UInt
+                    static var one: Slot { Slot(raw: 1) }
+                    static func < (l: Slot, r: Slot) -> Bool { l.raw < r.raw }
+                    static func += (l: inout Slot, r: Slot) { precondition(l.raw < 9); l.raw &+= r.raw }
+                }
+                func below(_ end: Slot) { var s = Slot(raw: 0); while s < end { s += .one } }
+                func most(_ end: Slot) { var t = Slot(raw: 0); while t <= end { t += .one } }
+                func free(_ u: inout Slot) { u += .one }
+                """
+            )
+            #expect(places == ["precondition precondition(l.raw < 9)", "call t += .one", "call u += .one"])
+        }
+
+        @Test func `a call that passes nothing is no place, and one that passes a value to a precondition is`() throws {
+            let places = try Self.places(
+                """
+                struct Q {
+                    var n = 1
+                    init() { precondition(n > 1) }
+                    init(_ k: Int) { precondition(k > 0); n = k }
+                }
+                func f() { _ = Q(); _ = Q(0) }
+                func sum(_ a: String?) { _ = (a.map { $0.utf8.count + 1 } ?? 0) + 2 }
+                func room(_ n: Int) { var a: [Int] = []; a.reserveCapacity(n) }
+                """
+            )
+            #expect(places == ["precondition precondition(n > 1)", "precondition precondition(k > 0)", "call Q(0)"])
         }
 
         @Test func `a recorded answer ends when the code under the place changes`() throws {
