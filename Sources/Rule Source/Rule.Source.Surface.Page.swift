@@ -8,6 +8,7 @@
         package struct Page {
             let target: Swift.String?
             let walker: Walker
+            let tree: Syntax
             let converter: SourceLocationConverter
 
             package init(path: Swift.String, text: Swift.String) {
@@ -16,6 +17,7 @@
                 walker.walk(tree.statements, in: .file)
                 self.target = Rule.Source.Surface.target(of: path)
                 self.walker = walker
+                self.tree = Syntax(tree)
                 self.converter = SourceLocationConverter(fileName: path, tree: tree)
             }
         }
@@ -24,6 +26,7 @@
     extension Rule.Source.Surface.Page {
         static let importing: Swift.Set<Swift.String> = ["foundation import", "platform framework import"]
         static let filing: Swift.Set<Swift.String> = ["extension file naming"]
+        static let witnessing: Swift.Set<Swift.String> = ["existential parameter"]
 
         package func passes(
             rule: Swift.String,
@@ -35,11 +38,27 @@
             if rule == "empty target" { return target.map(upstream.targets.contains) ?? false }
             let position = converter.position(ofLine: line, column: column)
             guard Self.importing.contains(rule) else {
-                return walker.declarations.contains { $0.passes(at: position, in: upstream) }
+                if walker.declarations.contains(where: { $0.passes(at: position, in: upstream) }) { return true }
+                return Self.witnessing.contains(rule) && witnesses(at: position, in: upstream)
             }
             let imported = walker.imports.first { Rule.Source.Surface.Declaration.holds($0.node, position) }
             guard let imported, imported.exposed, let target else { return false }
             return upstream.imports[target]?.contains(imported.module) ?? false
+        }
+    }
+
+    extension Rule.Source.Surface.Page {
+        private func witnesses(at position: AbsolutePosition, in upstream: Rule.Repository.Standing.Upstream) -> Swift.Bool {
+            guard let token = tree.token(at: position),
+                let member = sequence(first: Syntax(token), next: \.parent).lazy
+                    .compactMap({ $0.as(MemberBlockItemSyntax.self) }).first,
+                let shape = Rule.Source.Surface.Walker.shapes(of: member.decl)
+                    .first(where: { $0.parts.contains { Rule.Source.Surface.Declaration.holds($0, position) } }),
+                let owner = Rule.Source.Surface.Conformances.owner(of: Syntax(member))
+            else { return false }
+            var conformances = Rule.Source.Surface.Conformances(inherits: upstream.inherits)
+            conformances.read(tree)
+            return conformances.protocols(of: owner).contains { upstream.requirements.contains("\($0)|\(shape.text)") }
         }
     }
 

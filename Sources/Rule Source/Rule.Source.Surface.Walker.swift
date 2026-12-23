@@ -6,6 +6,7 @@
         struct Walker {
             var declarations: [Rule.Source.Surface.Declaration] = []
             var imports: [Rule.Source.Surface.Import] = []
+            var requirements: [Swift.String] = []
         }
     }
 
@@ -41,6 +42,7 @@
             }
             guard Self.visible(decl, in: scope) else { return }
             keep(decl, in: scope)
+            if let required = decl.as(ProtocolDeclSyntax.self) { keep(requirementsOf: required) }
             guard let group = decl.asProtocol((any DeclGroupSyntax).self) else { return }
             let inner = Rule.Source.Surface.Scope(
                 name: Self.qualified(Self.name(of: decl), in: scope),
@@ -68,6 +70,12 @@
             walk(extended.memberBlock.members, in: .init(name: type, visible: !hidden, exported: exported))
             for member in declarations[first...] where member.key.hasPrefix("\(type)|") {
                 declarations.append(.init(key: member.key, parts: header, renames: []))
+            }
+        }
+
+        private mutating func keep(requirementsOf required: ProtocolDeclSyntax) {
+            for member in required.memberBlock.members {
+                requirements += Self.shapes(of: member.decl).map { "\(required.name.text)|\($0.text)" }
             }
         }
 
@@ -140,7 +148,8 @@
         }
 
         static func normalized(_ node: some SyntaxProtocol) -> Swift.String {
-            var words: [Swift.String] = []
+            var text = ""
+            var glued = true
             var skipping = false
             for token in node.tokens(viewMode: .sourceAccurate) {
                 let word = token.text
@@ -162,9 +171,13 @@
                 {
                     continue
                 }
-                if word != "any", word != "sending" { words.append(word) }
+                if word == "any" || word == "sending" { continue }
+                let glue = word == "." || word == "::"
+                if !glued, !glue { text += " " }
+                text += word
+                glued = glue
             }
-            return words.joined(separator: " ")
+            return text
         }
     }
 #endif
