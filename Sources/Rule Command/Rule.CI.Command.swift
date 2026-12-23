@@ -61,6 +61,10 @@ extension Rule.CI.Command {
         guard let repository = Rule::Rule.Repository.Slug(value("--repository", in: arguments)), !root.isEmpty else {
             refuse("package validate requires --repository and --root")
         }
+        let stated = value("--class", in: arguments)
+        if Rule.Kind.library(stated) {
+            refuse("package validate takes no --class \(stated): census computes or states a library's class")
+        }
 
         let manifest: Rule.Repository.Policy.Manifest
         do throws(Rule.Repository.Policy.Manifest.Error) {
@@ -133,7 +137,7 @@ extension Rule.CI.Command {
 
         do throws(Rule.CI.Validation.Defect) {
             let tracked = try Rule.CI.Validation.Index.paths(in: root)
-            let kind = row?.kind ?? value("--class", in: arguments)
+            let kind = row?.kind ?? stated
             for finding in Rule.Repository.Policy.Index.findings(in: tracked, repository: repository, class: kind) {
                 if finding.refuses { refused = true }
                 print("\(repository)\t\(finding.code)\t\(finding.message)")

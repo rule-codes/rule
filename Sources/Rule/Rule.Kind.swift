@@ -24,3 +24,13 @@ extension Rule.Kind {
         self = kind
     }
 }
+
+extension Rule.Kind {
+    public static func computes(_ name: Swift.String?) -> Swift.Bool {
+        name == Self.atom.name || name == Self.composition.name
+    }
+
+    public static func library(_ name: Swift.String) -> Swift.Bool {
+        Self(name: name).map { $0 != .control } ?? (name == "pre-institute")
+    }
+}

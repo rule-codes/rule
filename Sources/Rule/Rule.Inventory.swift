@@ -15,6 +15,7 @@ extension Rule {
 
 extension Rule.Inventory {
     public static let location: Swift.String = "https://rule.codes/repositories/placement.json"
+    public static let catalogue: Swift.String = "https://rule.codes/packages.json"
 
     public init(_ bytes: [Swift.UInt8]) throws(Rule.Error) {
         let document: JSON

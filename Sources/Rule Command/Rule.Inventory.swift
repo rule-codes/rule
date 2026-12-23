@@ -4,7 +4,8 @@ import Rule_Composition
 
 extension Rule.Inventory {
     static let help: Swift.String =
-        "A local copy of rule.codes' inventory (default: fetched from \(Rule.Inventory.location))."
+        "A local copy of rule.codes' inventory (default: fetched from \(Rule.Inventory.location), each library "
+        + "under the class census computed at \(Rule.Inventory.catalogue))."
 
     static let attempts: Swift.Int = 4
 
@@ -13,7 +14,10 @@ extension Rule.Inventory {
     }
 
     static func text(_ path: Swift.String) async throws(Rule.Error) -> Swift.String {
-        try await text(path, from: location, as: "rule.codes' inventory", option: "--inventory")
+        let placement = try await text(path, from: location, as: "rule.codes' inventory", option: "--inventory")
+        guard path.isEmpty else { return placement }
+        let classes = try await text("", from: catalogue, as: "census's catalogue of classes", option: "--inventory")
+        return try computed(Swift.Array(placement.utf8), by: Swift.Array(classes.utf8))
     }
 
     static func text(
