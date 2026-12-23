@@ -7,6 +7,7 @@ extension Lint.Rule {
             id: id,
             default: severity.default,
             suppression: suppression,
+            definition: definition,
             controls: controls,
             observe: { (source: borrowing Lint.Source.Parsed, severity) in
                 let observation = self.observe(source, severity)

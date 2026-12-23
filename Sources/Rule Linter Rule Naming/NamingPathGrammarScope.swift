@@ -72,12 +72,27 @@ private func namingPathGrammarRule(
                 path: "Sources/Handshake/ClientHello.Error.swift",
                 expectation: scope == .directories ? .clean : .findings(1)
             ),
+            .init(
+                id: "path name grammar test file named for its source file",
+                source: "@Suite struct `Clip.BlockQuote.Element Tests` {}",
+                path: "Tests/Fixture Tests/Clip.BlockQuote.Element Tests.swift",
+                expectation: .clean,
+                files: ["Sources/Fixture/Clip.BlockQuote.Element.swift": "extension Clip.BlockQuote {}"]
+            ),
+            .init(
+                id: "path name grammar test file named for no source file",
+                source: "@Suite struct `Clip.BlockQuote.Element Tests` {}",
+                path: "Tests/Fixture Tests/Clip.BlockQuote.Element Tests.swift",
+                expectation: scope == .directories ? .clean : .findings(1),
+                files: ["Sources/Fixture/Clip.swift": "public enum Clip {}"]
+            ),
         ],
         observe: Lint.Rule.measured { source, severity in
             namingPathGrammarFindings(
                 source: source.file,
                 severity: severity,
                 tree: source.tree,
+                files: source.index.imports.keys.map(\.underlying),
                 words: words,
                 scope: scope
             )
@@ -191,10 +206,23 @@ internal func namingPathGrammarBasenameMessage(
         + "(e.g. `Rule.Architecture.CLI.swift`); rename the file"
 }
 
+private func namingPathGrammarNamesSourceFile(
+    test stem: Swift::String,
+    among files: [Swift::String]
+) -> Swift::Bool {
+    guard stem.hasSuffix(" Tests") else { return false }
+    let name = stem.dropLast(" Tests".count).filter { $0 != "`" } + ".swift"
+    return files.contains { file in
+        let parts = file.split(separator: "/")
+        return parts.contains("Sources") && parts.last.map { $0.filter { $0 != "`" } } == name
+    }
+}
+
 private func namingPathGrammarFindings(
     source: Source.File,
     severity: Diagnostic.Severity,
     tree: SourceFileSyntax,
+    files: [Swift::String],
     words: Swift::Set<Swift::String>,
     scope: NamingPathGrammarScope
 ) -> [Diagnostic.Record] {
@@ -240,6 +268,7 @@ private func namingPathGrammarFindings(
 
     guard scope == .directoriesAndFiles else { return records }
     var basename = Swift::String(filename.dropLast(".swift".count))
+    if parts[rootIndex] == "Tests", namingPathGrammarNamesSourceFile(test: basename, among: files) { return records }
     if let plusIndex = basename.firstIndex(of: "+") {
         basename = Swift::String(basename[basename.startIndex..<plusIndex])
     }

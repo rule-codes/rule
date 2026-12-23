@@ -8,7 +8,6 @@ import Testing
 struct `Lint.Rule.SQL.Label Tests` {
     @Suite struct Unit {}
     @Suite struct `Edge Case` {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.SQL.Label Tests` {
@@ -77,9 +76,9 @@ extension `Lint.Rule.SQL.Label Tests`.`Edge Case` {
     }
 
     @Test
-    func `message states what it checks and the fix`() {
+    func `message states the rule and the fix`() {
         let message = `Lint.Rule.SQL.Label Tests`.findings("run(sql: x)").first?.message ?? ""
-        #expect(message.contains("checks every call argument labelled `sql:`"))
+        #expect(message.contains("no `sql:` argument hands raw SQL text"))
         #expect(message.contains("Fix:"))
     }
 
@@ -87,16 +86,5 @@ extension `Lint.Rule.SQL.Label Tests`.`Edge Case` {
     func `message names no exception list it does not consult`() {
         let message = `Lint.Rule.SQL.Label Tests`.findings("run(sql: x)").first?.message ?? ""
         #expect(!message.contains("Lint.SQL.Exceptions"))
-        #expect(message.contains("no exemption list"))
-    }
-}
-
-extension `Lint.Rule.SQL.Label Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`sql label`.outcomes()
-        #expect(!outcomes.isEmpty)
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

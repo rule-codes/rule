@@ -310,3 +310,29 @@ extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
         #expect(findings.count == (name == "Clock QuartzCore" ? 1 : 0))
     }
 }
+
+extension `Lint.Rule Tests`.`path name grammar Tests`.`Edge Case` {
+    @Test(arguments: [
+        ("Clip.BlockQuote.Element Tests", "Clip.BlockQuote.Element", 0),
+        ("Clip.BlockQuote.Element+Clip.View Tests", "Clip.BlockQuote.Element+Clip.View", 0),
+        ("Clip.BlockQuote.Element Tests", "Clip.Quote", 1),
+    ])
+    func `a test file may spell the name of the source file it tests`(test: Swift::String, source: Swift::String, count: Swift::Int) {
+        let tested = "@Suite struct `\(test)` {}"
+        let file = "Tests/Fixture Tests/\(test).swift"
+        let control = Lint.Rule.Control(
+            id: "probe",
+            source: tested,
+            path: Lint.Source.Path(file),
+            expectation: .clean,
+            files: [Lint.Source.Path("Sources/Fixture/\(source).swift"): "extension Clip {}"]
+        )
+        let parsed = Lint.Source.parsed(
+            from: tested,
+            file: Lint.Source.Name(file),
+            path: Lint.Source.Path(file),
+            index: control.index(tree: Parser.parse(source: tested)) { Parser.parse(source: $0) }
+        )
+        #expect(Lint.Rule.`path name grammar`.observe(parsed, .warning).findings.count == count, "\(test)")
+    }
+}

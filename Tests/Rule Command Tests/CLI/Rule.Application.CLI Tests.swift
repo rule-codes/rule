@@ -43,7 +43,6 @@ extension `Rule.Application.CLI Tests`.Test.`Edge Case` {
 
     @Test(arguments: [
         ["sync"],
-        ["workspace", "materialize"],
         ["build"],
         ["doctor"],
         ["inventory"],

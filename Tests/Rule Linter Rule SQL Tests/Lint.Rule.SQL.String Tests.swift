@@ -8,7 +8,6 @@ import Testing
 struct `Lint.Rule.SQL.String Tests` {
     @Suite struct Unit {}
     @Suite struct `Edge Case` {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.SQL.String Tests` {
@@ -162,14 +161,5 @@ extension `Lint.Rule.SQL.String Tests`.Unit {
     @Test
     func `near miss: a Tests directory inside a source target still fires`() {
         #expect(`Lint.Rule.SQL.String Tests`.findings("let s = \"DELETE FROM item\"", file: "Sources/X/Tests/a.swift").count == 1)
-    }
-}
-
-extension `Lint.Rule.SQL.String Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`sql string`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

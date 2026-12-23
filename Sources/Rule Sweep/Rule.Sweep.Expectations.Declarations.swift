@@ -12,6 +12,13 @@ extension Rule.Sweep.Expectations {
             found.bodies[Words.plain(name), default: []].insert(types.map(Word.name) + Words()(node))
         }
 
+        func add(_ name: Swift.String, _ parameters: FunctionParameterClauseSyntax, returning result: ReturnClauseSyntax?) {
+            let words = parameters.parameters.flatMap { Words()($0.type) + [.mark(",")] } + (result.map { Words()($0.type) } ?? [])
+            found.signatures.insert(
+                Signature(name: Words.plain(name), labels: parameters.parameters.map { Words.plain($0.firstName.text) }, words: types.map(Word.name) + words)
+            )
+        }
+
         func enter(_ name: Swift.String, declaring block: MemberBlockSyntax? = nil) -> SyntaxVisitorContinueKind {
             let last = Words.plain(name.split(separator: ".").last.map(Swift.String.init) ?? name)
             if let block {
@@ -41,11 +48,13 @@ extension Rule.Sweep.Expectations {
 
         override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
             add(node.name.text, node)
+            add(node.name.text, node.signature.parameterClause, returning: node.signature.returnClause)
             return .skipChildren
         }
 
         override func visit(_ node: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
             add(types.last ?? "init", node)
+            add(types.last ?? "init", node.signature.parameterClause, returning: nil)
             return .skipChildren
         }
 
@@ -56,7 +65,9 @@ extension Rule.Sweep.Expectations {
 
         override func visit(_ node: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
             for binding in node.bindings {
-                if let name = binding.pattern.as(IdentifierPatternSyntax.self) { add(name.identifier.text, node) }
+                guard let name = binding.pattern.as(IdentifierPatternSyntax.self) else { continue }
+                add(name.identifier.text, node)
+                found.signatures.insert(Signature(name: Words.plain(name.identifier.text), labels: nil, words: types.map(Word.name)))
             }
             return .skipChildren
         }

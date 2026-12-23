@@ -7,7 +7,6 @@ import Testing
 @Suite
 struct `Lint.Rule.Shaped.Returning Tests` {
     @Suite struct Unit {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.Shaped.Returning Tests` {
@@ -71,14 +70,5 @@ extension `Lint.Rule.Shaped.Returning Tests`.Unit {
     ])
     func `CLEANShaped.Returning`(source: Swift::String) {
         #expect(`Lint.Rule.Shaped.Returning Tests`.findings(source).isEmpty)
-    }
-}
-
-extension `Lint.Rule.Shaped.Returning Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`shaped returning`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

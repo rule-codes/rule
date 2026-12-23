@@ -7,11 +7,19 @@ extension Rule.Sweep.Expectations {
         var words = Words(isShort: true)
         var checks: [Check] = []
         var known: Swift.Int?
+        var locals: Swift.Set<Swift.String> = []
 
         init(converter: SourceLocationConverter) {
             self.converter = converter
             super.init(viewMode: .sourceAccurate)
         }
+
+        override func visitPost(_ node: IdentifierPatternSyntax) { locals.insert(Words.plain(node.identifier.text)) }
+        override func visitPost(_ node: StructDeclSyntax) { locals.insert(Words.plain(node.name.text)) }
+        override func visitPost(_ node: FunctionDeclSyntax) { locals.insert(Words.plain(node.name.text)) }
+        override func visitPost(_ node: FunctionParameterSyntax) { locals.insert(Words.plain((node.secondName ?? node.firstName).text)) }
+        override func visitPost(_ node: ClosureParameterSyntax) { locals.insert(Words.plain((node.secondName ?? node.firstName).text)) }
+        override func visitPost(_ node: ClosureShorthandParameterSyntax) { locals.insert(Words.plain(node.name.text)) }
 
         override func visitPost(_ node: VariableDeclSyntax) {
             for binding in node.bindings {

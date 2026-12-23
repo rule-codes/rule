@@ -6,8 +6,10 @@ extension Rule.Sweep.Expectations {
         var file: Swift.String
         var line: Swift.Int
         var isTest: Swift.Bool
+        var modules: Swift.Set<Swift.String>
         var words: [Word]
         var names: Swift.Set<Swift.String>
+        var locals: Swift.Set<Swift.String>
         var literals: Swift.Set<Word>
         var reach: Swift.Set<Swift.String>
         var checks: [Check]

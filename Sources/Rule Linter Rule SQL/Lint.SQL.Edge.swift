@@ -9,8 +9,6 @@ extension Lint.SQL {
 
 extension Lint.SQL.Edge {
 
-    package static let identifier: Swift::String = "sql edge"
-
     package static let executions: Swift::Set<Swift::String> = [
         "fetchAll", "fetchOne", "fetchCount", "fetchSet", "fetchCursor", "execute",
     ]
@@ -30,90 +28,33 @@ extension Lint.SQL.Edge {
         "insert", "update", "delete", "upsert",
     ]
 
-    package static let scope: Swift::String =
-        "This rule checks every call of swift-sql's fetch.all, fetch.one, fetch.count or fetch.page, and of fetchAll, "
-        + "fetchOne, fetchCount, fetchSet, fetchCursor or execute, whose first argument is an unlabelled name and whose receiver is rooted in a type "
-        + "(`Letter.all.execute(db)`) or whose argument is `db`, `database` or `connection` "
-        + "(`statement.execute(db)`), where an execute takes that one argument and no other, as swift-sql's does, so "
-        + "an HTTP client's `execute(request, timeout:)` is none: it must sit lexically inside a closure passed to a database's "
-        + "read, write, writeWithoutTransaction, withRollback or observe, inside the fetch(_:) of a "
-        + "FetchKeyRequest or the run(_:) of a type conforming to something named Transaction (matched by "
-        + "that last name only); and the statement it runs must be named, not built there with where, "
-        + "select, join, order, insert, update or delete. Only `Tests/` and `Hosts/` at the package root, "
-        + "`… Schema` targets (migrations) and executable targets (a `main.swift`) are not checked, nor a file that "
-        + "imports no SQL module (SQL, SQL_…, …_SQL, SQLite…, …_SQLite, PostgreSQL…, ISO_9075…, StructuredQueries…)."
-
-    package static func observe(
-        _ source: borrowing Lint.Source.Parsed,
-        severity: Diagnostic.Severity
-    ) -> Lint.Rule.Observation {
-        guard checks(source) else {
-            return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-        }
-        let visitor = Visitor(in: source.tree)
-        var findings: [Diagnostic.Record] = visitor.calls.map { call in
-            let declaration = Lint.Scope.Declaration.identity(of: call)
-            return Lint.Scope.record(
-                at: call,
-                in: source,
-                severity: severity,
-                identifier: identifier,
-                message: "[sql edge]: `\(spelling(of: call))` runs inside `\(declaration)`, "
-                    + "which is not an edge. \(scope) Fix: make `\(declaration)` return the swift-sql "
-                    + "statement, and run it where the connection is opened (`database.read { db in "
-                    + "try statement.fetch.all(db) }`) or in a FetchKeyRequest's fetch(_:) or SQLite.Transaction's run(_:)."
-            )
-        }
-        if !Lint.Scope.Target.named(source.path, suffix: " SQL") {
-            findings += visitor.built.map { call in
-                Lint.Scope.record(
-                    at: call,
-                    in: source,
-                    severity: severity,
-                    identifier: identifier,
-                    message: "[sql edge]: `\(spelling(of: call))` runs a statement built here. \(scope) "
-                        + "Fix: name the statement as a static or function in the `… SQL` target, which cannot run it, "
-                        + "and run that here."
-                )
-            }
-        }
-        return Lint.Rule.Observation(findings: findings, coverage: .measured)
-    }
-
-    package static let exempt: Swift::Set<Swift::String> = ["Tests", "Hosts"]
-
-    package static func checks(_ source: borrowing Lint.Source.Parsed) -> Swift::Bool {
-        let directories = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true).dropLast()
-        if let first = directories.first, exempt.contains(Swift::String(first)) { return false }
-        if Lint.Scope.Target.named(source.path, suffix: " Schema") { return false }
-        guard imports(source.tree) else { return false }
+    package static func sites(in source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site]? {
         if let root = Lint.Rule.Scope.File.root(of: source), let target = Lint.Scope.Target.name(of: source.path),
             Lint.Rule.Scope.File.isFile(root + "/Sources/" + target + "/main.swift")
         {
-            return false
+            return nil
         }
-        return true
-    }
-
-    package static func imports(_ tree: SourceFileSyntax) -> Swift::Bool {
-        imports(tree.statements)
-    }
-
-    package static func imports(_ statements: CodeBlockItemListSyntax) -> Swift::Bool {
-        statements.contains { item in
-            if let module = item.item.as(ImportDeclSyntax.self)?.path.first?.name.text { return isSQL(module) }
-            guard let conditional = item.item.as(IfConfigDeclSyntax.self) else { return false }
-            return conditional.clauses.contains { clause in
-                guard case .statements(let nested)? = clause.elements else { return false }
-                return imports(nested)
+        let visitor = Visitor(in: source.tree)
+        let calls = visitor.calls.map { call in
+            let declaration = Lint.Scope.Declaration.identity(of: call)
+            return Lint.Rule.Site(
+                call,
+                found: "`\(spelling(of: call))` runs inside `\(declaration)`, which does not open the connection.",
+                fix: "make `\(declaration)` return the statement, and run it where the connection is opened "
+                    + "(`database.read { db in try statement.fetch.all(db) }`), in a FetchKeyRequest's `fetch(_:)` "
+                    + "or in a Transaction's `run(_:)`."
+            )
+        }
+        guard !Lint.Scope.Target.named(source.path, suffix: " SQL") else { return calls }
+        return calls
+            + visitor.built.map { call in
+                Lint.Rule.Site(
+                    call,
+                    found: "`\(spelling(of: call))` runs a statement built here.",
+                    fix: "name the statement as a static or function in the `… SQL` target, which cannot run it, "
+                        + "and run that here."
+                )
             }
-        }
-    }
-
-    package static func isSQL(_ module: Swift::String) -> Swift::Bool {
-        module == "SQL" || module.hasPrefix("SQL_") || module.hasSuffix("_SQL") || module.hasPrefix("SQLite")
-            || module.hasSuffix("_SQLite") || module.hasPrefix("PostgreSQL") || module.hasPrefix("ISO_9075")
-            || module.hasPrefix("StructuredQueries")
     }
 
     package static func isBuilt(_ member: MemberAccessExprSyntax) -> Swift::Bool {
@@ -231,8 +172,4 @@ extension Lint.SQL.Edge {
             ?? node.as(ExtensionDeclSyntax.self)?.inheritanceClause
         return clause.map { Swift::Array($0.inheritedTypes) } ?? []
     }
-}
-
-extension Lint.SQL.Edge {
-
 }

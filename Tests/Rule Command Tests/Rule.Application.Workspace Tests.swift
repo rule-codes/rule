@@ -241,7 +241,7 @@ import Testing
         )
         let outcome = try await command.written()
         #expect(outcome.members == 2)
-        #expect(outcome.tests == 1)
+        #expect(outcome.tests == 2)
         #expect(outcome.notes.count == 1)
         #expect(try Self.text("\(into)/contents.xcworkspacedata").contains("name = \"shops\">\n      <FileRef\n         location = \"group:fleet/lens\">"))
         #expect(!File.System.Stat.exists(at: try Rule.Application.Compose.path("\(root)/shop.xcworkspace/contents.xcworkspacedata")))
