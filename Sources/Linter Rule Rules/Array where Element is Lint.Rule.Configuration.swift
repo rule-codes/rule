@@ -33,7 +33,6 @@ extension Array where Element == Lint.Rule.Configuration {
             Lint.Rule.`c library selection`.id: .`c library selection`(in: standing),
             Lint.Rule.`platform one system`.id: .`platform one system`(in: standing),
             Lint.Rule.`platform standard name`.id: .`platform standard name`(in: repository, standing: standing),
-            Lint.Rule.`standard type path`.id: .`standard type path`(in: repository, standing: standing),
         ]
         if repository == nil || standing.fork {
             located[Lint.Rule.`foreign package`.id] = .`foreign package outside the organization`
@@ -49,6 +48,7 @@ extension Array where Element == Lint.Rule.Configuration {
         if standing.product {
             located[Lint.Rule.`repository name`.id] = .`repository name of a product`
         }
+        let place = repository.map { Lint.Place.Repository($0, standing: standing) }
         let claimed: Swift.Set<Lint.Rule.ID> = [Lint.Rule.`path name grammar`.id]
         let standard = standing.kind == Rule.Kind.standard.name
         return map { configuration in
@@ -59,6 +59,13 @@ extension Array where Element == Lint.Rule.Configuration {
             if let repository, claimed.contains(configuration.rule.id) {
                 return Lint.Rule.Configuration(
                     rule: configuration.rule.`sparing claimed root`(Manifest.concept(of: Package.Name(_unchecked: repository.name))),
+                    mode: configuration.mode,
+                    severity: configuration.severity
+                )
+            }
+            if let place, configuration.rule.definition != nil {
+                return Lint.Rule.Configuration(
+                    rule: configuration.rule.located(in: place),
                     mode: configuration.mode,
                     severity: configuration.severity
                 )
