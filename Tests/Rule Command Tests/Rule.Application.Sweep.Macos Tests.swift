@@ -20,6 +20,27 @@
             }
 
             @Test
+            func `repeat is taken out of the arguments for swift test`() {
+                let repeated = Rule.Application.Sweep.Macos.test("a/b@v1 --repeat 20")
+                #expect(repeated.runs == 20)
+                #expect(repeated.arguments == ["--enable-all-traits"])
+                #expect(Rule.Application.Sweep.Macos.test("a/b").runs == 1)
+            }
+
+            @Test
+            func `the tally names each failed test with the runs it failed in`() {
+                let xctest = "Test Case '-[T.A testNow]' failed (0.001 seconds)."
+                let swift = "✘ Test \"a sleep\" failed after 0.1 seconds with 1 issue.\n✘ Test run with 2 tests in 1 suite failed after 0.1 seconds with 1 issue."
+                #expect(
+                    Rule.Application.Sweep.Macos.tally([(1, xctest), (0, ""), (1, xctest + "\n" + swift)]) == [
+                        "repeat: 2 of 3 runs failed",
+                        "repeat: failed in 1 of 3 runs: \"a sleep\"",
+                        "repeat: failed in 2 of 3 runs: -[T.A testNow]",
+                    ]
+                )
+            }
+
+            @Test
             func `a ref is a branch or tag by name, else a commit of 7 to 40 hex digits`() {
                 #expect(Rule.Application.Sweep.Macos.reference("a/b", named: { _ in false }).reference == .main)
                 #expect(Rule.Application.Sweep.Macos.reference("a/b@main", named: { _ in false }).reference == .named("main"))
