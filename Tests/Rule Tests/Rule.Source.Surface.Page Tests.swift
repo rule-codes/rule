@@ -1,0 +1,180 @@
+import Rule
+import Rule_Source
+import Source_Measurement
+import Testing
+
+@Suite struct `Rule.Source.Surface.Page Tests` {
+    static let upstream = Rule.Source.Surface.upstream(
+        of: [
+            (
+                path: "Sources/Combine/Future.swift",
+                text: """
+                public import Foundation
+
+                public final class Future<Output> {
+                    public typealias Promise = (Result<Output, Error>) -> Void
+                    public init(_ attempt: @escaping (@escaping Promise) -> Void) {}
+                    public func request(_ count: Int) throws {}
+                }
+
+                public struct Demand {
+                    public func drop(_ count: Int) {}
+                }
+
+                @available(*, deprecated, renamed: "Demand")
+                public typealias Need = Demand
+
+                @available(*, deprecated, renamed: "Demand.none")
+                extension Demand: ExpressibleByNilLiteral {
+                    public init(nilLiteral: ()) {}
+                }
+
+                public extension Demand {
+                    static func take(_ count: Swift.Int) -> Demand { Demand() }
+                }
+                """
+            ),
+            (path: "Sources/Shim/Shim.swift", text: "@_exported import Combine\n"),
+        ]
+    )
+
+    static func passes(
+        _ rule: Swift.String,
+        at word: Swift.String,
+        in text: Swift.String,
+        path: Swift.String = "Sources/Combine/Fork.swift"
+    ) -> Swift.Bool {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        for (index, line) in lines.enumerated() {
+            guard let found = line.indices.first(where: { line[$0...].hasPrefix(word) }) else { continue }
+            return Rule.Source.Surface.Page(path: path, text: text).passes(
+                rule: rule,
+                line: index + 1,
+                column: line.utf8.distance(from: line.startIndex, to: found) + 1,
+                in: upstream
+            )
+        }
+        return false
+    }
+
+    @Test func `a parameter of the upstream's public signature passes`() {
+        let text = """
+            public struct Demand {
+                public func drop(_ count: Swift.Int) {}
+            }
+            """
+        #expect(Self.passes("int public parameter", at: "Int", in: text))
+    }
+
+    @Test func `a closure type of the upstream's public typealias passes`() {
+        let text = """
+            public final class Future<Output> {
+                public typealias Promise = (Result<Output, any Error>) -> Void
+            }
+            """
+        #expect(Self.passes("callback result over throws thunk", at: "Result", in: text))
+    }
+
+    @Test func `a signature the fork wrote itself is found`() {
+        let text = """
+            public struct Demand {
+                public func keep(_ count: Int) {}
+                public func drop(_ count: Int, all: Bool) {}
+                func drop(_ count: Int) {}
+            }
+            """
+        #expect(!Self.passes("int public parameter", at: "Int", in: text))
+        #expect(!Self.passes("bool public parameter", at: "Bool", in: text))
+    }
+
+    @Test func `an internal declaration with the upstream's signature is found`() {
+        let text = """
+            struct Demand {
+                public func drop(_ count: Int) {}
+            }
+            """
+        #expect(!Self.passes("int public parameter", at: "Int", in: text))
+    }
+
+    @Test func `a name or a body of the upstream's declaration is found`() {
+        let text = """
+            public struct Demand {
+                public func drop(_ count: Int) { let kept = try? count }
+            }
+            """
+        #expect(!Self.passes("minimal type body", at: "drop", in: text))
+        #expect(!Self.passes("try optional", at: "try", in: text))
+    }
+
+    @Test func `an old name the upstream deprecates passes, and a rewrite of rule.codes is found`() {
+        let kept = """
+            @available(*, deprecated, renamed: "Demand")
+            public typealias Need = Demand
+            """
+        let own = """
+            @available(*, deprecated, message: "rewrite: Demand")
+            public typealias Need = Demand
+            """
+        #expect(Self.passes("forwarder", at: "@available", in: kept))
+        #expect(!Self.passes("forwarder", at: "@available", in: own))
+    }
+
+    @Test func `an old name the upstream deprecates on an extension passes`() {
+        let text = """
+            @available(*, deprecated, renamed: "Demand.none")
+            extension Demand: ExpressibleByNilLiteral {}
+            """
+        #expect(Self.passes("forwarder", at: "@available", in: text))
+    }
+
+    @Test func `a signature passes that the fork qualifies with the module`() {
+        let text = """
+            public struct Demand {
+                public func drop(_ count: Swift::Int) {}
+            }
+            """
+        #expect(Self.passes("int public parameter", at: "Swift", in: text))
+    }
+
+    @Test func `a finding about the file that sits on an import line is found`() {
+        #expect(!Self.passes("extension file naming", at: "public", in: "public import Foundation\n"))
+    }
+
+    @Test func `a public import that the upstream has passes, and an internal or an own import is found`() {
+        #expect(Self.passes("foundation import", at: "Foundation", in: "public import Foundation\n"))
+        #expect(!Self.passes("foundation import", at: "Foundation", in: "internal import Foundation\n"))
+        #expect(!Self.passes("platform framework import", at: "public", in: "public import UIKit\n"))
+        #expect(Self.passes("platform framework import", at: "public", in: "public import Foundation\n"))
+    }
+
+    @Test func `an empty target passes when the upstream has it`() {
+        let text = "@_exported import Combine\n"
+        #expect(Self.passes("empty target", at: "@", in: text, path: "Sources/Shim/Shim.swift"))
+        #expect(!Self.passes("empty target", at: "@", in: text, path: "Sources/Own/Own.swift"))
+    }
+
+    @Test func `a repository that is no fork suppresses nothing`() {
+        let standing = Rule.Repository.Standing(kind: "atom").with(upstream: Self.upstream)
+        let revision = Swift.String(repeating: "a", count: 40)
+        let subject = Rule.Source.Subject(identity: "rule-codes/fixture@\(revision)", root: "/fixture", artifacts: [])
+        let finding = Rule.Source.Finding(
+            rule: .init(engine: .init("swift-linter"), token: "int public parameter"),
+            diagnostic: .init(
+                location: .init(fileID: "Fixture.swift", filePath: "/fixture/Fixture.swift", line: 1, column: 1),
+                severity: .error,
+                identifier: "int public parameter",
+                message: "a bare Int"
+            ),
+            repair: .unavailable(.init(code: "unavailable", detail: "Fixture.swift"))
+        )
+        let measurement = Rule.Source.Measurement(
+            engine: .init("swift-linter"),
+            subject: subject,
+            rules: .init(active: [], applicable: []),
+            files: ["/fixture/Fixture.swift"],
+            verdict: .findings([finding])
+        )
+        let passed = Rule.Source.Application(standing: standing).passing([measurement], root: "/fixture/")
+        #expect(passed.flatMap(\.suppressions).isEmpty)
+    }
+}

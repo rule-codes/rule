@@ -1,3 +1,4 @@
+internal import Lint
 internal import SwiftSyntax
 
 extension Naming {
@@ -82,15 +83,7 @@ extension Naming.Boundary {
     internal static func parameter(named name: Swift::String, at node: Syntax) -> FunctionParameterSyntax? {
         var current = node.parent
         while let candidate = current {
-            var parameters: FunctionParameterListSyntax?
-            if let function = candidate.as(FunctionDeclSyntax.self) {
-                parameters = function.signature.parameterClause.parameters
-            } else if let initializer = candidate.as(InitializerDeclSyntax.self) {
-                parameters = initializer.signature.parameterClause.parameters
-            } else if let subscriptDecl = candidate.as(SubscriptDeclSyntax.self) {
-                parameters = subscriptDecl.parameterClause.parameters
-            }
-            if let parameters {
+            if let parameters = Lint.Scope.Declaration.parameters(of: candidate) {
                 return parameters.first { ($0.secondName ?? $0.firstName).text == name }
             }
             current = candidate.parent

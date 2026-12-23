@@ -11,26 +11,13 @@ extension Naming.Witness.Census {
         var conformances: [Swift::String: [Swift::String]] = [:]
         Lint.Syntax.walk(in: tree) { node in
             if node.is(ProtocolDeclSyntax.self) { return .skipChildren }
-            let declaration: (name: Swift::String, clause: InheritanceClauseSyntax?)? =
-                if let decl = node.as(StructDeclSyntax.self) {
-                    (decl.name.text, decl.inheritanceClause)
-                } else if let decl = node.as(EnumDeclSyntax.self) {
-                    (decl.name.text, decl.inheritanceClause)
-                } else if let decl = node.as(ClassDeclSyntax.self) {
-                    (decl.name.text, decl.inheritanceClause)
-                } else if let decl = node.as(ActorDeclSyntax.self) {
-                    (decl.name.text, decl.inheritanceClause)
-                } else if let decl = node.as(ExtensionDeclSyntax.self) {
-                    (decl.extendedType.trimmedDescription, decl.inheritanceClause)
-                } else {
-                    nil
-                }
-            if let declaration {
-                let paths = Naming.Witness.paths(declaration.clause)
+            if let declaration = Lint.Scope.Declaration.implementation(node) {
+                let name = Lint.Scope.Declaration.written(declaration)
+                let paths = Naming.Witness.paths(declaration.inheritanceClause)
                 if !paths.isEmpty {
                     let leaf =
-                        Naming.Witness.path(declaration.name).split(separator: ".").last.map(Swift::String.init)
-                        ?? declaration.name
+                        Naming.Witness.path(name).split(separator: ".").last.map(Swift::String.init)
+                        ?? name
                     conformances[leaf, default: []].append(contentsOf: paths)
                 }
             }

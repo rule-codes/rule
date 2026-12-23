@@ -250,12 +250,7 @@ private struct StructureSplitChunk {
 }
 
 internal func structureTypeName(_ declaration: DeclSyntax) -> Swift::String? {
-    if let d = declaration.as(StructDeclSyntax.self) { return d.name.text }
-    if let d = declaration.as(ClassDeclSyntax.self) { return d.name.text }
-    if let d = declaration.as(EnumDeclSyntax.self) { return d.name.text }
-    if let d = declaration.as(ActorDeclSyntax.self) { return d.name.text }
-    if let d = declaration.as(ProtocolDeclSyntax.self) { return d.name.text }
-    return nil
+    Lint.Scope.Declaration.type(declaration)?.name.text
 }
 
 private func structureIsConditionalImport(_ statement: CodeBlockItemSyntax) -> Swift::Bool {
@@ -276,13 +271,7 @@ private func structureDeclaresType(_ node: Syntax) -> Swift::Bool {
     Lint.Syntax.contains(
         Syntax.self,
         in: node,
-        where: { candidate in
-            let declaresType =
-                candidate.is(StructDeclSyntax.self) || candidate.is(ClassDeclSyntax.self)
-                || candidate.is(EnumDeclSyntax.self) || candidate.is(ActorDeclSyntax.self)
-                || candidate.is(ProtocolDeclSyntax.self)
-            return declaresType && structureIsFileSignificant(candidate)
-        }
+        where: { Lint.Scope.Declaration.type($0) != nil && structureIsFileSignificant($0) }
     )
 }
 

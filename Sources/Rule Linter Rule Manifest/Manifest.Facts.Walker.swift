@@ -1,3 +1,4 @@
+internal import Lint
 internal import SwiftSyntax
 
 extension Manifest.Facts {
@@ -61,22 +62,7 @@ extension Manifest.Facts.Walker {
             nominal(node.name, node.modifiers, node.memberBlock, scope: scope)
             return
         }
-        if let node = declaration.as(StructDeclSyntax.self) {
-            empty = false
-            nominal(node.name, node.modifiers, node.memberBlock, scope: scope)
-            return
-        }
-        if let node = declaration.as(ClassDeclSyntax.self) {
-            empty = false
-            nominal(node.name, node.modifiers, node.memberBlock, scope: scope)
-            return
-        }
-        if let node = declaration.as(ActorDeclSyntax.self) {
-            empty = false
-            nominal(node.name, node.modifiers, node.memberBlock, scope: scope)
-            return
-        }
-        if let node = declaration.as(ProtocolDeclSyntax.self) {
+        if let node = Lint.Scope.Declaration.type(declaration) {
             empty = false
             nominal(node.name, node.modifiers, node.memberBlock, scope: scope)
             return

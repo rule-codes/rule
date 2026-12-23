@@ -93,22 +93,14 @@ extension MemoryUnsafePointerInPublicSignatureVisitor {
     static func found(in tree: some SyntaxProtocol) -> [AbsolutePosition] {
         var found: [AbsolutePosition] = []
         Lint.Syntax.walk(in: tree) { node in
-            guard let position = flagged(node) else {
-                return isDeclaration(node) ? .skipChildren : .visitChildren
-            }
-            found.append(position)
+            guard let position = flagged(node) else { return .visitChildren }
+            if let position { found.append(position) }
             return .skipChildren
         }
         return found
     }
 
-    private static func isDeclaration(_ node: Syntax) -> Swift::Bool {
-        node.is(FunctionDeclSyntax.self) || node.is(InitializerDeclSyntax.self)
-            || node.is(SubscriptDeclSyntax.self) || node.is(VariableDeclSyntax.self)
-            || node.is(TypeAliasDeclSyntax.self) || node.is(EnumCaseDeclSyntax.self)
-    }
-
-    private static func flagged(_ node: Syntax) -> AbsolutePosition? {
+    private static func flagged(_ node: Syntax) -> AbsolutePosition?? {
         if let function = node.as(FunctionDeclSyntax.self) {
             return check(node, modifiers: function.modifiers, signature: [Syntax(function.signature)], at: function.name)
         }
@@ -140,7 +132,7 @@ extension MemoryUnsafePointerInPublicSignatureVisitor {
                 memoryIsEffectivelyPublic(Syntax(enumDecl), modifiers: enumDecl.modifiers),
                 !memoryDeclaresPointerContract(node),
                 memoryNamesUnsafePointer(enumCase)
-            else { return nil }
+            else { return .some(nil) }
             return enumCase.caseKeyword.positionAfterSkippingLeadingTrivia
         }
         return nil

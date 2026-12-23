@@ -59,12 +59,7 @@ extension StructureWrapperBackingExposedVisitor {
     private static func isInsideType(_ node: Syntax) -> Swift::Bool {
         var current = node.parent
         while let candidate = current {
-            if candidate.is(StructDeclSyntax.self) || candidate.is(ClassDeclSyntax.self)
-                || candidate.is(ActorDeclSyntax.self) || candidate.is(EnumDeclSyntax.self)
-                || candidate.is(ExtensionDeclSyntax.self)
-            {
-                return true
-            }
+            if Lint.Scope.Declaration.implementation(candidate) != nil { return true }
             current = candidate.parent
         }
         return false

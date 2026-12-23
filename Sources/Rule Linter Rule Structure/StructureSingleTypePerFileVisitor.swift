@@ -49,12 +49,7 @@ extension StructureSingleTypePerFileVisitor {
     }
 
     private static func typeName(of node: Syntax) -> TokenSyntax? {
-        if let declaration = node.as(StructDeclSyntax.self) { return declaration.name }
-        if let declaration = node.as(ClassDeclSyntax.self) { return declaration.name }
-        if let declaration = node.as(EnumDeclSyntax.self) { return declaration.name }
-        if let declaration = node.as(ActorDeclSyntax.self) { return declaration.name }
-        if let declaration = node.as(ProtocolDeclSyntax.self) { return declaration.name }
-        return nil
+        Lint.Scope.Declaration.type(node)?.name
     }
 
     private func counts(_ node: Syntax) -> Swift::Bool {

@@ -74,7 +74,6 @@ extension Rule.Fork.Own.Walker {
         if let variable = decl.as(VariableDeclSyntax.self) {
             return variable.bindings.map { $0.pattern.trimmedDescription }.joined(separator: ", ")
         }
-        if let function = decl.as(FunctionDeclSyntax.self) { return function.name.text }
         if decl.is(InitializerDeclSyntax.self) { return "init" }
         if decl.is(DeinitializerDeclSyntax.self) { return "deinit" }
         if decl.is(SubscriptDeclSyntax.self) { return "subscript" }

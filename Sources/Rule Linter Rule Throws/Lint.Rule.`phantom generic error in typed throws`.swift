@@ -180,19 +180,7 @@ extension ThrowsPhantomGenericErrorVisitor {
     ) -> (Swift::String?, [Swift::String]) {
         var current = node.parent
         while let parent = current {
-            if let decl = parent.as(StructDeclSyntax.self) {
-                let parameters = throwsPhantomGenericParameterNames(decl.genericParameterClause)
-                if !parameters.isEmpty { return (decl.name.text, parameters) }
-            }
-            if let decl = parent.as(EnumDeclSyntax.self) {
-                let parameters = throwsPhantomGenericParameterNames(decl.genericParameterClause)
-                if !parameters.isEmpty { return (decl.name.text, parameters) }
-            }
-            if let decl = parent.as(ClassDeclSyntax.self) {
-                let parameters = throwsPhantomGenericParameterNames(decl.genericParameterClause)
-                if !parameters.isEmpty { return (decl.name.text, parameters) }
-            }
-            if let decl = parent.as(ActorDeclSyntax.self) {
+            if let decl = Lint.Scope.Declaration.nominal(parent) {
                 let parameters = throwsPhantomGenericParameterNames(decl.genericParameterClause)
                 if !parameters.isEmpty { return (decl.name.text, parameters) }
             }
@@ -215,16 +203,7 @@ extension ThrowsPhantomGenericErrorVisitor {
         var names: Set<Swift::String> = []
         var current = node.parent
         while let parent = current {
-            if let decl = parent.as(StructDeclSyntax.self) {
-                names.formUnion(throwsPhantomGenericParameterNames(decl.genericParameterClause))
-            }
-            if let decl = parent.as(EnumDeclSyntax.self) {
-                names.formUnion(throwsPhantomGenericParameterNames(decl.genericParameterClause))
-            }
-            if let decl = parent.as(ClassDeclSyntax.self) {
-                names.formUnion(throwsPhantomGenericParameterNames(decl.genericParameterClause))
-            }
-            if let decl = parent.as(ActorDeclSyntax.self) {
+            if let decl = Lint.Scope.Declaration.nominal(parent) {
                 names.formUnion(throwsPhantomGenericParameterNames(decl.genericParameterClause))
             }
             if let decl = parent.as(FunctionDeclSyntax.self) {

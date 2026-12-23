@@ -178,30 +178,13 @@ private let namingCompoundDependencyRequirements: [Swift::String: Swift::Set<Swi
 
 private let namingCompoundPropertyWrapperMembers: Swift::Set<Swift::String> = ["wrappedValue", "projectedValue"]
 
-private func namingCompoundIsTypeDeclaration(_ node: Syntax) -> Swift::Bool {
-    node.is(StructDeclSyntax.self) || node.is(ClassDeclSyntax.self) || node.is(EnumDeclSyntax.self)
-        || node.is(ActorDeclSyntax.self) || node.is(ProtocolDeclSyntax.self)
-}
-
 private func namingCompoundIsPropertyWrapper(_ node: Syntax, named name: Swift::String?) -> Swift::Bool {
-    let declaration: (name: Swift::String, attributes: AttributeListSyntax, members: MemberBlockSyntax)? =
-        if let decl = node.as(StructDeclSyntax.self) {
-            (decl.name.text, decl.attributes, decl.memberBlock)
-        } else if let decl = node.as(ClassDeclSyntax.self) {
-            (decl.name.text, decl.attributes, decl.memberBlock)
-        } else if let decl = node.as(EnumDeclSyntax.self) {
-            (decl.name.text, decl.attributes, decl.memberBlock)
-        } else if let decl = node.as(ActorDeclSyntax.self) {
-            (decl.name.text, decl.attributes, decl.memberBlock)
-        } else {
-            nil
-        }
-    guard let declaration else { return false }
-    if let name, declaration.name != name { return false }
+    guard let declaration = Lint.Scope.Declaration.nominal(node) else { return false }
+    if let name, declaration.name.text != name { return false }
     let attributed = declaration.attributes.contains {
         $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "propertyWrapper"
     }
-    return attributed || namingCompoundInitializesWrappedValue(declaration.members)
+    return attributed || namingCompoundInitializesWrappedValue(declaration.memberBlock)
 }
 
 private func namingCompoundInitializesWrappedValue(_ members: MemberBlockSyntax) -> Swift::Bool {
@@ -257,19 +240,7 @@ extension NamingCompoundVisitor {
                 }
                 return witnesses(name, on: decl.extendedType.trimmedDescription)
             }
-            let owner: Swift::String? =
-                if let decl = candidate.as(StructDeclSyntax.self) {
-                    decl.name.text
-                } else if let decl = candidate.as(EnumDeclSyntax.self) {
-                    decl.name.text
-                } else if let decl = candidate.as(ClassDeclSyntax.self) {
-                    decl.name.text
-                } else if let decl = candidate.as(ActorDeclSyntax.self) {
-                    decl.name.text
-                } else {
-                    nil
-                }
-            if let owner { return witnesses(name, on: owner) }
+            if let decl = Lint.Scope.Declaration.nominal(candidate) { return witnesses(name, on: decl.name.text) }
             if candidate.is(ProtocolDeclSyntax.self) { return false }
             current = candidate.parent
         }
@@ -390,7 +361,7 @@ extension NamingCompoundVisitor {
                     return namingCompoundIsPropertyWrapper(parent, named: name)
                 }
             }
-            if namingCompoundIsTypeDeclaration(candidate) {
+            if Lint.Scope.Declaration.type(candidate) != nil {
                 return namingCompoundIsPropertyWrapper(candidate, named: nil)
             }
             current = candidate.parent
@@ -440,25 +411,12 @@ extension NamingCompoundVisitor {
     private func isInsideFunctionLikeContext(_ node: Syntax) -> Bool {
         var current: Syntax? = node.parent
         while let candidate = current {
-            if candidate.is(FunctionDeclSyntax.self)
-                || candidate.is(InitializerDeclSyntax.self)
-                || candidate.is(AccessorDeclSyntax.self)
-                || namingIsShorthandGetterAccessorBlock(candidate)
+            if Lint.Scope.Declaration.isCallable(candidate) || namingIsShorthandGetterAccessorBlock(candidate)
                 || candidate.is(ClosureExprSyntax.self)
-                || candidate.is(DeinitializerDeclSyntax.self)
-                || candidate.is(SubscriptDeclSyntax.self)
             {
                 return true
             }
-            if candidate.is(ExtensionDeclSyntax.self)
-                || candidate.is(StructDeclSyntax.self)
-                || candidate.is(ClassDeclSyntax.self)
-                || candidate.is(EnumDeclSyntax.self)
-                || candidate.is(ActorDeclSyntax.self)
-                || candidate.is(ProtocolDeclSyntax.self)
-            {
-                return false
-            }
+            if candidate.asProtocol((any DeclGroupSyntax).self) != nil { return false }
             current = candidate.parent
         }
         return false

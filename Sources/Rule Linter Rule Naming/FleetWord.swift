@@ -51,8 +51,7 @@ extension FleetWord {
     ]
 
     private static func isType(_ node: Syntax) -> Swift::Bool {
-        node.is(ExtensionDeclSyntax.self) || node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self)
-            || node.is(ClassDeclSyntax.self) || node.is(ActorDeclSyntax.self) || node.is(ProtocolDeclSyntax.self)
+        node.asProtocol((any DeclGroupSyntax).self) != nil
     }
 
     private static func enclosing(_ node: Syntax) -> Swift::Bool {

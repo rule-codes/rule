@@ -15,13 +15,9 @@ extension TestingPerformanceSuiteSerializedVisitor {
 
     func matches(in tree: some SyntaxProtocol) -> [Lint.Rule.Site] {
         Lint.Syntax.collect(Syntax.self, in: tree).compactMap { node in
-            guard
-                node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self) || node.is(ClassDeclSyntax.self)
-                    || node.is(ActorDeclSyntax.self),
-                let group = node.asProtocol((any DeclGroupSyntax).self),
-                let name = node.asProtocol((any NamedDeclSyntax).self)?.name
-            else { return nil }
-            return check(name: name, attributes: group.attributes, members: group.memberBlock.members)
+            Lint.Scope.Declaration.nominal(node).flatMap {
+                check(name: $0.name, attributes: $0.attributes, members: $0.memberBlock.members)
+            }
         }
     }
 

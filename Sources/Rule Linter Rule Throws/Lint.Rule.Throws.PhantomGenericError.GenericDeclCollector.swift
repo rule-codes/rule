@@ -7,14 +7,9 @@ internal func throwsPhantomFileGenerics(
 ) -> [Swift::String: [Swift::String]] {
     var generics: [Swift::String: [Swift::String]] = [:]
     for node in Lint.Syntax.collect(Syntax.self, in: tree) {
-        guard
-            node.is(StructDeclSyntax.self) || node.is(EnumDeclSyntax.self)
-                || node.is(ClassDeclSyntax.self) || node.is(ActorDeclSyntax.self),
-            let name = node.asProtocol((any NamedDeclSyntax).self)?.name.text
-        else { continue }
-        let clause = node.asProtocol((any WithGenericParametersSyntax).self)?.genericParameterClause
-        let parameters = throwsPhantomGenericParameterNames(clause)
-        if !parameters.isEmpty { generics[name] = parameters }
+        guard let type = Lint.Scope.Declaration.nominal(node) else { continue }
+        let parameters = throwsPhantomGenericParameterNames(type.genericParameterClause)
+        if !parameters.isEmpty { generics[type.name.text] = parameters }
     }
     return generics
 }

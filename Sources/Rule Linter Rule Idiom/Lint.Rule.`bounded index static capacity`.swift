@@ -103,11 +103,7 @@ internal func idiomBoundedIndexSites(
         if let decl = node.as(ExtensionDeclSyntax.self) {
             return idiomTypeNames(of: decl.extendedType).contains(where: valueGenericTypes.contains)
         }
-        if let decl = node.as(StructDeclSyntax.self) { return idiomHasValueGenericParameter(decl.genericParameterClause) }
-        if let decl = node.as(ClassDeclSyntax.self) { return idiomHasValueGenericParameter(decl.genericParameterClause) }
-        if let decl = node.as(ActorDeclSyntax.self) { return idiomHasValueGenericParameter(decl.genericParameterClause) }
-        if let decl = node.as(EnumDeclSyntax.self) { return idiomHasValueGenericParameter(decl.genericParameterClause) }
-        return false
+        return idiomHasValueGenericParameter(Lint.Scope.Declaration.nominal(node)?.genericParameterClause)
     }
     var matches: [Lint.Rule.Site] = []
     for node in Lint.Syntax.collect(SubscriptDeclSyntax.self, in: tree) {

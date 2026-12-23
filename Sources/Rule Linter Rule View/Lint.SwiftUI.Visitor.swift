@@ -89,16 +89,12 @@ extension Lint.SwiftUI {
             let frame: (view: Swift::Bool, representable: Swift::Bool)
             if node.is(ProtocolDeclSyntax.self) {
                 frame = (false, false)
-            } else if let declaration = node.as(StructDeclSyntax.self) {
-                frame = enter(declaration, inheritance: declaration.inheritanceClause, extending: false)
-            } else if let declaration = node.as(ClassDeclSyntax.self) {
-                frame = enter(declaration, inheritance: declaration.inheritanceClause, extending: false)
-            } else if let declaration = node.as(EnumDeclSyntax.self) {
-                frame = enter(declaration, inheritance: declaration.inheritanceClause, extending: false)
-            } else if let declaration = node.as(ActorDeclSyntax.self) {
-                frame = enter(declaration, inheritance: declaration.inheritanceClause, extending: false)
-            } else if let declaration = node.as(ExtensionDeclSyntax.self) {
-                frame = enter(declaration, inheritance: declaration.inheritanceClause, extending: true)
+            } else if let declaration = Lint.Scope.Declaration.implementation(node) {
+                frame = enter(
+                    declaration,
+                    inheritance: declaration.inheritanceClause,
+                    extending: node.is(ExtensionDeclSyntax.self)
+                )
             } else {
                 return nil
             }

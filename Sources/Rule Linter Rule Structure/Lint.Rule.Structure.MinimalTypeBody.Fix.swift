@@ -40,22 +40,7 @@ internal func structureMinimalTypeBodyIsFixEligible(_ node: Syntax) -> Swift::Bo
         if let block = ancestor.as(IfConfigDeclSyntax.self), structureMinimalTypeBodyIsFileCondition(block) {
             return true
         }
-        if ancestor.is(StructDeclSyntax.self)
-            || ancestor.is(ClassDeclSyntax.self)
-            || ancestor.is(EnumDeclSyntax.self)
-            || ancestor.is(ActorDeclSyntax.self)
-            || ancestor.is(ProtocolDeclSyntax.self)
-            || ancestor.is(IfConfigDeclSyntax.self)
-            || ancestor.is(FunctionDeclSyntax.self)
-            || ancestor.is(InitializerDeclSyntax.self)
-            || ancestor.is(DeinitializerDeclSyntax.self)
-            || ancestor.is(SubscriptDeclSyntax.self)
-            || ancestor.is(AccessorDeclSyntax.self)
-            || ancestor.is(AccessorBlockSyntax.self)
-            || ancestor.is(ClosureExprSyntax.self)
-        {
-            return false
-        }
+        if Lint.Syntax.Scope.opens(ancestor) || ancestor.is(IfConfigDeclSyntax.self) { return false }
         current = ancestor.parent
     }
     return false
@@ -168,31 +153,7 @@ internal func structureMinimalTypeBodyPartition(
             }
             continue
         }
-        if let nested = decl.as(StructDeclSyntax.self) {
-            if structureMinimalTypeBodyMayMoveNestedTypeWhole(nested.attributes, nested.memberBlock) {
-                moved.append(member)
-            } else {
-                remaining.append(member)
-            }
-            continue
-        }
-        if let nested = decl.as(ClassDeclSyntax.self) {
-            if structureMinimalTypeBodyMayMoveNestedTypeWhole(nested.attributes, nested.memberBlock) {
-                moved.append(member)
-            } else {
-                remaining.append(member)
-            }
-            continue
-        }
-        if let nested = decl.as(EnumDeclSyntax.self) {
-            if structureMinimalTypeBodyMayMoveNestedTypeWhole(nested.attributes, nested.memberBlock) {
-                moved.append(member)
-            } else {
-                remaining.append(member)
-            }
-            continue
-        }
-        if let nested = decl.as(ActorDeclSyntax.self) {
+        if let nested = Lint.Scope.Declaration.nominal(decl) {
             if structureMinimalTypeBodyMayMoveNestedTypeWhole(nested.attributes, nested.memberBlock) {
                 moved.append(member)
             } else {
@@ -286,12 +247,8 @@ internal func structureMinimalTypeBodyNamesOutsideType(
     for parameter in generics?.parameters ?? [] { allowed.insert(parameter.name.text) }
     for member in block.members {
         let decl = member.decl
-        if let d = decl.as(StructDeclSyntax.self) { allowed.insert(d.name.text) }
-        if let d = decl.as(EnumDeclSyntax.self) { allowed.insert(d.name.text) }
-        if let d = decl.as(ClassDeclSyntax.self) { allowed.insert(d.name.text) }
-        if let d = decl.as(ActorDeclSyntax.self) { allowed.insert(d.name.text) }
+        if let d = Lint.Scope.Declaration.type(decl) { allowed.insert(d.name.text) }
         if let d = decl.as(TypeAliasDeclSyntax.self) { allowed.insert(d.name.text) }
-        if let d = decl.as(ProtocolDeclSyntax.self) { allowed.insert(d.name.text) }
     }
     var names: Swift::Set<Swift::String> = []
     for member in moved {

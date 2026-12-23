@@ -100,6 +100,10 @@ extension Rule.Application.Lint {
                 In a fork, a line before the outcome measures the fork's own code: its declarations under \
                 `Sources` that are not a typealias, a re-export or a one-call forwarder, and their lines, as \
                 `rule codes fork own` counts them. It is a measure, not a finding, and changes no exit status. \
+                In a fork a finding is not counted when only the upstream's public API causes it: it sits on the \
+                parameters, types, generics, conformances or deprecated old name of a public declaration that the \
+                upstream has too at the baseline the inventory states, on a public import that the upstream's target \
+                has too, or it is an empty target that the upstream has. \
                 Target growth is judged too, with --changed and without: the non-blank lines of Swift in each \
                 target under `Sources`, test support aside, against where the branch left origin/main. A target \
                 that grew by more than \(Growth.Allowance.push.lines) lines is an error in rule-works and in \

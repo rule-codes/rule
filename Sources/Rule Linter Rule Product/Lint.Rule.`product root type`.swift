@@ -54,30 +54,16 @@ private func productRootTypes(
             }
             continue
         }
-        let declared: (token: TokenSyntax, modifiers: DeclModifierListSyntax)? =
-            if let node = decl.as(StructDeclSyntax.self) {
-                (node.name, node.modifiers)
-            } else if let node = decl.as(EnumDeclSyntax.self) {
-                (node.name, node.modifiers)
-            } else if let node = decl.as(ClassDeclSyntax.self) {
-                (node.name, node.modifiers)
-            } else if let node = decl.as(ActorDeclSyntax.self) {
-                (node.name, node.modifiers)
-            } else if let node = decl.as(ProtocolDeclSyntax.self) {
-                (node.name, node.modifiers)
-            } else {
-                nil
-            }
-        guard let declared,
+        guard let declared = Lint.Scope.Declaration.type(decl),
             declared.modifiers.contains(where: {
                 $0.name.tokenKind == .keyword(.public)
                     || $0.name.tokenKind == .keyword(.open)
                     || $0.name.tokenKind == .keyword(.package)
             })
         else { continue }
-        let name = declared.token.text.filter { $0 != "`" }
+        let name = declared.name.text.filter { $0 != "`" }
         guard !productRootAllows(name, in: target) else { continue }
-        found.append((declared.token, name))
+        found.append((declared.name, name))
     }
     return found
 }

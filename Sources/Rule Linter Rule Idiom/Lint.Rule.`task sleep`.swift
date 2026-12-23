@@ -80,26 +80,12 @@ private func idiomRunsOnAPreferredExecutor(_ node: Syntax) -> Swift::Bool {
 private func idiomImplementsYieldingProtocol(_ node: Syntax, index: Lint.Source.Index) -> Swift::Bool {
     var current = node.parent
     while let candidate = current {
-        let declared: (name: Swift::String, clause: InheritanceClauseSyntax?)? =
-            if let decl = candidate.as(StructDeclSyntax.self) {
-                (decl.name.text, decl.inheritanceClause)
-            } else if let decl = candidate.as(ClassDeclSyntax.self) {
-                (decl.name.text, decl.inheritanceClause)
-            } else if let decl = candidate.as(ActorDeclSyntax.self) {
-                (decl.name.text, decl.inheritanceClause)
-            } else if let decl = candidate.as(EnumDeclSyntax.self) {
-                (decl.name.text, decl.inheritanceClause)
-            } else if let decl = candidate.as(ExtensionDeclSyntax.self) {
-                (decl.extendedType.trimmedDescription, decl.inheritanceClause)
-            } else {
-                nil
-            }
-        if let declared {
+        if let declared = Lint.Scope.Declaration.implementation(candidate) {
             let written =
-                declared.clause?.inheritedTypes.map { inherited in
+                declared.inheritanceClause?.inheritedTypes.map { inherited in
                     inherited.type.trimmedDescription.split(separator: ".").last.map(Swift::String.init) ?? ""
                 } ?? []
-            let conformances = Swift::Set(written).union(index.protocols(reachableFrom: declared.name))
+            let conformances = Swift::Set(written).union(index.protocols(reachableFrom: Lint.Scope.Declaration.written(declared)))
             if !conformances.isDisjoint(with: idiomYieldingProtocols) { return true }
         }
         current = candidate.parent

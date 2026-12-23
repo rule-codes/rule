@@ -28,20 +28,14 @@ extension Lint.Rule {
 }
 
 private func byteNominalType(_ node: Syntax) -> (inheritance: InheritanceClauseSyntax?, members: MemberBlockSyntax)? {
-    if let node = node.as(StructDeclSyntax.self) { return (node.inheritanceClause, node.memberBlock) }
-    if let node = node.as(EnumDeclSyntax.self) { return (node.inheritanceClause, node.memberBlock) }
-    if let node = node.as(ClassDeclSyntax.self) { return (node.inheritanceClause, node.memberBlock) }
-    if let node = node.as(ActorDeclSyntax.self) { return (node.inheritanceClause, node.memberBlock) }
-    return nil
+    Lint.Scope.Declaration.nominal(node).map { ($0.inheritanceClause, $0.memberBlock) }
 }
 
 private func byteNominalPath(of node: Syntax) -> [Swift::String] {
     var path: [Swift::String] = []
     var current: Syntax? = node
     while let candidate = current {
-        let name =
-            candidate.as(StructDeclSyntax.self)?.name ?? candidate.as(EnumDeclSyntax.self)?.name
-            ?? candidate.as(ClassDeclSyntax.self)?.name ?? candidate.as(ActorDeclSyntax.self)?.name
+        let name = Lint.Scope.Declaration.nominal(candidate)?.name
         if let name { path.insert(Lint.Syntax.Identifier.unescaped(name.text), at: 0) }
         current = candidate.parent
     }
