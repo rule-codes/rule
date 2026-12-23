@@ -58,7 +58,7 @@
             root: Swift.String,
             logs: Swift.String,
             since t0: Swift.ContinuousClock.Instant
-        ) async throws(Rule::Rule.Error) -> (detail: Swift.String, tests: Swift.Int?, seconds: Swift.Int?)? {
+        ) async throws(Rule::Rule.Error) -> (detail: Swift.String, proof: Rule::Rule.Sweep.Proof?, seconds: Swift.Int?)? {
             try Rule.Application.Compose.make("\(root)/.swiftpm/configuration")
             try Rule.Application.Compose.write(mirrors + "\n", at: "\(root)/.swiftpm/configuration/mirrors.json")
             self.scratch = try Self.clean(folder)
@@ -107,13 +107,13 @@
                     return nil
                 }
                 let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(root)/Package.swift"))
-                guard manifest.contains("testTarget") else { return ("", nil, nil) }
+                guard manifest.contains("testTarget") else { return ("", .undeclared, nil) }
                 let test = try await swiftpm(["test"] + traits + command.flags + scratch, in: directory, log: "\(logs)/\(name).test.log", seconds: 1500)
                 guard test.status == .exited(code: 0) else {
                     judge(name, step: "test", run: test, since: t0)
                     return nil
                 }
-                return ("", nil, nil)
+                return ("", .init(log: test.text), nil)
 
             default:
                 let toolset = "\(work)/embedded-toolset.json"
@@ -161,7 +161,7 @@
                         return nil
                     }
                 }
-                guard !programs.isEmpty else { return ("", nil, nil) }
+                guard !programs.isEmpty else { return ("", .builds(because: "it declares no Embedded test program"), nil) }
                 var seconds = 0
                 for program in programs {
                     let build = try await swiftpm(
@@ -188,7 +188,7 @@
                     }
                 }
                 let detail = programs.count == 1 ? "its Embedded test program passes" : "its \(programs.count) Embedded test programs pass"
-                return (detail, programs.count, seconds)
+                return (detail, .tests(ran: programs.count, passed: programs.count), seconds)
             }
         }
 
@@ -198,7 +198,7 @@
             in directory: File.Directory,
             logs: Swift.String,
             since t0: Swift.ContinuousClock.Instant
-        ) async throws(Rule::Rule.Error) -> (detail: Swift.String, tests: Swift.Int?, seconds: Swift.Int?)? {
+        ) async throws(Rule::Rule.Error) -> (detail: Swift.String, proof: Rule::Rule.Sweep.Proof?, seconds: Swift.Int?)? {
             let xcode = ["-derivedDataPath", "\(scratch)/xcode", "-clonedSourcePackagesDirPath", scratch]
             let listed = try await tool.run(
                 [Package.Manager.launcher, "xcodebuild", "-list", "-json"] + xcode,
@@ -229,7 +229,7 @@
                 judge(name, step: "the \(device.destination) build", run: build, since: t0)
                 return nil
             }
-            return ("built for \(device.destination) with the scheme \(scheme)", nil, nil)
+            return ("built for \(device.destination) with the scheme \(scheme)", .builds(because: "a sweep of \(device.destination) builds and runs no test"), nil)
         }
 
         func swiftpm(
@@ -395,25 +395,23 @@
             _ state: Sweep::Sweep.State,
             _ detail: Swift.String,
             since started: Swift.ContinuousClock.Instant? = nil,
-            tests: Swift.Int? = nil,
+            proof: Rule::Rule.Sweep.Proof? = nil,
             testSeconds: Swift.Int? = nil
         ) {
             let seconds = started.map { Swift.Int((Swift.ContinuousClock.now - $0).components.seconds) }
-            results.append(
-                .init(
-                    name: name,
-                    owner: heads[name]?.owner ?? Rule.organization,
-                    sha: heads[name].flatMap { Git.Object.ID(rawValue: $0.sha) },
-                    state: state,
-                    detail: detail,
-                    part: plan.id,
-                    platform: command.platform,
-                    tests: tests.map { Cardinal(UInt(clamping: $0)) },
-                    testing: testSeconds.map { Cardinal(UInt(clamping: $0)) },
-                    seconds: seconds.map { Cardinal(UInt(clamping: $0)) }
-                )
-            )
-            print("\(state) \(name) \(detail.prefix(200))")
+            let result = Sweep::Sweep.Result(
+                name: name,
+                owner: heads[name]?.owner ?? Rule.organization,
+                sha: heads[name].flatMap { Git.Object.ID(rawValue: $0.sha) },
+                state: state,
+                detail: detail,
+                part: plan.id,
+                platform: command.platform,
+                testing: testSeconds.map { Cardinal(UInt(clamping: $0)) },
+                seconds: seconds.map { Cardinal(UInt(clamping: $0)) }
+            ).proved(by: proof)
+            results.append(result)
+            print("\(result.state) \(name) \(result.detail.prefix(200))")
         }
 
         mutating func go() async throws(Rule::Rule.Error) {
@@ -463,13 +461,14 @@
                     say(name, .notrun, "its checkout could not be fetched: \(error)")
                     continue
                 }
-                guard let green = try await measure(name, root: "\(fleet)/\(name)", logs: logs, since: t0) else { continue }
+                guard var green = try await measure(name, root: "\(fleet)/\(name)", logs: logs, since: t0) else { continue }
                 if ["windows", Rule::Rule.Sweep.defaults].contains(command.platform),
                     File.System.Stat.exists(at: try Rule.Application.Compose.path("\(fleet)/\(name)/Tests/Package.swift"))
                 {
-                    guard try await measure(name, root: "\(fleet)/\(name)/Tests", logs: logs, since: t0) != nil else { continue }
+                    guard let nested = try await measure(name, root: "\(fleet)/\(name)/Tests", logs: logs, since: t0) else { continue }
+                    green.proof = if let first = green.proof, let second = nested.proof { first + second } else { nil }
                 }
-                say(name, .green, green.detail, since: t0, tests: green.tests, testSeconds: green.seconds)
+                say(name, .green, green.detail, since: t0, proof: green.proof, testSeconds: green.seconds)
             }
         }
 
