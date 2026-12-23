@@ -494,6 +494,7 @@ let package = Package(
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Product Macro", package: "product"),
                 .product(name: "Version", package: "version"),
+                .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
             ]
         ),
         .testTarget(
@@ -517,6 +518,7 @@ let package = Package(
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Product Macro", package: "product"),
+                .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
             ]
         ),
         .testTarget(
@@ -708,6 +710,7 @@ let package = Package(
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Text", package: "text"),
                 .product(name: "Product Macro", package: "product"),
+                .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
             ]
         ),
         .testTarget(

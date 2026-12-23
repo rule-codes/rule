@@ -1,4 +1,5 @@
 package import Rule
+internal import Standard_Library_Extensions
 
 extension Rule.Counted {
     package struct Suite: Sendable, Hashable {
