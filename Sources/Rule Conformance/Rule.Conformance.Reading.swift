@@ -1,4 +1,6 @@
 package import Rule
+import SwiftParser
+import SwiftSyntax
 
 extension Rule.Conformance {
     package struct Reading: Sendable {
@@ -25,6 +27,12 @@ extension Rule.Conformance {
 }
 
 extension Rule.Conformance.Reading {
+    package init(_ text: Swift.String, file: Swift.String) {
+        let reader = Rule.Conformance.Reader(file: file, viewMode: .sourceAccurate)
+        reader.walk(Parser.parse(source: text))
+        self = reader.reading
+    }
+
     package mutating func merge(_ other: Self) {
         subjects += other.subjects
         shapes.merge(other.shapes) { first, _ in first }

@@ -6,5 +6,7 @@ extension Rule.Fork.Closure {
         case wanted
         case unread
         case replaced(Swift.String)
+        case removed
+        case original
     }
 }

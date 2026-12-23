@@ -170,7 +170,7 @@ internal func structureSingleTypePerFileRepair(
         let target = directory + name + ".swift"
         guard structurePathNamesFile(name), !name.contains("/"), target != path,
             taken.insert(target.lowercased()).inserted,
-            structurePathIsFree(target, besides: path, in: source.index)
+            structureNamesakes(of: target, besides: path, in: source).isEmpty
         else { return .unchanged }
         let text = chunks.indices.filter { destination[$0] == unit }.map { chunks[$0].text }.joined()
         var contents = header + structureTrimmedLines(text) + "\n"

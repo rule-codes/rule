@@ -28,7 +28,7 @@ extension Rule.Repository.Policy.Name {
                 guard told.insert(Swift.Array(parent.utf8)).inserted else { break }
                 messages.append(
                     "`\(first.path)` and `\(parent)` are one name on macOS and Windows, which ignore case and how an accent is encoded, "
-                        + "so Git keeps one of the two there. Rename one, such as `\(other(name))`."
+                        + "so Git keeps one of the two there. \(remedy(name))"
                 )
                 break
             }
@@ -56,11 +56,13 @@ extension Rule.Repository.Policy.Name {
         }
     }
 
-    static func other(_ name: Swift.Substring) -> Swift.String {
+    static func remedy(_ name: Swift.Substring) -> Swift.String {
+        guard !name.hasSuffix(".swift") else {
+            return "Mend the design, so that the two things they hold become one or read differently."
+        }
         var parts = name.split(separator: ".", omittingEmptySubsequences: false).map { Swift.String($0) }
-        guard parts.count > 1, let end = parts.popLast(), let last = parts.popLast() else { return "\(name) 2" }
-        parts.append(end == "swift" && !last.hasPrefix("`") ? "`\(last)`" : "\(last) 2")
-        return (parts + [end]).joined(separator: ".")
+        let end = parts.count > 1 ? parts.popLast().map { ".\($0)" } ?? "" : ""
+        return "Rename one, such as `\(parts.joined(separator: ".")) 2\(end)`."
     }
 
     static func allowed(_ name: Swift.Substring) -> Swift.String {

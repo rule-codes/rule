@@ -57,7 +57,7 @@ extension Guidance.Rule<Lint.Place> {
                     at: Lint.Place(
                         "Tests/Fixture Tests/Stack.pop first Tests.swift",
                         beside: Lint.Place.Surroundings(
-                            files: ["Sources/Fixture/Stack.`pop first`.swift": "extension Stack {}"]
+                            files: ["Sources/Fixture/Stack.pop first.swift": "extension Stack {}"]
                         )
                     ),
                     "@Suite struct `Stack.pop first Tests` {}"

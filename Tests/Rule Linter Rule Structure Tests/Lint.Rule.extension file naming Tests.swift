@@ -530,23 +530,23 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
         )
         #expect(findings.count == 1)
         if findings.count == 1 {
-            #expect(findings[0].message.contains("'Lint.Rule.`concurrency example`.swift'"))
+            #expect(findings[0].message.contains("'Lint.Rule.concurrency example.swift'"))
         }
     }
 
     @Test
-    func `a static member in backticks names the file`() {
+    func `a static member names the file`() {
         let source = "extension Lint.Rule { static let `concurrency example` = 1 }"
         #expect(
             `Lint.Rule Tests`.`extension file naming Tests`.findings(
                 in: source,
-                file: "Sources/X/Lint.Rule.`concurrency example`.swift"
+                file: "Sources/X/Lint.Rule.concurrency example.swift"
             ).isEmpty
         )
         #expect(
             `Lint.Rule Tests`.`extension file naming Tests`.findings(
                 in: source,
-                file: "Sources/X/Lint.Rule.`other example`.swift"
+                file: "Sources/X/Lint.Rule.other example.swift"
             ).count == 1
         )
     }
@@ -562,13 +562,13 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
         #expect(
             `Lint.Rule Tests`.`extension file naming Tests`.findings(
                 in: source,
-                file: "Sources/X/Lint.Rule.`first rule`.swift"
+                file: "Sources/X/Lint.Rule.first rule.swift"
             ).isEmpty
         )
         #expect(
             `Lint.Rule Tests`.`extension file naming Tests`.findings(
                 in: source,
-                file: "Sources/X/Lint.Rule.`second`.swift"
+                file: "Sources/X/Lint.Rule.second.swift"
             ).count == 1
         )
     }
@@ -585,7 +585,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
                 == .edits([
                     .move(
                         from: "Sources/X/Lint.Rule.Concurrency.First.swift",
-                        to: "Sources/X/Lint.Rule.`first rule`.swift"
+                        to: "Sources/X/Lint.Rule.first rule.swift"
                     )
                 ])
         )
@@ -606,16 +606,16 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.Unit {
             files: ["Sources/X/Lint.Rule.swift": "extension Lint {\n    struct Rule {}\n}\n"]
         )
         #expect(
-            first == .edits([.move(from: "Sources/X/Lint.Rule.Concurrency.Alpha.swift", to: "Sources/X/Lint.Rule.`alpha`.swift")])
+            first == .edits([.move(from: "Sources/X/Lint.Rule.Concurrency.Alpha.swift", to: "Sources/X/Lint.Rule.alpha.swift")])
         )
         #expect(
-            second == .edits([.move(from: "Sources/X/Lint.Rule.Concurrency.Beta.swift", to: "Sources/X/Lint.Rule.`beta`.swift")])
+            second == .edits([.move(from: "Sources/X/Lint.Rule.Concurrency.Beta.swift", to: "Sources/X/Lint.Rule.beta.swift")])
         )
         let taken = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
             .`extension file naming`,
             "extension Lint.Rule {\n    static let `alpha` = 1\n}\n",
             file: "Sources/X/Lint.Rule.Concurrency.Alpha.swift",
-            files: ["Sources/X/Lint.Rule.`alpha`.swift": "extension Lint.Rule {\n    static let `alpha` = 1\n}\n"]
+            files: ["Sources/X/Lint.Rule.alpha.swift": "extension Lint.Rule {\n    static let `alpha` = 1\n}\n"]
         )
         #expect(taken == .unchanged)
     }
@@ -643,7 +643,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
         #expect(
             `Lint.Rule Tests`.`extension file naming Tests`.findings(
                 in: source,
-                file: "Sources/X/Lint.Rule.`lock value escape`.swift"
+                file: "Sources/X/Lint.Rule.lock value escape.swift"
             ).isEmpty
         )
         let proposal = `Lint.Rule Tests`.`file shape fix Tests`.proposal(
@@ -656,7 +656,7 @@ extension `Lint.Rule Tests`.`extension file naming Tests`.`Edge Case` {
                 == .edits([
                     .move(
                         from: "Sources/X/Lint.Rule.Concurrency.LockValueEscape.swift",
-                        to: "Sources/X/Lint.Rule.`lock value escape`.swift"
+                        to: "Sources/X/Lint.Rule.lock value escape.swift"
                     )
                 ])
         )

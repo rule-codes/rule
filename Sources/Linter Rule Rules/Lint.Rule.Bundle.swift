@@ -154,6 +154,7 @@ extension Lint.Rule.Bundle {
             .enable(.`single type per file`),
             .enable(.`file name nested path`),
             .enable(.`windows path name`, severity: .error),
+            .enable(.`bare file name`, severity: .error),
             .enable(.`extension file naming`),
             .enable(.`throwing wrapper init`),
             .enable(.`type transform placement`),

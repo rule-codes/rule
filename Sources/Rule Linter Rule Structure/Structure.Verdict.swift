@@ -34,7 +34,7 @@ private func structureExtensionFileNamingSites(path: Swift::String, tree: Source
             path
         }
     guard filename.hasSuffix(".swift") else { return [] }
-    let basename = Swift::String(filename.dropLast(".swift".count))
+    let basename = structureBareName(Swift::String(filename.dropLast(".swift".count)))
     guard structureFileNameNestedPathMismatch(basename: filename, tree: tree) == nil else { return [] }
 
     let collector = StructureExtensionFileNamingCollector(tree)
@@ -53,7 +53,7 @@ extension Structure {
         case mixed(bases: Swift::Set<Swift::String>)
         case conformance(base: Swift::String, conformance: Swift::String?)
         case discriminator(base: Swift::String)
-        case member(base: Swift::String, member: Swift::String?)
+        case member(base: Swift::String, member: Swift::String)
         case ownFile(base: Swift::String)
     }
 }
@@ -102,14 +102,10 @@ internal func structureExtensionFileNamingVerdict(
         return .conformance(base: base, conformance: conformances.first)
     }
 
-    let firstStatic = collector.statics.first { $0.type == base }?.name
-    if basename.hasSuffix("`"), let tick = basename.range(of: ".`"), tick.lowerBound > basename.startIndex {
-        let owner = basename[..<tick.lowerBound]
-        let member = basename[tick.upperBound..<basename.index(before: basename.endIndex)]
-        let first = collector.statics.first { $0.type == owner }?.name
-        if names(owner), let first, first == member { return .lawful }
-        return .member(base: base, member: firstStatic)
+    let first = collector.statics.reduce(into: [Swift::String: Swift::String]()) { first, member in
+        if first[member.type] == nil { first[member.type] = member.name }
     }
+    if first.contains(where: { names($0.key[...]) && "\($0.key).\($0.value)" == basename }) { return .lawful }
 
     if names(basename[...]) { return .lawful }
     if collector.declared.contains(where: { basename.hasSuffix(".\($0)") }) { return .lawful }
@@ -119,7 +115,7 @@ internal func structureExtensionFileNamingVerdict(
         return .lawful
     }
     if !conformances.isEmpty { return .conformance(base: base, conformance: conformances.first) }
-    if let firstStatic { return .member(base: base, member: firstStatic) }
+    if let member = first[base] { return .member(base: base, member: member) }
     return .ownFile(base: base)
 }
 
@@ -144,11 +140,7 @@ private func structureExtensionFileNamingCase(
         }
 
     case .member(let base, let member):
-        if let member {
-            ("member", ["base": base, "member": member])
-        } else {
-            ("no member", ["base": base])
-        }
+        ("member", ["base": base, "member": member])
 
     case .ownFile(let base):
         ("own file", ["base": base])

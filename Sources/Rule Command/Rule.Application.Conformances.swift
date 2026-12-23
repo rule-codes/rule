@@ -108,7 +108,7 @@ extension Rule.Application.Conformances {
                 let relative = file.hasPrefix(prefix) ? Swift.String(file.dropFirst(prefix.count)) : file
                 files.append(relative)
                 let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
-                reading.merge(Rule::Rule.Conformance.reading(text, file: relative))
+                reading.merge(Rule::Rule.Conformance.Reading(text, file: relative))
             }
             targets.append(.init(library: library, reading: reading, files: files))
         }
