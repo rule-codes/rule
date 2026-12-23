@@ -77,6 +77,7 @@
             .enable(.`sql registry`(exceptions: .none)),
             .enable(.`sql fragment`),
             .enable(.`sql edge`),
+            .enable(.`store by hand`),
             .enable(.`grdb import`),
             .enable(.`fetch call`),
             .enable(.`unbounded fetch`),

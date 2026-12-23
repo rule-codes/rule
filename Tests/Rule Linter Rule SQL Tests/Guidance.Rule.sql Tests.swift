@@ -9,7 +9,8 @@
     @Suite
     struct `Guidance.Rule.sql Tests` {
         static let detectors: [Lint.Rule] = [
-            .`sql label`, .`sql string`, .`sql registry`(exceptions: .none), .`sql fragment`, .`sql edge`, .`grdb import`,
+            .`sql label`, .`sql string`, .`sql registry`(exceptions: .none), .`sql fragment`, .`sql edge`, .`store by hand`,
+            .`grdb import`,
             .`fetch call`, .`unbounded fetch`, .`reduced fetch`, .`shaped returning`, .`query in loop`, .`fetched keys`,
             .`static condition`, .`offset page`, .`database closure type`, .`schema migration`, .`statement import`,
             .`test support sql`, .`write result`,
