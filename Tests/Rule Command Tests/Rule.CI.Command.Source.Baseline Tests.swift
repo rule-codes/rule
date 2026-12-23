@@ -1,7 +1,9 @@
 import File_System
 import Process
 import Rule
+import Synchronization
 import Testing
+import Thread
 
 @testable import Rule_Command
 
@@ -23,6 +25,49 @@ extension Rule.CI.Command.Source.Baseline {
                 throw Rule.Error.filesystem(Swift.String(decoding: output.stderr ?? [], as: Swift.UTF8.self))
             }
             return Swift.String(decoding: output.stdout ?? [], as: Swift.UTF8.self).split(separator: "\n").first.map(Swift.String.init) ?? ""
+        }
+
+        final class Hold: Swift.Sendable {
+            let released = Atomic<Swift.Bool>(false)
+        }
+
+        @Test
+        func `the baseline is read while other work holds every thread of the shared pool`() async throws {
+            let directory = try Self.temporary()
+            defer { try? directory.delete.recursive() }
+            let remote = "\(directory.path)/remote"
+            _ = try Self.git(["init", "--quiet", remote])
+            _ = try Self.git(["-C", remote, "commit", "--quiet", "--allow-empty", "-m", "first"])
+            let first = try Self.git(["-C", remote, "rev-parse", "HEAD"])
+
+            let hold = Hold()
+            let end = Swift.ContinuousClock.now + .seconds(20)
+            let workers = Swift.Int(clamping: Thread::Thread.Executor.Sharded.Options().count.underlying)
+            let (started, start) = AsyncStream.makeStream(of: Swift.Void.self)
+            let holders = (0..<(workers * 4)).map { _ in
+                Task {
+                    try await Thread::Thread.Pool.shared.run { () throws(Rule.Error) in
+                        start.yield()
+                        while !hold.released.load(ordering: .acquiring), Swift.ContinuousClock.now < end {
+                            do throws(Process.Error) {
+                                _ = try Process.Spawn.run(.init(executable: "/usr/bin/env", arguments: ["sleep", "0.05"]))
+                            } catch {
+                                throw .process("cannot run sleep: \(error)")
+                            }
+                        }
+                    }
+                }
+            }
+            var occupied = started.makeAsyncIterator()
+            for _ in 0..<workers { await occupied.next() }
+
+            let baseline = try await Baseline.revision(for: first, of: .init(owner: "rule-codes", name: "example"), from: remote, pause: .zero)
+            let returned = Swift.ContinuousClock.now
+            hold.released.store(true, ordering: .releasing)
+            for holder in holders { try await holder.value }
+
+            #expect(baseline == nil)
+            #expect(returned < end, "the read waited for the shared pool")
         }
 
         @Test func `git names the parent of a commit, and none for the first commit`() throws {
