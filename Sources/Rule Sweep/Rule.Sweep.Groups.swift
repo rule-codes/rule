@@ -78,7 +78,9 @@
     }
 
     extension Rule.Sweep.Groups {
-        package var json: JSON {
+        package var json: JSON { json(parts: parts) }
+
+        package func json(parts: [Rule.Composition.Plan.Part]) -> JSON {
             .object([
                 ("parts", .array(parts.map(\.json))),
                 ("excepted", .array(excepted.map { .object([("name", .string($0.name)), ("detail", .string($0.detail))]) })),

@@ -21,6 +21,21 @@
             }
 
             @Test
+            func `a package that reaches a limit while it runs alone is red and named so`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-package-tests", key: "", suffix: "")
+                let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-package-limit-"))"
+                defer { Rule.Application.Sweep.remove(work) }
+                try Rule.Application.Compose.make(work)
+                try Rule.Application.Compose.write(#"[{"name": "slow", "sha": "0000000000000000000000000000000000000000"}]"#, at: "\(work)/heads.json")
+                try Rule.Application.Compose.write("[]\n", at: "\(work)/graph.json")
+                try Rule.Application.Compose.write(#"{"parts": [{"id": "windows-01", "tested": ["slow"], "members": ["slow"], "files": 1}]}"#, at: "\(work)/plan.json")
+                var run = try Run(.init(platform: "windows", part: "windows-01", work: work, deadline: 3600))
+                run.judge("slow", step: "build", run: (status: .signaled(signal: 9), text: "Compiling slow\n"), since: .now)
+                #expect(run.results.map(\.state) == [.red])
+                #expect(run.results.map(\.detail) == ["build reached its time limit while the package ran alone, after: Compiling slow"])
+            }
+
+            @Test
             func `only a manifest dump with no target is targetless`() {
                 #expect(Run.targetless("warning: x\n{\"targets\":[]}"))
                 #expect(!Run.targetless("{\"targets\":[{\"name\":\"A\"}]}"))
