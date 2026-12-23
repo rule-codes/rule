@@ -84,14 +84,17 @@ extension Rule.Application.Lint {
                 example of code that passes. Read it before you write. --kind keeps the rules that \
                 give findings in that kind of file: manifest, source or test. \
                 The rules follow the class of the repository that origin names, as its row in rule.codes' \
-                inventory states it; the inventory is fetched from rule.codes, or read from --inventory. When \
+                inventory states it (a library's atom or composition as census computed it); the inventory is fetched from rule.codes, or read from --inventory. When \
                 the inventory does not hold origin's owner/name, such as after a move to another organization, \
                 the repository of that name in the inventory is linted, and a line names it. A \
                 repository the inventory does not hold, such as a private product, is linted as not public, \
-                under the class --class gives; without --class, under the rule bundle. Its class comes from the \
-                signed-in tool census_placement. \
-                --class is needed for a private repository such as a product: the rule bundle has no SQL rules, \
-                so without --class product its SQL findings do not show. \
+                under the class --class gives; without --class, under the rule bundle, and a line says so. \
+                --class gives a class of a repository that is no library, from the signed-in tool census_placement: \
+                a library's class is atom or composition as census computed it, or the class census states, and \
+                is never taken from the caller. --class is needed for a private product: the rule bundle has no \
+                SQL rules, so without --class product its SQL findings do not show. A library census has computed \
+                no class for is linted under no class, and a line says so. Without network and without --inventory \
+                the lint is UNMEASURED. \
                 A file that a rule cannot read, such as a manifest of an unusual shape, is not a stop: it is an \
                 error finding of that rule at the file, and its message names the cause. \
                 In a fork, a line before the outcome measures the fork's own code: its declarations under \
@@ -170,7 +173,7 @@ extension Rule.Application.Lint {
                 \.class,
                 name: .long(.literal("class")),
                 placeholder: "class",
-                help: .init(abstract: "The class of a repository that rule.codes' inventory does not hold, from census_placement.")
+                help: .init(abstract: "The class of a repository that is no library and that rule.codes' inventory does not hold.")
             )
         }
     }
@@ -194,11 +197,26 @@ extension Rule.Application.Lint {
     ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
         let row = inventory[repository]
         let standing = Rule::Rule.Repository.Standing(row, stated: stated, roles: roles, in: inventory)
-        guard row == nil, stated.isEmpty else { return (standing, nil) }
+        if let row {
+            guard row.kind == nil else { return (standing, nil) }
+            return (
+                standing,
+                "rule codes lint: census has computed no class for \(repository), so the rules of a class did not run"
+            )
+        }
+        guard stated.isEmpty else { return (standing, nil) }
         return (
             standing,
-            "rule codes lint: \(repository) is not in rule.codes' public inventory, so it lints under the rule bundle; "
-                + "its class comes from the signed-in tool census_placement: pass it as --class <class>"
+            "rule codes lint: \(repository) is not in rule.codes' public inventory, so it lints under the rule bundle "
+                + "and no rule of a library's class runs; a repository that is no library takes --class <class>, "
+                + "from the signed-in tool census_placement"
+        )
+    }
+
+    static func refuse(library stated: Swift.String) throws(Rule::Rule.Error) {
+        guard Rule::Rule.Kind.library(stated) else { return }
+        throw .configuration(
+            "--class \(stated) is a library's class, which census computes or states: it is never taken from the caller"
         )
     }
 
@@ -207,6 +225,7 @@ extension Rule.Application.Lint {
             let executable = try Rule::Rule.Source.Application.Executable.path()
             if let line = Self.stale(built: Rule.Application.Version.built, executable: executable, git: Git.Client()) { print(line) }
         } catch {}
+        try Self.refuse(library: self.class)
         let selected = try Self.selection(rules: rules, kind: kind, fix: fix, report: report)
         let named = try Self.named(rule, fix: fix, rules: rules)
         let root: File.Path

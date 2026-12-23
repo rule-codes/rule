@@ -21,7 +21,9 @@ extension Lint.SQL.Edge {
 
     package static let connections: Swift::Set<Swift::String> = ["db", "database", "connection"]
 
-    package static let requests: [Swift::String: Swift::String] = ["FetchKeyRequest": "fetch", "Transaction": "run"]
+    package static let requests: [Swift::String: (function: Swift::String, parameters: Swift::Int)] = [
+        "FetchKeyRequest": ("fetch", 1), "Transaction": ("run", 1), "Reading": ("answer", 3), "Writing": ("answer", 3),
+    ]
 
     package static let builders: Swift::Set<Swift::String> = [
         "where", "select", "join", "leftJoin", "rightJoin", "fullJoin", "order", "group", "having", "limit", "distinct",
@@ -41,8 +43,8 @@ extension Lint.SQL.Edge {
                 call,
                 found: "`\(spelling(of: call))` runs inside `\(declaration)`, which does not open the connection.",
                 fix: "make `\(declaration)` return the statement, and run it where the connection is opened "
-                    + "(`database.read { db in try statement.fetch.all(db) }`), in a FetchKeyRequest's `fetch(_:)` "
-                    + "or in a Transaction's `run(_:)`."
+                    + "(`database.read { db in try statement.fetch.all(db) }`), in the `answer(_:_:in:)` of a SQL.Reading "
+                    + "or SQL.Writing, in a FetchKeyRequest's `fetch(_:)` or in a Transaction's `run(_:)`."
             )
         }
         guard !Lint.Scope.Target.named(source.path, suffix: " SQL") else { return calls }
@@ -152,11 +154,14 @@ extension Lint.SQL.Edge {
     }
 
     static func runsRequest(_ function: FunctionDeclSyntax) -> Swift::Bool {
-        guard function.signature.parameterClause.parameters.count == 1 else { return false }
+        let parameters = function.signature.parameterClause.parameters.count
         var current: Syntax? = function.parent
         while let ancestor = current {
             if Lint.Scope.Declaration.component(type: ancestor) != nil {
-                return inherited(ancestor).contains { requests[Lint.Scope.Declaration.leaf($0.type)] == function.name.text }
+                return inherited(ancestor).contains { type in
+                    guard let request = requests[Lint.Scope.Declaration.leaf(type.type)] else { return false }
+                    return request.function == function.name.text && request.parameters == parameters
+                }
             }
             current = ancestor.parent
         }
