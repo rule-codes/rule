@@ -21,6 +21,7 @@ extension Rule.Application.Sweep {
         package var deadline: Swift.Int
         package var container: Swift.String
         package var tests: Swift.String
+        package var seccomp: Swift.String
 
         package init(
             shard: Swift.Int = 1,
@@ -30,7 +31,8 @@ extension Rule.Application.Sweep {
             run: Swift.String = "",
             deadline: Swift.Int = 18000,
             container: Swift.String = "",
-            tests: Swift.String = ""
+            tests: Swift.String = "",
+            seccomp: Swift.String = ""
         ) {
             self.shard = shard
             self.work = work
@@ -40,6 +42,7 @@ extension Rule.Application.Sweep {
             self.deadline = deadline
             self.container = container
             self.tests = tests
+            self.seccomp = seccomp
         }
     }
 }
@@ -65,7 +68,9 @@ extension Rule.Application.Sweep.Reports {
                 no line and no exit status. A repository it reaches after --deadline seconds is notrun. With --container, the shard runs in that Docker \
                 image (with the libraries the checks build against) at the same paths, and what it writes belongs to the \
                 user that runs the command; when a POSTGRES_HOST, _PORT, _USER, _PASSWORD or _DB variable is set, the \
-                container gets it and the host's network, so the tests reach that server. The exit \
+                container gets it and the host's network, so the tests reach that server. With --seccomp, the container has that \
+                profile, as the parts of a sweep have it, so that the io_uring tests run and coverage counts what they \
+                run. The exit \
                 status is 0 when the lines are written, 2 when the work directory could not be read.
                 """
         )
@@ -90,6 +95,12 @@ extension Rule.Application.Sweep.Reports {
                 help: .init(abstract: "On Linux, run in this Docker image, with the working folder at its own path (default: here).")
             )
             Command::Command.Option(
+                \.seccomp,
+                name: .long(.literal("seccomp")),
+                placeholder: "file",
+                help: .init(abstract: "With --container, the seccomp profile of the container (default: Docker's).")
+            )
+            Command::Command.Option(
                 \.tests,
                 name: .long(.literal("tests")),
                 placeholder: "names",
@@ -99,15 +110,20 @@ extension Rule.Application.Sweep.Reports {
         }
     }
 
+    package func contained(environment: [Swift.String]) -> Rule.Application.Sweep.Container {
+        .init(
+            image: container,
+            seccomp: seccomp,
+            packages: Rule.Application.Sweep.Container.reports,
+            naming: false,
+            environment: environment
+        )
+    }
+
     package mutating func run() async throws(Rule::Rule.Error) {
         do throws(Rule::Rule.Error) {
             if !container.isEmpty {
-                let container = Rule.Application.Sweep.Container(
-                    image: container,
-                    packages: Rule.Application.Sweep.Container.reports,
-                    naming: false,
-                    environment: Rule.Application.Sweep.Container.passed { Environment.read($0) != nil }
-                )
+                let container = contained(environment: Rule.Application.Sweep.Container.passed { Environment.read($0) != nil })
                 Process.Exit.normal(try await container.run(CommandLine.arguments))
             }
             try await report()

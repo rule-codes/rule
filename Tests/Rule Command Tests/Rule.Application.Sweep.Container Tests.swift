@@ -35,6 +35,14 @@ extension Rule.Application.Sweep.Container {
         }
 
         @Test
+        func `the reports' container has the seccomp profile the command was given`() {
+            let reports = Rule.Application.Sweep.Reports(container: "swift:6.4", seccomp: "s.json")
+            let command = reports.contained(environment: []).docker(folder: "/w", program: "/w/rule", owner: "0:0", arguments: [])
+            #expect(command[3..<5] == ["--security-opt", "seccomp=s.json"])
+            #expect(Rule.Application.Sweep.Container.inside(["rule", "--seccomp", "s.json", "reports"], image: nil) == ["reports"])
+        }
+
+        @Test
         func `the container mounts the folder and the program at their own paths and gives the files back`() {
             let container = Rule.Application.Sweep.Container(image: "swift:6.4", seccomp: ".github/docker/seccomp.json")
             let command = container.docker(folder: "/w", program: "/t/rule", owner: "1001:118", arguments: ["codes", "sweep"])
