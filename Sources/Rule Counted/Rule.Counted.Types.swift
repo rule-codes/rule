@@ -79,7 +79,11 @@ extension Rule.Counted.Types {
 
     package static func known(in text: Swift.String, module: Swift.String, traits: Swift.Set<Swift.String> = []) -> Self {
         var types = Rule.Counted.types(in: text)
-        types.declarations = Rule.Counted.declarations(in: text, traits: traits)
+        types.declarations = Rule.Counted.declarations(in: text, traits: traits).map { declaration in
+            var declaration = declaration
+            declaration.module = module
+            return declaration
+        }
         for owner in Swift.Set(types.declarations.compactMap(\.owner)) { types.modules[Rule.Counted.plain(owner)] = module }
         return types
     }

@@ -756,6 +756,34 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a type named with its module is not a nested type that ends in the same name`() {
+        let source = """
+            public enum Git { public struct Path { public init() {} } }
+            extension Git { public static func paths(at directory: Path::Path) -> Int { 0 } }
+            """
+        var types = Rule.Counted.types(in: source)
+        types.merge(.known(in: "public struct Path { public init() {} }", module: "Path"))
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        let argument = plan.calls.first { $0.declaration == "Git.paths(at:)" }?.uses.first.flatMap { name in plan.values.first { $0.name == name } }
+        #expect(argument?.type == "Path::Path")
+        #expect(plan.imports == ["Path"])
+        #expect(!Rule.Counted.plan(Rule.Counted.declarations(in: source)).calls.contains { $0.declaration == "Git.paths(at:)" })
+    }
+
+    @Test
+    func `a value that another module's extension offers imports that module`() {
+        let source = """
+            public struct Color { public init(_ value: Int) {} }
+            extension Color { public var value: Int { 0 } }
+            """
+        var types = Rule.Counted.types(in: source)
+        types.merge(.known(in: "extension Color { public static let gray: Color = Color(1) }", module: "Theme"))
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        #expect(plan.values.contains { $0.expression == "Color.gray" } == plan.imports.contains("Theme"))
+        #expect(plan.calls.contains { $0.declaration == "Color.value" })
+    }
+
+    @Test
     func `a type of the package's Test Support target conforms, and its module is imported`() {
         let source = """
             public protocol Feed {}

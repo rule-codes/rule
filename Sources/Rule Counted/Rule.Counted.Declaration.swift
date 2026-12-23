@@ -18,6 +18,7 @@ extension Rule.Counted {
         package let isAsync: Swift.Bool
         package let unpacked: Swift.Bool
         package var condition: Swift.String?
+        package var module: Swift.String?
 
         package init(
             kind: Kind,
