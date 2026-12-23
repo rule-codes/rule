@@ -7,6 +7,26 @@ import Testing
 
 extension Rule.Application.Sweep.Lint {
     @Suite struct Test {
+        @Test
+        func `the lines the source check says for the job's log are those of rule codes lint`() {
+            let text = "target import edge: x\nrule codes lint: cannot read y\nrule codes ci source: clean (exit 0)\n"
+
+            #expect(Rule.Application.Sweep.Lint.said(text) == ["rule codes lint: cannot read y"])
+        }
+
+        @Test
+        func `a fork whose inventory row states no upstream says why no upstream traits are known`() throws {
+            let inventory = try Rule::Rule.Inventory(
+                Swift.Array(#"{"placement": [{"repository": "rule-forks/a-b", "class": "fork"}]}"#.utf8)
+            )
+            let row = inventory["rule-forks/a-b"]
+
+            let read = Rule.Application.Fork.standing(Rule::Rule.Repository.Standing(row, in: inventory), of: row)
+
+            #expect(read.standing.defaults == nil)
+            #expect(read.line?.hasSuffix("for rule-forks/a-b") == true)
+        }
+
         @Test(.timeLimit(.minutes(1)))
         func `a repository reached after the deadline has no line, as one the shard does not hold`() async throws {
             let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-lint-tests", key: "", suffix: "")

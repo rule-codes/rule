@@ -156,6 +156,7 @@ extension Rule.Application.Sweep.Lint {
             )
             try Rule.Application.Compose.write(source.out, at: "\(logs)/\(name).source.json")
             try Rule.Application.Compose.write(source.err, at: "\(logs)/\(name).source.txt")
+            for line in Self.said(source.err) { print("\(name): \(line)") }
             let package = try await Rule.Application.Sweep.step(
                 [rule, "codes", "ci", "--", "package", "validate", "--repository", repository, "--root", root, "--inventory", copy],
                 until: end
@@ -190,6 +191,10 @@ extension Rule.Application.Sweep.Lint {
     }
 
     static let cut = "the shard's time ran out while this repository was linted; it has no line"
+
+    static func said(_ text: Swift.String) -> [Swift.String] {
+        text.split(separator: "\n").filter { $0.hasPrefix("rule codes lint: ") }.map(Swift.String.init)
+    }
 
     static func first(_ text: Swift.String) -> Swift.String {
         text.split(separator: "\n").first { !$0.allSatisfy(\.isWhitespace) }.map(Swift.String.init) ?? ""
