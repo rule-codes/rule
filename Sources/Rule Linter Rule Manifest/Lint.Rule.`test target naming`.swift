@@ -31,8 +31,11 @@ extension Lint.Rule {
             var seen: Swift::Set<Swift::String> = []
             var findings: [Diagnostic.Record] = []
             for test in visitor.testTargets {
+                let isJourneys = test.name.hasSuffix(" Journeys") && subjects.contains(Swift::String(test.name.dropLast(" Journeys".count)))
                 let broken: Swift::String? =
-                    if !test.name.hasSuffix(" Tests") {
+                    if isJourneys {
+                        seen.insert(test.name).inserted ? nil : "declared twice"
+                    } else if !test.name.hasSuffix(" Tests") {
                         "suffix"
                     } else if !subjects.contains(Swift::String(test.name.dropLast(" Tests".count))),
                         !manifestTestTargetIsCrossTarget(test.name, subjects: subjects)
@@ -136,8 +139,8 @@ private func manifestTestTargetIsCrossTarget(
     _ name: Swift::String,
     subjects: Swift::Set<Swift::String>
 ) -> Swift::Bool {
-    for kind in ["Integration Tests", "Conformance Tests", "Performance Tests"] {
-        if name == kind { return true }
+    for kind in ["Integration Tests", "Conformance Tests", "Performance Tests", "Live Tests"] {
+        if name == kind { return kind != "Live Tests" }
         let suffix = " " + kind
         if name.hasSuffix(suffix), subjects.contains(Swift::String(name.dropLast(suffix.count))) {
             return true

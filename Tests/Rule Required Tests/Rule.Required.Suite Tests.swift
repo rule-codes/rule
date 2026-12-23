@@ -8,6 +8,8 @@ import Testing
         #expect(Rule.Required.Suite(demangled: hashing)?.constraints == ["Swift.Hashable"])
         let answers = "static (extension in Router):HTTP.Law.answers<A where A: Router.HTTP.Operation>(A.Type, (A) -> ()) async -> Swift.Bool"
         #expect(Rule.Required.Suite(demangled: answers)?.constraints == ["Router.HTTP.Operation"])
+        let breaking = "static Conformance.Comparison.violation<A where A: Swift.Comparable>(ascending: [A]) -> Conformance.Conformance.Violation?"
+        #expect(Rule.Required.Suite(demangled: breaking)?.constraints == ["Swift.Comparable"])
     }
 
     @Test func `equality beside another protocol only compares the answers`() {

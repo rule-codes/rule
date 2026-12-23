@@ -14,11 +14,14 @@ extension Rule.Required.Report {
     package init(_ input: Rule.Required.Input, laws: Rule.Required.Laws) {
         let tests = Rule.Required.tests(in: input, laws: laws)
         let library = Rule.Required.Package(input, laws: laws)
+        var meeting: Swift.Set<Rule.Required.Test> = []
         let obligations = library.owed().map { owed in
             let able = tests.filter { $0.expects && library.meets(owed.need, $0, laws: laws) }
             let homes = library.homes(of: owed)
+            let own = able.filter(homes)
+            meeting.formUnion(own)
             let state: Rule.Required.Obligation.State =
-                if let test = able.first(where: { homes($0) }) {
+                if let test = own.first {
                     .met(test)
                 } else if let test = able.first {
                     .elsewhere(test)
@@ -35,7 +38,7 @@ extension Rule.Required.Report {
                 state: state
             )
         }
-        self.init(obligations: obligations, strays: library.strays(tests), tests: tests)
+        self.init(obligations: obligations, strays: library.strays(tests, meeting: meeting), tests: tests)
     }
 
     package var declarations: (owed: Swift.Int, met: Swift.Int, elsewhere: Swift.Int, unmet: Swift.Int) {

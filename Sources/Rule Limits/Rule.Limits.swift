@@ -7,7 +7,7 @@ extension Rule {
 extension Rule.Limits {
     package static let package: Swift.Duration = .seconds(1)
 
-    package static let test: Swift.Duration = .milliseconds(100)
+    package static let test: Swift.Duration = .milliseconds(200)
 
     package static let runaway: Swift.Int = 60
 

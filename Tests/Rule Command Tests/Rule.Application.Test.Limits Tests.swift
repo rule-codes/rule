@@ -66,7 +66,7 @@
                 ]
             )
             #expect(findings.first { $0.subject == "waits()" }?.advice.contains("it waits") == true)
-            #expect(findings.first { $0.subject == "slow (a [b]*)" }?.advice.contains("over the limit of 100 ms") == true)
+            #expect(findings.first { $0.subject == "slow (a [b]*)" }?.advice.contains("over the limit of 200 ms") == true)
         }
     }
 #endif

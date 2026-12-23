@@ -650,6 +650,10 @@ let package = Package(
             dependencies: [
                 .target(name: "Rule Required"),
                 .target(name: "Rule"),
+                .target(name: "Rule Index"),
+                .product(name: "Compiler", package: "compiler"),
+                .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
+                .product(name: "Text", package: "text"),
             ]
         ),
         .target(

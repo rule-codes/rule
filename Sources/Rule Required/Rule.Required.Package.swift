@@ -21,6 +21,8 @@ extension Rule.Required {
         let repeated: Swift.Set<Swift.String>
         let sources: [Swift.String: Swift.String]
         let live: [Swift.String: Swift.String]
+        let constructible: Swift.Set<Swift.String>
+        let lawful: Swift.Set<Swift.String>
     }
 }
 
@@ -107,7 +109,9 @@ extension Rule.Required.Package {
             kinds: kinds,
             repeated: Swift.Set(Dictionary(grouping: declared, by: \.symbol.name).filter { $0.value.count > 1 }.keys),
             sources: sources,
-            live: live
+            live: live,
+            constructible: Self.suffixes(of: declared.filter { Self.types.contains($0.symbol.kind) }.map(\.symbol.components)),
+            lawful: laws.suites.values.reduce(into: []) { $0.formUnion($1) }
         )
     }
 }
@@ -122,6 +126,74 @@ extension Rule.Required.Package {
     func fact(_ entry: Declared) -> Rule.Required.Fact? {
         let name = Rule.Required.base(entry.symbol.components.last ?? "")
         return facts[entry.file]?[entry.line]?.first { $0.name == name }
+    }
+
+    func isThin(_ fact: Rule.Required.Fact) -> Swift.Bool {
+        guard let construction = fact.construction else { return false }
+        if construction.isOfDeclaredType { return true }
+        return construction.isOfOpaqueType && !constructible.contains(construction.built.joined(separator: "."))
+    }
+
+    static func suffixes(of paths: [[Swift.String]]) -> Swift.Set<Swift.String> {
+        var found: Swift.Set<Swift.String> = []
+        for path in paths {
+            let plain = path.map { $0.filter { $0 != "`" } }
+            for start in plain.indices { found.insert(plain[start...].joined(separator: ".")) }
+        }
+        return found
+    }
+
+    func isLawful(_ identifier: Swift.String) -> Swift.Bool {
+        ["s:S", "s:s"].contains(where: identifier.hasPrefix) || lawful.contains(identifier)
+    }
+
+    func requirement(_ entry: Declared) -> [Rule.Required.Owed] {
+        let symbol = entry.symbol
+        let met = Swift.Set(witnesses.filter { $0.value.contains(symbol.identifier) }.keys).union([symbol.identifier])
+        let isSuited = parents[symbol.identifier].map(isLawful) ?? false
+        if !isSuited, symbol.components.last == "body", Rule.Required.Conformance.isRendered(symbol.components.dropLast().joined(separator: ".")) {
+            return []
+        }
+        let owed = Rule.Required.Owed(
+            symbol.name,
+            isSuited ? .law : .example,
+            .use(met),
+            isSuited ? " of the protocol, which refers to every requirement" : ", on one value that conforms to the protocol",
+            file: entry.file,
+            line: entry.line
+        )
+        return [owed]
+    }
+
+    func throwing(_ error: Swift.String) -> Swift.Set<Swift.String> {
+        guard let name = declared.first(where: { $0.symbol.identifier == error })?.symbol.components.last else { return [] }
+        let found = declared.filter { entry in
+            guard requirements.contains(entry.symbol.identifier),
+                let thrown = entry.symbol.declaration.firstRange(of: "throws(")
+            else { return false }
+            let type = entry.symbol.declaration[thrown.upperBound...].prefix { $0 != ")" }
+            return type.split(separator: ".").last.map { $0 == name } ?? false
+        }
+        return Swift.Set(found.map(\.symbol.identifier))
+    }
+
+    func implementers(of need: Rule.Required.Need) -> Swift.Set<Swift.String> {
+        let wanted: Swift.Set<Swift.String> =
+            switch need {
+            case .use(let any): any.intersection(requirements)
+            case .refusal(_, let error): throwing(error)
+            default: []
+            }
+        guard !wanted.isEmpty else { return [] }
+        let protocols = Swift.Set(wanted.compactMap { parents[$0] })
+        let enclosing = Swift.Set(protocols.compactMap { parents[$0] })
+        let stores = declared.filter { entry in
+            let identifier = entry.symbol.identifier
+            if witnesses[identifier]?.isDisjoint(with: wanted) == false { return true }
+            if conformances[identifier]?.keys.contains(where: protocols.contains) == true { return true }
+            return entry.symbol.kind == "init" && parents[identifier].map(enclosing.contains) == true
+        }
+        return Swift.Set(stores.compactMap { places[$0.file] })
     }
 
     func conformance(of symbol: Compiler.Symbol) -> [(identifier: Swift.String, name: Swift.String)] {
@@ -178,8 +250,7 @@ extension Rule.Required.Package {
             switch symbol.kind {
             case "method", "type.method", "func", "func.op", "init", "property", "type.property", "var", "subscript", "type.subscript":
                 if requirements.contains(symbol.identifier) {
-                    let met = Swift.Set(witnesses.filter { $0.value.contains(symbol.identifier) }.keys).union([symbol.identifier])
-                    owed.append(.init(symbol.name, .law, .use(met), " of the protocol, which refers to every requirement", file: entry.file, line: entry.line))
+                    owed += requirement(entry)
                     continue
                 }
                 guard let fact = fact(entry), result(symbol) != "s:s5NeverO" else { continue }
@@ -192,13 +263,29 @@ extension Rule.Required.Package {
 
                 case .written, .constant:
                     let conformances = conformance(of: symbol)
-                    let shared = conformances.filter { Rule.Required.Conformance.kind(of: $0.name) != .example }
+                    let isThin = isThin(fact)
+                    let shared = conformances.filter { entry in
+                        switch Rule.Required.Conformance.kind(of: entry.name) {
+                        case .example: false
+                        case .law: isLawful(entry.identifier)
+                        case .snapshot: !isThin
+                        case .trip, .refusal: true
+                        }
+                    }
                     if let parent, !shared.isEmpty {
                         for conformance in shared {
                             let key = "\(parent)\n\(conformance.identifier)"
                             written.insert(key)
                             laws[key, default: (parent, conformance, [])].members.append(entry)
                         }
+                        continue
+                    }
+                    let isUnlawful = conformances.contains { entry in
+                        Rule.Required.Conformance.kind(of: entry.name) == .law && !isLawful(entry.identifier)
+                    }
+                    if isThin || isUnlawful && fact.delegation != nil || isProduct && fact.delegation == .forwarding { continue }
+                    if let parent, isUnlawful, fact.name == "body" {
+                        owed.append(.init(spelled(symbol), .example, .type(parent), ", through the type", file: entry.file, line: entry.line))
                         continue
                     }
                     if isRendered(symbol) {
@@ -367,18 +454,20 @@ extension Rule.Required.Package {
     }
 
     func homes(of owed: Rule.Required.Owed) -> (Rule.Required.Test) -> Swift.Bool {
+        let implementing = implementers(of: owed.need)
         let place = places[owed.file]
         let apart = live.filter { $0.value == owed.file }.map(\.key)
         return { test in
-            if test.file == place || apart.contains(test.file) { return true }
+            if test.file == place || apart.contains(test.file) || implementing.contains(test.file) { return true }
             guard case .refusal(_, let error) = owed.need else { return false }
             return failing(test, error: error).contains { places[$0] == test.file }
         }
     }
 
-    func strays(_ tests: [Rule.Required.Test]) -> [Rule.Required.Stray] {
+    func strays(_ tests: [Rule.Required.Test], meeting: Swift.Set<Rule.Required.Test>) -> [Rule.Required.Stray] {
         let byFile = Dictionary(grouping: declared, by: \.file).mapValues { Swift.Set($0.map(\.symbol.identifier)) }
         return tests.compactMap { test in
+            if meeting.contains(test) { return nil }
             if test.file.split(separator: "/").dropFirst().first?.hasSuffix(" Journeys") == true { return nil }
             guard let source = sources[test.file] ?? live[test.file] else { return .init(test: test, source: nil) }
             let own = byFile[source] ?? []
