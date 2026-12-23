@@ -1520,3 +1520,27 @@ extension `Rule.Counted Tests` {
         #expect(!plan.refusals.contains { $0.declaration.hasPrefix("Box.Shelf.take") }, "\(plan.refusals.map(\.reason))")
     }
 }
+
+extension `Rule.Counted Tests` {
+    @Test func `a typealias of a generic type that names its parameters takes the arguments the alias above it wrote`() {
+        let source = """
+            public enum Axis<Space> {
+                public struct Value<Scalar> {
+                    public init(_ scalar: Scalar) {}
+                }
+            }
+            public struct Geometry<Scalar, Space> {
+                public typealias X = Axis<Space>.Value<Scalar>
+            }
+            public enum Kit {
+                public enum Space {}
+                public typealias Plane = Geometry<Double, Kit.Space>
+                public static func move(_ x: Kit.Plane.X) -> Int { 0 }
+            }
+            """
+        let types = Rule.Counted.types(in: source)
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        #expect(!plan.refusals.contains { $0.declaration.hasPrefix("Kit.move") }, "\(plan.refusals.map(\.reason))")
+        #expect(plan.values.contains { $0.type == "Axis<Kit.Space>.Value<Double>" }, "\(plan.values.map(\.type))")
+    }
+}

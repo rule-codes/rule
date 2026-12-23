@@ -912,7 +912,7 @@ extension Planner {
     func enclosed(_ target: Swift.String, under enclosing: [Swift.String]) -> Swift.String? {
         let written = enclosing.joined(separator: ".")
         let first = target.prefix { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "`" }
-        guard written.contains("<"), declared.contains(Rule.Counted.plain("\(Planner.key(of: written)).\(first)")) else { return nil }
+        guard written.contains("<") else { return nil }
         var given: [Swift.String: Swift.String] = [:]
         var path = ""
         for component in enclosing {
@@ -921,7 +921,10 @@ extension Planner {
             let parameters = shapes[path]?.parameters ?? []
             if parameters.count == arguments.count { given.merge(zip(parameters, arguments)) { _, inner in inner } }
         }
-        return "\(written).\(Planner.substitute(Rule.Counted.normalized(target), bases: true) { given[$0] })"
+        let normalized = Rule.Counted.normalized(target)
+        let bound = Planner.substitute(normalized, bases: true) { given[$0] }
+        if declared.contains(Rule.Counted.plain("\(Planner.key(of: written)).\(first)")) { return "\(written).\(bound)" }
+        return bound == normalized ? nil : bound
     }
 
     func rewriting(_ declaration: Rule.Counted.Declaration, binding: Binding) -> (Swift.String) -> Swift.String {
