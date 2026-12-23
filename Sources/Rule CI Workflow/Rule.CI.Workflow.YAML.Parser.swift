@@ -115,7 +115,11 @@
                 .trailingContent(let mark),
                 .invalidIndentation(let mark),
                 .tabIndentation(let mark),
-                .unsupported(_, let mark):
+                .keyLimit(let mark),
+                .duplicateDirective(let mark),
+                .unsupportedVersion(_, let mark),
+                .undefinedHandle(_, let mark),
+                .invalidTag(let mark):
                 .unsupported(line: Int(mark.location.line.underlying), construct: "\(error)")
 
             case .inputLimit, .eventLimit, .depthLimit, .scalarLimit:
