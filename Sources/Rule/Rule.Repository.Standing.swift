@@ -7,6 +7,7 @@ extension Rule.Repository {
         public let layer: Rule.Repository.Layer?
         public let namespaces: Swift.Set<Swift.String>?
         public let neighbours: Swift.Set<Swift.String>
+        public let upstream: Upstream?
 
         public init(
             kind: Swift.String = "",
@@ -15,7 +16,8 @@ extension Rule.Repository {
             platform: Swift.Bool = false,
             layer: Rule.Repository.Layer? = nil,
             namespaces: Swift.Set<Swift.String>? = nil,
-            neighbours: Swift.Set<Swift.String> = []
+            neighbours: Swift.Set<Swift.String> = [],
+            upstream: Upstream? = nil
         ) {
             self.kind = kind
             self.published = published
@@ -24,6 +26,7 @@ extension Rule.Repository {
             self.layer = layer
             self.namespaces = namespaces
             self.neighbours = neighbours
+            self.upstream = upstream
         }
     }
 }
@@ -89,7 +92,21 @@ extension Rule.Repository.Standing {
             platform: platform,
             layer: layer,
             namespaces: namespaces,
-            neighbours: neighbours
+            neighbours: neighbours,
+            upstream: upstream
+        )
+    }
+
+    public func with(upstream: Upstream?) -> Self {
+        Self(
+            kind: kind,
+            published: published,
+            defaults: defaults,
+            platform: platform,
+            layer: layer,
+            namespaces: namespaces,
+            neighbours: neighbours,
+            upstream: upstream
         )
     }
 

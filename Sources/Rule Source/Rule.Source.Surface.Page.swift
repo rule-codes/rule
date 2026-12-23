@@ -1,0 +1,60 @@
+internal import File_System
+package import Rule
+internal import SwiftParser
+internal import SwiftSyntax
+
+extension Rule.Source.Surface {
+    package struct Page {
+        let target: Swift.String?
+        let walker: Walker
+        let converter: SourceLocationConverter
+
+        package init(path: Swift.String, text: Swift.String) {
+            let tree = Parser.parse(source: text)
+            var walker = Walker()
+            walker.walk(tree.statements, in: .file)
+            self.target = Rule.Source.Surface.target(of: path)
+            self.walker = walker
+            self.converter = SourceLocationConverter(fileName: path, tree: tree)
+        }
+    }
+}
+
+extension Rule.Source.Surface.Page {
+    static let importing: Swift.Set<Swift.String> = ["foundation import", "platform framework import"]
+
+    package func passes(
+        rule: Swift.String,
+        line: Swift.Int,
+        column: Swift.Int,
+        in upstream: Rule.Repository.Standing.Upstream
+    ) -> Swift.Bool {
+        guard line > 0, column > 0 else { return false }
+        if rule == "empty target" { return target.map(upstream.targets.contains) ?? false }
+        let position = converter.position(ofLine: line, column: column)
+        guard Self.importing.contains(rule) else {
+            return walker.declarations.contains { $0.passes(at: position, in: upstream) }
+        }
+        let imported = walker.imports.first { Rule.Source.Surface.Declaration.holds($0.node, position) }
+        guard let imported, imported.exposed, let target else { return false }
+        return upstream.imports[target]?.contains(imported.module) ?? false
+    }
+}
+
+extension Rule.Source.Surface.Page {
+    static func read(_ path: Swift.String, at root: Swift.String) -> Self? {
+        let parsed: File_System::File.Path
+        do { parsed = try File_System::File.Path(root + path) } catch { return nil }
+        do throws(Either<File_System::File.System.Read.Full.Error, Never>) {
+            let bytes: [Swift.UInt8] = try File_System::File.System.Read.Full.read(from: parsed) { span in
+                var result: [Swift.UInt8] = []
+                result.reserveCapacity(span.count)
+                for index in span.indices { result.append(Swift.UInt8(bitPattern: span[index])) }
+                return result
+            }
+            return .init(path: path, text: Swift.String(decoding: bytes, as: Swift.UTF8.self))
+        } catch {
+            return nil
+        }
+    }
+}
