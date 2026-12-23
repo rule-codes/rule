@@ -21,6 +21,16 @@
             #expect(Rule.Sweep.Proof(log: log) == .tests(ran: 1, passed: 1))
         }
 
+        @Test func `the runs of each test bundle add up, an empty last one and a run named in a test's title included`() {
+            let log = """
+                ✔ Test run with 89 tests in 16 suites passed after 2.334 seconds.
+                ◇ Test case passing 1 argument line → "✘ Test run with 3 tests in 1 suite failed after 0.1 seconds" started.
+                ━ Test run with 60 tests in 14 suites passed after 0.006 seconds with 1 known issue.
+                ✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.
+                """
+            #expect(Rule.Sweep.Proof(log: log) == .tests(ran: 149, passed: 149))
+        }
+
         @Test func `a Windows log counts XCTest and Swift Testing together`() {
             let log = """
                 Test Suite 'All tests' started at 2026-12-22 01:40:35.600\r

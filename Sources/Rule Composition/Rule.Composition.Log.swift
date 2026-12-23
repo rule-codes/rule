@@ -54,7 +54,9 @@
             var whole: Swift.Int?
             var ended = false
             for line in plain(text).split(separator: "\n") {
-                if let count = number(after: "Test run with ", in: line) { testing = count }
+                if let start = line.firstRange(of: "Test run with "), line[..<start.lowerBound].count <= 3, let count = number(after: "Test run with ", in: line) {
+                    testing = (testing ?? 0) + count
+                }
                 if let count = number(after: "Executed ", in: line) {
                     xctest = count
                     if ended { whole = (whole ?? 0) + count }
