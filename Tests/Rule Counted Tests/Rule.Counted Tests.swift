@@ -730,6 +730,22 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a call whose result a count cannot keep is listed, not written`() {
+        let source = """
+            public struct View: ~Copyable, ~Escapable {
+                public init() {}
+            }
+            public struct Box {
+                public init() {}
+                public var view: Int { mutating _read { yield 0 } }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        #expect(plan.calls.map(\.declaration) == ["Box.init()"])
+        #expect(Set(plan.refusals.map(\.declaration)) == ["View.init()", "Box.view"])
+    }
+
+    @Test
     func `subscripts and operators are counted, actor members listed, and macros left out`() {
         let source = """
             public struct Grid: Sendable {

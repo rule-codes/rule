@@ -802,6 +802,7 @@ let package = Package(
                 .product(name: "Package Manager", package: "package-manager"),
                 .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "Process", package: "process"),
+                .product(name: "Thread", package: "thread"),
                 .product(name: "Compiler", package: "compiler"),
                 .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
             ],
