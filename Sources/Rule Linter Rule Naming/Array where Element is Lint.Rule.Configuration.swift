@@ -1,4 +1,5 @@
 public import Lint
+public import Lint_Place
 
 extension Array where Element == Lint.Rule.Configuration {
     public var `skipping deprecated`: Self {

@@ -2,6 +2,7 @@ package import Command
 import Lint
 package import Rule
 import Rule_Linter_Rule_Naming
+package import Lint_Place
 
 extension Rule.Application {
     package struct Words: Sendable, Command::Command.`Protocol` {

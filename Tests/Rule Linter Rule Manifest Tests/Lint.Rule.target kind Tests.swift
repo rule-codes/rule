@@ -4,6 +4,7 @@ import Testing
 import Text
 
 @testable import Rule_Linter_Rule_Manifest
+import Lint_Place
 
 extension `Lint.Rule Tests` {
     @Suite

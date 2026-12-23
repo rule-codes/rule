@@ -1,6 +1,7 @@
 internal import Lint
 internal import Lint_Rule_Scope
 internal import SwiftSyntax
+import Lint_Place
 
 internal func throwsClosureCatchPropagates(_ body: some SyntaxProtocol) -> Swift::Bool {
     var found = false

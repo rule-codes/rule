@@ -6,6 +6,7 @@ import Rule_Source_Workspace
 import Testing
 
 import struct Swift.String
+import Lint_Place
 
 @Test(arguments: [
     ("https://github.com/rule-codes/geometry", "rule-codes/geometry"),

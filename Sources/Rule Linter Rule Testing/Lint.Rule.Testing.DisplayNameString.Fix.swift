@@ -1,5 +1,6 @@
 internal import Lint
 internal import SwiftSyntax
+import Lint_Place
 
 internal func testingDisplayNameStringFixed(
     _ source: borrowing Lint.Source.Parsed

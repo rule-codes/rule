@@ -8,6 +8,7 @@ import Process
 package import Rule
 import Rule_Composition
 import Rule_Sweep
+package import Lint_Place
 
 extension Rule.Application.Sweep {
     package struct Lint: Sendable, Command::Command.`Protocol` {

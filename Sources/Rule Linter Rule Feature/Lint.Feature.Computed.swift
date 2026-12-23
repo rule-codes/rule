@@ -4,6 +4,7 @@ internal import Lint_Rule_Scope
 internal import SwiftParser
 package import SwiftSyntax
 internal import Synchronization
+package import Lint_Place
 
 extension Lint.Feature {
     package enum Computed {}

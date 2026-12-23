@@ -2,6 +2,7 @@ internal import Lint
 internal import Lint_Rule_Scope
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
+import Lint_Place
 
 extension Lint.Seam.Manifest {
 

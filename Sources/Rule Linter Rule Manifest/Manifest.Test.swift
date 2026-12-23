@@ -1,5 +1,6 @@
 package import Lint
 internal import Lint_Rule_Scope
+package import Lint_Place
 
 extension Manifest {
     package struct Test: Sendable {

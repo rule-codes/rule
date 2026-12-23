@@ -4,6 +4,7 @@ internal import Lint_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
 internal import Synchronization
+import Lint_Place
 
 internal struct `Testing Helpers`: Sendable {
     private var checks: [Swift::String: [Checks]] = [:]

@@ -4,6 +4,7 @@ import Linter_Rule_Rules
 import Rule
 import Rule_Linter_Rule_Architecture
 import Testing
+import Lint_Place
 
 extension Lint.Rule.Bundle.Test {
     @Suite

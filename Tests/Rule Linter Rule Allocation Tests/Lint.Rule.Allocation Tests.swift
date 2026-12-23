@@ -5,6 +5,7 @@ import SwiftParser
 import Testing
 
 @testable import Rule_Linter_Rule_Allocation
+import Lint_Place
 
 enum `Lint.Rule Tests` {}
 

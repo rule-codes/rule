@@ -2,6 +2,7 @@ public import Lint
 internal import Lint_Rule_Scope
 internal import Rule_Definitions
 internal import SwiftSyntax
+public import Lint_Place
 
 extension Lint.Rule {
     public static let `phantom generic error in typed throws` = Lint.Rule(

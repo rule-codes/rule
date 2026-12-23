@@ -1,4 +1,5 @@
 internal import Lint
+package import Lint_Place
 
 extension Lint.Feature {
     package enum Kind: Sendable, Hashable {

@@ -1,5 +1,6 @@
 public import Lint
 public import SwiftSyntax
+public import Lint_Place
 
 extension Lint.SwiftUI {
 

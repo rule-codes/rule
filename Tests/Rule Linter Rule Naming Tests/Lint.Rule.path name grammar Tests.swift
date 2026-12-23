@@ -6,6 +6,7 @@ import SwiftSyntax
 import Testing
 
 @testable import Rule_Linter_Rule_Naming
+import Lint_Place
 
 extension `Lint.Rule Tests` {
     @Suite

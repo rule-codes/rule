@@ -4,6 +4,7 @@ import SwiftParser
 import Testing
 
 @testable import Rule_Linter_Rule_Concurrency
+import Lint_Place
 
 enum `Lint.Rule Tests` {}
 

@@ -3,6 +3,7 @@ package import Path
 package import Rule
 package import Source_Profile
 import Version
+import Lint_Place
 
 extension Rule.Source {
     package struct Policy: Sendable {

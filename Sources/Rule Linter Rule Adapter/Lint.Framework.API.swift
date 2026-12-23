@@ -1,4 +1,5 @@
 import Lint
+package import Lint_Place
 
 extension Lint.Framework {
 

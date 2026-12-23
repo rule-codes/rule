@@ -4,6 +4,7 @@ internal import Rule_Linter_Rule_Adapter
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftParser
 internal import SwiftSyntax
+import Lint_Place
 
 extension Product {
     internal struct Live {

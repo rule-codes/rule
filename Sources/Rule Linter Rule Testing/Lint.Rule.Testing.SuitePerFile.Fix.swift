@@ -4,6 +4,7 @@ internal import Lint_Rule_Scope
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftParser
 internal import SwiftSyntax
+import Lint_Place
 
 internal func testingSuitePerFileRepair(_ source: borrowing Lint.Source.Parsed) -> Lint.Rule.Repair.Proposal {
     guard let test = Manifest.Test(source) else { return .unchanged }

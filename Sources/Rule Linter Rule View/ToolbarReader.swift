@@ -1,6 +1,7 @@
 internal import Lint
 internal import Lint_Rule_Scope
 internal import SwiftSyntax
+import Lint_Place
 
 extension Lint.SwiftUI.Visitor {
     static let toolbarStyles: Swift::Set<Swift::String> = ["glassEffect", "background", "tint", "frame", "offset", "opacity"]

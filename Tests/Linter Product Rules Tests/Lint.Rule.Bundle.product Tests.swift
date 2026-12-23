@@ -6,6 +6,7 @@ import SwiftParser
 import Testing
 
 @testable import Linter_Product_Rules
+import Lint_Place
 
 private let productRuleIDs: Swift::Set<Swift::String> = [
     "heavy dependency",

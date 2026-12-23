@@ -5,6 +5,7 @@ import SwiftSyntax
 import Testing
 
 @testable import Rule_Linter_Rule_Platform
+import Lint_Place
 
 enum `Lint.Rule Tests` {}
 

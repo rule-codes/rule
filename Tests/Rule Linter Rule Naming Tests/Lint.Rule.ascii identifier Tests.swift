@@ -3,6 +3,7 @@ import Lint_Rule_Test_Support
 import Testing
 
 @testable import Rule_Linter_Rule_Naming
+import Lint_Place
 
 enum `Lint.Rule Tests` {}
 

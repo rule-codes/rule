@@ -1,6 +1,7 @@
 internal import Lint
 internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
+import Lint_Place
 
 internal func structureIsProtocolSentinelName(_ name: Swift::String) -> Swift::Bool {
     return name == "Protocol" || name == "`Protocol`"

@@ -9,6 +9,7 @@ import Testing
 import struct Swift.String
 
 @testable import Rule_Command
+import Lint_Place
 
 @Test
 func `CI source parses one exact package subject`() throws {

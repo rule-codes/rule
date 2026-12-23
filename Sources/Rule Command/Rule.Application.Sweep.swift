@@ -6,6 +6,7 @@ import JSON
 package import Rule
 import Rule_Composition
 import Rule_Sweep
+package import Lint_Place
 
 extension Rule.Application {
     package enum Sweep: Sendable, Command::Command.`Protocol` {

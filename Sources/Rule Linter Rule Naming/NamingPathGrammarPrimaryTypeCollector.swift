@@ -1,5 +1,6 @@
 import Lint
 internal import SwiftSyntax
+import Lint_Place
 
 internal struct NamingPathGrammarPrimaryTypeCollector {
     var declaresPrimaryType: Swift::Bool = false

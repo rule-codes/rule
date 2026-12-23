@@ -1,6 +1,7 @@
 internal import Lint
 internal import Rule_Linter_Rule_Manifest
 internal import Rule_Linter_Rule_Naming
+import Lint_Place
 
 extension Lint.Rule.Configuration {
     internal var ofStandard: Self {

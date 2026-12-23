@@ -1,5 +1,6 @@
 internal import JSON_Macros
 internal import Product_Macro
+package import Lint_Place
 
 extension Rule.Source.Repair {
     @Coded

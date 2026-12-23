@@ -1,5 +1,6 @@
 internal import Lint
 internal import SwiftSyntax
+import Lint_Place
 
 internal func namingCompoundSuiteRepair(_ source: borrowing Lint.Source.Parsed) -> Lint.Rule.Repair.Proposal {
     var renames: [Swift::String: Swift::String] = [:]

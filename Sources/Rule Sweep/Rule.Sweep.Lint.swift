@@ -1,5 +1,6 @@
 package import JSON
 package import Rule
+import Lint_Place
 
 extension Rule.Sweep {
     package struct Lint: Swift.Sendable, Swift.Equatable {

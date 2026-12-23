@@ -2,6 +2,7 @@ import Lint
 import Lint_Rule_Test_Support
 import Rule_Linter_Rule_Product
 import Testing
+import Lint_Place
 
 @Suite
 struct `Lint.Rule.Product.Root.Type Tests` {

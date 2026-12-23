@@ -2,6 +2,7 @@ import Lint
 import Lint_Rule_Test_Support
 import Rule_Linter_Rule_Testing
 import Testing
+import Lint_Place
 
 @Suite struct `Lint.Rule.unfailing test Tests` {
     static func count(_ body: Swift::String) -> Swift::Int {

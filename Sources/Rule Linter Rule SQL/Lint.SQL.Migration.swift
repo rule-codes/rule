@@ -1,5 +1,6 @@
 public import Lint
 internal import Lint_Rule_Scope
+public import Lint_Place
 
 extension Lint.SQL {
     public enum Migration {}

@@ -1,5 +1,6 @@
 internal import Lint
 internal import SwiftSyntax
+import Lint_Place
 
 internal struct Collector {
     var primaryTypes: [Primary] = []

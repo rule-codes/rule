@@ -2,6 +2,7 @@ public import Lint
 internal import Lint_Rule_Scope
 internal import Rule_Definitions
 internal import SwiftSyntax
+public import Lint_Place
 
 extension Lint.Rule {
     public static let `callback result over throws thunk` = Lint.Rule(.`callback result over throws thunk`) { source in

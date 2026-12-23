@@ -1,5 +1,6 @@
 package import Lint
 package import Rule
+package import Lint_Place
 
 extension Rule {
     package struct Catalog: Sendable, Equatable {

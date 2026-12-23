@@ -1,5 +1,6 @@
 internal import Lint
 internal import SwiftSyntax
+import Lint_Place
 
 internal func manifestAccessorBodies(
     in file: SourceFileSyntax,

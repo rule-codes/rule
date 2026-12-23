@@ -1,6 +1,7 @@
 import Lint
 internal import Lint_Rule_Scope
 internal import SwiftSyntax
+import Lint_Place
 
 internal func concurrencyExistentialProtocols(in root: some SyntaxProtocol) -> [Swift::String] {
     Lint.Syntax.collect(

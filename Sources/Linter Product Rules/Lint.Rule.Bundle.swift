@@ -9,6 +9,7 @@ internal import Rule_Linter_Rule_Product
 internal import Rule_Linter_Rule_SQL
 internal import Rule_Linter_Rule_Seam
 internal import Rule_Linter_Rule_View
+public import Lint_Place
 
 extension Lint.Rule.Bundle {
     public static let product: [Lint.Rule.Configuration] =

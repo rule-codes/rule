@@ -1,5 +1,6 @@
 internal import Lint
 internal import SwiftSyntax
+public import Lint_Place
 
 extension Manifest.Facts {
     internal struct Walker {

@@ -1,6 +1,7 @@
 package import Lint
 internal import Lint_Rule_Scope
 internal import Rule_Linter_Rule_Manifest
+package import Lint_Place
 
 package struct ProductPlace: Sendable {
     package let target: Swift::String

@@ -2,6 +2,7 @@ import Lint
 import Lint_Rule_Test_Support
 import Rule_Linter_Rule_Structure
 import Testing
+import Lint_Place
 
 extension `Lint.Rule Tests` {
     @Suite

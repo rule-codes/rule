@@ -21,6 +21,7 @@ internal import Rule_Linter_Rule_Testing
 internal import Rule_Linter_Rule_Throws
 internal import Rule_Linter_Rule_Try
 internal import Rule_Linter_Rule_Unchecked
+public import Lint_Place
 
 extension Lint.Rule.Bundle {
     public static let rule: [Lint.Rule.Configuration] =

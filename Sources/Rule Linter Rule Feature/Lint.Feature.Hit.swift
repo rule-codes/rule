@@ -2,6 +2,7 @@ package import Lint
 internal import Lint_Rule_Scope
 internal import Rule_Linter_Rule_View
 package import SwiftSyntax
+package import Lint_Place
 
 extension Lint.Feature {
     package struct Hit {

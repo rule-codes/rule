@@ -1,5 +1,6 @@
 internal import Lint
 internal import SwiftSyntax
+import Lint_Place
 
 internal func concurrencyIsSourceFile(_ path: Swift::String) -> Swift::Bool {
     guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return false }

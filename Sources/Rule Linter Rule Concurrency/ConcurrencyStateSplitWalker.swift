@@ -1,6 +1,7 @@
 import Lint
 internal import Lint_Rule_Scope
 internal import SwiftSyntax
+import Lint_Place
 
 internal final class ConcurrencyStateSplitWalker {
     enum Access { case read, write }

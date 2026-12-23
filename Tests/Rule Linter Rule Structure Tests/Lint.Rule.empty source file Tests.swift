@@ -5,6 +5,7 @@ import SwiftParser
 import Testing
 
 @testable import Rule_Linter_Rule_Structure
+import Lint_Place
 
 extension `Lint.Rule Tests` {
     @Suite

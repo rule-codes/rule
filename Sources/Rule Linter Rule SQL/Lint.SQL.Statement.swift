@@ -1,5 +1,6 @@
 internal import Lint
 package import SwiftSyntax
+package import Lint_Place
 
 extension Lint.SQL {
 

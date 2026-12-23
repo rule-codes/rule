@@ -1,6 +1,7 @@
 internal import Lint
 internal import Lint_Rule_Scope
 package import SwiftSyntax
+package import Lint_Place
 
 package struct PackageTargetImportEdgeManifestVisitor {
     package private(set) var manifest = PackageTargetImportEdgeManifest()

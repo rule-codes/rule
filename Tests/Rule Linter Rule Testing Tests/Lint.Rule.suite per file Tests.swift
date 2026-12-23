@@ -2,6 +2,7 @@ import Lint
 import Lint_Rule_Test_Support
 import Rule_Linter_Rule_Testing
 import Testing
+import Lint_Place
 
 @Suite struct `Lint.Rule.suite per file Tests` {
     static let source = "public struct Stack {}"

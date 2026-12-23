@@ -2,6 +2,7 @@ internal import Lint
 internal import Lint_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
+import Lint_Place
 
 internal func manifestParentPackageName(_ filePath: Swift::String) -> Swift::String? {
     guard let parent = manifestParentManifestPath(filePath),

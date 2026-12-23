@@ -3,6 +3,7 @@ import Lint_Rule_Test_Support
 import Testing
 
 @testable import Linter_Rule_Rules
+import Lint_Place
 
 extension Lint.Rule.Bundle.Test.Unit {
     static func findings(

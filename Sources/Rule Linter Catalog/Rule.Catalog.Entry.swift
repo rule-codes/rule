@@ -5,6 +5,7 @@ package import Rule
 internal import Rule_Definitions
 internal import SwiftParser
 internal import SwiftSyntax
+package import Lint_Place
 
 extension Rule.Catalog {
     package struct Entry: Sendable, Equatable {

@@ -1,5 +1,6 @@
 package import Lint
 internal import Path
+package import Lint_Place
 
 extension Lint.Seam {
 

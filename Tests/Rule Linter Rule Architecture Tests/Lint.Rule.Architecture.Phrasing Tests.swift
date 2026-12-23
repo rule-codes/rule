@@ -5,6 +5,7 @@ import Rule
 import Testing
 
 @testable import Rule_Linter_Rule_Architecture
+import Lint_Place
 
 extension Lint.Rule {
     @Suite struct Phrasing {

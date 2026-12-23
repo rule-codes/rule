@@ -1,6 +1,7 @@
 public import Lint
 internal import Lint_Rule_Scope
 internal import SwiftSyntax
+public import Lint_Place
 
 extension Lint {
 

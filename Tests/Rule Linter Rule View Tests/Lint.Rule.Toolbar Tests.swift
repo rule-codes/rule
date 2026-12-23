@@ -5,6 +5,7 @@ import SwiftSyntax
 import Testing
 
 @testable import Rule_Linter_Rule_View
+import Lint_Place
 
 @Suite
 struct `Toolbar Tests` {

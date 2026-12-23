@@ -1,5 +1,6 @@
 import Lint
 import Lint_Rule_Test_Support
+import Lint_Place
 
 extension Lint.Rule {
     func findings(_ source: Swift::String, at path: Swift::String) -> [Diagnostic.Record] {

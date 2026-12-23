@@ -8,6 +8,7 @@ import Rule
 import Testing
 
 @testable import Rule_Command
+import Lint_Place
 
 extension Rule.Repository {
     @Suite struct Test {

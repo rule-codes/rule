@@ -4,6 +4,7 @@ import SwiftParser
 import Testing
 
 @testable import Rule_Linter_Rule_Seam
+import Lint_Place
 
 @Suite
 struct `Lint.Rule.Seam Tests` {

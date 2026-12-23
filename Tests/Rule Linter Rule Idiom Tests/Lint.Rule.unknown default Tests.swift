@@ -6,6 +6,7 @@ import Testing
 import Text
 
 @testable import Rule_Linter_Rule_Idiom
+import Lint_Place
 
 extension `Lint.Rule Tests` {
     @Suite

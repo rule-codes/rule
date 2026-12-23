@@ -2,6 +2,7 @@ package import Lint
 package import Package
 internal import SwiftParser
 internal import SwiftSyntax
+package import Lint_Place
 
 package enum Manifest {}
 

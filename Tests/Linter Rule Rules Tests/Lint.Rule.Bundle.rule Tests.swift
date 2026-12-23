@@ -7,6 +7,7 @@ import Testing
 
 @testable import Linter_Rule_Rules
 @testable import Rule_Linter_Rule_Manifest
+import Lint_Place
 
 private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "append loop without reserve",

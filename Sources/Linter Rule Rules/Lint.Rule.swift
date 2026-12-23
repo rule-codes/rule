@@ -1,4 +1,5 @@
 internal import Lint
+import Lint_Place
 
 extension Lint.Rule {
     internal func inapplicable(where place: Swift.String) -> Lint.Rule {

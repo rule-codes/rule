@@ -8,6 +8,7 @@ import Rule_Linter_Rule_SQL
 import Testing
 
 @testable import Rule_Linter_Catalog
+import Lint_Place
 
 extension Rule.Catalog {
     @Suite struct Test {

@@ -6,6 +6,7 @@ import SwiftSyntax
 import Testing
 
 @testable import Rule_Linter_Rule_Testing
+import Lint_Place
 
 extension `Lint.Rule Tests`.`test display name string Tests` {
     static func fixed(_ source: Swift::String) -> Swift::String? {

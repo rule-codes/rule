@@ -3,6 +3,7 @@ internal import Lint
 internal import Lint_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
+import Lint_Place
 
 internal func namingUnificationTypealiasRepair(_ source: borrowing Lint.Source.Parsed) -> Lint.Rule.Repair.Proposal {
     let visitor = NamingUnificationTypealiasVisitor(index: source.index)

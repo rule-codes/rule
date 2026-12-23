@@ -7,6 +7,7 @@ internal import Rule_Linter_Rule_Manifest
 internal import Rule_Linter_Rule_Naming
 internal import Rule_Linter_Rule_Platform
 internal import Rule_Linter_Rule_Structure
+public import Lint_Place
 
 extension Array where Element == Lint.Rule.Configuration {
     public func located(

@@ -8,6 +8,7 @@ import Rule_Linter_Rule_Raw_Value
 import Rule_Linter_Rule_Structure
 import Rule_Linter_Rule_Testing
 import Testing
+import Lint_Place
 
 extension Lint.Rule.Bundle.Test {
     @Suite

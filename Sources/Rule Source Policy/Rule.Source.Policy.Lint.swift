@@ -1,6 +1,7 @@
 import Product_Macro
 package import Rule
 package import Source_Profile
+import Lint_Place
 
 extension Rule.Source.Policy {
     @Memberwise

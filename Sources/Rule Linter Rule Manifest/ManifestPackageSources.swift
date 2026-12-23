@@ -3,6 +3,7 @@ package import Lint
 internal import Lint_Rule_Scope
 internal import SwiftParser
 internal import Synchronization
+package import Lint_Place
 
 package struct ManifestPackageSources: Sendable {
     package let graph: Manifest.Graph

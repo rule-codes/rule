@@ -1,6 +1,7 @@
 public import Cardinal
 internal import Lint
 public import Rule
+public import Lint_Place
 
 extension Rule {
     public enum Concept {}

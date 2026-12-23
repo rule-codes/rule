@@ -4,6 +4,7 @@ internal import Lint
 internal import Lint_Rule_Scope
 internal import SwiftParser
 internal import SwiftSyntax
+import Lint_Place
 
 internal func structureExtensionFileNamingRepair(
     _ source: borrowing Lint.Source.Parsed

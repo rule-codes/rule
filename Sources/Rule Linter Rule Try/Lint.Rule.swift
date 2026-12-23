@@ -2,6 +2,7 @@ public import Lint
 internal import Lint_Rule_Scope
 internal import Rule_Definitions
 internal import SwiftSyntax
+public import Lint_Place
 
 extension Lint.Rule {
     public static let `unchecked try outside tests` = Lint.Rule(.`unchecked try outside tests`) { source in

@@ -1,6 +1,7 @@
 internal import Lint
 internal import Lint_Rule_Scope
 package import SwiftSyntax
+package import Lint_Place
 
 extension Lint.SQL.Edge {
     package struct Visitor {

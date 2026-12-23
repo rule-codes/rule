@@ -1,5 +1,6 @@
 public import Lint
 internal import SwiftSyntax
+public import Lint_Place
 
 extension Lint {
     public struct Word: Sendable, Equatable {

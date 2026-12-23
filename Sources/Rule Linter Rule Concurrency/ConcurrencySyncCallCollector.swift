@@ -1,6 +1,7 @@
 import Lint
 internal import Lint_Rule_Scope
 internal import SwiftSyntax
+import Lint_Place
 
 internal func concurrencySyncBases(in root: some SyntaxProtocol) -> Swift::Set<Swift::String> {
     var bases: Swift::Set<Swift::String> = []

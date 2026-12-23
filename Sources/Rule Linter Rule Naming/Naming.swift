@@ -1,5 +1,6 @@
 internal import Lint
 internal import SwiftSyntax
+package import Lint_Place
 
 internal enum Naming {}
 

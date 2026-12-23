@@ -1,6 +1,7 @@
 import Lint
 internal import Lint_Rule_Scope
 internal import SwiftSyntax
+import Lint_Place
 
 internal func manifestTraitConsistencyDefines(in node: some SyntaxProtocol) -> [Swift::String: Swift::Set<Swift::String>] {
     var defines: [Swift::String: Swift::Set<Swift::String>] = [:]

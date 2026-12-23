@@ -1,6 +1,7 @@
 internal import Lint
 internal import Lint_Rule_Scope
 internal import SwiftSyntax
+import Lint_Place
 
 internal func throwsDoCatchTypedFixed(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
     guard !source.tree.hasError else { return nil }
