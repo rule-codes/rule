@@ -11,6 +11,9 @@
             package var sha: Swift.String
             package var platforms: [Swift.String]
             package var target: Swift.String
+            package var content: Swift.String
+            package var nested: [Swift.String]
+            package var outside: [Swift.String]
 
             package init(
                 name: Swift.String,
@@ -19,7 +22,10 @@
                 dependencies: [Swift.String],
                 sha: Swift.String = "",
                 platforms: [Swift.String] = [],
-                target: Swift.String = ""
+                target: Swift.String = "",
+                content: Swift.String = "",
+                nested: [Swift.String] = [],
+                outside: [Swift.String] = []
             ) {
                 self.name = name
                 self.kind = kind
@@ -28,6 +34,9 @@
                 self.sha = sha
                 self.platforms = platforms
                 self.target = target
+                self.content = content
+                self.nested = nested
+                self.outside = outside
             }
         }
     }

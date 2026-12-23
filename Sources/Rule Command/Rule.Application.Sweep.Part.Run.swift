@@ -25,6 +25,7 @@
             var done: Swift.Set<Swift.String> = []
             var removed: Swift.Set<Swift.String> = []
             var untested: Swift.Set<Swift.String> = []
+            var measuring: Rule.Application.Sweep.Measuring? = nil
 
             init(_ command: Rule.Application.Sweep.Part) throws(Rule::Rule.Error) {
                 self.command = command
@@ -384,8 +385,9 @@
             let logs = "\(work)/logs"
             try Rule.Application.Compose.make(logs)
             let version = try await tool.swift(["--version"], in: File.Directory(try Rule.Application.Compose.path(work)), log: "\(logs)/swift.txt")
-            let swift = version.text.split(separator: "\n").first { $0.lowercased().contains("swift version") }.map(Swift.String.init) ?? ""
-            let toolchain = Sweep::Sweep.Toolchain(part: plan.id, swift: swift, image: command.image)
+            let measuring = Rule.Application.Sweep.Measuring(graph: graph, version: version.text, machine: command.image)
+            self.measuring = measuring
+            let toolchain = Sweep::Sweep.Toolchain(part: plan.id, swift: measuring.compiler, image: command.image)
             try Rule.Application.Compose.write(toolchain.json.serialize() + "\n", at: "\(work)/toolchain-\(plan.id).json")
             let fleet = "\(work)/fleet"
             try Rule.Application.Compose.make(fleet)
@@ -422,7 +424,18 @@
         }
 
         func record() throws(Rule::Rule.Error) {
-            let lines = results.map { $0.json.serialize() + "\n" }.joined()
+            let settings = [platform, command.configuration] + (command.defaults ? ["default-traits"] : [])
+            let check = Rule.Application.Sweep.Measuring.check(.tests, settings)
+            let lines = results.map { result in
+                var result = result
+                result.measurement = measuring?.measurement(
+                    of: result.name,
+                    check: check,
+                    roots: ["\(work)/composed"],
+                    checkouts: "\(work)/composed/.build/checkouts"
+                )
+                return result.json.serialize() + "\n"
+            }.joined()
             try Rule.Application.Compose.write(lines, at: "\(work)/results.jsonl")
             try Rule.Application.Compose.write(lines, at: "\(work)/results-\(plan.id).jsonl")
         }

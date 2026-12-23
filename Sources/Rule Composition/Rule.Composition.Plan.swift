@@ -89,6 +89,9 @@
                 ("target", .string(target)),
                 ("files", .number(files)),
                 ("deps", .array(dependencies.map(JSON.string))),
+                ("content", .string(content)),
+                ("nested", .array(nested.map(JSON.string))),
+                ("outside", .array(outside.map(JSON.string))),
             ])
         }
 
@@ -100,7 +103,10 @@
                 dependencies: (json["deps"].array ?? []).map { Swift.String($0) },
                 sha: Swift.String(json["sha"]),
                 platforms: Self.platforms(Swift.String(json["platforms"])),
-                target: Swift.String(json["target"])
+                target: Swift.String(json["target"]),
+                content: Swift.String(json["content"]),
+                nested: (json["nested"].array ?? []).map { Swift.String($0) },
+                outside: (json["outside"].array ?? []).map { Swift.String($0) }
             )
         }
 

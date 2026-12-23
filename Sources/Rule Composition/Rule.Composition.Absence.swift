@@ -67,6 +67,18 @@
             }
         }
 
+        package static func repositories(namedIn text: Swift.String) -> Swift.Set<Swift.String> {
+            Swift.Set(
+                text.lowercased().split(separator: "\"").compactMap { address in
+                    guard let host = address.firstRange(of: "github.com/") ?? address.firstRange(of: "github.com:") else { return nil }
+                    let path = address[host.upperBound...]
+                    let parts = (path.hasSuffix(".git") ? path.dropLast(4) : path).split(separator: "/", omittingEmptySubsequences: false)
+                    guard parts.count == 2, parts.allSatisfy({ !$0.isEmpty && !$0.contains(where: \.isWhitespace) }) else { return nil }
+                    return parts.joined(separator: "/")
+                }
+            )
+        }
+
         package static func repositories(of organization: Swift.String, namedIn text: Swift.String) -> Swift.Set<Swift.String> {
             let marker = Swift.Array("/\(organization.lowercased())/".utf8)
             let bytes = Swift.Array(text.lowercased().utf8)
