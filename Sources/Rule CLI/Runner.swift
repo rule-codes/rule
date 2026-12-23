@@ -37,7 +37,7 @@ extension Runner {
             guard let bundle = bundles[.init(request.bundle)] else {
                 throw .configuration("this runner does not bake bundle '\(request.bundle)'")
             }
-            let catalog = Rule.Catalog(bundle)
+            let catalog = Rule.Catalog(bundle, in: repository.map { .init($0, standing: standing) })
             print(catalog.summary(of: request.bundle, for: request.kind))
             print("")
             for line in catalog.lines(for: request.kind) { print(line) }

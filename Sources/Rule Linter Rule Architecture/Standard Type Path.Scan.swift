@@ -1,6 +1,4 @@
 internal import Lint
-internal import Rule
-internal import Rule_Linter_Rule_Manifest
 internal import SwiftSyntax
 
 extension `Standard Type Path` {
@@ -16,7 +14,7 @@ extension `Standard Type Path` {
 
         init(expected: [Swift::String], neighbours: Swift::Set<Swift::String> = []) {
             self.expected = expected
-            self.neighbours = neighbours
+            self.neighbours = Swift::Set(neighbours.map { $0.lowercased().filter { $0 != "-" } })
         }
 
         mutating func scan(_ tree: SourceFileSyntax) {
@@ -35,13 +33,13 @@ extension `Standard Type Path` {
                     }
                     continue
                 }
-                if parent.isEmpty, let node = decl.as(ExtensionDeclSyntax.self), let path = standardTypePathOf(node.extendedType),
+                if parent.isEmpty, let node = decl.as(ExtensionDeclSyntax.self), let path = `Standard Type Path`.path(of: node.extendedType),
                     extendsNeighbour(path)
                 {
                     continue
                 }
                 let declared: (path: [Swift::String], anchor: Syntax, members: MemberBlockSyntax)? =
-                    if let node = decl.as(ExtensionDeclSyntax.self), let path = standardTypePathOf(node.extendedType) {
+                    if let node = decl.as(ExtensionDeclSyntax.self), let path = `Standard Type Path`.path(of: node.extendedType) {
                         (parent + path, Syntax(node.extendedType), node.memberBlock)
                     } else if let node = decl.as(StructDeclSyntax.self) {
                         (parent + [node.name.text], Syntax(node.name), node.memberBlock)

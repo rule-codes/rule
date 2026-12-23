@@ -2,6 +2,7 @@ internal import Byte
 package import Lint
 internal import Path
 package import Rule
+internal import Rule_Definitions
 internal import SwiftParser
 internal import SwiftSyntax
 
@@ -39,7 +40,7 @@ extension Rule.Catalog {
 }
 
 extension Rule.Catalog.Entry {
-    package init(_ configuration: Lint.Rule.Configuration) {
+    package init(_ configuration: Lint.Rule.Configuration, in repository: Lint.Place.Repository? = nil) {
         let rule = configuration.rule
         let severity = configuration.severity ?? rule.severity.default
         var message = rule.definition?.message()
@@ -87,16 +88,28 @@ extension Rule.Catalog.Entry {
             severity: severity,
             message: message,
             sees: rule.definition?.check.sees,
-            applies: rule.controls.contains { $0.applicability.isApplicable },
+            applies: Self.applies(rule, in: repository),
             written: written,
             kinds: kinds,
             examples: examples
         )
     }
 
+    private static func applies(_ rule: Lint.Rule, in repository: Lint.Place.Repository?) -> Swift::Bool {
+        let controls = rule.controls.filter { $0.applicability.isApplicable }
+        guard rule.definition != nil, let repository else { return !controls.isEmpty }
+        let title = Lint.Source.Path("Sources/\(repository.words.joined(separator: " "))/Title.swift")
+        return controls.contains { control in
+            [control.path, title].contains { path in
+                Self.observe(control, at: path, in: repository, with: rule, severity: rule.severity.default).applicability.isApplicable
+            }
+        }
+    }
+
     private static func observe(
         _ control: Lint.Rule.Control,
         at path: Lint.Source.Path,
+        in repository: Lint.Place.Repository? = nil,
         with rule: Lint.Rule,
         severity: Diagnostic.Severity
     ) -> Lint.Rule.Observation {
@@ -109,7 +122,8 @@ extension Rule.Catalog.Entry {
             license: control.license,
             files: control.files,
             documents: control.documents,
-            packages: control.packages
+            packages: control.packages,
+            repository: repository ?? control.repository
         )
         let file: Path::Path
         do throws(Path::Path.Error) {

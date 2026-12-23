@@ -1,6 +1,7 @@
 import Lint
 import Linter_Rule_Rules
 import Rule
+import Rule_Linter_Rule_Architecture
 import Rule_Linter_Rule_Naming
 import Rule_Linter_Rule_SQL
 import Testing
@@ -255,5 +256,13 @@ extension Rule.Catalog.Test.Integration {
         let catalog = Rule.Catalog([.enable(rule)].`skipping deprecated`)
         #expect(catalog.entries.map(\.statement) == [rule.definition?.statement])
         #expect(catalog.lines().contains("  seen: " + (rule.definition?.check.sees ?? "nothing")))
+    }
+
+    @Test(arguments: [("w3c-referrer-policy", "standard", true), ("byte", "atom", false)])
+    func `a rule on one kind of repository applies in the list of that kind only`(name: Swift::String, kind: Swift::String, applies: Swift::Bool) {
+        let repository = Lint.Place.Repository(name, kind: kind, namespaces: [])
+        let located = Rule.Catalog([.enable(.`standard type path`)].`skipping deprecated`, in: repository)
+        #expect(located.entries.map(\.applies) == [applies])
+        #expect(located.lines().contains { $0.contains("not in this repository") } == !applies)
     }
 }

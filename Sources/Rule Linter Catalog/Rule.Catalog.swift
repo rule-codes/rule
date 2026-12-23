@@ -5,11 +5,11 @@ extension Rule {
     package struct Catalog: Sendable, Equatable {
         package let entries: [Entry]
 
-        package init(_ bundle: [Lint.Rule.Configuration]) {
+        package init(_ bundle: [Lint.Rule.Configuration], in repository: Lint.Place.Repository? = nil) {
             self.entries =
                 bundle
                 .filter { $0.mode == .enabled }
-                .map(Entry.init(_:))
+                .map { Entry($0, in: repository) }
                 .sorted { $0.id.underlying < $1.id.underlying }
         }
     }

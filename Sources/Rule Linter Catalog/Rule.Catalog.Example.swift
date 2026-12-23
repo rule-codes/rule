@@ -33,6 +33,7 @@ extension Rule.Catalog.Example {
             let first = text.split(separator: "\n", omittingEmptySubsequences: true).first.map { Swift::String($0) }
             facts.append("a LICENSE file that begins: \(first?.trimmingPrefix(while: \.isWhitespace) ?? "")")
         }
+        if let repository = control.repository { facts.append("the repository \(repository.name), a \(repository.kind)") }
         facts += control.documents.sorted().map { "the document \($0)" }
         facts += control.packages.sorted().map { "the nested package \($0)" }
         self.init(path: control.path, source: control.source, files: Dictionary(uniqueKeysWithValues: control.files.map { ($0.key.underlying, $0.value) }), facts: facts)
