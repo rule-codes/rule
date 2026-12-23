@@ -13,6 +13,7 @@ private struct Planner {
     let sources: [Swift.String: [Rule.Counted.Declaration]]
     let declared: Swift.Set<Swift.String>
     var conforming: [Rule.Counted.Standard.Candidate]?
+    var boxing: Swift.Set<Swift.String> = []
     let given: [Swift.String: (type: Swift.String, expression: Swift.String)]
     let names: Rule.Counted.Names
     var size: Swift.Int?
@@ -309,15 +310,16 @@ extension Planner {
 
     mutating func call(for declaration: Rule.Counted.Declaration) -> Swift.Result<Written, Rule.Counted.Refusal> {
         let binding: Binding
-        switch bind(declaration) {
+        let opened = opened(declaration)
+        switch bind(opened) {
         case .success(let bound): binding = bound
         case .failure(let reason): return .failure(.init(declaration: entry(declaration), reason: reason.text))
         }
-        let rewrite = rewriting(declaration, binding: binding)
+        let rewrite = rewriting(opened, binding: binding)
         let isOperator = [.infixOperator, .prefixOperator, .postfixOperator].contains(declaration.kind)
-        guard let made = arguments(for: declaration.parameters, rewrite: rewrite, depth: 0, avoiding: nil, labeled: !isOperator, call: true)
+        guard let made = arguments(for: opened.parameters, rewrite: rewrite, depth: 0, avoiding: nil, labeled: !isOperator, call: true)
         else {
-            let missing = declaration.parameters.first { !$0.defaulted && $0.closure == nil && value(probing: rewrite($0.type)) == nil }
+            let missing = opened.parameters.first { !$0.defaulted && $0.closure == nil && value(probing: rewrite($0.type)) == nil }
             return .failure(.init(declaration: entry(declaration), reason: "no value for a parameter of type \(missing.map { rewrite($0.type) } ?? "a closure's result")"))
         }
         let arguments = made.arguments
@@ -377,7 +379,7 @@ extension Planner {
         case .enumCase:
             return .failure(.init(declaration: entry(declaration), reason: "a case"))
         }
-        if !declaration.generics.isEmpty, let written = declaration.result, let result, result != "Void", result != "()" {
+        if !declaration.generics.isEmpty, let written = declaration.result, let result, result != "Void", result != "()", !Planner.isOpaque(result) {
             let result = Rule.Counted.qualified(rewrite(reachable(written, declaration: declaration, binding: binding)))
             expression = declaration.throwing ? "((\(expression)) as \(result)?)" : "(\(expression) as \(result))"
         }
@@ -826,9 +828,14 @@ extension Planner {
             return made(normalized, type: stated.type, expression: stated.expression, uses: [])
         }
         guard depth < 8 else { return nil }
+        if normalized.hasPrefix("any "), !normalized.contains("->") {
+            return existential(written: written, depth: depth)
+        }
         if normalized.hasSuffix("?") {
             guard let wrapped = value(of: Swift.String(written.dropLast()), depth: depth) else { return nil }
-            return made(normalized, type: "\(typeOf(wrapped))?", expression: "Self.\(wrapped)", uses: [wrapped])
+            let type = typeOf(wrapped)
+            let optional = type.hasPrefix("any ") ? "(\(type))?" : "\(type)?"
+            return made(normalized, type: optional, expression: "Self.\(wrapped)", uses: [wrapped])
         }
         if normalized.hasSuffix(".Type") {
             return made(normalized, type: written, expression: "\(written.dropLast(5)).self", uses: [])
@@ -841,6 +848,7 @@ extension Planner {
         }
         if normalized.hasPrefix("("), normalized.hasSuffix(")"), !normalized.contains("->") {
             let parts = Planner.split(Swift.String(written.dropFirst().dropLast()), on: ",")
+            if parts.count == 1, parts[0].hasPrefix("any ") { return value(of: parts[0], depth: depth) }
             guard parts.count > 1 else { return nil }
             var names: [Swift.String] = []
             var elements: [Swift.String] = []
@@ -902,8 +910,76 @@ extension Planner {
     func rewriting(_ declaration: Rule.Counted.Declaration, binding: Binding) -> (Swift.String) -> Swift.String {
         let aliases = types.aliases
         return { type in
-            Planner.qualified(Planner.rewrite(type, declaration: declaration, binding: binding), from: declaration.owner, among: aliases)
+            let rewritten = Planner.rewrite(type, declaration: declaration, binding: binding)
+            return Planner.qualified(scoped(rewritten, from: declaration.owner), from: declaration.owner, among: aliases)
         }
+    }
+
+    func scoped(_ type: Swift.String, from scope: Swift.String?) -> Swift.String {
+        guard Planner.isExistential(type) else { return type }
+        return Planner.substitute(type, bases: true) { resolve(protocol: $0, from: scope) }
+    }
+
+    func opened(_ declaration: Rule.Counted.Declaration) -> Rule.Counted.Declaration {
+        var generics = declaration.generics
+        var requirements = declaration.requirements
+        let parameters = declaration.parameters.map { parameter in
+            let isOptional = parameter.type.hasPrefix("(some ") && parameter.type.hasSuffix(")?")
+            guard !parameter.defaulted, isOptional || parameter.type.hasPrefix("some ") else { return parameter }
+            let name = "Opaque\(generics.count + 1)"
+            generics.append(name)
+            let composition = isOptional ? parameter.type.dropFirst(6).dropLast(2) : parameter.type.dropFirst(5)
+            requirements.append(.init(subject: name, protocols: Planner.constraints(composition)))
+            return .init(label: parameter.label, type: isOptional ? "\(name)?" : name, defaulted: false, isInout: parameter.isInout)
+        }
+        guard generics.count > declaration.generics.count else { return declaration }
+        return .init(
+            kind: declaration.kind,
+            owner: declaration.owner,
+            name: declaration.name,
+            parameters: parameters,
+            result: declaration.result,
+            isOfClass: declaration.isOfClass,
+            stored: declaration.stored,
+            throwing: declaration.throwing,
+            failable: declaration.failable,
+            generics: generics,
+            requirements: requirements,
+            isMutating: declaration.isMutating,
+            isAsync: declaration.isAsync
+        )
+    }
+
+    static func constraints(_ composition: Swift.Substring) -> [Swift.String] {
+        split(Swift.String(composition), on: "&")
+            .map(Rule.Counted.normalized)
+            .filter { !$0.hasPrefix("~") }
+    }
+
+    static func isOpaque(_ type: Swift.String) -> Swift.Bool { uses("some", in: type) }
+
+    static func isExistential(_ type: Swift.String) -> Swift.Bool { uses("any", in: type) }
+
+    static func uses(_ keyword: Swift.String, in type: Swift.String) -> Swift.Bool {
+        type.split { !($0.isLetter || $0.isNumber || $0 == "_" || $0 == "`" || $0 == " ") }
+            .contains { $0.drop { $0 == " " }.hasPrefix("\(keyword) ") }
+    }
+
+    mutating func existential(written: Swift.String, depth: Swift.Int) -> Swift.String? {
+        let normalized = Rule.Counted.normalized(written)
+        guard !normalized.hasSuffix(".Type"), !boxing.contains(normalized) else { return nil }
+        boxing.insert(normalized)
+        defer { boxing.remove(normalized) }
+        let requirements = resolved(.init(subject: "Value", protocols: Planner.constraints(written.dropFirst(4))), from: nil)
+        var associated: [Swift.String: (protocols: Swift.Set<Swift.String>, same: Swift.String?)] = [:]
+        for requirement in requirements.dropFirst() {
+            associated[Swift.String(requirement.subject.dropFirst("Value.".count))] = ([], requirement.same)
+        }
+        let protocols = Swift.Set(requirements.first?.protocols ?? [])
+        guard let (concrete, _) = choose(protocols: protocols, associated: associated, depth: 0),
+            let name = value(of: concrete, depth: depth + 1)
+        else { return nil }
+        return made(normalized, type: written, expression: "Self.\(name)", uses: [name])
     }
 
     static func qualified(

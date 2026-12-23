@@ -355,7 +355,6 @@ private final class Reader: SyntaxVisitor {
         if refusal == nil, Self.has(node.modifiers, "consuming"), scopes.last?.isNoncopyable == true {
             refusal = "consumes a noncopyable value, which a count cannot call twice"
         }
-        if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
         let result = node.signature.returnClause.map { resolved(Self.cleaned($0.type).trimmedDescription) }
         let parameters = parameters(node.signature.parameterClause)
         guard !Self.never(result), !parameters.contains(where: { Self.never($0.type) }) else { return .skipChildren }
@@ -388,7 +387,6 @@ private final class Reader: SyntaxVisitor {
         guard functionDepth == 0, let owner, memberIsPublic(node.modifiers), !Self.hidden(node.attributes) else { return .skipChildren }
         let (generics, own) = Self.generics(node.genericParameterClause)
         var refusal = Self.genericRefusal(node.genericParameterClause)
-        if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
         if refusal == nil, scopes.last?.isNonescapable == true { refusal = "makes a nonescapable value, which a count cannot keep" }
         found.append(
             .init(
@@ -468,8 +466,7 @@ private final class Reader: SyntaxVisitor {
         let (generics, own) = Self.generics(node.genericParameterClause)
         let result = resolved(Self.cleaned(node.returnClause.type).trimmedDescription)
         guard !Self.never(result) else { return .skipChildren }
-        var refusal = Self.genericRefusal(node.genericParameterClause) ?? isolation(node.modifiers, isStatic: isStatic)
-        if refusal == nil { refusal = Self.parameterRefusal(node.parameterClause) }
+        let refusal = Self.genericRefusal(node.genericParameterClause) ?? isolation(node.modifiers, isStatic: isStatic)
         let effects = node.accessorBlock.map(Self.effects) ?? (throwing: false, async: false)
         let parameters = node.parameterClause.parameters.map { parameter in
             let label = parameter.secondName == nil || parameter.firstName.text == "_" ? nil : parameter.firstName.text
@@ -495,7 +492,6 @@ private final class Reader: SyntaxVisitor {
 
     static func resultRefusal(_ result: Swift.String?) -> Swift.String? {
         guard let result else { return nil }
-        if result.hasPrefix("some ") || result.hasPrefix("any ") { return "returns an opaque or existential type" }
         if result.contains("Unsafe") { return "returns an unsafe value" }
         if result.contains("~Copyable") || result.contains("~Escapable") { return "returns a noncopyable value" }
         return nil
@@ -601,14 +597,6 @@ private final class Reader: SyntaxVisitor {
         text.split(separator: "&")
             .map { Rule.Counted.normalized(Rule.Counted.trimmed(Swift.String($0))) }
             .filter { !$0.hasPrefix("~") && !$0.isEmpty }
-    }
-
-    static func parameterRefusal(_ clause: FunctionParameterClauseSyntax) -> Swift.String? {
-        for parameter in clause.parameters {
-            let type = cleaned(parameter.type).trimmedDescription
-            if type.hasPrefix("some ") || type.hasPrefix("any ") { return "takes an opaque or existential value" }
-        }
-        return nil
     }
 
     static func inferred(_ value: ExprSyntax, owner: Swift.String) -> Swift.String? {

@@ -1360,6 +1360,73 @@ struct `Rule.Counted Tests` {
         #expect(suite.text.contains("final class Driver: TaskExecutor {"))
         #expect(suite.text.contains("    import Synchronization\n"))
     }
+
+    static let boxed = """
+        public enum Kit {
+            public protocol Feed: Sendable {}
+            public struct Bytes: Feed { public init() {} }
+            public struct Wrapper: Feed { public init(_ feed: any Feed) {} }
+            public static func take(_ bytes: some Sequence<UInt8> & Sendable) -> Int { 0 }
+            public static func read(_ feed: some Feed) {}
+            public static func peek(_ feed: (some Feed)?) {}
+            public static func keep(_ feed: any Feed, or other: (any Error)?) {}
+            public static func made() -> some Sequence<UInt8> { [1] }
+            public static var feed: any Feed { Bytes() }
+        }
+        """
+
+    static var boxedPlan: Rule.Counted.Plan {
+        Rule.Counted.plan(Rule.Counted.declarations(in: boxed), types: Rule.Counted.types(in: boxed))
+    }
+
+    @Test
+    func `a some parameter is a generic parameter with its requirement`() {
+        let plan = Self.boxedPlan
+        let calls = Dictionary(uniqueKeysWithValues: plan.calls.map { ($0.declaration, $0) })
+        let values = Dictionary(uniqueKeysWithValues: plan.values.map { ($0.name, $0) })
+        #expect(calls["Kit.take(_:)"]?.uses.first.flatMap { values[$0]?.type } == "Array<UInt8>")
+        #expect(calls["Kit.read(_:)"]?.uses.first.flatMap { values[$0]?.type } == "Kit.Bytes")
+        #expect(calls["Kit.peek(_:)"]?.uses.first.flatMap { values[$0]?.type } == "Kit.Bytes?")
+        #expect(plan.growth.contains { $0.declaration == "Kit.take(_:)" })
+    }
+
+    @Test
+    func `an any parameter gets a conforming value, boxed outside the count`() {
+        let plan = Self.boxedPlan
+        let call = plan.calls.first { $0.declaration == "Kit.keep(_:or:)" }
+        let values = Dictionary(uniqueKeysWithValues: plan.values.map { ($0.name, $0) })
+        let used = call?.uses.compactMap { values[$0] } ?? []
+        #expect(used.map(\.type) == ["any Kit.Feed", "(any Error)?"])
+        #expect(used.first?.uses.first.flatMap { values[$0]?.type } == "Kit.Bytes")
+    }
+
+    @Test
+    func `an opaque result is consumed as it is, and expects no allocation`() {
+        let call = Self.boxedPlan.calls.first { $0.declaration == "Kit.made()" }
+        #expect(call?.expression == "Kit.made()")
+        #expect(call?.expected == 0)
+    }
+
+    @Test
+    func `an existential result is consumed as it is, and expects no allocation`() {
+        let call = Self.boxedPlan.calls.first { $0.declaration == "Kit.feed" }
+        #expect(call?.expression == "Kit.feed")
+        #expect(call?.expected == 0)
+    }
+
+    @Test
+    func `a value that takes its own existential is not built from itself`() {
+        let source = """
+            public protocol Feed: Sendable {}
+            public struct Loop: Feed {
+                public init(_ feed: any Feed) {}
+                public var count: Int { 0 }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        #expect(plan.calls.isEmpty)
+        #expect(plan.refusals.map(\.declaration).sorted() == ["Loop.count", "Loop.init(_:)"])
+    }
 }
 
 @Suite

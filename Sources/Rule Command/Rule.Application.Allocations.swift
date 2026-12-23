@@ -68,7 +68,9 @@ extension Rule.Application.Allocations {
                 the standard library's types (strings, numbers, Bool, Void, optionals, arrays, sets, \
                 dictionaries, ranges, Result), cases, static properties and package initializers; a generic \
                 parameter is given a standard type that meets its requirements, and a parameter that takes a \
-                function gets a closure that captures nothing. Hand-written counted calls under \
+                function gets a closure that captures nothing. A `some P` parameter is a generic parameter that requires P, an `any P` parameter gets \
+                a value of a conforming type, boxed before the count, and an opaque or existential result is \
+                consumed as it is. Hand-written counted calls under \
                 Tests/Allocations/<target>, which the package's manifest does not name, are compiled into that \
                 target's scratch test target, which also takes each Test Support product of the package: each is a file guarded by `#if (os(macOS) || os(Linux)) && !DEBUG` \
                 that extends `Allocations` with tests calling `Self.record("Owner.name(label:)", expected: 0) { \
