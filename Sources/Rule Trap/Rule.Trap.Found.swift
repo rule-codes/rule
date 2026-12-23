@@ -8,6 +8,8 @@
             let end: Swift.Int
             let reason: Swift.String
             var callees: [Swift.String] = []
+            var passed = false
+            var stated = false
         }
     }
 #endif

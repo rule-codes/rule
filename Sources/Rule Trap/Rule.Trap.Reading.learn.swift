@@ -7,12 +7,42 @@
             facts.ranges[key] = .init(Swift.max(known.low, low), Swift.max(known.high, low))
         }
 
-        private func interval(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Rule.Trap.Interval? {
+        private func single(_ node: Rule.Trap.Node) -> Rule.Trap.Node? {
+            let bare = Self.bare(node)
+            guard bare.kind == "closure_expr" || bare.kind == "autoclosure_expr" else { return bare }
+            if let single = bare["single_expr_body"] { return single }
+            guard let elements = bare["body"]?.all("elements"), elements.count == 1 else { return nil }
+            return elements[0].kind == "return_stmt" ? elements[0]["result"] : elements[0]
+        }
+
+        func interval(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Rule.Trap.Interval? {
             if let literal = Self.literal(node) { return literal }
             let bare = Self.bare(node)
             if let spelled = key(bare, facts), let known = facts.ranges[spelled] { return known }
-            if bare.kind == "member_ref_expr", bare.reference?.name == "count" { return .count }
-            return Rule.Trap.Interval.of(type: bare.type)
+            if bare.kind == "member_ref_expr", let reference = bare.reference, let known = property(bare, reference.name, reference.usr) {
+                return known
+            }
+            let whole = Rule.Trap.Interval.of(type: bare.type)
+            let arguments = Self.arguments(bare)
+            if Self.callee(bare)?.reference?.name == "??", arguments.count == 2,
+                Self.callee(Self.bare(arguments[0]))?.reference?.name == "map",
+                let mapped = Self.arguments(Self.bare(arguments[0])).first.flatMap({ single($0) }),
+                let other = single(arguments[1]), let first = interval(mapped, facts), let second = interval(other, facts)
+            {
+                return first.joined(second)
+            }
+            guard let whole, let sign = Self.callee(bare)?.reference?.name else { return whole }
+            if sign == "init", arguments.count == 1, Self.labels(bare) == [""], Rule.Trap.Interval.of(type: arguments[0].type) != nil,
+                let inner = interval(arguments[0], facts), inner.within(whole)
+            {
+                return inner
+            }
+            if Rule.Trap.Standard.arithmetic.contains(sign), arguments.count == 2, let left = interval(arguments[0], facts),
+                let right = interval(arguments[1], facts), let result = left.applying(sign, right), result.within(whole)
+            {
+                return result
+            }
+            return whole
         }
 
         func learn(_ node: Rule.Trap.Node, _ truth: Swift.Bool, _ facts: inout Rule.Trap.Facts) {
@@ -62,7 +92,12 @@
             let y = interval(right, facts)
             switch relation {
             case "<":
-                if let a, let b { facts.set(a, below: b) }
+                if let a, let b {
+                    facts.set(a, below: b)
+                    if let plus = a.lastIndex(of: "+"), let step = Swift.Int128(a[a.index(after: plus)...]), step >= 0 {
+                        facts.set(Swift.String(a[..<plus]), below: b)
+                    }
+                }
                 if let a, let x, let y, Self.literal(left) == nil { facts.ranges[a] = .init(x.low, Swift.min(x.high, y.high - 1)) }
                 if let b, let x, let y, Self.literal(right) == nil { facts.ranges[b] = .init(Swift.max(y.low, x.low + 1), y.high) }
 

@@ -9,6 +9,10 @@
             let usr = reference?.usr ?? ""
             let arguments = Self.arguments(node)
             let labels = Self.labels(node)
+            if name == "resume", resumes(node, &facts) {
+                for argument in arguments { value(argument, &facts) }
+                return nil
+            }
             var receivers: [Rule.Trap.Node] = []
             var function = node["fn"].map(Self.bare)
             var subject = ""
@@ -30,29 +34,47 @@
                 learn(arguments[0], name == "&&", &right)
                 values.append(value(arguments[1], &right))
             } else {
-                for argument in arguments { values.append(self.values(argument, &facts)) }
+                for argument in arguments {
+                    let bare = Self.bare(argument)
+                    guard bare.kind == "closure_expr" else {
+                        values.append(self.values(argument, &facts))
+                        continue
+                    }
+                    once = name == "withLock" || Rule.Trap.Standard.suspends.contains(name)
+                    var inside = facts
+                    if Rule.Trap.Standard.suspends.contains(name), let given = bare["params"]?.all("params").first?.name { inside.fresh.insert(given) }
+                    value(argument, &inside)
+                    values.append(nil)
+                }
             }
-
+            if let usr = reference?.usr, !Rule.Trap.Standard.declares(usr), name == "+" || name == "+=", arguments.count == 2,
+                Self.bare(arguments[1]).reference?.name == "one", let raised = key(arguments[0], facts), facts.below[raised]?.isEmpty == false
+            {
+                if name == "+=" { facts.forget([raised]) }
+                return nil
+            }
+            let given = arguments.contains { $0.kind != "default_argument_expr" } || !receivers.isEmpty
             if callee?.kind != "declref_expr" && callee?.kind != "other_constructor_ref_expr" || usr.isEmpty {
-                if !node.implicit, !local.contains(name) { add(.unseen, node, "a closure") }
+                let written = node["fn"].map(Self.bare)?.kind == "closure_expr"
+                if !node.implicit, !local.contains(name), !written { add(.unseen, node, "a closure") }
                 return Rule.Trap.Interval.of(type: node.type)
             }
             if let declaration = index.declarations[usr] {
                 if declaration.requirement {
                     let witnesses = index.witnesses(declaration.name, on: subject)
                     if let start = node.start, let end = node.end, !witnesses.isEmpty {
-                        calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: witnesses))
+                        calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: witnesses, passed: passes(node)))
                     } else {
                         add(.unseen, node, "a protocol requirement")
                     }
                 } else if declaration.overridable, !receivers.isEmpty {
                     add(.unseen, node, "a method a subclass can override")
-                } else if let start = node.start, let end = node.end {
-                    calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: [usr]))
+                } else if given, let start = node.start, let end = node.end {
+                    calls.append(.init(kind: .call, start: start, end: end, reason: declaration.name, callees: [usr], passed: passes(node)))
                 }
                 return Rule.Trap.Interval.of(type: node.type)
             }
-            if Rule.Trap.Standard.synchronized(usr, name) || Rule.Trap.Standard.syntax(usr, name) {
+            if Rule.Trap.Standard.synchronized(usr, name) || Rule.Trap.Standard.syntax(usr, name) || Rule.Trap.Standard.data(usr, name, labels) {
                 return Rule.Trap.Interval.of(type: node.type)
             }
             guard Rule.Trap.Standard.declares(usr) else {
@@ -60,6 +82,12 @@
                 return Rule.Trap.Interval.of(type: node.type)
             }
             return standard(node, name, arguments, labels, values, receivers, &facts)
+        }
+
+        private func resumes(_ node: Rule.Trap.Node, _ facts: inout Rule.Trap.Facts) -> Swift.Bool {
+            guard let receiver = Self.receiver(node), Self.bare(receiver).kind == "declref_expr", let name = Self.bare(receiver).reference?.name
+            else { return false }
+            return facts.fresh.remove(name) != nil
         }
 
         private mutating func standard(
@@ -75,10 +103,10 @@
             if let kind = Rule.Trap.Standard.traps[name] {
                 if kind == .precondition || kind == .assertion, name == "precondition" || name == "assert", let condition = arguments.first {
                     let body = Self.bare(condition)["single_expr_body"] ?? Self.bare(condition)["body"] ?? condition
-                    if !holds(body, facts) { add(kind, node, "the condition may not hold") }
+                    if !holds(body, facts) { add(kind, node, "the condition may not hold", stated: true) }
                     learn(body, true, &facts)
                 } else {
-                    add(kind, node, "it is reached")
+                    add(kind, node, "it is reached", stated: true)
                 }
                 return nil
             }
@@ -94,6 +122,7 @@
                 return .init(0, Swift.max(value.high, -value.low))
             }
             if name == "init" { return initialize(node, arguments, labels, values) }
+            if name == "insert", labels == ["", "at"], arguments.last.flatMap(Self.literal) == .exactly(0) { return type }
             if labels.contains("at") {
                 add(.index, node, "the index may be out of bounds")
                 return type
@@ -102,11 +131,12 @@
                 if arguments.first?.kind != "default_argument_expr", let first = values.first ?? nil, first.low < 0, !labels.contains("while") { add(.precondition, node, "a count may be negative") }
                 return type
             }
-            if name == "index", labels == ["after"], let collection = receivers.first.flatMap({ key($0, facts) }),
+            if name == "index", labels == ["after"], let collection = receivers.first.flatMap({ searched($0, facts) }),
                 let position = arguments.first.flatMap({ key($0, facts) }), facts.isBelow(position, "\(collection).endIndex")
             {
                 return type
             }
+            if name == "quotientAndRemainder" && (values.first ?? nil).map({ $0.low > 0 }) == true { return type }
             if Rule.Trap.Standard.removing.contains(name) {
                 let collection = receivers.first.flatMap { key($0, facts) }
                 let least = collection.flatMap { facts.ranges["\($0).count"]?.low } ?? 0
@@ -127,6 +157,8 @@
             if Rule.Trap.Standard.comparisons.contains(name), let first = arguments.first, Self.generic(first.type) {
                 add(.unseen, node, "a protocol requirement")
             }
+            if name == "count", let type { return .init(0, Swift.min(type.high, Rule.Trap.Interval.bound)) }
+            if name == "??", let known = interval(node, facts) { return known }
             let bounds = values.compactMap { $0 }
             if name == "&", let type, let mask = bounds.map(\.high).filter({ $0 >= 0 }).min() {
                 return .init(0, Swift.min(mask, type.high))

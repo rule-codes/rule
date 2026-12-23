@@ -109,13 +109,13 @@
 
         private static func mapped(_ error: YAML.Parse.Error) -> Rule.CI.Workflow.YAML.Error {
             switch error {
-            case .invalidEncoding(let mark),
+            case .keyLimit(let mark),
+                .invalidEncoding(let mark),
                 .unexpectedCharacter(_, let mark),
                 .unexpectedEnd(let mark),
                 .trailingContent(let mark),
                 .invalidIndentation(let mark),
                 .tabIndentation(let mark),
-                .keyLimit(let mark),
                 .duplicateDirective(let mark),
                 .unsupportedVersion(_, let mark),
                 .undefinedHandle(_, let mark),

@@ -9,9 +9,13 @@
             var changing: Swift.Set<Swift.String> = []
             var unowned: Swift.Set<Swift.String> = []
             var local: Swift.Set<Swift.String> = []
+            var parameters: Swift.Set<Swift.String> = []
+            var once = false
+            var assigned: [(name: Swift.String, atMost: Swift.Set<Swift.String>)] = []
 
-            init(index: Index) {
+            init(index: Index, parameters: Swift.Set<Swift.String> = []) {
                 self.index = index
+                self.parameters = parameters
             }
         }
     }
@@ -23,9 +27,18 @@
             _ = value(body, &facts)
         }
 
-        mutating func add(_ kind: Rule.Trap.Kind, _ node: Rule.Trap.Node, _ reason: Swift.String, callees: [Swift.String] = []) {
+        func passes(_ node: Rule.Trap.Node) -> Swift.Bool {
+            let bare = Self.bare(node)
+            if bare.kind == "declref_expr", let name = bare.reference?.name, parameters.contains(name), !changing.contains(name) {
+                return true
+            }
+            if bare.kind == "closure_expr" { return false }
+            return bare.children.contains { passes($0) }
+        }
+
+        mutating func add(_ kind: Rule.Trap.Kind, _ node: Rule.Trap.Node, _ reason: Swift.String, stated: Swift.Bool = false) {
             guard let start = node.start, let end = node.end else { return }
-            found.append(.init(kind: kind, start: start, end: end, reason: reason, callees: callees))
+            found.append(.init(kind: kind, start: start, end: end, reason: reason, passed: stated || passes(node), stated: stated))
         }
 
         static func bare(_ node: Rule.Trap.Node) -> Rule.Trap.Node {
@@ -85,6 +98,44 @@
             default:
                 return bare
             }
+        }
+
+        static func receiver(_ node: Rule.Trap.Node) -> Rule.Trap.Node? {
+            var applied = node["fn"]
+            while let next = applied, arguments(next).isEmpty { applied = next["fn"] }
+            return applied.flatMap { arguments($0).first }
+        }
+
+        func searched(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Swift.String? {
+            let bare = Self.bare(node)
+            if bare.kind == "member_ref_expr", let view = bare.reference?.name, ["utf8", "utf16", "unicodeScalars"].contains(view),
+                let base = bare["base"]
+            {
+                return searched(base, facts)
+            }
+            if bare.kind == "subscript_expr", let base = bare["base"], let range = Self.arguments(bare).first,
+                let sign = Self.callee(Self.bare(range))?.reference?.name, sign == "..." || sign == "..<"
+            {
+                return searched(base, facts)
+            }
+            return key(bare, facts)
+        }
+
+        func bounds(of node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> (below: Swift.Set<Swift.String>, atMost: Swift.Set<Swift.String>) {
+            let bare = Self.bare(node)
+            if bare.kind == "declref_expr" || bare.kind == "member_ref_expr", let spelled = key(bare, facts) {
+                var most = facts.atMost[spelled] ?? []
+                most.insert(spelled)
+                for bound in most where bound.hasSuffix(".startIndex") { most.insert("\(bound.dropLast(".startIndex".count)).endIndex") }
+                return (facts.below[spelled] ?? [], most)
+            }
+            if Self.callee(bare)?.reference?.name == "index", Self.labels(bare) == ["after"], let inner = Self.arguments(bare).first,
+                let spelled = key(inner, facts), let collection = Self.receiver(bare).flatMap({ searched($0, facts) }),
+                facts.isBelow(spelled, "\(collection).endIndex")
+            {
+                return ([], ["\(collection).endIndex"])
+            }
+            return ([], [])
         }
 
         func changed(_ node: Rule.Trap.Node) -> Swift.Set<Swift.String> {

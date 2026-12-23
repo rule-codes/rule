@@ -8,6 +8,7 @@
             var atMost: [Swift.String: Swift.Set<Swift.String>] = [:]
             var present: Swift.Set<Swift.String> = []
             var aliases: [Swift.String: Swift.String] = [:]
+            var fresh: Swift.Set<Swift.String> = []
         }
     }
 
@@ -17,11 +18,27 @@
         }
 
         func isBelow(_ key: Swift.String, _ bound: Swift.String) -> Swift.Bool {
-            below[resolved(key)]?.contains(resolved(bound)) ?? false
+            reaches(resolved(key), resolved(bound), strict: true)
         }
 
         func isAtMost(_ key: Swift.String, _ bound: Swift.String) -> Swift.Bool {
-            isBelow(key, bound) || resolved(key) == resolved(bound) || (atMost[resolved(key)]?.contains(resolved(bound)) ?? false)
+            isBelow(key, bound) || resolved(key) == resolved(bound) || Self.starts(resolved(key), before: resolved(bound)) || reaches(resolved(key), resolved(bound), strict: false)
+        }
+
+        private func reaches(_ key: Swift.String, _ bound: Swift.String, strict: Swift.Bool) -> Swift.Bool {
+            var seen: Swift.Set<Swift.String> = []
+            var waiting = [(key, false)]
+            while let (next, passed) = waiting.popLast() {
+                if next == bound, passed || !strict, next != key || passed { return true }
+                guard seen.insert("\(next) \(passed)").inserted else { continue }
+                for lower in below[next] ?? [] { waiting.append((lower, true)) }
+                for lower in atMost[next] ?? [] { waiting.append((lower, passed)) }
+            }
+            return false
+        }
+
+        private static func starts(_ key: Swift.String, before bound: Swift.String) -> Swift.Bool {
+            key.hasSuffix(".startIndex") && bound.hasSuffix(".endIndex") && key.dropLast(".startIndex".count) == bound.dropLast(".endIndex".count)
         }
 
         mutating func set(_ key: Swift.String, below bound: Swift.String) {

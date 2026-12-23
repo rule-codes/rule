@@ -10,18 +10,18 @@
     }
 
     extension Rule.Trap.Listing.Gathering {
-        mutating func gather(_ nodes: [Rule.Trap.Node], file: Swift.String, module: Rule.Trap.Module, aliases: [Swift.String] = []) {
+        mutating func gather(_ nodes: [Rule.Trap.Node], file: Swift.String, module: Rule.Trap.Module, aliases: [Swift.String] = [], given: [Swift.String] = []) {
             for node in nodes {
                 switch node.kind {
                 case "struct_decl", "enum_decl", "extension_decl", "class_decl", "protocol":
                     gather(node.all("members"), file: file, module: module)
 
                 case "var_decl", "subscript_decl":
-                    gather(node.all("accessors"), file: file, module: module, aliases: node.texts["usr"].map { [$0] } ?? [])
+                    gather(node.all("accessors"), file: file, module: module, aliases: node.texts["usr"].map { [$0] } ?? [], given: Self.parameters(node))
 
                 case "func_decl", "constructor_decl", "destructor_decl", "accessor_decl":
                     guard !node.implicit, let body = node["body"] else { continue }
-                    read(body, of: node, file: file, module: module, symbols: (node.texts["usr"].map { [$0] } ?? []) + aliases)
+                    read(body, of: node, file: file, module: module, symbols: (node.texts["usr"].map { [$0] } ?? []) + aliases, given: given)
 
                 case "pattern_binding_decl":
                     guard !node.implicit else { continue }
@@ -37,14 +37,19 @@
             }
         }
 
+        private static func parameters(_ node: Rule.Trap.Node) -> [Swift.String] {
+            (node["params"]?.all("params") ?? []).map(\.name)
+        }
+
         private mutating func read(
             _ body: Rule.Trap.Node,
             of node: Rule.Trap.Node,
             file: Swift.String,
             module: Rule.Trap.Module,
-            symbols: [Swift.String]
+            symbols: [Swift.String],
+            given: [Swift.String] = []
         ) {
-            var reading = Rule.Trap.Reading(index: index)
+            var reading = Rule.Trap.Reading(index: index, parameters: .init(Self.parameters(node) + given))
             reading.read(body)
             let found = reading.found
             let calls = reading.calls
@@ -63,13 +68,13 @@
         }
 
         private func trapping() -> [Swift.Bool] {
-            var trapping = bodies.map { body in body.found.contains { $0.kind != .unseen } }
+            var trapping = bodies.map { body in body.found.contains { $0.kind != .unseen && $0.passed } }
             var changed = true
             while changed {
                 changed = false
                 for (number, body) in bodies.enumerated() where !trapping[number] {
                     let reaches = body.calls.contains { call in
-                        call.callees.contains { (owners[$0] ?? []).contains { trapping[$0] } }
+                        call.passed && call.callees.contains { (owners[$0] ?? []).contains { trapping[$0] } }
                     }
                     if reaches {
                         trapping[number] = true
@@ -101,7 +106,7 @@
             let safe = Swift.Set(answers.filter(\.safe).map(\.key))
             let preconditions = Swift.Set(answers.filter { !$0.safe }.map(\.key))
             var stated = bodies.map { body in
-                body.found.contains { [.precondition, .fatal, .assertion].contains($0.kind) }
+                body.found.contains(where: \.stated)
             }
             var places: [Rule.Trap] = []
             var answered: [Rule.Trap] = []
