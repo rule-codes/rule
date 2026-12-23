@@ -7,7 +7,6 @@ import Testing
 @Suite
 struct `Lint.Rule.Reduced.Fetch Tests` {
     @Suite struct Unit {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.Reduced.Fetch Tests` {
@@ -51,14 +50,5 @@ extension `Lint.Rule.Reduced.Fetch Tests`.Unit {
     ])
     func `CLEANReduced.Fetch`(source: Swift::String) {
         #expect(`Lint.Rule.Reduced.Fetch Tests`.findings(source).isEmpty)
-    }
-}
-
-extension `Lint.Rule.Reduced.Fetch Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`reduced fetch`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

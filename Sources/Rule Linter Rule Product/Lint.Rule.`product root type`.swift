@@ -58,7 +58,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard let target = productRootSourceTarget(of: source.file.name.path),
+            guard let target = productRootSourceTarget(of: source.file.name.id),
                 !target.hasSuffix("Test Support"),
                 !target.split(separator: " ").contains(where: {
                     $0 == "Macro" || $0 == "Macros" || $0 == "Plugin" || $0 == "Plugins"

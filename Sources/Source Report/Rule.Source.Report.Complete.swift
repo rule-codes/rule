@@ -370,7 +370,7 @@ extension Rule.Source.Report.Complete {
         )
         let suppressionIdentities = measurement.suppressions.map(Self.identity)
         for finding in measurement.suppressions {
-            guard let path = finding.diagnostic.location.file.path,
+            guard let path = finding.diagnostic.location.file.path?.string,
                 applicableKeys.contains(Self.key(path, finding.rule)),
                 !finding.diagnostic.message.isEmpty
             else { throw .coverage("\(measurement.subject.identity): a suppression has no applicable file and rule, or no message") }
@@ -396,7 +396,7 @@ extension Rule.Source.Report.Complete {
                     == Set(
                         measurement.suppressions.compactMap { finding in
                             finding.diagnostic.location.file.path.map { path in
-                                Self.key(path, finding.rule)
+                                Self.key(path.string, finding.rule)
                             }
                         }
                     )
@@ -407,7 +407,7 @@ extension Rule.Source.Report.Complete {
             guard !findings.isEmpty,
                 Set(findingIdentities).count == findingIdentities.count,
                 findings.allSatisfy({ finding in
-                    guard let path = finding.diagnostic.location.file.path else { return false }
+                    guard let path = finding.diagnostic.location.file.path?.string else { return false }
                     return applicableKeys.contains(Self.key(path, finding.rule))
                         && !finding.diagnostic.message.isEmpty
                 }),
@@ -415,7 +415,7 @@ extension Rule.Source.Report.Complete {
                     == Set(
                         (findings + measurement.suppressions).compactMap { finding in
                             finding.diagnostic.location.file.path.map {
-                                Self.key($0, finding.rule)
+                                Self.key($0.string, finding.rule)
                             }
                         }
                     )
@@ -447,7 +447,7 @@ extension Rule.Source.Report.Complete {
         return [
             finding.rule.engine.token,
             finding.rule.token,
-            location.file.path ?? location.file.id,
+            location.file.path?.string ?? location.file.id,
             location.line.description,
             location.column.description,
             finding.diagnostic.identifier,

@@ -75,13 +75,13 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard !platformLayerImportIsInsidePlatformStackPackage(source.file.name.path) else {
+            guard !platformLayerImportIsInsidePlatformStackPackage(source.file.name.id) else {
                 return []
             }
             guard !platformLayerImportIsOutsideMainTarget(source.path.underlying) else {
                 return []
             }
-            guard !platformLayerImportIsPackageManifest(source.file.name.path) else {
+            guard !platformLayerImportIsPackageManifest(source.file.name.id) else {
                 return []
             }
             guard !platformLayerImportIsInsideHiddenDirectory(source.path.underlying) else {

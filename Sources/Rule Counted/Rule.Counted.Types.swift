@@ -4,6 +4,7 @@ extension Rule.Counted {
     package struct Types: Sendable {
         package var shapes: [Swift.String: Shape]
         package var protocols: [Swift.String: [Swift.String]]
+        package var primaries: [Swift.String: [Swift.String]]
         package var conformances: [Conformance]
         package var aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)]
         package var declarations: [Declaration]
@@ -13,6 +14,7 @@ extension Rule.Counted {
         package init(
             shapes: [Swift.String: Shape] = [:],
             protocols: [Swift.String: [Swift.String]] = [:],
+            primaries: [Swift.String: [Swift.String]] = [:],
             conformances: [Conformance] = [],
             aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)] = [:],
             declarations: [Declaration] = [],
@@ -21,6 +23,7 @@ extension Rule.Counted {
         ) {
             self.shapes = shapes
             self.protocols = protocols
+            self.primaries = primaries
             self.conformances = conformances
             self.aliases = aliases
             self.declarations = declarations
@@ -40,6 +43,7 @@ extension Rule.Counted.Types {
     package mutating func merge(_ other: Self) {
         shapes.merge(other.shapes) { first, _ in first }
         protocols.merge(other.protocols) { first, _ in first }
+        primaries.merge(other.primaries) { first, _ in first }
         conformances += other.conformances
         aliases.merge(other.aliases) { first, _ in first }
         declarations += other.declarations

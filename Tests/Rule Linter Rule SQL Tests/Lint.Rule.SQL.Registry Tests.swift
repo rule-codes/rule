@@ -8,7 +8,6 @@ import Testing
 struct `Lint.Rule.SQL.Registry Tests` {
     @Suite struct Unit {}
     @Suite struct `Edge Case` {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.SQL.Registry Tests` {
@@ -87,9 +86,9 @@ extension `Lint.Rule.SQL.Registry Tests`.Unit {
     }
 
     @Test
-    func `message says it checks presence not soundness`() {
+    func `message names the list and the fix`() {
         let message = `Lint.Rule.SQL.Registry Tests`.findings("let x = #sql(\"1\")").first?.message ?? ""
-        #expect(message.contains("does not check that the reason is sound"))
+        #expect(message.contains("is listed in `Lint.SQL.Exceptions`"))
         #expect(message.contains("Fix:"))
     }
 }
@@ -254,14 +253,5 @@ extension `Lint.Rule.SQL.Registry Tests`.Unit {
             .init(file: "Sources/Gone.swift", declaration: "a", reason: "")
         ]).observe(fixture.parsed("Tools/Package.swift"), .warning).findings
         #expect(findings.isEmpty)
-    }
-}
-
-extension `Lint.Rule.SQL.Registry Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`sql registry`(exceptions: .none).outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

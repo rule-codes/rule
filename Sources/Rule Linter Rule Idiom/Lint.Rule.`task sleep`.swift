@@ -94,7 +94,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let path = source.file.name.path
+            let path = source.file.name.id
             let isSource = path.hasPrefix("Sources/") || path.contains("/Sources/")
             let isTest = path.hasPrefix("Tests/") || path.contains("/Tests/")
             let components = path.split(separator: "/")

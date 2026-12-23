@@ -33,6 +33,16 @@ extension `Lint.Rule Tests` {
             #expect(Self.findings("final class C { let a = Mutex(0), b = Mutex(1) }").count == 2)
         }
 
+        @Test func `a type named Lock that is not the generic lock is not`() {
+            #expect(Self.findings("struct Signature { var lock: Lock? }").isEmpty)
+            #expect(Self.findings("struct Signature { let lock: Lock }").isEmpty)
+            #expect(Self.findings("struct S { let lock = Lock(action: .include, fields: nil) }").isEmpty)
+            #expect(Self.findings("struct S { let lock = Lock() }").isEmpty)
+            #expect(Self.findings("struct S { let state: Lock<State>? }").count == 1)
+            #expect(Self.findings("struct S { let state = Lock(State()) }").count == 1)
+            #expect(Self.findings("struct S { let state: Lock = Lock(State()) }").count == 1)
+        }
+
         @Test func `the lock inside a lock's own definition is a finding`() {
             #expect(Self.findings("struct Lock<Value: ~Copyable>: ~Copyable { let spin: Lock.Spin }").count == 1)
             #expect(Self.findings("extension Kernel.Thread { struct Mutex { var raw: pthread_mutex_t } }").count == 1)

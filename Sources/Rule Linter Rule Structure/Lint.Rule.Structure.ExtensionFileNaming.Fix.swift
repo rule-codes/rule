@@ -67,7 +67,7 @@ internal func structureMerged(
     into home: Swift::String
 ) -> Lint.Rule.Repair.Proposal {
     let own = source.path.underlying
-    let absolute = source.file.name.path
+    let absolute = source.file.name.id
     guard absolute.hasSuffix(own) else { return .unchanged }
     let root = Swift::String(absolute.dropLast(own.count))
     let file: File.Path

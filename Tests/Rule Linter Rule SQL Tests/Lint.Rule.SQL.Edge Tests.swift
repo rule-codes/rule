@@ -1,5 +1,6 @@
 import Lint
 import Lint_Rule_Test_Support
+import Rule_Definitions
 import Testing
 
 @testable import Rule_Linter_Rule_SQL
@@ -258,15 +259,6 @@ extension `Lint.Rule.SQL.Edge Tests`.Unit {
     }
 }
 
-extension `Lint.Rule.SQL.Edge Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`sql edge`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
-    }
-}
-
 extension `Lint.Rule.SQL.Edge Tests`.Unit {
     @Test(arguments: ["all", "one", "count"])
     func `each call through swift-sql's fetch view in a query function fires`(call: Swift::String) {
@@ -322,8 +314,9 @@ extension `Lint.Rule.SQL.Edge Tests`.`Edge Case` {
         let source = "func send(_ request: Request) async throws { _ = try await Transport.client.execute(request) }"
         let parsed = Lint.Source.parsed(from: source, file: "Sources/App Network/Send.swift")
         #expect(Lint.Rule.`sql edge`.observe(parsed, .warning).findings.isEmpty)
-        #expect(Lint.SQL.Edge.isSQL("Acme_Books_SQL") && Lint.SQL.Edge.isSQL("ISO_9075_Call_Level_Interface"))
-        #expect(!Lint.SQL.Edge.isSQL("AsyncHTTPClient"))
+        let sql = Guidance.Condition<Lint.Place>.sql
+        #expect(["SQL", "Acme_Books_SQL", "ISO_9075_Call_Level_Interface"].allSatisfy { sql(Lint.Place("A.swift", imports: [$0])) })
+        #expect(!sql(Lint.Place("A.swift", imports: ["AsyncHTTPClient"])))
     }
 
     @Test

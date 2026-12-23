@@ -22,7 +22,7 @@ extension `Lint.Rule Tests`.`try optional Tests` {
         let tree = Parser.parse(source: source)
         let converter = SourceLocationConverter(fileName: file, tree: tree)
         var manager = Source.Manager()
-        let id = manager.register(fileID: file, filePath: file, content: [Byte](utf8: source))
+        let id = manager.register(fileID: file, filePath: "\(file)", content: [Byte](utf8: source))
         let parsed = Lint.Source.Parsed(
             file: manager.file(for: id),
             path: Lint.Source.Path(file),

@@ -6,7 +6,6 @@ import Rule_Source
 import Rule_Source_Policy
 import Rule_Source_Workspace
 import Source_Report
-import Thread
 
 extension Rule.CI.Command.Source {
     enum Baseline {}
@@ -106,17 +105,7 @@ extension Rule.CI.Command.Source.Baseline {
             } catch {}
         }
         let root = "\(directory.path)"
-        do throws(Either<Thread::Thread.Pool.Error, Rule.Error>) {
-            return try await Thread::Thread.Pool.shared.run { () throws(Rule.Error) in try body(root) }
-        } catch {
-            switch error {
-            case .left(let error):
-                throw .filesystem("cannot read \(what): \(error)")
-
-            case .right(let error):
-                throw error
-            }
-        }
+        return try await Rule.Application.Compose.blocking { () throws(Rule.Error) in try body(root) }
     }
 
     static func counts(
@@ -183,18 +172,8 @@ extension Rule.CI.Command.Source.Baseline {
         }
         let root = "\(directory.path)"
         try await Self.again(pause: .seconds(5)) { () async throws(Rule.Error) in
-            do throws(Either<Thread::Thread.Pool.Error, Rule.Error>) {
-                try await Thread::Thread.Pool.shared.run { () throws(Rule.Error) in
-                    try Self.checkout(baseline, of: repository, at: root)
-                }
-            } catch {
-                switch error {
-                case .left(let error):
-                    throw .filesystem("cannot check out baseline \(baseline) of \(repository): \(error)")
-
-                case .right(let error):
-                    throw error
-                }
+            try await Rule.Application.Compose.blocking { () throws(Rule.Error) in
+                try Self.checkout(baseline, of: repository, at: root)
             }
         }
         try Self.link(dependenciesOf: head, into: root)

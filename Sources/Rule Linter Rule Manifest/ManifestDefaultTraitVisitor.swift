@@ -77,7 +77,7 @@ private func manifestDefaultTraitObservation(
     _ severity: Diagnostic.Severity,
     upstream: Swift::Set<Swift::String>?
 ) -> Lint.Rule.Observation {
-    guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
+    guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
         return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
     }
     let visitor = ManifestDefaultTraitVisitor(tree: source.tree)

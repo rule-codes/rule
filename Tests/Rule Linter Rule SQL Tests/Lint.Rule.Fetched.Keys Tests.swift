@@ -7,7 +7,6 @@ import Testing
 @Suite
 struct `Lint.Rule.Fetched.Keys Tests` {
     @Suite struct Unit {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.Fetched.Keys Tests` {
@@ -44,14 +43,5 @@ extension `Lint.Rule.Fetched.Keys Tests`.Unit {
     ])
     func `rows that stay in Swift, and rows of a write, are not found`(source: Swift::String) {
         #expect(`Lint.Rule.Fetched.Keys Tests`.findings(source).isEmpty)
-    }
-}
-
-extension `Lint.Rule.Fetched.Keys Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`fetched keys`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

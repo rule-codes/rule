@@ -29,7 +29,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard namingDiagnosticFormatIsLintRuleSource(source.file.name.path) else {
+            guard namingDiagnosticFormatIsLintRuleSource(source.file.name.id) else {
                 return []
             }
             return Lint.Syntax.collect(PatternBindingSyntax.self, in: source.tree, where: namingDiagnosticFormatIsMalformed)

@@ -76,7 +76,7 @@ extension Lint.Rule {
         ],
         observe: { source, severity in
             guard Manifest.isRoot(source),
-                manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description)
+                manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description)
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
@@ -152,7 +152,7 @@ extension Lint.Rule {
         ],
         observe: { source, severity in
             guard Manifest.isRoot(source),
-                manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description)
+                manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description)
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
@@ -227,7 +227,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description)
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description)
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
@@ -329,7 +329,7 @@ extension Lint.Rule {
                 ),
             ],
             observe: { source, severity in
-                guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
+                guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
                     return Lint.Rule.Observation(
                         findings: [],
                         coverage: .measured,
@@ -519,7 +519,7 @@ extension Lint.Rule {
             }
         },
         repair: { source in
-            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description)
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description)
             else { return .unchanged }
             let sources = ManifestPackageSources.of(source)
             let graph = Manifest.Graph(tree: source.tree)
@@ -630,7 +630,7 @@ extension Lint.Rule {
         identifier: Swift::String,
         findings: (Manifest.Graph) -> [(position: AbsolutePosition, message: Swift::String)]?
     ) -> Lint.Rule.Observation {
-        guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description)
+        guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description)
         else {
             return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
         }
@@ -800,7 +800,7 @@ internal func packageTargetImportEdgeFindings(
     let runPath = Swift::String(describing: source.path)
     guard runPath == "Package.swift" || runPath.hasSuffix("/Package.swift") else { return [] }
 
-    let filePath = source.file.name.path
+    let filePath = source.file.name.id
     let root = filePath.hasSuffix("/Package.swift") ? Swift::String(filePath.dropLast("/Package.swift".count)) : ""
     guard !root.isEmpty, Lint.Rule.Scope.File.isDirectory(root) else {
         return packageTargetImportEdgeIndexFindings(source: source, severity: severity)
@@ -1155,7 +1155,7 @@ extension Lint.Rule {
                     ),
                 ] + manifestCanonicalSettingsTailWarningControls(after: manifestCanonicalSettingsTail),
             observe: { source, severity in
-                guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
+                guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
                     return Lint.Rule.Observation(
                         findings: [],
                         coverage: .measured,
@@ -1193,7 +1193,7 @@ extension Lint.Rule {
                 )
             },
             repair: { source in
-                guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
+                guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
                 let text = source.tree.description
                 let tail = text.range(of: manifestCanonicalSettingsTailHead).map { Swift::String(text[$0.lowerBound...]) }
                 let own = fork ? tail.flatMap { manifestSettingsLoops($0)?.own } : tail
@@ -1688,7 +1688,7 @@ internal func manifestUnusedPackageDependencyFindings(
 
 internal func manifestPackageRoot(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
     if let root = Lint.Rule.Scope.File.root(of: source) { return root }
-    let file = Swift::String(source.file.name.path.map { $0 == "\\" ? "/" : $0 })
+    let file = Swift::String(source.file.name.id.map { $0 == "\\" ? "/" : $0 })
     let relative = ManifestPackageSources.relative(source)
     guard !relative.isEmpty, file == "./" + relative else { return nil }
     return "."

@@ -22,7 +22,13 @@ extension Rule.Counted {
     package static func types(in text: Swift.String) -> Types {
         let reader = Reader(viewMode: .sourceAccurate)
         reader.walk(Parser.parse(source: text))
-        return .init(shapes: reader.shapes, protocols: reader.protocols, conformances: reader.conformances, aliases: reader.aliases)
+        return .init(
+            shapes: reader.shapes,
+            protocols: reader.protocols,
+            primaries: reader.primaries,
+            conformances: reader.conformances,
+            aliases: reader.aliases
+        )
     }
 
     package static func imports(in text: Swift.String) -> [Swift.String] {
@@ -138,6 +144,7 @@ private final class Reader: SyntaxVisitor {
         let isClass: Swift.Bool
         var isActor = false
         var isNoncopyable = false
+        var isNonescapable = false
     }
 
     var scopes: [Scope] = []
@@ -146,6 +153,7 @@ private final class Reader: SyntaxVisitor {
     var found: [Rule.Counted.Declaration] = []
     var shapes: [Swift.String: Rule.Counted.Shape] = [:]
     var protocols: [Swift.String: [Swift.String]] = [:]
+    var primaries: [Swift.String: [Swift.String]] = [:]
     var conformances: [Rule.Counted.Conformance] = []
     var aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)] = [:]
     var functionDepth = 0
@@ -175,6 +183,7 @@ private final class Reader: SyntaxVisitor {
         var scope = Scope(name: name, open: visible && enclosing, defaultPublic: false, requirements: requirements, isClass: isClass || isActor)
         scope.isActor = isActor
         scope.isNoncopyable = inherited.contains { $0.replacing(" ", with: "").contains("~Copyable") }
+        scope.isNonescapable = inherited.contains { $0.replacing(" ", with: "").contains("~Escapable") }
         let outer = owner
         scopes.append(scope)
         if let owner {
@@ -274,6 +283,9 @@ private final class Reader: SyntaxVisitor {
         let name = (owner.map { "\($0)." } ?? "") + node.name.text
         let inherited = node.inheritanceClause.map { $0.inheritedTypes.flatMap { Self.protocols($0.type.trimmedDescription) } } ?? []
         protocols[Rule.Counted.plain(name)] = inherited
+        if let clause = node.primaryAssociatedTypeClause {
+            primaries[Rule.Counted.plain(name)] = clause.primaryAssociatedTypes.map(\.name.text)
+        }
         return .skipChildren
     }
 
@@ -377,6 +389,7 @@ private final class Reader: SyntaxVisitor {
         let (generics, own) = Self.generics(node.genericParameterClause)
         var refusal = Self.genericRefusal(node.genericParameterClause)
         if refusal == nil { refusal = Self.parameterRefusal(node.signature.parameterClause) }
+        if refusal == nil, scopes.last?.isNonescapable == true { refusal = "makes a nonescapable value, which a count cannot keep" }
         found.append(
             .init(
                 kind: .initializer,
@@ -412,6 +425,9 @@ private final class Reader: SyntaxVisitor {
             guard !Self.never(result) else { continue }
             var refusal = isolation(node.modifiers, isStatic: isStatic)
             if refusal == nil, result == nil { refusal = "its type is not written" }
+            if refusal == nil, binding.accessorBlock.map(Self.lends) == true {
+                refusal = "lends a value of what it mutates, which a count cannot keep"
+            }
             let effects = binding.accessorBlock.map(Self.effects) ?? (throwing: false, async: false)
             found.append(
                 .init(
@@ -551,7 +567,9 @@ private final class Reader: SyntaxVisitor {
         for parameter in clause.parameters {
             let name = parameter.name.text
             names.append(name)
-            if let inherited = parameter.inheritedType {
+            if parameter.specifier?.tokenKind == .keyword(.let) {
+                requirements.append(.init(subject: name, same: "2"))
+            } else if let inherited = parameter.inheritedType {
                 requirements.append(.init(subject: name, protocols: protocols(inherited.trimmedDescription)))
             }
         }
@@ -599,6 +617,11 @@ private final class Reader: SyntaxVisitor {
             if called == ".init" || called == "Self" || called == "Self.init" || called == owner { return owner }
         }
         return nil
+    }
+
+    static func lends(_ block: AccessorBlockSyntax) -> Swift.Bool {
+        guard case .accessors(let accessors) = block.accessors else { return false }
+        return accessors.contains { ["_read", "read"].contains($0.accessorSpecifier.text) && $0.modifiers.contains { $0.name.text == "mutating" } }
     }
 
     static func effects(_ block: AccessorBlockSyntax) -> (throwing: Swift.Bool, async: Swift.Bool) {

@@ -144,6 +144,11 @@ extension Rule.Readme {
         let libraries = manifest.libraries
         guard !libraries.isEmpty else { return [] }
         return [code(".package(url: \"https://github.com/\(repository)\", branch: \"main\")")]
-            + libraries.map { code(".product(name: \"\($0)\", package: \"\(package)\")") }
+            + libraries.map { library in
+                let product = code(".product(name: \"\(library)\", package: \"\(package)\")")
+                guard let trait = manifest.trait(of: library) else { return product }
+                let traits = manifest.enabled.isEmpty ? "" : ".defaults, "
+                return "\(product), which needs \(code("traits: [\(traits)\"\(trait)\"]")) on the `.package` line"
+            }
     }
 }

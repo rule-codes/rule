@@ -315,7 +315,7 @@ extension Rule.Source.Repair.Staging {
 
     private static func id(_ finding: Rule::Rule.Source.Finding) -> Rule::Rule.Source.Repair.Evidence.ID {
         .init(
-            file: finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id,
+            file: finding.diagnostic.location.file.path?.string ?? finding.diagnostic.location.file.id,
             rule: finding.rule
         )
     }

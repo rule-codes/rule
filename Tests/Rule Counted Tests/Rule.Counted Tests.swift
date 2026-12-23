@@ -591,6 +591,126 @@ struct `Rule.Counted Tests` {
         #expect(plan.refusals.isEmpty)
     }
 
+    private static func calls(_ source: String) -> [String: String] {
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        return Dictionary(plan.calls.map { ($0.declaration, $0.expression) }) { first, _ in first }
+    }
+
+    @Test
+    func `a protocol written with its primary associated types is matched with them`() {
+        let calls = Self.calls(
+            """
+            public protocol Feed<Element, Failure> { associatedtype Element; associatedtype Failure: Error }
+            public struct Bytes: Feed {
+                public typealias Element = UInt8
+                public typealias Failure = Never
+                public init() {}
+            }
+            public func read<Input: Feed<UInt8, Never>>(_ input: Input) -> Int { 0 }
+            public func count<Items: Sequence<UInt8>>(_ items: Items) -> Int { 0 }
+            """
+        )
+        #expect(calls["read(_:)"]?.hasPrefix("(read(Self.") == true)
+        #expect(calls["count(_:)"]?.hasPrefix("(count(Self.") == true)
+    }
+
+    @Test
+    func `a conforming type's typealias answers a same-type requirement on its associated type`() {
+        let calls = Self.calls(
+            """
+            public protocol Carrier { associatedtype Underlying }
+            public struct Code: Carrier { public init() {} }
+            extension Code { public typealias Underlying = UInt8 }
+            extension Carrier where Underlying == UInt8 { public var byte: UInt8 { 0 } }
+            """
+        )
+        #expect(calls["Carrier.byte"] != nil)
+    }
+
+    @Test
+    func `a generic type that conforms takes the element the requirement names`() {
+        let source = """
+            public protocol Feed<Element> { associatedtype Element }
+            public struct Byte: Equatable { public init() {} }
+            extension Swift::ArraySlice: Feed where Element: Equatable {}
+            public func read<Input: Feed>(_ input: Input) -> Int where Input.Element == Byte { 0 }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        let read = plan.calls.first { $0.declaration == "read(_:)" }
+        let argument = read?.uses.first.flatMap { name in plan.values.first { $0.name == name } }
+        #expect(argument?.type == "ArraySlice<Byte>")
+    }
+
+    @Test
+    func `a receiver generic over a conforming type is built, and its members are called`() {
+        let calls = Self.calls(
+            """
+            public protocol Feed<Element> { associatedtype Element }
+            public struct Byte: Equatable { public init() {} }
+            extension Swift::ArraySlice: Feed where Element: Equatable {}
+            public struct Coder<Input: Feed<Byte> & Sendable> {
+                public init() {}
+                public func parse() -> Int { 0 }
+            }
+            """
+        )
+        #expect(calls["Coder.init()"] == "Coder<ArraySlice<Byte>>()")
+        #expect(calls["Coder.parse()"] != nil)
+    }
+
+    @Test
+    func `a value generic of a type is given a number, not read as a protocol`() {
+        let calls = Self.calls(
+            """
+            public struct Inline<let count: Int> {
+                public init() {}
+                public func length() -> Int { count }
+            }
+            """
+        )
+        #expect(calls["Inline.init()"] == "Inline<2>()")
+        #expect(calls["Inline.length()"] != nil)
+    }
+
+    @Test
+    func `a type of the package's Test Support target conforms, and its module is imported`() {
+        let source = """
+            public protocol Feed {}
+            public func read<Input: Feed>(_ input: Input) -> Int { 0 }
+            """
+        var types = Rule.Counted.types(in: source)
+        types.merge(.known(in: "public struct Sample: Feed { public init() {} }", module: "Kit_Test_Support"))
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        #expect(plan.calls.map(\.declaration) == ["read(_:)"])
+        #expect(plan.imports == ["Kit_Test_Support"])
+        let manifest = Rule.Counted.Manifest(
+            """
+            let package = Package(
+                name: "kit",
+                products: [.library(name: "Kit Test Support", targets: ["Kit Test Support"])],
+                targets: [.target(name: "Kit Test Support", path: "Tests/Support")]
+            )
+            """
+        )
+        #expect(manifest.supporting.map(\.path.description) == ["Tests/Support"])
+    }
+
+    @Test
+    func `a call whose result a count cannot keep is listed, not written`() {
+        let source = """
+            public struct View: ~Copyable, ~Escapable {
+                public init() {}
+            }
+            public struct Box {
+                public init() {}
+                public var view: Int { mutating _read { yield 0 } }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        #expect(plan.calls.map(\.declaration) == ["Box.init()"])
+        #expect(Set(plan.refusals.map(\.declaration)) == ["View.init()", "Box.view"])
+    }
+
     @Test
     func `subscripts and operators are counted, actor members listed, and macros left out`() {
         let source = """

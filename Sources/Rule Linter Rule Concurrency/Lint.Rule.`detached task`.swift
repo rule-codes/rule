@@ -28,7 +28,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard concurrencyIsSourceFile(source.file.name.path) else { return [] }
+            guard concurrencyIsSourceFile(source.file.name.id) else { return [] }
             let detached = Lint.Syntax.collect(
                 MemberAccessExprSyntax.self,
                 in: source.tree,

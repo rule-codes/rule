@@ -77,19 +77,19 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(
                     findings: [],
                     coverage: .measured,
                     applicability: .inapplicable
                 )
             }
-            let parentPackageName = manifestParentPackageName(source.file.name.path)
+            let parentPackageName = manifestParentPackageName(source.file.name.id)
             let visitor = ManifestPathDependencyVisitor(
                 source: source.file,
                 severity: severity,
                 converter: source.converter,
-                nestedTestManifest: manifestIsNestedTestManifest(source.file.name.path),
+                nestedTestManifest: manifestIsNestedTestManifest(source.file.name.id),
                 parentPackageName: parentPackageName,
                 filmSiblingName: manifestFilmSiblingName(tree: source.tree, parentPackageName: parentPackageName)
             )

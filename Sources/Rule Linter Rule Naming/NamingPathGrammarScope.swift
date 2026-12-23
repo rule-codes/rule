@@ -226,7 +226,7 @@ private func namingPathGrammarFindings(
     words: Swift::Set<Swift::String>,
     scope: NamingPathGrammarScope
 ) -> [Diagnostic.Record] {
-    let path = source.name.path
+    let path = source.name.id
     let parts = path.split(separator: "/", omittingEmptySubsequences: true).map(Swift::String.init)
     guard parts.count >= 2 else { return [] }
     guard let rootIndex = parts.firstIndex(where: { $0 == "Sources" || $0 == "Tests" })

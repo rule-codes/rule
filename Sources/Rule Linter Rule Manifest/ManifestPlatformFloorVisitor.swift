@@ -36,7 +36,7 @@ extension Lint.Rule {
             ),
         ],
         observe: { source, severity in
-            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else {
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
                 return Lint.Rule.Observation(
                     findings: [],
                     coverage: .measured,
@@ -81,7 +81,7 @@ extension Lint.Rule {
             return Lint.Rule.Observation(findings: findings, coverage: .measured)
         },
         repair: { source in
-            guard manifestIsPackageManifest(source.file.name.path, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
             let visitor = ManifestPlatformFloorVisitor(tree: source.tree)
             let declared = visitor.declared
             guard visitor.unmeasured == nil,

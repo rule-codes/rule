@@ -1,78 +1,13 @@
 public import Lint
 internal import Lint_Rule_Scope
+internal import Rule_Definitions
 internal import SwiftSyntax
 
 extension Lint.Rule {
-
-    public static let `static condition` = Lint.Rule(
-        id: "static condition",
-        default: .warning,
-        controls: [
-            .init(
-                id: "static condition with a parameter",
-                source: """
-                    extension Item {
-                      static func of(_ owner: Int) -> SQL.Where<Self> { Self.where { $0.owner.eq(owner) } }
-                    }
-                    """,
-                path: "Sources/Controls SQL/Item.swift",
-                expectation: .findings(1)
-            ),
-            .init(
-                id: "static condition as an extension on the query",
-                source: """
-                    extension SQL.Where where From == Item {
-                      func of(_ owner: Int) -> Self { self.where { $0.owner.eq(owner) } }
-                    }
-                    """,
-                path: "Sources/Controls SQL/Item.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "static condition that is a finished statement",
-                source: """
-                    extension Item {
-                      static func cancel(_ id: Int) -> some SQL.Statement<()> { Self.where { $0.id.eq(id) }.delete() }
-                    }
-                    """,
-                path: "Sources/Controls SQL/Item.swift",
-                expectation: .clean
-            ),
-            .init(
-                id: "static condition in a test file",
-                source: """
-                    extension Item {
-                      static func of(_ owner: Int) -> SQL.Where<Self> { Self.where { $0.owner.eq(owner) } }
-                    }
-                    """,
-                path: "Tests/Controls SQL Tests/Item Tests.swift",
-                expectation: .clean,
-                applicability: .inapplicable
-            ),
-        ],
-        observe: { source, severity in
-            guard !Lint.Scope.Target.isTest(source.path) else {
-                return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
-            }
-            let findings = StaticConditionVisitor.names(in: source.tree).map { name in
-                Lint.Scope.record(
-                    at: name,
-                    in: source,
-                    severity: severity,
-                    identifier: "static condition",
-                    message: `static condition message`
-                )
-            }
-            return Lint.Rule.Observation(findings: findings, coverage: .measured)
-        }
-    )
+    public static let `static condition` = Lint.Rule(.`static condition`) { source in
+        StaticConditionVisitor.names(in: source.tree).map { Site($0) }
+    }
 }
-
-package let `static condition message`: Swift::String =
-    "[static condition]: checks every static function outside `Tests/` that takes a parameter and returns a `SQL.Where` of "
-    + "the type it stands in; it has no exemption list. Such a condition does not chain, so the next question writes it "
-    + "again. Fix: make it a method on the query, `extension SQL.Where where From == Record { func of(_ owner: Int) -> Self "
-    + "{ self.where { $0.owner.eq(owner) } } }`, and call it as `Record.all.of(owner)`."
 
 internal enum StaticConditionVisitor {}
 

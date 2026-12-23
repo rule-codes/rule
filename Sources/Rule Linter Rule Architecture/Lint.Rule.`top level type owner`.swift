@@ -14,7 +14,7 @@ extension Lint.Rule {
             controls: architectureTopLevelTypeOwnerControls(in: repository),
             observe: { source, severity in
                 guard let repository, (repository.kind ?? .control) != .control,
-                    let target = Manifest.target(ofPath: source.file.name.path),
+                    let target = Manifest.target(ofPath: source.file.name.id),
                     !target.hasSuffix("Test Support"),
                     !target.split(separator: " ").contains(where: { $0 == "Macro" || $0 == "Macros" })
                 else {

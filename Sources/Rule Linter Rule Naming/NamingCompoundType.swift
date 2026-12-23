@@ -54,7 +54,7 @@ extension Lint.Rule {
                 ),
             ],
             observe: Lint.Rule.measured { source, severity in
-                guard !namingIsPackageManifest(source.file.name.path) else { return [] }
+                guard !namingIsPackageManifest(source.file.name.id) else { return [] }
                 return Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
                     guard let name = NamingCompoundType.flaggedName(declaration, words: words) else { return nil }
                     return Lint.Scope.record(

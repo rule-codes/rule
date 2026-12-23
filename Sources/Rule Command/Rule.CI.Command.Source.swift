@@ -137,7 +137,7 @@ extension Rule.CI.Command.Source {
                 let diagnostic = finding.diagnostic
                 let location = diagnostic.location
                 findings.append(
-                    "\(location.file.path ?? location.file.id):\(location.line):\(location.column): "
+                    "\(location.file.path?.string ?? location.file.id):\(location.line):\(location.column): "
                         + "\(diagnostic.severity): [\(measurement.engine.token) \(finding.rule.token)] "
                         + diagnostic.message
                 )

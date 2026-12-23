@@ -26,6 +26,12 @@ extension Lint.Rule {
                 expectation: .findings(1)
             ),
             .init(
+                id: "lock without reason other type named Lock",
+                source: "struct Signature { var lock: Lock?\nlet field = Lock(action: .include) }",
+                path: "Sources/Concurrency Consumer/Signature.swift",
+                expectation: .clean
+            ),
+            .init(
                 id: "lock without reason local",
                 source: "func f() { let count = Mutex(0) }",
                 path: "Sources/Concurrency Consumer/Local.swift",
