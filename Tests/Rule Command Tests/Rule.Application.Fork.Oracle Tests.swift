@@ -48,6 +48,32 @@
                 #expect(Rule.CI.Command.text(atPath: "\(tests)/RuleForkOracle.swift") != nil)
             }
 
+            @Test
+            func `the fork's own test directory stays beside the upstream's`() throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-fork-oracle-tests", key: "", suffix: "")
+                let root = File.Directory(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-fork-oracle-own-"))
+                defer { try? root.delete.recursive() }
+                let upstream = "\(root.path)/upstream/Tests"
+                let checkout = "\(root.path)/fork"
+                let tests = "\(root.path)/package/Tests"
+                for directory in ["\(upstream)/A Tests", "\(checkout)/Tests/A Tests", "\(checkout)/Tests/Fork Tests"] {
+                    try Rule.Application.Compose.make(directory)
+                }
+                try Rule.Application.Compose.write("upstream\n", at: "\(upstream)/A Tests/A.swift")
+                try Rule.Application.Compose.write("fork\n", at: "\(checkout)/Tests/A Tests/A.swift")
+                try Rule.Application.Compose.write("own\n", at: "\(checkout)/Tests/Fork Tests/B.swift")
+
+                let kept = try Rule.Application.Fork.Oracle.lay(
+                    tests: upstream,
+                    beside: ["Tests/A Tests", "Tests/Fork Tests"],
+                    of: checkout,
+                    into: tests
+                )
+                #expect(kept == ["Tests/Fork Tests"])
+                #expect(Rule.CI.Command.text(atPath: "\(tests)/A Tests/A.swift") == "upstream\n")
+                #expect(Rule.CI.Command.text(atPath: "\(tests)/Fork Tests/B.swift") == "own\n")
+            }
+
             static let manifest = """
                 // swift-tools-version: 6.0
                 import PackageDescription

@@ -46,11 +46,11 @@
                     inventory, found by origin's address, names its upstream and the version it matches. The command \
                     clones the upstream at that version's tag into the work directory and writes a package there: the \
                     fork's manifests and links to the fork's files, with the upstream's Tests in the place of the \
-                    fork's. Nothing in the fork's checkout is written. It builds the tests; each test file with a \
+                    fork's; a test target under Tests that the upstream has not stays beside them. Nothing in the fork's checkout is written. It builds the tests; each test file with a \
                     compiler's error is set aside and the rest is built again, round after round, until what is left \
                     compiles. Then it runs the tests in parallel, so that XCTest writes its report too, and counts \
                     the upstream's tests and the fork's own that ran. When tests fail, it runs the upstream's tests at its tag \
-                    the same way, in a fresh clone; a test that fails there too is named in the output and is no gap. A gap is a test target of the upstream that the \
+                    the same way, in a fresh clone; a file that does not compile there is left out of that run; a test that fails there too is named in the output and is no gap. A gap is a test target of the upstream that the \
                     fork's manifest does not declare, a compiler's error in a test file, a test case that fails, or a run that does \
                     not end. A file set aside in one round can break the files that use it, so a gap of a later round \
                     may follow from an earlier one; each gap says its round. The gaps are written as JSON Lines to \
@@ -154,39 +154,21 @@
                         try Rule::Rule.Composition.link(at: "\(package)/\(entry)", to: "\(checkout)/\(entry)")
                     }
                 }
-                try Rule::Rule.Composition.link(at: "\(package)/Tests", to: "\(clone)/Tests")
-                return (theirs: theirs, ours: ours.map(\.name))
+                let own = ours.filter { $0.directory.hasPrefix("Tests/") && !theirs.contains($0.name) }.map(\.directory)
+                let kept = try Self.lay(tests: "\(clone)/Tests", beside: own, of: "\(checkout)", into: "\(package)/Tests")
+                return (theirs: theirs, ours: ours.map(\.name), own: kept)
             }
             var gaps = Rule::Rule.Fork.Oracle.gaps(targets: targets.theirs, declared: targets.ours)
             let tool = Rule.Application.Compose()
             let built = File.Directory(try Rule.Application.Compose.path(package))
-            let roots = [package: "", "\(checkout)": "", "\(clone)/Tests": "Tests"]
-            var aside: [Swift.String] = []
-            var number = 0
-            building: while true {
-                number += 1
-                guard number <= Self.rounds else {
-                    throw .process("the tests still do not compile after \(Self.rounds) builds; see \(logs)")
-                }
-                let build = try await tool.swift(["build", "--build-tests"], in: built, log: "\(logs)/build-\(number).log")
-                var succeeded = false
-                if case .exited(code: 0) = build.status { succeeded = true }
-                switch Rule::Rule.Fork.Oracle.Round(output: build.text, succeeded: succeeded, roots: roots, number: number) {
-                case .compiled:
-                    break building
-
-                case .stopped(let line):
-                    throw .process("build \(number) failed outside the upstream's tests: \(line); see \(logs)/build-\(number).log")
-
-                case .aside(let found, let files):
-                    print("build \(number): \(found.count) errors, \(files.count) test files set aside")
-                    gaps += found
-                    aside += files
-                    try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-                        for file in files { Rule.Application.Sweep.remove("\(package)/\(file)") }
-                    }
-                }
+            var roots = [package: "", "\(checkout)": "", "\(clone)/Tests": "Tests"]
+            for directory in targets.own {
+                roots["\(package)/\(directory)"] = "fork/\(directory)"
+                roots["\(checkout)/\(directory)"] = "fork/\(directory)"
             }
+            let compiled = try await Self.compile(built, at: package, roots: roots, log: "\(logs)/build")
+            gaps += compiled.gaps
+            let (aside, number) = (compiled.aside, compiled.builds)
             let run = try await tool.swift(
                 ["test", "--skip-build", "--parallel", "--xunit-output", report],
                 in: built,
@@ -204,7 +186,7 @@
                 try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
                     _ = try Self.lay(upstream, at: matches, to: clone, without: removed)
                 }
-                theirs = try await Self.failures(of: clone, report: "\(work)/upstream-xunit.xml", log: "\(logs)/upstream-test.log")
+                theirs = try await Self.failures(of: clone, report: "\(work)/upstream-xunit.xml", logs: "\(logs)/upstream")
             }
             let split = Rule::Rule.Fork.Oracle.gaps(failures: failures, upstream: theirs)
             gaps += split.fork
@@ -259,15 +241,76 @@
             return targets.map(\.name)
         }
 
+        static func lay(
+            tests upstream: Swift.String,
+            beside own: [Swift.String],
+            of checkout: Swift.String,
+            into tests: Swift.String
+        ) throws(Rule::Rule.Error) -> [Swift.String] {
+            try Rule.Application.Compose.make(tests)
+            let theirs = try Rule.Application.Sweep.Graph.entries(of: upstream)
+            for entry in theirs {
+                try Rule::Rule.Composition.link(at: "\(tests)/\(entry)", to: "\(upstream)/\(entry)")
+            }
+            let kept = own.filter { directory in
+                !theirs.contains(Swift.String(directory.dropFirst("Tests/".count)))
+            }
+            for directory in kept {
+                try Rule::Rule.Composition.link(
+                    at: "\(tests)/\(directory.dropFirst("Tests/".count))",
+                    to: "\(checkout)/\(directory)"
+                )
+            }
+            return kept
+        }
+
+        private static func compile(
+            _ directory: File.Directory,
+            at package: Swift.String,
+            roots: [Swift.String: Swift.String],
+            log: Swift.String
+        ) async throws(Rule::Rule.Error) -> (gaps: [Rule::Rule.Fork.Oracle.Gap], aside: [Swift.String], builds: Swift.Int) {
+            var gaps: [Rule::Rule.Fork.Oracle.Gap] = []
+            var aside: [Swift.String] = []
+            var number = 0
+            building: while true {
+                number += 1
+                guard number <= Self.rounds else {
+                    throw .process("the tests still do not compile after \(Self.rounds) builds; see \(log)-*.log")
+                }
+                let build = try await Rule.Application.Compose().swift(["build", "--build-tests"], in: directory, log: "\(log)-\(number).log")
+                var succeeded = false
+                if case .exited(code: 0) = build.status { succeeded = true }
+                switch Rule::Rule.Fork.Oracle.Round(output: build.text, succeeded: succeeded, roots: roots, number: number) {
+                case .compiled:
+                    break building
+
+                case .stopped(let line):
+                    throw .process("build \(number) failed outside the upstream's tests: \(line); see \(log)-\(number).log")
+
+                case .aside(let found, let files):
+                    print("build \(number): \(found.count) errors, \(files.count) test files set aside")
+                    gaps += found
+                    aside += files
+                    try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+                        for file in files { Rule.Application.Sweep.remove("\(package)/\(file)") }
+                    }
+                }
+            }
+            return (gaps, aside, number)
+        }
+
         private static func failures(
             of clone: Swift.String,
             report: Swift.String,
-            log: Swift.String
+            logs: Swift.String
         ) async throws(Rule::Rule.Error) -> [Rule::Rule.Sweep.XUnit.Failure] {
+            let directory = File.Directory(try Rule.Application.Compose.path(clone))
+            _ = try await Self.compile(directory, at: clone, roots: [clone: ""], log: "\(logs)-build")
             _ = try await Rule.Application.Compose().swift(
-                ["test", "--parallel", "--xunit-output", report],
-                in: File.Directory(try Rule.Application.Compose.path(clone)),
-                log: log,
+                ["test", "--skip-build", "--parallel", "--xunit-output", report],
+                in: directory,
+                log: "\(logs)-test.log",
                 timeout: .seconds(3600)
             )
             var reports: [Swift.String] = []
