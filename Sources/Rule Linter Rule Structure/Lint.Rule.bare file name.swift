@@ -15,7 +15,7 @@
             }
         ) { source in
             guard let name = structureJudgedFileName(source) else { return [] }
-            let other = structureNamesakes(of: source.path.underlying, besides: source.path.underlying, in: source)
+            let other = structureNamesakes(of: source.path.portable, besides: source.path.portable, in: source)
                 .filter { $0.split(separator: "/").last.map { $0 != "\(name).swift" } ?? false }
                 .min()
             let start = AbsolutePosition(utf8Offset: 0)
@@ -26,7 +26,7 @@
     }
 
     private func structureJudgedFileName(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
-        let parts = source.path.underlying.split(separator: "/")
+        let parts = source.path.portable.split(separator: "/")
         guard parts.dropLast().contains(where: { $0 == "Sources" || $0 == "Tests" }), let file = parts.last, file.hasSuffix(".swift")
         else { return nil }
         return Swift::String(file.dropLast(".swift".count))
@@ -41,7 +41,7 @@
         besides own: Swift::String,
         in source: borrowing Lint.Source.Parsed
     ) -> [Swift::String] {
-        let others = source.index.imports.keys.map(\.underlying).filter { $0 != own && structureHasOneFileName($0, path) }
+        let others = source.index.imports.keys.map(\.portable).filter { $0 != own && structureHasOneFileName($0, path) }
         guard !others.isEmpty else { return [] }
         let targets = ManifestPackageSources.of(source)?.graph.targets.map { $0.directory + "/" } ?? []
         func target(_ path: Swift::String) -> Swift::String {

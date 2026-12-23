@@ -23,7 +23,7 @@
         _ source: borrowing Lint.Source.Parsed,
         upstream: Swift::Set<Swift::String>?
     ) -> [Lint.Rule.Site]? {
-        guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else { return nil }
+        guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else { return nil }
         let visitor = ManifestDefaultTraitVisitor(tree: source.tree)
         let traits = upstream.map { $0.sorted().map { "\"\($0)\"" }.joined(separator: ", ") }
         return visitor.defaults.filter { upstream == nil || $0.traits != upstream }.map { declared in

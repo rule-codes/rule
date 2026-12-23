@@ -33,7 +33,7 @@
         @Test
         func `each control of the standard yields its declared count`() {
             for control in `Lint.Rule Tests`.`platform standard name Tests`.rule().controls {
-                let findings = `Lint.Rule Tests`.`platform standard name Tests`.findings(in: control.source, file: control.path.underlying)
+                let findings = `Lint.Rule Tests`.`platform standard name Tests`.findings(in: control.source, file: control.path.portable)
                 #expect(findings.count == control.expectation.count, "\(control.id.underlying)")
             }
         }
@@ -71,7 +71,7 @@
             let parsed = Lint.Source.parsed(
                 from: "func now() -> UInt64 { clock_gettime_nsec_np(CLOCK_UPTIME_RAW) }",
                 file: "/__w/.github/.github/work/lintfleet/iso-9945/Sources/ISO 9945 Kernel Clock/Clock.swift",
-                path: Lint.Source.Path("Sources/ISO 9945 Kernel Clock/Clock.swift")
+                path: Path::Path(stringLiteral: "Sources/ISO 9945 Kernel Clock/Clock.swift")
             )
             #expect(`Lint.Rule Tests`.`platform standard name Tests`.rule().observe(parsed, .warning).findings.count == 2)
         }

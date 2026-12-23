@@ -275,7 +275,7 @@
         public static let `layer import` = Lint.Rule(
             .`layer import`,
             observe: { source, severity in
-                guard Lint.Seam.Manifest.prefix(of: source.path.underlying) != nil else {
+                guard Lint.Seam.Manifest.prefix(of: source.path.portable) != nil else {
                     return Lint.Framework.layers(source, severity)
                 }
                 let layers = Lint.Seam.Manifest.observation(
@@ -552,7 +552,7 @@
         public static let `string catalog` = Lint.Rule(
             .`string catalog`,
             observe: { source, severity in
-                guard let folder = Lint.Seam.Manifest.prefix(of: source.path.underlying) else {
+                guard let folder = Lint.Seam.Manifest.prefix(of: source.path.portable) else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
                 }
                 let catalogs: [(path: Swift::String, keys: [Swift::String]?)]
@@ -684,7 +684,7 @@
         public static let `xcode package reference` = Lint.Rule(
             .`xcode package reference`,
             observe: { source, severity in
-                let path = source.path.underlying
+                let path = source.path.portable
                 if path.hasSuffix(".pbxproj") {
                     return Lint.Rule.Observation(
                         findings: xcodePackageReferences(source.tree.description).map { reference in

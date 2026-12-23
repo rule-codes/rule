@@ -42,7 +42,7 @@
             rule.observe(
                 Lint.Source.parsed(
                     from: control.source,
-                    file: Lint.Source.Name(control.path.underlying),
+                    file: Lint.Source.Name(control.path.portable),
                     types: Lint.Brand.types(in: Parser.parse(source: control.source)),
                     index: control.index(tree: Parser.parse(source: control.source), parse: { Parser.parse(source: $0) })
                 ),
@@ -71,7 +71,7 @@
             let repository = Lint.Place.Repository("kernel", kind: kind.name)
             for rule in `Lint.Rule Tests`.`allocation Tests`.rules(in: repository) {
                 for control in rule.controls where control.expectation.count > 0 {
-                    let observation = `Lint.Rule Tests`.`allocation Tests`.observe(rule, control.source, path: control.path.underlying)
+                    let observation = `Lint.Rule Tests`.`allocation Tests`.observe(rule, control.source, path: control.path.portable)
                     #expect(observation.findings.count == control.expectation.count, "\(control.id.underlying)")
                 }
             }

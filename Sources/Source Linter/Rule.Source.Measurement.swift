@@ -75,16 +75,16 @@
                         edits.map { edit in
                             switch edit {
                             case .rewrite(let path, let contents):
-                                .rewrite(path: path.underlying, contents: contents)
+                                .rewrite(path: path.portable, contents: contents)
 
                             case .create(let path, let contents):
-                                .create(path: path.underlying, contents: contents)
+                                .create(path: path.portable, contents: contents)
 
                             case .move(let from, let to):
-                                .move(from: from.underlying, to: to.underlying)
+                                .move(from: from.portable, to: to.portable)
 
                             case .delete(let path):
-                                .delete(path: path.underlying)
+                                .delete(path: path.portable)
                             }
                         }
                     )

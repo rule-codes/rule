@@ -152,7 +152,7 @@
         func `the fork variant's controls hold`() {
             let rule = Lint.Rule.`default trait`(upstream: ["Clocks", "Foundation"])
             for control in rule.controls {
-                let observation = rule.observe(Lint.Source.parsed(from: control.source, file: Lint.Source.Name(control.path.underlying)), .warning)
+                let observation = rule.observe(Lint.Source.parsed(from: control.source, file: Lint.Source.Name(control.path.portable)), .warning)
                 switch control.expectation {
                 case .clean: #expect(observation.findings.isEmpty)
                 case .findings(let count): #expect(observation.findings.count == count)

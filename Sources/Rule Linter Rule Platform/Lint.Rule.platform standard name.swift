@@ -19,7 +19,7 @@
                 shims.insert(Swift::String(repository.name.lowercased().filter { $0.isLetter || $0.isNumber }) + "_")
             }
             return Lint.Rule(.`platform standard name`(standard: standard)) { [shims] source in
-                guard standard, platformIsLibrarySource(source.path.underlying) else { return nil }
+                guard standard, platformIsLibrarySource(source.path.portable) else { return nil }
                 return PlatformStandardName.found(in: source.tree, shims: shims).map { found in
                     Lint.Rule.Site(found.node, case: "not of the standard", ["name": found.name])
                 }

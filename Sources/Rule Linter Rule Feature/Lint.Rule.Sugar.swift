@@ -22,7 +22,7 @@
 
     extension Lint.Rule.Sugar {
 
-        static func isCore(_ path: Lint.Source.Path) -> Swift::Bool {
+        static func isCore(_ path: Path::Path) -> Swift::Bool {
             guard !Lint.Scope.Target.isTest(path), let target = Lint.Scope.Target.name(of: path) else { return false }
             let role = target.split(separator: " ").last.map(Swift::String.init) ?? target
             return !["Feature", "SwiftUI", "App", "Server"].contains(role)

@@ -39,7 +39,7 @@
             for control in Lint.Rule.`c library selection`(in: Rule.Repository.Standing(layer: layer)).controls {
                 let observation = `Lint.Rule Tests`.`c library selection Tests`.observation(
                     control.source,
-                    file: control.path.underlying,
+                    file: control.path.portable,
                     layer: layer
                 )
                 #expect(observation.findings.count == control.expectation.count, "\(control.id.underlying)")
@@ -96,8 +96,8 @@
                         """
                 )
             )
-            #expect(`Platform C Library Selection`.library(at: Lint.Source.Path("Sources/Linux Kernel/A.swift"), in: graph) == "ISO_9945_C_Library")
-            #expect(`Platform C Library Selection`.library(at: Lint.Source.Path("Sources/Linux Kernel Thread/A.swift"), in: graph) == nil)
+            #expect(`Platform C Library Selection`.library(at: Path::Path(stringLiteral: "Sources/Linux Kernel/A.swift"), in: graph) == "ISO_9945_C_Library")
+            #expect(`Platform C Library Selection`.library(at: Path::Path(stringLiteral: "Sources/Linux Kernel Thread/A.swift"), in: graph) == nil)
         }
     }
 

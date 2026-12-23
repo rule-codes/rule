@@ -8,7 +8,7 @@
         public static let `test target naming` = Lint.Rule(
             .`test target naming`,
             repair: { source in
-                guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+                guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
                     return .unchanged
                 }
                 let visitor = ManifestTestTargetNamingVisitor(tree: source.tree)
@@ -21,7 +21,7 @@
                 return .edits([.rewrite(path: source.path, contents: rewritten.description)])
             },
             observe: { source, severity in
-                guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+                guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
                     return Lint.Rule.Observation(
                         findings: [],
                         coverage: .measured,

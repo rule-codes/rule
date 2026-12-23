@@ -100,7 +100,7 @@
         private static func applies(_ rule: Lint.Rule, in repository: Lint.Place.Repository?) -> Swift::Bool {
             let controls = rule.controls.filter { $0.applicability.isApplicable }
             guard rule.definition != nil, let repository else { return !controls.isEmpty }
-            let title = Lint.Source.Path("Sources/\(repository.words.joined(separator: " "))/Title.swift")
+            let title: Path::Path = "Sources/\(repository.words.joined(separator: " "))/Title.swift"
             return controls.contains { control in
                 [control.path, title].contains { path in
                     Self.observe(control, at: path, in: repository, with: rule, severity: rule.severity.default).applicability.isApplicable
@@ -110,7 +110,7 @@
 
         private static func observe(
             _ control: Lint.Rule.Control,
-            at path: Lint.Source.Path,
+            at path: Path::Path,
             in repository: Lint.Place.Repository? = nil,
             with rule: Lint.Rule,
             severity: Diagnostic.Severity
@@ -127,19 +127,10 @@
                 packages: control.packages,
                 repository: repository ?? control.repository
             )
-            let file: Path::Path
-            do throws(Path::Path.Error) {
-                file = try Path::Path(validating: path.underlying)
-            } catch {
-                return Lint.Rule.Observation(
-                    findings: [],
-                    coverage: .unmeasured(.other(code: "control-path-invalid", detail: "\(control.id.underlying): \(error)"))
-                )
-            }
             var manager = Source.Manager()
             let fileID = manager.register(
-                fileID: path.underlying,
-                filePath: file,
+                fileID: path.portable,
+                filePath: path,
                 content: [Byte](utf8: control.source)
             )
             let tree = Parser.parse(source: control.source)
@@ -147,7 +138,7 @@
                 file: manager.file(for: fileID),
                 path: path,
                 tree: tree,
-                converter: SourceLocationConverter(fileName: path.underlying, tree: tree),
+                converter: SourceLocationConverter(fileName: path.portable, tree: tree),
                 types: Lint.Brand.types(in: tree),
                 index: placed.index(tree: tree) { Parser.parse(source: $0) }
             )

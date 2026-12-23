@@ -27,22 +27,22 @@
             let control = Lint.Rule.Control(
                 id: "probe",
                 source: source,
-                path: Lint.Source.Path(file),
+                path: Path::Path(stringLiteral: file),
                 expectation: .clean,
-                files: Dictionary(uniqueKeysWithValues: files.map { (Lint.Source.Path($0.key), $0.value) })
+                files: Dictionary(uniqueKeysWithValues: files.map { (Path::Path(stringLiteral: $0.key), $0.value) })
             )
             let index = control.index(tree: Parser.parse(source: source)) { Parser.parse(source: $0) }
             let parsed = Lint.Source.parsed(
                 from: source,
                 file: Lint.Source.Name(root.isEmpty ? file : root + "/" + file),
-                path: Lint.Source.Path(file),
+                path: Path::Path(stringLiteral: file),
                 index: index
             )
             return rule.repair(parsed)
         }
 
         static func findings(_ rule: Lint.Rule, _ source: String, file: String) -> Int {
-            rule.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file), path: Lint.Source.Path(file)), .warning)
+            rule.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file), path: Path::Path(stringLiteral: file)), .warning)
                 .findings.count
         }
 
@@ -79,7 +79,7 @@
                 let parsed = Lint.Source.parsed(
                     from: source,
                     file: Lint.Source.Name(root + "/" + file),
-                    path: Lint.Source.Path(file)
+                    path: Path::Path(stringLiteral: file)
                 )
                 #expect(rule.observe(parsed, .warning).findings.isEmpty)
             }

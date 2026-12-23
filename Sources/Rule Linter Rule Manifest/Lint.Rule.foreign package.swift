@@ -18,7 +18,7 @@
         private static func `foreign package`(applies: Swift::Bool, exceptions: [Manifest.Foreign.Exception]) -> Lint.Rule {
             Lint.Rule(.`foreign package`(judged: applies), default: .error) { source in
                 guard applies,
-                    manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description)
+                    manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description)
                 else { return nil }
                 let excepted = Swift::Set(exceptions.map(\.dependency))
                 return Lint.Syntax.collect(

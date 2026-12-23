@@ -8,7 +8,7 @@
     extension Lint.Rule {
         public static let `unchecked test` = Lint.Rule(.`unchecked test`) { source in
             if Manifest.isUpstream(source.index.license) { return [] }
-            let components = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true)
+            let components = source.path.portable.split(separator: "/", omittingEmptySubsequences: true)
             guard components.contains("Tests"), !components.contains("Fixtures"),
                 !components.contains(where: { $0.hasPrefix(".") })
             else { return [] }
@@ -24,7 +24,7 @@
     extension Lint.Rule {
         public static let `untimed test` = Lint.Rule(.`untimed test`) { source in
             if Manifest.isUpstream(source.index.license) { return [] }
-            let components = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true)
+            let components = source.path.portable.split(separator: "/", omittingEmptySubsequences: true)
             guard components.contains("Tests"), !components.contains("Fixtures"),
                 !components.contains(where: { $0.hasPrefix(".") })
             else { return [] }

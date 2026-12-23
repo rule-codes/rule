@@ -8,7 +8,7 @@
     @Suite struct `Lint.Rule.unfailing test Tests` {
         static func count(_ body: Swift::String) -> Swift::Int {
             let file = "Tests/Fixture Tests/Stack Tests.swift"
-            let parsed = Lint.Source.parsed(from: "@Test func `a`() throws { \(body) }", file: Lint.Source.Name(file), path: Lint.Source.Path(file))
+            let parsed = Lint.Source.parsed(from: "@Test func `a`() throws { \(body) }", file: Lint.Source.Name(file), path: Path::Path(stringLiteral: file))
             return Lint.Rule.`unfailing test`.observe(parsed, .warning).findings.count
         }
 

@@ -25,7 +25,7 @@
         }
 
         static func hits(_ kind: Kind, in source: borrowing Lint.Source.Parsed, reach: Reach) -> [Hit] {
-            let everywhere = reach == .app && !Self.isTest(source.path.underlying)
+            let everywhere = reach == .app && !Self.isTest(source.path.portable)
             let scan = Scan(
                 tree: source.tree,
                 index: Lint.Rule.Scope.Index.of(source),

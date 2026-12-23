@@ -23,7 +23,7 @@
             identifier: Swift::String,
             findings: (Lint.Seam.Manifest) -> [Finding]
         ) -> Lint.Rule.Observation {
-            guard let prefix = prefix(of: source.path.underlying) else {
+            guard let prefix = prefix(of: source.path.portable) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let manifest = read(source.tree, nested: !prefix.isEmpty)

@@ -50,7 +50,7 @@
             @Test
             func `every control holds`() {
                 for control in Lint.Rule.`address as text`.controls {
-                    let observation = Lint.Rule.`address as text`.observation(control.source, at: control.path.underlying)
+                    let observation = Lint.Rule.`address as text`.observation(control.source, at: control.path.portable)
                     #expect(observation.applicability == control.applicability, "\(control.id.underlying)")
                     #expect(observation.findings.count == control.expectation.count, "\(control.id.underlying)")
                 }

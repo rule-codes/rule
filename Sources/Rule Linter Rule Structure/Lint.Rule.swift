@@ -13,7 +13,7 @@
         public static let `file name nested path` = Lint.Rule(
             .`file name nested path`,
             repair: { source in
-                let path = source.path.underlying
+                let path = source.path.portable
                 let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
                 if structureIsEntryPointFile(source) { return .unchanged }
                 guard let mismatch = structureFileNameNestedPathMismatch(basename: filename, tree: source.tree) else {
@@ -309,12 +309,12 @@
     }
 
     internal func structureEmptySourceFileDeletable(_ source: borrowing Lint.Source.Parsed) -> Swift::Bool {
-        let own = source.path.underlying
+        let own = source.path.portable
         let parts = own.split(separator: "/")
         guard parts.count > 2, let filename = parts.last else { return false }
         let target = parts.prefix(2)
         let siblings = source.index.imports.keys.contains { other in
-            other.underlying != own && other.underlying.split(separator: "/").prefix(2).elementsEqual(target)
+            other.portable != own && other.portable.split(separator: "/").prefix(2).elementsEqual(target)
         }
         guard siblings else { return false }
         let absolute = source.file.name.id

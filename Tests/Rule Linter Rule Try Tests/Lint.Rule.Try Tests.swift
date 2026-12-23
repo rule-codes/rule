@@ -27,7 +27,7 @@
             let id = manager.register(fileID: file, filePath: "\(file)", content: [Byte](utf8: source))
             let parsed = Lint.Source.Parsed(
                 file: manager.file(for: id),
-                path: Lint.Source.Path(file),
+                path: Path::Path(stringLiteral: file),
                 tree: tree,
                 converter: converter
             )

@@ -12,7 +12,7 @@
         public static func `platform one system`(in standing: Rule::Rule.Repository.Standing) -> Lint.Rule {
             let standard = standing.layer == .standard
             return Lint.Rule(.`platform one system`(standard: standard)) { source in
-                guard standard, platformIsLibrarySource(source.path.underlying) else { return nil }
+                guard standard, platformIsLibrarySource(source.path.portable) else { return nil }
                 return PlatformOneSystem.found(in: source.tree).map { found in
                     Lint.Rule.Site(found.node, case: "one system only", ["name": found.name, "condition": found.condition])
                 }

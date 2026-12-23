@@ -17,7 +17,7 @@
         internal static let interfaceRoles: Swift::Set<Swift::String> = ["SwiftUI", "App", "Intents"]
 
         package init?(_ source: borrowing Lint.Source.Parsed) {
-            let components = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true)
+            let components = source.path.portable.split(separator: "/", omittingEmptySubsequences: true)
                 .filter { $0 != "." }.map(Swift::String.init)
             guard let anchor = components.dropLast().firstIndex(where: { $0 == "Sources" || $0 == "Tests" }),
                 anchor + 2 < components.count

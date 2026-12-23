@@ -27,7 +27,7 @@
 
         static let parsers: Swift::Set<Swift::String> = ["JSONDecoder", "JSONSerialization", "PropertyListDecoder", "XMLParser"]
 
-        static func holds(_ path: Lint.Source.Path) -> Swift::Bool {
+        static func holds(_ path: Path::Path) -> Swift::Bool {
             guard !Lint.Scope.Target.isTest(path), let target = Lint.Scope.Target.name(of: path) else { return false }
             return target.split(separator: " ").last == "Host"
         }

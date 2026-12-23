@@ -124,7 +124,7 @@
         guard units.count > 1 else { return .unchanged }
         guard Swift::Set(units.map { chunks[$0].path }).count == units.count else { return .unchanged }
 
-        let path = source.path.underlying
+        let path = source.path.portable
         let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
         let basename = Swift::String(filename.dropLast(".swift".count))
         let directory = path.lastIndex(of: "/").map { Swift::String(path[...$0]) } ?? ""
@@ -164,7 +164,7 @@
             }
         }
 
-        var edits: [Lint.Rule.Repair.Edit<Lint.Source.Path, Swift::String>] = []
+        var edits: [Lint.Rule.Repair.Edit<Path::Path, Swift::String>] = []
         var taken: Swift::Set<Swift::String> = []
         let header = plainImports.isEmpty ? "" : plainImports.joined(separator: "\n") + "\n\n"
         for unit in units where unit != home && destination[unit] == unit {
@@ -177,7 +177,8 @@
             let text = chunks.indices.filter { destination[$0] == unit }.map { chunks[$0].text }.joined()
             var contents = header + structureTrimmedLines(text) + "\n"
             if let condition { contents = condition + "\n" + contents + "#endif\n" }
-            edits.append(.create(path: Lint.Source.Path(target), contents: contents))
+            guard let created = try? Path::Path(validating: target) else { return .unchanged }
+            edits.append(.create(path: created, contents: contents))
         }
         let whole = Swift::Array(tree.description.utf8)
         let before = Swift::String(decoding: whole[..<list.position.utf8Offset], as: UTF8.self)

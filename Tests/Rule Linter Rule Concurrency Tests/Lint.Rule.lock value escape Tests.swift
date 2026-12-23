@@ -19,13 +19,13 @@
             let control = Lint.Rule.Control(
                 id: "probe",
                 source: source,
-                path: Lint.Source.Path(file),
+                path: Path::Path(stringLiteral: file),
                 expectation: .clean,
-                files: Dictionary(uniqueKeysWithValues: files.map { (Lint.Source.Path($0.key), $0.value) })
+                files: Dictionary(uniqueKeysWithValues: files.map { (Path::Path(stringLiteral: $0.key), $0.value) })
             )
             let index = control.index(tree: Parser.parse(source: source)) { Parser.parse(source: $0) }
             return rule.observe(
-                Lint.Source.parsed(from: source, file: Lint.Source.Name(file), path: Lint.Source.Path(file), index: index),
+                Lint.Source.parsed(from: source, file: Lint.Source.Name(file), path: Path::Path(stringLiteral: file), index: index),
                 .warning
             ).findings.count
         }

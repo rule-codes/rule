@@ -5,13 +5,13 @@
 
     extension Rule.Catalog {
         package struct Example: Sendable, Equatable {
-            package let path: Lint.Source.Path
+            package let path: Path::Path
             package let source: Swift::String
             package let files: [Swift::String: Swift::String]
             package let facts: [Swift::String]
 
             package init(
-                path: Lint.Source.Path,
+                path: Path::Path,
                 source: Swift::String,
                 files: [Swift::String: Swift::String] = [:],
                 facts: [Swift::String] = []
@@ -38,7 +38,7 @@
             if let repository = control.repository { facts.append("the repository \(repository.name), a \(repository.kind)") }
             facts += control.documents.sorted().map { "the document \($0)" }
             facts += control.packages.sorted().map { "the nested package \($0)" }
-            self.init(path: control.path, source: control.source, files: Dictionary(uniqueKeysWithValues: control.files.map { ($0.key.underlying, $0.value) }), facts: facts)
+            self.init(path: control.path, source: control.source, files: Dictionary(uniqueKeysWithValues: control.files.map { ($0.key.portable, $0.value) }), facts: facts)
         }
 
         package var kind: Rule.Source.Kind { Rule.Catalog.kind(of: path) }

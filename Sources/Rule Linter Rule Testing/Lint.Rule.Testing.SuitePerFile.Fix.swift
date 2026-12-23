@@ -11,7 +11,7 @@
         guard let test = Manifest.Test(source) else { return .unchanged }
         var merge = `Testing Suite Merge`(of: source.tree)
         guard !merge.outline.tests.isEmpty else { return .unchanged }
-        let known = Swift::Set(source.index.imports.keys.map(\.underlying))
+        let known = Swift::Set(source.index.imports.keys.map(\.portable))
         let home = testingSuiteHome(of: test, suites: merge.outline.suites, known: known)
         var before: [CodeBlockItemSyntax] = []
         var after: [CodeBlockItemSyntax] = []
@@ -36,9 +36,10 @@
         }
         contents += "\n}" + after.map(text).joined() + "\n"
         guard !rewriter.isAmbiguous else { return .unchanged }
-        var edits: [Lint.Rule.Repair.Edit<Lint.Source.Path, Swift::String>] = [.rewrite(path: source.path, contents: contents)]
+        var edits: [Lint.Rule.Repair.Edit<Path::Path, Swift::String>] = [.rewrite(path: source.path, contents: contents)]
         if home.path != ManifestPackageSources.relative(source) {
-            edits.append(.move(from: source.path, to: Lint.Source.Path(home.path)))
+            guard let moved = try? Path::Path(validating: home.path) else { return .unchanged }
+            edits.append(.move(from: source.path, to: moved))
         }
         return .edits(edits)
     }

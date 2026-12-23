@@ -8,7 +8,7 @@
     extension Lint.Rule {
         public static let `discarded task` = Lint.Rule(.`discarded task`, suppression: .next) { source in
             guard concurrencyIsSourceFile(source.file.name.id),
-                !concurrencyIsExecutable(source.path.underlying, tree: source.tree, index: source.index)
+                !concurrencyIsExecutable(source.path.portable, tree: source.tree, index: source.index)
             else { return [] }
             return ConcurrencyDiscardedTask.findings(in: source.tree).map { finding in
                 Lint.Rule.Site(at: finding.position, case: finding.wakesWaiters ? "wake" : "discarded")
@@ -28,7 +28,7 @@
         }
         guard let sources = components.lastIndex(of: "Sources"), sources + 2 < components.count else { return false }
         let target = components[...(sources + 1)].joined(separator: "/")
-        return index.imports.keys.contains { $0.underlying.hasSuffix(target + "/main.swift") }
+        return index.imports.keys.contains { $0.portable.hasSuffix(target + "/main.swift") }
     }
 
     internal enum ConcurrencyDiscardedTask {
