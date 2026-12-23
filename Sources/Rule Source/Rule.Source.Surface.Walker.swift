@@ -92,7 +92,8 @@
         private mutating func keep(_ decl: DeclSyntax, in scope: Rule.Source.Surface.Scope) {
             let renames = Self.renames(of: decl)
             for shape in Self.shapes(of: decl) {
-                declarations.append(.init(key: "\(scope.name)|\(shape.text)", parts: shape.parts, renames: renames))
+                let text = Self.relative(shape.text, to: scope.name)
+                declarations.append(.init(key: "\(scope.name)|\(text)", parts: shape.parts, renames: renames))
             }
         }
     }
@@ -137,6 +138,30 @@
                 }
                 return deprecated && renamed && !rewrite ? Syntax(attribute) : nil
             }
+        }
+
+        static func relative(_ shape: Swift.String, to type: Swift.String) -> Swift.String {
+            let components = type.split(separator: ".")
+            let spellings = components.indices.map { components[$0...].joined(separator: ".") }
+            var text = ""
+            var word = ""
+            func close() {
+                if let spelling = spellings.first(where: { word == $0 || word.hasPrefix("\($0).") }) {
+                    word = "Self" + word.dropFirst(spelling.count)
+                }
+                text += word
+                word = ""
+            }
+            for character in shape {
+                if character.isLetter || character.isNumber || character == "_" || character == "." {
+                    word.append(character)
+                } else {
+                    close()
+                    text.append(character)
+                }
+            }
+            close()
+            return text
         }
 
         static func qualified(_ name: Swift.String, in scope: Rule.Source.Surface.Scope) -> Swift.String {
