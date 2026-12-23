@@ -4,17 +4,18 @@ extension Guidance.Rule<Lint.Place> {
     public static var `sql edge`: Self {
         Self(
             "sql edge",
-            statement: "A function returns its statement; the statement is run, by its name, only where the connection is opened.",
+            statement: "A function returns its statement; the statement is run, by its name, only where the connection is opened or in the answer of a SQL interface.",
             reason: "A statement can still be narrowed, joined and followed by its caller; rows that were fetched cannot.",
             basis: .judgement(nil),
             fix: "return the statement, and run it where the connection is opened: `database.read { db in try "
-                + "statement.fetch.all(db) }`, the `fetch(_:)` of a FetchKeyRequest or the `run(_:)` of a Transaction.",
+                + "statement.fetch.all(db) }`, the `answer(_:_:in:)` of a SQL.Reading or SQL.Writing, the `fetch(_:)` of a "
+                + "FetchKeyRequest or the `run(_:)` of a Transaction.",
             applies: .all([.sql, .not(.any([.tests, .directory("Hosts"), .target(ending: " Schema")]))]),
             check: .detector(
                 sees: "a `fetch.all`, `.one`, `.count` or `.page`, or a `fetchAll`, `fetchOne`, `fetchCount`, "
                     + "`fetchSet`, `fetchCursor` or one-argument `execute`, on a type or with `db`, `database` or "
                     + "`connection`, that is not inside a closure of `read`, `write`, `writeWithoutTransaction`, "
-                    + "`withRollback` or `observe`, nor in such a `fetch(_:)` or `run(_:)`; and one inside that builds "
+                    + "`withRollback` or `observe`, nor in such an `answer(_:_:in:)`, `fetch(_:)` or `run(_:)`; and one inside that builds "
                     + "its statement there. An executable target is not read",
                 repair: .cheap
             ),
@@ -60,6 +61,18 @@ extension Guidance.Rule<Lint.Place> {
                     import SQL
                     func newest(_ database: some ISO.`9075`.Database, limit: Cardinal) async throws -> SQL.Page<Letter> {
                       try await database.read { connection in try Letter.all.order { $0.id.desc() }.fetch.page(connection, limit: limit) }
+                    }
+                    """
+                ),
+                .passes(
+                    "answer of a SQL interface",
+                    at: "Sources/Controls Store/Letters.Newest+SQL.Reading.swift",
+                    """
+                    import SQL
+                    extension Letters.Newest: SQL.Reading {
+                      static func answer(_ asked: Input, _ connection: borrowing some SQL.Connection, in _: Void) throws -> SQL.Page<Letter> {
+                        try Letter.newest.fetch.page(connection, limit: asked.limit)
+                      }
                     }
                     """
                 ),
