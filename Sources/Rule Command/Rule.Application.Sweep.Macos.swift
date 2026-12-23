@@ -33,7 +33,8 @@
                 abstract: "Run one task of the workflow macos on a package and write what it found.",
                 discussion: """
                     The tasks: probe (the runner's toolchain), pkg (swift test on --only: owner/repo[@ref], optionally \
-                    followed by arguments for swift test; every trait builds unless they name traits), rule-source \
+                    followed by arguments for swift test; every trait builds unless they name traits; with --repeat N among them the \
+                    built tests run N times in all, and each test that failed is named with its count), rule-source \
                     (rule codes ci -- source, strict, on --only) and fork-surface (rule codes fork surface on the forks \
                     in --only, each given rule codes lint --fix first; nothing is pushed). Without --only, it reads \
                     inputs.only from the event file GITHUB_EVENT_PATH. A repository that git cannot read without a token \
@@ -69,11 +70,48 @@
             return parts.count == 2 && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy(allowed) }
         }
 
-        package static func test(_ only: Swift.String) -> (value: Swift.String, arguments: [Swift.String]) {
+        package static func test(_ only: Swift.String) -> (value: Swift.String, arguments: [Swift.String], runs: Swift.Int) {
             let words = only.split(separator: " ").map(Swift.String.init)
-            let given = Swift.Array(words.dropFirst())
+            var given = Swift.Array(words.dropFirst())
+            var runs = 1
+            if let flag = given.firstIndex(of: "--repeat"), flag + 1 < given.count, let count = Swift.Int(given[flag + 1]), count > 0 {
+                runs = count
+                given.removeSubrange(flag...(flag + 1))
+            }
             let traits = given.contains { $0.contains("trait") } ? [] : ["--enable-all-traits"]
-            return (words.first ?? "", traits + given)
+            return (words.first ?? "", traits + given, runs)
+        }
+
+        package static func ran(_ plain: Swift.String) -> Swift.Bool {
+            plain.contains("Test run with ") || plain.contains("Executed ")
+        }
+
+        package static func failed(of plain: Swift.String) -> Swift.Set<Swift.String> {
+            var names: Swift.Set<Swift.String> = []
+            for line in plain.split(separator: "\n") {
+                if let start = line.firstRange(of: "Test Case '"), let end = line[start.upperBound...].firstRange(of: "' failed") {
+                    names.insert(Swift.String(line[start.upperBound..<end.lowerBound]))
+                } else if line.contains("✘") || line.contains("􀢄"), let start = line.firstRange(of: " Test ") {
+                    let rest = line[start.upperBound...]
+                    guard !rest.hasPrefix("run with ") else { continue }
+                    if let end = rest.firstRange(of: " failed after ") ?? rest.firstRange(of: " recorded an issue") {
+                        names.insert(Swift.String(rest[..<end.lowerBound]))
+                    }
+                }
+            }
+            return names
+        }
+
+        package static func tally(_ runs: [(code: Swift.Int32, output: Swift.String)]) -> [Swift.String] {
+            var counts: [Swift.String: Swift.Int] = [:]
+            for run in runs {
+                for name in Self.failed(of: run.output) {
+                    counts[name, default: 0] += 1
+                }
+            }
+            let failures = runs.count { $0.code != 0 }
+            return ["repeat: \(failures) of \(runs.count) runs failed"]
+                + counts.sorted { $0.key < $1.key }.map { "repeat: failed in \($0.value) of \(runs.count) runs: \($0.key)" }
         }
 
         package static func reference(_ value: Swift.String, named: (Swift.String) -> Swift.Bool) -> (repository: Swift.String, reference: Reference?, refused: Swift.String?) {
@@ -101,6 +139,7 @@
         }
 
         static func marks(_ line: Swift.String) -> Swift.Bool {
+            if line.hasPrefix("repeat: ") { return true }
             if let range = line.firstRange(of: "error: "), ["not found", "could not", "failed to"].contains(where: { line[range.upperBound...].contains($0) }) { return true }
             if line.contains("Test run with") || line.hasPrefix("lint --fix on ") || line.hasPrefix("clone failed: ") || line.hasPrefix("  fatal: ") { return true }
             if line.hasPrefix("rule codes ci source exit") || line.hasPrefix("rule codes fork surface exit") { return true }
@@ -247,7 +286,20 @@
                 guard try await clone(test.value, into: folder, &log) else { return 2 }
                 let update = try await log.run(["swift", "package", "update"], in: folder)
                 guard update == 0 else { return update }
-                return try await log.run(["env", "-u", "MACOS_READ_RULE_CODES", "-u", "MACOS_READ_RULE_WORKS", "swift", "test"] + test.arguments, in: folder)
+                let program = ["env", "-u", "MACOS_READ_RULE_CODES", "-u", "MACOS_READ_RULE_WORKS", "swift", "test"]
+                let first = try await log.run(program + test.arguments, in: folder)
+                let started = Rule::Rule.Composition.Log.plain(log.text)
+                guard test.runs > 1, Self.ran(started) else { return first }
+                var runs = [(code: first, output: started)]
+                for index in 2...test.runs {
+                    let next = await Self.spawn(["/usr/bin/env"] + program.dropFirst() + ["--skip-build"] + test.arguments, in: folder)
+                    let output = Rule::Rule.Composition.Log.plain(next.out + next.err)
+                    log.say("repeat: run \(index) of \(test.runs), exit \(next.code)")
+                    if next.code != 0 { log.say(output) }
+                    runs.append((next.code, output))
+                }
+                log.say(Self.tally(runs).joined(separator: "\n"))
+                return runs.first { $0.code != 0 }?.code ?? 0
 
             case "rule-source":
                 let words = only.split(separator: " ").map(Swift.String.init)
