@@ -610,10 +610,12 @@ extension Planner {
             var element = "Int"
             if candidate.spelled.hasSuffix("<E>") {
                 let wanted = associated["Element"]
+                let needed = protocols.reduce(into: Swift.Set<Swift.String>()) { $0.formUnion(candidate.needs[$1] ?? []) }
                 if let same = wanted?.same {
                     element = Rule.Counted.normalized(same)
-                } else if let wanted, !wanted.protocols.isEmpty {
-                    guard let (chosen, _) = choose(protocols: wanted.protocols, associated: [:], depth: depth + 1) else { continue }
+                    guard needed.isEmpty || conformance(of: element).map({ needed.isSubset(of: $0.protocols) }) == true else { continue }
+                } else if case let every = needed.union(wanted?.protocols ?? []), !every.isEmpty {
+                    guard let (chosen, _) = choose(protocols: every, associated: [:], depth: depth + 1) else { continue }
                     element = chosen
                 }
             }
@@ -641,9 +643,10 @@ extension Planner {
             let generic = conforming?.first(where: { $0.spelled == "\(base)<E>" })
         else { return nil }
         let element = arguments[0]
+        let given = generic.needs.isEmpty ? [] : conformance(of: element)?.protocols ?? []
         return .init(
             spelled: normalized,
-            protocols: generic.protocols,
+            protocols: generic.protocols.filter { given.isSuperset(of: generic.needs[$0] ?? []) },
             associated: generic.associated.mapValues { $0 == "E" ? element : $0.replacing("<E>", with: "<\(element)>") }
         )
     }
@@ -708,6 +711,7 @@ extension Planner {
     var conformers: [Rule.Counted.Standard.Candidate] {
         var protocols: [Swift.String: Swift.Set<Swift.String>] = [:]
         var associated: [Swift.String: [Swift.String: Swift.String]] = [:]
+        var needs: [Swift.String: [Swift.String: Swift.Set<Swift.String>]] = [:]
         var order: [Swift.String] = []
         for conformance in types.conformances {
             let base = types.canonical(Planner.key(of: conformance.type))
@@ -743,7 +747,15 @@ extension Planner {
                     conformed.insert(Rule.Counted.normalized(name))
                 }
             }
-            if let standard = Planner.candidate(spelled: spelled) { conformed.formUnion(standard.protocols) }
+            let given = Planner.candidate(spelled: spelled)?.protocols ?? []
+            let needed =
+                open
+                ? Swift.Set((bySubject["Element"] ?? []).flatMap(\.protocols).compactMap { resolve(protocol: $0, from: conformance.scope) })
+                : []
+            for name in conformed.subtracting(given).subtracting(["Copyable", "Escapable"]) {
+                needs[spelled, default: [:]][name] = needs[spelled]?[name].map { $0.isEmpty || needed.isEmpty ? [] : $0 } ?? needed
+            }
+            conformed.formUnion(given)
             if base == "ArraySlice" || base == "ContiguousArray", let array = Planner.candidate(spelled: "Array<Int>") {
                 conformed.formUnion(array.protocols)
             }
@@ -757,8 +769,9 @@ extension Planner {
         }
         return order.compactMap { spelled in
             guard let conformed = protocols[spelled], conformed.contains(where: { types.protocols[$0] != nil }) else { return nil }
-            return .init(spelled: spelled, protocols: conformed, associated: associated[spelled] ?? [:])
-        }
+            let needed = (needs[spelled] ?? [:]).filter { !$0.value.isEmpty }
+            return .init(spelled: spelled, protocols: conformed, associated: associated[spelled] ?? [:], needs: needed)
+        }.partitioned { $0.needs.isEmpty }
     }
 
     func aliased(in base: Swift.String, parameters: [Swift.String], arguments: [Swift.String]) -> [Swift.String: Swift.String] {
@@ -1214,6 +1227,10 @@ extension Planner {
         }
         return Swift.String(result.dropLast())
     }
+}
+
+extension Swift.Array {
+    fileprivate func partitioned(first: (Element) -> Swift.Bool) -> Self { filter(first) + filter { !first($0) } }
 }
 
 extension Swift.String {
