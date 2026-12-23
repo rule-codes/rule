@@ -145,12 +145,13 @@ internal func structureRename(
     to basename: Swift::String
 ) -> Lint.Rule.Repair.Proposal {
     let path = source.path.underlying
+    let basename = structureBareName(basename)
     guard !basename.isEmpty, !basename.contains("/"), !basename.contains("\\"), !basename.hasPrefix(".") else {
         return .unchanged
     }
     let directory = path.lastIndex(of: "/").map { Swift::String(path[...$0]) } ?? ""
     let target = directory + basename + ".swift"
-    guard target != path, structurePathIsFree(target, besides: path, in: source.index) else { return .unchanged }
+    guard target != path, structureNamesakes(of: target, besides: path, in: source).isEmpty else { return .unchanged }
     return .edits([.move(from: source.path, to: Lint.Source.Path(target))])
 }
 
@@ -178,20 +179,4 @@ internal func structurePathNamesFile(_ dotted: Swift::String) -> Swift::Bool {
     var name = dotted[...]
     if name.hasSuffix(" Tests") { name = name.dropLast(" Tests".count) }
     return !name.isEmpty && !name.contains(where: \.isWhitespace)
-}
-
-internal func structurePathIsFree(
-    _ target: Swift::String,
-    besides own: Swift::String,
-    in index: Lint.Source.Index
-) -> Swift::Bool {
-    let folded = target.lowercased()
-    let parts = folded.split(separator: "/")
-    for other in index.imports.keys.map(\.underlying) where other != own {
-        let candidate = other.lowercased()
-        if candidate == folded { return false }
-        let components = candidate.split(separator: "/")
-        if components.prefix(2).elementsEqual(parts.prefix(2)), components.last == parts.last { return false }
-    }
-    return true
 }

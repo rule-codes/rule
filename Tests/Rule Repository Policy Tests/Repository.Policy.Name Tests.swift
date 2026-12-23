@@ -15,7 +15,8 @@ extension Rule.Repository.Policy.Name {
             #expect(
                 Self.messages("Sources/XML/XML.parse.swift", "Sources/XML/XML.Parse.swift", "Sources/XML/XML.swift") == [
                     "`Sources/XML/XML.Parse.swift` and `Sources/XML/XML.parse.swift` are one name on macOS and Windows, which ignore case "
-                        + "and how an accent is encoded, so Git keeps one of the two there. Rename one, such as `XML.`parse`.swift`."
+                        + "and how an accent is encoded, so Git keeps one of the two there. Mend the design, so that the two things they hold become "
+                        + "one or read differently."
                 ]
             )
         }
@@ -47,7 +48,6 @@ extension Rule.Repository.Policy.Name {
             #expect(
                 Self.messages(
                     "Sources/XML/XML.Parse.swift",
-                    "Sources/XML/XML.`parse`.swift",
                     "Sources/XML/XML.Parser.swift",
                     "Sources/Kit/A.swift",
                     "Tests/Kit/A.swift",

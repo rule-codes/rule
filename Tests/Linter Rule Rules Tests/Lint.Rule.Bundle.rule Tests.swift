@@ -109,6 +109,7 @@ private let allDeclaredRuleIDs: Swift::Set<Swift::String> = [
     "field copies",
     "file name nested path",
     "windows path name",
+    "bare file name",
     "foundation import",
     "foundation integration leaf target",
     "forbidden license header",

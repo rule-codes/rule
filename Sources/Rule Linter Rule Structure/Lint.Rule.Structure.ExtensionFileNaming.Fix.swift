@@ -11,7 +11,7 @@ internal func structureExtensionFileNamingRepair(
     let path = source.path.underlying
     let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
     guard filename.hasSuffix(".swift"), !structureIsEntryPointFile(source) else { return .unchanged }
-    let basename = Swift::String(filename.dropLast(".swift".count))
+    let basename = structureBareName(Swift::String(filename.dropLast(".swift".count)))
     guard structureFileNameNestedPathMismatch(basename: filename, tree: source.tree) == nil else { return .unchanged }
     let collector = StructureExtensionFileNamingCollector(source.tree)
     let verdict = structureExtensionFileNamingVerdict(basename: basename, collector: collector)
@@ -32,12 +32,12 @@ internal func structureExtensionFileNamingRepair(
     case .conformance(let base, let conformance?):
         return structureRename(source, to: "\(base)+\(conformance)")
 
-    case .member(let base, let member?):
-        return structureRename(source, to: "\(base).`\(member)`")
+    case .member(let base, let member):
+        return structureRename(source, to: "\(base).\(member)")
 
-    case .conformance(let base, nil), .member(let base, nil), .ownFile(let base):
+    case .conformance(let base, nil), .ownFile(let base):
         if let member = collector.statics.first(where: { $0.type == base })?.name {
-            return structureRename(source, to: "\(base).`\(member)`")
+            return structureRename(source, to: "\(base).\(member)")
         }
         if let home = structureSiblingFile(named: base, of: source) {
             return structureMerged(source, into: home)

@@ -27,19 +27,13 @@ extension Guidance.Rule<Lint.Place> {
                 ),
                 .init(
                     "member",
-                    "file '‹file›.swift' must be named '‹base›.`‹member›`.swift' for the first static member it declares, or "
-                        + "'‹base›.swift' for the type it holds; a name in backticks is the first static member the file declares in "
-                        + "that type"
-                ),
-                .init(
-                    "no member",
-                    "file '‹file›.swift' must be named '‹base›.swift' for the type it holds; a name in backticks is the first "
-                        + "static member the file declares in that type"
+                    "file '‹file›.swift' must be named '‹base›.‹member›.swift' for the first static member it declares, or "
+                        + "'‹base›.swift' for the type it holds"
                 ),
                 .init(
                     "own file",
                     "file '‹file›.swift' names no type that it declares or extends; name it '‹base›.swift' for the type it holds, "
-                        + "or, to split it further, for the first static member it declares in backticks"
+                        + "or, to split it further, for the first static member it declares"
                 ),
             ],
             applies: .always,
@@ -115,8 +109,8 @@ extension Guidance.Rule<Lint.Place> {
                     "extension Array.Dynamic: Sendable {}"
                 ),
                 .passes(
-                    "static member in backticks",
-                    at: "Sources/Structure Core/Lint.Rule.`concurrency example`.swift",
+                    "static member",
+                    at: "Sources/Structure Core/Lint.Rule.concurrency example.swift",
                     "extension Lint.Rule { static let `concurrency example` = 1 }"
                 ),
                 .breach(

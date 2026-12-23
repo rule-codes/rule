@@ -44,7 +44,7 @@ struct `Rule.Conformance Tests` {
         struct Internal {}
         """
 
-    static let reading = Rule.Conformance.reading(source, file: "Sources/Kit/Kit.swift")
+    static let reading = Rule.Conformance.Reading(source, file: "Sources/Kit/Kit.swift")
 
     @Test
     func `public structs and enums with a value are read, namespaces and internal types are not`() {
@@ -84,7 +84,7 @@ struct `Rule.Conformance Tests` {
                 extension Hosted: Sendable {}
             #endif
             """
-        let subjects = Rule.Conformance.reading(source, file: "Sources/Kit/Kit.swift").resolved
+        let subjects = Rule.Conformance.Reading(source, file: "Sources/Kit/Kit.swift").resolved
         #expect(subjects.map(\.name) == ["Coded", "Plain", "Hosted"])
         #expect(subjects.allSatisfy { $0.declares(.sendable) })
         #expect(subjects.map(\.sendableWritten) == [false, true, true])
@@ -212,7 +212,7 @@ struct `Rule.Conformance Tests` {
 
     @Test
     func `a generic parameter gets a type that meets its requirement`() throws {
-        let reading = Rule.Conformance.reading(
+        let reading = Rule.Conformance.Reading(
             """
             public struct Map<Value, Failure: Swift.Error> {}
             public struct Tolerance<Scalar> where Scalar: BinaryFloatingPoint {}
@@ -251,7 +251,7 @@ extension `Rule.Conformance Tests` {
         """
 
     static func change(_ name: String, _ conformance: Rule.Conformance.Name, removal: Bool) throws -> Rule.Conformance.Change {
-        let reading = Rule.Conformance.reading(Self.written, file: "Sources/Kit/Kit.swift")
+        let reading = Rule.Conformance.Reading(Self.written, file: "Sources/Kit/Kit.swift")
         let subject = try #require(reading.resolved.first { $0.name == name })
         return removal
             ? .removal(.init(subject: subject, conformance: conformance, type: "Kit::\(name)"))
@@ -306,7 +306,7 @@ extension `Rule.Conformance Tests` {
 
     @Test
     func `a parameter constrained to a class is given a class`() throws {
-        let reading = Rule.Conformance.reading(
+        let reading = Rule.Conformance.Reading(
             """
             public final class Base {}
             public struct Weak<Value: AnyObject> {}

@@ -115,10 +115,10 @@ private func namingPathGrammarNamesSourceFile(
     among files: [Swift::String]
 ) -> Swift::Bool {
     guard stem.hasSuffix(" Tests") else { return false }
-    let name = stem.dropLast(" Tests".count).filter { $0 != "`" } + ".swift"
+    let name = stem.dropLast(" Tests".count) + ".swift"
     return files.contains { file in
         let parts = file.split(separator: "/")
-        return parts.contains("Sources") && parts.last.map { $0.filter { $0 != "`" } } == name
+        return parts.contains("Sources") && parts.last.map { $0 == name } == true
     }
 }
 

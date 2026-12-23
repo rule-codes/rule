@@ -7,6 +7,7 @@ extension Guidance.Rule<Lint.Place> {
             .`forbidden license header`,
             .`suppression reason required`,
             .`windows path name`,
+            .`bare file name`,
             .`empty source file`,
             .`extension file naming`,
             .forwarder,

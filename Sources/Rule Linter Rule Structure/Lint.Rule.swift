@@ -52,7 +52,7 @@ internal func structureFileNameNestedPathMismatch(
     tree: SourceFileSyntax
 ) -> (dottedPath: Swift::String, position: AbsolutePosition)? {
     guard filename.hasSuffix(".swift") else { return nil }
-    let basename = Swift::String(filename.dropLast(".swift".count))
+    let basename = structureBareName(Swift::String(filename.dropLast(".swift".count)))
 
     if basename.contains("+") || basename.contains(" where ") { return nil }
 
