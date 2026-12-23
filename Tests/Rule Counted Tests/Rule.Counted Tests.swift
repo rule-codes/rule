@@ -1688,3 +1688,56 @@ extension `Rule.Counted Tests` {
         #expect(plan.values.contains { $0.type == "Axis<Kit.Space>.Value<Double>" }, "\(plan.values.map(\.type))")
     }
 }
+
+extension `Rule.Counted Tests` {
+    @Test func `a generic typealias takes the arguments written on it`() {
+        let source = """
+            public enum Angle {
+                public enum Radian {}
+            }
+            public struct Marked<Tag, Underlying> {
+                public init(_ underlying: Underlying) {}
+            }
+            extension Angle.Radian {
+                public typealias Value<Scalar> = Marked<Angle.Radian, Scalar>
+            }
+            public enum Kit {
+                public static func turn(_ by: Angle.Radian.Value<Double>) -> Int { 0 }
+            }
+            """
+        let types = Rule.Counted.types(in: source)
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        #expect(!plan.refusals.contains { $0.declaration.hasPrefix("Kit.turn") }, "\(plan.refusals.map(\.reason))")
+        #expect(plan.values.contains { $0.type == "Marked<Angle.Radian, Double>" }, "\(plan.values.map(\.type))")
+    }
+}
+
+extension `Rule.Counted Tests` {
+    @Test func `a memberwise initializer a macro writes makes a value and is not counted`() {
+        let source = """
+            @Memberwise
+            public struct Finding {
+                public let rule: Int
+                public var verdict: Verdict? = nil
+                public var known: Bool { true }
+            }
+            public struct Verdict {
+                public init() {}
+            }
+            @Memberwise
+            public struct Sealed {
+                let secret: Int
+            }
+            public enum Kit {
+                public static func judge(_ finding: Finding) -> Int { 0 }
+                public static func open(_ sealed: Sealed) -> Int { 0 }
+            }
+            """
+        let types = Rule.Counted.types(in: source)
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: types)
+        #expect(plan.calls.contains { $0.declaration.hasPrefix("Kit.judge") }, "\(plan.refusals.map(\.reason))")
+        #expect(plan.refusals.contains { $0.declaration.hasPrefix("Kit.open") })
+        #expect(!plan.calls.contains { $0.declaration.hasPrefix("Finding.init") })
+        #expect(plan.values.contains { $0.expression == "Finding(rule: Self.value1)" }, "\(plan.values.map(\.expression))")
+    }
+}
