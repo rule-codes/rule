@@ -1,8 +1,10 @@
+import Cardinal
 import File_System
 import JSON
 import Process
 import Rule
 import Rule_Composition
+import Sweep
 
 extension Rule.Application.Sweep.Part.Run {
     struct Built {
@@ -63,19 +65,21 @@ extension Rule.Application.Sweep.Part.Run {
         var complete = true
         for verdict in verdicts {
             let name = Swift.String(verdict["name"])
-            let state = Swift.String(verdict["state"])
+            guard let state = Sweep::Sweep.State(rawValue: Swift.String(verdict["state"])) else {
+                throw .configuration("rule codes compose gave \(name) a state no result has: \(Swift.String(verdict["state"]))")
+            }
             let detail = Rule.Application.Sweep.Part.shortened(Swift.String(verdict["detail"]))
             switch state {
-            case "green":
+            case .green:
                 continue
 
-            case "red":
+            case .red:
                 if detail.hasPrefix("its tests do not ") { untested.insert(name) } else { removed.insert(name) }
-                say(name, "red", detail)
+                say(name, .red, detail)
 
-            case "notrun":
+            case .notrun:
                 complete = false
-                say(name, "notrun", detail)
+                say(name, .notrun, detail)
 
             default:
                 removed.insert(name)
@@ -91,19 +95,23 @@ extension Rule.Application.Sweep.Part.Run {
     private func weigh(_ composed: Swift.String) throws(Rule::Rule.Error) {
         let file = "\(composed)/compile.jsonl"
         guard File.System.Stat.exists(at: try Rule.Application.Compose.path(file)) else { return }
-        let lines = Self.measures(try Rule.Application.Sweep.lines(file), of: Swift.Set(plan.tested), at: heads)
-        try Rule.Application.Compose.write(lines.map { $0.serialize() + "\n" }.joined(), at: "\(work)/measures-\(plan.id).jsonl")
+        let lines = try Self.measures(try Rule.Application.Sweep.lines(file), of: Swift.Set(plan.tested), at: heads)
+        try Rule.Application.Compose.write(lines.map { $0.json.serialize() + "\n" }.joined(), at: "\(work)/measures-\(plan.id).jsonl")
     }
 
-    static func measures(_ compiled: [JSON], of tested: Swift.Set<Swift.String>, at heads: [Swift.String: Rule.Application.Sweep.Head]) -> [JSON] {
-        compiled.compactMap { line in
+    static func measures(_ compiled: [JSON], of tested: Swift.Set<Swift.String>, at heads: [Swift.String: Rule.Application.Sweep.Head]) throws(Rule::Rule.Error) -> [Sweep::Sweep.Measures] {
+        var lines: [Sweep::Sweep.Measures] = []
+        for line in compiled {
             let name = Swift.String(line["name"])
-            guard tested.contains(name), let head = heads[name], let modules = line["modules"].array, !modules.isEmpty else { return nil }
-            let measures = modules.map { module in
-                JSON.object([("suite", module["module"]), ("metric", .string("compile")), ("value", module["milliseconds"])])
+            guard tested.contains(name), let head = heads[name], let modules = line["modules"].array, !modules.isEmpty else { continue }
+            var measures: [Sweep::Sweep.Measures.Measure] = []
+            for module in modules {
+                guard let time = Swift.Int(module["milliseconds"]) else { throw .configuration("a module of \(name) has no compile time") }
+                measures.append(.init(suite: Swift.String(module["module"]), metric: "compile", value: Cardinal(UInt(clamping: time))))
             }
-            return .object([("owner", .string(head.owner)), ("name", .string(name)), ("sha", .string(head.sha)), ("measures", .array(measures))])
+            lines.append(.init(owner: head.owner, name: name, sha: try head.commit(of: name), measures: measures))
         }
+        return lines
     }
 
     static func lastBuildLine(in logs: Swift.String) -> Swift.String? {

@@ -1,5 +1,6 @@
 import JSON
 import Rule
+import Sweep
 import Testing
 
 @testable import Rule_Sweep
@@ -144,16 +145,16 @@ extension `Rule.Sweep.Reason Tests` {
         #expect(reason.error == "fleet/clock\\Sources\\Clock.swift:33:25: error: expression uses unsafe constructs")
     }
 
-    @Test func `a red result takes the reason as its detail, and other results stay as they are`() throws {
+    @Test func `a red result takes the reason as its detail, and other results stay as they are`() {
         let log = "Sources/A/A.swift:3:5: error: cannot find 'b' in scope"
-        let red = try JSON.parse(#"{"name":"a","state":"red","detail":"build exited with status 1","part":"g1"}"#)
-        #expect(
-            Rule.Sweep.Reason.result(red, log: log).serialize()
-                == #"{"name":"a","state":"red","detail":"error: Sources/A/A.swift:3:5: error: cannot find 'b' in scope\nlog:\nSources/A/A.swift:3:5: error: cannot find 'b' in scope","part":"g1"}"#
-        )
-        let hung = try JSON.parse(#"{"name":"a","state":"red","detail":"test hung: no output for 900 s; its last line: x"}"#)
+        let red = Sweep::Sweep.Result(name: "a", owner: "stack", state: .red, detail: "build exited with status 1", part: "g1")
+        var given = red
+        given.detail = "error: Sources/A/A.swift:3:5: error: cannot find 'b' in scope\nlog:\nSources/A/A.swift:3:5: error: cannot find 'b' in scope"
+        #expect(Rule.Sweep.Reason.result(red, log: log) == given)
+        var hung = red
+        hung.detail = "test hung: no output for 900 s; its last line: x"
         #expect(Rule.Sweep.Reason.result(hung, log: log) == hung)
-        let green = try JSON.parse(#"{"name":"a","state":"green","detail":""}"#)
+        let green = Sweep::Sweep.Result(name: "a", owner: "stack", state: .green, detail: "", part: "g1")
         #expect(Rule.Sweep.Reason.result(green, log: log) == green)
     }
 }

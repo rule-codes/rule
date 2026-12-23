@@ -1,5 +1,6 @@
 import JSON
 import Rule
+import Sweep
 import Testing
 
 @testable import Rule_Command
@@ -18,14 +19,14 @@ extension Rule.Application.Sweep.Part {
                 #"{"name": "prism", "modules": [{"module": "Prism", "milliseconds": 9}]}"#,
                 #"{"name": "empty", "modules": []}"#,
             ].map { try JSON.parse($0) }
-            let lines = Rule.Application.Sweep.Part.Run.measures(
+            let lines = try Rule.Application.Sweep.Part.Run.measures(
                 compiled,
                 of: ["lens", "empty"],
-                at: ["lens": .init(sha: "a1", owner: "stack"), "prism": .init(sha: "b1"), "empty": .init(sha: "c1")]
+                at: ["lens": .init(sha: "000000000000000000000000000000000000000a", owner: "stack"), "prism": .init(sha: "b1"), "empty": .init(sha: "c1")]
             )
             #expect(
-                lines.map { $0.serialize() } == [
-                    #"{"owner":"stack","name":"lens","sha":"a1","measures":[{"suite":"Lens","metric":"compile","value":1555}]}"#
+                lines.map { $0.json.serialize() } == [
+                    #"{"owner":"stack","name":"lens","sha":"000000000000000000000000000000000000000a","measures":[{"suite":"Lens","metric":"compile","value":1555}]}"#
                 ]
             )
         }

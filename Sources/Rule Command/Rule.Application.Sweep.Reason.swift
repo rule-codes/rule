@@ -6,6 +6,7 @@ import Process
 package import Rule
 import Rule_Composition
 import Rule_Sweep
+import Sweep
 
 extension Rule.Application.Sweep {
     // UNFROZEN: the command will gain options.
@@ -54,16 +55,18 @@ extension Rule.Application.Sweep.Reason {
         do throws(Rule::Rule.Error) {
             for file in try Self.files(results) {
                 var lines: [Swift.String] = []
-                for result in try Rule.Application.Sweep.lines(file) {
-                    let log = "\(logs)/\(Swift.String(result["name"])).log"
+                for line in try Rule.Application.Sweep.lines(file) {
+                    let result: Sweep::Sweep.Result
+                    do throws(JSON.Error) { result = try .init(json: line) } catch { throw .configuration("a line of \(file) is no result: \(error)") }
+                    let log = "\(logs)/\(result.name).log"
                     let path = try Rule.Application.Compose.path(log)
                     guard File.System.Stat.exists(at: path) else {
-                        lines.append(result.serialize())
+                        lines.append(result.json.serialize())
                         continue
                     }
                     let given = Rule::Rule.Sweep.Reason.result(result, log: try Rule::Rule.Composition.text(at: path))
-                    if given != result { print("reason \(Swift.String(result["name"])): \(Swift.String(given["detail"]).prefix(200))") }
-                    lines.append(given.serialize())
+                    if given != result { print("reason \(result.name): \(given.detail.prefix(200))") }
+                    lines.append(given.json.serialize())
                 }
                 try Rule.Application.Compose.write(lines.map { $0 + "\n" }.joined(), at: file)
             }

@@ -103,6 +103,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
         .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
+        .package(url: "https://github.com/rule-codes/sweep", branch: "main"),
         .package(url: "https://github.com/rule-codes/thread", branch: "main"),
         .package(url: "https://github.com/rule-codes/version", branch: "main", traits: ["Parser"]),
         .package(url: "https://github.com/rule-codes/guidance", branch: "main"),
@@ -495,6 +496,8 @@ let package = Package(
                 .product(name: "Product Macro", package: "product"),
                 .product(name: "Version", package: "version"),
                 .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
+                .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Sweep", package: "sweep"),
             ]
         ),
         .testTarget(
@@ -507,6 +510,8 @@ let package = Package(
                 .product(name: "JSON", package: "json"),
                 .product(name: "Path", package: "path"),
                 .product(name: "Time", package: "time"),
+                .product(name: "Sweep", package: "sweep"),
+                .product(name: "Byte", package: "byte"),
             ]
         ),
         .target(
@@ -783,6 +788,7 @@ let package = Package(
                 .product(name: "Process", package: "process"),
                 .product(name: "Thread", package: "thread"),
                 .product(name: "Time", package: "time"),
+                .product(name: "Sweep", package: "sweep"),
             ],
             plugins: [.plugin(name: "Rule Commit")]
         ),
@@ -855,6 +861,7 @@ let package = Package(
                 .product(name: "Thread", package: "thread"),
                 .product(name: "Compiler", package: "compiler"),
                 .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
+                .product(name: "Sweep", package: "sweep"),
             ],
             resources: [.process("Repository/Fixtures")]
         ),
