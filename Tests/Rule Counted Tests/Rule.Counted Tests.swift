@@ -1741,3 +1741,19 @@ extension `Rule.Counted Tests` {
         #expect(plan.values.contains { $0.expression == "Finding(rule: Self.value1)" }, "\(plan.values.map(\.expression))")
     }
 }
+
+extension `Rule.Counted Tests` {
+    @Test func `key value pairs and the literal type aliases of the standard library have values`() {
+        let source = """
+            public enum Kit {
+                public static func pair(_ pairs: KeyValuePairs<String, Int>) -> Int { 0 }
+                public static func whole(_ value: IntegerLiteralType) -> Int { 0 }
+                public static func real(_ value: FloatLiteralType) -> Int { 0 }
+                public static func scalar(_ value: UnicodeScalar) -> Int { 0 }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
+        #expect(plan.refusals.isEmpty, "\(plan.refusals.map(\.reason))")
+        #expect(plan.values.contains { $0.type == "KeyValuePairs<String, Int>" }, "\(plan.values.map(\.type))")
+    }
+}
