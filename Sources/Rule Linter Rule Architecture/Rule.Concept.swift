@@ -1,6 +1,7 @@
 #if Command
     public import Cardinal
     internal import Lint
+    internal import Lint_Place
     public import Rule
 
     extension Rule {

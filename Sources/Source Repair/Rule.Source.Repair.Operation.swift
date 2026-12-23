@@ -1,4 +1,6 @@
 #if Command
+    package import Lint_Place
+
     extension Rule.Source.Repair {
         package struct Operation: Hashable, Sendable {
             package let edit: Lint.Rule.Repair.Edit<Swift.String, [UInt8]>

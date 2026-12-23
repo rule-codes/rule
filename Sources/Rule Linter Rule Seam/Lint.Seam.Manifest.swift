@@ -1,5 +1,5 @@
 #if Command
-    package import Lint
+    package import Lint_Place
     package import SwiftSyntax
 
     extension Lint.Seam {

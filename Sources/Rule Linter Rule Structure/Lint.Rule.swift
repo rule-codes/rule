@@ -2,6 +2,7 @@
     internal import Cardinal
     internal import File_System
     public import Lint
+    public import Lint_Place
     internal import Lint_Rule_Structure
     internal import Rule
     internal import Rule_Definitions
