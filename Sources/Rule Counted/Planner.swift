@@ -455,7 +455,8 @@ extension Planner {
         protocolName: Swift.String?
     ) {
         let normalized = Rule.Counted.unqualified(owner)
-        if Rule.Counted.Standard.protocols.contains(normalized), shapes[normalized] == nil {
+        let standard = owner.hasPrefix("Swift::") || owner.hasPrefix("Swift.") || shapes[normalized] == nil
+        if Rule.Counted.Standard.protocols.contains(normalized), standard {
             return (components: [], requirements: [.init(subject: "Self", protocols: [normalized])], protocolName: normalized)
         }
         if let own = resolve(protocol: owner, from: nil), types.protocols[own] != nil {
@@ -900,7 +901,7 @@ extension Planner {
             let path = components.prefix(count).map { Planner.stripped($0).0 }.joined(separator: ".")
             let key = Rule.Counted.plain(path)
             guard !declared.contains(key), let alias = types.aliases[key] else { continue }
-            let target = Planner.qualified(Rule.Counted.normalized(alias.type), from: alias.scope, among: types.aliases)
+            let target = Planner.qualified(Rule.Counted.normalized(alias.type), from: alias.scope, among: types.aliases, declared: declared)
             guard Planner.key(of: target) != key else { return nil }
             return ([target] + components.dropFirst(count)).joined(separator: ".")
         }
@@ -908,10 +909,15 @@ extension Planner {
     }
 
     func rewriting(_ declaration: Rule.Counted.Declaration, binding: Binding) -> (Swift.String) -> Swift.String {
-        let aliases = types.aliases
+        let (aliases, declared) = (types.aliases, declared)
         return { type in
             let rewritten = Planner.rewrite(type, declaration: declaration, binding: binding)
-            return Planner.qualified(scoped(rewritten, from: declaration.owner), from: declaration.owner, among: aliases)
+            return Planner.qualified(
+                scoped(rewritten, from: declaration.owner),
+                from: declaration.owner,
+                among: aliases,
+                declared: declared
+            )
         }
     }
 
@@ -985,22 +991,32 @@ extension Planner {
     static func qualified(
         _ type: Swift.String,
         from scope: Swift.String?,
-        among aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)]
+        among aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)],
+        declared: Swift.Set<Swift.String>
     ) -> Swift.String {
         guard let scope else { return type }
-        var enclosing = Planner.components(of: Rule.Counted.unqualified(scope)).map { Planner.stripped($0).0 }
-        var candidates: [Swift.String] = []
+        var enclosing = Planner.components(of: scope).map { Planner.stripped($0).0 }
+        var candidates: [(plain: Swift.String, written: Swift.String)] = []
         while !enclosing.isEmpty {
-            candidates.append(enclosing.joined(separator: "."))
+            let written = enclosing.joined(separator: ".")
+            candidates.append((Rule.Counted.unqualified(written), written))
             enclosing.removeLast()
         }
         return substitute(type, bases: true) { path in
             guard !path.contains("::"), let first = path.split(separator: ".").first.map(Swift.String.init) else { return nil }
-            for candidate in candidates where aliases[Rule.Counted.plain("\(candidate).\(first)")] != nil {
-                return "\(candidate).\(path)"
+            for candidate in candidates {
+                if aliases[Rule.Counted.plain("\(candidate.plain).\(first)")] != nil { return "\(candidate.plain).\(path)" }
+                if declared.contains(Rule.Counted.plain("\(candidate.plain).\(path)")), Planner.ambiguous(path, among: declared) {
+                    return "\(candidate.written).\(path)"
+                }
             }
             return nil
         }
+    }
+
+    static func ambiguous(_ name: Swift.String, among declared: Swift.Set<Swift.String>) -> Swift.Bool {
+        let plain = Rule.Counted.plain(name)
+        return declared.contains(plain) || declared.count { $0.hasSuffix(".\(plain)") } > 1
     }
 
     mutating func standard(base: Swift.String, arguments: [Swift.String], written: Swift.String, depth: Swift.Int) -> Swift.String? {

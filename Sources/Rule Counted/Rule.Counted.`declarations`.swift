@@ -37,6 +37,26 @@ extension Rule.Counted {
         }
     }
 
+    package static func passed(in text: Swift.String) -> [Swift.String] {
+        var names: [Swift.String] = []
+        func visit(_ items: CodeBlockItemListSyntax) {
+            for statement in items {
+                if let decl = statement.item.as(ImportDeclSyntax.self) {
+                    let shown =
+                        decl.modifiers.contains { $0.name.text == "public" }
+                        || decl.attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "_exported" }
+                    if shown, let name = Self.module(of: decl) { names.append(name) }
+                } else if let block = statement.item.as(IfConfigDeclSyntax.self) {
+                    for clause in block.clauses {
+                        if case .statements(let inner) = clause.elements { visit(inner) }
+                    }
+                }
+            }
+        }
+        visit(Parser.parse(source: text).statements)
+        return names
+    }
+
     package static func guarded(in text: Swift.String) -> [Swift.String] {
         var names: [Swift.String] = []
         func visit(_ items: CodeBlockItemListSyntax, inside: Swift.Bool) {

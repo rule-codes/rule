@@ -29,7 +29,7 @@ extension Rule.Repository {
 }
 
 extension Rule.Repository.Standing {
-    internal static let kindVariable: Swift.String = "RULE_CLASS"
+    internal static let kindVariable: Swift.String = "RULE_STANDING_CLASS"
     internal static let visibilityVariable: Swift.String = "RULE_VISIBILITY"
     internal static let defaultsVariable: Swift.String = "RULE_UPSTREAM_DEFAULT_TRAITS"
     internal static let platformVariable: Swift.String = "RULE_PLATFORM"

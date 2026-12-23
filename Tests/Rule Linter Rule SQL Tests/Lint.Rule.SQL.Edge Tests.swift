@@ -104,6 +104,37 @@ extension `Lint.Rule.SQL.Edge Tests`.Unit {
         #expect(findings.isEmpty)
     }
 
+    @Test(arguments: ["SQL.Reading", "SQL.Writing"])
+    func `the answer of a SQL interface is an edge`(kind: Swift::String) {
+        let findings = `Lint.Rule.SQL.Edge Tests`.findings(
+            """
+            extension Letters.Sent: \(kind) {
+              static func answer(_ asked: Input, _ connection: borrowing some SQL.Connection, in _: Void) throws {
+                try Letter.Record.sent.execute(connection)
+              }
+            }
+            """
+        )
+        #expect(findings.isEmpty)
+    }
+
+    @Test
+    func `an answer builds no statement, and no other function of an interface is an edge`() {
+        let findings = `Lint.Rule.SQL.Edge Tests`.findings(
+            """
+            extension Letters.Sent: SQL.Reading {
+              static func answer(_ asked: Input, _ connection: borrowing some SQL.Connection, in _: Void) throws -> [Letter] {
+                try Letter.Record.all.where { $0.isSent }.fetch.all(connection)
+              }
+              static func rows(_ connection: borrowing some SQL.Connection) throws -> [Letter] {
+                try Letter.Record.sent.fetch.all(connection)
+              }
+            }
+            """
+        )
+        #expect(findings.count == 2)
+    }
+
     @Test
     func `run that is not a transaction's is not an edge`() {
         let findings = `Lint.Rule.SQL.Edge Tests`.findings(
