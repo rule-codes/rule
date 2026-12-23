@@ -77,6 +77,20 @@ extension `Lint.Rule Tests`.`field copies Tests` {
         #expect(Self.findings(in: "@Table struct R {}; func f() { x.a = y.a; x.b = y.b; x.c = y.c; x.d = y.d; x.e = y.e }").count == 1)
     }
 
+    @Test(arguments: [
+        "@Table struct R {}; let u = q { row, excluded in row.a = excluded.a; row.b = excluded.b; row.c = excluded.c; row.d = excluded.d; row.e = excluded.e }",
+        "@Selection struct R {}; let s = q { m in Columns(a: m.a, b: m.b, c: m.c, d: m.d, e: m.e) }",
+        "@Selection struct R {}; let s = q { m in R.Columns(a: m.a, b: m.b, c: m.c, d: m.d, e: m.e) }",
+    ])
+    func `the update of an upsert and a selection of columns are none`(source: String) {
+        #expect(Self.findings(in: source).isEmpty)
+    }
+
+    @Test
+    func `a conversion inside a closure is a finding`() {
+        #expect(Self.findings(in: "@Table struct R {}; let v = rows.map { r in V(a: r.a, b: r.b, c: r.c, d: r.d, e: r.e) }").count == 1)
+    }
+
     @Test(arguments: ["Tests/Core Tests/Value Tests.swift", "/w/p/Sources/Core/Generated/Value.swift"])
     func `a test target and generated code are left alone`(file: String) {
         #expect(Self.findings(in: "@Table struct R {}; let v = V(a: r.a, b: r.b, c: r.c, d: r.d, e: r.e)", file: file).isEmpty)

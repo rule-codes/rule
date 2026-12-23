@@ -17,11 +17,12 @@ extension Idiom.Copy {
         let assigned = Lint.Syntax.collect(CodeBlockItemListSyntax.self, in: tree).flatMap { items in
             let copies = items.map { Self(assignment: $0.item) }
             let admits = initializes(items) && copies.allSatisfy { $0?.origin == .parameter }
-            return rows(copies.map { $0?.origin == .parameter && !admits ? nil : $0 })
+            let changes = items.parent?.is(ClosureExprSyntax.self) == true
+            return rows(copies.map { $0?.origin == .parameter ? (admits ? $0 : nil) : (changes ? nil : $0) })
         }
         guard isTabled(tree) else { return assigned.filter { $0.origin == .parameter } }
         let passed = Lint.Syntax.collect(LabeledExprListSyntax.self, in: tree).flatMap { arguments in
-            rows(arguments.map { Self(argument: $0) }.map { $0?.origin == .parameter ? nil : $0 })
+            selects(arguments) ? [] : rows(arguments.map { Self(argument: $0) }.map { $0?.origin == .parameter ? nil : $0 })
         }
         return (assigned + passed).sorted { $0.first < $1.first }
     }
@@ -40,6 +41,11 @@ extension Idiom.Copy {
             run = copy.map { [$0] } ?? []
         }
         return rows
+    }
+
+    private static func selects(_ arguments: LabeledExprListSyntax) -> Swift::Bool {
+        guard let callee = arguments.parent?.as(FunctionCallExprSyntax.self)?.calledExpression else { return false }
+        return (callee.as(MemberAccessExprSyntax.self)?.declName ?? callee.as(DeclReferenceExprSyntax.self))?.baseName.text == "Columns"
     }
 
     private static func isTabled(_ tree: SourceFileSyntax) -> Swift::Bool {
