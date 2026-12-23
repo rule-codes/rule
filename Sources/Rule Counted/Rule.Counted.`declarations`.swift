@@ -27,7 +27,8 @@ extension Rule.Counted {
             protocols: reader.protocols,
             primaries: reader.primaries,
             conformances: reader.conformances,
-            aliases: reader.aliases
+            aliases: reader.aliases,
+            generic: reader.generic
         )
     }
 
@@ -176,6 +177,7 @@ private final class Reader: SyntaxVisitor {
     var primaries: [Swift.String: [Swift.String]] = [:]
     var conformances: [Rule.Counted.Conformance] = []
     var aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)] = [:]
+    var generic: [Swift.String: [Swift.String]] = [:]
     var functionDepth = 0
 
     var owner: Swift.String? {
@@ -223,9 +225,43 @@ private final class Reader: SyntaxVisitor {
             where: node.genericWhereClause,
             inherits: node.inheritanceClause
         )
+        derive(node)
         return .visitChildren
     }
     override func visitPost(_ node: StructDeclSyntax) { if functionDepth == 0 { scopes.removeLast() } }
+
+    func derive(_ node: StructDeclSyntax) {
+        guard let owner, scopes.last?.open == true, Self.has(node.attributes, "Memberwise") else { return }
+        var fields: [Rule.Counted.Parameter] = []
+        for member in node.memberBlock.members {
+            guard let variable = member.decl.as(VariableDeclSyntax.self), !Self.has(variable.modifiers, "static") else { continue }
+            let mutable = variable.bindingSpecifier.tokenKind == .keyword(.var)
+            for binding in variable.bindings where Self.isStored(binding.accessorBlock) {
+                guard mutable || binding.initializer == nil else { continue }
+                guard let pattern = binding.pattern.as(IdentifierPatternSyntax.self), let type = binding.typeAnnotation?.type,
+                    Self.isPublicToRead(variable.modifiers)
+                else { return }
+                let optional = mutable && type.is(OptionalTypeSyntax.self) && variable.attributes.isEmpty
+                let defaulted = binding.initializer != nil || optional || Self.has(variable.attributes, "Default")
+                fields.append(parameter(label: pattern.identifier.text, type: type, defaulted: defaulted))
+            }
+        }
+        found.append(.init(kind: .initializer, owner: owner, name: "init", parameters: fields, result: owner, stored: true, requirements: requirements))
+    }
+
+    static func isPublicToRead(_ modifiers: DeclModifierListSyntax) -> Swift.Bool {
+        isPublic(modifiers) || modifiers.contains { $0.name.text == "public" && $0.detail != nil }
+    }
+
+    static func has(_ attributes: AttributeListSyntax, _ name: Swift.String) -> Swift.Bool {
+        attributes.contains { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == name }
+    }
+
+    static func isStored(_ accessors: AccessorBlockSyntax?) -> Swift.Bool {
+        guard let accessors else { return true }
+        guard case .accessors(let list) = accessors.accessors else { return false }
+        return list.allSatisfy { ["willSet", "didSet"].contains($0.accessorSpecifier.text) }
+    }
 
     override func visit(_ node: EnumDeclSyntax) -> SyntaxVisitorContinueKind {
         guard functionDepth == 0 else { return .skipChildren }
@@ -313,6 +349,9 @@ private final class Reader: SyntaxVisitor {
         guard functionDepth == 0 else { return .skipChildren }
         let name = (owner.map { "\($0)." } ?? "") + node.name.text
         aliases[Rule.Counted.plain(name)] = (node.initializer.value.trimmedDescription, owner)
+        if let clause = node.genericParameterClause {
+            generic[Rule.Counted.plain(name)] = clause.parameters.map { $0.name.text }
+        }
         return .skipChildren
     }
 

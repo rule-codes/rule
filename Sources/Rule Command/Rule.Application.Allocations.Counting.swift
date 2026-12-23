@@ -10,6 +10,7 @@ extension Rule.Application.Allocations {
         var byHand: [Swift.String] = []
         var imports: [Swift.String] = []
         var guarded: [Swift.String] = []
+        var passed: [Swift.String] = []
         var modules: Swift.Set<Swift.String> = []
         var broken: Swift.String?
         var refused: [(declaration: Swift.String, message: Swift.String)] = []
@@ -62,6 +63,7 @@ extension Rule.Application.Allocations.Counting {
         var again = Self(library: library, declarations: declarations, types: types, written: written, recorded: recorded)
         again.imports = imports
         again.guarded = guarded
+        again.passed = passed
         again.modules = modules
         again.limit = limit
         self = again
