@@ -345,6 +345,40 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a parameter typed by a typealias takes a value of the type it names`() {
+        let source = """
+            public struct Box<Element> {
+                public init(_ element: Element) {}
+            }
+
+            public enum Kit {
+                public typealias Name = Swift.String
+                public typealias Parcel = Box<Int>
+                public enum Space {}
+                public typealias Room = Kit.Space
+            }
+
+            extension Kit.Space {
+                public struct Point: Sendable {
+                    public init() {}
+                }
+            }
+
+            extension Kit {
+                public static func name(_ name: Name) -> Int { 0 }
+                public static func parcel(_ parcel: Kit.Parcel) -> Int { 0 }
+                public static func point(_ point: Kit.Room.Point) -> Int { 0 }
+                public static func selected(_ name: Other::Name) -> Int { 0 }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        let calls = Swift.Set(plan.calls.map(\.declaration))
+        #expect(calls.isSuperset(of: ["Kit.name(_:)", "Kit.parcel(_:)", "Kit.point(_:)"]))
+        #expect(plan.values.contains { $0.type == "Kit.Parcel" })
+        #expect(plan.refusals.map(\.reason) == ["no value for a parameter of type Other::Name"])
+    }
+
+    @Test
     func `values of the standard library's types are built from literals`() {
         let source = """
             public func take(

@@ -11,6 +11,7 @@ private struct Planner {
     let owners: Swift.Set<Swift.String>
     let known: Swift.Set<Swift.String>
     let sources: [Swift.String: [Rule.Counted.Declaration]]
+    let declared: Swift.Set<Swift.String>
     var conforming: [Rule.Counted.Standard.Candidate]?
     let given: [Swift.String: (type: Swift.String, expression: Swift.String)]
     let names: Rule.Counted.Names
@@ -29,6 +30,7 @@ private struct Planner {
         var given: [Swift.String: (type: Swift.String, expression: Swift.String)] = [:]
         for (type, expression) in types.values { given[Rule.Counted.plain(type)] = (type, expression) }
         self.given = given
+        self.declared = Swift.Set((self.owners.union(self.known).union(types.shapes.keys)).map { Rule.Counted.plain($0) })
         self.names = .init(declarations)
     }
 }
@@ -311,7 +313,7 @@ extension Planner {
         case .success(let bound): binding = bound
         case .failure(let reason): return .failure(.init(declaration: entry(declaration), reason: reason.text))
         }
-        let rewrite = { (type: Swift.String) in Planner.rewrite(type, declaration: declaration, binding: binding) }
+        let rewrite = rewriting(declaration, binding: binding)
         let isOperator = [.infixOperator, .prefixOperator, .postfixOperator].contains(declaration.kind)
         guard let made = arguments(for: declaration.parameters, rewrite: rewrite, depth: 0, avoiding: nil, labeled: !isOperator, call: true)
         else {
@@ -408,7 +410,7 @@ extension Planner {
                 continue
             }
             let type = rewrite(parameter.type)
-            if let avoiding, own(Planner.key(of: type)) == avoiding { return nil }
+            if let avoiding, own(Planner.key(of: expanded(type) ?? type)) == avoiding { return nil }
             var chosen: Swift.String?
             if call, let count = size, depth == 0 {
                 switch sized(type, count: count) {
@@ -806,7 +808,63 @@ extension Planner {
         if let (base, arguments) = Planner.generic(normalized), Rule.Counted.Standard.generics[base] != nil {
             return standard(base: base, arguments: Planner.generic(written)?.1 ?? arguments, written: written, depth: depth)
         }
+        if let target = expanded(written) {
+            return aliased(written, to: target, depth: depth)
+        }
         return own(written: written, depth: depth)
+    }
+
+    mutating func aliased(_ written: Swift.String, to target: Swift.String, depth: Swift.Int) -> Swift.String? {
+        let normalized = Rule.Counted.normalized(written)
+        if let atom = Rule.Counted.Standard.atom(target) {
+            return made(normalized, type: written, expression: atom, uses: [])
+        }
+        guard let name = value(of: target, depth: depth + 1) else { return nil }
+        return made(normalized, type: written, expression: "Self.\(name)", uses: [name])
+    }
+
+    func expanded(_ type: Swift.String) -> Swift.String? {
+        let components = Planner.components(of: Rule.Counted.normalized(type.trimmed))
+        let whole = components.map { Planner.stripped($0).0 }.joined(separator: ".")
+        guard !declared.contains(Rule.Counted.plain(whole)) else { return nil }
+        for count in (1...components.count).reversed() {
+            guard Planner.stripped(components[count - 1]).1.isEmpty else { continue }
+            let path = components.prefix(count).map { Planner.stripped($0).0 }.joined(separator: ".")
+            let key = Rule.Counted.plain(path)
+            guard !declared.contains(key), let alias = types.aliases[key] else { continue }
+            let target = Planner.qualified(Rule.Counted.normalized(alias.type), from: alias.scope, among: types.aliases)
+            guard Planner.key(of: target) != key else { return nil }
+            return ([target] + components.dropFirst(count)).joined(separator: ".")
+        }
+        return nil
+    }
+
+    func rewriting(_ declaration: Rule.Counted.Declaration, binding: Binding) -> (Swift.String) -> Swift.String {
+        let aliases = types.aliases
+        return { type in
+            Planner.qualified(Planner.rewrite(type, declaration: declaration, binding: binding), from: declaration.owner, among: aliases)
+        }
+    }
+
+    static func qualified(
+        _ type: Swift.String,
+        from scope: Swift.String?,
+        among aliases: [Swift.String: (type: Swift.String, scope: Swift.String?)]
+    ) -> Swift.String {
+        guard let scope else { return type }
+        var enclosing = Planner.components(of: Rule.Counted.unqualified(scope)).map { Planner.stripped($0).0 }
+        var candidates: [Swift.String] = []
+        while !enclosing.isEmpty {
+            candidates.append(enclosing.joined(separator: "."))
+            enclosing.removeLast()
+        }
+        return substitute(type, bases: true) { path in
+            guard !path.contains("::"), let first = path.split(separator: ".").first.map(Swift.String.init) else { return nil }
+            for candidate in candidates where aliases[Rule.Counted.plain("\(candidate).\(first)")] != nil {
+                return "\(candidate).\(path)"
+            }
+            return nil
+        }
     }
 
     mutating func standard(base: Swift.String, arguments: [Swift.String], written: Swift.String, depth: Swift.Int) -> Swift.String? {
@@ -858,7 +916,7 @@ extension Planner {
             + usable.filter { $0.kind == .staticFunction && $0.result.map { own(Planner.key(of: $0)) == full } == true }
         let module = known.contains(full) ? types.modules[Rule.Counted.plain(raw)] : nil
         for declaration in ordered {
-            let rewrite = { (type: Swift.String) in Planner.rewrite(type, declaration: declaration, binding: binding) }
+            let rewrite = rewriting(declaration, binding: binding)
             guard let (list, uses, _) = self.arguments(for: declaration.parameters, rewrite: rewrite, depth: depth + 1, avoiding: full) else { continue }
             let joined = list.joined(separator: ", ")
             let expression: Swift.String
