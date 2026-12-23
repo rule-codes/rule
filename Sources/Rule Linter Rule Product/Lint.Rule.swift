@@ -1212,7 +1212,7 @@ internal func productNestedPackageFindings(
 
 private func productRepositoryRoot(_ source: borrowing Lint.Source.Parsed) -> Swift::String? {
     if let root = Lint.Rule.Scope.File.root(of: source) { return root }
-    let file = Swift::String(source.file.name.path.map { $0 == "\\" ? "/" : $0 })
+    let file = Swift::String(source.file.name.id.map { $0 == "\\" ? "/" : $0 })
     let relative = ManifestPackageSources.relative(source)
     guard !relative.isEmpty, file == "./" + relative else { return nil }
     return "."

@@ -1,4 +1,5 @@
 internal import JSON
+internal import Path
 
 extension Rule.Source.Measurement {
     package static func lint(
@@ -121,6 +122,12 @@ private func sourceSwiftLintMeasurement(
         guard files.contains(file) else {
             throw .init(code: "file-mismatch", detail: file)
         }
+        let path: Path
+        do throws(Path.Error) {
+            path = try Path(validating: file)
+        } catch {
+            throw .init(code: "finding-location", detail: "\(file): \(error)")
+        }
         let token = try sourceSwiftLintString(ruleJSON, field: "rule_id")
         guard ruleTokens.contains(token) else {
             throw .init(code: "rule-mismatch", detail: token)
@@ -153,7 +160,7 @@ private func sourceSwiftLintMeasurement(
             .init(
                 rule: .init(engine: engine, token: token),
                 diagnostic: .init(
-                    location: .init(fileID: file, filePath: file, line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(column)))),
+                    location: .init(fileID: file, filePath: path, line: Text.Line.Number(UInt(line)), column: Text.Line.Column(_unchecked: Cardinal(UInt(column)))),
                     severity: severity,
                     identifier: token,
                     message: message
@@ -170,8 +177,8 @@ private func sourceSwiftLintMeasurement(
     findings.sort {
         let left = $0.diagnostic.location
         let right = $1.diagnostic.location
-        return (left.file.path ?? left.file.id, left.line, left.column, $0.rule.token)
-            < (right.file.path ?? right.file.id, right.line, right.column, $1.rule.token)
+        return (left.file.path?.string ?? left.file.id, left.line, left.column, $0.rule.token)
+            < (right.file.path?.string ?? right.file.id, right.line, right.column, $1.rule.token)
     }
 
     let expectedStatus: Swift.Int32 = findings.contains { $0.diagnostic.severity == .error } ? 2 : 0

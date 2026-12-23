@@ -6,6 +6,7 @@ extension Rule.Sweep.Expectations {
     struct Declared: Sendable {
         var bodies: [Swift.String: Swift.Set<[Word]>] = [:]
         var shapes: [Swift.String: Swift.Set<[Word]>] = [:]
+        var signatures: Swift.Set<Signature> = []
     }
 }
 
@@ -19,6 +20,7 @@ extension Rule.Sweep.Expectations.Declared {
     mutating func merge(_ other: Self) {
         bodies.merge(other.bodies) { $0.union($1) }
         shapes.merge(other.shapes) { $0.union($1) }
+        signatures.formUnion(other.signatures)
     }
 
     func names(renamedIn later: Self) -> Swift.Set<Swift.String> {

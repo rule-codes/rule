@@ -66,6 +66,34 @@ struct `Rule.Readme Tests` {
     }
 
     @Test
+    func `the install line of a library behind a trait names the trait`() {
+        let manifest = Rule.Readme.Manifest(
+            """
+            let package = Package(
+                name: "product",
+                products: [
+                    .library(name: "Product", targets: ["Product"]),
+                    .library(name: "Product Macro", targets: ["Product Macro"]),
+                    .library(name: "Product Foundation", targets: ["Product Foundation"]),
+                ],
+                traits: [.trait(name: "Macro"), .trait(name: "Foundation"), .default(enabledTraits: ["Foundation"])],
+                targets: []
+            )
+            """
+        )
+        let lines = Rule.Readme.install(repository: "rule-codes/product", package: "product", manifest: manifest)
+
+        #expect(
+            lines == [
+                #"`.package(url: "https://github.com/rule-codes/product", branch: "main")`"#,
+                #"`.product(name: "Product", package: "product")`"#,
+                #"`.product(name: "Product Macro", package: "product")`, which needs `traits: [.defaults, "Macro"]` on the `.package` line"#,
+                #"`.product(name: "Product Foundation", package: "product")`"#,
+            ]
+        )
+    }
+
+    @Test
     func `the interface record served by rule.codes groups its symbols by module`() throws {
         let interface = try Rule.Readme.Interface(
             json: """

@@ -14,6 +14,7 @@ extension Rule.Sweep.Expectations {
         let converter: SourceLocationConverter
         let file: Swift.String
         var tests: [Test] = []
+        var modules: Swift.Set<Swift.String> = []
 
         init(tree: SourceFileSyntax, file: Swift.String) {
             converter = SourceLocationConverter(fileName: file, tree: tree)
@@ -21,11 +22,17 @@ extension Rule.Sweep.Expectations {
             super.init(viewMode: .sourceAccurate)
         }
 
+        override func visit(_ node: ImportDeclSyntax) -> SyntaxVisitorContinueKind {
+            if let module = node.path.first { modules.insert(Words.plain(module.name.text)) }
+            return .skipChildren
+        }
+
         override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
             let attribute = node.attributes.lazy.compactMap { $0.as(AttributeSyntax.self) }
                 .first { $0.attributeName.trimmedDescription.split(separator: ".").last == "Test" }
             let body = Body(converter: converter)
             if let block = node.body { body.walk(block) }
+            body.walk(node.signature.parameterClause)
             var arguments: [Check] = []
             var disabled: Swift.Int?
             if case .argumentList(let list) = attribute?.arguments {
@@ -48,8 +55,10 @@ extension Rule.Sweep.Expectations {
                     file: file,
                     line: line(node),
                     isTest: attribute != nil,
+                    modules: modules,
                     words: words,
                     names: names,
+                    locals: body.locals,
                     literals: Swift.Set(words.filter(\.isLiteral)),
                     reach: names,
                     checks: body.checks,

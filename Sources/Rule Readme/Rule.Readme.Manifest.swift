@@ -6,6 +6,7 @@ extension Rule.Readme {
     package struct Manifest: Sendable, Hashable {
         package let products: [Product]
         package let traits: [Swift.String]
+        package let enabled: [Swift.String]
         package let platforms: [Swift.String]
         package let supports: [Swift.String]
         package let sources: [Swift.String]
@@ -13,12 +14,14 @@ extension Rule.Readme {
         package init(
             products: [Product] = [],
             traits: [Swift.String] = [],
+            enabled: [Swift.String] = [],
             platforms: [Swift.String] = [],
             supports: [Swift.String] = [],
             sources: [Swift.String] = []
         ) {
             self.products = products
             self.traits = traits
+            self.enabled = enabled
             self.platforms = platforms
             self.supports = supports
             self.sources = sources
@@ -46,9 +49,14 @@ extension Rule.Readme.Manifest {
             products.append(.init(name: name, kind: kind))
         }
         var traits: [Swift.String] = []
+        var enabled: [Swift.String] = []
         for element in elements("traits") {
             if let name = Self.literal(element) {
                 traits.append(name)
+            } else if let call = element.as(FunctionCallExprSyntax.self), Self.member(call) == "default",
+                let names = Self.argument(call, "enabledTraits")?.as(ArrayExprSyntax.self)
+            {
+                enabled += names.elements.compactMap { Self.literal($0.expression) }
             } else if let call = element.as(FunctionCallExprSyntax.self), Self.member(call) == "trait",
                 let name = Self.argument(call, "name").flatMap(Self.literal)
             {
@@ -81,7 +89,12 @@ extension Rule.Readme.Manifest {
             sources.append(path)
             if kind == "target", name.hasSuffix("Test Support") { supports.append(path) }
         }
-        self.init(products: products, traits: traits, platforms: platforms, supports: supports, sources: sources)
+        self.init(products: products, traits: traits, enabled: enabled, platforms: platforms, supports: supports, sources: sources)
+    }
+
+    package func trait(of library: Swift.String) -> Swift.String? {
+        traits.filter { !enabled.contains($0) && library.hasSuffix(" " + Swift.String($0.map { $0 == "_" ? " " : $0 })) }
+            .max { $0.count < $1.count }
     }
 
     package var libraries: [Swift.String] { products.filter { $0.kind == "library" }.map(\.name) }

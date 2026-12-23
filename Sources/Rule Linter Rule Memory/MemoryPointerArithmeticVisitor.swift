@@ -28,7 +28,7 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Lint.Brand.owned(Lint.Brand.vocabulary, in: source) { return [] }
-            let path = source.file.name.path
+            let path = source.file.name.id
             for excluded in ["Tests", "Experiments", "Examples"] {
                 if path == excluded
                     || path.hasPrefix("\(excluded)/")

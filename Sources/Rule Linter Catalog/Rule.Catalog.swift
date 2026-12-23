@@ -61,6 +61,7 @@ extension Rule.Catalog {
             "  rule: "
                 + (entry.statement ?? "not stated: no control of the rule gives a finding to take the sentence from"),
         ]
+        if let sees = entry.sees { lines.append("  seen: " + sees) }
         guard let example = entry.examples.first(where: { $0.kind == kind }) ?? entry.examples.first else {
             return lines + ["  passes: no example: the rule has no control that expects a clean result", ""]
         }

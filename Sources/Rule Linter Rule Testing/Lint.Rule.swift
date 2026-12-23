@@ -58,7 +58,7 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Manifest.isUpstream(source.index.license) { return [] }
-            let filePath = source.file.name.path
+            let filePath = source.file.name.id
             let components = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true)
             guard components.contains("Tests"), !components.contains("Fixtures"),
                 !components.contains(where: { $0.hasPrefix(".") })
@@ -73,7 +73,7 @@ extension Lint.Rule {
                 return Diagnostic.Record(
                     location: Source.Location(
                         fileID: source.file.name.id,
-                        filePath: filePath,
+                        filePath: source.file.name.path,
                         line: Text.Line.Number(UInt(location.line)),
                         column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
                     ),
@@ -149,7 +149,7 @@ extension Lint.Rule {
         ],
         observe: Lint.Rule.measured { source, severity in
             if Manifest.isUpstream(source.index.license) { return [] }
-            let filePath = source.file.name.path
+            let filePath = source.file.name.id
             let components = source.path.underlying.split(separator: "/", omittingEmptySubsequences: true)
             guard components.contains("Tests"), !components.contains("Fixtures"),
                 !components.contains(where: { $0.hasPrefix(".") })
@@ -160,7 +160,7 @@ extension Lint.Rule {
                 return Diagnostic.Record(
                     location: Source.Location(
                         fileID: source.file.name.id,
-                        filePath: filePath,
+                        filePath: source.file.name.path,
                         line: Text.Line.Number(UInt(location.line)),
                         column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
                     ),

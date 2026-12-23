@@ -16,7 +16,7 @@ extension Rule.Source.Application {
             .init(
                 rule: .init(engine: .init(engine), token: token),
                 diagnostic: .init(
-                    location: .init(fileID: path, filePath: path, line: .init(line), column: 1),
+                    location: .init(fileID: path, filePath: "\(path)", line: .init(line), column: 1),
                     severity: .error,
                     identifier: token,
                     message: "an import of XCTest"

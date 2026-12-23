@@ -20,7 +20,7 @@ extension Lint.Rule {
             default: .warning,
             controls: standardTypePathControls(path),
             observe: { source, severity in
-                guard let path, let target = Manifest.target(ofPath: source.file.name.path),
+                guard let path, let target = Manifest.target(ofPath: source.file.name.id),
                     let expected = path.expected(target: target)
                 else {
                     return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)

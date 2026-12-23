@@ -34,7 +34,7 @@ extension ManifestPackageSources {
 
     package static func of(_ source: borrowing Lint.Source.Parsed) -> Self? {
         if let root = Lint.Rule.Scope.File.root(of: source) { return of(root: root) }
-        let file = Swift::String(source.file.name.path.map { $0 == "\\" ? "/" : $0 })
+        let file = Swift::String(source.file.name.id.map { $0 == "\\" ? "/" : $0 })
         let relative = relative(source)
         guard file.hasPrefix("./"), !relative.isEmpty, file.hasSuffix("/" + relative) else { return nil }
         let root = Swift::String(file.dropLast(relative.count + 1))

@@ -27,7 +27,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            guard !byteStdlibForwarderHostIsSLI(source.file.name.path) else { return [] }
+            guard !byteStdlibForwarderHostIsSLI(source.file.name.id) else { return [] }
             var positions: [AbsolutePosition] = []
             Lint.Syntax.walk(in: source.tree) { node in
                 if let function = node.as(FunctionDeclSyntax.self),

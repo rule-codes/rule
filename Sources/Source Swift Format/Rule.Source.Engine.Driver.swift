@@ -45,7 +45,7 @@ extension Rule.Source.Engine.Driver {
                 var edits: [Rule::Rule.Source.Repair.Proposal.Edit] = []
                 var refusals: [Rule::Rule.Source.Reason] = []
                 let artifacts = Swift.Dictionary(subject.artifacts.map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
-                for file in Set(findings.compactMap(\.diagnostic.location.file.path)).sorted() {
+                for file in Set(findings.compactMap(\.diagnostic.location.file.path?.string)).sorted() {
                     let repair = await process.run(
                         profile.executable,
                         ["format", "--configuration", profile.configuration.path.description, file],

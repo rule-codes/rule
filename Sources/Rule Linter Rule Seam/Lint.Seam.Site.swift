@@ -1,4 +1,5 @@
 package import Lint
+internal import Path
 
 extension Lint.Seam {
 
@@ -26,7 +27,7 @@ extension Lint.Seam {
         if let shape = manifest.unsupported {
             return Lint.Rule.Observation(findings: [], coverage: .unmeasured(.unsupportedSourceShape(shape)))
         }
-        let root = Swift::String(source.file.name.path.dropLast(Manifest.name.count))
+        let root = Swift::String(source.file.name.id.dropLast(Manifest.name.count))
         var findings: [Diagnostic.Record] = []
         for key in source.index.imports.keys.sorted() where key.underlying.hasPrefix(prefix) {
             let path = Swift::String(key.underlying.dropFirst(prefix.count))
@@ -37,9 +38,15 @@ extension Lint.Seam {
                 let module = entry.module.split(separator: ".").first.map(Swift::String.init) ?? entry.module
                 let site = Site(target: target, isHost: isHost, module: module, entry: entry, manifest: manifest)
                 guard let text = message(site) else { continue }
+                let file: Path
+                do throws(Path.Error) {
+                    file = try Path(validating: root + path)
+                } catch {
+                    return Lint.Rule.Observation(findings: [], coverage: .unmeasured(.unsupportedSourceShape("\(root + path): \(error)")))
+                }
                 findings.append(
                     Diagnostic.Record(
-                        location: Source.Location(fileID: root + path, filePath: root + path, line: entry.line, column: 1),
+                        location: Source.Location(fileID: root + path, filePath: file, line: entry.line, column: 1),
                         severity: severity,
                         identifier: identifier,
                         message: text

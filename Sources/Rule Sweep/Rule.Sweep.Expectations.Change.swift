@@ -9,6 +9,10 @@ extension Rule.Sweep.Expectations {
 extension Rule.Sweep.Expectations.Change {
     var folders: [Swift.Substring] { path.split(separator: "/").dropLast() }
 
+    var name: Swift.String { Swift.String((path.split(separator: "/").last ?? "").dropLast(".swift".count)) }
+
+    var target: Swift.String? { folders.first == "Sources" && folders.count > 1 ? Swift.String(folders[1]) : nil }
+
     var isReference: Swift.Bool { folders.contains("__Snapshots__") }
 
     var isTest: Swift.Bool { path.hasSuffix(".swift") && !isReference && folders.first != "Sources" && folders.contains { $0.hasSuffix("Tests") } }

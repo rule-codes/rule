@@ -1,5 +1,6 @@
 internal import Byte
 package import Lint
+internal import Path
 package import Rule
 internal import SwiftParser
 internal import SwiftSyntax
@@ -9,6 +10,7 @@ extension Rule.Catalog {
         package let id: Lint.Rule.ID
         package let severity: Diagnostic.Severity
         package let message: Swift::String?
+        package let sees: Swift::String?
         package let applies: Swift::Bool
         package let written: Swift::Set<Rule.Source.Kind>
         package let kinds: Swift::Set<Rule.Source.Kind>
@@ -18,6 +20,7 @@ extension Rule.Catalog {
             id: Lint.Rule.ID,
             severity: Diagnostic.Severity,
             message: Swift::String?,
+            sees: Swift::String? = nil,
             applies: Swift::Bool = true,
             written: Swift::Set<Rule.Source.Kind>,
             kinds: Swift::Set<Rule.Source.Kind>,
@@ -28,6 +31,7 @@ extension Rule.Catalog {
             self.id = id
             self.severity = severity
             self.message = message
+            self.sees = sees
             self.kinds = kinds
             self.examples = examples
         }
@@ -38,15 +42,16 @@ extension Rule.Catalog.Entry {
     package init(_ configuration: Lint.Rule.Configuration) {
         let rule = configuration.rule
         let severity = configuration.severity ?? rule.severity.default
-        var message: Swift::String?
+        var message = rule.definition?.message()
         var written: Swift::Set<Rule.Source.Kind> = []
         var kinds: Swift::Set<Rule.Source.Kind> = []
         var examples: [Rule.Catalog.Example] = []
+        let missed = Swift::Set(rule.definition?.examples.filter(\.isMissed).map(\.source) ?? [])
         let flagged = Swift::Set(rule.controls.filter { $0.expectation.count > 0 }.map(\.source))
         for control in rule.controls where control.applicability.isApplicable {
             let found = Self.observe(control, at: control.path, with: rule, severity: severity)
             guard control.expectation.count > 0 else {
-                if found.findings.isEmpty, found.applicability.isApplicable {
+                if found.findings.isEmpty, found.applicability.isApplicable, !missed.contains(control.source) {
                     examples.append(.init(control))
                 }
                 continue
@@ -81,6 +86,7 @@ extension Rule.Catalog.Entry {
             id: rule.id,
             severity: severity,
             message: message,
+            sees: rule.definition?.check.sees,
             applies: rule.controls.contains { $0.applicability.isApplicable },
             written: written,
             kinds: kinds,
@@ -105,10 +111,19 @@ extension Rule.Catalog.Entry {
             documents: control.documents,
             packages: control.packages
         )
+        let file: Path::Path
+        do throws(Path::Path.Error) {
+            file = try Path::Path(validating: path.underlying)
+        } catch {
+            return Lint.Rule.Observation(
+                findings: [],
+                coverage: .unmeasured(.other(code: "control-path-invalid", detail: "\(control.id.underlying): \(error)"))
+            )
+        }
         var manager = Source.Manager()
         let fileID = manager.register(
             fileID: path.underlying,
-            filePath: path.underlying,
+            filePath: file,
             content: [Byte](utf8: control.source)
         )
         let tree = Parser.parse(source: control.source)

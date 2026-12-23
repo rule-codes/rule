@@ -58,7 +58,7 @@ extension Lint.Rule {
                 ),
             ],
             observe: Lint.Rule.measured { source, severity in
-                guard namingIsPackageManifest(source.file.name.path) else { return [] }
+                guard namingIsPackageManifest(source.file.name.id) else { return [] }
                 return Lint.Syntax.collect(FunctionCallExprSyntax.self, in: source.tree)
                     .flatMap { call in namingManifestGrammarFindings(call, words: words, separators: separators) }
                     .map { finding in

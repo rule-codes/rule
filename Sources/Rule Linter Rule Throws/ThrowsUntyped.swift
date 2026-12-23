@@ -59,7 +59,7 @@ extension Lint.Rule {
             ),
         ],
         observe: Lint.Rule.measured { source, severity in
-            let path = source.file.name.path
+            let path = source.file.name.id
             guard !(path.hasPrefix("Tests/") || path.contains("/Tests/")) else { return [] }
             return source.records(
                 for: ThrowsClauseSyntax.self,

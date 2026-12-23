@@ -80,7 +80,7 @@ internal func unimportedProductFindings(
 ) -> [Diagnostic.Record] {
     let runPath = Swift::String(describing: source.path)
     guard runPath == "Package.swift" || runPath.hasSuffix("/Package.swift") else { return [] }
-    let filePath = source.file.name.path
+    let filePath = source.file.name.id
     let root = filePath.hasSuffix("/Package.swift") ? Swift::String(filePath.dropLast("/Package.swift".count)) : ""
     let onDisk = !root.isEmpty && Lint.Rule.Scope.File.isDirectory(root)
 

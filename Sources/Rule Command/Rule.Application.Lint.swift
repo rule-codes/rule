@@ -470,7 +470,7 @@ extension Rule.Application.Lint {
         return report.measurements.contains { measurement in
             guard case .findings(let findings) = measurement.verdict else { return false }
             return findings.contains { finding in
-                let file = finding.diagnostic.location.file.path ?? finding.diagnostic.location.file.id
+                let file = finding.diagnostic.location.file.path?.string ?? finding.diagnostic.location.file.id
                 return finding.diagnostic.severity == .error
                     && Git.Path(rawValue: file.hasPrefix(prefix) ? Swift.String(file.dropFirst(prefix.count)) : file)
                         .map(only.contains) ?? false
@@ -559,7 +559,7 @@ extension Rule.Application.Lint {
             guard case .findings(let found) = measurement.verdict else { continue }
             for finding in found {
                 let diagnostic = finding.diagnostic
-                let file = relative(diagnostic.location.file.path ?? diagnostic.location.file.id)
+                let file = relative(diagnostic.location.file.path?.string ?? diagnostic.location.file.id)
                 guard only.map({ only in Git.Path(rawValue: file).map(only.contains) ?? false }) ?? true else { continue }
                 switch diagnostic.severity {
                 case .error: counts.errors += 1

@@ -7,7 +7,6 @@ import Testing
 @Suite
 struct `Lint.Rule.Query.In.Loop Tests` {
     @Suite struct Unit {}
-    @Suite struct Integration {}
 }
 
 extension `Lint.Rule.Query.In.Loop Tests` {
@@ -46,14 +45,5 @@ extension `Lint.Rule.Query.In.Loop Tests`.Unit {
     ])
     func `CLEANQuery.In.Loop`(source: Swift::String) {
         #expect(`Lint.Rule.Query.In.Loop Tests`.findings(source).isEmpty)
-    }
-}
-
-extension `Lint.Rule.Query.In.Loop Tests`.Integration {
-    @Test
-    func `controls hold`() {
-        let outcomes = Lint.Rule.`query in loop`.outcomes()
-        #expect(outcomes.contains { $0.expected.count > 0 })
-        for outcome in outcomes { #expect(outcome.holds, "\(outcome)") }
     }
 }

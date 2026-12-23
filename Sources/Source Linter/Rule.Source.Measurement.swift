@@ -106,7 +106,7 @@ extension Rule.Source.Measurement {
 
         func mapFinding(_ finding: Lint.Finding) -> Rule::Rule.Source.Finding {
             let record = finding.record
-            let fileKey = record.location.file.path ?? record.location.file.id
+            let fileKey = record.location.file.path?.string ?? record.location.file.id
             let key = fileKey + "\u{0}" + record.identifier
             let repair: Rule::Rule.Source.Repair.Capability
             if let evidence = repairByKey[key] {
@@ -200,7 +200,7 @@ extension Rule.Source.Measurement {
                     record: Diagnostic.Record(
                         location: Source.Location(
                             fileID: file,
-                            filePath: file,
+                            filePath: observation.file,
                             line: Text.Line.Number(1),
                             column: Text.Line.Column(_unchecked: Cardinal.one)
                         ),
