@@ -18,9 +18,7 @@ private func namingIsSingleTypeNamespace(_ node: EnumDeclSyntax) -> Swift::Bool 
     for member in node.memberBlock.members {
         let decl = member.decl
         if decl.is(EnumCaseDeclSyntax.self) { return false }
-        if decl.is(StructDeclSyntax.self) || decl.is(ClassDeclSyntax.self) || decl.is(EnumDeclSyntax.self)
-            || decl.is(ActorDeclSyntax.self) || decl.is(ProtocolDeclSyntax.self)
-        {
+        if Lint.Scope.Declaration.type(decl) != nil {
             typeCount += 1
         } else if !decl.is(TypeAliasDeclSyntax.self) {
             return false

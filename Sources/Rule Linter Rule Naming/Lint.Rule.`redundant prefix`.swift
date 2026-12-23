@@ -20,9 +20,7 @@ private func namingRedundantPrefixScopeName(_ node: Syntax) -> Swift::String? {
 }
 
 private func namingRedundantPrefixDeclName(_ node: Syntax) -> TokenSyntax? {
-    node.as(StructDeclSyntax.self)?.name ?? node.as(ClassDeclSyntax.self)?.name
-        ?? node.as(EnumDeclSyntax.self)?.name ?? node.as(ActorDeclSyntax.self)?.name
-        ?? node.as(ProtocolDeclSyntax.self)?.name
+    Lint.Scope.Declaration.type(node)?.name
 }
 
 private func namingRedundantPrefixNames(in tree: SourceFileSyntax) -> [TokenSyntax] {

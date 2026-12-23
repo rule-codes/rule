@@ -50,10 +50,6 @@ extension PlatformNamespaceRoot {
     }
 
     private static func typeName(_ node: Syntax) -> TokenSyntax? {
-        if let node = node.as(EnumDeclSyntax.self) { return node.name }
-        if let node = node.as(StructDeclSyntax.self) { return node.name }
-        if let node = node.as(ClassDeclSyntax.self) { return node.name }
-        if let node = node.as(ActorDeclSyntax.self) { return node.name }
-        return nil
+        Lint.Scope.Declaration.nominal(node)?.name
     }
 }

@@ -12,24 +12,9 @@ extension Lint.Rule {
 }
 
 private func namingAssociatedTypeShadowsNamespaceName(_ declaration: DeclSyntax) -> TokenSyntax? {
-    let name: TokenSyntax? =
-        if let decl = declaration.as(AssociatedTypeDeclSyntax.self) {
-            decl.name
-        } else if let decl = declaration.as(StructDeclSyntax.self) {
-            decl.name
-        } else if let decl = declaration.as(ClassDeclSyntax.self) {
-            decl.name
-        } else if let decl = declaration.as(EnumDeclSyntax.self) {
-            decl.name
-        } else if let decl = declaration.as(ActorDeclSyntax.self) {
-            decl.name
-        } else if let decl = declaration.as(ProtocolDeclSyntax.self) {
-            decl.name
-        } else if let decl = declaration.as(TypeAliasDeclSyntax.self) {
-            decl.name
-        } else {
-            nil
-        }
+    let name =
+        Lint.Scope.Declaration.type(declaration)?.name ?? declaration.as(AssociatedTypeDeclSyntax.self)?.name
+        ?? declaration.as(TypeAliasDeclSyntax.self)?.name
     guard let name, let namespace = enclosingNamespaceRoot(for: Syntax(declaration)),
         Lint.Syntax.Identifier.unescaped(name.text) == namespace
     else { return nil }
@@ -45,12 +30,7 @@ private func enclosingNamespaceRoot(for declaration: Syntax) -> Swift::String? {
         if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
             return namespaceRoot(of: extensionDecl.extendedType)
         }
-        if candidate.is(StructDeclSyntax.self) || candidate.is(ClassDeclSyntax.self)
-            || candidate.is(EnumDeclSyntax.self) || candidate.is(ActorDeclSyntax.self)
-            || candidate.is(TypeAliasDeclSyntax.self)
-        {
-            return nil
-        }
+        if Lint.Scope.Declaration.nominal(candidate) != nil || candidate.is(TypeAliasDeclSyntax.self) { return nil }
         current = candidate.parent
     }
     return nil
@@ -65,11 +45,7 @@ private func namespaceRoot(enclosing declaration: Syntax) -> Swift::String? {
         if let extensionDecl = candidate.as(ExtensionDeclSyntax.self) {
             return namespaceRoot(of: extensionDecl.extendedType)
         }
-        if candidate.is(StructDeclSyntax.self) || candidate.is(ClassDeclSyntax.self)
-            || candidate.is(ActorDeclSyntax.self) || candidate.is(ProtocolDeclSyntax.self)
-        {
-            return nil
-        }
+        if Lint.Scope.Declaration.type(candidate) != nil { return nil }
         current = candidate.parent
     }
     return nil

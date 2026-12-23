@@ -175,29 +175,14 @@ extension ArchitectureCapabilityBeforeNounScan {
     }
 
     private func nominalName(of decl: DeclSyntax) -> Swift::String? {
-        if let node = decl.as(StructDeclSyntax.self) { return unescaped(node.name.text) }
-        if let node = decl.as(EnumDeclSyntax.self) { return unescaped(node.name.text) }
-        if let node = decl.as(ClassDeclSyntax.self) { return unescaped(node.name.text) }
-        if let node = decl.as(ActorDeclSyntax.self) { return unescaped(node.name.text) }
-        return nil
+        Lint.Scope.Declaration.nominal(decl).map { unescaped($0.name.text) }
     }
 
     private func nominalDecl(
         of decl: DeclSyntax
     ) -> (name: Swift::String, token: TokenSyntax, isPublicOrPackage: Swift::Bool, members: MemberBlockItemListSyntax)? {
-        if let node = decl.as(StructDeclSyntax.self) {
-            return (unescaped(node.name.text), node.name, isExposed(node.modifiers), node.memberBlock.members)
-        }
-        if let node = decl.as(EnumDeclSyntax.self) {
-            return (unescaped(node.name.text), node.name, isExposed(node.modifiers), node.memberBlock.members)
-        }
-        if let node = decl.as(ClassDeclSyntax.self) {
-            return (unescaped(node.name.text), node.name, isExposed(node.modifiers), node.memberBlock.members)
-        }
-        if let node = decl.as(ActorDeclSyntax.self) {
-            return (unescaped(node.name.text), node.name, isExposed(node.modifiers), node.memberBlock.members)
-        }
-        return nil
+        guard let node = Lint.Scope.Declaration.nominal(decl) else { return nil }
+        return (unescaped(node.name.text), node.name, isExposed(node.modifiers), node.memberBlock.members)
     }
 
     private func isExposed(_ modifiers: DeclModifierListSyntax) -> Swift::Bool {

@@ -89,12 +89,7 @@ extension IdiomScanInLoop {
     private static func loop(around node: Syntax) -> Syntax? {
         var current = node
         while let parent = current.parent {
-            if parent.is(FunctionDeclSyntax.self) || parent.is(InitializerDeclSyntax.self)
-                || parent.is(AccessorDeclSyntax.self) || parent.is(DeinitializerDeclSyntax.self)
-                || parent.is(SubscriptDeclSyntax.self)
-            {
-                return nil
-            }
+            if Lint.Scope.Declaration.isCallable(parent) { return nil }
             if let body = parent.as(CodeBlockSyntax.self),
                 body.parent?.as(ForStmtSyntax.self).map({ !fixed($0.sequence) }) == true
                     || body.parent?.is(WhileStmtSyntax.self) == true || body.parent?.is(RepeatStmtSyntax.self) == true

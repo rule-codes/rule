@@ -55,14 +55,7 @@ extension StructureThrowingWrapperInitVisitor {
                 }
                 return false
             }
-            if candidate.is(StructDeclSyntax.self)
-                || candidate.is(ClassDeclSyntax.self)
-                || candidate.is(EnumDeclSyntax.self)
-                || candidate.is(ActorDeclSyntax.self)
-                || candidate.is(ProtocolDeclSyntax.self)
-            {
-                return false
-            }
+            if Lint.Scope.Declaration.type(candidate) != nil { return false }
             current = candidate.parent
         }
         return false

@@ -96,16 +96,8 @@ private func architectureTopLevelTypeOwnerNames(
             continue
         }
         let declared: (name: TokenSyntax, modifiers: DeclModifierListSyntax, isProtocol: Swift::Bool)? =
-            if let node = decl.as(StructDeclSyntax.self) {
-                (node.name, node.modifiers, false)
-            } else if let node = decl.as(EnumDeclSyntax.self) {
-                (node.name, node.modifiers, false)
-            } else if let node = decl.as(ClassDeclSyntax.self) {
-                (node.name, node.modifiers, false)
-            } else if let node = decl.as(ActorDeclSyntax.self) {
-                (node.name, node.modifiers, false)
-            } else if let node = decl.as(ProtocolDeclSyntax.self) {
-                (node.name, node.modifiers, true)
+            if let node = Lint.Scope.Declaration.type(decl) {
+                (node.name, node.modifiers, node.is(ProtocolDeclSyntax.self))
             } else if let node = decl.as(TypeAliasDeclSyntax.self),
                 !architectureTopLevelTypeOwnerReexportsOwnPath(node.initializer.value, package: package)
             {

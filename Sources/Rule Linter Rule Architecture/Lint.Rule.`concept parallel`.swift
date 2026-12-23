@@ -28,9 +28,5 @@ extension Lint.Rule {
 
 private func conceptParallelTypeName(_ item: CodeBlockItemSyntax.Item) -> Swift::String? {
     guard let declaration = item.as(DeclSyntax.self) else { return nil }
-    if let type = declaration.as(StructDeclSyntax.self) { return type.name.text }
-    if let type = declaration.as(EnumDeclSyntax.self) { return type.name.text }
-    if let type = declaration.as(ClassDeclSyntax.self) { return type.name.text }
-    if let type = declaration.as(ActorDeclSyntax.self) { return type.name.text }
-    return nil
+    return Lint.Scope.Declaration.nominal(declaration)?.name.text
 }

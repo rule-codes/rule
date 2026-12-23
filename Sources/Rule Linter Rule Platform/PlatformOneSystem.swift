@@ -95,7 +95,7 @@ private func platformCollect(
 ) {
     let sourced = enclosingSource || platformSource(in: node.leadingTrivia)
     if let decl = node.as(ExtensionDeclSyntax.self) {
-        let public_ = platformIsPublicAPI(decl.modifiers)
+        let public_ = Lint.Visibility.isDeclared(minimum: .public, in: decl.modifiers)
         let inner = path + decl.extendedType.trimmedDescription + "."
         for member in decl.memberBlock.members {
             platformCollect(Syntax(member.decl), path: inner, exposed: public_, sourced: sourced, into: &declarations)
@@ -103,7 +103,7 @@ private func platformCollect(
         return
     }
     guard let (name, identity, modifiers) = platformShape(of: node) else { return }
-    let exposed = !platformIsHidden(modifiers) && (enclosing || platformIsPublicAPIEffective(node, modifiers: modifiers))
+    let exposed = !platformIsHidden(modifiers) && (enclosing || Lint.Visibility.isDeclared(minimum: .public, in: modifiers, orExtensionAround: node))
     declarations.append(.init(node: node, name: name, identity: path + identity, exposed: exposed, sourced: sourced))
 }
 

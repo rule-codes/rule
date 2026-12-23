@@ -162,12 +162,7 @@ extension Lint.SQL.Edge {
     }
 
     static func inherited(_ node: Syntax) -> [InheritedTypeSyntax] {
-        let clause: InheritanceClauseSyntax? =
-            node.as(StructDeclSyntax.self)?.inheritanceClause
-            ?? node.as(ClassDeclSyntax.self)?.inheritanceClause
-            ?? node.as(EnumDeclSyntax.self)?.inheritanceClause
-            ?? node.as(ActorDeclSyntax.self)?.inheritanceClause
-            ?? node.as(ExtensionDeclSyntax.self)?.inheritanceClause
+        let clause = Lint.Scope.Declaration.implementation(node)?.inheritanceClause
         return clause.map { Swift::Array($0.inheritedTypes) } ?? []
     }
 }

@@ -26,30 +26,13 @@ internal struct NamingPathGrammarPrimaryTypeCollector {
 
 extension NamingPathGrammarPrimaryTypeCollector {
     private static func name(of decl: DeclSyntax) -> Swift::String? {
-        let token: TokenSyntax
-        if let d = decl.as(StructDeclSyntax.self) {
-            token = d.name
-        } else if let d = decl.as(EnumDeclSyntax.self) {
-            token = d.name
-        } else if let d = decl.as(ClassDeclSyntax.self) {
-            token = d.name
-        } else if let d = decl.as(ActorDeclSyntax.self) {
-            token = d.name
-        } else if let d = decl.as(ProtocolDeclSyntax.self) {
-            token = d.name
-        } else {
-            return nil
-        }
-        return token.text.filter { $0 != "`" }
+        Lint.Scope.Declaration.type(decl)?.name.text.filter { $0 != "`" }
     }
 
     private static func isPrimary(_ decl: DeclSyntax) -> Swift::Bool {
         if let classDecl = decl.as(ClassDeclSyntax.self) {
             return !Naming.Visitor.extends(classDecl.inheritanceClause)
         }
-        return decl.is(StructDeclSyntax.self)
-            || decl.is(EnumDeclSyntax.self)
-            || decl.is(ActorDeclSyntax.self)
-            || decl.is(ProtocolDeclSyntax.self)
+        return Lint.Scope.Declaration.type(decl) != nil
     }
 }

@@ -88,17 +88,7 @@ internal func suiteCategoriesHasSuiteAttribute(_ attrs: AttributeListSyntax) -> 
 internal func suiteCategoriesIsTopLevel(_ node: Syntax) -> Swift::Bool {
     var current = node.parent
     while let parent = current {
-        if parent.is(ExtensionDeclSyntax.self) {
-            current = parent.parent
-            continue
-        }
-        if parent.is(StructDeclSyntax.self)
-            || parent.is(EnumDeclSyntax.self)
-            || parent.is(ClassDeclSyntax.self)
-            || parent.is(ActorDeclSyntax.self)
-        {
-            return false
-        }
+        if Lint.Scope.Declaration.nominal(parent) != nil { return false }
         current = parent.parent
     }
     return true

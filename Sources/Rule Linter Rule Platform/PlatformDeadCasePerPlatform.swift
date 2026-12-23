@@ -43,7 +43,7 @@ extension PlatformDeadCasePerPlatform {
         var matches: [Lint.Rule.Site] = []
         Lint.Syntax.walk(in: tree) { node in
             guard let node = node.as(EnumDeclSyntax.self) else { return .visitChildren }
-            guard platformIsPublicAPIEffective(Syntax(node), modifiers: node.modifiers) else {
+            guard Lint.Visibility.isDeclared(minimum: .public, in: node.modifiers, orExtensionAround: Syntax(node)) else {
                 return .visitChildren
             }
             guard !platformDeadCasePerPlatformIsStringVocabulary(node) else {

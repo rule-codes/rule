@@ -160,21 +160,8 @@ package func spaced(_ name: Swift::String) -> Swift::String {
 
 extension NamingCompoundType {
     static func flaggedName(_ declaration: DeclSyntax, words: Swift::Set<Swift::String>) -> TokenSyntax? {
-        let named: (name: TokenSyntax, modifiers: DeclModifierListSyntax)? =
-            if let node = declaration.as(StructDeclSyntax.self) {
-                (node.name, node.modifiers)
-            } else if let node = declaration.as(ClassDeclSyntax.self), !Naming.Visitor.extends(node.inheritanceClause) {
-                (node.name, node.modifiers)
-            } else if let node = declaration.as(EnumDeclSyntax.self) {
-                (node.name, node.modifiers)
-            } else if let node = declaration.as(ActorDeclSyntax.self) {
-                (node.name, node.modifiers)
-            } else if let node = declaration.as(ProtocolDeclSyntax.self) {
-                (node.name, node.modifiers)
-            } else {
-                nil
-            }
-        guard let named else { return nil }
+        if let node = declaration.as(ClassDeclSyntax.self), Naming.Visitor.extends(node.inheritanceClause) { return nil }
+        guard let named = Lint.Scope.Declaration.type(declaration) else { return nil }
         let syntax = Syntax(declaration)
         guard !named.modifiers.contains(where: { $0.name.tokenKind == .keyword(.package) }),
             !Naming.hasFileprivateOrPrivateEffective(syntax, modifiers: named.modifiers),

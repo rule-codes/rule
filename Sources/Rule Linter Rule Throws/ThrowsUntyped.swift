@@ -134,26 +134,7 @@ extension ThrowsUntyped {
             {
                 return true
             }
-            if let decl = current.as(StructDeclSyntax.self),
-                Self.hasAttribute(decl.attributes, named: "Suite")
-            {
-                return true
-            }
-            if let decl = current.as(EnumDeclSyntax.self),
-                Self.hasAttribute(decl.attributes, named: "Suite")
-            {
-                return true
-            }
-            if let decl = current.as(ClassDeclSyntax.self),
-                Self.hasAttribute(decl.attributes, named: "Suite")
-            {
-                return true
-            }
-            if let decl = current.as(ActorDeclSyntax.self),
-                Self.hasAttribute(decl.attributes, named: "Suite")
-            {
-                return true
-            }
+            if let decl = Lint.Scope.Declaration.nominal(current), Self.hasAttribute(decl.attributes, named: "Suite") { return true }
             if let ext = current.as(ExtensionDeclSyntax.self) {
                 suiteExtensionTargets.append(ext.extendedType.trimmedDescription)
             }
@@ -203,32 +184,12 @@ extension ThrowsUntyped {
             }
             return
         }
-        var name: Swift::String? = nil
-        var attributes: AttributeListSyntax? = nil
-        var members: MemberBlockSyntax? = nil
-        if let decl = node.as(StructDeclSyntax.self) {
-            name = decl.name.text
-            attributes = decl.attributes
-            members = decl.memberBlock
-        } else if let decl = node.as(EnumDeclSyntax.self) {
-            name = decl.name.text
-            attributes = decl.attributes
-            members = decl.memberBlock
-        } else if let decl = node.as(ClassDeclSyntax.self) {
-            name = decl.name.text
-            attributes = decl.attributes
-            members = decl.memberBlock
-        } else if let decl = node.as(ActorDeclSyntax.self) {
-            name = decl.name.text
-            attributes = decl.attributes
-            members = decl.memberBlock
-        }
-        guard let name, let attributes, let members else { return }
-        let path = joined(name)
-        if Self.hasAttribute(attributes, named: "Suite") {
+        guard let type = Lint.Scope.Declaration.nominal(node) else { return }
+        let path = joined(type.name.text)
+        if Self.hasAttribute(type.attributes, named: "Suite") {
             collected.append(path)
         }
-        for member in members.members {
+        for member in type.memberBlock.members {
             Self.collectSuitePaths(from: Syntax(member.decl), prefix: path, into: &collected)
         }
     }
