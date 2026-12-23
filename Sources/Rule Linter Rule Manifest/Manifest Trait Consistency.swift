@@ -69,14 +69,8 @@ extension Lint.Rule {
             }
             let analysis = `Manifest Trait Consistency`(tree: source.tree, path: source.path.underlying, index: source.index)
             let findings = analysis.issues.map { issue in
-                let location = source.converter.location(for: issue.position)
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                return source.record(
+                    at: issue.position,
                     severity: severity,
                     identifier: "trait consistency",
                     message: issue.message

@@ -69,14 +69,8 @@ extension Lint.Rule {
                 defaults: graph?.defaultTraits ?? []
             )
             return visitor.found(in: source.tree).map { position, message, isCounted in
-                let location = source.converter.location(for: position)
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                return source.record(
+                    at: position,
                     severity: isCounted ? .note : severity,
                     identifier: "unchecked test",
                     message: message
@@ -156,14 +150,8 @@ extension Lint.Rule {
             else { return [] }
             if let test = Manifest.Test(source), `Testing Outline`(of: source.tree).keepsForm(named: test.stem) { return [] }
             return TestingUntimedTestVisitor(in: source.tree).untimed().map { position, message in
-                let location = source.converter.location(for: position)
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                return source.record(
+                    at: position,
                     severity: severity,
                     identifier: "untimed test",
                     message: message

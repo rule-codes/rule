@@ -186,14 +186,8 @@ extension Lint.Rule {
         observe: Lint.Rule.measured { source, severity in
             guard Lint.Rule.Sugar.isCore(source.path) else { return [] }
             return Lint.Rule.Sugar.members(in: source.tree, index: source.index).map { member in
-                let location = source.converter.location(for: member.position)
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                return source.record(
+                    at: member.position,
                     severity: severity,
                     identifier: "method sugar",
                     message: Lint.Rule.Sugar.message(member.name)

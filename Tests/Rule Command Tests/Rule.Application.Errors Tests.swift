@@ -1,5 +1,8 @@
+import File_System
 import JSON
+import Package_Manager_Model
 import Rule
+import Rule_Composition
 import Testing
 
 @testable import Rule_Command
@@ -65,5 +68,63 @@ import Testing
         #expect(clean.isClean)
         let failed = try await Found(try Self.targets(), root: "/p") { target throws(Rule::Rule.Error) in (target == nil ? 1 : 0, "") }
         #expect(failed.errors == ["each target compiles by itself, and the build of all of them exited with 1"])
+    }
+
+    static func member(_ name: Package.Name, on below: [(package: Package.Name, product: Package.Product.Name)] = []) -> Rule::Rule.Composition.Member {
+        let source = Package.Target.Name(_unchecked: "\(name) source")
+        return .init(
+            name: name,
+            checkout: File.Directory("/checkouts/member"),
+            entries: ["Package.swift", "Sources", "Tests"],
+            manifest: .init(
+                name: name,
+                toolsVersion: .init(major: 6, minor: 4, patch: 0),
+                dependencies: below.map { .init(source: .fileSystem(identity: .init("\($0.package)"), path: "/checkouts/member")) },
+                products: [.init(name: .init(_unchecked: "\(name) product"), kind: .library(.automatic), targets: [source])],
+                targets: [
+                    .init(name: source, kind: .regular, dependencies: below.map { .product(name: $0.product, package: $0.package) }),
+                    .init(name: "Shared Tests", kind: .test, dependencies: [.target(name: source)]),
+                ]
+            )
+        )
+    }
+
+    @Test func `an error in each of two users of a changed package is named in one run`() async throws {
+        let composition = try Rule::Rule.Composition([
+            Self.member("server", on: [("changed", "changed product")]),
+            Self.member("tool", on: [("changed", "changed product")]),
+            Self.member("changed"),
+            Self.member("other"),
+        ])
+        let targets = Rule.Application.Errors.Target.ordered(composition, judging: ["changed", "server", "tool"])
+        #expect(
+            targets.map(\.name) == [
+                "changed source", "changed Shared Tests", "server source", "tool source", "server Shared Tests", "tool Shared Tests",
+            ]
+        )
+        let server = "/c/packages/server/Sources/server source/A.swift:3:9: error: value of type 'Changed' has no member 'old'"
+        let tool = "/c/packages/tool/Sources/tool source/B.swift:7:1: error: missing argument for parameter 'new' in call"
+        let found = try await Found(targets, root: "/c/packages") { target throws(Rule::Rule.Error) in
+            switch target {
+            case nil, "server source": (1, server)
+            case "tool source": (1, tool)
+            default: (0, "")
+            }
+        }
+        #expect(
+            found.errors == [
+                "server/Sources/server source/A.swift:3:9: value of type 'Changed' has no member 'old'",
+                "tool/Sources/tool source/B.swift:7:1: missing argument for parameter 'new' in call",
+            ]
+        )
+        #expect(found.unjudged.count == 2)
+    }
+
+    @Test func `a manifest that names a changed package by address or by folder is a user`() {
+        #expect(Found.names(any: ["sql"], in: #".package(url: "https://github.com/rule-codes/SQL.git", branch: "main"),"#))
+        #expect(Found.names(any: ["sql"], in: ".package(\n    url: \"https://github.com/rule-codes/sql\",\n    branch: \"main\")"))
+        #expect(Found.names(any: ["sql"], in: #".package(path: "../sql")"#))
+        #expect(!Found.names(any: ["sql"], in: #".package(url: "https://github.com/rule-codes/sql-lite", branch: "main")"#))
+        #expect(!Found.names(any: ["sql"], in: #".product(name: "SQL", package: "sql")"#))
     }
 }

@@ -1,14 +1,11 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Coverage {
+    @Memberwise
     package struct Position: Sendable, Hashable, Comparable {
         package let line: Swift.Int
         package let column: Swift.Int
-
-        package init(line: Swift.Int, column: Swift.Int) {
-            self.line = line
-            self.column = column
-        }
     }
 }
 

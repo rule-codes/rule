@@ -1,20 +1,14 @@
 internal import File_System
 package import JSON
+internal import Product_Macro
 package import Rule
 package import Source_Profile
 
 extension Rule.Source.Preparation {
+    @Memberwise
     package struct Tool: Sendable {
         package let origin: Origin
         package let digest: Rule::Rule.Source.Profile.Digest
-
-        package init(
-            origin: Origin,
-            digest: Rule::Rule.Source.Profile.Digest
-        ) {
-            self.origin = origin
-            self.digest = digest
-        }
     }
 }
 

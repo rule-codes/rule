@@ -67,6 +67,7 @@ extension Lint.Rule.Bundle {
             .enable(.`bounded index static capacity`),
             .enable(.`intermediate binding then return`),
             .enable(.`counter loop iteration`),
+            .enable(.`field copies`),
             .enable(.`scan in loop`),
             .enable(.`standard sequence forEach`),
             .enable(.`string utf8 scanning`),

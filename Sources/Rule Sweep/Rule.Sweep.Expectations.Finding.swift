@@ -1,8 +1,10 @@
 import Git
 package import JSON
+import Product_Macro
 package import Rule
 
 extension Rule.Sweep.Expectations {
+    @Memberwise
     package struct Finding: Sendable, Hashable {
         package let commit: Swift.String
         package let file: Swift.String
@@ -10,15 +12,6 @@ extension Rule.Sweep.Expectations {
         package let kind: Kind
         package let test: Swift.String
         package let named: Swift.Bool
-
-        package init(commit: Swift.String, file: Swift.String, line: Swift.Int, kind: Kind, test: Swift.String, named: Swift.Bool) {
-            self.commit = commit
-            self.file = file
-            self.line = line
-            self.kind = kind
-            self.test = test
-            self.named = named
-        }
     }
 }
 

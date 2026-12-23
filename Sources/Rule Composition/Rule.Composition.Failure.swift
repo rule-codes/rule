@@ -1,19 +1,15 @@
 import File_System
 internal import Package_Manager
 package import Package_Manager_Model
+internal import Product_Macro
 package import Rule
 
 extension Rule.Composition {
+    @Memberwise
     package struct Failure: Swift.Sendable, Swift.Equatable {
         package var member: Package.Name
         package var inTests: Swift.Bool
         package var message: Swift.String
-
-        package init(member: Package.Name, inTests: Swift.Bool, message: Swift.String) {
-            self.member = member
-            self.inTests = inTests
-            self.message = message
-        }
     }
 }
 

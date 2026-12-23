@@ -55,14 +55,8 @@ extension Lint.Rule {
             let path = source.file.name.id
             guard path.hasPrefix("Sources/") || path.contains("/Sources/") else { return [] }
             return MemoryUnsafePointerInPublicSignatureVisitor.found(in: source.tree).map { position in
-                let location = source.converter.location(for: position)
-                return Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                return source.record(
+                    at: position,
                     severity: severity,
                     identifier: "unsafe pointer in public signature",
                     message: memoryUnsafePointerInPublicSignatureMessage

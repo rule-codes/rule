@@ -1,16 +1,14 @@
 package import File_System
+import Product_Macro
 package import Rule
 import Tagged
 
 import struct Swift.String
 
 extension Rule.CI.Validation {
+    @Memberwise
     package struct Corpus: Sendable {
         package let root: String
-
-        package init(root: String) {
-            self.root = root
-        }
     }
 }
 

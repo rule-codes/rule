@@ -1,16 +1,13 @@
+import Product_Macro
 package import Rule
 import SwiftParser
 import SwiftSyntax
 
 extension Rule.Readme {
+    @Memberwise
     package struct Contract: Sendable, Hashable {
         package let name: Swift.String
         package let operations: [Operation]
-
-        package init(name: Swift.String, operations: [Operation]) {
-            self.name = name
-            self.operations = operations
-        }
     }
 }
 

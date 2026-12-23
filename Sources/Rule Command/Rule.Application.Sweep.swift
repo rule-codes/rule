@@ -45,6 +45,7 @@ extension Rule.Application {
         case failures(Failures)
         case database(Database)
         case server(Server)
+        case reader(Reader)
     }
 }
 
@@ -192,7 +193,7 @@ extension Rule.Application.Sweep {
         .init(
             name: "sweep",
             abstract:
-                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database and server."
+                "The steps of the fleet sweep: heads, fetch, graph, plan, groups, part, lint, checks, reports, choose, package, reason, harness, push, expectations, lint-id, claim, keep, probe, moved, start, loosened, harness-record, last, going, devices, macos, credential, skip, expiry, checkout, build, within, failures, database, server and reader."
         )
     }
 
@@ -415,6 +416,12 @@ extension Rule.Application.Sweep {
                     initial: { .init() },
                     map: Self.server
                 )
+                Command::Command.Subcommand.Case(
+                    "reader",
+                    help: .init(abstract: "Choose the commit of census whose reader the live server accepts."),
+                    initial: { .init() },
+                    map: Self.reader
+                )
             }
         }
     }
@@ -564,6 +571,10 @@ extension Rule.Application.Sweep {
         case .server(var command):
             try await command.run()
             self = .server(command)
+
+        case .reader(var command):
+            try await command.run()
+            self = .reader(command)
         }
     }
 }

@@ -1,16 +1,12 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Sweep.XUnit {
+    @Memberwise
     package struct Failure: Swift.Sendable, Swift.Hashable {
         package var suite: Swift.String
         package var name: Swift.String
         package var message: Swift.String
-
-        package init(suite: Swift.String, name: Swift.String, message: Swift.String) {
-            self.suite = suite
-            self.name = name
-            self.message = message
-        }
     }
 }
 

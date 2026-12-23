@@ -1,16 +1,13 @@
 internal import Package_Manager
 package import Package_Manager_Model
+internal import Product_Macro
 package import Rule
 
 extension Rule.Composition {
+    @Memberwise
     package struct Absence: Swift.Sendable, Swift.Equatable {
         package var name: Swift.String
         package var users: [Package.Name]
-
-        package init(name: Swift.String, users: [Package.Name]) {
-            self.name = name
-            self.users = users
-        }
     }
 }
 

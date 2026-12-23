@@ -1,16 +1,13 @@
+import Product_Macro
 package import Rule
 
 import struct Swift.String
 
 extension Rule.CI.Validation {
+    @Memberwise
     package struct Subject: Sendable, Equatable {
         package let repository: Rule::Rule.Repository.Slug
         package let root: String
-
-        package init(repository: Rule::Rule.Repository.Slug, root: String) {
-            self.repository = repository
-            self.root = root
-        }
     }
 }
 

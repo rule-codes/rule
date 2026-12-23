@@ -87,14 +87,8 @@ private func manifestDefaultTraitObservation(
                 + traits.sorted().map { "\"\($0)\"" }.joined(separator: ", ") + "]."
         } ?? manifestDefaultTraitMessage
     let findings = visitor.defaults.filter { upstream == nil || $0.traits != upstream }.map { declared in
-        let location = source.converter.location(for: declared.position)
-        return Diagnostic.Record(
-            location: Source.Location(
-                fileID: source.file.name.id,
-                filePath: source.file.name.path,
-                line: Text.Line.Number(UInt(location.line)),
-                column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-            ),
+        return source.record(
+            at: declared.position,
             severity: severity,
             identifier: "default trait",
             message: message

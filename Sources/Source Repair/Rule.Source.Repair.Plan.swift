@@ -1,4 +1,7 @@
+import Product_Macro
+
 extension Rule.Source.Repair {
+    @Memberwise
     package struct Plan: Sendable {
         package let subject: Rule::Rule.Source.Subject.Binding
         package let profile: Rule::Rule.Source.Profile.Digest
@@ -6,22 +9,6 @@ extension Rule.Source.Repair {
         package let operations: [Rule::Rule.Source.Repair.Operation]
         package let refusals: [Rule::Rule.Source.Repair.Refusal]
         package let postconditions: [Rule::Rule.Source.Repair.Postcondition]
-
-        package init(
-            subject: Rule::Rule.Source.Subject.Binding,
-            profile: Rule::Rule.Source.Profile.Digest,
-            sources: Rule::Rule.Source.Files.Digest,
-            operations: [Rule::Rule.Source.Repair.Operation],
-            refusals: [Rule::Rule.Source.Repair.Refusal],
-            postconditions: [Rule::Rule.Source.Repair.Postcondition]
-        ) {
-            self.subject = subject
-            self.profile = profile
-            self.sources = sources
-            self.operations = operations
-            self.refusals = refusals
-            self.postconditions = postconditions
-        }
     }
 }
 

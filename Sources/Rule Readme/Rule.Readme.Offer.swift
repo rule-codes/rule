@@ -1,15 +1,12 @@
 import JSON
+import Product_Macro
 package import Rule
 
 extension Rule.Readme {
+    @Memberwise
     package struct Offer: Sendable, Hashable {
         package let currency: Swift.String
         package let yearly: [Swift.Int]
-
-        package init(currency: Swift.String, yearly: [Swift.Int]) {
-            self.currency = currency
-            self.yearly = yearly
-        }
     }
 }
 

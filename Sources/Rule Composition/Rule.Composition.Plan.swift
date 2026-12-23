@@ -1,13 +1,11 @@
 package import JSON
+import Product_Macro
 package import Rule
 
 extension Rule.Composition {
+    @Memberwise
     package struct Plan: Swift.Sendable, Swift.Equatable {
         package let parts: [Part]
-
-        package init(parts: [Part]) {
-            self.parts = parts
-        }
 
         package init(nodes: [Node], budget: Swift.Int, tested: Swift.Set<Swift.String>? = nil, prefix: Swift.String) {
             let ordered = nodes.sorted { $0.name < $1.name }

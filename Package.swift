@@ -102,6 +102,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/path", branch: "main"),
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
         .package(url: "https://github.com/rule-codes/process", branch: "main"),
+        .package(url: "https://github.com/rule-codes/product", branch: "main", traits: ["Macro"]),
         .package(url: "https://github.com/rule-codes/thread", branch: "main"),
         .package(url: "https://github.com/rule-codes/version", branch: "main"),
         .package(url: "https://github.com/rule-codes/guidance", branch: "main"),
@@ -119,6 +120,7 @@ let package = Package(
                 .product(name: "JSON Macros", package: "json"),
                 .product(name: "Lint", package: "lint"),
                 .product(name: "Path", package: "path"),
+                .product(name: "Product Macro", package: "product"),
             ],
             swiftSettings: vendoredSourceSettings
         ),
@@ -130,6 +132,7 @@ let package = Package(
                 .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4"),
                 .product(name: "JSON", package: "json"),
                 .product(name: "JSON Macros", package: "json"),
+                .product(name: "Product Macro", package: "product"),
             ],
             swiftSettings: vendoredSourceSettings
         ),
@@ -203,6 +206,7 @@ let package = Package(
                 .target(name: "Source Report"),
                 .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "Product Macro", package: "product"),
             ],
             swiftSettings: vendoredSourceSettings
         ),
@@ -251,6 +255,7 @@ let package = Package(
                 .product(name: "Byte", package: "byte"),
                 .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4"),
                 .target(name: "Source Profile"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .target(
@@ -261,6 +266,7 @@ let package = Package(
                 .product(name: "JSON", package: "json"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -303,6 +309,7 @@ let package = Package(
                     name: "Standard Library Extensions",
                     package: "standard-library-extensions"
                 ),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .target(
@@ -315,6 +322,7 @@ let package = Package(
                 .product(name: "Package Manager", package: "package-manager"),
                 .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "Path", package: "path"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .target(
@@ -356,6 +364,7 @@ let package = Package(
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Thread", package: "thread"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -441,6 +450,7 @@ let package = Package(
                 .product(name: "Process", package: "process"),
                 .product(name: "Shader Compiler", package: "shader-compiler"),
                 .product(name: "W3C WebAssembly", package: "w3c-webassembly"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .target(
@@ -454,6 +464,7 @@ let package = Package(
                 .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -481,6 +492,7 @@ let package = Package(
                 .product(name: "Path", package: "path"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -503,6 +515,7 @@ let package = Package(
                 .target(name: "Rule"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -521,6 +534,7 @@ let package = Package(
                 .target(name: "Rule Counted"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -537,6 +551,7 @@ let package = Package(
                 .product(name: "JSON", package: "json"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -573,6 +588,7 @@ let package = Package(
                 .product(name: "JSON", package: "json"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -585,7 +601,8 @@ let package = Package(
         .target(
             name: "Rule Index",
             dependencies: [
-                .target(name: "Rule")
+                .target(name: "Rule"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -606,6 +623,7 @@ let package = Package(
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Text", package: "text"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .target(
@@ -613,6 +631,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Rule"),
                 .product(name: "JSON", package: "json"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -638,6 +657,7 @@ let package = Package(
                 .product(name: "Compiler Symbol Graph", package: "compiler-symbol-graph"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -660,6 +680,7 @@ let package = Package(
                 .product(name: "Standard Library Extensions", package: "standard-library-extensions"),
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -685,6 +706,7 @@ let package = Package(
                 .product(name: "SwiftParser", package: "swift-syntax"),
                 .product(name: "SwiftSyntax", package: "swift-syntax"),
                 .product(name: "Text", package: "text"),
+                .product(name: "Product Macro", package: "product"),
             ]
         ),
         .testTarget(
@@ -915,6 +937,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Package Manager Model", package: "package-manager"),
             .product(name: "Package Graph Syntax", package: "package-graph"),
             .product(name: "Byte", package: "byte"),
+            .product(name: "Product Macro", package: "product"),
         ]
     ),
     .target(
@@ -1292,6 +1315,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "Path", package: "path"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "Product Macro", package: "product"),
         ]
     ),
     .testTarget(
@@ -1335,6 +1359,7 @@ let linterRuleTargets: [Target] = [
             .product(name: "Lint Rule Scope", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
+            .product(name: "Product Macro", package: "product"),
         ]
     ),
     .testTarget(

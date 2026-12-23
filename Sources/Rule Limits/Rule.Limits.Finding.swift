@@ -1,18 +1,13 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Limits {
+    @Memberwise
     package struct Finding: Hashable, Sendable {
         package let code: Code
         package let subject: Swift.String
         package let place: Place?
         package let advice: Swift.String
-
-        package init(code: Code, subject: Swift.String, place: Place?, advice: Swift.String) {
-            self.code = code
-            self.subject = subject
-            self.place = place
-            self.advice = advice
-        }
     }
 }
 

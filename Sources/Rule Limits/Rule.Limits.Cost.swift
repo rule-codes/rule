@@ -1,14 +1,11 @@
+internal import Product_Macro
 internal import Rule
 
 extension Rule.Limits {
+    @Memberwise
     package struct Cost: Hashable, Sendable {
         package let wall: Swift.Duration
         package let processor: Swift.Duration
-
-        package init(wall: Swift.Duration, processor: Swift.Duration) {
-            self.wall = wall
-            self.processor = processor
-        }
     }
 }
 

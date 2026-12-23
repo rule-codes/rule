@@ -2,19 +2,16 @@ import Byte
 package import File_System
 import Git
 import Process
+import Product_Macro
 package import Rule
 import Shader_Compiler
 import W3C_WebAssembly
 
 extension Rule.Shader {
+    @Memberwise
     package struct Package: Sendable {
         package var root: File.Path
         package var toolchain: Swift.String
-
-        package init(root: File.Path, toolchain: Swift.String) {
-            self.root = root
-            self.toolchain = toolchain
-        }
     }
 }
 

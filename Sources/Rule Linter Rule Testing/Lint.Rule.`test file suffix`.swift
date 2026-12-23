@@ -51,15 +51,9 @@ extension Lint.Rule {
                 basename.hasSuffix(" Tests") && !basename.hasSuffix("  Tests")
             guard !hasExactlyOneSpaceBeforeTests else { return [] }
             guard let position = testingFileSuffixFirstDeclaration(in: source.tree) else { return [] }
-            let location = source.converter.location(for: position)
             return [
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                source.record(
+                    at: position,
                     severity: severity,
                     identifier: "test file suffix",
                     message: testingFileSuffixMessage(basename: basename)

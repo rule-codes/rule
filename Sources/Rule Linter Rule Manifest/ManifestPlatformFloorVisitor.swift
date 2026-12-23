@@ -64,15 +64,9 @@ extension Lint.Rule {
                     case .some(let version): "`.\(platform)` must use `.v27`, not `.\(version)`."
                     }
                 }
-            let location = source.converter.location(for: package)
             let findings = reasons.map { reason in
-                Diagnostic.Record(
-                    location: Source.Location(
-                        fileID: source.file.name.id,
-                        filePath: source.file.name.path,
-                        line: Text.Line.Number(UInt(location.line)),
-                        column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-                    ),
+                source.record(
+                    at: package,
                     severity: severity,
                     identifier: "platform floor",
                     message: "[platform floor] [PACKAGE-PLATFORM-FLOOR]: \(reason)"

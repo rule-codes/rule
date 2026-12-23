@@ -1,16 +1,14 @@
 package import Lint
 internal import Lint_Rule_Scope
+internal import Product_Macro
 internal import SwiftSyntax
 
 extension Lint.SQL {
 
+    @Memberwise
     package struct Registry: Sendable {
 
         package let exceptions: Lint.SQL.Exceptions
-
-        package init(exceptions: Lint.SQL.Exceptions) {
-            self.exceptions = exceptions
-        }
     }
 }
 

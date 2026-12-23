@@ -1,16 +1,12 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Required {
+    @Memberwise
     package struct Report: Hashable, Sendable {
         package let obligations: [Obligation]
         package let strays: [Stray]
         package let tests: [Test]
-
-        package init(obligations: [Obligation], strays: [Stray], tests: [Test]) {
-            self.obligations = obligations
-            self.strays = strays
-            self.tests = tests
-        }
     }
 }
 

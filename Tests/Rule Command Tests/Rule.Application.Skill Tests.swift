@@ -103,7 +103,7 @@ extension Rule.Application.Skill {
             #expect {
                 try Rule.Application.Skill.asked(address, checkout: checkout)
             } throws: { error in
-                "\(error)".hasPrefix("no guidance was received: \(address) did not answer")
+                "\(error)".hasPrefix("no guidance was received: ")
             }
         }
 

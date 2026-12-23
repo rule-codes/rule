@@ -1,6 +1,8 @@
 import Console
 import File_System
 import JSON
+import Package_Manager
+import Package_Manager_Model
 import Process
 import Rule
 import Rule_Composition
@@ -43,6 +45,62 @@ extension Rule.Application.Errors.Found {
             return try await Self.swift(arguments, in: directory, isStamped: true)
         }
         seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
+    }
+
+    init(of repositories: [Swift.String], among directories: [Swift.String], into: Swift.String) async throws(Rule::Rule.Error) {
+        let started = Swift.ContinuousClock.now
+        let repositories = try repositories.map { given throws(Rule::Rule.Error) in
+            guard File(try Rule.Application.Compose.path(given)).stat.isDirectory else { return given }
+            return "\(try Rule.Application.Rename.resolved(given))"
+        }
+        let users = try Self.users(of: repositories, among: directories)
+        let given = Swift.Set((repositories + users).map { Self.name($0) })
+        let compose = Rule.Application.Compose(repositories: repositories + users, into: into, tested: given.sorted())
+        let directory = try Rule.Application.Compose.directory(into)
+        let members = try await compose.members(under: directory)
+        let composition = try Rule::Rule.Composition(members)
+        try composition.write(into: directory)
+        let targets = Rule.Application.Errors.Target.ordered(composition, judging: given)
+        Console.Output.error("rule codes errors: \(given.sorted().joined(separator: ", ")) in \(directory.path)\n")
+        try await self.init(targets, root: "\(directory.path)/\(Rule::Rule.Composition.packages)") { target async throws(Rule::Rule.Error) -> Build in
+            let arguments = target.map { ["build", "--target", $0] } ?? ["build", "--build-tests"]
+            Console.Output.error("rule codes errors: swift \(arguments.joined(separator: " "))\n")
+            return try await Self.swift(arguments, in: "\(directory.path)", isStamped: true)
+        }
+        unjudged += composition.departures.map { "\($0.member): not judged, because \($0.detail)" }
+        seconds = Swift.Int((Swift.ContinuousClock.now - started).components.seconds)
+    }
+
+    static func users(of repositories: [Swift.String], among directories: [Swift.String]) throws(Rule::Rule.Error) -> [Swift.String] {
+        let changed = Swift.Set(repositories.map { Self.name($0) })
+        var found: [Swift.String] = []
+        for stated in directories {
+            let directory = try Rule.Application.Compose.directory(stated)
+            let listed: [File.Directory.Entry]
+            do throws(File.Directory.Contents.Error) {
+                listed = try File.Directory.Contents.list(at: directory)
+            } catch {
+                throw .filesystem("cannot list \(stated): \(error)")
+            }
+            for name in listed.map({ Swift.String(lossy: $0.name) }).sorted() where !changed.contains(name.lowercased()) {
+                let path = "\(directory.path)/\(name)"
+                let manifest = try Rule.Application.Compose.path("\(path)/Package.swift")
+                guard File.System.Stat.exists(at: manifest) else { continue }
+                let text = try Rule::Rule.Composition.text(at: manifest)
+                if Self.names(any: changed, in: text) { found.append(path) }
+            }
+        }
+        return found
+    }
+
+    static func names(any packages: Swift.Set<Swift.String>, in manifest: Swift.String) -> Swift.Bool {
+        manifest.matches(of: #/\.package\([^)]*?(?:url|path): "([^"]+)"/#).contains { match in
+            packages.contains(Self.name(Swift.String(match.1)))
+        }
+    }
+
+    static func name(_ repository: Swift.String) -> Swift.String {
+        Package.Manifest.Dependency.Location(repository).map { "\(Package.Manifest.Clause.identity(ofURL: $0))".lowercased() } ?? repository
     }
 
     init(

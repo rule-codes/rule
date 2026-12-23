@@ -18,14 +18,8 @@ internal func concurrencyRecord(
     identifier: Swift::String,
     message: Swift::String
 ) -> Diagnostic.Record {
-    let location = source.converter.location(for: position)
-    return Diagnostic.Record(
-        location: Source.Location(
-            fileID: source.file.name.id,
-            filePath: source.file.name.path,
-            line: Text.Line.Number(UInt(location.line)),
-            column: Text.Line.Column(_unchecked: Cardinal(UInt(location.column)))
-        ),
+    return source.record(
+        at: position,
         severity: severity,
         identifier: identifier,
         message: message

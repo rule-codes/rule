@@ -1,13 +1,10 @@
+import Product_Macro
 public import Rule
 
 extension Rule.Repository.Policy.Support {
+    @Memberwise
     public struct Finding: Sendable, Equatable {
         public let target: Swift.String
         public let dependency: Swift.String
-
-        public init(target: Swift.String, dependency: Swift.String) {
-            self.target = target
-            self.dependency = dependency
-        }
     }
 }

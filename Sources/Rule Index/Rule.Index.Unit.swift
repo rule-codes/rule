@@ -1,18 +1,13 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Index {
+    @Memberwise
     package struct Unit: Hashable, Sendable {
         package let module: Swift.String
         package let file: Swift.String
         package let isDebug: Swift.Bool
         package let records: [Source]
-
-        package init(module: Swift.String, file: Swift.String, isDebug: Swift.Bool, records: [Source]) {
-            self.module = module
-            self.file = file
-            self.isDebug = isDebug
-            self.records = records
-        }
     }
 }
 

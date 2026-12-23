@@ -1,15 +1,13 @@
 package import JSON
+internal import Product_Macro
 package import Rule
 internal import SwiftParser
 internal import SwiftSyntax
 
 extension Rule.Fork {
+    @Memberwise
     package struct Own: Swift.Sendable, Swift.Hashable {
         package var declarations: [Rule.Fork.Own.Declaration]
-
-        package init(declarations: [Rule.Fork.Own.Declaration]) {
-            self.declarations = declarations
-        }
     }
 }
 

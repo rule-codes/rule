@@ -1,17 +1,13 @@
 package import JSON
+import Product_Macro
 package import Rule
 
 extension Rule.Fork.Eval {
+    @Memberwise
     package struct Measure: Swift.Sendable, Swift.Hashable {
         package var name: Swift.String
         package var unit: Swift.String
         package var value: Swift.Int
-
-        package init(name: Swift.String, unit: Swift.String, value: Swift.Int) {
-            self.name = name
-            self.unit = unit
-            self.value = value
-        }
     }
 }
 

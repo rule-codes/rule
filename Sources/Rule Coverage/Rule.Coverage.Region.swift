@@ -1,18 +1,13 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Coverage {
+    @Memberwise
     package struct Region: Sendable, Hashable {
         package let file: Swift.String
         package let start: Position
         package let end: Position
         package let count: Swift.Int
-
-        package init(file: Swift.String, start: Position, end: Position, count: Swift.Int) {
-            self.file = file
-            self.start = start
-            self.end = end
-            self.count = count
-        }
     }
 }
 

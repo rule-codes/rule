@@ -1,16 +1,13 @@
 import Git
 import JSON
+import Product_Macro
 package import Rule
 
 extension Rule.Compare {
+    @Memberwise
     package struct Answer: Sendable {
         package let candidates: [Candidate]
         package let left: Swift.Int
-
-        package init(candidates: [Candidate], left: Swift.Int) {
-            self.candidates = candidates
-            self.left = left
-        }
     }
 }
 

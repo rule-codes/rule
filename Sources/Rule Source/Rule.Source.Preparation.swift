@@ -1,9 +1,11 @@
 package import File_System
 package import JSON
+import Product_Macro
 package import Rule
 package import Source_Profile
 
 extension Rule.Source {
+    @Memberwise
     package struct Preparation: Sendable {
         package let policyRevision: Swift.String
         package let binding: Binding
@@ -13,26 +15,6 @@ extension Rule.Source {
         package let directory: File.Directory
         package let profiles: [Swift.String: Rule::Rule.Source.Profile.Digest]
         package let verifiedProfiles: [Swift.String]
-
-        package init(
-            policyRevision: Swift.String,
-            binding: Binding,
-            format: Format,
-            lint: Installation,
-            linter: Installation,
-            directory: File.Directory,
-            profiles: [Swift.String: Rule::Rule.Source.Profile.Digest],
-            verifiedProfiles: [Swift.String]
-        ) {
-            self.policyRevision = policyRevision
-            self.binding = binding
-            self.format = format
-            self.lint = lint
-            self.linter = linter
-            self.directory = directory
-            self.profiles = profiles
-            self.verifiedProfiles = verifiedProfiles
-        }
     }
 }
 

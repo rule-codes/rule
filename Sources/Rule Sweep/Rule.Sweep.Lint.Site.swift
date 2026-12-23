@@ -1,8 +1,10 @@
 package import Git
 package import JSON
+import Product_Macro
 package import Rule
 
 extension Rule.Sweep.Lint {
+    @Memberwise
     package struct Site: Swift.Sendable, Swift.Hashable {
         package var tool: Swift.String
         package var rule: Swift.String
@@ -11,24 +13,6 @@ extension Rule.Sweep.Lint {
         package var line: Swift.Int
         package var column: Swift.Int
         package var message: Swift.String
-
-        package init(
-            tool: Swift.String,
-            rule: Swift.String,
-            severity: Swift.String,
-            file: Git.Path,
-            line: Swift.Int,
-            column: Swift.Int,
-            message: Swift.String
-        ) {
-            self.tool = tool
-            self.rule = rule
-            self.severity = severity
-            self.file = file
-            self.line = line
-            self.column = column
-            self.message = message
-        }
     }
 }
 

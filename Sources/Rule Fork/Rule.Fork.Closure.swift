@@ -1,14 +1,11 @@
+import Product_Macro
 package import Rule
 
 extension Rule.Fork {
+    @Memberwise
     package struct Closure: Swift.Sendable, Swift.Hashable {
         package var upstream: Upstream
         package var entries: [Entry]
-
-        package init(upstream: Upstream, entries: [Entry]) {
-            self.upstream = upstream
-            self.entries = entries
-        }
     }
 }
 
