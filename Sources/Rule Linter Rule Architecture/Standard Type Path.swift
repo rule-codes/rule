@@ -6,7 +6,8 @@
 
     extension Lint.Rule {
         public static let `standard type path` = Lint.Rule(.`standard type path`) { source in
-            guard let repository = source.place.repository, let target = source.place.target else { return nil }
+            guard let repository = source.place.repository, repository.orphan == nil, let target = source.place.target
+            else { return nil }
             let expected = `Standard Type Path`.expected(target: target, in: repository)
             var scan = `Standard Type Path`.Scan(expected: expected, neighbours: repository.neighbours)
             scan.scan(source.tree)
@@ -31,7 +32,6 @@
             var segments: [Swift::String] = []
             var current = ""
             for (index, word) in spelled.enumerated() {
-                if current.last?.isNumber == true, word.first?.isNumber == true { current += "-" }
                 current += word
                 if index != spelled.indices.last, namespaces.contains(words.prefix(index + 1).joined(separator: "-")) {
                     segments.append(current)
