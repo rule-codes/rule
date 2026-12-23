@@ -58,7 +58,7 @@
                 let parsed = Lint.Source.parsed(
                     from: Lint.Rule.Scope.File.text(at: path) ?? "",
                     file: Lint.Source.Name(path),
-                    path: Lint.Source.Path("Package.swift")
+                    path: Path::Path(stringLiteral: "Package.swift")
                 )
                 return Lint.Rule.`unnamed product trait`.observe(parsed, .warning)
             }

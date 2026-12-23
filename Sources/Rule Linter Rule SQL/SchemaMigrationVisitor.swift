@@ -6,7 +6,7 @@
 
     extension Lint.Rule {
         public static let `schema migration` = Lint.Rule(.`schema migration`) { source in
-            if let lock = Lint.SQL.Migration.lock(beside: source), Lint.SQL.Migration.isLocked(source.path.underlying, by: lock) {
+            if let lock = Lint.SQL.Migration.lock(beside: source), Lint.SQL.Migration.isLocked(source.path.portable, by: lock) {
                 return nil
             }
             return SchemaMigrationVisitor.found(in: source.tree)

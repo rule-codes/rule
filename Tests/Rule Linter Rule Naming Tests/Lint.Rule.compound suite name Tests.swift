@@ -302,7 +302,7 @@
             }
             var rewritten: [Swift::String: Swift::String] = [:]
             for edit in edits {
-                if case .rewrite(let path, let contents) = edit { rewritten[path.underlying] = contents }
+                if case .rewrite(let path, let contents) = edit { rewritten[path.portable] = contents }
             }
             #expect(rewritten["Tests/Index Tests/Index Tests.swift"] == "@Suite struct `Index Tests` {\n    @Suite struct Unit {}\n}\n")
             #expect(rewritten["Tests/Index Tests/Index+More.swift"] == "extension `Index Tests`.Unit {\n    @Test func `more`() {}\n}\n")

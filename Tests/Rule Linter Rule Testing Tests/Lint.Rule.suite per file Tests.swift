@@ -11,7 +11,7 @@
             let fixture = try Lint.Source.Fixture(files: files)
             defer { withExtendedLifetime(fixture) {} }
             var index = Lint.Source.Index()
-            for path in files.keys { index.imports[Lint.Source.Path(path)] = [] }
+            for path in files.keys { index.imports[Path::Path(stringLiteral: path)] = [] }
             let parsed = fixture.parsed(path)
             return Lint.Rule.`suite per file`.repair(
                 Lint.Source.Parsed(file: parsed.file, path: parsed.path, tree: parsed.tree, converter: parsed.converter, index: index)
@@ -60,7 +60,7 @@
 
                 """
             let proposal = try Self.edits([path: old, "Sources/Fixture/Stack.swift": Self.source], at: path)
-            #expect(proposal == .edits([.rewrite(path: Lint.Source.Path(path), contents: new)]))
+            #expect(proposal == .edits([.rewrite(path: Path::Path(stringLiteral: path), contents: new)]))
         }
 
         @Test func `a file named for a topic takes the name and folder of the source its suite names`() throws {
@@ -71,8 +71,8 @@
             #expect(
                 proposal
                     == .edits([
-                        .rewrite(path: Lint.Source.Path(path), contents: new),
-                        .move(from: Lint.Source.Path(path), to: "Tests/Fixture Tests/Values/Stack Tests.swift"),
+                        .rewrite(path: Path::Path(stringLiteral: path), contents: new),
+                        .move(from: Path::Path(stringLiteral: path), to: "Tests/Fixture Tests/Values/Stack Tests.swift"),
                     ])
             )
         }
@@ -114,7 +114,7 @@
             ]
             let expected = attributes.map { attributes in
                 Lint.Rule.Repair.Proposal.edits([
-                    .rewrite(path: Lint.Source.Path(path), contents: attributes + " struct `Stack Tests` {\n    @Test func `a`() {}\n}\n")
+                    .rewrite(path: Path::Path(stringLiteral: path), contents: attributes + " struct `Stack Tests` {\n    @Test func `a`() {}\n}\n")
                 ])
             }
             #expect(try Self.edits(files, at: path) == expected ?? .unchanged)

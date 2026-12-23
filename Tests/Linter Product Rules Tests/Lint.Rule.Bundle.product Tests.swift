@@ -130,7 +130,7 @@
                     let observation = entry.rule.observe(
                         Lint.Source.parsed(
                             from: control.source,
-                            file: Lint.Source.Name(control.path.underlying),
+                            file: Lint.Source.Name(control.path.portable),
                             types: Lint.Brand.types(in: Parser.parse(source: control.source)),
                             index: control.index(tree: Parser.parse(source: control.source), parse: { Parser.parse(source: $0) })
                         ),

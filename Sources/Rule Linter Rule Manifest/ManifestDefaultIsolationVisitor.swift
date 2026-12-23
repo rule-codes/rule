@@ -6,7 +6,7 @@
 
     extension Lint.Rule {
         public static let `default isolation` = Lint.Rule(.`default isolation`) { source in
-            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
                 return nil
             }
             let visitor = ManifestDefaultIsolationVisitor(tree: source.tree)

@@ -16,11 +16,11 @@
     extension Lint.SQL.Registry {
 
         package func sites(in source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site] {
-            (source.path.underlying == "Package.swift" ? registry(in: source) : []) + unlisted(in: source)
+            (source.path.portable == "Package.swift" ? registry(in: source) : []) + unlisted(in: source)
         }
 
         func unlisted(in source: borrowing Lint.Source.Parsed) -> [Lint.Rule.Site] {
-            let file = source.path.underlying
+            let file = source.path.portable
             let listed = exceptions.entries(in: file)
             var order: [Swift::String] = []
             var groups: [Swift::String: [Syntax]] = [:]
@@ -87,7 +87,7 @@
             if entry.reason.contains(where: { $0.isNewline }) { problems.append("long reason") }
             if Self.missing(reason), !Self.linked(reason) { problems.append("unlinked missing API") }
             if entry.sites < 1 { problems.append("no sites") }
-            if Lint.Scope.Target.named(Lint.Source.Path(entry.file), suffix: " Schema") { problems.append("schema file") }
+            if let file = try? Path::Path(validating: entry.file), Lint.Scope.Target.named(file, suffix: " Schema") { problems.append("schema file") }
             if let root, !Lint.Rule.Scope.File.isFile(root + "/" + entry.file) { problems.append("missing file") }
             return problems
         }

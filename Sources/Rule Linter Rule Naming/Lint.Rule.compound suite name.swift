@@ -9,7 +9,7 @@
             .`compound suite name`,
             repair: { source in namingCompoundSuiteRepair(source) }
         ) { source in
-            let file = source.path.underlying.split(separator: "/").last?.dropLast(".swift".count).filter { $0 != "`" }
+            let file = source.path.portable.split(separator: "/").last?.dropLast(".swift".count).filter { $0 != "`" }
             return Lint.Syntax.collect(DeclSyntax.self, in: source.tree).compactMap { declaration in
                 guard let name = compoundSuiteUnlawfulName(declaration) else { return nil }
                 let isMember = declaration.parent?.is(MemberBlockItemSyntax.self) == true

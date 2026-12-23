@@ -18,7 +18,7 @@
             let command = "struct Command {}"
             let escaped = "extension ISO.`8825` { public enum EncodingRules {} }"
             let element = "@Suite struct `Clip.BlockQuote.Element Tests` {}"
-            let test = "Tests/Fixture Tests/Clip.BlockQuote.Element Tests.swift"
+            let test: Path::Path = "Tests/Fixture Tests/Clip.BlockQuote.Element Tests.swift"
             return Self(
                 "path name grammar",
                 statement: "Directory names use the spaced Nest.Name form, and file names are the declared type's dotted Nest.Name path.",

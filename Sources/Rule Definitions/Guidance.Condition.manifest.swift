@@ -16,10 +16,10 @@
     }
 
     extension Lint.Place {
-        fileprivate var components: [Swift::Substring] { path.split(separator: "/").filter { $0 != "." } }
+        fileprivate var components: [Swift::Substring] { path.portable.split(separator: "/").filter { $0 != "." } }
 
         fileprivate var isManifest: Swift::Bool {
-            let parts = path.split(separator: "/", omittingEmptySubsequences: true)
+            let parts = path.portable.split(separator: "/", omittingEmptySubsequences: true)
             guard let filename = parts.last, !parts.dropLast().contains(where: { $0 == "Sources" || $0 == "Plugins" }) else {
                 return false
             }

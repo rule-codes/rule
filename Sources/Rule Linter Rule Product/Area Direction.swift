@@ -12,7 +12,7 @@
 
     extension `Area Direction` {
         init?(_ source: borrowing Lint.Source.Parsed) {
-            guard let name = source.path.underlying.split(separator: "/").last, name.hasSuffix(".swift") else { return nil }
+            guard let name = source.path.portable.split(separator: "/").last, name.hasSuffix(".swift") else { return nil }
             let stem = name.dropLast(".swift".count).prefix(while: { $0 != "+" && $0 != " " })
             let components = stem.split(separator: ".").map(Swift::String.init)
             guard components.count > 1, let areas = Self.declaredAreas(for: source),

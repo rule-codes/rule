@@ -9,7 +9,7 @@
     internal func structureExtensionFileNamingRepair(
         _ source: borrowing Lint.Source.Parsed
     ) -> Lint.Rule.Repair.Proposal {
-        let path = source.path.underlying
+        let path = source.path.portable
         let filename = path.split(separator: "/").last.map(Swift::String.init) ?? path
         guard filename.hasSuffix(".swift"), !structureIsEntryPointFile(source) else { return .unchanged }
         let basename = structureBareName(Swift::String(filename.dropLast(".swift".count)))
@@ -51,11 +51,11 @@
         named basename: Swift::String,
         of source: borrowing Lint.Source.Parsed
     ) -> Swift::String? {
-        let own = source.path.underlying
+        let own = source.path.portable
         let module = own.split(separator: "/").prefix(2)
         guard module.count == 2 else { return nil }
         let filename = basename + ".swift"
-        let homes = source.index.imports.keys.map(\.underlying).filter { other in
+        let homes = source.index.imports.keys.map(\.portable).filter { other in
             guard other != own else { return false }
             let parts = other.split(separator: "/")
             return parts.prefix(2).elementsEqual(module) && parts.last.map(Swift::String.init) == filename
@@ -67,7 +67,7 @@
         _ source: borrowing Lint.Source.Parsed,
         into home: Swift::String
     ) -> Lint.Rule.Repair.Proposal {
-        let own = source.path.underlying
+        let own = source.path.portable
         let absolute = source.file.name.id
         guard absolute.hasSuffix(own) else { return .unchanged }
         let root = Swift::String(absolute.dropLast(own.count))
@@ -136,8 +136,9 @@
                 + Swift::String(decoding: utf8[offset...], as: UTF8.self)
         }
         merged = structureTrimmedLines(merged) + "\n\n" + body + "\n"
+        guard let rewritten = try? Path::Path(validating: home) else { return .unchanged }
         return .edits([
-            .rewrite(path: Lint.Source.Path(home), contents: merged),
+            .rewrite(path: rewritten, contents: merged),
             .delete(path: source.path),
         ])
     }

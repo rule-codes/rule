@@ -42,8 +42,8 @@
             """
 
         static func index(_ files: [Swift::String: Swift::String]) -> Lint.Source.Index {
-            var index = Lint.Source.Index.collect(from: Parser.parse(source: manifest), path: Lint.Source.Path("Package.swift"))
-            for (path, source) in files { index.merge(.collect(from: Parser.parse(source: source), path: Lint.Source.Path(path))) }
+            var index = Lint.Source.Index.collect(from: Parser.parse(source: manifest), path: Path::Path(stringLiteral: "Package.swift"))
+            for (path, source) in files { index.merge(.collect(from: Parser.parse(source: source), path: Path::Path(stringLiteral: path))) }
             return index
         }
 

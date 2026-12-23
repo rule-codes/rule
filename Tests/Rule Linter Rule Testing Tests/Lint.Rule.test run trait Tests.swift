@@ -12,7 +12,7 @@
             ("@Test(.serialized, .timeLimit(.minutes(1)), .bug(id: 1))\nfunc a() {}", "@Test(.serialized, .bug(id: 1))\nfunc a() {}"),
         ])
         func `the repair takes the time limit out and nothing else`(old: Swift::String, new: Swift::String) {
-            let path: Lint.Source.Path = "Tests/Fixture Tests/Stack Tests.swift"
+            let path: Path::Path = "Tests/Fixture Tests/Stack Tests.swift"
             let parsed = Lint.Source.parsed(from: old, file: "Tests/Fixture Tests/Stack Tests.swift", path: path)
             #expect(Lint.Rule.`test run trait`.repair(parsed) == .edits([.rewrite(path: path, contents: new)]))
         }

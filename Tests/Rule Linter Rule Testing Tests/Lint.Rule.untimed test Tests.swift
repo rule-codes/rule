@@ -95,7 +95,7 @@
             let parsed = Lint.Source.parsed(
                 from: "@Test func `echoes`() async throws {\n    let listener = try await Socket.TCP.Listener.bind(port: 0)\n}",
                 file: "/__w/.github/.github/work/lintfleet/fixture/Tests/Fixture Tests/Fixture Tests.swift",
-                path: Lint.Source.Path("Tests/Fixture Tests/Fixture Tests.swift")
+                path: Path::Path(stringLiteral: "Tests/Fixture Tests/Fixture Tests.swift")
             )
             #expect(Lint.Rule.`untimed test`.observe(parsed, .warning).findings.count == 1)
         }

@@ -21,7 +21,7 @@
         ) -> Lint.Rule.Observation {
             var index = Lint.Source.Index.collect(from: Parser.parse(source: manifest), path: "Package.swift")
             for (path, source) in files {
-                index.merge(.collect(from: Parser.parse(source: source), path: Lint.Source.Path(path)))
+                index.merge(.collect(from: Parser.parse(source: source), path: Path::Path(stringLiteral: path)))
             }
             return rule.observe(Lint.Source.parsed(from: manifest, file: "Package.swift", index: index), .warning)
         }
@@ -215,7 +215,7 @@
             file: Swift::String = "Sources/Dossier Store/File.swift",
             contract: Swift::Bool = true
         ) -> [Diagnostic.Record] {
-            var index = Lint.Source.Index.collect(from: Parser.parse(source: source), path: Lint.Source.Path(file))
+            var index = Lint.Source.Index.collect(from: Parser.parse(source: source), path: Path::Path(stringLiteral: file))
             if contract { index.merge(.collect(from: Parser.parse(source: Self.contract), path: "Sources/Dossier/Desk.swift")) }
             return Lint.Rule.`store connection seam`.observe(Lint.Source.parsed(from: source, file: Lint.Source.Name(file), index: index), .warning).findings
         }
@@ -416,7 +416,7 @@
             let files = ["Sources/Dossier Store/Install.swift": source, "Sources/Dossier/File.swift": "public protocol Interface {}"]
             var index = Lint.Source.Index.collect(from: Parser.parse(source: manifest), path: "Package.swift")
             for (path, text) in files {
-                index.merge(.collect(from: Parser.parse(source: text), path: Lint.Source.Path(path)))
+                index.merge(.collect(from: Parser.parse(source: text), path: Path::Path(stringLiteral: path)))
             }
             let parsed = Lint.Source.parsed(from: source, file: "Sources/Dossier Store/Install.swift", index: index)
             #expect(Lint.Rule.`store connection seam`.observe(parsed, .warning).findings.isEmpty)

@@ -60,7 +60,7 @@
                 let parsed = Lint.Source.parsed(
                     from: leaf,
                     file: Lint.Source.Name(fixture.root + "/census/census-server/Package.swift"),
-                    path: Lint.Source.Path("census-server/Package.swift")
+                    path: Path::Path(stringLiteral: "census-server/Package.swift")
                 )
                 return Lint.Rule.`nested package`.observe(parsed, .warning).findings
             }

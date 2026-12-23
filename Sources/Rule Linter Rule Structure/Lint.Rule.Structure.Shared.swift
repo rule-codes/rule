@@ -131,7 +131,7 @@
         _ source: borrowing Lint.Source.Parsed,
         to basename: Swift::String
     ) -> Lint.Rule.Repair.Proposal {
-        let path = source.path.underlying
+        let path = source.path.portable
         let basename = structureBareName(basename)
         guard !basename.isEmpty, !basename.contains("/"), !basename.contains("\\"), !basename.hasPrefix(".") else {
             return .unchanged
@@ -139,7 +139,8 @@
         let directory = path.lastIndex(of: "/").map { Swift::String(path[...$0]) } ?? ""
         let target = directory + basename + ".swift"
         guard target != path, structureNamesakes(of: target, besides: path, in: source).isEmpty else { return .unchanged }
-        return .edits([.move(from: source.path, to: Lint.Source.Path(target))])
+        guard let moved = try? Path::Path(validating: target) else { return .unchanged }
+        return .edits([.move(from: source.path, to: moved)])
     }
 
     internal func structureIsEntryPointFile(_ source: borrowing Lint.Source.Parsed) -> Swift::Bool {

@@ -220,14 +220,14 @@
                         )
                     )
                     repairs.append(
-                        .init(file: located, rule: first, proposal: .edits([.rewrite(path: .init(path), contents: fixed)]))
+                        .init(file: located, rule: first, proposal: .edits([.rewrite(path: .init(stringLiteral: path), contents: fixed)]))
                     )
                 }
                 if text.contains("CATEGORY") {
                     let asked = Lint.Rule.ID("suite per file")
                     findings.append(finding(asked, file))
                     let fixed = Fixture.replacingAll("CATEGORY", with: "SUITE", in: text)
-                    repairs.append(.init(file: located, rule: asked, proposal: .edits([.rewrite(path: .init(path), contents: fixed)])))
+                    repairs.append(.init(file: located, rule: asked, proposal: .edits([.rewrite(path: .init(stringLiteral: path), contents: fixed)])))
                 }
                 if lines.contains("BREAK") {
                     findings.append(finding(first, file))
@@ -236,7 +236,7 @@
                             file: located,
                             rule: first,
                             proposal: .edits([
-                                .rewrite(path: .init(path), contents: "func f(_ y: Int?) {\n    guard let x = y { return }\n}\n")
+                                .rewrite(path: .init(stringLiteral: path), contents: "func f(_ y: Int?) {\n    guard let x = y { return }\n}\n")
                             ])
                         )
                     )
@@ -250,8 +250,8 @@
                             file: located,
                             rule: second,
                             proposal: .edits([
-                                .rewrite(path: .init(path), contents: kept),
-                                .create(path: .init(folder + "/Second.swift"), contents: "let second = 2\n"),
+                                .rewrite(path: .init(stringLiteral: path), contents: kept),
+                                .create(path: .init(stringLiteral: folder + "/Second.swift"), contents: "let second = 2\n"),
                             ])
                         )
                     )
@@ -261,7 +261,7 @@
                         .init(
                             file: located,
                             rule: second,
-                            proposal: .edits([.move(from: .init(path), to: .init(folder + "/Right.swift"))])
+                            proposal: .edits([.move(from: .init(stringLiteral: path), to: .init(stringLiteral: folder + "/Right.swift"))])
                         )
                     )
                 }

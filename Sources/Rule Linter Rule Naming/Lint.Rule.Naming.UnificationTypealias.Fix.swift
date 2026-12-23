@@ -16,7 +16,7 @@
         }
         guard !aliases.isEmpty else { return .unchanged }
 
-        let own = source.path.underlying
+        let own = source.path.portable
         guard let files = namingTargetFiles(of: source) else { return .unchanged }
 
         let names = Swift::Set(aliases.map(\.name))
@@ -27,12 +27,13 @@
             }
         }
 
-        var edits: [Lint.Rule.Repair.Edit<Lint.Source.Path, Swift::String>] = []
+        var edits: [Lint.Rule.Repair.Edit<Path::Path, Swift::String>] = []
         for file in files {
             let rewriter = NamingUnificationTypealiasRewriter(aliases: aliases, removing: file.path == own)
             let rewritten = rewriter.visit(file.tree)
             guard rewriter.changed else { continue }
-            edits.append(.rewrite(path: Lint.Source.Path(file.path), contents: rewritten.description))
+            guard let path = try? Path::Path(validating: file.path) else { return .unchanged }
+            edits.append(.rewrite(path: path, contents: rewritten.description))
         }
         return edits.isEmpty ? .unchanged : .edits(edits)
     }
@@ -109,7 +110,7 @@
     internal func namingTargetFiles(
         of source: borrowing Lint.Source.Parsed
     ) -> [(path: Swift::String, tree: SourceFileSyntax)]? {
-        let own = source.path.underlying
+        let own = source.path.portable
         let module = own.split(separator: "/").prefix(2)
         guard module.count == 2, let root = Lint.Rule.Scope.File.root(of: source) else { return nil }
         let directory: File.Directory

@@ -98,11 +98,12 @@
         internal static let suffix = " C Library"
 
         internal static func library(of source: borrowing Lint.Source.Parsed) -> Swift::String? {
-            ManifestPackageSources.of(source).flatMap { library(at: Lint.Source.Path(ManifestPackageSources.relative(source)), in: $0.graph) }
+            guard let path = try? Path::Path(validating: ManifestPackageSources.relative(source)) else { return nil }
+            return ManifestPackageSources.of(source).flatMap { library(at: path, in: $0.graph) }
         }
 
-        internal static func library(at path: Lint.Source.Path, in graph: Manifest.Graph) -> Swift::String? {
-            let target = graph.targets.filter { path.underlying.hasPrefix($0.directory + "/") }.max { $0.directory.count < $1.directory.count }
+        internal static func library(at path: Path::Path, in graph: Manifest.Graph) -> Swift::String? {
+            let target = graph.targets.filter { path.portable.hasPrefix($0.directory + "/") }.max { $0.directory.count < $1.directory.count }
             for edge in target?.edges ?? [] {
                 let name =
                     switch edge.reference {

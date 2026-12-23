@@ -4,7 +4,7 @@
     extension Guidance.Rule<Lint.Place> {
 
         public static var `ambient input in tests`: Self {
-            let session = "Tests/Census Tests/Session Tests.swift"
+            let session: Path::Path = "Tests/Census Tests/Session Tests.swift"
             return Self(
                 "ambient input",
                 statement: "a test with its own time, chance or environment is a different test on each run.",

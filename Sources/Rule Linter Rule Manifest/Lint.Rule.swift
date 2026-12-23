@@ -14,7 +14,7 @@
 
     extension Lint.Rule {
         public static let `no primary target` = Lint.Rule(.`no primary target`) { source, severity in
-            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let graph = Manifest.Graph(tree: source.tree)
@@ -38,7 +38,7 @@
 
     extension Lint.Rule {
         public static let `product name` = Lint.Rule(.`product name`) { source, severity in
-            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let graph = Manifest.Graph(tree: source.tree)
@@ -65,7 +65,7 @@
 
     extension Lint.Rule {
         public static let `stratum target` = Lint.Rule(.`stratum target`) { source, severity in
-            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
             let graph = Manifest.Graph(tree: source.tree)
@@ -104,7 +104,7 @@
                 definition,
                 default: .error,
                 observe: { source, severity in
-                    guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+                    guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
                         return Lint.Rule.Observation(
                             findings: [],
                             coverage: .measured,
@@ -166,7 +166,7 @@
             Lint.Rule(.`commercial license in private repository`) { _ in nil }
 
         public static let `commercial license` = Lint.Rule(.`commercial license`) { source in
-            guard Manifest.isRoot(path: source.path.underlying), source.index.license != .unread else { return nil }
+            guard Manifest.isRoot(path: source.path.portable), source.index.license != .unread else { return nil }
             guard !source.index.documents.contains(Rule::Rule.Markdown.commercialLicense) else { return [] }
             return [Lint.Rule.Site(at: AbsolutePosition(utf8Offset: 0))]
         }
@@ -176,7 +176,7 @@
         public static let `trait conditional product dependency` = Lint.Rule(
             .`trait conditional product dependency`,
             repair: { source in
-                guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description)
+                guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description)
                 else { return .unchanged }
                 let sources = ManifestPackageSources.of(source)
                 let graph = Manifest.Graph(tree: source.tree)
@@ -238,7 +238,7 @@
             identifier: Swift::String,
             findings: (Manifest.Graph) -> [(position: AbsolutePosition, message: Swift::String)]?
         ) -> Lint.Rule.Observation {
-            guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description)
+            guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description)
             else {
                 return Lint.Rule.Observation(findings: [], coverage: .measured, applicability: .inapplicable)
             }
@@ -450,7 +450,7 @@
             Lint.Rule(.`agpl license in private repository`) { _ in nil }
 
         public static let `agpl license` = Lint.Rule(.`agpl license`) { source in
-            guard Manifest.isRoot(path: source.path.underlying), source.index.license != .unread else { return nil }
+            guard Manifest.isRoot(path: source.path.portable), source.index.license != .unread else { return nil }
             let start = AbsolutePosition(utf8Offset: 0)
             switch source.index.license {
             case .text(let text) where manifestLicenseNormalized(text).contains(manifestLicenseCanonical):
@@ -520,7 +520,7 @@
             return Lint.Rule(
                 definition,
                 repair: { source in
-                    guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else { return .unchanged }
+                    guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else { return .unchanged }
                     let text = source.tree.description
                     let tail = text.range(of: manifestCanonicalSettingsTailHead).map { Swift::String(text[$0.lowerBound...]) }
                     let own = fork ? tail.flatMap { manifestSettingsLoops($0)?.own } : tail
@@ -539,7 +539,7 @@
                     }
                 },
                 observe: { source, severity in
-                    guard manifestIsPackageManifest(source.file.name.id, path: source.path.underlying, text: source.tree.description) else {
+                    guard manifestIsPackageManifest(source.file.name.id, path: source.path.portable, text: source.tree.description) else {
                         return Lint.Rule.Observation(
                             findings: [],
                             coverage: .measured,
@@ -889,7 +889,7 @@
                     allowed.insert(packageTargetImportEdgeNormalize(name))
                 }
             }
-            for path in source.index.imports.keys.sorted() where path.underlying.hasPrefix(base) {
+            for path in source.index.imports.keys.sorted(by: { $0.portable < $1.portable }) where path.portable.hasPrefix(base) {
                 for site in source.index.imports[path] ?? [] {
                     let module = site.module
                     guard !allowed.contains(module), !packageTargetImportEdgeToolchainModules.contains(module),
@@ -899,7 +899,7 @@
                         Lint.Rule.Site(
                             at: target.position,
                             here: packageTargetImportEdgeDetail(
-                                relative: path.underlying,
+                                relative: path.portable,
                                 line: Swift::Int(site.line.underlying),
                                 target: target.name,
                                 module: module
@@ -916,7 +916,7 @@
         public static let `package cycle` = Lint.Rule(.`package cycle`) { source, severity in
             let root = Lint.Rule.Scope.File.root(of: source)
             return Lint.Rule.observation(manifest: source, severity: severity, definition: .`package cycle`) { graph in
-                guard Manifest.isRoot(path: source.path.underlying), let name = graph.name?.lowercased() else {
+                guard Manifest.isRoot(path: source.path.portable), let name = graph.name?.lowercased() else {
                     return nil
                 }
                 let identity = root.flatMap { $0.split(separator: "/").last.map { Swift::String($0).lowercased() } }
@@ -946,7 +946,7 @@
     extension Lint.Rule {
         public static let `standard name` = Lint.Rule(.`standard name`) { source, severity in
             Lint.Rule.observation(manifest: source, severity: severity, definition: .`standard name`) { graph in
-                guard Manifest.isRoot(path: source.path.underlying), let name = graph.name,
+                guard Manifest.isRoot(path: source.path.portable), let name = graph.name,
                     let position = graph.position
                 else { return nil }
                 let lowercase = name.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" }
@@ -1076,7 +1076,7 @@
             definition,
             observe: { source, severity in
                 Lint.Rule.observation(manifest: source, severity: severity, definition: definition) { graph in
-                    guard Manifest.isRoot(path: source.path.underlying), let name = graph.name,
+                    guard Manifest.isRoot(path: source.path.portable), let name = graph.name,
                         let position = graph.position, !name.contains(".")
                     else { return nil }
                     let words = name.lowercased().split(separator: "-").map(Swift::String.init)

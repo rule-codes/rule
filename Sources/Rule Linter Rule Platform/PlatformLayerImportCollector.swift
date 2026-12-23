@@ -9,13 +9,13 @@
             guard !platformLayerImportIsInsidePlatformStackPackage(source.file.name.id) else {
                 return []
             }
-            guard !platformLayerImportIsOutsideMainTarget(source.path.underlying) else {
+            guard !platformLayerImportIsOutsideMainTarget(source.path.portable) else {
                 return []
             }
             guard !platformLayerImportIsPackageManifest(source.file.name.id) else {
                 return []
             }
-            guard !platformLayerImportIsInsideHiddenDirectory(source.path.underlying) else {
+            guard !platformLayerImportIsInsideHiddenDirectory(source.path.portable) else {
                 return []
             }
             let imports = PlatformLayerImportCollector.collect(in: source.tree)

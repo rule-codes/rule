@@ -43,9 +43,9 @@
             "UniformTypeIdentifiers", "UserNotifications",
         ]
 
-        package static func admits(_ module: Swift::String, at path: Lint.Source.Path) -> Swift::Bool {
+        package static func admits(_ module: Swift::String, at path: Path::Path) -> Swift::Bool {
             guard apple.contains(module) else { return true }
-            let directories = path.underlying.split(separator: "/", omittingEmptySubsequences: true).dropLast()
+            let directories = path.portable.split(separator: "/", omittingEmptySubsequences: true).dropLast()
             if directories.first == "Hosts" { return host.contains(module) }
             guard let target = Lint.Framework.target(of: path) else { return false }
             let words = target.split(separator: " ").map(Swift::String.init)
@@ -54,7 +54,7 @@
             return companions[adapter]?.contains(module) ?? false
         }
 
-        package static func isGlue(at path: Lint.Source.Path) -> Swift::Bool {
+        package static func isGlue(at path: Path::Path) -> Swift::Bool {
             guard let target = Lint.Framework.target(of: path) else { return false }
             if apple.contains(target) { return true }
             let words = target.split(separator: " ").map(Swift::String.init)
@@ -62,8 +62,8 @@
             return apple.contains(adapter)
         }
 
-        package static func target(of path: Lint.Source.Path) -> Swift::String? {
-            let components = path.underlying.split(separator: "/", omittingEmptySubsequences: true)
+        package static func target(of path: Path::Path) -> Swift::String? {
+            let components = path.portable.split(separator: "/", omittingEmptySubsequences: true)
             let directories = components.dropLast()
             guard let anchor = directories.firstIndex(where: { $0 == "Sources" || $0 == "Tests" }) else { return nil }
             let index = directories.index(after: anchor)

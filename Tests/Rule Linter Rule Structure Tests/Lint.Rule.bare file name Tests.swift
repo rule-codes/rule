@@ -30,7 +30,7 @@
         func `the repair takes the backticks out`(file: String, bare: String) {
             #expect(
                 `Lint.Rule Tests`.`bare file name Tests`.proposal(file)
-                    == .edits([.move(from: Lint.Source.Path(file), to: Lint.Source.Path(bare))])
+                    == .edits([.move(from: Path::Path(stringLiteral: file), to: Path::Path(stringLiteral: bare))])
             )
         }
 
