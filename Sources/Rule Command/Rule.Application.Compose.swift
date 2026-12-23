@@ -270,34 +270,8 @@ extension Rule.Application.Compose {
 
     private func compose() async throws(Rule::Rule.Error) -> Swift.Bool {
         let into = into
-        let repositories = repositories
         let directory = try await Self.blocking { () throws(Rule::Rule.Error) in try Self.directory(into) }
-        let checkouts = try await Self.checkouts(of: repositories, under: directory)
-        let read: [Swift.Result<Rule::Rule.Composition.Member, Rule::Rule.Error>] = await Async.Fanout().map(checkouts) {
-            checkout in
-            do throws(Rule::Rule.Error) {
-                return .success(
-                    try await Self.blocking { () throws(Rule::Rule.Error) in
-                        try Rule::Rule.Composition.Member(checkout: checkout, scratch: Self.scratch(of: checkout, under: directory), cache: Self.manifests(under: directory))
-                    }
-                )
-            } catch {
-                return .failure(error)
-            }
-        }
-        var members: [Rule::Rule.Composition.Member] = []
-        for result in read {
-            switch result {
-            case .success(var member):
-                member.tested = Rule::Rule.Composition.Member.tested(member.name, without: untested, with: tested)
-                member.traited = !untraited.contains("\(member.name)")
-                member.launched = !unlaunched.contains("\(member.name)")
-                members.append(member)
-
-            case .failure(let error): throw error
-            }
-        }
-        members = try await close(members, under: directory)
+        let members = try await members(under: directory)
         let loops = Rule::Rule.Composition.loops(among: members)
         if self.loops {
             for loop in loops { print("loop of \(loop.line)") }
@@ -348,6 +322,36 @@ extension Rule.Application.Compose {
         print("\(directory.path): \(composition.members.count) packages, \(tested) with tests, \(executables) executables")
         print("  cd \(directory.path) && swift build && swift test")
         return false
+    }
+
+    func members(under directory: File.Directory) async throws(Rule::Rule.Error) -> [Rule::Rule.Composition.Member] {
+        let repositories = repositories
+        let checkouts = try await Self.checkouts(of: repositories, under: directory)
+        let read: [Swift.Result<Rule::Rule.Composition.Member, Rule::Rule.Error>] = await Async.Fanout().map(checkouts) {
+            checkout in
+            do throws(Rule::Rule.Error) {
+                return .success(
+                    try await Self.blocking { () throws(Rule::Rule.Error) in
+                        try Rule::Rule.Composition.Member(checkout: checkout, scratch: Self.scratch(of: checkout, under: directory), cache: Self.manifests(under: directory))
+                    }
+                )
+            } catch {
+                return .failure(error)
+            }
+        }
+        var members: [Rule::Rule.Composition.Member] = []
+        for result in read {
+            switch result {
+            case .success(var member):
+                member.tested = Rule::Rule.Composition.Member.tested(member.name, without: untested, with: tested)
+                member.traited = !untraited.contains("\(member.name)")
+                member.launched = !unlaunched.contains("\(member.name)")
+                members.append(member)
+
+            case .failure(let error): throw error
+            }
+        }
+        return try await close(members, under: directory)
     }
 
     private func close(
@@ -446,7 +450,7 @@ extension Rule.Application.Compose {
         }
     }
 
-    private static func directory(_ text: Swift.String) throws(Rule::Rule.Error) -> File.Directory {
+    static func directory(_ text: Swift.String) throws(Rule::Rule.Error) -> File.Directory {
         let stated = try path(text)
         do throws(File.System.Create.Directory.Error) {
             try File.Directory(stated).create.recursive()
