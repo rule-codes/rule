@@ -24,7 +24,7 @@
 
                 try await Rule.Application.Sweep.Checks(shard: 1, work: work, deadline: 0).check()
 
-                for kind in ["allocations", "validate", "readme", "unused"] {
+                for kind in ["allocations", "validate", "unused"] {
                     let text = try Rule::Rule.Composition.text(at: File.Path("\(work)/\(kind)-1.jsonl"))
                     let lines = try text.split(separator: "\n").map { try JSON.parse(Swift.String($0)) }
                     #expect(lines.map { Swift.String($0["name"]) } == ["a", "b"], "\(kind)")
@@ -33,6 +33,26 @@
                     #expect(lines.map { Swift.String($0["owner"]) } == ["rule-codes", "rule-interfaces"], "\(kind)")
                 }
                 #expect(!File.System.Stat.exists(at: File.Path("\(work)/checkfleet/a")))
+            }
+
+            @Test(.timeLimit(.minutes(1)))
+            func `the reports, not the checks, write the README line, also for a repository reached after the deadline`() async throws {
+                let anchor = try File.Path.Temporary.deterministic(prefix: "rule-sweep-reports-tests", key: "", suffix: "")
+                let work = "\(try File.Path.Temporary.sibling(of: anchor, prefix: "rule-sweep-reports-"))"
+                defer { Rule.Application.Sweep.remove(work) }
+                try Rule.Application.Compose.make(work)
+                try Rule.Application.Compose.write(#"{"shards": [["a"]]}"#, at: "\(work)/checks.json")
+                try Rule.Application.Compose.write(#"[{"name": "a", "sha": "aeddc88000000000000000000000000000000000"}]"#, at: "\(work)/heads.json")
+
+                var reports = Rule.Application.Sweep.Reports(shard: 1, work: work, deadline: 0)
+                try await reports.run()
+
+                for kind in ["interface", "readme", "coverage", "conformances"] {
+                    let text = try Rule::Rule.Composition.text(at: File.Path("\(work)/\(kind)-1.jsonl"))
+                    let lines = try text.split(separator: "\n").map { try JSON.parse(Swift.String($0)) }
+                    #expect(lines.map { Swift.String($0["name"]) } == ["a"], "\(kind)")
+                    #expect(lines.allSatisfy { Swift.String($0["state"]) == "notrun" }, "\(kind)")
+                }
             }
 
             #if !os(Windows)
