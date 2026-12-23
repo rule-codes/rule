@@ -220,14 +220,38 @@
         }
 
         @Test func `a standard's primary target keeps the hyphen of its document number`() {
-            let hyphen = "let package = Package(name: \"nist-fips-186-5\", targets: [.target(name: \"NIST FIPS 186-5\")])"
-            #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, hyphen) == 0)
             let part = "let package = Package(name: \"iso-9613-1\", targets: [.target(name: \"ISO 9613-1\")])"
             #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, part) == 0)
             let spaced = "let package = Package(name: \"iso-9613-1\", targets: [.target(name: \"ISO 9613 1\")])"
             #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, spaced) == 0)
-            let bodiless = "let package = Package(name: \"nist-fips-186-5\", targets: [.target(name: \"FIPS 186-5\")])"
+            let bodiless = "let package = Package(name: \"iso-9613-1\", targets: [.target(name: \"9613-1\")])"
             #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, bodiless) == 1)
+        }
+
+        @Test(arguments: [
+            ("nist-fips-180-4", "NIST FIPS 180-4", "nist nist-fips", 1), ("nist-fips-180", "NIST FIPS 180", "nist nist-fips", 0),
+            ("incits-4-1986", "INCITS 4-1986", "incits", 1), ("incits-4", "INCITS 4", "incits", 0),
+            ("iso-9613-1", "ISO 9613-1", "iso", 1), ("iso-9613-1", "ISO 9613-1", "iso iso-9613", 0),
+            ("iec-61966-2-1", "IEC 61966-2-1", "iec iec-61966", 1),
+            ("iec-61966-2-1", "IEC 61966-2-1", "iec iec-61966 iec-61966-2", 0),
+            ("nist-sp-800-38d", "NIST SP 800-38D", "nist nist-sp nist-sp-800", 0),
+            ("nist-sp-800-63b-4", "NIST SP 800-63B-4", "nist nist-sp nist-sp-800", 1),
+        ])
+        func `a number after another number needs a repository of the fleet above it`(
+            repository: Swift::String,
+            target: Swift::String,
+            namespaces: Swift::String,
+            count: Swift::Int
+        ) {
+            let bundle = Lint.Rule.Bundle.rule.located(
+                in: Rule.Repository.Coordinate(name: repository, kind: .standard),
+                standing: Rule.Repository.Standing(
+                    kind: "standard",
+                    namespaces: Swift::Set(namespaces.split(separator: " ").map { Swift::String($0) })
+                )
+            )
+            let source = "let package = Package(name: \"\(repository)\", targets: [.target(name: \"\(target)\")])"
+            #expect(Self.manifestFindings(Lint.Rule.`standard name`.id, source, in: bundle) == count)
         }
 
         @Test func `a standard keeps its standard's value names`() {

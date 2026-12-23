@@ -10,11 +10,12 @@
                 namespaces: ["iso"],
                 neighbours: ["iso-8824"]
             )
+            let atmosphere = Lint.Place.Repository("iso-9613-1", kind: "standard", namespaces: ["iso", "iso-9613"])
             return Self(
                 "standard type path",
                 statement: "a standard's type path follows its package name.",
                 reason: "A word nests only where the words up to it name a repository of the fleet; the words after the last "
-                    + "such point join into one name, two numbers with a hyphen between them.",
+                    + "such point join into one name. Two numbers never join: `standard name` asks for the repository between them.",
                 basis: .judgement(nil),
                 fix: nil,
                 applies: .all([.standard, .titleTarget]),
@@ -33,6 +34,16 @@
                         "follows the package name",
                         at: Lint.Place("Sources/W3C Referrer Policy/W3C.ReferrerPolicy.Header.swift", in: referrer),
                         "extension W3C.ReferrerPolicy { public struct Header {} }"
+                    ),
+                    .passes(
+                        "nests a part in its family",
+                        at: Lint.Place("Sources/ISO 9613-1/ISO.9613.1.swift", in: atmosphere),
+                        "extension ISO.`9613` { public enum `1` {} }"
+                    ),
+                    .breach(
+                        "joins a part to its number",
+                        at: Lint.Place("Sources/ISO 9613-1/ISO.9613-1.swift", in: atmosphere),
+                        "extension ISO { public enum `9613-1` {} }"
                     ),
                     .passes(
                         "extends a type of a neighbour",
