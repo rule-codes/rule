@@ -131,6 +131,24 @@ func `without --class such a repository lints under the rule bundle, and one lin
 }
 
 @Test
+func `a library census has computed no class for lints under no class, and a line says so`() {
+    let inventory = Rule.Inventory(rows: [.init(repository: .init(owner: "rule-codes", name: "letter"))])
+    let (standing, line) = Rule.Application.Lint.standing(of: "rule-codes/letter", in: inventory, stated: "")
+    #expect(standing.kind.isEmpty)
+    #expect(line?.contains("computed no class") == true)
+}
+
+@Test(arguments: ["atom", "composition", "standard", "extensions", "pre-institute"])
+func `--class takes no class of a library`(stated: Swift.String) {
+    #expect(throws: Rule.Error.self) { try Rule.Application.Lint.refuse(library: stated) }
+}
+
+@Test(arguments: ["", "product", "control", "fork", "host"])
+func `--class takes a class of a repository that is no library`(stated: Swift.String) {
+    #expect(throws: Never.self) { try Rule.Application.Lint.refuse(library: stated) }
+}
+
+@Test
 func `lint takes --inventory and --class`() throws {
     let lint = try Command.parse(
         Rule.Application.Lint.self,
