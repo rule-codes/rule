@@ -5,7 +5,7 @@ extension Rule.Fork.Closure {
     @Memberwise
     package struct Entry: Swift.Sendable, Swift.Hashable {
         package var upstream: Upstream
-        package var need: Need
+        package var use: Use
         package var standing: Standing
     }
 }
@@ -16,9 +16,11 @@ extension Rule.Fork.Closure.Entry {
         switch standing {
         case .forked(let repository): what = "forked as \(repository)"
         case .wanted: what = "to fork as \(upstream.fork)"
-        case .unread: what = "to fork as \(upstream.fork); its manifest could not be read"
-        case .replaced(let reason): what = "not forked: \(reason)"
+        case .unread: what = "not judged, its sources could not be read"
+        case .replaced(let reason): what = "not forked, \(reason)"
+        case .removed: what = "to take out, unless its behaviour reaches users (then state it with --noticed)"
+        case .original: what = "stays the original"
         }
-        return "\(upstream.repository) (\(need.rawValue)): \(what)"
+        return "\(upstream.repository): \(what): \(use.words)"
     }
 }
