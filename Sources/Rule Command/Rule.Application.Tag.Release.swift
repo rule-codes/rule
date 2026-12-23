@@ -1,6 +1,5 @@
 import Async_Fanout
 import File_System
-import Git
 import Package_Manager
 import Package_Manager_Model
 import Rule
@@ -114,16 +113,6 @@ extension Rule.Application.Tag.Release {
 }
 
 extension Rule.Application.Tag.Release {
-    func changed(_ entries: [Swift.String], in checkout: Swift.String) throws(Rule::Rule.Error) -> [(file: Swift.String, text: Swift.String)] {
-        var changed: [(file: Swift.String, text: Swift.String)] = []
-        for file in entries {
-            let text = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("\(checkout)/\(file)"))
-            let versioned = manifest(text)
-            if versioned != text { changed.append((file, versioned)) }
-        }
-        return changed
-    }
-
     func check(
         _ rows: [Rule::Rule.Composition.Member],
         in fleet: Swift.String,
@@ -187,31 +176,5 @@ extension Rule.Application.Tag.Release {
             }
         }
         return names.sorted()
-    }
-
-    func push(
-        _ pin: Rule.Application.Tag.Pin,
-        as reference: Git.Ref.Name,
-        in fleet: Swift.String,
-        entries: [Swift.String]
-    ) async throws(Rule::Rule.Error) -> Swift.String {
-        try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
-            guard var object = Git.Object.ID(rawValue: pin.sha) else { throw .repository("\(pin.sha) is not a commit") }
-            let checkout = "\(fleet)/\(pin.name)"
-            let changed = try changed(entries, in: checkout)
-            for manifest in changed { try Rule.Application.Compose.write(manifest.text, at: "\(checkout)/\(manifest.file)") }
-            let directory = try Rule.Application.Compose.path(checkout)
-            do throws(Git.Client.Error) {
-                let client = Git.Client()
-                if !changed.isEmpty {
-                    try client.add(changed.map(\.file), at: directory)
-                    object = try client.commit(message: "Name version \(version) of each \(organization) dependency", at: directory)
-                }
-                try client.push(object, to: "https://github.com/\(organization)/\(pin.name)", as: reference, at: directory)
-            } catch {
-                throw .repository("\(error)")
-            }
-            return object.description
-        }
     }
 }

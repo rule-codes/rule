@@ -1,0 +1,27 @@
+# ========== CANONICAL (auto-synced, do not edit) ==========
+# This file is generated - do not edit by hand.
+
+*~
+.DS_Store
+
+Package.resolved
+Thumbs.db
+
+# Top-level entries (opt-in only)
+# A repository of legal texts holds its documents as Markdown at the
+# root, one per document and language, and nothing else.
+/*
+!/*.md
+!/LICENSE
+!/.gitignore
+
+# Tool state: dot-directories are denied at EVERY depth, not just the
+# root.
+**/.*/
+
+# Closed semantic capability admissions
+!**/.benchmarks/
+!**/.snapshots/
+!**/Fixtures/MANIFEST.md
+
+# ========== END CANONICAL ==========
