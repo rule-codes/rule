@@ -29,6 +29,8 @@
                             current = module
                         } else if element.hasPrefix("<failure") || element.hasPrefix("<error"), let module = current {
                             modules[module]?.failed += 1
+                        } else if element.hasPrefix("<skipped"), let module = current {
+                            modules[module]?.skipped += 1
                         }
                         rest = tag[tag.index(after: tag.startIndex)...]
                     }
