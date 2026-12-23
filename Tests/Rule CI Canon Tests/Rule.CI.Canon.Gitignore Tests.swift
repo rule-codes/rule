@@ -79,6 +79,7 @@ extension Rule.CI.Canon.Gitignore {
 
         @Test func `classification authority order is assignment, org, manifest`() {
             #expect(Class.of(repository: .init(owner: "rule-codes", name: "rule"), manifest: nil) == .rule)
+            #expect(Class.of(repository: .init(owner: "rule-codes", name: ".github"), manifest: nil) == .rule)
             #expect(Class.of(repository: .init(owner: "rule-codes", name: "x"), manifest: "…") == .package)
             #expect(Class.of(repository: .init(owner: "rule-codes", name: "x"), manifest: nil) == .scaffold)
             #expect(Class.of(repository: .init(owner: "rule-forks", name: "x"), manifest: "…") == .fork)
@@ -90,8 +91,14 @@ extension Rule.CI.Canon.Gitignore {
             )
         }
 
-        @Test func `no repository is assigned before the convergence ruling`() {
-            #expect(Class.assignments.isEmpty)
+        @Test func `only the repository of legal texts is assigned by name`() {
+            #expect(Class.assignments == [.init(owner: "rule-law", name: "legal"): .legal])
+            #expect(Class.of(repository: .init(owner: "rule-law", name: "legal"), manifest: nil) == .legal)
+        }
+
+        @Test(arguments: ["coenttb", "rule-law", "rule-works", "rule-interfaces"])
+        func `an account's repository of GitHub files has the profile class`(_ owner: Swift.String) {
+            #expect(Class.of(repository: .init(owner: owner, name: ".github"), manifest: nil) == .profile)
         }
 
         @Suite
