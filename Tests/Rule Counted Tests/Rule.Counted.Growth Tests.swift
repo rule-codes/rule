@@ -90,11 +90,11 @@ struct `Rule.Counted.Growth Tests` {
     }
 
     @Test
-    func `the suite counts each measured call at both sizes and prints both counts`() {
+    func `the suite measures calls and bytes of each call at both sizes and prints them`() {
         let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: Self.plan)
         #expect(suite.text.contains("func `Kit.Shelf.init(_:) grows with its input`() {"))
         #expect(suite.text.contains("Self.grown(\"Kit.Shelf.init(_:) grows with its input\", size: \(Rule.Counted.Growth.size), small: small, large: large)"))
-        #expect(suite.text.contains("static func grown(_ call: Swift.String, size: Swift.Int, small: Swift.UInt, large: Swift.UInt)"))
+        #expect(suite.text.contains("static func grown(_ call: Swift.String, size: Swift.Int, small: Amounts, large: Amounts)"))
     }
 
     @Test
@@ -109,9 +109,12 @@ struct `Rule.Counted.Growth Tests` {
     @Test
     func `a grown line is read as the counts at both sizes`() {
         let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: Self.plan)
-        let output = "grown\tKit.Shelf.init(_:) grows with its input\t1024\t5\t9\tKit\n"
+        let output = "grown\tKit.Shelf.init(_:) grows with its input\t1024\t5\t9\t80\t144\tKit\n"
         let outcome = Rule.Counted.Outcome.run(output, file: File.Path.Component(unchecked: "Kit Allocations Tests.swift"), suite: suite)
-        #expect(outcome.grown["Kit.Shelf.init(_:) grows with its input"] == .init(size: 1024, small: 5, large: 9))
+        #expect(
+            outcome.grown["Kit.Shelf.init(_:) grows with its input"]
+                == .init(size: 1024, small: .init(calls: 5, bytes: 80), large: .init(calls: 9, bytes: 144))
+        )
         #expect(outcome.counted.isEmpty)
     }
 }

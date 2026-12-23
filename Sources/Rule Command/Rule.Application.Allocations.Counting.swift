@@ -106,9 +106,9 @@ extension Rule.Application.Allocations.Counting {
         return results
     }
 
-    var growth: [(call: Swift.String, size: Swift.Int, small: Swift.Int, large: Swift.Int)] {
+    var growth: [(call: Swift.String, grown: Rule::Rule.Counted.Outcome.Grown)] {
         plan.growth.compactMap { call in
-            grown[call.test].map { (call.declaration, $0.size, $0.small, $0.large) }
+            grown[call.test].map { (call.declaration, $0) }
         }.sorted { $0.call < $1.call }
     }
 

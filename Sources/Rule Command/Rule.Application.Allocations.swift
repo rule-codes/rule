@@ -434,13 +434,14 @@ extension Rule.Application.Allocations {
 
     static func line(
         target: Swift.String,
-        grown: (call: Swift.String, size: Swift.Int, small: Swift.Int, large: Swift.Int),
+        grown: (call: Swift.String, grown: Rule::Rule.Counted.Outcome.Grown),
         revision: Revision? = nil
     ) -> Swift.String {
         JSON.object(
             [
-                ("target", .string(target)), ("growth", .string(grown.call)), ("size", .number(grown.size)),
-                ("small", .number(grown.small)), ("large", .number(grown.large)),
+                ("target", .string(target)), ("growth", .string(grown.call)), ("size", .number(grown.grown.size)),
+                ("small", .number(grown.grown.small.calls)), ("large", .number(grown.grown.large.calls)),
+                ("small bytes", .number(grown.grown.small.bytes)), ("large bytes", .number(grown.grown.large.bytes)),
             ] + (revision?.fields ?? [])
         ).serialize()
     }

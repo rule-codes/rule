@@ -276,6 +276,18 @@ extension `Rule.Sweep Tests` {
         #expect(checked["lines"].array?.count == 5)
     }
 
+    @Test func `a count keeps the growth lines of its calls and the calls it cannot size`() {
+        let output = """
+            {"target":"Kit","call":"Kit.a()","count":0,"expected":0,"verdict":"held","written":"generated"}
+            {"target":"Kit","growth":"Kit.b(_:)","size":1024,"small":1,"large":1,"small bytes":8192,"large bytes":16384}
+            {"target":"Kit","unmeasured":"Kit.c(_:)","reason":"no sample value"}
+            {"package":"kit","state":"green","counted":1,"over":0,"not counted":0,"to count":0,"failed":0}
+            """
+        let checked = Rule.Sweep.Checks.allocations(name: "kit", sha: "1", status: 0, output: output, error: "")
+        #expect(checked["lines"].array?.count == 3)
+        #expect(Swift.String(checked["state"]) == "green")
+    }
+
     @Test func `a count with a call over is red`() {
         let output = """
             {"target":"Kit","call":"Kit.a()","count":2,"expected":1,"verdict":"over","written":"generated"}

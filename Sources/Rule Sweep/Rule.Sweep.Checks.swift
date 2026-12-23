@@ -13,7 +13,7 @@ extension Rule.Sweep.Checks {
         for text in output.split(separator: "\n") where text.hasPrefix("{") {
             let line: JSON
             do { line = try JSON.parse(Swift.String(text)) } catch { continue }
-            if !Swift.String(line["call"]).isEmpty || !Swift.String(line["declaration"]).isEmpty {
+            if ["call", "declaration", "growth", "unmeasured"].contains(where: { !Swift.String(line[$0]).isEmpty }) {
                 lines.append(line)
             } else if !Swift.String(line["package"]).isEmpty {
                 package = line

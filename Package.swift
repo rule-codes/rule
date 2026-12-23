@@ -815,7 +815,6 @@ let package = Package(
                 .target(name: "Source Report"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Lint", package: "lint"),
-                .product(name: "Path", package: "path"),
                 .product(name: "Lint Rule", package: "lint"),
                 .product(name: "Command", package: "command"),
                 .product(name: "JSON", package: "json"),
@@ -1139,7 +1138,6 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Linter", package: "linter"),
             .product(name: "Lint Rule Scope", package: "lint"),
-            .product(name: "Path", package: "path"),
             .product(name: "Lint Rule Test Support", package: "lint"),
             .product(name: "SwiftParser", package: "swift-syntax"),
         ]
@@ -1291,6 +1289,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule Linter Rule Manifest"),
             .product(name: "Lint", package: "lint"),
             .product(name: "Lint Rule Scope", package: "lint"),
+            .product(name: "Path", package: "path"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
     ),
@@ -1441,6 +1440,7 @@ let linterRuleTargets: [Target] = [
             .target(name: "Rule"),
             .product(name: "Byte", package: "byte"),
             .product(name: "Lint", package: "lint"),
+            .product(name: "Path", package: "path"),
             .product(name: "SwiftParser", package: "swift-syntax"),
             .product(name: "SwiftSyntax", package: "swift-syntax"),
         ]
