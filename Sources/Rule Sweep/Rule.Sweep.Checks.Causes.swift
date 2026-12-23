@@ -1,20 +1,18 @@
-internal import JSON
 internal import Rule
 internal import Rule_Counted
+internal import Sweep
 
 extension Rule.Sweep.Checks {
     struct Causes {
         var hand: [Swift.String] = []
         var reasons: [Swift.String: Swift.Int] = [:]
 
-        init(_ lines: [JSON]) {
-            for line in lines where !Swift.String(line["declaration"]).isEmpty {
-                let reason = Swift.String(line["reason"])
-                guard reason != Rule.Counted.Refusal.same else { continue }
-                let cause = Rule.Counted.Refusal.Cause(rawValue: Swift.String(line["cause"])) ?? .init(reason: reason)
+        init(_ lines: [Sweep::Sweep.Allocations.Line]) {
+            for case .uncounted(let line) in lines where line.reason != Rule.Counted.Refusal.same {
+                let cause = Rule.Counted.Refusal.Cause(rawValue: line.cause) ?? .init(reason: line.reason)
                 switch cause {
-                case .hand: hand.append(Swift.String(line["declaration"]))
-                case .tool: reasons[reason, default: 0] += 1
+                case .hand: hand.append(line.declaration)
+                case .tool: reasons[line.reason, default: 0] += 1
                 }
             }
         }

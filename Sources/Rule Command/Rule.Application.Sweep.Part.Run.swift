@@ -1,9 +1,12 @@
+import Cardinal
 import File_System
+import Git
 import JSON
 import Process
 package import Rule
 import Rule_Composition
 import Rule_Sweep
+import Sweep
 
 extension Rule.Application.Sweep.Part {
     struct Run {
@@ -17,7 +20,7 @@ extension Rule.Application.Sweep.Part {
         let graph: [Swift.String: Rule::Rule.Composition.Plan.Node]
         let offplatform: Swift.Set<Swift.String>
         let tool: Rule.Application.Compose
-        var results: [JSON] = []
+        var results: [Sweep::Sweep.Result] = []
         var done: Swift.Set<Swift.String> = []
         var removed: Swift.Set<Swift.String> = []
         var untested: Swift.Set<Swift.String> = []
@@ -94,18 +97,18 @@ extension Rule.Application.Sweep.Part.Run {
         for name in plan.tested where !done.contains(name) && !removed.contains(name) {
             if offplatform.contains(name) {
                 let platforms = graph[name]?.platforms.joined(separator: ",") ?? ""
-                say(name, "offplatform", "its inventory row names platforms \(platforms), not \(platform.hasPrefix("linux") ? "linux" : "apple")")
+                say(name, .offplatform, "its inventory row names platforms \(platforms), not \(platform.hasPrefix("linux") ? "linux" : "apple")")
                 continue
             }
             if command.untested.contains(name) {
-                say(name, "excepted", "an exception of this platform leaves its tests out")
+                say(name, .excepted, "an exception of this platform leaves its tests out")
                 continue
             }
             var own: [Swift.String] = []
             do { own = try Rule.Application.Sweep.Graph.entries(of: "\(fleet)/\(name)/Tests") } catch {}
             let found = own.sorted().map(Self.c99).filter(modules.contains)
             guard !found.isEmpty else {
-                say(name, "green", "it builds; no test of it was found")
+                say(name, .green, "it builds; no test of it was found")
                 continue
             }
             let tests = listed.count { line in found.contains { line.hasPrefix("\($0).") } }
@@ -160,7 +163,7 @@ extension Rule.Application.Sweep.Part.Run {
                 let test = Self.started(in: run.text)
                 failures.append("the chunk's run wrote no output for \(command.silence) s")
                 if let test, let name = Self.owner(of: test, among: chunk, listed: listed) {
-                    say(name, "red", "a test hangs: no output for \(command.silence) s after \(test) started")
+                    say(name, .red, "a test hangs: no output for \(command.silence) s after \(test) started")
                 }
             } else if case .signaled = run.status {
                 timedOut = true
@@ -187,11 +190,11 @@ extension Rule.Application.Sweep.Part.Run {
                 seconds = Swift.max(seconds, counted.longest)
             }
             if !missing && failed == 0 {
-                say(entry.name, "green", "its tests pass", tests: total, seconds: seconds)
+                say(entry.name, .green, "its tests pass", tests: total, seconds: seconds)
             } else if missing, ran.contains(entry.name), !reported.contains(entry.name), !failing.contains(entry.name) {
-                say(entry.name, "green", "its tests pass (its chunk's run, without a report)", tests: total)
+                say(entry.name, .green, "its tests pass (its chunk's run, without a report)", tests: total)
             } else if late {
-                say(entry.name, "notrun", "the part's time ran out before its tests ran alone")
+                say(entry.name, .notrun, "the part's time ran out before its tests ran alone")
             } else {
                 try await alone(entry.name, modules: entry.modules, in: composed, logs: logs)
             }
@@ -212,14 +215,14 @@ extension Rule.Application.Sweep.Part.Run {
         print("\(name) alone: \(run.status), \(count) tests, \(seconds) s")
         switch run.status {
         case .exited(code: 0) where !Rule::Rule.Composition.Log.failed(in: run.text):
-            say(name, "green", "its tests pass", tests: count, seconds: seconds)
+            say(name, .green, "its tests pass", tests: count, seconds: seconds)
 
         case .signaled where Self.silent(run.text):
             let test = Self.started(in: run.text).map { "after \($0) started" } ?? "and no test had started"
-            say(name, "red", "a test hangs: no output for \(command.silence) s \(test)", tests: count, seconds: seconds)
+            say(name, .red, "a test hangs: no output for \(command.silence) s \(test)", tests: count, seconds: seconds)
 
         case .signaled:
-            say(name, "red", "a test fails: its tests did not end within \(command.alone) s", tests: count, seconds: seconds)
+            say(name, .red, "a test fails: its tests did not end within \(command.alone) s", tests: count, seconds: seconds)
 
         default:
             let last = Rule::Rule.Composition.Log.plain(run.text).split(separator: "\n").last.map { Swift.String($0.prefix(400)) } ?? ""
@@ -227,7 +230,7 @@ extension Rule.Application.Sweep.Part.Run {
                 Rule::Rule.Sweep.Reason(log: run.text).text
                 ?? Rule::Rule.Composition.Log.failure(in: run.text).map(Rule.Application.Sweep.Part.shortened)
                 ?? "swift test ended with \(run.status): \(last)"
-            say(name, "red", "a test fails: \(first)", tests: count, seconds: seconds)
+            say(name, .red, "a test fails: \(first)", tests: count, seconds: seconds)
         }
     }
 
@@ -310,21 +313,21 @@ extension Rule.Application.Sweep.Part.Run {
         Swift.max(1, Swift.Int((end - .now).components.seconds))
     }
 
-    mutating func say(_ name: Swift.String, _ state: Swift.String, _ detail: Swift.String, tests: Swift.Int? = nil, seconds: Swift.Int? = nil) {
+    mutating func say(_ name: Swift.String, _ state: Sweep::Sweep.State, _ detail: Swift.String, tests: Swift.Int? = nil, seconds: Swift.Int? = nil) {
         guard !done.contains(name), plan.tested.contains(name) else { return }
         done.insert(name)
         results.append(
-            .object([
-                ("name", .string(name)),
-                ("sha", .string(heads[name]?.sha ?? "")),
-                ("owner", .string(heads[name]?.owner ?? Rule.organization)),
-                ("state", .string(state)),
-                ("detail", .string(detail)),
-                ("part", .string(plan.id)),
-                ("platform", .string(platform)),
-                ("tests", tests.map(JSON.number) ?? .null),
-                ("test_seconds", seconds.map(JSON.number) ?? .null),
-            ])
+            .init(
+                name: name,
+                owner: heads[name]?.owner ?? Rule.organization,
+                sha: heads[name].flatMap { Git.Object.ID(rawValue: $0.sha) },
+                state: state,
+                detail: detail,
+                part: plan.id,
+                platform: platform,
+                tests: tests.map { Cardinal(UInt(clamping: $0)) },
+                testing: seconds.map { Cardinal(UInt(clamping: $0)) }
+            )
         )
         print("\(state) \(name) \(detail.prefix(200))")
     }
@@ -346,12 +349,12 @@ extension Rule.Application.Sweep.Part.Run {
         removed.insert(name)
         for dependent in dependents(of: name) {
             removed.insert(dependent)
-            say(dependent, "notbuilt", "it depends on \(name): \(reason)")
+            say(dependent, .notbuilt, "it depends on \(name): \(reason)")
         }
     }
 
     mutating func notrun(_ reason: Swift.String) {
-        for name in plan.tested { say(name, "notrun", reason) }
+        for name in plan.tested { say(name, .notrun, reason) }
     }
 
     mutating func go() async throws(Rule::Rule.Error) {
@@ -359,28 +362,31 @@ extension Rule.Application.Sweep.Part.Run {
         try Rule.Application.Compose.make(logs)
         let version = try await tool.swift(["--version"], in: File.Directory(try Rule.Application.Compose.path(work)), log: "\(logs)/swift.txt")
         let swift = version.text.split(separator: "\n").first { $0.lowercased().contains("swift version") }.map(Swift.String.init) ?? ""
-        let toolchain: JSON = .object([("part", .string(plan.id)), ("swift", .string(swift)), ("image", .string(command.image))])
-        try Rule.Application.Compose.write(toolchain.serialize() + "\n", at: "\(work)/toolchain-\(plan.id).json")
+        let toolchain = Sweep::Sweep.Toolchain(part: plan.id, swift: swift, image: command.image)
+        try Rule.Application.Compose.write(toolchain.json.serialize() + "\n", at: "\(work)/toolchain-\(plan.id).json")
         let fleet = "\(work)/fleet"
         try Rule.Application.Compose.make(fleet)
         let failed = await Rule.Application.Sweep.fetch(plan.members, heads: heads, into: fleet)
         for failure in failed {
             print("fetch failed: \(failure.name): \(failure.error)")
-            say(failure.name, "notrun", "its checkout could not be fetched at the sweep's head")
+            say(failure.name, .notrun, "its checkout could not be fetched at the sweep's head")
             remove(failure.name, because: "its checkout could not be fetched")
         }
         do throws(Rule::Rule.Error) {
             let built = try await build(fleet: fleet, logs: logs)
-            var timing: [(Swift.String, JSON)] = [("part", .string(plan.id))]
-            timing += [("build_seconds", .number(built.seconds)), ("rounds", .number(built.rounds))]
             if built.complete {
                 let tests = Swift.ContinuousClock.now
                 try await test(fleet: fleet, logs: logs)
                 let seconds = Swift.Int((Swift.ContinuousClock.now - tests).components.seconds)
                 print("tests: \(seconds) s")
                 notrun("the part ended before this repository's tests ran")
-                timing.append(("test_seconds", .number(seconds)))
-                let text = JSON.object(timing).serialize() + "\n"
+                let timing = Sweep::Sweep.Timing(
+                    part: plan.id,
+                    build: Cardinal(UInt(clamping: built.seconds)),
+                    rounds: Cardinal(UInt(clamping: built.rounds)),
+                    test: Cardinal(UInt(clamping: seconds))
+                )
+                let text = timing.json.serialize() + "\n"
                 try Rule.Application.Compose.write(text, at: "\(work)/timing.json")
                 try Rule.Application.Compose.write(text, at: "\(work)/timing-\(plan.id).json")
             }
@@ -393,7 +399,7 @@ extension Rule.Application.Sweep.Part.Run {
     }
 
     func record() throws(Rule::Rule.Error) {
-        let lines = results.map { $0.serialize() + "\n" }.joined()
+        let lines = results.map { $0.json.serialize() + "\n" }.joined()
         try Rule.Application.Compose.write(lines, at: "\(work)/results.jsonl")
         try Rule.Application.Compose.write(lines, at: "\(work)/results-\(plan.id).jsonl")
     }

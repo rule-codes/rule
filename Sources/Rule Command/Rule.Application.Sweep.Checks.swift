@@ -1,6 +1,7 @@
 package import Command
 import Console
 import File_System
+import Git
 import JSON
 import Package_Manager
 import Package_Manager_Model
@@ -8,6 +9,7 @@ import Process
 package import Rule
 import Rule_Composition
 import Rule_Sweep
+import Sweep
 
 extension Rule.Application.Sweep {
     // UNFROZEN: the command will gain options.
@@ -153,10 +155,10 @@ extension Rule.Application.Sweep.Checks {
         var validate = ""
         var readme = ""
         func notrun(_ name: Swift.String, _ head: Rule.Application.Sweep.Head, _ detail: Swift.String) throws(Rule::Rule.Error) {
-            let lines = Rule::Rule.Sweep.Checks.notrun(name: name, sha: head.sha, detail: detail)
-            allocations += lines.allocations.owned(by: head.owner).serialize() + "\n"
-            validate += lines.validate.owned(by: head.owner).serialize() + "\n"
-            readme += lines.readme.owned(by: head.owner).serialize() + "\n"
+            let lines = Rule::Rule.Sweep.Checks.notrun(name: name, owner: head.owner, sha: try head.commit(of: name), detail: detail)
+            allocations += lines.allocations.json.serialize() + "\n"
+            validate += lines.validate.json.serialize() + "\n"
+            readme += lines.readme.json.serialize() + "\n"
             unused += Rule::Rule.Sweep.Unused.notrun(name: name, sha: head.sha, detail: detail).owned(by: head.owner).serialize() + "\n"
             try Rule.Application.Compose.write(allocations, at: allocationsFile)
             try Rule.Application.Compose.write(validate, at: validateFile)
@@ -166,6 +168,7 @@ extension Rule.Application.Sweep.Checks {
         for name in names {
             let head = heads[name] ?? .init(sha: "")
             let sha = head.sha
+            let commit = try head.commit(of: name)
             if Swift.ContinuousClock.now >= end {
                 try notrun(name, head, Self.late)
                 print("\(name): \(Self.late)")
@@ -181,7 +184,7 @@ extension Rule.Application.Sweep.Checks {
             let root = "\(fleet)/\(name)"
             let t0 = Swift.ContinuousClock.now
             let platforms = platformsByName[name] ?? []
-            let offplatform = Rule::Rule.Sweep.Checks.offplatform(name: name, sha: sha, platforms: platforms, os: Rule.Application.Compose.platformName)
+            let offplatform = Rule::Rule.Sweep.Checks.offplatform(name: name, owner: head.owner, sha: commit, platforms: platforms, os: Rule.Application.Compose.platformName)
             var count = (code: 0, out: "", err: "")
             var late = false
             if offplatform == nil {
@@ -232,12 +235,12 @@ extension Rule.Application.Sweep.Checks {
                 continue
             }
             let counted =
-                offplatform ?? Rule::Rule.Sweep.Checks.allocations(name: name, sha: sha, status: count.code, output: count.out, error: count.err)
-            let validated = Rule::Rule.Sweep.Checks.validate(name: name, sha: sha, status: package.code, output: package.out + package.err)
-            let read = Rule::Rule.Sweep.Checks.readme(name: name, sha: sha, status: checked.code, output: checked.out, error: checked.err)
-            allocations += counted.owned(by: head.owner).serialize() + "\n"
-            validate += validated.owned(by: head.owner).serialize() + "\n"
-            readme += read.owned(by: head.owner).serialize() + "\n"
+                offplatform ?? Rule::Rule.Sweep.Checks.allocations(name: name, owner: head.owner, sha: commit, status: count.code, output: count.out, error: count.err)
+            let validated = Rule::Rule.Sweep.Checks.validate(name: name, owner: head.owner, sha: commit, status: package.code, output: package.out + package.err)
+            let read = Rule::Rule.Sweep.Checks.readme(name: name, owner: head.owner, sha: commit, status: checked.code, output: checked.out, error: checked.err)
+            allocations += counted.json.serialize() + "\n"
+            validate += validated.json.serialize() + "\n"
+            readme += read.json.serialize() + "\n"
             unused += named.line.owned(by: head.owner).serialize() + "\n"
             try Rule.Application.Compose.write(allocations, at: allocationsFile)
             try Rule.Application.Compose.write(validate, at: validateFile)
@@ -245,7 +248,7 @@ extension Rule.Application.Sweep.Checks {
             try Rule.Application.Compose.write(unused, at: unusedFile)
             let seconds = (Swift.ContinuousClock.now - t0).components.seconds
             print(
-                "\(name): allocations \(Swift.String(counted["state"])) (\(Swift.String(counted["detail"]))), validate \(Swift.String(validated["state"])), readme \(Swift.String(read["state"])), unused \(Swift.String(named.line["state"])) (\(Swift.String(named.line["detail"]))), \(seconds) s"
+                "\(name): allocations \(counted.check.state) (\(counted.check.detail)), validate \(validated.state), readme \(read.check.state), unused \(Swift.String(named.line["state"])) (\(Swift.String(named.line["detail"]))), \(seconds) s"
             )
             Rule.Application.Sweep.remove(root)
         }
@@ -347,12 +350,12 @@ extension Rule.Application.Sweep.Checks {
         try Rule.Application.Compose.write(lines, at: file)
         for name in names {
             let head = heads[name] ?? .init(sha: "")
-            let sha = head.sha
+            let commit = try head.commit(of: name)
             let root = "\(fleet)/\(name)"
             let line: JSON
             if Swift.ContinuousClock.now >= end {
-                line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: Self.late)
-                lines += line.owned(by: heads[name]?.owner ?? Rule.organization).serialize() + "\n"
+                line = Self.line(kind, name: name, owner: head.owner, sha: commit, key: keys[name] ?? "", status: 2, output: "", error: Self.late)
+                lines += line.serialize() + "\n"
                 try Rule.Application.Compose.write(lines, at: file)
                 print("\(name): \(Self.late)")
                 continue
@@ -362,22 +365,22 @@ extension Rule.Application.Sweep.Checks {
                 let built = try await Rule.Application.Sweep.step(["swift", "build", "-c", "release", "--build-path", build], in: root, until: end)
                 try Rule.Application.Compose.write(built.out + built.err, at: "\(logs)/\(name).\(kind)build.txt")
                 if built.late {
-                    line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: Self.cut)
+                    line = Self.line(kind, name: name, owner: head.owner, sha: commit, key: keys[name] ?? "", status: 2, output: "", error: Self.cut)
                 } else if built.code != 0 {
-                    line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: "not built in release")
+                    line = Self.line(kind, name: name, owner: head.owner, sha: commit, key: keys[name] ?? "", status: 2, output: "", error: "not built in release")
                 } else {
                     let counted = try await Rule.Application.Sweep.step([rule, "codes", kind, "--json", "--build", build], in: root, until: end)
                     try Rule.Application.Compose.write(counted.out + counted.err, at: "\(logs)/\(name).\(kind).txt")
                     line =
                         counted.late
-                        ? Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: Self.cut)
-                        : Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: counted.code, output: counted.out, error: counted.err)
+                        ? Self.line(kind, name: name, owner: head.owner, sha: commit, key: keys[name] ?? "", status: 2, output: "", error: Self.cut)
+                        : Self.line(kind, name: name, owner: head.owner, sha: commit, key: keys[name] ?? "", status: counted.code, output: counted.out, error: counted.err)
                 }
             } catch {
                 try Rule.Application.Compose.write("\(error)\n", at: "\(logs)/\(name).fetch.txt")
-                line = Self.line(kind, name: name, sha: sha, key: keys[name] ?? "", status: 2, output: "", error: "not fetched")
+                line = Self.line(kind, name: name, owner: head.owner, sha: commit, key: keys[name] ?? "", status: 2, output: "", error: "not fetched")
             }
-            lines += line.owned(by: heads[name]?.owner ?? Rule.organization).serialize() + "\n"
+            lines += line.serialize() + "\n"
             try Rule.Application.Compose.write(lines, at: file)
             print("\(name): \(kind) \(Swift.String(line["state"])) (\(Swift.String(line["detail"]))))")
             Rule.Application.Sweep.remove(root)
@@ -390,14 +393,15 @@ extension Rule.Application.Sweep.Checks {
     private static func line(
         _ kind: Swift.String,
         name: Swift.String,
-        sha: Swift.String,
+        owner: Swift.String,
+        sha: Git.Object.ID,
         key: Swift.String,
         status: Swift.Int,
         output: Swift.String,
         error: Swift.String
     ) -> JSON {
         kind == "hidden"
-            ? Rule::Rule.Sweep.Checks.hidden(name: name, sha: sha, key: key, status: status, output: output, error: error)
-            : Rule::Rule.Sweep.Checks.hops(name: name, sha: sha, key: key, status: status, output: output, error: error)
+            ? Rule::Rule.Sweep.Checks.hidden(name: name, owner: owner, sha: sha, key: key, status: status, output: output, error: error).json
+            : Rule::Rule.Sweep.Checks.hops(name: name, owner: owner, sha: sha, key: key, status: status, output: output, error: error).json
     }
 }

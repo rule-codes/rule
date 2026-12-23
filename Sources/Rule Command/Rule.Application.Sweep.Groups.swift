@@ -1,10 +1,12 @@
 package import Command
 import Console
+import Git
 import JSON
 import Process
 package import Rule
 import Rule_Composition
 import Rule_Sweep
+import Sweep
 
 extension Rule.Application.Sweep {
     package struct Groups: Sendable, Command::Command.`Protocol` {
@@ -149,16 +151,15 @@ extension Rule.Application.Sweep.Groups {
             if !results.isEmpty {
                 let heads = try Rule.Application.Sweep.heads(self.heads)
                 lines = groups.excepted.map { exception in
-                    JSON.object([
-                        ("name", .string(exception.name)),
-                        ("sha", .string(heads[exception.name]?.sha ?? "")),
-                        ("state", .string("offplatform")),
-                        ("detail", .string(exception.detail)),
-                        ("part", .string("excepted")),
-                        ("platform", .string(platform)),
-                        ("owner", .string(heads[exception.name]?.owner ?? Rule.organization)),
-                        ("tests", .null),
-                    ]).serialize() + "\n"
+                    Sweep::Sweep.Result(
+                        name: exception.name,
+                        owner: heads[exception.name]?.owner ?? Rule.organization,
+                        sha: heads[exception.name].flatMap { Git.Object.ID(rawValue: $0.sha) },
+                        state: .offplatform,
+                        detail: exception.detail,
+                        part: "excepted",
+                        platform: platform
+                    ).json.serialize() + "\n"
                 }
             }
             try finish(plan: plan, identities: identities, lines: lines)

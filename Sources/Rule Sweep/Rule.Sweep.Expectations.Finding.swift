@@ -1,7 +1,9 @@
+import Cardinal
 import Git
 package import JSON
 import Product_Macro
 package import Rule
+package import Sweep
 
 extension Rule.Sweep.Expectations {
     @Memberwise
@@ -33,5 +35,21 @@ extension Rule.Sweep.Expectations.Finding {
             ("commit", .string(commit)), ("file", .string(file)), ("line", .number(line)),
             ("kind", .string(kind.rawValue)), ("test", .string(test)), ("named", .bool(named)),
         ])
+    }
+
+    package func loosening(name: Swift.String, owner: Swift.String) throws(Rule.Error) -> Sweep::Sweep.Loosening {
+        guard let commit = Git.Object.ID(rawValue: commit), let file = Git.Path(rawValue: file) else {
+            throw .configuration("a loosened expectation of \(name) names no commit and file: \(commit) \(file)")
+        }
+        return .init(
+            name: name,
+            owner: owner,
+            commit: commit,
+            file: file,
+            line: Cardinal(UInt(clamping: line)),
+            kind: kind.rawValue,
+            test: test,
+            named: named
+        )
     }
 }

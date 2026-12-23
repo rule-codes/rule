@@ -16,7 +16,7 @@ extension Rule.Application.Sweep.Checks {
             try Rule.Application.Compose.make(work)
             try Rule.Application.Compose.write(#"{"shards": [["a", "b"]]}"#, at: "\(work)/checks.json")
             try Rule.Application.Compose.write(
-                #"[{"name": "a", "sha": "aeddc88"}, {"name": "b", "owner": "rule-interfaces", "sha": "3c905cd"}]"#,
+                #"[{"name": "a", "sha": "aeddc88000000000000000000000000000000000"}, {"name": "b", "owner": "rule-interfaces", "sha": "3c905cd000000000000000000000000000000000"}]"#,
                 at: "\(work)/heads.json"
             )
             try Rule.Application.Compose.write("[]\n", at: "\(work)/graph.json")
