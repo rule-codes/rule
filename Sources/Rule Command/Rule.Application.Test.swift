@@ -11,11 +11,13 @@ extension Rule.Application {
         package var required: Swift.Bool
         package var limits: Swift.Bool
         package var json: Swift.Bool
+        package var built: Swift.String
 
-        package init(required: Swift.Bool = false, limits: Swift.Bool = false, json: Swift.Bool = false) {
+        package init(required: Swift.Bool = false, limits: Swift.Bool = false, json: Swift.Bool = false, built: Swift.String = "") {
             self.required = required
             self.limits = limits
             self.json = json
+            self.built = built
         }
     }
 }
@@ -41,6 +43,10 @@ extension Rule.Application.Test {
                 refers to nothing its own source file declares is printed as stray. In a product, package \
                 declarations count too. It counts only: the exit status stays 0.
 
+                With --built, --required builds and tests nothing: it compares on what a debug build of the tests \
+                already wrote into that build directory, as rule codes coverage --build does (the package of tests \
+                at Tests/Package.swift in its tests folder).
+
                 --limits builds the tests and then calls their runners itself, on Linux, one test at a time, and \
                 prints one line for each finding: the rule, what it is about, the file and line where known, and \
                 what to do. T1: the tests of the package use more than \(Rule::Rule.Limits.spelled(Rule::Rule.Limits.package)) of \
@@ -64,6 +70,12 @@ extension Rule.Application.Test {
                 \.required,
                 name: .long(.literal("required")),
                 help: .init(abstract: "Compare the tests with the tests the package must have; counts only.")
+            )
+            Command::Command.Option(
+                \.built,
+                name: .long(.literal("built")),
+                placeholder: "directory",
+                help: .init(abstract: "With --required, compare on this build directory; builds and tests nothing.")
             )
             Command::Command.Flag(
                 \.limits,
@@ -91,7 +103,14 @@ extension Rule.Application.Test {
         return steps
     }
 
+    package mutating func validate() throws(Command::Command.Error) {
+        guard built.isEmpty || (required && !limits) else {
+            throw .validationFailed(reason: "--built goes with --required and not with --limits")
+        }
+    }
+
     package mutating func run() async throws(Rule::Rule.Error) {
+        guard built.isEmpty else { return await count() }
         let manifest = try Rule::Rule.Composition.text(at: try Rule.Application.Compose.path("Package.swift"))
         let tests = File.System.Stat.exists(at: try Rule.Application.Compose.path("Tests/Package.swift"))
         for step in Self.steps(manifest: manifest, tests: tests, limits: limits) {
@@ -111,8 +130,12 @@ extension Rule.Application.Test {
         }
         if limits { try await measure(directories: (manifest.contains("testTarget") ? ["."] : []) + (tests ? ["Tests"] : [])) }
         guard required else { return }
+        await count()
+    }
+
+    private func count() async {
         do throws(Rule::Rule.Error) {
-            try await Required.here(json: json).report()
+            try await Required.here(json: json, build: built).report()
         } catch {
             Console.Output.error("rule codes test --required: not counted: \(error)\n")
         }

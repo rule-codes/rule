@@ -19,4 +19,17 @@ import Testing
         let built = Rule.Application.Test.steps(manifest: ".target(name: \"A\")", tests: false)
         #expect(built.map(\.arguments) == [["--version"], ["build", "-c", "release", "--enable-all-traits"]])
     }
+
+    @Test func `the index is read from the checkout's build folders, or from the build directory named`() {
+        #expect(
+            Rule.Application.Test.Required.stores(root: "/a", build: "") == [
+                "/a/.build/out/v5", "/a/.build/debug/index/store/v5", "/a/.build/release/index/store/v5", "/a/Tests/.build/out/v5",
+            ]
+        )
+        #expect(
+            Rule.Application.Test.Required.stores(root: "/a", build: "/w/build") == [
+                "/w/build/out/v5", "/w/build/debug/index/store/v5", "/w/build/release/index/store/v5", "/w/build/tests/out/v5",
+            ]
+        )
+    }
 }

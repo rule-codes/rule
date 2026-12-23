@@ -50,6 +50,18 @@ import Testing
         #expect(String(Rule.Sweep.Reports.interface(name: "a", sha: sha, status: 1, error: "")["state"]) == "notrun")
     }
 
+    @Test func `the tests counted are those of the named packages and of every package below them`() {
+        typealias Node = Rule.Composition.Plan.Node
+        let nodes: [Node] = [
+            .init(name: "a", kind: .atom, files: 1, dependencies: []),
+            .init(name: "b", kind: .atom, files: 1, dependencies: ["a"]),
+            .init(name: "c", kind: .atom, files: 1, dependencies: ["b"]),
+            .init(name: "d", kind: .atom, files: 1, dependencies: ["a"]),
+        ]
+        #expect(Rule.Sweep.Reports.tested(["c"], in: nodes) == ["a", "b", "c"])
+        #expect(Rule.Sweep.Reports.tested([], in: nodes).isEmpty)
+    }
+
     @Test func `a device platform builds the scheme of the whole package, and admits a package for apple`() {
         let many = #"{"workspace":{"name":"a","schemes":["A","A Tests","a-Package"]}}"#
         #expect(Rule.Sweep.Device.scheme(listed: "Resolving packages\n" + many) == "a-Package")
