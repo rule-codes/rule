@@ -14,7 +14,6 @@ extension Rule.Application {
         package var version: Swift.String
         package var into: Swift.String
         package var ready: Swift.String
-        package var push: Swift.Bool
         package var closed: Swift.Bool
         package var timeout: Swift.Int?
         package var sweep: Swift.Bool
@@ -25,7 +24,6 @@ extension Rule.Application {
             version: Swift.String = "",
             into: Swift.String = "tag",
             ready: Swift.String = "",
-            push: Swift.Bool = false,
             closed: Swift.Bool = false,
             timeout: Swift.Int? = nil,
             sweep: Swift.Bool = false,
@@ -35,7 +33,6 @@ extension Rule.Application {
             self.version = version
             self.into = into
             self.ready = ready
-            self.push = push
             self.closed = closed
             self.timeout = timeout
             self.sweep = sweep
@@ -48,7 +45,7 @@ extension Rule.Application.Tag {
     package static var configuration: Command::Command.Configuration {
         .init(
             name: "tag",
-            abstract: "Pin the heads of a set of repositories, check them together once, and tag the closed rows that are ready.",
+            abstract: "Pin the heads of a set of repositories, check them together once, and say which closed rows may be tagged.",
             discussion: """
                 Each argument is the name of a repository in rule-codes; together they are the set, and each is a \
                 row. A package gets the tag <version> only when everything it takes from rule-codes has that tag, \
@@ -72,20 +69,15 @@ extension Rule.Application.Tag {
                 for each repository: its commit, whether it is closed, and whether it may be tagged, with every \
                 reason when it may not. A row may be tagged when it is closed, nothing is missing, and every row \
                 it takes may be tagged too: a row that may not stops only the rows that take it. Main may move \
-                on meanwhile: the verdicts and the tags are of the snapshot's commits. Without --push the \
-                command changes nothing outside <directory>. With --push it tags each row that may be tagged, \
-                the rows that take no other row first: where the manifests changed it commits them on the row's \
-                commit and pushes that new commit as the tag <version>, so the tag is one commit past main and \
-                main keeps following main; where no manifest changed it pushes the row's commit itself. The exit \
-                status is 0 when every row may be tagged or has the tag already (with --closed: is closed; with \
-                --push: and every tag was pushed), 1 when one row may not, 2 when the command could not do its \
-                work. With --sweep the command makes a repository's first tag by snapshot: it takes one repository, \
-                and the set is that package and every package of rule-codes it depends on, at any depth, each a \
-                row at the commit of main that its latest linux sweep built, read from census's checks \
-                (\(Swept.location), or --checks). Nothing is built: a row may be tagged when that sweep was green, \
-                its allocation check is green or excepted at that same commit, its manifests take the versions, and \
-                every row it takes may be tagged too. Without --push this is a dry run: it prints the snapshot and \
-                makes no tag.
+                on meanwhile: the verdicts are of the snapshot's commits. The command makes no tag and changes \
+                nothing outside <directory>. The exit status is 0 when every row may be tagged or has the tag \
+                already (with --closed: is closed), 1 when one row may not, 2 when the command could not do its \
+                work. With --sweep the command judges a repository's first tag by snapshot: it takes one \
+                repository, and the set is that package and every package of rule-codes it depends on, at any \
+                depth, each a row at the commit of main that its latest linux sweep built, read from census's \
+                checks (\(Swept.location), or --checks). Nothing is built: a row may be tagged when that sweep \
+                was green, its allocation check is green or excepted at that same commit, its manifests take the \
+                versions, and every row it takes may be tagged too. It prints the snapshot and the verdicts.
                 """
         )
     }
@@ -109,11 +101,6 @@ extension Rule.Application.Tag {
                 name: .long(.literal("ready")),
                 placeholder: "file",
                 help: .init(abstract: "A local copy of census's readiness (default: fetched from \(Readiness.location)).")
-            )
-            Command::Command.Flag(
-                \.push,
-                name: .long(.literal("push")),
-                help: .init(abstract: "Make the tag of each row that may be tagged, and push it.")
             )
             Command::Command.Flag(
                 \.closed,
@@ -162,7 +149,6 @@ extension Rule.Application.Tag {
         let reference = try Self.reference(version)
         let release = try Release(version)
         let names = try Self.names(repositories)
-        guard !(closed && push) else { throw .configuration("--closed builds nothing, so it cannot go with --push") }
         let root = try Self.root(into)
         let fleet = "\(root)/fleet"
         Rule.Application.Sweep.remove(fleet)
@@ -216,37 +202,8 @@ extension Rule.Application.Tag {
             reasons: Table.reasons(of: snapshot, results: results, readiness: readiness, manifests: manifests)
         )
         for line in table.lines { print(line) }
-        let code: Swift.Int32 = table.wanted.allSatisfy(\.may) ? 0 : 1
-        guard push else {
-            print("no tag was made: --push makes the tags")
-            return code
-        }
-        try await Self.push(table, of: members, release: release, as: reference, in: fleet)
-        return code
-    }
-
-    static func push(
-        _ table: Table,
-        of members: [Rule::Rule.Composition.Member],
-        release: Release,
-        as reference: Git.Ref.Name,
-        in fleet: Swift.String
-    ) async throws(Rule::Rule.Error) {
-        let version = release.version
-        let order = Rule::Rule.Composition.layers(of: members).flatMap { $0 }.map { "\($0)" }
-        let tags = table.tags.sorted { (order.firstIndex(of: $0.name) ?? 0) < (order.firstIndex(of: $1.name) ?? 0) }
-        var pushed = 0
-        let entries = Swift.Dictionary(members.map { ("\($0.name)", $0.manifests) }, uniquingKeysWith: { first, _ in first })
-        for pin in tags {
-            do throws(Rule::Rule.Error) {
-                let object = try await release.push(pin, as: reference, in: fleet, entries: entries[pin.name] ?? [])
-                print("tagged \(pin.name) \(version) at \(object)" + (object == pin.sha ? "" : ", one commit past \(pin.sha)"))
-            } catch {
-                throw .repository("\(pushed) of \(tags.count) tags were pushed, then \(pin.name) was refused: \(error)")
-            }
-            pushed += 1
-        }
-        print("\(pushed) tags \(version) were pushed")
+        print("no tag was made")
+        return table.wanted.allSatisfy(\.may) ? 0 : 1
     }
 }
 
