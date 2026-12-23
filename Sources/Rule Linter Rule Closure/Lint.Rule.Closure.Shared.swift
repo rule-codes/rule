@@ -20,10 +20,12 @@
 
     internal func closureParameterSites(
         in tree: SourceFileSyntax,
+        passing: (Syntax) -> Bool = { _ in false },
         positions: (FunctionParameterListSyntax) -> [AbsolutePosition]
     ) -> [Lint.Rule.Site] {
         var lists: [FunctionParameterListSyntax] = []
         Lint.Syntax.walk(in: tree) { node in
+            if passing(node) { return .visitChildren }
             if let function = node.as(FunctionDeclSyntax.self) {
                 lists.append(function.signature.parameterClause.parameters)
             } else if let initializer = node.as(InitializerDeclSyntax.self) {

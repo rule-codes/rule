@@ -6,7 +6,12 @@
 
     extension Lint.Rule {
         public static let `unlabeled lifecycle closure` = Lint.Rule(.`unlabeled lifecycle closure`) { source in
-            closureParameterSites(in: source.tree, positions: closureMultipleLifecyclePositions)
+            let witness = Closure.Witness(in: source.tree)
+            return closureParameterSites(
+                in: source.tree,
+                passing: witness.holds,
+                positions: closureMultipleLifecyclePositions
+            )
         }
     }
 
