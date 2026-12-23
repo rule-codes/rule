@@ -204,8 +204,9 @@ extension Rule.Application.Fork {
         _ standing: Rule::Rule.Repository.Standing,
         of row: Rule::Rule.Inventory.Row?
     ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
-        guard standing.fork, let row, let upstream = row.upstream else { return (standing, nil) }
-        let traits = defaults(standing, of: row, from: upstream)
+        guard standing.fork, let row else { return (standing, nil) }
+        let traits = defaults(standing, of: row)
+        guard let upstream = row.upstream else { return traits }
         let surface = surface(traits.standing, of: row, from: upstream)
         let lines = [traits.line, surface.line].compactMap { $0 }
         return (surface.standing, lines.isEmpty ? nil : lines.joined(separator: "\n"))
@@ -213,10 +214,15 @@ extension Rule.Application.Fork {
 
     private static func defaults(
         _ standing: Rule::Rule.Repository.Standing,
-        of row: Rule::Rule.Inventory.Row,
-        from upstream: Swift.String
+        of row: Rule::Rule.Inventory.Row
     ) -> (standing: Rule::Rule.Repository.Standing, line: Swift.String?) {
-        guard let matches = row.matches else { return (standing, nil) }
+        guard let upstream = row.upstream, let matches = row.matches else {
+            return (
+                standing,
+                "rule codes lint: cannot read an upstream's default traits: rule.codes' inventory states no upstream and matched "
+                    + "version for \(row.repository)"
+            )
+        }
         let directory: Swift.String
         do throws(Rule::Rule.Error) {
             directory = try work("", tool: "upstream", for: row.repository.description)
@@ -228,7 +234,10 @@ extension Rule.Application.Fork {
         guard let manifest = Rule.CI.Command.text(atPath: "\(directory)/Package.swift") else {
             return (standing, "rule codes lint: \(upstream) \(matches) has no readable Package.swift")
         }
-        return (standing.with(defaults: Manifest.defaults(in: manifest)), nil)
+        guard let defaults = Manifest.defaults(in: manifest) else {
+            return (standing, "rule codes lint: \(upstream) \(matches) states no one list of default traits")
+        }
+        return (standing.with(defaults: defaults), nil)
     }
 
     private static func surface(

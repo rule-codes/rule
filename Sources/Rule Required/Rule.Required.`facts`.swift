@@ -58,14 +58,24 @@ final class Reader: SyntaxVisitor {
         )
     }
 
-    func add(_ name: TokenSyntax, called: Swift.String? = nil, _ body: Rule.Required.Fact.Body, settable: Swift.Bool = false, failable: Swift.Bool = false) {
+    func add(
+        _ name: TokenSyntax,
+        called: Swift.String? = nil,
+        _ body: Rule.Required.Fact.Body,
+        settable: Swift.Bool = false,
+        failable: Swift.Bool = false,
+        construction: Rule.Required.Construction? = nil,
+        delegation: Rule.Required.Delegation? = nil
+    ) {
         facts.append(
             .init(
                 name: called ?? name.text.filter { $0 != "`" },
                 line: line(name.positionAfterSkippingLeadingTrivia),
                 body: body,
                 isSettable: settable,
-                isFailable: failable
+                isFailable: failable,
+                construction: construction,
+                delegation: delegation
             )
         )
     }
@@ -92,7 +102,16 @@ final class Reader: SyntaxVisitor {
 
     override func visit(_ node: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         record(node, name: node.name, attributes: node.attributes, body: node.body)
-        add(node.name, node.body.map { $0.statements.isEmpty ? .stored : .written } ?? .absent)
+        let construction = node.body.flatMap {
+            Self.construction($0.statements, returning: node.signature.returnClause?.type, taking: node.signature.parameterClause.parameters)
+        }
+        let delegation = node.body.flatMap { Self.delegation($0.statements, taking: node.signature.parameterClause.parameters) }
+        add(
+            node.name,
+            node.body.map { $0.statements.isEmpty ? .stored : .written } ?? .absent,
+            construction: construction,
+            delegation: delegation
+        )
         return .skipChildren
     }
 
@@ -101,7 +120,8 @@ final class Reader: SyntaxVisitor {
         let names = Swift.Set(node.signature.parameterClause.parameters.map { ($0.secondName ?? $0.firstName).text })
         let body: Rule.Required.Fact.Body =
             node.body.map { $0.statements.allSatisfy { Self.assigns($0, from: names) } ? .assigning : .written } ?? .absent
-        add(node.initKeyword, body, failable: node.optionalMark != nil)
+        let delegation = node.body.flatMap { Self.delegation($0.statements, taking: node.signature.parameterClause.parameters) }
+        add(node.initKeyword, body, failable: node.optionalMark != nil, delegation: delegation)
         return .skipChildren
     }
 
@@ -131,7 +151,9 @@ final class Reader: SyntaxVisitor {
             } else {
                 body = .stored
             }
-            add(pattern.identifier, body, settable: accessors.settable)
+            let getter = accessors.settable ? nil : Self.getter(binding.accessorBlock)
+            let construction = getter.flatMap { Self.construction($0, returning: binding.typeAnnotation?.type, taking: []) }
+            add(pattern.identifier, body, settable: accessors.settable, construction: construction)
         }
         return .skipChildren
     }
@@ -143,6 +165,140 @@ final class Reader: SyntaxVisitor {
         let setting = ["set", "_modify", "modify", "mutate", "yielding mutate"]
         return (!written.isEmpty, written.contains { setting.contains($0.accessorSpecifier.text) })
     }
+
+    static func getter(_ block: AccessorBlockSyntax?) -> CodeBlockItemListSyntax? {
+        switch block?.accessors {
+        case .getter(let statements): return statements
+
+        case .accessors(let accessors):
+            guard accessors.count == 1, let only = accessors.first, only.accessorSpecifier.text == "get" else { return nil }
+            return only.body?.statements
+
+        case nil: return nil
+        }
+    }
+
+    static func only(_ statements: CodeBlockItemListSyntax) -> ExprSyntax? {
+        guard statements.count == 1, let item = statements.first?.item else { return nil }
+        if case .expr(let expression) = item { return bare(expression) }
+        guard case .stmt(let statement) = item, let expression = statement.as(ReturnStmtSyntax.self)?.expression else { return nil }
+        return bare(expression)
+    }
+
+    static func construction(
+        _ statements: CodeBlockItemListSyntax,
+        returning type: TypeSyntax?,
+        taking parameters: FunctionParameterListSyntax
+    ) -> Rule.Required.Construction? {
+        guard let type, let call = only(statements)?.as(FunctionCallExprSyntax.self), call.additionalTrailingClosures.isEmpty,
+            !call.arguments.isEmpty || call.trailingClosure != nil, let built = built(call.calledExpression),
+            parameters.allSatisfy({ isClosure($0.type) })
+        else { return nil }
+        let closures = Swift.Set(parameters.map { ($0.secondName ?? $0.firstName).text })
+        var taken: Swift.Set<Swift.String> = []
+        for argument in call.arguments {
+            let value = bare(argument.expression)
+            if let name = value.as(DeclReferenceExprSyntax.self)?.baseName.text, name.first?.isUppercase != true {
+                taken.insert(name)
+                continue
+            }
+            guard let member = value.as(MemberAccessExprSyntax.self), let base = member.base,
+                member.declName.baseName.text == "self" ? isType(base) : base.trimmedDescription == "self"
+            else { return nil }
+        }
+        if let closure = call.trailingClosure {
+            guard closure.signature == nil, let made = only(closure.statements)?.as(FunctionCallExprSyntax.self), made.arguments.isEmpty,
+                made.trailingClosure == nil
+            else { return nil }
+            if let name = made.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, closures.contains(name) {
+                taken.insert(name)
+            } else if !isType(made.calledExpression) {
+                return nil
+            }
+        }
+        guard closures.isSubset(of: taken) else { return nil }
+        if type.as(SomeOrAnyTypeSyntax.self) != nil { return .init(built: built, declared: nil) }
+        return components(type).map { .init(built: built, declared: $0) }
+    }
+
+    static func delegation(
+        _ statements: CodeBlockItemListSyntax,
+        taking parameters: FunctionParameterListSyntax
+    ) -> Rule.Required.Delegation? {
+        guard statements.count == 1, let item = statements.first, !item.trimmedDescription.contains("\n"),
+            var expression = assigned(item) ?? only(statements)
+        else { return nil }
+        while let inner = expression.as(TryExprSyntax.self)?.expression ?? expression.as(AwaitExprSyntax.self)?.expression {
+            expression = bare(inner)
+        }
+        if let member = expression.as(MemberAccessExprSyntax.self), member.base.map(isType) ?? true { return .fixed }
+        let names = Swift.Set(parameters.map { ($0.secondName ?? $0.firstName).text })
+        var passed: Swift.Set<Swift.String> = []
+        guard expression.is(FunctionCallExprSyntax.self), passes(expression, names: names, into: &passed), names.isSubset(of: passed)
+        else { return nil }
+        return .forwarding
+    }
+
+    static func assigned(_ item: CodeBlockItemSyntax) -> ExprSyntax? {
+        guard case .expr(let expression) = item.item, let sequence = bare(expression).as(SequenceExprSyntax.self), sequence.elements.count == 3
+        else { return nil }
+        let elements = Swift.Array(sequence.elements)
+        guard elements[0].trimmedDescription == "self", elements[1].is(AssignmentExprSyntax.self) else { return nil }
+        return bare(elements[2])
+    }
+
+    static func passes(_ expression: ExprSyntax, names: Swift.Set<Swift.String>, into passed: inout Swift.Set<Swift.String>) -> Swift.Bool {
+        let value = bare(expression)
+        if let node = value.as(DeclReferenceExprSyntax.self) {
+            passed.insert(node.baseName.text)
+            return true
+        }
+        if let node = value.as(GenericSpecializationExprSyntax.self) { return passes(node.expression, names: names, into: &passed) }
+        if let node = value.as(MemberAccessExprSyntax.self) {
+            return node.base.map { passes($0, names: names, into: &passed) } ?? true
+        }
+        guard let call = value.as(FunctionCallExprSyntax.self), call.trailingClosure == nil,
+            passes(call.calledExpression, names: names, into: &passed)
+        else { return false }
+        for argument in call.arguments {
+            let taken = bare(argument.expression)
+            let isPlain = taken.is(DeclReferenceExprSyntax.self) || taken.is(MemberAccessExprSyntax.self)
+            guard isPlain, passes(taken, names: names, into: &passed) else { return false }
+        }
+        return true
+    }
+
+    static func isClosure(_ type: TypeSyntax) -> Swift.Bool {
+        if let node = type.as(AttributedTypeSyntax.self) { return isClosure(node.baseType) }
+        return type.is(FunctionTypeSyntax.self)
+    }
+
+    static func built(_ expression: ExprSyntax) -> [Swift.String]? {
+        if let node = expression.as(GenericSpecializationExprSyntax.self) { return built(node.expression) }
+        if let node = expression.as(DeclReferenceExprSyntax.self) { return isType(expression) ? [plain(node.baseName)] : nil }
+        guard let member = expression.as(MemberAccessExprSyntax.self) else { return nil }
+        if member.declName.baseName.text == "init" {
+            guard let base = member.base else { return [] }
+            return built(base)
+        }
+        guard isType(expression), let base = member.base else { return nil }
+        return path(base).map { $0 + [plain(member.declName.baseName)] }
+    }
+
+    static func path(_ expression: ExprSyntax) -> [Swift.String]? {
+        if let node = expression.as(GenericSpecializationExprSyntax.self) { return path(node.expression) }
+        if let node = expression.as(DeclReferenceExprSyntax.self) { return [plain(node.baseName)] }
+        guard let member = expression.as(MemberAccessExprSyntax.self), let base = member.base else { return nil }
+        return path(base).map { $0 + [plain(member.declName.baseName)] }
+    }
+
+    static func components(_ type: TypeSyntax) -> [Swift.String]? {
+        if let node = type.as(IdentifierTypeSyntax.self) { return [plain(node.name)] }
+        guard let member = type.as(MemberTypeSyntax.self) else { return nil }
+        return components(member.baseType).map { $0 + [plain(member.name)] }
+    }
+
+    static func plain(_ token: TokenSyntax) -> Swift.String { token.text.filter { $0 != "`" } }
 
     static func bare(_ expression: ExprSyntax) -> ExprSyntax {
         if let node = expression.as(UnsafeExprSyntax.self) { return bare(node.expression) }

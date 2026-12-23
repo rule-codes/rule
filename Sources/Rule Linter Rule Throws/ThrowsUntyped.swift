@@ -65,6 +65,7 @@ extension ThrowsUntyped {
     static func isReported(_ node: ThrowsClauseSyntax) -> Swift::Bool {
         guard node.throwsSpecifier.tokenKind == .keyword(.throws) else { return false }
         if let type = node.type, !isAnyError(type) { return false }
+        if node.type != nil, node.parent?.is(DoStmtSyntax.self) == true { return false }
         return !isConformanceForcedUntypedThrows(node) && !isTestScoped(node)
     }
 

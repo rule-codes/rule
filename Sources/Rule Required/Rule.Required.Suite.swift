@@ -38,7 +38,7 @@ extension Rule.Required {
             }
             guard let generics, let clause = text[generics].firstRange(of: " where "), let arrow = Self.arrow(in: text) else { return nil }
             let result = text[arrow...].drop { $0 == " " }
-            guard result == "Swift.Bool" || result == "Swift.String?" || result.hasPrefix("[") else { return nil }
+            guard result == "Swift.Bool" || result == "Swift.String?" || result.hasPrefix("[") || result.hasSuffix("Conformance.Violation?") else { return nil }
             var found: [Swift.String] = []
             for constraint in Self.split(text[clause.upperBound..<generics.upperBound]) {
                 guard let colon = constraint.firstRange(of: ": ") else { continue }

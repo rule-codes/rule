@@ -9,13 +9,14 @@ extension Guidance.Rule<Lint.Place> {
                 + "path stays exhaustive. Untyped throws boxes the error as `any Error`, which the rule.codes "
                 + "convention forbids. `@Test` and `@Suite`-member declarations and every file of a test target (under "
                 + "`Tests/`) are exempt (#16 Option C ledger, Entry III.c — a test rethrows to the runner and has no "
-                + "API surface). `throws(any Error)` is the same thing spelled out, and is reported the same way.",
+                + "API surface). `throws(any Error)` is the same thing spelled out, and is reported the same way. On a `do` "
+                + "it is not: `do throws(any Swift.Error)` has no caller and states that the callee is untyped.",
             basis: .judgement("API-ERR-001"),
             fix: nil,
             applies: .always,
             check: .detector(
                 sees: "a `throws` with no type or with `any Error`; test files, test declarations and the protocol witnesses "
-                    + "that the language forces are passed over",
+                    + "that the language forces, and `do throws(any Error)`, are passed over",
                 repair: .cheap
             ),
             examples: [
@@ -33,6 +34,16 @@ extension Guidance.Rule<Lint.Place> {
                     "existential error",
                     at: "Sources/Throws Consumer/ExistentialError.swift",
                     "func read() throws(any Error) {}"
+                ),
+                .passes(
+                    "existential do clause",
+                    at: "Sources/Throws Consumer/ExistentialDo.swift",
+                    "func run() { do throws(any Swift.Error) { try load() } catch { handle(error) } }"
+                ),
+                .breach(
+                    "bare do clause",
+                    at: "Sources/Throws Consumer/BareDo.swift",
+                    "func run() { do throws { try load() } catch { handle(error) } }"
                 ),
                 .passes(
                     "decoding container witness",

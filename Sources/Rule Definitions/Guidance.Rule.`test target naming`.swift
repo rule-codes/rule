@@ -16,7 +16,8 @@ extension Guidance.Rule<Lint.Place> {
             applies: .manifest,
             check: .detector(
                 sees: "the literal names of the test targets of a manifest beside those of its other targets; Integration, "
-                    + "Conformance and Performance test targets named for a target, or for none, are passed over",
+                    + "Conformance and Performance test targets named for a target, or for none, are passed over, as are a "
+                    + "target's `Live Tests` and `Journeys`",
                 repair: .cheap
             ),
             examples: [
@@ -37,6 +38,18 @@ extension Guidance.Rule<Lint.Place> {
                     at: "Package.swift",
                     "let package = Package(name: \"Fixture\", targets: ["
                         + ".target(name: \"Fixture Core\"), .testTarget(name: \"Fixture Core Integration Tests\")])"
+                ),
+                .passes(
+                    "journeys and live tests",
+                    at: "Package.swift",
+                    "let package = Package(name: \"Fixture\", targets: ["
+                        + ".target(name: \"Fixture\"), .testTarget(name: \"Fixture Journeys\"), .testTarget(name: \"Fixture Live Tests\")])"
+                ),
+                .breach(
+                    "journeys of no target",
+                    at: "Package.swift",
+                    "let package = Package(name: \"Fixture\", targets: ["
+                        + ".target(name: \"Fixture Core\"), .testTarget(name: \"Fixture Journeys\")])"
                 ),
                 .breach(
                     "no subject",

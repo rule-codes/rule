@@ -70,6 +70,14 @@ extension `Lint.Rule Tests`.`untyped throws Tests`.Unit {
     }
 
     @Test
+    func `a stated existential do is not flagged and a bare do throws is`() {
+        let stated = "func f() { do throws(any Swift.Error) { try x() } catch {} }"
+        #expect(`Lint.Rule Tests`.`untyped throws Tests`.findings(in: stated).isEmpty)
+        let bare = "func f() { do throws { try x() } catch {} }"
+        #expect(`Lint.Rule Tests`.`untyped throws Tests`.findings(in: bare).count == 1)
+    }
+
+    @Test
     func `init throws is flagged`() {
         let source = """
             struct S {

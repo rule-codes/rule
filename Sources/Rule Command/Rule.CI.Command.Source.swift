@@ -298,7 +298,12 @@ extension Rule.CI.Command.Source {
             Rule.Repository.Standing(row, roles: try await Rule.Roles.obtain(roles), in: held),
             of: row
         )
-        if let line { print(line) }
+        if let line { Console.Output.error(line + "\n") }
+        if let defaults = standing.defaults {
+            Console.Output.error(
+                "rule codes lint: upstream default traits read: \(defaults.sorted().joined(separator: ", "))\n"
+            )
+        }
         let bundle = try Rule.Source.Application.bundle(
             Rule.Repository.Coordinate.bundle(kind: standing.kind)
         )

@@ -232,7 +232,8 @@ extension Lint.Rule {
         observe: { source, severity in
             Lint.Seam.observation(of: source, severity: severity, identifier: "dependencies import") { site in
                 guard ["Dependency", "Dependencies", "DependenciesMacros"].contains(site.module), let target = site.target,
-                    !site.manifest.executables.contains(target), !site.manifest.libraries.contains(site.module)
+                    !site.manifest.executables.contains(target), !site.manifest.libraries.contains(site.module),
+                    !Lint.Seam.isModelEnvironment(source.index)
                 else { return nil }
                 let role = target.split(separator: " ").last.map(Swift::String.init) ?? target
                 guard !["Dependency", "Feature", "App", "Server"].contains(role) else { return nil }
