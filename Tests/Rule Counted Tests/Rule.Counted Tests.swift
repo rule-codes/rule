@@ -1379,3 +1379,54 @@ struct `Rule.Counted.State Tests` {
         #expect(Rule.Counted.State(counted: 0, over: 0, failed: 0) == .empty)
     }
 }
+
+extension `Rule.Counted Tests` {
+    @Test func `a file passes on the modules it imports publicly or re-exports, inside a condition too`() {
+        let source = """
+            #if canImport(Glibc)
+                @_exported public import Kit_Core
+            #endif
+            public import Kit_Values
+            @_exported import Kit_Names
+            import Kit_Inner
+            internal import Kit_Hidden
+            """
+        #expect(Rule.Counted.passed(in: source) == ["Kit_Core", "Kit_Values", "Kit_Names"])
+    }
+}
+
+extension `Rule.Counted Tests` {
+    @Test func `a partly written type name is looked up in the types that enclose the declaration first`() {
+        let source = """
+            public enum Kit {
+                public enum Color {
+                    public struct Space { public init() {} }
+                }
+                public struct Image {
+                    public init(space: Color.Space) {}
+                }
+            }
+            public enum Other {
+                public enum Color {
+                    public struct Space { public init(count: Int) {} }
+                }
+            }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source))
+        #expect(!plan.refusals.contains { $0.declaration.hasPrefix("Kit.Image.init") })
+        #expect(plan.values.contains { $0.type == "Kit.Color.Space" })
+    }
+}
+
+extension `Rule.Counted Tests` {
+    @Test func `an extension of a standard protocol written with Swift stays one, whatever a dependency calls Collection`() {
+        let source = """
+            extension Swift::Collection where Element == Int {
+                public var first2: Int { 0 }
+            }
+            """
+        let shapes = ["Collection": Rule.Counted.Shape(parameters: ["Value"], requirements: [])]
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), shapes: shapes)
+        #expect(plan.refusals.isEmpty)
+    }
+}

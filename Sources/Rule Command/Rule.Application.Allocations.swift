@@ -615,21 +615,26 @@ extension Rule.Application.Allocations {
                 if modules[module] == nil { modules[module] = (folder, library, manifest.traits) }
             }
         }
-        var known: [Swift.String: Rule::Rule.Counted.Types] = [:]
+        var known: [Swift.String: (types: Rule::Rule.Counted.Types, passed: [Swift.String])] = [:]
         for index in countings.indices {
-            var more = Rule::Rule.Counted.Types()
-            for module in Swift.Set(countings[index].imports + countings[index].guarded).sorted() {
-                guard let found = modules[module] else { continue }
+            var pending = countings[index].imports + countings[index].guarded
+            var reached: Swift.Set<Swift.String> = []
+            while let module = pending.popLast() {
+                guard let found = modules[module], reached.insert(module).inserted else { continue }
                 if known[module] == nil {
                     var types = Rule::Rule.Counted.Types()
+                    var passed: [Swift.String] = []
                     for file in try Self.swiftFiles(under: "\(found.folder)/\(found.library.path.description)") {
                         let text = try Rule.Application.Rename.text(at: Rule.Application.Compose.path(file))
                         types.merge(.known(in: text, module: module, traits: Swift.Set(found.traits)))
+                        passed += Rule::Rule.Counted.passed(in: text)
                     }
-                    known[module] = types
+                    known[module] = (types, passed)
                 }
-                more.merge(known[module] ?? .init())
+                pending += known[module]?.passed ?? []
             }
+            var more = Rule::Rule.Counted.Types()
+            for module in reached.sorted() { more.merge(known[module]?.types ?? .init()) }
             if !more.declarations.isEmpty || !more.conformances.isEmpty { countings[index].replan(knowing: more) }
         }
     }
