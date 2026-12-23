@@ -55,14 +55,19 @@ extension Rule.Source.Surface.Walker {
         let exported = names.contains("public") || names.contains("open")
         let hidden = names.contains(where: ["internal", "fileprivate", "private", "package"].contains)
         let renames = Self.renames(of: DeclSyntax(extended))
+        let header = [Syntax(extended.extendedType)] + [extended.genericWhereClause.map(Syntax.init)].compactMap { $0 }
         if let inheritance = extended.inheritanceClause, !hidden {
-            let parts = [Syntax(inheritance)] + [extended.genericWhereClause.map(Syntax.init)].compactMap { $0 }
+            let parts = [Syntax(inheritance)] + header
             for inherited in inheritance.inheritedTypes {
                 let key = "\(type)|conformance \(Self.normalized(inherited.type))"
                 declarations.append(.init(key: key, parts: parts, renames: renames))
             }
         }
+        let first = declarations.endIndex
         walk(extended.memberBlock.members, in: .init(name: type, visible: !hidden, exported: exported))
+        for member in declarations[first...] where member.key.hasPrefix("\(type)|") {
+            declarations.append(.init(key: member.key, parts: header, renames: []))
+        }
     }
 
     private mutating func keep(_ imported: ImportDeclSyntax) {

@@ -22,6 +22,7 @@ extension Rule.Source.Surface {
 
 extension Rule.Source.Surface.Page {
     static let importing: Swift.Set<Swift.String> = ["foundation import", "platform framework import"]
+    static let filing: Swift.Set<Swift.String> = ["extension file naming"]
 
     package func passes(
         rule: Swift.String,
@@ -29,7 +30,7 @@ extension Rule.Source.Surface.Page {
         column: Swift.Int,
         in upstream: Rule.Repository.Standing.Upstream
     ) -> Swift.Bool {
-        guard line > 0, column > 0 else { return false }
+        guard line > 0, column > 0, !Self.filing.contains(rule) else { return false }
         if rule == "empty target" { return target.map(upstream.targets.contains) ?? false }
         let position = converter.position(ofLine: line, column: column)
         guard Self.importing.contains(rule) else {

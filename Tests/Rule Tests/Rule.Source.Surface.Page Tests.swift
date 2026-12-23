@@ -153,6 +153,34 @@ import Testing
         #expect(!Self.passes("empty target", at: "@", in: text, path: "Sources/Own/Own.swift"))
     }
 
+    @Test func `the type an upstream's public extension names passes`() {
+        let members = """
+            public extension Demand {
+                static func take(_ count: Swift.Int) -> Demand { Demand() }
+            }
+            """
+        let conformance = "extension Demand: ExpressibleByNilLiteral {}\n"
+        #expect(Self.passes("architecture foundation type", at: "Demand", in: members))
+        #expect(Self.passes("architecture foundation type", at: "Demand", in: conformance))
+        #expect(!Self.passes("extension file naming", at: "Demand", in: conformance))
+    }
+
+    @Test func `the type of an extension the fork wrote itself is found`() {
+        let own = """
+            public extension Demand {
+                static func keep(_ count: Swift.Int) -> Demand { Demand() }
+            }
+            """
+        let hidden = """
+            extension Demand {
+                static func take(_ count: Swift.Int) -> Demand { Demand() }
+            }
+            """
+        #expect(!Self.passes("architecture foundation type", at: "Demand", in: own))
+        #expect(!Self.passes("architecture foundation type", at: "Demand", in: hidden))
+        #expect(!Self.passes("architecture foundation type", at: "Demand", in: "extension Demand: Sendable {}\n"))
+    }
+
     @Test func `a repository that is no fork suppresses nothing`() {
         let standing = Rule.Repository.Standing(kind: "atom").with(upstream: Self.upstream)
         let revision = Swift.String(repeating: "a", count: 40)
