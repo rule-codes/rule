@@ -17,9 +17,7 @@ extension Rule.Application.Lint.Growth {
         git: Git.Client,
         state: @Sendable (Issue) async -> Issue.State = { await Issue.state(of: $0) }
     ) async -> Self {
-        let judged =
-            repository.owner == Rule::Rule.products
-            || (repository.owner == Rule::Rule.organization && repository.name == "rule")
+        let judged = judges(repository)
         do throws(Rule::Rule.Error) {
             return try await measure(at: root, judged: judged, git: git, state: state)
         } catch {
@@ -112,6 +110,11 @@ extension Rule.Application.Lint.Growth {
         return result
     }
 
+    static func judges(_ repository: Rule::Rule.Repository.Slug) -> Swift.Bool {
+        repository.owner == Rule::Rule.products
+            || (repository.owner == Rule::Rule.organization && repository.name == "rule")
+    }
+
     static func target(of path: Swift.String) -> Swift.String? {
         let parts = path.split(separator: "/")
         guard parts.count > 2, parts[0] == "Sources", path.hasSuffix(".swift") else { return nil }
@@ -124,7 +127,7 @@ extension Rule.Application.Lint.Growth {
             .count { !$0.allSatisfy(\.isWhitespace) }
     }
 
-    private static func lines(of file: Swift.String, in root: File.Path) -> Swift.Int? {
+    static func lines(of file: Swift.String, in root: File.Path) -> Swift.Int? {
         do {
             let bytes = try File(root / (try File.Path(file))).read.bytes()
             return count(bytes.map(\.bitPattern))

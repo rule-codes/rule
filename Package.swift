@@ -733,6 +733,7 @@ let package = Package(
                 .product(name: "Package Manager Model", package: "package-manager"),
                 .product(name: "Process", package: "process"),
                 .product(name: "Thread", package: "thread"),
+                .product(name: "Time", package: "time"),
             ],
             plugins: [.plugin(name: "Rule Commit")]
         ),

@@ -20,10 +20,25 @@ extension Rule.Application.Lint.Growth.Issue {
     }
 
     static func state(of issue: Self) async -> State {
+        await answer(of: issue).state
+    }
+
+    static func state(of issue: Self, at seconds: Swift.Int) async -> State {
+        let answer = await answer(of: issue)
+        return answer.state.standing(closed: answer.closed, at: seconds)
+    }
+
+    private static func answer(of issue: Self) async -> (state: State, closed: Swift.Int?) {
         let answer = await Rule.Application.Sweep.Claim.gh(
-            ["api", "repos/\(issue.repository)/issues/\(issue.number)", "--jq", ".state"]
+            ["api", "repos/\(issue.repository)/issues/\(issue.number)", "--jq", ".state, .closed_at // empty"]
         )
-        guard answer.code == 0 else { return .unread }
-        return State(rawValue: Swift.String(answer.out.filter { !$0.isWhitespace })) ?? .unread
+        guard answer.code == 0 else { return (.unread, nil) }
+        return Self.answer(answer.out)
+    }
+
+    static func answer(_ text: Swift.String) -> (state: State, closed: Swift.Int?) {
+        let words = text.split(whereSeparator: \.isWhitespace)
+        let state = words.first.flatMap { State(rawValue: Swift.String($0)) } ?? .unread
+        return (state, words.dropFirst().first.flatMap { Rule.Application.Sweep.Claim.seconds(Swift.String($0)) })
     }
 }

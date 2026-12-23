@@ -14,6 +14,7 @@ extension Rule.Application {
         case coverage(Rule::Rule.Application.Coverage)
         case conformances(Rule::Rule.Application.Conformances)
         case unused(Rule::Rule.Application.Unused)
+        case growth(Rule::Rule.Application.Growth)
         case hops(Rule::Rule.Application.Hops)
         case hidden(Rule::Rule.Application.Hidden)
         case sweep(Rule::Rule.Application.Sweep)
@@ -108,6 +109,12 @@ extension Rule.Application.CLI {
                     help: .init(abstract: "List the public names of the package's library targets that no other repository of the fleet uses."),
                     initial: { .init() },
                     map: Self.unused
+                )
+                Command::Command.Subcommand.Case(
+                    "growth",
+                    help: .init(abstract: "Count the source lines of each target, and say which commits made one grow and which issues they name."),
+                    initial: { .init() },
+                    map: Self.growth
                 )
                 Command::Command.Subcommand.Case(
                     "hops",
@@ -242,6 +249,10 @@ extension Rule.Application.CLI {
         case .unused(var command):
             try await command.run()
             self = .unused(command)
+
+        case .growth(var command):
+            try await command.run()
+            self = .growth(command)
 
         case .hops(var command):
             try await command.run()

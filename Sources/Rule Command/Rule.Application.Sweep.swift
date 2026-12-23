@@ -150,6 +150,24 @@ extension Rule.Application.Sweep {
 }
 
 extension Rule.Application.Sweep {
+    static func deepen(_ root: Swift.String, to head: Head, from address: Swift.String) async throws(Rule::Rule.Error) {
+        guard let object = Git.Object.ID(rawValue: head.sha) else { throw .repository("\(head.sha) is not a commit") }
+        let path = try Rule.Application.Compose.path(root)
+        try await Rule.Application.Compose.blocking { () throws(Rule::Rule.Error) in
+            do throws(Git.Client.Error) {
+                try Git.Client().fetch(
+                    address,
+                    object: object,
+                    into: try Self.reference("refs/remotes/origin/main"),
+                    depth: Rule.Application.Growth.commits,
+                    at: path
+                )
+            } catch {
+                throw .repository("cannot fetch the history of \(address): \(error)")
+            }
+        }
+    }
+
     static func fetch(
         _ names: [Swift.String],
         heads: [Swift.String: Head],

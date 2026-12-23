@@ -47,7 +47,7 @@ extension Rule.Application.Sweep.Checks {
     package static var configuration: Command::Command.Configuration {
         .init(
             name: "checks",
-            abstract: "Run the checks allocations, validate and readme, and the report unused, of the repositories of one shard at the sweep's heads.",
+            abstract: "Run the checks allocations, validate and readme, and the reports unused and growth, of the repositories of one shard at the sweep's heads.",
             discussion: """
                 The work directory holds checks.json ({"shards": [[names]]}, which `rule codes sweep choose \
                 --checks` writes), or hops.json with --hops, heads.json and graph.json. Each repository of the shard is fetched into \
@@ -57,7 +57,9 @@ extension Rule.Application.Sweep.Checks {
                 <work>/userfleet. It writes one line for each repository to <work>/allocations-<shard>.jsonl, \
                 <work>/validate-<shard>.jsonl and <work>/readme-<shard>.jsonl, in the shape census record reads, \
                 <work>/unused-<shard>.jsonl, and each command's output to <work>/checklogs. With --census and --run, it \
-                also writes with census report what census post --kind unused sends, to <work>/reports/unused/<name>.json. With --hops, on macOS, it runs the \
+                also writes with census report what census post --kind unused sends, to <work>/reports/unused/<name>.json, and, from rule codes growth --json in \
+                the checkout with its newest \(Rule.Application.Growth.commits) commits, what census post --kind growth sends, to \
+                <work>/reports/growth/<name>.json. With --hops, on macOS, it runs the \
                 hop count instead: swift build -c release, with one build directory for the whole shard at \
                 <work>/hopbuild, and rule codes hops --json, with one line for each repository to \
                 <work>/hops-<shard>.jsonl. With --hidden, it runs \
@@ -140,6 +142,7 @@ extension Rule.Application.Sweep.Checks {
         let records = "\(work)/reports/unused"
         try Rule.Application.Compose.make(users)
         try Rule.Application.Compose.make(records)
+        try Rule.Application.Compose.make("\(work)/reports/growth")
         let census = census.isEmpty ? "" : try Rule.Application.Conformances.absolute(self.census)
         let unusedFile = "\(work)/unused-\(shard).jsonl"
         var unused = ""
@@ -213,7 +216,16 @@ extension Rule.Application.Sweep.Checks {
                 census: census,
                 end: end
             )
-            if late || named.late {
+            let overdue = try await growth(
+                name,
+                head: head,
+                root: root,
+                places: (logs: logs, records: "\(work)/reports/growth"),
+                rule: rule,
+                census: census,
+                end: end
+            )
+            if late || named.late || overdue {
                 try notrun(name, head, Self.cut)
                 print("\(name): \(Self.cut)")
                 Rule.Application.Sweep.remove(root)
@@ -277,6 +289,46 @@ extension Rule.Application.Sweep.Checks {
             if made.code != 0 { try Rule.Application.Compose.write(made.err, at: "\(places.logs)/\(name).unused.report.txt") }
         }
         return (line, false)
+    }
+
+    private func growth(
+        _ name: Swift.String,
+        head: Rule.Application.Sweep.Head,
+        root: Swift.String,
+        places: (logs: Swift.String, records: Swift.String),
+        rule: Swift.String,
+        census: Swift.String,
+        end: Swift.ContinuousClock.Instant
+    ) async throws(Rule::Rule.Error) -> Swift.Bool {
+        guard !census.isEmpty, !run.isEmpty else { return false }
+        let repository = "\(head.owner)/\(name)"
+        let log = "\(places.logs)/\(name).growth.txt"
+        do throws(Rule::Rule.Error) {
+            try await Rule.Application.Sweep.deepen(root, to: head, from: "https://github.com/\(repository)")
+        } catch {
+            try Rule.Application.Compose.write("\(error)\n", at: log)
+            return false
+        }
+        let found = try await Rule.Application.Sweep.step(
+            [rule, "codes", "growth", "--json", "--repository", repository],
+            in: root,
+            until: end
+        )
+        if found.late { return true }
+        let lines = "\(places.logs)/\(name).growth.jsonl"
+        try Rule.Application.Compose.write(found.out, at: lines)
+        try Rule.Application.Compose.write(found.err, at: log)
+        guard found.code == 0 else { return false }
+        let made = try await Rule.Application.Sweep.step(
+            [
+                census, "report", "--kind", "growth", "--repository", repository, "--run", run, "--platform", "linux",
+                "--out", "\(places.records)/\(name).json", root, lines,
+            ],
+            in: root,
+            until: end
+        )
+        if !made.late, made.code != 0 { try Rule.Application.Compose.write(made.err, at: log) }
+        return made.late
     }
 
     private func count(
