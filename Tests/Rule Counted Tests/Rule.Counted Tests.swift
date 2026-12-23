@@ -445,6 +445,55 @@ struct `Rule.Counted Tests` {
     }
 
     @Test
+    func `a name that swift-testing has too is bound to the package's, from a file that does not import Testing`() {
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: Self.source))
+        let first = Rule.Counted.Suite(module: "Kit", imports: ["Low"], plan: plan)
+        let test = plan.calls.first?.test ?? ""
+        let line = first.owners.first { $0.value == test }?.key ?? 0
+        let output = "/x/Tests/Kit Allocations/Kit Allocations.swift:\(line):20: error: 'Test' is ambiguous for type lookup in this context\n"
+        let outcome = Rule.Counted.Outcome.build(output, file: File.Path.Component(unchecked: "Kit Allocations.swift"), suite: first)
+        #expect(outcome.ambiguous == ["Test"])
+
+        let again = Rule.Counted.Suite(module: "Kit", imports: ["Low"], plan: plan, shadowed: ["Test"])
+        #expect(again.text.contains("private typealias Test = Counted_Test"))
+        #expect(!first.text.contains("Counted_Test"))
+        let names = Rule.Counted.Suite.names(["Test"], module: "Kit", imports: ["Low", "Testing"])
+        #expect(names.contains("typealias Counted_Test = Test\n"))
+        #expect(Rule.Counted.Suite.names(["Test"], module: "Kit", imports: ["Test"]).contains("typealias Counted_Test = Test::Test\n"))
+        #expect(names.contains("import Low") && !names.contains("import Testing"))
+        #expect(Rule.Counted.Outcome.unnamed("/x/Tests/Kit Allocations/Names.swift:4:30: error: cannot find type 'Test' in scope", test: "Kit Allocations"))
+        #expect(!Rule.Counted.Outcome.unnamed(output, test: "Kit Allocations"))
+    }
+
+    @Test
+    func `an array conforms to a package's protocol only with an element that does`() {
+        let source = """
+            public protocol View {}
+            extension View { public func pressed(_ on: Bool) -> Int { 1 } }
+            extension Array: View where Element: View {}
+            public struct Leaf: View { public init() {} }
+            public struct Box<Content: View> { public init(_ content: Content) {} }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        #expect(!plan.values.contains { $0.type.contains("Int]") || $0.type.contains("Array<Int>") })
+        #expect(plan.values.contains { $0.type == "Leaf" })
+        #expect(plan.calls.contains { $0.declaration == "Box.init(_:)" && $0.expression.contains("Box<Leaf>") })
+    }
+
+    @Test
+    func `a nested type named Type is reached through an alias, which the compiler does not read as a metatype`() {
+        let source = """
+            public enum Input { public enum `Type` {} }
+            extension Input.`Type` { public struct Mark { public init() {}; public func size() -> Int { 1 } } }
+            """
+        let plan = Rule.Counted.plan(Rule.Counted.declarations(in: source), types: Rule.Counted.types(in: source))
+        let suite = Rule.Counted.Suite(module: "Kit", imports: [], plan: plan)
+        #expect(suite.text.contains("private typealias Counted_Type1 = Input.`Type`\n"))
+        #expect(suite.text.contains("= Counted_Type1.Mark()"))
+        #expect(!suite.text.contains("= Input.`Type`.Mark()"))
+    }
+
+    @Test
     func `a type named with a module selector is one type, and a package's Error is not the protocol`() {
         let source = """
             public struct Error: Swift::Error {
@@ -794,7 +843,7 @@ struct `Rule.Counted Tests` {
         let plan = Rule.Counted.plan(Rule.Counted.declarations(in: "public func top(_ flag: Bool) -> Int { 0 }"))
         let suite = Rule.Counted.Suite(module: "Kit", imports: ["Foundation"], plan: plan)
         #expect(suite.text.contains("    import Foundation\n"))
-        #expect(suite.text.contains("nonisolated(unsafe) static let value1: Swift.Bool = true"))
+        #expect(suite.text.contains("nonisolated(unsafe) private static let value1: Swift.Bool = true"))
     }
 
     @Test

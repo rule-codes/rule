@@ -12,8 +12,11 @@ extension Rule.Counted {
             imports: [Swift.String],
             guarded: [Swift.String] = [],
             plan: Rule.Counted.Plan,
+            shadowed: [Swift.String] = [],
             limit: Swift.Int = Self.limit
         ) {
+            let nested = Self.nested(in: plan)
+            func written(_ expression: Swift.String) -> Swift.String { Self.aliased(expression, nested) }
             var lines: [Swift.String] = []
             var owners: [Swift.Int: Swift.String] = [:]
             func line(_ text: Swift.String, owner: Swift.String? = nil) {
@@ -23,13 +26,7 @@ extension Rule.Counted {
                 }
             }
             line("#if (os(macOS) || os(Linux)) && !DEBUG")
-            let modules = Swift.Set(imports + ["Benchmark", "Dispatch", module, "Synchronization", "Testing"]).sorted()
-            for name in modules { line("    import \(name)") }
-            for name in Swift.Set(guarded).subtracting(modules).sorted() {
-                line("    #if canImport(\(name))")
-                line("        import \(name)")
-                line("    #endif")
-            }
+            for text in Self.imports(of: imports + ["Benchmark", "Dispatch", module, "Synchronization", "Testing"], guarded: guarded) { line(text) }
             line("")
             line("    #if os(macOS)")
             line("        import Apple_Darwin")
@@ -54,6 +51,8 @@ extension Rule.Counted {
             line("    /// `Self.record(_:expected:_:)`, with a synchronous or an async body, in an extension of this struct.")
             line("    @Suite(.serialized)")
             line("    struct \(Self.name) {")
+            for name in shadowed { line("        private typealias \(name) = \(Self.alias(of: name))") }
+            for (index, name) in nested.enumerated() { line("        private typealias \(Self.nested(index)) = \(name)") }
             line("        /// The seconds a counted call may take before the process prints it as timed out and ends.")
             line("        static let limit = \(limit)")
             line("")
@@ -172,25 +171,25 @@ extension Rule.Counted {
             line("        }")
             if !plan.values.isEmpty { line("") }
             for value in plan.values {
-                line("        nonisolated(unsafe) static let \(value.name): \(Rule.Counted.qualified(value.type)) = \(value.expression)", owner: value.name)
+                line("        nonisolated(unsafe) private static let \(value.name): \(Rule.Counted.qualified(value.type)) = \(written(value.expression))", owner: value.name)
             }
             for call in plan.calls {
                 line("")
-                line("        @Test", owner: call.test)
+                line("        @Testing::Test", owner: call.test)
                 line("        func `\(call.test)`() {", owner: call.test)
-                for setup in call.setup { line("            \(setup)", owner: call.test) }
-                line("            Self.record(\"\(call.test)\", expected: \(call.expected)) { Benchmark.consume(\(call.expression)) }", owner: call.test)
+                for setup in call.setup { line("            \(written(setup))", owner: call.test) }
+                line("            Self.record(\"\(call.test)\", expected: \(call.expected)) { Benchmark.consume(\(written(call.expression))) }", owner: call.test)
                 line("        }", owner: call.test)
             }
             for call in plan.growth {
                 line("")
-                line("        @Test", owner: call.test)
+                line("        @Testing::Test", owner: call.test)
                 line("        func `\(call.test)`() {", owner: call.test)
-                for (name, written) in [("small", call.small), ("large", call.large)] {
+                for (name, sized) in [("small", call.small), ("large", call.large)] {
                     line("            var \(name): Amounts = (calls: 0, bytes: 0)", owner: call.test)
                     line("            do {", owner: call.test)
-                    for setup in written.setup { line("                \(setup)", owner: call.test) }
-                    line("                \(name) = Self.amounts(\"\(call.test)\") { Benchmark.consume(\(written.expression)) }", owner: call.test)
+                    for setup in sized.setup { line("                \(written(setup))", owner: call.test) }
+                    line("                \(name) = Self.amounts(\"\(call.test)\") { Benchmark.consume(\(written(sized.expression))) }", owner: call.test)
                     line("            }", owner: call.test)
                 }
                 line("            Self.grown(\"\(call.test)\", size: \(Rule.Counted.Growth.size), small: small, large: large)", owner: call.test)
@@ -202,6 +201,56 @@ extension Rule.Counted {
             self.module = module
             self.owners = owners
         }
+    }
+}
+
+extension Rule.Counted.Suite {
+    package static let names = "Names.swift"
+
+    package static func names(
+        _ shadowed: [Swift.String],
+        module: Swift.String,
+        imports: [Swift.String],
+        guarded: [Swift.String] = []
+    ) -> Swift.String {
+        let modules = Swift.Set(imports + guarded + [module])
+        let lines =
+            ["#if (os(macOS) || os(Linux)) && !DEBUG"] + Self.imports(of: (imports + [module]).filter { $0 != "Testing" }, guarded: guarded) + [""]
+            + shadowed.map { "    typealias \(alias(of: $0)) = \(modules.contains($0) ? "\($0)::\($0)" : $0)" } + ["#endif"]
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    static func nested(_ index: Swift.Int) -> Swift.String { "Counted_Type\(index + 1)" }
+
+    static func nested(in plan: Rule.Counted.Plan) -> [Swift.String] {
+        var found: Swift.Set<Swift.String> = []
+        let written = plan.values.map(\.expression) + plan.calls.flatMap { $0.setup + [$0.expression] }
+        let grown = plan.growth.flatMap { [$0.small, $0.large] }.flatMap { $0.setup + [$0.expression] }
+        for expression in written + grown { found.formUnion(paths(in: expression)) }
+        return found.sorted { ($0.count, $0) > ($1.count, $1) }
+    }
+
+    static func paths(in expression: Swift.String) -> [Swift.String] {
+        expression.ranges(of: ".`Type`").compactMap { range in
+            let path = expression[..<range.lowerBound].reversed().prefix { $0.isLetter || $0.isNumber || "_.`:".contains($0) }.reversed()
+            let first = path.first
+            guard let first, first.isLetter || first == "_" || first == "`" else { return nil }
+            return Swift.String(path) + ".`Type`"
+        }
+    }
+
+    static func aliased(_ expression: Swift.String, _ nested: [Swift.String]) -> Swift.String {
+        nested.enumerated().reduce(expression) { $0.replacing($1.element, with: Self.nested($1.offset)) }
+    }
+
+    static func alias(of name: Swift.String) -> Swift.String { "Counted_\(name)" }
+
+    static func imports(of modules: [Swift.String], guarded: [Swift.String]) -> [Swift.String] {
+        let modules = Swift.Set(modules)
+        return modules.sorted().map { "    import \($0)" }
+            + Swift.Set(guarded).subtracting(modules + ["Testing"]).sorted().flatMap { name in
+                ["    #if canImport(\(name))", "        import \(name)", "    #endif"]
+            }
     }
 }
 

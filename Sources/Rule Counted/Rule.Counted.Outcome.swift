@@ -11,6 +11,7 @@ extension Rule.Counted {
         package var crashed: Swift.String?
         package var timedOut: Swift.Set<Swift.String> = []
         package var elsewhere = false
+        package var ambiguous: Swift.Set<Swift.String> = []
 
         package init() {}
     }
@@ -29,6 +30,7 @@ extension Rule.Counted.Outcome {
                 continue
             }
             outcome.failed.insert(owner)
+            if let name = Self.ambiguous(line) { outcome.ambiguous.insert(name) }
             if outcome.messages[owner] == nil, let range = line.firstRange(of: ": error: ") {
                 outcome.messages[owner] = Swift.String(line[range.upperBound...])
             }
@@ -91,6 +93,17 @@ extension Rule.Counted.Outcome {
             return Swift.String(line[range.upperBound...])
         }
         return nil
+    }
+
+    package static func unnamed(_ output: Swift.String, test: Swift.String) -> Swift.Bool {
+        plain(output).split(separator: "\n").contains { $0.contains("/Tests/\(test)/\(Rule.Counted.Suite.names):") && $0.contains(": error: ") }
+    }
+
+    static func ambiguous(_ line: Swift.Substring) -> Swift.String? {
+        guard let start = line.firstRange(of: ": error: '"), let end = line.firstRange(of: "' is ambiguous for type lookup in this context"),
+            start.upperBound < end.lowerBound
+        else { return nil }
+        return Swift.String(line[start.upperBound..<end.lowerBound])
     }
 
     package static func dependencies(_ output: Swift.String, package: Swift.String) -> [Swift.String] {

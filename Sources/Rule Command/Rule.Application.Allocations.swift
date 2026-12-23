@@ -487,6 +487,10 @@ extension Rule.Application.Allocations {
                 for index in countings.indices where countings[index].live {
                     let name = try Self.component(Self.basename(countings[index].file))
                     let outcome = Rule::Rule.Counted.Outcome.build(build.out + build.err, file: name, suite: countings[index].suite)
+                    if countings[index].take(unnamed: build.out + "\n" + build.err) || countings[index].take(ambiguous: outcome.ambiguous) {
+                        removed = true
+                        continue
+                    }
                     guard !outcome.failed.isEmpty else { continue }
                     removed = true
                     let values = Swift.Set(countings[index].plan.values.map(\.name)).intersection(outcome.failed)
@@ -587,6 +591,12 @@ extension Rule.Application.Allocations {
             let directory = "\(scratch)/Tests/\(Rule::Rule.Counted.Scratch.test(counting.library.target))"
             try Self.create(directory)
             try Rule.Application.Rename.write(counting.suite.text, to: Rule.Application.Compose.path("\(scratch)/\(counting.file)"))
+            if !counting.shadowed.isEmpty {
+                try Rule.Application.Rename.write(
+                    counting.names,
+                    to: Rule.Application.Compose.path("\(directory)/\(Rule::Rule.Counted.Suite.names)")
+                )
+            }
             if !counting.conditions.isEmpty {
                 try Rule.Application.Rename.write(
                     Rule::Rule.Counted.Platform.probe(counting.conditions, module: counting.module),
