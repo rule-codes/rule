@@ -25,6 +25,8 @@ extension Rule.Application.Allocations {
         var entries: [Swift.String: Swift.String] = [:]
         var types = Rule::Rule.Counted.Types()
         var recorded: Swift.Set<Swift.String> = []
+        var shadowed: [Swift.String] = []
+        var unnamed = false
     }
 }
 
@@ -82,7 +84,11 @@ extension Rule.Application.Allocations.Counting {
     }
 
     var suite: Rule::Rule.Counted.Suite {
-        .init(module: module, imports: imports, guarded: guarded + plan.imports, plan: plan, limit: limit)
+        .init(module: module, imports: imports, guarded: guarded + plan.imports, plan: plan, shadowed: shadowed, limit: limit)
+    }
+
+    var names: Swift.String {
+        Rule::Rule.Counted.Suite.names(shadowed, module: module, imports: imports, guarded: guarded + plan.imports)
     }
 
     var conditions: [Swift.String] { Swift.Set(declarations.compactMap(\.condition)).sorted() }
@@ -135,6 +141,20 @@ extension Rule.Application.Allocations.Counting {
 }
 
 extension Rule.Application.Allocations.Counting {
+    mutating func take(ambiguous names: Swift.Set<Swift.String>) -> Swift.Bool {
+        let new = names.subtracting(shadowed)
+        guard !unnamed, !new.isEmpty else { return false }
+        shadowed = (shadowed + new).sorted()
+        return true
+    }
+
+    mutating func take(unnamed output: Swift.String) -> Swift.Bool {
+        guard !shadowed.isEmpty, Rule::Rule.Counted.Outcome.unnamed(output, test: Rule::Rule.Counted.Scratch.test(library.target)) else { return false }
+        shadowed = []
+        unnamed = true
+        return true
+    }
+
     mutating func take(stopped test: Swift.String) -> Swift.Bool {
         let growth = plan.growth.filter { $0.test == test }
         guard !growth.isEmpty else { return false }
