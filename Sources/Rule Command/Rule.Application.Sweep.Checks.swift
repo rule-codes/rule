@@ -50,15 +50,14 @@
         package static var configuration: Command::Command.Configuration {
             .init(
                 name: "checks",
-                abstract: "Run the checks allocations, validate and readme, and the reports unused and growth, of the repositories of one shard at the sweep's heads.",
+                abstract: "Run the checks allocations and validate, and the reports unused and growth, of the repositories of one shard at the sweep's heads.",
                 discussion: """
                     The work directory holds checks.json ({"shards": [[names]]}, which `rule codes sweep choose \
                     --checks` writes), or hops.json with --hops, heads.json and graph.json. Each repository of the shard is fetched into \
                     <work>/checkfleet, and these run in it: rule codes allocations --count --json, with one build directory for the \
-                    whole shard at <work>/checkbuild, rule codes ci -- package validate, rule codes readme --check \
-                    --json, and rule codes unused --json with the repository's dependents of graph.json fetched into \
+                    whole shard at <work>/checkbuild, rule codes ci -- package validate, and rule codes unused --json with the repository's dependents of graph.json fetched into \
                     <work>/userfleet. It writes one line for each repository to <work>/allocations-<shard>.jsonl, \
-                    <work>/validate-<shard>.jsonl and <work>/readme-<shard>.jsonl, in the shape census record reads, \
+                    <work>/validate-<shard>.jsonl, in the shape census record reads, \
                     <work>/unused-<shard>.jsonl, and each command's output to <work>/checklogs. With --census and --run, it \
                     also writes with census report what census post --kind unused sends, to <work>/reports/unused/<name>.json, and, from rule codes growth --json in \
                     the checkout with its newest \(Rule.Application.Growth.commits) commits, what census post --kind growth sends, to \
@@ -151,19 +150,15 @@
             var unused = ""
             let allocationsFile = "\(work)/allocations-\(shard).jsonl"
             let validateFile = "\(work)/validate-\(shard).jsonl"
-            let readmeFile = "\(work)/readme-\(shard).jsonl"
             var allocations = ""
             var validate = ""
-            var readme = ""
             func notrun(_ name: Swift.String, _ head: Rule.Application.Sweep.Head, _ detail: Swift.String) throws(Rule::Rule.Error) {
                 let lines = Rule::Rule.Sweep.Checks.notrun(name: name, owner: head.owner, sha: try head.commit(of: name), detail: detail)
                 allocations += lines.allocations.json.serialize() + "\n"
                 validate += lines.validate.json.serialize() + "\n"
-                readme += lines.readme.json.serialize() + "\n"
                 unused += Rule::Rule.Sweep.Unused.notrun(name: name, sha: head.sha, detail: detail).owned(by: head.owner).serialize() + "\n"
                 try Rule.Application.Compose.write(allocations, at: allocationsFile)
                 try Rule.Application.Compose.write(validate, at: validateFile)
-                try Rule.Application.Compose.write(readme, at: readmeFile)
                 try Rule.Application.Compose.write(unused, at: unusedFile)
             }
             for name in names {
@@ -202,13 +197,6 @@
                 )
                 late = late || package.late
                 try Rule.Application.Compose.write(package.out + package.err, at: "\(logs)/\(name).validate.txt")
-                let checked = try await Rule.Application.Sweep.step(
-                    [rule, "codes", "readme", "--repository", "\(head.owner)/\(name)", "--check", "--json"],
-                    in: root,
-                    until: end
-                )
-                late = late || checked.late
-                try Rule.Application.Compose.write(checked.out + checked.err, at: "\(logs)/\(name).readme.txt")
                 let named = try await self.unused(
                     name,
                     sha: sha,
@@ -238,18 +226,15 @@
                 let counted =
                     offplatform ?? Rule::Rule.Sweep.Checks.allocations(name: name, owner: head.owner, sha: commit, status: count.code, output: count.out, error: count.err)
                 let validated = Rule::Rule.Sweep.Checks.validate(name: name, owner: head.owner, sha: commit, status: package.code, output: package.out + package.err)
-                let read = Rule::Rule.Sweep.Checks.readme(name: name, owner: head.owner, sha: commit, status: checked.code, output: checked.out, error: checked.err)
                 allocations += counted.json.serialize() + "\n"
                 validate += validated.json.serialize() + "\n"
-                readme += read.json.serialize() + "\n"
                 unused += named.line.owned(by: head.owner).serialize() + "\n"
                 try Rule.Application.Compose.write(allocations, at: allocationsFile)
                 try Rule.Application.Compose.write(validate, at: validateFile)
-                try Rule.Application.Compose.write(readme, at: readmeFile)
                 try Rule.Application.Compose.write(unused, at: unusedFile)
                 let seconds = (Swift.ContinuousClock.now - t0).components.seconds
                 print(
-                    "\(name): allocations \(counted.check.state) (\(counted.check.detail)), validate \(validated.state), readme \(read.check.state), unused \(Swift.String(named.line["state"])) (\(Swift.String(named.line["detail"]))), \(seconds) s"
+                    "\(name): allocations \(counted.check.state) (\(counted.check.detail)), validate \(validated.state), unused \(Swift.String(named.line["state"])) (\(Swift.String(named.line["detail"]))), \(seconds) s"
                 )
                 Rule.Application.Sweep.remove(root)
             }

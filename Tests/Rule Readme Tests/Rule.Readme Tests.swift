@@ -107,6 +107,20 @@
         }
 
         @Test
+        func `the record census interface writes reads as the one rule.codes serves`() throws {
+            let record = """
+                {"sha":"349b749","modules":[
+                {"module":"A","symbols":[{"kind":"struct","name":"A"},{"kind":"enum","name":"A.C"}]},
+                {"module":"B","symbols":[{"kind":"struct","name":"B"}]}]}
+                """
+            let served = """
+                {"head":"349b749","symbols":[{"module":"A","kind":"struct","name":"A"},{"module":"A","kind":"enum","name":"A.C"},
+                {"module":"B","kind":"struct","name":"B"}]}
+                """
+            #expect(try Rule.Readme.Interface(json: record) == Rule.Readme.Interface(json: served))
+        }
+
+        @Test
         func `a law function is a public function whose result names Violation`() {
             let laws = Rule.Readme.Laws(sources: [Self.laws])
             #expect(laws.functions.map(\.name) == ["Store.Laws.violations(of:)"])
