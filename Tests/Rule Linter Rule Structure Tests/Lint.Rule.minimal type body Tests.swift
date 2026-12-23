@@ -625,3 +625,89 @@ extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
         #expect(findings.isEmpty)
     }
 }
+
+extension `Lint.Rule Tests`.`minimal type body Tests`.`Edge Case` {
+    static func count(_ source: Swift::String) -> Swift::Int {
+        `Lint.Rule Tests`.`minimal type body Tests`.findings(in: source).count
+    }
+
+    @Test
+    func `open members of a class are not flagged`() {
+        #expect(Self.count("open class Base { open func f() {}\n open var x: Int { 0 }\n open subscript(i: Int) -> Int { i } }") == 0)
+    }
+
+    @Test
+    func `members a subclass overrides, directly or through another, are not flagged`() {
+        let source = """
+            class Base<Value> {
+                func receive(subscription: Int) {}
+                var isDone: Bool { true }
+                subscript(index: Int) -> Int { index }
+            }
+            class Middle<Value>: Base<Value> {}
+            extension Wrapper {
+                final class Leaf: Middle<Int> {
+                    override func receive(subscription: Int) {}
+                    override var isDone: Bool { false }
+                    override subscript(position: Int) -> Int { position }
+                }
+            }
+            """
+        #expect(Self.count(source) == 0)
+    }
+
+    @Test
+    func `a member of a class that is only not final is still flagged`() {
+        #expect(Self.count("class Base { func f() {} }\nfinal class Leaf: Base {}") == 1)
+    }
+
+    @Test
+    func `an override of another label or of an unrelated class does not exempt`() {
+        let source = """
+            class Base { func f(at index: Int) {} }
+            class Leaf: Base { override func f(_ index: Int) {} }
+            class Other { }
+            class Third: Other { override func f(at index: Int) {} }
+            """
+        #expect(Self.count(source) == 1)
+    }
+
+    @Test
+    func `the enclosing-instance subscript of a property wrapper is not flagged`() {
+        let source = """
+            @propertyWrapper
+            struct Published<Value> {
+                var wrappedValue: Value
+                static subscript<Owner>(
+                    _enclosingInstance owner: Owner,
+                    wrapped wrapped: Int,
+                    storage storage: Int
+                ) -> Value { fatalError() }
+            }
+            """
+        #expect(Self.count(source) == 0)
+    }
+
+    @Test
+    func `another subscript, or the same one outside a property wrapper, is flagged`() {
+        #expect(Self.count("@propertyWrapper struct Box { var wrappedValue: Int; static subscript(index: Int) -> Int { index } }") == 1)
+        #expect(Self.count("struct Box { static subscript(_enclosingInstance owner: Int) -> Int { owner } }") == 1)
+    }
+
+    @Test
+    func `a typealias named as an outer generic parameter is not flagged`() {
+        let source = """
+            extension Publishers { struct MapError<Upstream, Failure> {} }
+            extension Publishers.MapError {
+                struct Inner<Downstream> { typealias Failure = Upstream.Failure }
+            }
+            """
+        #expect(Self.count(source) == 0)
+    }
+
+    @Test
+    func `a typealias with another name or of the type's own parameter is flagged`() {
+        #expect(Self.count("struct Map<Failure> {}\nextension Map { struct Inner { typealias Input = Int } }") == 1)
+        #expect(Self.count("struct Map<Failure> { typealias Failure = Int }") == 1)
+    }
+}
