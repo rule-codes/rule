@@ -1,0 +1,109 @@
+#if Command
+    internal import Rule
+
+    extension Rule.Trap.Reading {
+        func raise(_ key: Swift.String, to low: Swift.Int128, _ facts: inout Rule.Trap.Facts) {
+            let known = facts.ranges[key] ?? .count
+            facts.ranges[key] = .init(Swift.max(known.low, low), Swift.max(known.high, low))
+        }
+
+        private func interval(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Rule.Trap.Interval? {
+            if let literal = Self.literal(node) { return literal }
+            let bare = Self.bare(node)
+            if let spelled = key(bare, facts), let known = facts.ranges[spelled] { return known }
+            if bare.kind == "member_ref_expr", bare.reference?.name == "count" { return .count }
+            return Rule.Trap.Interval.of(type: bare.type)
+        }
+
+        func learn(_ node: Rule.Trap.Node, _ truth: Swift.Bool, _ facts: inout Rule.Trap.Facts) {
+            let bare = Self.bare(node)
+            if bare.kind == "autoclosure_expr", let body = bare["single_expr_body"] ?? bare["body"] {
+                return learn(body, truth, &facts)
+            }
+            if bare.kind == "member_ref_expr", bare.reference?.name == "isEmpty", let base = bare["base"], let collection = key(base, facts) {
+                if truth { facts.ranges["\(collection).count"] = .exactly(0) } else { raise("\(collection).count", to: 1, &facts) }
+                return
+            }
+            guard let sign = Self.callee(bare)?.reference?.name else { return }
+            let arguments = Self.arguments(bare)
+            if truth, sign == "hasSuffix" || sign == "hasPrefix", let text = arguments.first.flatMap({ Self.bare($0).texts["value"] }) {
+                var receiver = bare["fn"]
+                while let applied = receiver, Self.arguments(applied).isEmpty { receiver = applied["fn"] }
+                if let base = receiver.flatMap({ Self.arguments($0).first }), let collection = key(base, facts) {
+                    facts.ranges["\(collection).\(sign)"] = .exactly(Swift.Int128(text.count))
+                }
+                return
+            }
+            if sign == "!", arguments.count == 1 { return learn(arguments[0], !truth, &facts) }
+            guard arguments.count == 2 else { return }
+            if sign == "&&" || sign == "||" {
+                guard (sign == "&&") == truth else { return }
+                learn(arguments[0], truth, &facts)
+                learn(arguments[1], truth, &facts)
+                return
+            }
+            let negated = ["<": ">=", ">=": "<", ">": "<=", "<=": ">", "==": "!=", "!=": "=="]
+            guard var relation = negated[sign] else { return }
+            if truth { relation = sign }
+            var left = arguments[0]
+            var right = arguments[1]
+            if Self.bare(right).kind == "nil_literal_expr" || Self.bare(left).kind == "nil_literal_expr" {
+                let value = Self.bare(right).kind == "nil_literal_expr" ? left : right
+                if relation == "!=", let spelled = key(value, facts) { facts.present.insert(spelled) }
+                return
+            }
+            if relation == ">" || relation == ">=" {
+                swap(&left, &right)
+                relation = relation == ">" ? "<" : "<="
+            }
+            let a = key(left, facts)
+            let b = key(right, facts)
+            let x = interval(left, facts)
+            let y = interval(right, facts)
+            switch relation {
+            case "<":
+                if let a, let b { facts.set(a, below: b) }
+                if let a, let x, let y, Self.literal(left) == nil { facts.ranges[a] = .init(x.low, Swift.min(x.high, y.high - 1)) }
+                if let b, let x, let y, Self.literal(right) == nil { facts.ranges[b] = .init(Swift.max(y.low, x.low + 1), y.high) }
+
+            case "<=":
+                if let a, let b { facts.set(a, atMost: b) }
+                if let a, let x, let y, Self.literal(left) == nil { facts.ranges[a] = .init(x.low, Swift.min(x.high, y.high)) }
+                if let b, let x, let y, Self.literal(right) == nil { facts.ranges[b] = .init(Swift.max(y.low, x.low), y.high) }
+
+            case "==":
+                if let a, let b {
+                    facts.set(a, atMost: b)
+                    facts.set(b, atMost: a)
+                }
+                if let a, let x, let y, Self.literal(left) == nil { facts.ranges[a] = .init(Swift.max(x.low, y.low), Swift.min(x.high, y.high)) }
+                if let b, let x, let y, Self.literal(right) == nil { facts.ranges[b] = .init(Swift.max(x.low, y.low), Swift.min(x.high, y.high)) }
+
+            default:
+                for (name, own, other) in [(a, x, y), (b, y, x)] {
+                    guard let name, let own, let other, other.low == other.high else { continue }
+                    if own.low == other.low { facts.ranges[name] = .init(own.low + 1, Swift.max(own.high, own.low + 1)) }
+                }
+            }
+        }
+
+        func holds(_ node: Rule.Trap.Node, _ facts: Rule.Trap.Facts) -> Swift.Bool {
+            let bare = Self.bare(node)
+            if bare.kind == "boolean_literal_expr" { return bare.flags.contains("value") || bare.texts["value"] == "true" }
+            guard let sign = Self.callee(bare)?.reference?.name else { return false }
+            let arguments = Self.arguments(bare)
+            guard arguments.count == 2 else { return false }
+            if sign == "&&" { return holds(arguments[0], facts) && holds(arguments[1], facts) }
+            guard let x = interval(arguments[0], facts), let y = interval(arguments[1], facts) else { return false }
+            let a = key(arguments[0], facts)
+            let b = key(arguments[1], facts)
+            switch sign {
+            case "<": return x.high < y.low || (a.flatMap { a in b.map { facts.isBelow(a, $0) } } ?? false)
+            case "<=": return x.high <= y.low || (a.flatMap { a in b.map { facts.isAtMost(a, $0) } } ?? false)
+            case ">": return x.low > y.high || (a.flatMap { a in b.map { facts.isBelow($0, a) } } ?? false)
+            case ">=": return x.low >= y.high || (a.flatMap { a in b.map { facts.isAtMost($0, a) } } ?? false)
+            default: return false
+            }
+        }
+    }
+#endif
